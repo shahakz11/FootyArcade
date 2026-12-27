@@ -827,10 +827,6 @@ class TestWorkflowWiring(unittest.TestCase):
         restore_state_idx = content.index("- name: Restore Automation State")
         slot_guard_idx = content.index("- name: Check Publishing Slot Ledger")
         ffmpeg_idx = content.index("- name: Set up FFmpeg")
-        prep_reqs_idx = content.index(
-            "- name: Prepare pipeline requirements (exclude playwright and greenlet)"
-        )
-        cache_pip_idx = content.index("- name: Cache pip packages (pipeline)")
         install_py_idx = content.index("- name: Install Python dependencies")
         playwright_idx = content.index("- name: Set up Playwright Chromium")
         node_idx = content.index("- name: Set up Node.js for Remotion Video Engine")
@@ -840,6 +836,7 @@ class TestWorkflowWiring(unittest.TestCase):
         record_slot_idx = content.index("- name: Record Completed Publishing Slot")
         sync_tiktok_idx = content.index("- name: Sync Rotated TikTok Secret")
         save_state_idx = content.index("- name: Save Automation State")
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", content)
         self.assertLess(checkout_idx, python_idx)
         self.assertLess(python_idx, resolve_slot_idx)
         self.assertLess(resolve_slot_idx, window_guard_idx)
@@ -847,8 +844,6 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertLess(restore_state_idx, slot_guard_idx)
         for heavy_idx in (
             ffmpeg_idx,
-            prep_reqs_idx,
-            cache_pip_idx,
             install_py_idx,
             playwright_idx,
             node_idx,
@@ -894,8 +889,6 @@ class TestWorkflowWiring(unittest.TestCase):
         # Heavy setup steps must be gated on both window-guard and slot-guard skip != 'true'
         for step_name in (
             "Set up FFmpeg",
-            "Prepare pipeline requirements (exclude playwright and greenlet)",
-            "Cache pip packages (pipeline)",
             "Install Python dependencies",
             "Set up Playwright Chromium",
             "Set up Node.js for Remotion Video Engine",

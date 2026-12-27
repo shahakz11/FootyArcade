@@ -8,8 +8,8 @@ Validates that:
    links outside <noscript>), keep rel="preconnect" hints, provide a <noscript>
    fallback <link rel="stylesheet"> tag, and do NOT load Material Symbols from
    external Google Fonts (icons are self-hosted via games/footy-ui.min.css).
-2. offline.html and es/offline.html remain self-contained with zero external
-   fonts.googleapis.com references.
+2. offline.html, es/offline.html, and pt/offline.html remain self-contained with
+   zero external fonts.googleapis.com references.
 3. Metric-adjusted fallback @font-face rules (size-adjust, ascent-override,
    descent-override, line-gap-override) and 1em box containment for
    .material-symbols-outlined exist in src/footy-ui/css/tokens-and-base.css and
@@ -41,7 +41,7 @@ PRELOAD_STYLE_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-OFFLINE_PAGES = frozenset({"offline.html", "es/offline.html"})
+OFFLINE_PAGES = frozenset({"offline.html", "es/offline.html", "pt/offline.html"})
 
 
 def collect_public_html_files(root_dir: Path = ROOT_DIR) -> list[str]:
@@ -125,7 +125,7 @@ def audit_html_google_fonts(html_text: str, label: str, expect_fonts: bool = Tru
 
 class TestAsyncGoogleFonts(unittest.TestCase):
     def test_all_public_html_pages_load_google_fonts_asynchronously(self):
-        """Scan all public HTML pages: 221 async, 0 sync outside <noscript>, 2 offline pages omit fonts."""
+        """Scan all public HTML pages: 221+ async, 0 sync outside <noscript>, 3 offline pages omit fonts."""
         public_html_files = collect_public_html_files(ROOT_DIR)
         self.assertGreaterEqual(
             len(public_html_files),
@@ -148,7 +148,9 @@ class TestAsyncGoogleFonts(unittest.TestCase):
                 audit_html_google_fonts(html_text, rel_path, expect_fonts=not is_offline)
             )
 
-        self.assertEqual(offline_page_count, 2, "Expected offline.html and es/offline.html")
+        self.assertEqual(
+            offline_page_count, 3, "Expected offline.html, es/offline.html, and pt/offline.html"
+        )
         self.assertGreaterEqual(async_page_count, 221)
         self.assertEqual(
             violations,
