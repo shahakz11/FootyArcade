@@ -33,7 +33,7 @@
     "var-HWDRJMVA.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "61b7fa83da170208",
+    "games/footy-ui.min.js": "fd50ae796b891bed",
     "games/footy-shell.min.js": "d00e95bdba7c4fdf",
     "games/footy-ui.min.css": "797546586fc00da6",
     "games/footy-ui-deferred.min.css": "d427a41a038bbd65",
@@ -50,10 +50,10 @@
     "games/footy-league-mode.min.js": "9110dc1b579216e7",
     "games/footy-league-hub.min.js": "66fe14e647302bf6",
     "games/footy-engine-kit.min.js": "2d4e9bb7234bcc7a",
-    "games/footy-top10-engine.min.js": "af31382ca08ce15a",
+    "games/footy-top10-engine.min.js": "1b7c7d18b175d5f1",
     "games/footy-scorecard-image.min.js": "c88628840798b465",
     "games/footy-pass-and-play.min.js": "c4081df1658f3e10",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "97d14ef2289be269"
+  "runtimeFingerprint": "87311fe95829fe8a"
 }
