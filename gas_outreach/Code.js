@@ -30,6 +30,7 @@ const STATUS_OPTIONS = [
   'PENDING_REVIEW',
   'NEEDS_FALLBACK',
   'READY',
+  'SENDING',
   'SENT',
   'REPLIED',
   'BOUNCED',
@@ -38,8 +39,19 @@ const STATUS_OPTIONS = [
   'SKIP',
   'ERROR',
 ];
-const SUPPRESSED_SEND_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'FALLBACK_SENT', 'UNSUBSCRIBED'];
+const SUPPRESSED_SEND_STATUSES = [
+  'SENDING',
+  'SENT',
+  'REPLIED',
+  'BOUNCED',
+  'FALLBACK_SENT',
+  'UNSUBSCRIBED',
+];
 const EMAIL_DISPATCHED_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'UNSUBSCRIBED'];
+const PENDING_SENT_LEDGER_PROPERTY = 'OUTREACH_PENDING_SENT_LEDGER';
+const POST_SEND_WRITEBACK_RETRY_DELAY_MS = 500;
+const PENDING_SENT_LEDGER_MAX_BYTES = 7500;
+const PENDING_SENT_LEDGER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REFRESHABLE_SETUP_STATUSES = ['READY', 'PENDING_REVIEW'];
 const BOUNCE_PROTECTED_STATUSES = ['UNSUBSCRIBED', 'FALLBACK_SENT', 'REPLIED', 'BOUNCED'];
 const REPLY_ELIGIBLE_STATUSES = ['SENT', 'FALLBACK_SENT'];
@@ -67,6 +79,9 @@ const BOUNCE_MIN_SAMPLE_PROPERTY = 'OUTREACH_BOUNCE_MIN_SAMPLE';
 const BOUNCE_RUN_MAX_PROPERTY = 'OUTREACH_BOUNCE_RUN_MAX';
 const BOUNCE_WINDOW_DAYS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_DAYS';
 const BOUNCE_WINDOW_MAX_ROWS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_MAX_ROWS';
+const BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL';
+const BOUNCE_BREAKER_COOLDOWN_REASON_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_REASON';
+const BOUNCE_BREAKER_COOLDOWN_HOURS_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_HOURS';
 const DEFAULT_DAILY_SEND_CAP = 20;
 const DEFAULT_PER_TAB_SHARE_PCT = 50;
 const DEFAULT_BOUNCE_RATE_MAX_PCT = 10;
@@ -74,6 +89,7 @@ const DEFAULT_BOUNCE_MIN_SAMPLE = 10;
 const DEFAULT_BOUNCE_RUN_MAX = 5;
 const DEFAULT_BOUNCE_WINDOW_DAYS = 14;
 const DEFAULT_BOUNCE_WINDOW_MAX_ROWS = 100;
+const DEFAULT_BOUNCE_BREAKER_COOLDOWN_HOURS = 24;
 const MIN_READY_RELEVANCE_SCORE = 2;
 const MAX_INGEST_BATCH_SIZE = 100;
 const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
@@ -3663,8 +3679,388 @@ function hydrateOutreachRowContent_(sheet, rowItem) {
 }
 
 /**
+ * Encodes an outreach tab name into a compact code for the PropertiesService sent ledger.
+ */
+function encodeLedgerTabCode_(tabName) {
+  if (tabName === OUTREACH_TAB_EN) return 'EN';
+  if (tabName === OUTREACH_TAB_ES) return 'ES';
+  return String(tabName || '').trim();
+}
+
+/**
+ * Decodes a compact ledger tab code back to the full Google Sheet tab name.
+ */
+function decodeLedgerTabCode_(tabCode) {
+  if (tabCode === 'EN') return OUTREACH_TAB_EN;
+  if (tabCode === 'ES') return OUTREACH_TAB_ES;
+  return String(tabCode || '').trim();
+}
+
+/**
+ * Reads and validates pending post-send writeback ledger entries from Script Properties,
+ * pruning any expired entries.
+ */
+function readPendingSentLedger_(nowMs) {
+  const effectiveNow = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return [];
+    }
+    const props = PropertiesService.getScriptProperties();
+    const raw = props ? props.getProperty(PENDING_SENT_LEDGER_PROPERTY) : null;
+    if (!raw || !String(raw).trim()) {
+      return [];
+    }
+    const parsed = JSON.parse(String(raw));
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const valid = [];
+    for (let i = 0; i < parsed.length; i++) {
+      const item = parsed[i];
+      if (!item || typeof item !== 'object') continue;
+      const kind = item.k === 'f' ? 'f' : item.k === 'i' ? 'i' : '';
+      const tabCode = String(item.t || '').trim();
+      const rowIndex = Math.floor(Number(item.r));
+      const email = String(item.e || '')
+        .trim()
+        .toLowerCase();
+      const ts = Number(item.ts);
+      if (!kind || !tabCode || !Number.isFinite(rowIndex) || rowIndex < 2 || !email) continue;
+      const safeTs = Number.isFinite(ts) && ts > 0 ? ts : effectiveNow;
+      if (effectiveNow - safeTs > PENDING_SENT_LEDGER_TTL_MS) continue;
+      const normalized = { k: kind, t: tabCode, r: rowIndex, e: email, ts: safeTs };
+      if (kind === 'i') {
+        if (item.th) normalized.th = String(item.th).trim().slice(0, 64);
+        if (item.na) normalized.na = String(item.na).trim().slice(0, 16);
+      }
+      valid.push(normalized);
+    }
+    return valid;
+  } catch (err) {
+    Logger.log('Warning: failed to read ' + PENDING_SENT_LEDGER_PROPERTY + ': ' + err);
+    return [];
+  }
+}
+
+/**
+ * Persists a bounded, deduplicated array of pending sent ledger entries to Script Properties,
+ * staying well below Google Apps Script's 9 KB per-property limit.
+ */
+function writePendingSentLedger_(entries, nowMs) {
+  const effectiveNow = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  try {
+    if (
+      typeof PropertiesService === 'undefined' ||
+      !PropertiesService ||
+      typeof PropertiesService.getScriptProperties !== 'function'
+    ) {
+      return false;
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (!props) return false;
+
+    const list = Array.isArray(entries) ? entries : [];
+    const deduped = [];
+    const seenKeys = Object.create(null);
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!item || typeof item !== 'object') continue;
+      const kind = item.k === 'f' ? 'f' : item.k === 'i' ? 'i' : '';
+      const tabCode = String(item.t || '').trim();
+      const rowIndex = Math.floor(Number(item.r));
+      const email = String(item.e || '')
+        .trim()
+        .toLowerCase();
+      const ts = Number(item.ts);
+      const safeTs = Number.isFinite(ts) && ts > 0 ? ts : effectiveNow;
+      if (!kind || !tabCode || !Number.isFinite(rowIndex) || rowIndex < 2 || !email) continue;
+      if (effectiveNow - safeTs > PENDING_SENT_LEDGER_TTL_MS) continue;
+      const compact = { k: kind, t: tabCode, r: rowIndex, e: email, ts: safeTs };
+      if (kind === 'i') {
+        if (item.th) compact.th = String(item.th).trim().slice(0, 64);
+        if (item.na) compact.na = String(item.na).trim().slice(0, 16);
+      }
+      const dedupeKey = kind + '|' + tabCode + '|' + rowIndex + '|' + email;
+      if (dedupeKey in seenKeys) {
+        deduped[seenKeys[dedupeKey]] = compact;
+      } else {
+        seenKeys[dedupeKey] = deduped.length;
+        deduped.push(compact);
+      }
+    }
+
+    if (deduped.length === 0) {
+      if (typeof props.deleteProperty === 'function') {
+        props.deleteProperty(PENDING_SENT_LEDGER_PROPERTY);
+      } else if (typeof props.setProperty === 'function') {
+        props.setProperty(PENDING_SENT_LEDGER_PROPERTY, '');
+      }
+      return true;
+    }
+
+    let serialized = JSON.stringify(deduped);
+    while (serialized.length > PENDING_SENT_LEDGER_MAX_BYTES && deduped.length > 1) {
+      deduped.shift();
+      serialized = JSON.stringify(deduped);
+    }
+
+    if (typeof props.setProperty === 'function') {
+      props.setProperty(PENDING_SENT_LEDGER_PROPERTY, serialized);
+      return true;
+    }
+    return false;
+  } catch (err) {
+    Logger.log('Warning: failed to write ' + PENDING_SENT_LEDGER_PROPERTY + ': ' + err);
+    return false;
+  }
+}
+
+/**
+ * Appends a single compact pending sent ledger entry to Script Properties.
+ */
+function appendPendingSentLedgerEntry_(entry, nowMs) {
+  const effectiveNow = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const existing = readPendingSentLedger_(effectiveNow);
+  existing.push(entry);
+  return writePendingSentLedger_(existing, effectiveNow);
+}
+
+/**
+ * Attempts a post-send spreadsheet writeback with one bounded retry after a short pause
+ * (respecting MAX_EXECUTION_MS). If the retry also fails, persists a compact fallback record
+ * to OUTREACH_PENDING_SENT_LEDGER so the recipient remains suppressed and reconciles next run.
+ */
+function persistPostSendWriteback_(options) {
+  const opts = options || {};
+  const writeFn = opts.writeFn;
+  const startTimeMs =
+    typeof opts.startTimeMs === 'number' && Number.isFinite(opts.startTimeMs)
+      ? opts.startTimeMs
+      : null;
+
+  try {
+    writeFn();
+    return { ok: true, retried: false, ledgerRecorded: false, error: null };
+  } catch (firstErr) {
+    let finalErr = firstErr;
+    let retried = false;
+    const elapsedMs = startTimeMs !== null ? Date.now() - startTimeMs : 0;
+    if (elapsedMs + POST_SEND_WRITEBACK_RETRY_DELAY_MS < MAX_EXECUTION_MS) {
+      retried = true;
+      if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.sleep === 'function') {
+        Utilities.sleep(POST_SEND_WRITEBACK_RETRY_DELAY_MS);
+      }
+      try {
+        writeFn();
+        return { ok: true, retried: true, ledgerRecorded: false, error: null };
+      } catch (retryErr) {
+        finalErr = retryErr;
+      }
+    }
+
+    const ledgerRecorded = opts.ledgerEntry
+      ? appendPendingSentLedgerEntry_(opts.ledgerEntry, Date.now())
+      : false;
+    return { ok: false, retried, ledgerRecorded, error: finalErr };
+  }
+}
+
+/**
+ * Reconciles any pending OUTREACH_PENDING_SENT_LEDGER entries onto their target sheet rows,
+ * flushes once, and removes reconciled entries from Script Properties only after flush succeeds.
+ */
+function reconcilePendingSentLedger_(ss, startTimeMs, pipelineSnapshot) {
+  const nowMs = Date.now();
+  const entries = readPendingSentLedger_(nowMs);
+  if (entries.length === 0) {
+    return { attempted: 0, reconciled: 0, remaining: 0 };
+  }
+
+  const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
+  const pendingWriteEntries = [];
+  const remainingEntries = [];
+  let alreadyReconciledCount = 0;
+  let wroteAny = false;
+
+  const findMatchingRowIndex = (sheet, preferredRow, expectedEmail) => {
+    const lastRow = sheet.getLastRow();
+    if (preferredRow >= 2 && preferredRow <= lastRow) {
+      const liveEmail = String(sheet.getRange(preferredRow, 4).getValue() || '')
+        .trim()
+        .toLowerCase();
+      if (liveEmail === expectedEmail) {
+        return preferredRow;
+      }
+    }
+    if (lastRow < 2) return -1;
+    const emailCol = sheet.getRange(2, 4, lastRow - 1, 1).getValues() || [];
+    for (let i = 0; i < emailCol.length; i++) {
+      const candidate = String(emailCol[i][0] || '')
+        .trim()
+        .toLowerCase();
+      if (candidate === expectedEmail) {
+        return i + 2;
+      }
+    }
+    return -1;
+  };
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (typeof startTimeMs === 'number' && Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+      for (let j = i; j < entries.length; j++) {
+        remainingEntries.push(entries[j]);
+      }
+      break;
+    }
+
+    const tabName = decodeLedgerTabCode_(entry.t);
+    const sheet = spreadsheet ? spreadsheet.getSheetByName(tabName) : null;
+    if (!sheet) {
+      remainingEntries.push(entry);
+      continue;
+    }
+
+    try {
+      const targetRow = findMatchingRowIndex(sheet, entry.r, entry.e);
+      if (targetRow < 2) {
+        remainingEntries.push(entry);
+        continue;
+      }
+
+      const liveStatus = String(sheet.getRange(targetRow, 1).getValue() || '')
+        .trim()
+        .toUpperCase();
+      const followUpCols = resolveFollowUpColumns_(sheet, { ensure: true });
+
+      if (entry.k === 'i') {
+        if (
+          liveStatus === 'SENT' ||
+          liveStatus === 'REPLIED' ||
+          liveStatus === 'BOUNCED' ||
+          liveStatus === 'UNSUBSCRIBED' ||
+          liveStatus === 'FALLBACK_SENT'
+        ) {
+          alreadyReconciledCount++;
+          continue;
+        }
+        const sentAtIso = new Date(entry.ts).toISOString();
+        const nextActionDate = entry.na || computeNextActionDateIso(entry.ts, FOLLOWUP_DELAY_DAYS);
+        const cellUpdates = [
+          { col: 1, value: 'SENT' },
+          { col: 9, value: sentAtIso },
+          { col: 10, value: sanitizeCellValue('Successfully dispatched via Gmail (reconciled)') },
+        ];
+        if (followUpCols.threadIdCol && entry.th) {
+          cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizeCellValue(entry.th) });
+        }
+        if (followUpCols.followupStageCol) {
+          cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
+        }
+        if (followUpCols.nextActionDateCol) {
+          cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
+        }
+        writeRowCellsBatched_(sheet, targetRow, cellUpdates);
+        wroteAny = true;
+        pendingWriteEntries.push(entry);
+      } else if (entry.k === 'f') {
+        const existingNotes = String(sheet.getRange(targetRow, 10).getValue() || '').trim();
+        const followupNote =
+          '[' +
+          new Date(entry.ts).toISOString() +
+          '] Sent 7-day in-thread follow-up (stage ' +
+          MAX_FOLLOWUP_STAGE +
+          ')';
+        const mergedNotes =
+          existingNotes && existingNotes.indexOf(followupNote) === -1
+            ? existingNotes + ' | ' + followupNote
+            : existingNotes || followupNote;
+        const sanitizedMergedNotes = sanitizeCellValue(mergedNotes);
+
+        if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
+          writeRowCellsBatched_(sheet, targetRow, [
+            { col: 10, value: sanitizedMergedNotes },
+            { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+          ]);
+          writeRowCellsBatched_(sheet, targetRow, [
+            { col: followUpCols.nextActionDateCol, value: '' },
+          ]);
+        } else {
+          writeRowCellsBatched_(sheet, targetRow, [
+            { col: 10, value: sanitizedMergedNotes },
+            { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+            { col: followUpCols.nextActionDateCol, value: '' },
+          ]);
+        }
+        wroteAny = true;
+        pendingWriteEntries.push(entry);
+      }
+    } catch (reconcileErr) {
+      Logger.log(
+        'Pending sent ledger reconciliation failed for ' +
+          entry.e +
+          ' [' +
+          tabName +
+          ' row ' +
+          entry.r +
+          ']: ' +
+          reconcileErr
+      );
+      remainingEntries.push(entry);
+    }
+  }
+
+  let reconciledCount = alreadyReconciledCount;
+  if (wroteAny) {
+    try {
+      safeSpreadsheetFlush();
+      reconciledCount += pendingWriteEntries.length;
+      clearOutreachPipelineSnapshot_(pipelineSnapshot);
+      writePendingSentLedger_(remainingEntries, nowMs);
+    } catch (flushErr) {
+      Logger.log(
+        'Pending sent ledger reconciliation flush failed; retaining pending entries: ' + flushErr
+      );
+      const retained = pendingWriteEntries.concat(remainingEntries);
+      writePendingSentLedger_(retained, nowMs);
+      return {
+        attempted: entries.length,
+        reconciled: alreadyReconciledCount,
+        remaining: retained.length,
+      };
+    }
+  } else if (alreadyReconciledCount > 0) {
+    writePendingSentLedger_(remainingEntries, nowMs);
+  }
+
+  if (reconciledCount > 0) {
+    Logger.log(
+      'Reconciled ' +
+        reconciledCount +
+        ' pending outreach ledger entr' +
+        (reconciledCount === 1 ? 'y' : 'ies') +
+        ' (' +
+        remainingEntries.length +
+        ' remaining).'
+    );
+  }
+
+  return {
+    attempted: entries.length,
+    reconciled: reconciledCount,
+    remaining: remainingEntries.length,
+  };
+}
+
+/**
  * Scans both Spanish and English outreach tabs and builds a Map of normalized lowercase
- * recipient emails that already have a suppressed status (SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
+ * recipient emails that already have a suppressed status (SENDING, SENT, REPLIED, BOUNCED,
+ * FALLBACK_SENT, UNSUBSCRIBED) or an unreconciled entry in OUTREACH_PENDING_SENT_LEDGER.
  */
 function buildSuppressedRecipientsMap(ss, pipelineSnapshot) {
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
@@ -3689,6 +4085,16 @@ function buildSuppressedRecipientsMap(ss, pipelineSnapshot) {
       if (email && !suppressed.has(email)) {
         suppressed.set(email, { status: rowStatus, tab: tabName });
       }
+    }
+  }
+
+  const pendingEntries = readPendingSentLedger_();
+  for (let i = 0; i < pendingEntries.length; i++) {
+    const email = String(pendingEntries[i].e || '')
+      .trim()
+      .toLowerCase();
+    if (email && !suppressed.has(email)) {
+      suppressed.set(email, { status: 'SENDING', tab: 'pending_sent_ledger' });
     }
   }
 
@@ -4008,8 +4414,8 @@ function withOutreachWriteLock_(waitMs, contextLabel, callback) {
 }
 
 /**
- * Validates required compliance Script Properties, optional daily cap exhaustion, and Gmail
- * quota reserve before an outreach send loop starts.
+ * Validates required compliance Script Properties, optional daily cap exhaustion, Gmail
+ * quota reserve, and the bounce circuit breaker before an outreach send loop starts.
  */
 function validateOutreachSendPreflight_(options) {
   const opts = options || {};
@@ -4058,7 +4464,45 @@ function validateOutreachSendPreflight_(options) {
     return { ok: false, result: buildResult({ stoppedReason: 'quota_reserve', remainingQuota }) };
   }
 
-  return { ok: true, complianceConfig, quotaReserve, remainingQuota };
+  const circuitBreaker = evaluateBounceCircuitBreaker(opts.ss, 0, opts.pipelineSnapshot);
+  if (circuitBreaker && circuitBreaker.tripped) {
+    const cooldownDetail = circuitBreaker.cooldownUntil
+      ? ` Cooldown active until ${circuitBreaker.cooldownUntil}.`
+      : '';
+    const defaultBreakerLog =
+      `${opts.compliancePrefix || 'Outreach send'} PAUSED by bounce circuit breaker (${circuitBreaker.reason}): ` +
+      `rate=${circuitBreaker.bounceRatePct}% (${circuitBreaker.bouncedCount}/${circuitBreaker.totalDispatched}).${cooldownDetail}`;
+    const defaultBreakerAlert =
+      `Outreach sending is paused by the bounce circuit breaker (${circuitBreaker.reason}).\n` +
+      `Rolling bounce rate: ${circuitBreaker.bounceRatePct}% (${circuitBreaker.bouncedCount}/${circuitBreaker.totalDispatched}).` +
+      (circuitBreaker.cooldownUntil
+        ? `\nPersisted cooldown until: ${circuitBreaker.cooldownUntil}`
+        : '') +
+      `\n\nReview bounced recipients and run clearBounceCircuitBreakerCooldown() after remediation to resume early.`;
+    Logger.log(
+      typeof opts.formatCircuitBreakerLog === 'function'
+        ? opts.formatCircuitBreakerLog(circuitBreaker)
+        : defaultBreakerLog
+    );
+    if (opts.showAlert) {
+      showUiAlertIfAvailable(
+        opts.circuitBreakerAlertTitle || opts.quotaAlertTitle || 'Outreach Paused — Bounce Breaker',
+        typeof opts.formatCircuitBreakerAlertBody === 'function'
+          ? opts.formatCircuitBreakerAlertBody(circuitBreaker)
+          : defaultBreakerAlert
+      );
+    }
+    return {
+      ok: false,
+      result: buildResult({
+        stoppedReason: 'bounce_circuit_breaker',
+        circuitBreaker,
+        remainingQuota,
+      }),
+    };
+  }
+
+  return { ok: true, complianceConfig, quotaReserve, remainingQuota, circuitBreaker };
 }
 
 /**
@@ -4254,6 +4698,13 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
   let emailSent = false;
   let followUpCols = context.followUpCols || null;
   try {
+    // Write-ahead claim: persist SENDING before calling Gmail so post-send failures never leave row READY.
+    writeRowCellsBatched_(sheet, rowItem.rowIndex, [{ col: 1, value: 'SENDING' }]);
+    safeSpreadsheetFlush();
+    applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
+      status: 'SENDING',
+    });
+
     const compliantBody = ensureOutboundBodyCompliance(
       rowItem.body,
       context.isSpanish,
@@ -4276,23 +4727,48 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     const sentAtIso = new Date(sentAtMs).toISOString();
     const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
     const sanitizedThreadId = sanitizeCellValue(threadId);
-    followUpCols = followUpCols || resolveFollowUpColumns_(sheet, { ensure: true });
-    const cellUpdates = [
-      { col: 1, value: 'SENT' },
-      { col: 9, value: sentAtIso },
-      { col: 10, value: context.successNote },
-    ];
-    if (followUpCols.threadIdCol) {
-      cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizedThreadId });
+    const ledgerEntry = {
+      k: 'i',
+      t: encodeLedgerTabCode_(snapshotTabName || sheet.getName()),
+      r: rowItem.rowIndex,
+      e: normalizedRecipient,
+      ts: sentAtMs,
+      th: String(threadId || '').trim(),
+      na: nextActionDate,
+    };
+
+    const writebackResult = persistPostSendWriteback_({
+      startTimeMs: context.startTimeMs,
+      ledgerEntry,
+      writeFn: () => {
+        followUpCols = followUpCols || resolveFollowUpColumns_(sheet, { ensure: true });
+        const cellUpdates = [
+          { col: 1, value: 'SENT' },
+          { col: 9, value: sentAtIso },
+          { col: 10, value: context.successNote },
+        ];
+        if (followUpCols.threadIdCol) {
+          cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizedThreadId });
+        }
+        if (followUpCols.followupStageCol) {
+          cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
+        }
+        if (followUpCols.nextActionDateCol) {
+          cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
+        }
+        writeRowCellsBatched_(sheet, rowItem.rowIndex, cellUpdates);
+        safeSpreadsheetFlush();
+      },
+    });
+
+    if (!writebackResult.ok) {
+      invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
+      Logger.log(
+        `Post-send sheet writeback failed for ${rowItem.recipient} (row ${rowItem.rowIndex}; email already sent, preserving SENDING/non-ERROR state, ledgerRecorded=${writebackResult.ledgerRecorded}): ${writebackResult.error}`
+      );
+      return { status: 'sent', remainingQuota, followUpCols };
     }
-    if (followUpCols.followupStageCol) {
-      cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
-    }
-    if (followUpCols.nextActionDateCol) {
-      cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
-    }
-    writeRowCellsBatched_(sheet, rowItem.rowIndex, cellUpdates);
-    safeSpreadsheetFlush();
+
     const sentPatch = {
       status: 'SENT',
       sentTimestamp: sentAtIso,
@@ -4378,6 +4854,7 @@ function batchSendActiveTabOutreach(targetTabName) {
     () => {
       const startTimeMs = Date.now();
       const ss = getTargetSpreadsheet();
+      reconcilePendingSentLedger_(ss, startTimeMs, null);
       let sheet = null;
       if (targetTabName === OUTREACH_TAB_ES || targetTabName === OUTREACH_TAB_EN) {
         sheet = ss.getSheetByName(targetTabName);
@@ -4394,10 +4871,12 @@ function batchSendActiveTabOutreach(targetTabName) {
 
       const tabName = sheet.getName();
       const preflight = validateOutreachSendPreflight_({
+        ss,
         compliancePrefix: `Blocked outreach send on ${tabName}`,
         showAlert: true,
         complianceAlertTitle: `Outreach Configuration Error — ${tabName}`,
         quotaAlertTitle: `Outreach Batch Stopped — ${tabName}`,
+        circuitBreakerAlertTitle: `Outreach Batch Paused — ${tabName}`,
         formatQuotaLog: (rem, res) =>
           `Batch send stopped before starting on ${tabName}: remaining Gmail quota (${rem}) is at or below reserve (${res}).`,
         formatQuotaAlertBody: (rem, res) =>
@@ -4472,6 +4951,8 @@ function batchSendActiveTabOutreach(targetTabName) {
             remainingQuota,
             suppressedRecipients,
             followUpCols,
+            tabName,
+            startTimeMs,
             successNote: 'Successfully dispatched via Gmail',
             suppressionTabLabel: 'current run',
             formatDuplicateLog: (item, note) =>
@@ -5881,10 +6362,55 @@ function parseSentTimestampMs(rawValue) {
 }
 
 /**
+ * Clears any persisted bounce circuit breaker cooldown from Script Properties after
+ * operator review and remediation.
+ */
+function clearBounceCircuitBreakerCooldown() {
+  let previousCooldownUntil = null;
+  try {
+    if (
+      typeof PropertiesService !== 'undefined' &&
+      PropertiesService &&
+      typeof PropertiesService.getScriptProperties === 'function'
+    ) {
+      const props = PropertiesService.getScriptProperties();
+      if (props) {
+        previousCooldownUntil = props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) || null;
+        if (typeof props.deleteProperty === 'function') {
+          props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
+          props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_REASON_PROPERTY);
+        } else if (typeof props.setProperty === 'function') {
+          props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, '');
+          props.setProperty(BOUNCE_BREAKER_COOLDOWN_REASON_PROPERTY, '');
+        }
+      }
+    }
+  } catch (err) {
+    Logger.log('Warning: could not clear bounce circuit breaker cooldown: ' + err);
+  }
+
+  Logger.log(
+    'Cleared persisted bounce circuit breaker cooldown (previous=' +
+      (previousCooldownUntil || 'none') +
+      ').'
+  );
+  showUiAlertIfAvailable(
+    'Bounce Circuit Breaker Cleared',
+    previousCooldownUntil
+      ? 'Cleared persisted bounce circuit breaker cooldown (was active until ' +
+          previousCooldownUntil +
+          ').'
+      : 'No active bounce circuit breaker cooldown was set.'
+  );
+  return { cleared: true, previousCooldownUntil };
+}
+
+/**
  * Evaluates the rolling email-only bounce-rate circuit breaker across both outreach tabs.
- * Excludes manual FALLBACK_SENT rows and filters by Sent Timestamp over a rolling day window
- * (falling back to the latest N dispatched email rows when timestamps are absent).
- * Pauses automatic sending when hard bounces exceed the configured rate or single-run burst cap.
+ * Excludes manual FALLBACK_SENT and incomplete SENDING rows, filters by Sent Timestamp over a
+ * rolling day window (falling back to the latest N dispatched email rows when timestamps are
+ * absent), persists run_bounce_burst trips to Script Properties for a configurable cooldown
+ * (default 24h), and checks any active persisted cooldown on every evaluation.
  */
 function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
@@ -5913,8 +6439,43 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
     DEFAULT_BOUNCE_WINDOW_MAX_ROWS,
     1
   );
+  const cooldownHours = getConfiguredIntProperty(
+    BOUNCE_BREAKER_COOLDOWN_HOURS_PROPERTY,
+    DEFAULT_BOUNCE_BREAKER_COOLDOWN_HOURS,
+    1
+  );
 
-  const cutoffMs = Date.now() - windowDays * 24 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+  let persistedCooldownUntilMs = null;
+  let persistedCooldownReason = '';
+  try {
+    if (
+      typeof PropertiesService !== 'undefined' &&
+      PropertiesService &&
+      typeof PropertiesService.getScriptProperties === 'function'
+    ) {
+      const props = PropertiesService.getScriptProperties();
+      const rawUntil = props ? props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) : null;
+      const rawReason = props ? props.getProperty(BOUNCE_BREAKER_COOLDOWN_REASON_PROPERTY) : null;
+      if (rawUntil && String(rawUntil).trim()) {
+        const trimmed = String(rawUntil).trim();
+        const asNum = /^\d+$/.test(trimmed) ? Number(trimmed) : Date.parse(trimmed);
+        if (Number.isFinite(asNum) && asNum > 0) {
+          if (asNum > nowMs) {
+            persistedCooldownUntilMs = asNum;
+            persistedCooldownReason = String(rawReason || '').trim() || 'run_bounce_burst';
+          } else if (typeof props.deleteProperty === 'function') {
+            props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
+            props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_REASON_PROPERTY);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    Logger.log('Warning: could not read bounce circuit breaker cooldown: ' + err);
+  }
+
+  const cutoffMs = nowMs - windowDays * 24 * 60 * 60 * 1000;
   const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
   const timestampedRows = [];
   const untimestampedByTab = [];
@@ -5981,9 +6542,48 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
   const rateTripped = totalDispatched >= minSample && bounceRatePct >= maxBounceRatePct;
   const runBurstTripped = recentRunBounces >= maxRunBounces;
 
+  let effectiveCooldownUntilMs = persistedCooldownUntilMs;
+  if (runBurstTripped) {
+    const newCooldownUntilMs = nowMs + cooldownHours * 60 * 60 * 1000;
+    effectiveCooldownUntilMs =
+      persistedCooldownUntilMs !== null
+        ? Math.max(persistedCooldownUntilMs, newCooldownUntilMs)
+        : newCooldownUntilMs;
+    try {
+      if (
+        typeof PropertiesService !== 'undefined' &&
+        PropertiesService &&
+        typeof PropertiesService.getScriptProperties === 'function'
+      ) {
+        const props = PropertiesService.getScriptProperties();
+        if (props && typeof props.setProperty === 'function') {
+          props.setProperty(
+            BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY,
+            new Date(effectiveCooldownUntilMs).toISOString()
+          );
+          props.setProperty(BOUNCE_BREAKER_COOLDOWN_REASON_PROPERTY, 'run_bounce_burst');
+        }
+      }
+    } catch (err) {
+      Logger.log('Warning: could not persist bounce circuit breaker cooldown: ' + err);
+    }
+  }
+
+  const persistedCooldownActive =
+    persistedCooldownUntilMs !== null && persistedCooldownUntilMs > nowMs;
+  const cooldownActive = runBurstTripped || persistedCooldownActive;
+  const tripped = rateTripped || cooldownActive;
+  const reason = runBurstTripped
+    ? 'run_bounce_burst'
+    : persistedCooldownActive
+      ? persistedCooldownReason || 'run_bounce_burst'
+      : rateTripped
+        ? 'bounce_rate_exceeded'
+        : 'ok';
+
   return {
-    tripped: rateTripped || runBurstTripped,
-    reason: runBurstTripped ? 'run_bounce_burst' : rateTripped ? 'bounce_rate_exceeded' : 'ok',
+    tripped: tripped,
+    reason: reason,
     bouncedCount: bouncedCount,
     totalDispatched: totalDispatched,
     bounceRatePct: bounceRatePct,
@@ -5994,6 +6594,11 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
     windowDays: windowDays,
     windowMaxRows: windowMaxRows,
     windowMode: windowMode,
+    cooldownActive: cooldownActive,
+    cooldownUntil: effectiveCooldownUntilMs
+      ? new Date(effectiveCooldownUntilMs).toISOString()
+      : null,
+    cooldownHours: cooldownHours,
   };
 }
 
@@ -6015,6 +6620,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
       const ss = (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
       const effectiveSnapshot = pipelineSnapshot || createOutreachPipelineSnapshot_(ss);
       try {
+        reconcilePendingSentLedger_(ss, startedAt, effectiveSnapshot);
         const configuredDailyCap = getConfiguredIntProperty(
           DAILY_SEND_CAP_PROPERTY,
           DEFAULT_DAILY_SEND_CAP,
@@ -6026,6 +6632,8 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
             : configuredDailyCap;
 
         const preflight = validateOutreachSendPreflight_({
+          ss,
+          pipelineSnapshot: effectiveSnapshot,
           compliancePrefix: 'Blocked daily bilingual outreach send',
           maxSends: dailyCap,
           formatQuotaLog: (rem, res) =>
@@ -6131,6 +6739,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
             followUpCols: chosen.followUpCols,
             pipelineSnapshot: effectiveSnapshot,
             tabName: chosen.tabName,
+            startTimeMs: startedAt,
             successNote: 'Successfully dispatched via daily auto-send',
             suppressionTabLabel: chosen.tabName,
             formatSuccessLog: (rowItem) =>
@@ -6406,6 +7015,16 @@ function buildFollowUpBlockedRecipientsSet(ss, pipelineSnapshot) {
     }
   }
 
+  const pendingEntries = readPendingSentLedger_();
+  for (let i = 0; i < pendingEntries.length; i++) {
+    const email = String(pendingEntries[i].e || '')
+      .trim()
+      .toLowerCase();
+    if (email) {
+      blocked.add(email);
+    }
+  }
+
   return blocked;
 }
 
@@ -6570,6 +7189,7 @@ function sendDueFollowUps(options) {
       const ss = (sharedSnapshot && sharedSnapshot.ss) || getTargetSpreadsheet();
       const effectiveSnapshot = sharedSnapshot || createOutreachPipelineSnapshot_(ss);
       try {
+        reconcilePendingSentLedger_(ss, startedAt, effectiveSnapshot);
         const configuredDailyCap = getConfiguredIntProperty(
           DAILY_SEND_CAP_PROPERTY,
           DEFAULT_DAILY_SEND_CAP,
@@ -6581,10 +7201,13 @@ function sendDueFollowUps(options) {
             : configuredDailyCap;
 
         const preflight = validateOutreachSendPreflight_({
+          ss,
+          pipelineSnapshot: effectiveSnapshot,
           compliancePrefix: 'Blocked outreach follow-up send',
           showAlert,
           complianceAlertTitle: 'Follow-Up Configuration Error',
           quotaAlertTitle: 'Follow-Up Pass Stopped',
+          circuitBreakerAlertTitle: 'Follow-Up Pass Paused — Bounce Breaker',
           maxSends,
           formatQuotaLog: (rem, res) =>
             `Follow-up pass stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
@@ -6869,40 +7492,71 @@ function sendDueFollowUps(options) {
                   ? existingNotes + ' | ' + followupNote
                   : followupNote;
                 const sanitizedMergedNotes = sanitizeCellValue(mergedNotes);
+                const ledgerEntry = {
+                  k: 'f',
+                  t: encodeLedgerTabCode_(tabName),
+                  r: rowIndex,
+                  e: recipient,
+                  ts: sentAtMs,
+                };
 
-                if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
-                  // Non-contiguous reverse layout: write Follow-Up Stage before Next Action Date.
-                  writeRowCellsBatched_(sheet, rowIndex, [
-                    { col: 10, value: sanitizedMergedNotes },
-                    { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
-                  ]);
-                  writeRowCellsBatched_(sheet, rowIndex, [
-                    { col: followUpCols.nextActionDateCol, value: '' },
-                  ]);
-                } else {
-                  writeRowCellsBatched_(sheet, rowIndex, [
-                    { col: 10, value: sanitizedMergedNotes },
-                    { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
-                    { col: followUpCols.nextActionDateCol, value: '' },
-                  ]);
-                }
-                safeSpreadsheetFlush();
-                hasPendingFlush = false;
-                applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
-                  followupStage: MAX_FOLLOWUP_STAGE,
-                  nextActionDate: '',
-                  notes: sanitizedMergedNotes,
+                const writebackResult = persistPostSendWriteback_({
+                  startTimeMs: startedAt,
+                  ledgerEntry,
+                  writeFn: () => {
+                    if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
+                      // Non-contiguous reverse layout: write Follow-Up Stage before Next Action Date.
+                      writeRowCellsBatched_(sheet, rowIndex, [
+                        { col: 10, value: sanitizedMergedNotes },
+                        { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                      ]);
+                      writeRowCellsBatched_(sheet, rowIndex, [
+                        { col: followUpCols.nextActionDateCol, value: '' },
+                      ]);
+                    } else {
+                      writeRowCellsBatched_(sheet, rowIndex, [
+                        { col: 10, value: sanitizedMergedNotes },
+                        { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                        { col: followUpCols.nextActionDateCol, value: '' },
+                      ]);
+                    }
+                    safeSpreadsheetFlush();
+                  },
                 });
 
-                Logger.log(
-                  'Sent 7-day follow-up [' +
-                    tabName +
-                    '] to: ' +
-                    recipient +
-                    ' (thread=' +
-                    threadId +
-                    ')'
-                );
+                if (!writebackResult.ok) {
+                  errorCount++;
+                  Logger.log(
+                    'Post-send sheet writeback failed for follow-up [' +
+                      tabName +
+                      '] row ' +
+                      rowIndex +
+                      ' (' +
+                      recipient +
+                      '; email already sent, ledgerRecorded=' +
+                      writebackResult.ledgerRecorded +
+                      '): ' +
+                      writebackResult.error
+                  );
+                  invalidateOutreachTabSnapshot_(effectiveSnapshot, tabName);
+                } else {
+                  hasPendingFlush = false;
+                  applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                    followupStage: MAX_FOLLOWUP_STAGE,
+                    nextActionDate: '',
+                    notes: sanitizedMergedNotes,
+                  });
+
+                  Logger.log(
+                    'Sent 7-day follow-up [' +
+                      tabName +
+                      '] to: ' +
+                      recipient +
+                      ' (thread=' +
+                      threadId +
+                      ')'
+                  );
+                }
               } catch (sendErr) {
                 errorCount++;
                 if (emailSent) {

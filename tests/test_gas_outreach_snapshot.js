@@ -599,11 +599,11 @@ function runTests() {
       }),
     ]);
 
-    const { sandbox, mockSpreadsheet } = loadSandbox({
+    const { sandbox, mockSpreadsheet, sentEmails } = loadSandbox({
       sheets: { 'Outreach - English': enSheet },
       dateNow: () => todayMs,
       flushHandler: () => {
-        if (failFlush) {
+        if (failFlush && sentEmails.length > 0) {
           throw new Error('Simulated Sheets flush failure');
         }
       },

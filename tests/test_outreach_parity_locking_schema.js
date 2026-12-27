@@ -988,4 +988,105 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 }
 
+// ---------------------------------------------------------------------------
+// 8. OUTREACH_PENDING_SENT_LEDGER payload bounding (< 9 KB), pruning & MAX_EXECUTION_MS guard
+// ---------------------------------------------------------------------------
+{
+  const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+  const propsStore = {};
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    Logger: { log: () => {} },
+    Utilities: { sleep: () => {} },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+        setProperty: (k, v) => {
+          propsStore[k] = String(v);
+        },
+        deleteProperty: (k) => {
+          delete propsStore[k];
+        },
+      }),
+    },
+    SpreadsheetApp: { flush: () => {} },
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    Map,
+    Set,
+    RegExp,
+    Error,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    encodeURIComponent,
+  };
+  vm.createContext(sandbox);
+  sandbox.__nowMs = () => nowMs;
+  vm.runInContext('Date.now = __nowMs;', sandbox);
+  vm.runInContext(OUTREACH_CODE, sandbox, { filename: 'gas_outreach/Code.js' });
+
+  // Append 150 compact entries + expired entries -> serialized payload must remain well below 9 KB
+  const bulk = [];
+  bulk.push({
+    k: 'i',
+    t: 'EN',
+    r: 2,
+    e: 'expired@example.com',
+    ts: nowMs - 45 * 24 * 60 * 60 * 1000,
+    th: 'thr_exp',
+    na: '2026-11-15',
+  });
+  for (let i = 0; i < 150; i++) {
+    bulk.push({
+      k: 'i',
+      t: 'EN',
+      r: i + 2,
+      e: `lead${i}@bounded-ledger-test.example`,
+      ts: nowMs - (150 - i) * 1000,
+      th: `thr_bound_${i}`,
+      na: '2026-12-29',
+    });
+  }
+  sandbox.writePendingSentLedger_(bulk, nowMs);
+  const raw = propsStore.OUTREACH_PENDING_SENT_LEDGER || '';
+  assert.ok(
+    raw.length > 0 && raw.length <= 7500,
+    `Ledger payload must stay <= 7500 bytes (got ${raw.length})`
+  );
+  const parsed = JSON.parse(raw);
+  assert.ok(
+    !parsed.some((e) => e.e === 'expired@example.com'),
+    'Expired entries must be pruned from OUTREACH_PENDING_SENT_LEDGER'
+  );
+  assert.strictEqual(
+    parsed[parsed.length - 1].e,
+    'lead149@bounded-ledger-test.example',
+    'Newest entries must be preserved when trimming oldest entries'
+  );
+
+  // Respect MAX_EXECUTION_MS during reconciliation
+  const elapsedStart = nowMs - 270001;
+  const mockSs = { getSheetByName: () => null };
+  const reconcileRes = sandbox.reconcilePendingSentLedger_(mockSs, elapsedStart, null);
+  assert.strictEqual(
+    reconcileRes.reconciled,
+    0,
+    'Reconciliation must stop immediately when MAX_EXECUTION_MS is reached'
+  );
+  assert.strictEqual(reconcileRes.remaining, parsed.length);
+
+  console.log(
+    '  ✓ OUTREACH_PENDING_SENT_LEDGER stays bounded below 9 KB with TTL pruning and respects MAX_EXECUTION_MS'
+  );
+}
+
 console.log('✅ All Outreach Parity, Locking & Schema-Safe Fix Tests passed!');

@@ -2431,19 +2431,29 @@ function runTests() {
       );
     }
 
-    // 2 immediate SENT flushes (per-row flushes skipped on ERROR rows; all preceding ERROR rows flushed on 1st SENT)
+    // 2 pre-send SENDING claim flushes + 2 post-send SENT flushes (still 0 per-row flushes on ERROR rows)
     assert.strictEqual(
       flushEvents.length,
-      2,
-      'Expected immediate flush after every SENT write and no redundant per-row flushes on ERROR writes'
+      4,
+      'Expected pre-send SENDING claim flush + post-send SENT flush per sent row and no per-row flushes on ERROR writes'
     );
     assert.strictEqual(
       flushEvents[0].sentSoFar,
+      0,
+      'First SENDING claim flush occurs before 1st send'
+    );
+    assert.strictEqual(
+      flushEvents[1].sentSoFar,
       1,
       'First SENT flush must occur immediately after 1st send'
     );
     assert.strictEqual(
-      flushEvents[1].sentSoFar,
+      flushEvents[2].sentSoFar,
+      1,
+      'Second SENDING claim flush occurs before 2nd send'
+    );
+    assert.strictEqual(
+      flushEvents[3].sentSoFar,
       2,
       'Second SENT flush must occur immediately after 2nd send'
     );
@@ -3070,7 +3080,7 @@ function runTests() {
       assert.strictEqual(callOrder[1], 'detectAndMarkBounces');
       assert.ok(callOrder[2].startsWith('send:'));
       assert.strictEqual(sentEmails.length, 4);
-      assert.strictEqual(flushEvents.length, 4);
+      assert.strictEqual(flushEvents.length, 8);
       assert.strictEqual(sleepCalls.length, 3);
       assert.ok(lockEvents.some((e) => e.action === 'tryLock' && e.acquired));
       assert.ok(lockEvents.some((e) => e.action === 'releaseLock'));
@@ -3594,7 +3604,7 @@ function runTests() {
           'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
         },
         flushHandler: () => {
-          if (flushThrows) {
+          if (flushThrows && sentEmails.length > 0) {
             flushThrows = false;
             throw new Error('SpreadsheetApp.flush transient timeout');
           }

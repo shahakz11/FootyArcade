@@ -183,6 +183,7 @@ function loadSandbox({
   uiAvailable = false,
   initialTriggers = [],
   sendEmailError = null,
+  flushHandler = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const draftSends = [];
@@ -314,7 +315,10 @@ function loadSandbox({
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
       flush: () => {
-        flushCalls.push({ sentSoFar: sentEmails.length });
+        flushCalls.push({ sentSoFar: sentEmails.length, draftSendsSoFar: draftSends.length });
+        if (typeof flushHandler === 'function') {
+          flushHandler({ sentSoFar: sentEmails.length, draftSendsSoFar: draftSends.length });
+        }
       },
       newDataValidation: () => ({
         requireValueInList() {
@@ -446,6 +450,7 @@ function loadSandbox({
     menuItems,
     lockEvents,
     triggers,
+    propsMap,
   };
 }
 
@@ -490,11 +495,12 @@ function runTests() {
     assert.deepStrictEqual(esSheet._rows[0], FULL_HEADERS);
     assert.strictEqual(esSheet._rows[1].length, 13);
 
-    // SUPPRESSED_SEND_STATUSES remains unchanged for initial-send deduplication
+    // SUPPRESSED_SEND_STATUSES includes SENDING alongside existing terminal/dispatched statuses
     const suppressed = JSON.parse(
       JSON.stringify(vm.runInContext('SUPPRESSED_SEND_STATUSES.slice()', sandbox))
     );
     assert.deepStrictEqual(suppressed, [
+      'SENDING',
       'SENT',
       'REPLIED',
       'BOUNCED',
@@ -2735,10 +2741,17 @@ function runTests() {
       assert.strictEqual(res.sentEs, 0);
       assert.strictEqual(res.skipped, 1, 'Duplicate row 3 must be skipped via suppression sets');
       assert.strictEqual(res.errors, 1, 'Writeback failure must still increment errorCount');
+      const pacingSleeps = sleepCalls.filter((ms) => ms >= 1500);
+      const retrySleeps = sleepCalls.filter((ms) => ms < 1500);
       assert.strictEqual(
-        sleepCalls.length,
+        pacingSleeps.length,
         2,
         'paceOutreachSend_ must run after both delivered emails, including the writeback-failed row'
+      );
+      assert.strictEqual(
+        retrySleeps.length,
+        1,
+        'Post-send writeback failure must perform one bounded retry pause'
       );
       assert.ok(
         logMessages.some((m) => m.includes('Post-send sheet writeback failed for follow-up')),
@@ -2851,9 +2864,14 @@ function runTests() {
       assert.strictEqual(pipeRes.followups.errors, 1);
       assert.strictEqual(pipeRes.followups.stoppedReason, 'daily_cap');
       assert.strictEqual(
-        sleepCalls.length,
+        sleepCalls.filter((ms) => ms >= 1500).length,
         0,
         'Stopping at daily_cap after row 2 must break before paceOutreachSend_'
+      );
+      assert.strictEqual(
+        sleepCalls.filter((ms) => ms < 1500).length,
+        1,
+        'Post-send writeback failure must perform one bounded retry pause before falling back to ledger'
       );
       assert.strictEqual(
         draftSends.length,
@@ -2948,6 +2966,219 @@ function runTests() {
 
     console.log(
       '  ✓ Post-send sheet writeback failures record counts/suppression, enforce daily_cap across runDailyOutreachPipeline, pace sends, and preserve pre-send error backoff'
+    );
+  }
+
+  // 12. Write-ahead SENDING claim, post-send writeback retry, PropertiesService ledger, and startup reconciliation
+  {
+    const nowMs = Date.parse('2026-12-22T09:00:00.000Z');
+
+    // 12a: Initial send post-send writeback fails persistently -> row stays SENDING, ledger recorded, next run reconciles to SENT without re-sending
+    {
+      let failPostSendWrites = true;
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'READY',
+          'Ledger Initial Co',
+          'Editorial',
+          'ledger-init@partner.example',
+          'Web',
+          'https://ledger-init.example',
+          'Initial Subject',
+          'Initial Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const origGetRange = enSheet.getRange;
+      enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+        const range = origGetRange(r, c, nr, nc);
+        if (failPostSendWrites && r === 2 && c === 1 && enSheet._rows[1][0] === 'SENDING') {
+          return Object.assign({}, range, {
+            setValues: () => {
+              throw new Error('Simulated persistent post-send writeback failure');
+            },
+          });
+        }
+        return range;
+      };
+
+      const { sandbox, draftSends, propsMap, sleepCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+        dateNow: () => nowMs,
+      });
+
+      const firstRun = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(firstRun.sent, 1);
+      assert.strictEqual(draftSends.length, 1);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'SENDING',
+        'Row must remain SENDING when post-send writeback and retry both fail'
+      );
+      assert.strictEqual(
+        sleepCalls.filter((ms) => ms < 1500).length,
+        1,
+        'Post-send writeback must retry once after a short pause'
+      );
+      assert.ok(
+        propsMap.OUTREACH_PENDING_SENT_LEDGER,
+        'Failed post-send writeback must record entry in OUTREACH_PENDING_SENT_LEDGER'
+      );
+      const ledgerEntries = JSON.parse(propsMap.OUTREACH_PENDING_SENT_LEDGER);
+      assert.strictEqual(ledgerEntries.length, 1);
+      assert.strictEqual(ledgerEntries[0].k, 'i');
+      assert.strictEqual(ledgerEntries[0].e, 'ledger-init@partner.example');
+
+      // Even if a duplicate READY row exists while ledger is unreconciled, buildSuppressedRecipientsMap suppresses it
+      const suppressedBeforeReconcile = sandbox.buildSuppressedRecipientsMap();
+      assert.ok(suppressedBeforeReconcile.has('ledger-init@partner.example'));
+
+      // Restore sheet writes and run again -> startup reconciliation updates row to SENT and clears ledger without sending a 2nd email
+      failPostSendWrites = false;
+      const secondRun = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(secondRun.sent, 0, 'Must not send duplicate email on next run');
+      assert.strictEqual(draftSends.length, 1);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'SENT',
+        'Startup reconciliation must restore SENDING row to SENT'
+      );
+      assert.strictEqual(enSheet._rows[1][11], 1);
+      assert.strictEqual(enSheet._rows[1][12], '2026-12-29');
+      assert.strictEqual(
+        propsMap.OUTREACH_PENDING_SENT_LEDGER,
+        undefined,
+        'Reconciled ledger entry must be removed from Script Properties'
+      );
+    }
+
+    // 12b: Follow-up post-send flush fails persistently -> ledger recorded, prevents duplicate follow-up on next run even if reconciliation fails, then reconciles to stage 2 when healthy
+    {
+      let failFollowupFlush = true;
+      const thr1 = createMockThread('thr_ledger_fu_1', [
+        createMockMessage('ops@playmaker.best', 'Initial pitch'),
+      ]);
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Ledger FollowUp Co',
+          'Editorial',
+          'ledger-fu@partner.example',
+          'Web',
+          'https://ledger-fu.example',
+          'FollowUp Subject',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_ledger_fu_1',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+
+      const origGetRange = enSheet.getRange;
+      enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+        const range = origGetRange(r, c, nr, nc);
+        if (failFollowupFlush && r === 2 && c >= 10) {
+          return Object.assign({}, range, {
+            setValues: () => {
+              throw new Error('Simulated persistent follow-up writeback failure');
+            },
+          });
+        }
+        return range;
+      };
+
+      const { sandbox, sentEmails, propsMap } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_ledger_fu_1: thr1 },
+        dateNow: () => nowMs,
+      });
+
+      const run1 = sandbox.sendDueFollowUps({ startTimeMs: nowMs, maxSends: 5 });
+      assert.strictEqual(run1.sent, 1);
+      assert.strictEqual(run1.errors, 1);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.ok(propsMap.OUTREACH_PENDING_SENT_LEDGER);
+
+      // Next run while writes still fail: reconciliation cannot update row, but buildFollowUpBlockedRecipientsSet merges ledger and blocks duplicate send!
+      const run2 = sandbox.sendDueFollowUps({ startTimeMs: nowMs, maxSends: 5 });
+      assert.strictEqual(
+        run2.sent,
+        0,
+        'Unreconciled ledger entry must prevent duplicate follow-up'
+      );
+      assert.strictEqual(sentEmails.length, 1);
+      assert.ok(propsMap.OUTREACH_PENDING_SENT_LEDGER, 'Entry must remain until reconciled');
+
+      // Restore writes: next run reconciles row to stage 2 + cleared Next Action Date and deletes ledger property
+      failFollowupFlush = false;
+      const run3 = sandbox.sendDueFollowUps({ startTimeMs: nowMs, maxSends: 5 });
+      assert.strictEqual(run3.sent, 0);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(enSheet._rows[1][11], 2);
+      assert.strictEqual(enSheet._rows[1][12], '');
+      assert.strictEqual(
+        propsMap.OUTREACH_PENDING_SENT_LEDGER,
+        undefined,
+        'Reconciled follow-up ledger entry must be removed from Script Properties'
+      );
+    }
+
+    // 12c: Transient post-send writeback failure succeeds on 1st retry -> no ledger entry written
+    {
+      let failOnce = true;
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'READY',
+          'Retry Ok Co',
+          'Editorial',
+          'retry-ok@partner.example',
+          'Web',
+          'https://retry-ok.example',
+          'Retry Subject',
+          'Retry Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const { sandbox, draftSends, propsMap } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+        dateNow: () => nowMs,
+        flushHandler: ({ draftSendsSoFar }) => {
+          if (failOnce && draftSendsSoFar > 0) {
+            failOnce = false;
+            throw new Error('Transient flush timeout');
+          }
+        },
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(res.sent, 1);
+      assert.strictEqual(draftSends.length, 1);
+      assert.strictEqual(enSheet._rows[1][0], 'SENT');
+      assert.strictEqual(
+        propsMap.OUTREACH_PENDING_SENT_LEDGER,
+        undefined,
+        'Successful retry must not leave an entry in OUTREACH_PENDING_SENT_LEDGER'
+      );
+    }
+
+    console.log(
+      '  ✓ Write-ahead SENDING claim, post-send retry, PropertiesService ledger suppression, and startup reconciliation verified'
     );
   }
 
