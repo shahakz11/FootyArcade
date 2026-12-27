@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "119"
+ASSET_VERSION = "120"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -3060,11 +3060,12 @@ def inject_static_day_nav_hrefs(
     max_back = int(max_back_days) if max_back_days is not None else 7
     p_num = int(puzzle_num) if puzzle_num is not None else 0
 
-    back_href = (
-        f"{game_id}_d{off + 1}.html"
-        if (off + 1 <= max_back and (p_num == 0 or p_num > 1))
-        else None
-    )
+    if off + 1 <= max_back and (p_num == 0 or p_num > 1):
+        back_href = f"{game_id}_d{off + 1}.html"
+    elif off >= max_back and p_num > 1:
+        back_href = f"{game_id}_p{p_num - 1}.html"
+    else:
+        back_href = None
     if off > 1:
         front_href = f"{game_id}_d{off - 1}.html"
     elif off == 1:

@@ -56,19 +56,19 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=119" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=119" />
-<link rel="modulepreload" href="../../games/chunks/chunk-GQGK64JR.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-UEJJ3FYQ.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-ZIM5P7U2.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=119"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=120" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=120" />
+<link rel="modulepreload" href="../../games/chunks/chunk-JXYRU3MF.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-UEJVSKCQ.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-W2T7FRRQ.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=120"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=120"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=120"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -888,9 +888,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=119"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=119"></script>
-<script defer src="../../games/footy-permalink.min.js?v=119"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=120"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=120"></script>
+<script defer src="../../games/footy-permalink.min.js?v=120"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 9, "main_player": {"player_id": 648046, "name": "Evan Ferguson", "nationality": "Ireland", "position": "Attack", "peak_value_eur": 65000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/648046-1681739980.jpg?lm=1"}, "teammates": [{"player_id": 687626, "name": "Moisés Caicedo", "nationality": "Ecuador", "position": "Midfield", "peak_value_eur": 110000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/687626-1660729724.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 22, "flag": "🇪🇨"}, {"player_id": 284857, "name": "Marc Cucurella", "nationality": "Spain", "position": "Defender", "peak_value_eur": 55000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/284857-1765185117.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 3, "flag": "🇪🇸"}, {"player_id": 565093, "name": "Bart Verbruggen", "nationality": "Netherlands", "position": "Goalkeeper", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/565093-1716990260.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 31, "flag": "🇳🇱"}, {"player_id": 668951, "name": "Matías Soulé", "nationality": "Argentina", "position": "Attack", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/668951-1725529266.jpg?lm=1", "shared_clubs": ["Roma"], "matches_together": 22, "flag": "🇦🇷"}, {"player_id": 410425, "name": "Yves Bissouma", "nationality": "Mali", "position": "Midfield", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/410425-1665607355.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 2, "flag": "🇲🇱"}, {"player_id": 339314, "name": "Deniz Undav", "nationality": "Germany", "position": "Attack", "peak_value_eur": 28000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/339314-1691999036.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 13, "flag": "🇩🇪"}, {"player_id": 991800, "name": "Luís Guilherme", "nationality": "Brazil", "position": "Attack", "peak_value_eur": 24000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/991800-1736160163.jpg?lm=1", "shared_clubs": ["West Ham United"], "matches_together": 3, "flag": "🇧🇷"}, {"player_id": 3333, "name": "James Milner", "nationality": "England", "position": "Midfield", "peak_value_eur": 21000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/3333-1662621121.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 19, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 641537, "name": "Tommaso Baldanzi", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/641537-1661764089.jpg?lm=1", "shared_clubs": ["Roma"], "matches_together": 7, "flag": "🇮🇹"}, {"player_id": 134270, "name": "Dan Burn", "nationality": "England", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/134270-1682340860.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 1, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}]};
@@ -912,7 +912,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=119"></script>
-<script defer src="../../games/engines/teammates.min.js?v=119"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=120"></script>
+<script defer src="../../games/engines/teammates.min.js?v=120"></script>
 </body>
 </html>

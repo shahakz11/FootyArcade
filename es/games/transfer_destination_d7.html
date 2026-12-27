@@ -48,18 +48,18 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=119"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=119"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-GQGK64JR.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-UEJJ3FYQ.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-ZIM5P7U2.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=120"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=120"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-JXYRU3MF.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-UEJVSKCQ.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-W2T7FRRQ.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=120"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=120" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=119"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=120"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",r=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),c=y==="mundial"?"world-cup":y;if(!c||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&(c!=="world-cup"||s==="club_connect")&&(c!=="europa-league"||s==="linem_up"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${c}/${s}`,I=`${z}/index.json${w}`,U=r(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=r(v),t.poolUrl=m,t.poolPromise=m?r(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -118,7 +118,7 @@
 <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-lg sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>DESTINO DE FICHAJE</span> <span class="fa-h1-mod">· Trayectorias de Fútbol</span></h1>
 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-<a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
+<a id="nav-back-btn" href="transfer_destination_p146.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
 </a>
@@ -790,9 +790,9 @@ Ediciones por Liga · Destino de Fichaje
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=119"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=119"></script>
-<script defer src="../../games/footy-permalink.min.js?v=119"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=120"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=120"></script>
+<script defer src="../../games/footy-permalink.min.js?v=120"></script>
 <script id="daily-game-data">
         const DAILY_DESTINATION_GAME = {"player_id": 199248, "player_name": "Bryan Cristante", "nationality": "Italy", "position": "Midfield", "transfers": [{"transfer_date": "2019-07-01 00:00:00", "from_club_name": "Atalanta", "from_club_id": 800, "to_club_name": "Roma", "to_club_id": 12, "transfer_fee": 30600000.0, "market_value_in_eur": 25000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2018-07-01 00:00:00", "from_club_name": "Benfica", "from_club_id": 294, "to_club_name": "Atalanta", "to_club_id": 800, "transfer_fee": 9500000.0, "market_value_in_eur": 25000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-09-01 00:00:00", "from_club_name": "AC Milan", "from_club_id": 5, "to_club_name": "Benfica", "to_club_id": 294, "transfer_fee": 5200000.0, "market_value_in_eur": 3000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Cubre traspasos sénior permanentes con coste verificado (excluye cesiones y agentes libres).";
@@ -804,7 +804,7 @@ Ediciones por Liga · Destino de Fichaje
         const DAY_OFFSET       = 7;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=119"></script>
-<script defer src="../../games/engines/transfer_destination.min.js?v=119"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=120"></script>
+<script defer src="../../games/engines/transfer_destination.min.js?v=120"></script>
 </body>
 </html>
