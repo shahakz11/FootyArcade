@@ -588,8 +588,29 @@ _LANG_PRIMARY_RE = re.compile(r"^[a-z]{2,3}$")
 _HTML_TAG_STRIP_RE = re.compile(r"<[^>]+>")
 
 VALID_PROSPECT_CATEGORY_KEYS = frozenset({"creator", "fantasy", "enterprise_scores", "editorial"})
-_CREATOR_CATEGORY_RE = re.compile(
-    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador|canal|show)\b",
+CLASSIFICATION_BODY_MAX_CHARS = 6000
+_TITLE_BLOCK_RE = re.compile(r"<title\b[^>]*>([\s\S]*?)</title\s*>", re.IGNORECASE)
+_H1_BLOCK_RE = re.compile(r"<h1\b[^>]*>([\s\S]*?)</h1\s*>", re.IGNORECASE)
+_CLASSIFICATION_CHROME_BLOCK_RES = (
+    re.compile(r"<head\b[^>]*>[\s\S]*?</head\s*>", re.IGNORECASE),
+    re.compile(r"<script\b[^>]*>[\s\S]*?</script\s*>", re.IGNORECASE),
+    re.compile(r"<style\b[^>]*>[\s\S]*?</style\s*>", re.IGNORECASE),
+    re.compile(r"<header\b[^>]*>[\s\S]*?</header\s*>", re.IGNORECASE),
+    re.compile(r"<nav\b[^>]*>[\s\S]*?</nav\s*>", re.IGNORECASE),
+    re.compile(r"<footer\b[^>]*>[\s\S]*?</footer\s*>", re.IGNORECASE),
+    re.compile(r"<aside\b[^>]*>[\s\S]*?</aside\s*>", re.IGNORECASE),
+)
+_META_DESCRIPTION_NAMES = frozenset({"description", "og:description", "twitter:description"})
+_CREATOR_HOST_DOMAIN_RE = re.compile(
+    r"(?:^|\.)(?:substack\.com|patreon\.com|youtube\.com|beehiiv\.com|linktr\.ee)$",
+    re.IGNORECASE,
+)
+_CREATOR_TIER1_CATEGORY_RE = re.compile(
+    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador)\b",
+    re.IGNORECASE,
+)
+_CREATOR_TIER2_CATEGORY_RE = re.compile(
+    r"\b(podcast|substack|patreon|creator|creador)\b",
     re.IGNORECASE,
 )
 _FANTASY_CATEGORY_RE = re.compile(
@@ -597,7 +618,7 @@ _FANTASY_CATEGORY_RE = re.compile(
     re.IGNORECASE,
 )
 _SCORES_CATEGORY_RE = re.compile(
-    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estadisticas|stats)\b",
+    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estad[ií]sticas|stats)\b",
     re.IGNORECASE,
 )
 
@@ -665,6 +686,65 @@ def is_html_language_compatible(detected_language: str, target_language: str) ->
     return detected == target
 
 
+def _is_dedicated_creator_host(domain: str) -> bool:
+    """Returns True when domain is a dedicated creator hosting platform (exact or subdomain)."""
+    host = str(domain or "").strip().lower()
+    if not host:
+        return False
+    host = re.sub(r"^https?://", "", host)
+    host = re.split(r"[/?#]", host, maxsplit=1)[0]
+    host = host.split(":", 1)[0].rstrip(".")
+    return bool(host and _CREATOR_HOST_DOMAIN_RE.search(host))
+
+
+def _clean_html_fragment_text(fragment: str) -> str:
+    """Strips HTML tags, unescapes entities, and normalizes whitespace."""
+    if not fragment:
+        return ""
+    return " ".join(html_module.unescape(_HTML_TAG_STRIP_RE.sub(" ", str(fragment))).split())
+
+
+def extract_classification_tiers(html: str) -> tuple[str, str]:
+    """Splits HTML into Tier 1 identity metadata (<title>, meta descriptions, <h1>) and
+    Tier 2 main body text with <head>, <script>, <style>, <header>, <nav>, <footer>,
+    and <aside> blocks stripped.
+    """
+    raw = str(html or "")
+    if not raw:
+        return "", ""
+
+    title_match = _TITLE_BLOCK_RE.search(raw)
+    title_text = _clean_html_fragment_text(title_match.group(1)) if title_match else ""
+
+    meta_descriptions: list[str] = []
+    for meta_match in _META_TAG_RE.finditer(raw):
+        attrs = _parse_tag_attrs(meta_match.group(1))
+        prop_or_name = (attrs.get("property") or attrs.get("name") or "").strip().lower()
+        if prop_or_name in _META_DESCRIPTION_NAMES:
+            content = attrs.get("content", "")
+            if content:
+                meta_descriptions.append(" ".join(content.split()))
+
+    no_script_style = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", raw)
+    h1_texts = [
+        cleaned
+        for match in _H1_BLOCK_RE.finditer(no_script_style)
+        if (cleaned := _clean_html_fragment_text(match.group(1)))
+    ]
+
+    tier1_parts = [
+        part for part in (title_text, " ".join(meta_descriptions), " ".join(h1_texts)) if part
+    ]
+    identity_text = " ".join(" ".join(tier1_parts).split())
+
+    stripped_body = raw
+    for block_re in _CLASSIFICATION_CHROME_BLOCK_RES:
+        stripped_body = block_re.sub(" ", stripped_body)
+    body_text = _clean_html_fragment_text(stripped_body)[:CLASSIFICATION_BODY_MAX_CHARS]
+
+    return identity_text, body_text
+
+
 def derive_prospect_category_key(
     *,
     source: str = "",
@@ -673,26 +753,32 @@ def derive_prospect_category_key(
     company: str = "",
     html: str = "",
 ) -> str:
-    """Derives canonical Apps Script categoryKey from source, bucket, and scraped metadata."""
+    """Derives canonical Apps Script categoryKey using tiered metadata-first classification."""
     source_lower = str(source or "").strip().lower()
     bucket_lower = str(category_bucket or "").strip().lower()
     if "itunes_podcasts" in source_lower or "podcast" in source_lower or "podcast" in bucket_lower:
         return "creator"
 
-    visible_text = ""
-    if html:
-        cleaned = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", str(html))
-        visible_text = " ".join(html_module.unescape(_HTML_TAG_STRIP_RE.sub(" ", cleaned)).split())[
-            :8000
-        ]
-
-    haystack = f"{domain or ''} {company or ''} {visible_text}"
-    if _CREATOR_CATEGORY_RE.search(haystack):
+    if _is_dedicated_creator_host(domain):
         return "creator"
-    if _FANTASY_CATEGORY_RE.search(haystack):
+
+    identity_text, body_text = extract_classification_tiers(html)
+
+    tier1_haystack = f"{domain or ''} {company or ''} {identity_text}"
+    if _FANTASY_CATEGORY_RE.search(tier1_haystack):
         return "fantasy"
-    if _SCORES_CATEGORY_RE.search(haystack):
+    if _SCORES_CATEGORY_RE.search(tier1_haystack):
         return "enterprise_scores"
+    if _CREATOR_TIER1_CATEGORY_RE.search(tier1_haystack):
+        return "creator"
+
+    if _FANTASY_CATEGORY_RE.search(body_text):
+        return "fantasy"
+    if _SCORES_CATEGORY_RE.search(body_text):
+        return "enterprise_scores"
+    if _CREATOR_TIER2_CATEGORY_RE.search(body_text):
+        return "creator"
+
     return "editorial"
 
 
@@ -1604,6 +1690,7 @@ def run_discovery_pipeline(
                 scan_kwargs: dict[str, any] = {
                     "language": lang,
                     "source": cand.get("source", "discovery"),
+                    "category_bucket": cand_bucket,
                 }
                 if lang_deadline is not None:
                     scan_kwargs["deadline"] = lang_deadline

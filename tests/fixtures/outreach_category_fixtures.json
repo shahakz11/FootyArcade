@@ -1,0 +1,222 @@
+[
+  {
+    "name": "repro_fantasyfootballscout",
+    "domain": "fantasyfootballscout.co.uk",
+    "company": "Fantasy Football Scout",
+    "source": "curated_directory",
+    "category_bucket": "football_media",
+    "isSpanish": false,
+    "expected": "fantasy",
+    "html": "<!doctype html><html lang=\"en\"><head><title>Fantasy Football Scout - FPL Tips, Team News &amp; Stats</title><meta name=\"description\" content=\"Fantasy Premier League tips, captain picks, and weekly newsletter updates.\"></head><body><header><nav><a href=\"/podcast\">Podcast</a><a href=\"https://youtube.com/@ffscout\">YouTube</a><button>Show Menu</button></nav></header><main><h1>Fantasy Premier League Gameweek 28 Scout Picks</h1><p>Best FPL differentials and fixture ticker. <button>Show more</button></p></main><aside><h3>Subscribe to our weekly newsletter</h3></aside><footer><a href=\"https://youtube.com/@ffscout\">YouTube</a> <a href=\"https://tiktok.com/@ffscout\">TikTok</a></footer></body></html>"
+  },
+  {
+    "name": "repro_fotmob",
+    "domain": "fotmob.com",
+    "company": "FotMob",
+    "source": "curated_directory",
+    "category_bucket": "football_media",
+    "isSpanish": false,
+    "expected": "enterprise_scores",
+    "html": "<!doctype html><html lang=\"en\"><head><title>FotMob - Football Live Scores, Fixtures &amp; Standings</title><meta property=\"og:description\" content=\"Live football scores, stats, ratings, and match fixtures worldwide.\"></head><body><header><nav><a href=\"/matches\">Matches</a><button>Show all leagues</button></nav></header><main><h1>Today's Live Scores &amp; Fixtures</h1><p>Premier League, Champions League, and LaLiga live ratings. <button>Show lineups</button></p></main><footer><p>Follow FotMob on YouTube, TikTok, and Twitch or sign up for our newsletter.</p></footer></body></html>"
+  },
+  {
+    "name": "repro_panenka",
+    "domain": "panenka.org",
+    "company": "Panenka",
+    "source": "curated_directory",
+    "category_bucket": "football_media",
+    "isSpanish": true,
+    "expected": "editorial",
+    "html": "<!doctype html><html lang=\"es\"><head><title>Panenka - El fútbol que se lee</title><meta name=\"description\" content=\"Revista mensual de cultura futbolística, reportajes y entrevistas.\"></head><body><header><nav><a href=\"/revista\">Revista</a><a href=\"/canal\">Canal</a><a href=\"https://youtube.com/panenka\">YouTube</a></nav></header><main><h1>Crónicas e historias del fútbol europeo</h1><p>Reportajes en profundidad y ensayos sobre el juego. <button>Show more</button></p></main><aside><h3>Suscríbete a nuestra newsletter semanal</h3><p>Escucha nuestro podcast en Spotify.</p></aside><footer><p>Síguenos en YouTube, TikTok y suscríbete a la newsletter de Panenka.</p></footer></body></html>"
+  },
+  {
+    "name": "repro_biwenger",
+    "domain": "biwenger.com",
+    "company": "Biwenger",
+    "source": "curated_directory",
+    "category_bucket": "football_media",
+    "isSpanish": true,
+    "expected": "fantasy",
+    "html": "<!doctype html><html lang=\"es\"><head><title>Biwenger - El juego Fantasy de fútbol líder</title><meta name=\"description\" content=\"Crea tu liga fantasy de LaLiga, gestiona alineaciones y ficha jugadores.\"></head><body><header><nav><a href=\"/canal\">Canal Oficial</a><a href=\"https://youtube.com/biwenger\">YouTube</a></nav></header><main><h1>Juega gratis a Biwenger Fantasy</h1><p>Alineaciones probables, cláusulas y mercado diario. <button>Show rules</button></p></main><footer><p>Síguenos en Twitch, TikTok y YouTube. Recibe nuestra newsletter.</p></footer></body></html>"
+  },
+  {
+    "name": "repro_espnfc",
+    "domain": "espnfc.com",
+    "company": "ESPN FC",
+    "source": "curated_directory",
+    "category_bucket": "football_media",
+    "isSpanish": false,
+    "expected": "enterprise_scores",
+    "html": "<!doctype html><html lang=\"en\"><head><title>ESPN FC - Live Soccer Scores, Stats &amp; Standings</title><meta name=\"twitter:description\" content=\"Latest football scores, fixtures, standings, and transfer news.\"></head><body><header><nav><a href=\"/watch\">ESPN FC Show</a><a href=\"https://youtube.com/espnfc\">YouTube</a></nav></header><main><h1>Live Soccer Scores and Standings</h1><p>Watch match highlights and click Show details for full stats.</p></main><aside><p>Watch the daily ESPN FC podcast and YouTube show.</p></aside><footer><p>Subscribe to our newsletter and follow us on TikTok and YouTube.</p></footer></body></html>"
+  },
+  {
+    "name": "creator_youtube_host",
+    "domain": "tifo.youtube.com",
+    "company": "Tifo Football",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>Tifo Football - Tactics &amp; Stats</title></head><body><main><h1>Tactical analysis and live scores</h1></main></body></html>"
+  },
+  {
+    "name": "creator_substack_host_beats_fantasy_keywords",
+    "domain": "fpltactics.substack.com",
+    "company": "FPL Tactics",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>FPL Tactics - Fantasy Premier League Weekly</title></head><body><main><h1>Weekly Fantasy Premier League picks</h1></main></body></html>"
+  },
+  {
+    "name": "creator_patreon_host",
+    "domain": "footballcharts.patreon.com",
+    "company": "Football Charts",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>Football Charts</title></head><body><main><h1>Match ratings and stats</h1></main></body></html>"
+  },
+  {
+    "name": "creator_beehiiv_host",
+    "domain": "touchline.beehiiv.com",
+    "company": "The Touchline",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>The Touchline</title></head><body><main><h1>Daily football briefing</h1></main></body></html>"
+  },
+  {
+    "name": "creator_linktree_host",
+    "domain": "linktr.ee",
+    "company": "Footy Creator",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>Footy Creator Links</title></head><body><main><h1>All my football links</h1></main></body></html>"
+  },
+  {
+    "name": "creator_itunes_podcast_override",
+    "domain": "careerwego.com",
+    "company": "Career We Go",
+    "source": "itunes_podcasts",
+    "category_bucket": "football_media",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>Career We Go - Premier League Trivia</title></head><body><main><h1>Weekly football trivia game</h1></main></body></html>"
+  },
+  {
+    "name": "creator_latam_podcast_bucket_override",
+    "domain": "charladefutbol.com",
+    "company": "Charla de Fútbol",
+    "source": "discovery",
+    "category_bucket": "latam_podcast",
+    "isSpanish": true,
+    "expected": "creator",
+    "html": "<html><head><title>Charla de Fútbol</title></head><body><main><h1>Actualidad del fútbol sudamericano</h1></main></body></html>"
+  },
+  {
+    "name": "creator_football_podcast_bucket_override",
+    "domain": "boxtoboxtalk.co.uk",
+    "company": "Box to Box Talk",
+    "source": "discovery",
+    "category_bucket": "football_podcast",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>Box to Box Talk</title></head><body><main><h1>English football discussion</h1></main></body></html>"
+  },
+  {
+    "name": "creator_tier1_meta_podcast_newsletter",
+    "domain": "tacticsweekly.example",
+    "company": "Tactics Weekly",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "creator",
+    "html": "<html><head><title>Tactics Weekly</title><meta name=\"description\" content=\"Weekly football podcast and newsletter for fans\"></head><body><main><p>Subscribe to our weekly analysis.</p></main></body></html>"
+  },
+  {
+    "name": "creator_tier2_strict_body_fallback",
+    "domain": "elvestuario.example",
+    "company": "El Vestuario",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": true,
+    "expected": "creator",
+    "html": "<html><head><title>El Vestuario</title></head><body><main><h1>Fútbol de barrio y análisis</h1><p>Escucha nuestro podcast semanal y apóyanos en Patreon como creador independiente.</p></main></body></html>"
+  },
+  {
+    "name": "editorial_show_and_canal_removed",
+    "domain": "diariofutbol.example",
+    "company": "Diario Fútbol",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": true,
+    "expected": "editorial",
+    "html": "<html><head><title>Diario Fútbol - Canal de Noticias</title></head><body><main><h1>Show de goles y canal de actualidad</h1><p>Show more articles on our canal oficial.</p></main></body></html>"
+  },
+  {
+    "name": "editorial_platform_tokens_in_body_only_ignored",
+    "domain": "futbolmoderno.example",
+    "company": "Fútbol Moderno",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": true,
+    "expected": "editorial",
+    "html": "<html><head><title>Fútbol Moderno</title><meta name=\"description\" content=\"Crónicas y análisis táctico de Primera División.\"></head><body><main><h1>Análisis de la jornada</h1><p>Suscríbete a nuestra newsletter y síguenos en YouTube, TikTok y Twitch para clips diarios.</p></main></body></html>"
+  },
+  {
+    "name": "editorial_chrome_stripped_creator_tokens",
+    "domain": "revistabalon.example",
+    "company": "Revista Balón",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": true,
+    "expected": "editorial",
+    "html": "<html><head><title>Revista Balón</title></head><body><header><p>Nuestro podcast oficial y Patreon</p></header><nav><a href=\"/substack\">Substack</a></nav><main><h1>Entrevistas exclusivas con entrenadores</h1><p>Periodismo deportivo independiente desde 2012.</p></main><aside><p>Apoya al creador en Patreon</p></aside><footer><p>Podcast semanal y newsletter en Substack</p></footer></body></html>"
+  },
+  {
+    "name": "tier1_scores_beats_tier1_creator_youtube",
+    "domain": "matchcenter.example",
+    "company": "Match Center",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "enterprise_scores",
+    "html": "<html><head><title>Match Center</title><meta name=\"description\" content=\"Watch highlights on YouTube and get our newsletter.\"></head><body><main><h1>Live Scores, Standings &amp; Match Stats</h1></main></body></html>"
+  },
+  {
+    "name": "tier2_body_fantasy_fallback",
+    "domain": "alineaciondiaria.example",
+    "company": "Alineación Diaria",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": true,
+    "expected": "fantasy",
+    "html": "<html><head><title>Alineación Diaria</title></head><body><main><h1>Previas de la jornada</h1><p>Recomendaciones para Comunio, Biwenger y tu equipo fantasy.</p></main></body></html>"
+  },
+  {
+    "name": "tier2_body_scores_fallback",
+    "domain": "marcadorfinal.example",
+    "company": "Marcador Final",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": true,
+    "expected": "enterprise_scores",
+    "html": "<html><head><title>Marcador Final</title></head><body><main><h1>Jornada en directo</h1><p>Consulta resultados, tablas y estadísticas actualizadas minuto a minuto.</p></main></body></html>"
+  },
+  {
+    "name": "plain_text_fallback_editorial",
+    "domain": "theathletic.com",
+    "company": "The Athletic",
+    "source": "manual",
+    "category_bucket": "",
+    "isSpanish": false,
+    "expected": "editorial",
+    "html": "football journalism and in-depth reporting"
+  }
+]

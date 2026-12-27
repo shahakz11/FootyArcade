@@ -971,16 +971,67 @@ function buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign, utmContent, utm
   return url;
 }
 
-/**
- * Extracts visible text, <title>, and meta description from HTML after stripping
- * <head>, <script>, and <style> blocks so CSS classes and icons do not skew classification.
- */
-function extractVisibleClassificationText(rawHtml) {
-  const html = String(rawHtml || '');
-  if (!html) return '';
+const CLASSIFICATION_BODY_MAX_CHARS = 6000;
+const CREATOR_HOST_DOMAIN_REGEX =
+  /(?:^|\.)(?:substack\.com|patreon\.com|youtube\.com|beehiiv\.com|linktr\.ee)$/i;
+const CREATOR_TIER1_CATEGORY_REGEX =
+  /\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador)\b/i;
+const CREATOR_TIER2_CATEGORY_REGEX = /\b(podcast|substack|patreon|creator|creador)\b/i;
+const FANTASY_CATEGORY_REGEX = /\b(fantasy|fpl|biwenger|comunio|alineaciones|draft|mister)\b/i;
+const SCORES_CATEGORY_REGEX =
+  /\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estad[ií]sticas|stats)\b/i;
 
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const titleText = titleMatch && titleMatch[1] ? titleMatch[1] : '';
+/**
+ * Decodes common named and numeric HTML entities without external libraries (Apps Script V8 safe).
+ */
+function decodeClassificationHtmlEntities(text) {
+  return String(text || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, dec) => {
+      const code = parseInt(dec, 10);
+      return Number.isFinite(code) && code > 0 ? String.fromCharCode(code) : ' ';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 ? String.fromCharCode(code) : ' ';
+    });
+}
+
+function cleanClassificationFragmentText(fragment) {
+  if (!fragment) return '';
+  return decodeClassificationHtmlEntities(String(fragment).replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isDedicatedCreatorHostDomain(domain) {
+  let host = String(domain || '')
+    .trim()
+    .toLowerCase();
+  if (!host) return false;
+  host = host.replace(/^https?:\/\//, '');
+  host = host.split(/[/?#]/)[0];
+  host = host.split(':')[0].replace(/\.+$/, '');
+  return Boolean(host && CREATOR_HOST_DOMAIN_REGEX.test(host));
+}
+
+/**
+ * Splits HTML into Tier 1 identity metadata (<title>, meta descriptions, <h1>) and
+ * Tier 2 main body text after stripping <head>, <script>, <style>, <header>, <nav>,
+ * <footer>, and <aside> blocks.
+ */
+function extractClassificationTiers(rawHtml) {
+  const html = String(rawHtml || '');
+  if (!html) return { identityText: '', bodyText: '' };
+
+  const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i);
+  const titleText =
+    titleMatch && titleMatch[1] ? cleanClassificationFragmentText(titleMatch[1]) : '';
 
   const metaDescriptions = [];
   const metaTagRegex = /<meta\b[^>]*>/gi;
@@ -988,78 +1039,146 @@ function extractVisibleClassificationText(rawHtml) {
   while ((metaTagMatch = metaTagRegex.exec(html)) !== null) {
     const tag = metaTagMatch[0];
     if (
-      /(?:name|property)\s*=\s*["'](?:description|og:description|twitter:description)["']/i.test(
+      /(?:^|[\s<])(?:name|property)\s*=\s*(?:"(?:description|og:description|twitter:description)"|'(?:description|og:description|twitter:description)'|(?:description|og:description|twitter:description)(?=[\s/>]))/i.test(
         tag
       )
     ) {
-      const contentMatch = tag.match(/content\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      const contentMatch = tag.match(/content\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/i);
       if (contentMatch) {
-        metaDescriptions.push(contentMatch[1] || contentMatch[2] || '');
+        const rawContent = contentMatch[1] || contentMatch[2] || contentMatch[3] || '';
+        const cleanedContent = decodeClassificationHtmlEntities(rawContent)
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (cleanedContent) {
+          metaDescriptions.push(cleanedContent);
+        }
       }
     }
   }
 
-  const bodyText = html
-    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, ' ')
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 6000);
+  const noScriptStyle = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ');
+  const h1Texts = [];
+  const h1Regex = /<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi;
+  let h1Match;
+  while ((h1Match = h1Regex.exec(noScriptStyle)) !== null) {
+    const cleanedH1 = cleanClassificationFragmentText(h1Match[1]);
+    if (cleanedH1) {
+      h1Texts.push(cleanedH1);
+    }
+  }
 
-  return (titleText + ' ' + metaDescriptions.join(' ') + ' ' + bodyText)
+  const identityText = [titleText, metaDescriptions.join(' '), h1Texts.join(' ')]
+    .filter(Boolean)
+    .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+  const bodyText = cleanClassificationFragmentText(
+    html
+      .replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/gi, ' ')
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, ' ')
+      .replace(/<header\b[^>]*>[\s\S]*?<\/header\s*>/gi, ' ')
+      .replace(/<nav\b[^>]*>[\s\S]*?<\/nav\s*>/gi, ' ')
+      .replace(/<footer\b[^>]*>[\s\S]*?<\/footer\s*>/gi, ' ')
+      .replace(/<aside\b[^>]*>[\s\S]*?<\/aside\s*>/gi, ' ')
+  ).slice(0, CLASSIFICATION_BODY_MAX_CHARS);
+
+  return { identityText, bodyText };
 }
 
 /**
- * Classifies a newly prospected domain into a pitch archetype based on domain,
- * company title, and visible homepage text/title/meta signals.
+ * Extracts visible text, <title>, meta description, and <h1> from HTML after stripping
+ * page chrome (<head>, <script>, <style>, <header>, <nav>, <footer>, <aside>).
  */
-function detectProspectCategory(domain, company, html, isSpanish) {
-  const visibleContent = extractVisibleClassificationText(html);
-  const haystack = (
+function extractVisibleClassificationText(rawHtml) {
+  const tiers = extractClassificationTiers(rawHtml);
+  return (tiers.identityText + ' ' + tiers.bodyText).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Classifies a newly prospected domain into a pitch archetype using tiered
+ * metadata-first matching and chrome-stripped body fallback.
+ */
+function detectProspectCategory(domain, company, html, isSpanish, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const sourceLower = String(opts.source || '')
+    .trim()
+    .toLowerCase();
+  const bucketLower = String(opts.categoryBucket || opts.category_bucket || '')
+    .trim()
+    .toLowerCase();
+
+  const makeCategory = (key) => {
+    if (key === 'creator') {
+      return {
+        key: 'creator',
+        label: isSpanish ? 'Creador / Podcast / Newsletter' : 'Creator / Podcast / Newsletter',
+      };
+    }
+    if (key === 'fantasy') {
+      return {
+        key: 'fantasy',
+        label: isSpanish ? 'Fantasy & Alineaciones' : 'Fantasy Football',
+      };
+    }
+    if (key === 'enterprise_scores') {
+      return {
+        key: 'enterprise_scores',
+        label: isSpanish ? 'Scores & Datos' : 'Live Scores & Stats',
+      };
+    }
+    return {
+      key: 'editorial',
+      label: isSpanish ? 'Medio Deportivo / Web' : 'Sports Media / Web',
+    };
+  };
+
+  if (
+    sourceLower.indexOf('itunes_podcasts') !== -1 ||
+    sourceLower.indexOf('podcast') !== -1 ||
+    bucketLower.indexOf('podcast') !== -1
+  ) {
+    return makeCategory('creator');
+  }
+
+  if (isDedicatedCreatorHostDomain(domain)) {
+    return makeCategory('creator');
+  }
+
+  const tiers = extractClassificationTiers(html);
+  const tier1Haystack = (
     String(domain || '') +
     ' ' +
     String(company || '') +
     ' ' +
-    visibleContent
+    tiers.identityText
   ).toLowerCase();
 
-  if (
-    /\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador|canal|show)\b/.test(
-      haystack
-    )
-  ) {
-    return {
-      key: 'creator',
-      label: isSpanish ? 'Creador / Podcast / Newsletter' : 'Creator / Podcast / Newsletter',
-    };
+  if (FANTASY_CATEGORY_REGEX.test(tier1Haystack)) {
+    return makeCategory('fantasy');
+  }
+  if (SCORES_CATEGORY_REGEX.test(tier1Haystack)) {
+    return makeCategory('enterprise_scores');
+  }
+  if (CREATOR_TIER1_CATEGORY_REGEX.test(tier1Haystack)) {
+    return makeCategory('creator');
   }
 
-  if (/\b(fantasy|fpl|biwenger|comunio|alineaciones|draft|mister)\b/.test(haystack)) {
-    return {
-      key: 'fantasy',
-      label: isSpanish ? 'Fantasy & Alineaciones' : 'Fantasy Football',
-    };
+  const tier2Body = tiers.bodyText.toLowerCase();
+  if (FANTASY_CATEGORY_REGEX.test(tier2Body)) {
+    return makeCategory('fantasy');
+  }
+  if (SCORES_CATEGORY_REGEX.test(tier2Body)) {
+    return makeCategory('enterprise_scores');
+  }
+  if (CREATOR_TIER2_CATEGORY_REGEX.test(tier2Body)) {
+    return makeCategory('creator');
   }
 
-  if (
-    /\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estadisticas|stats)\b/.test(
-      haystack
-    )
-  ) {
-    return {
-      key: 'enterprise_scores',
-      label: isSpanish ? 'Scores & Datos' : 'Live Scores & Stats',
-    };
-  }
-
-  return {
-    key: 'editorial',
-    label: isSpanish ? 'Medio Deportivo / Web' : 'Sports Media / Web',
-  };
+  return makeCategory('editorial');
 }
 
 /**
