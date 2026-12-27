@@ -52,7 +52,7 @@ ALLOWED_STATE_FILES: tuple[str, ...] = (
 
 SLOT_LEDGER_FILENAME = "shorts_slot_ledger.json"
 SLOT_PLATFORMS: tuple[str, ...] = ("youtube", "instagram", "tiktok")
-RETRYABLE_SKIP_REASONS: frozenset[str] = frozenset({"tiktok_inbox_full", "audit_required"})
+RETRYABLE_SKIP_REASONS: frozenset[str] = frozenset({"audit_required"})
 _PLATFORM_STATUS_RANK: dict[str, int] = {
     "completed": 3,
     "failed": 2,

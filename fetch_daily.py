@@ -255,10 +255,12 @@ def compact_compiled_game_html(html_text):
                     cm = re.fullmatch(r"(const\s+[A-Z0-9_]+\s*=\s*)([{\[].+);", s)
                     if cm:
                         try:
-                            val = json.dumps(
-                                json.loads(cm.group(2)),
-                                ensure_ascii=False,
-                                separators=(",", ":"),
+                            val = _escape_inline_script_json(
+                                json.dumps(
+                                    json.loads(cm.group(2)),
+                                    ensure_ascii=False,
+                                    separators=(",", ":"),
+                                )
                             )
                             s = f"{cm.group(1)}{val};"
                         except Exception:
