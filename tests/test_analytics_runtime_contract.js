@@ -1178,6 +1178,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Streak Freezes Remaining',
     'Backup Source',
     'Is Live Rarity',
+    'Parent Challenge ID',
+    'Retry After Sec',
+    'Retry Count',
     'CTA Slot',
     'Pick Rank',
   ];
@@ -8620,6 +8623,9 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('Streak Freezes Remaining'));
     assert.ok(fullHeaders.includes('Backup Source'));
     assert.ok(fullHeaders.includes('Is Live Rarity'));
+    assert.ok(fullHeaders.includes('Parent Challenge ID'));
+    assert.ok(fullHeaders.includes('Retry After Sec'));
+    assert.ok(fullHeaders.includes('Retry Count'));
     assert.ok(fullHeaders.includes('CTA Slot'));
     assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Pick Rank');
     gasCache.clear();
@@ -8668,6 +8674,9 @@ async function runSupportFormTests() {
         'Streak Freezes Remaining',
         'Backup Source',
         'Is Live Rarity',
+        'Parent Challenge ID',
+        'Retry After Sec',
+        'Retry Count',
         'CTA Slot',
         'Pick Rank',
       ],

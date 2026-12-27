@@ -35,34 +35,32 @@ export const FootyDailyProgress = (() => {
 
   function formatUtcCountdown(nowInput) {
     const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
-    const p = (n) => String(n).padStart(2, '0');
-    return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+    return [s / 3600, (s % 3600) / 60, s % 60].map((n) => String(n | 0).padStart(2, '0')).join(':');
   }
 
   function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
-    const isObj = opts && typeof opts === 'object';
-    const rawMs = isObj ? opts.intervalMs : opts;
-    const resolvedInterval = typeof rawMs === 'number' ? rawMs : 1000;
-    const rawCb = typeof opts === 'function' ? opts : isObj ? opts.onRollover : onRollover;
+    const rawMs = opts?.intervalMs ?? opts;
+    const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
     const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
     let lastDateStr = new Date().toISOString().slice(0, 10);
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
-    const timerId = setInterval(() => {
-      const now = new Date();
-      const currentDateStr = now.toISOString().slice(0, 10);
-      onTick?.(formatUtcCountdown(now));
-      if (currentDateStr !== lastDateStr) {
-        const prevDateStr = lastDateStr;
-        lastDateStr = currentDateStr;
-        rolloverCb?.(currentDateStr, prevDateStr);
-      }
-    }, resolvedInterval);
+    const timerId = setInterval(
+      () => {
+        const now = new Date();
+        const currentDateStr = now.toISOString().slice(0, 10);
+        onTick?.(formatUtcCountdown(now));
+        if (currentDateStr !== lastDateStr) {
+          const prevDateStr = lastDateStr;
+          lastDateStr = currentDateStr;
+          rolloverCb?.(currentDateStr, prevDateStr);
+        }
+      },
+      typeof rawMs === 'number' ? rawMs : 1000
+    );
     timerId?.unref?.();
-    return () => {
-      if (typeof clearInterval === 'function') clearInterval(timerId);
-    };
+    return () => clearInterval?.(timerId);
   }
 
   const resolveLocale = (opts = {}) => {
@@ -119,9 +117,7 @@ export const FootyDailyProgress = (() => {
     const sourceList = Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
     const liveGames = sourceList.filter(
       (g) =>
-        g &&
-        g.status !== 'coming_soon' &&
-        (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
+        g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
     );
     const statusByGameId = opts.statusByGameId;
     const targetDate = opts.targetDate;

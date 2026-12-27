@@ -981,6 +981,9 @@ async function runShareAttributionTests() {
     'Streak Freezes Remaining',
     'Backup Source',
     'Is Live Rarity',
+    'Parent Challenge ID',
+    'Retry After Sec',
+    'Retry Count',
     'CTA Slot',
     'Pick Rank',
   ]);

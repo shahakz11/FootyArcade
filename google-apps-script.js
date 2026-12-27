@@ -1431,6 +1431,27 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.challengeId
           : '';
     }
+    if (h === 'parent challenge id' || h === 'parent_challenge_id') {
+      return payload.parent_challenge_id !== undefined && payload.parent_challenge_id !== null
+        ? payload.parent_challenge_id
+        : payload.parentChallengeId !== undefined && payload.parentChallengeId !== null
+          ? payload.parentChallengeId
+          : '';
+    }
+    if (h === 'retry after sec' || h === 'retry_after_sec') {
+      return payload.retry_after_sec !== undefined && payload.retry_after_sec !== null
+        ? payload.retry_after_sec
+        : payload.retryAfterSec !== undefined && payload.retryAfterSec !== null
+          ? payload.retryAfterSec
+          : '';
+    }
+    if (h === 'retry count' || h === 'retry_count') {
+      return payload.retry_count !== undefined && payload.retry_count !== null
+        ? payload.retry_count
+        : payload.retryCount !== undefined && payload.retryCount !== null
+          ? payload.retryCount
+          : '';
+    }
     if (h === 'entry source' || h === 'entry_source') {
       return payload.entry_source !== undefined && payload.entry_source !== null
         ? payload.entry_source
@@ -1868,6 +1889,9 @@ function ensureEventsHeaders(sheet) {
       'Streak Freezes Remaining',
       'Backup Source',
       'Is Live Rarity',
+      'Parent Challenge ID',
+      'Retry After Sec',
+      'Retry Count',
       'CTA Slot',
       'Pick Rank',
     ],
@@ -1995,6 +2019,9 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
       { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
+      { name: 'Parent Challenge ID', exact: ['parent challenge id', 'parent_challenge_id'] },
+      { name: 'Retry After Sec', exact: ['retry after sec', 'retry_after_sec'] },
+      { name: 'Retry Count', exact: ['retry count', 'retry_count'] },
       { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
       { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
     ],

@@ -9290,10 +9290,9 @@
       timestamp: queuedTimestamp || nowIso(),
     };
 
-    const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
-        ','
-      );
+    const EXTRA_EVENT_KEYS = csv(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
+    );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
     if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
@@ -11444,34 +11443,34 @@
 
     function formatUtcCountdown(nowInput) {
       const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
-      const p = (n) => String(n).padStart(2, '0');
-      return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+      return [s / 3600, (s % 3600) / 60, s % 60]
+        .map((n) => String(n | 0).padStart(2, '0'))
+        .join(':');
     }
 
     function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
-      const isObj = opts && typeof opts === 'object';
-      const rawMs = isObj ? opts.intervalMs : opts;
-      const resolvedInterval = typeof rawMs === 'number' ? rawMs : 1000;
-      const rawCb = typeof opts === 'function' ? opts : isObj ? opts.onRollover : onRollover;
+      const rawMs = opts?.intervalMs ?? opts;
+      const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
       const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
       let lastDateStr = new Date().toISOString().slice(0, 10);
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
-      const timerId = setInterval(() => {
-        const now = new Date();
-        const currentDateStr = now.toISOString().slice(0, 10);
-        onTick?.(formatUtcCountdown(now));
-        if (currentDateStr !== lastDateStr) {
-          const prevDateStr = lastDateStr;
-          lastDateStr = currentDateStr;
-          rolloverCb?.(currentDateStr, prevDateStr);
-        }
-      }, resolvedInterval);
+      const timerId = setInterval(
+        () => {
+          const now = new Date();
+          const currentDateStr = now.toISOString().slice(0, 10);
+          onTick?.(formatUtcCountdown(now));
+          if (currentDateStr !== lastDateStr) {
+            const prevDateStr = lastDateStr;
+            lastDateStr = currentDateStr;
+            rolloverCb?.(currentDateStr, prevDateStr);
+          }
+        },
+        typeof rawMs === 'number' ? rawMs : 1000
+      );
       timerId?.unref?.();
-      return () => {
-        if (typeof clearInterval === 'function') clearInterval(timerId);
-      };
+      return () => clearInterval?.(timerId);
     }
 
     const resolveLocale = (opts = {}) => {
@@ -11529,9 +11528,7 @@
         Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
       const liveGames = sourceList.filter(
         (g) =>
-          g &&
-          g.status !== 'coming_soon' &&
-          (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
+          g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
       const statusByGameId = opts.statusByGameId;
       const targetDate = opts.targetDate;
@@ -19923,6 +19920,7 @@
         puzzleNum,
         ...(entrySource ? { entry_source: entrySource } : {}),
         reason: 'rate_limited',
+        retry_after_sec: retryAfterSec,
         extraDetails: `reason: rate_limited | retry_after_sec: ${retryAfterSec}${entrySource ? ` | entry_source: ${entrySource}` : ''}`,
       });
       return {
@@ -19987,12 +19985,14 @@
       gameId: challenge.gameId || gameId,
       puzzleNum: challenge.puzzleNum != null ? challenge.puzzleNum : puzzleNum,
       ...(entrySource ? { entry_source: entrySource } : {}),
+      ...(parentChallengeId ? { parent_challenge_id: parentChallengeId } : {}),
       ...(rematchCoalesced ? { rematch_coalesced: true } : {}),
       ..._ocEntryEventFields(challenge.id, initialEntry, [
         `has_initial_entry: ${Boolean(initialEntry)}`,
         'local_fallback: false',
         ...(rematchCoalesced ? ['rematch_coalesced: true'] : []),
         ...(entrySource ? [`entry_source: ${entrySource}`] : []),
+        ...(parentChallengeId ? [`parent_challenge_id: ${parentChallengeId}`] : []),
       ]),
     });
 
@@ -20147,6 +20147,36 @@
     );
   }
 
+  const OC_SYNC_BACKOFF_MS = [
+    30 * 1000,
+    2 * 60 * 1000,
+    10 * 60 * 1000,
+    30 * 60 * 1000,
+    60 * 60 * 1000,
+  ];
+  const OC_SYNC_MAX_RETRIES = 5;
+  const OC_SYNC_TTL_MS = 24 * 60 * 60 * 1000;
+
+  function _parseOcTimestampMs(raw) {
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw;
+    if (typeof raw === 'string' && raw.trim()) {
+      const asNum = Number(raw);
+      if (Number.isFinite(asNum) && asNum > 0) return asNum;
+      const parsed = Date.parse(raw);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+    return 0;
+  }
+
+  function _resolveOcPendingSinceMs(joined, fallbackMs) {
+    return (
+      _parseOcTimestampMs(joined?.pendingSince) ||
+      _parseOcTimestampMs(joined?.updatedAt) ||
+      _parseOcTimestampMs(joined?.joinedAt) ||
+      fallbackMs
+    );
+  }
+
   function getOpenChallengeSyncCopy(errorCode) {
     if (errorCode === 'participant_limit') {
       return _ocT(
@@ -20169,6 +20199,23 @@
         'Este Reto Abierto pertenece a otro reto — no se envió tu puntuación.'
       );
     }
+    if (errorCode === 'sync_expired') {
+      return _ocT(
+        'oc_sync_expired',
+        'Your local score expired before it could be synced to the leaderboard.',
+        'Tu puntuación local caducó antes de poder sincronizarse con la clasificación.'
+      );
+    }
+    if (errorCode === 'retry_exhausted') {
+      return _ocT(
+        'oc_sync_retry_exhausted',
+        'Couldn’t sync your score after multiple attempts. Your result remains saved on this device.',
+        'No se pudo sincronizar tu puntuación tras varios intentos. Tu resultado sigue guardado en este dispositivo.'
+      );
+    }
+    if (errorCode === 'rate_limited') {
+      return _ocRateLimitMsg(0);
+    }
     return _ocT(
       'oc_pending_notice',
       'Score saved locally — couldn’t reach the leaderboard yet.',
@@ -20182,11 +20229,54 @@
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
     if (joined?.syncStatus === 'pending_sync' && joined.pendingEntry) {
+      const nowMs = Date.now();
+      const retryCount =
+        Number.isFinite(Number(joined.retryCount)) && Number(joined.retryCount) >= 0
+          ? Math.floor(Number(joined.retryCount))
+          : 0;
+      const nextRetryAt = _parseOcTimestampMs(joined.nextRetryAt);
+      const rateLimitUntil = _parseOcTimestampMs(joined.rateLimitUntil);
+      const pendingSince = _resolveOcPendingSinceMs(joined, nowMs);
+      const isExpired = nowMs - pendingSince >= OC_SYNC_TTL_MS;
+      const retryExhausted = retryCount >= OC_SYNC_MAX_RETRIES;
+      if (isExpired || retryExhausted) {
+        const terminalErrorCode = isExpired ? 'sync_expired' : 'retry_exhausted';
+        _writeJoinedOpenChallenge(id, {
+          ...joined,
+          participantId,
+          submitted: false,
+          syncStatus: 'terminal_error',
+          syncErrorCode: terminalErrorCode,
+          pendingEntry: null,
+          retryCount,
+          nextRetryAt: 0,
+          rateLimitUntil: 0,
+          pendingSince,
+          updatedAt: new Date(nowMs).toISOString(),
+        });
+        return {
+          status: 'terminal_error',
+          participantId,
+          pendingEntry: null,
+          errorCode: terminalErrorCode,
+          retryCount,
+          nextRetryAt: 0,
+          pendingSince,
+          canAutoRetry: false,
+          canManualRetry: false,
+        };
+      }
       return {
         status: 'pending_sync',
         participantId,
         pendingEntry: joined.pendingEntry,
         errorCode: joined.syncErrorCode || 'transient',
+        retryCount,
+        nextRetryAt,
+        rateLimitUntil,
+        pendingSince,
+        canAutoRetry: nowMs >= nextRetryAt,
+        canManualRetry: nowMs >= rateLimitUntil,
       };
     }
     if (joined?.syncStatus === 'terminal_error') {
@@ -20195,12 +20285,40 @@
         participantId,
         pendingEntry: null,
         errorCode: joined.syncErrorCode || 'error',
+        retryCount:
+          Number.isFinite(Number(joined.retryCount)) && Number(joined.retryCount) >= 0
+            ? Math.floor(Number(joined.retryCount))
+            : 0,
+        nextRetryAt: 0,
+        pendingSince: _parseOcTimestampMs(joined.pendingSince),
+        canAutoRetry: false,
+        canManualRetry: false,
       };
     }
     if (joined?.submitted) {
-      return { status: 'synced', participantId, pendingEntry: null, errorCode: '' };
+      return {
+        status: 'synced',
+        participantId,
+        pendingEntry: null,
+        errorCode: '',
+        retryCount: 0,
+        nextRetryAt: 0,
+        pendingSince: 0,
+        canAutoRetry: false,
+        canManualRetry: false,
+      };
     }
-    return { status: 'idle', participantId, pendingEntry: null, errorCode: '' };
+    return {
+      status: 'idle',
+      participantId,
+      pendingEntry: null,
+      errorCode: '',
+      retryCount: 0,
+      nextRetryAt: 0,
+      pendingSince: 0,
+      canAutoRetry: false,
+      canManualRetry: false,
+    };
   }
 
   function getOpenChallengePlayerName(challengeId) {
@@ -20228,6 +20346,10 @@
   function _classifyOcSubmitFailure(data) {
     if (!data || typeof data !== 'object') {
       return { terminal: false, errorCode: 'transient' };
+    }
+    if (data.status === 'rate_limited') {
+      const retryAfterSec = _ocNormalizeRetryAfterSec(data.retryAfterSec) || 60;
+      return { terminal: false, errorCode: 'rate_limited', retryAfterSec };
     }
     if (data.status === 'not_found') {
       return { terminal: true, errorCode: 'not_found' };
@@ -20380,15 +20502,17 @@
         joinedAt: joined?.joinedAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
-      trackEvent('open_challenge_sync_failed', {
-        gameId: failGameId,
-        puzzleNum: failPuzzleNum,
-        challenge_id: id,
-        reason: failure.errorCode,
-        outcome_reason: failOutcomeReason,
-        method: failMethod,
-        extraDetails: `challenge_id: ${id} | outcome_reason: ${failOutcomeReason} | reason: ${failure.errorCode} | method: ${failMethod}`,
-      });
+      if (!opts.suppressFailEvent) {
+        trackEvent('open_challenge_sync_failed', {
+          gameId: failGameId,
+          puzzleNum: failPuzzleNum,
+          challenge_id: id,
+          reason: failure.errorCode,
+          outcome_reason: failOutcomeReason,
+          method: failMethod,
+          extraDetails: `challenge_id: ${id} | outcome_reason: ${failOutcomeReason} | reason: ${failure.errorCode} | method: ${failMethod}`,
+        });
+      }
       return {
         status: failure.errorCode === 'not_found' ? 'not_found' : 'error',
         terminal: true,
@@ -20399,7 +20523,63 @@
       };
     }
 
-    // Transient failure (network error or server busy): queue pending_sync without faking submitted: true
+    // Transient or rate_limited failure: compute backoff, cap retries, and enforce TTL
+    const nowMs = Date.now();
+    const prevRetryCount =
+      isPendingSync && Number.isFinite(Number(joined?.retryCount)) && Number(joined.retryCount) >= 0
+        ? Math.floor(Number(joined.retryCount))
+        : 0;
+    const nextRetryCount = isPendingSync ? prevRetryCount + 1 : 0;
+    const pendingSince = _resolveOcPendingSinceMs(joined, nowMs);
+    const retryAfterSec = failure.retryAfterSec || 0;
+    const retryAfterMs = retryAfterSec * 1000;
+
+    if (isPendingSync && nextRetryCount >= OC_SYNC_MAX_RETRIES) {
+      _writeJoinedOpenChallenge(id, {
+        participantId,
+        playerName,
+        isCreator: Boolean(
+          joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)
+        ),
+        submitted: false,
+        syncStatus: 'terminal_error',
+        syncErrorCode: 'retry_exhausted',
+        pendingEntry: null,
+        retryCount: nextRetryCount,
+        nextRetryAt: 0,
+        rateLimitUntil: 0,
+        pendingSince,
+        joinedAt: joined?.joinedAt || new Date(nowMs).toISOString(),
+        updatedAt: new Date(nowMs).toISOString(),
+      });
+      if (!opts.suppressFailEvent) {
+        trackEvent('open_challenge_sync_failed', {
+          gameId: failGameId,
+          puzzleNum: failPuzzleNum,
+          challenge_id: id,
+          reason: 'retry_exhausted',
+          outcome_reason: 'terminal_error',
+          method: failMethod,
+          retry_count: nextRetryCount,
+          extraDetails: `challenge_id: ${id} | outcome_reason: terminal_error | reason: retry_exhausted | method: ${failMethod} | retry_count: ${nextRetryCount}`,
+        });
+      }
+      return {
+        status: 'error',
+        terminal: true,
+        synced: false,
+        errorCode: 'retry_exhausted',
+        retryCount: nextRetryCount,
+        message: getOpenChallengeSyncCopy('retry_exhausted'),
+        challenge: cachedBefore || null,
+      };
+    }
+
+    const backoffIdx = Math.min(nextRetryCount, OC_SYNC_BACKOFF_MS.length - 1);
+    const delayMs = Math.max(OC_SYNC_BACKOFF_MS[backoffIdx], retryAfterMs);
+    const nextRetryAt = nowMs + delayMs;
+    const rateLimitUntil = retryAfterMs > 0 ? nowMs + retryAfterMs : 0;
+
     _writeJoinedOpenChallenge(id, {
       participantId,
       playerName,
@@ -20407,6 +20587,10 @@
       submitted: false,
       syncStatus: 'pending_sync',
       syncErrorCode: failure.errorCode,
+      retryCount: nextRetryCount,
+      nextRetryAt,
+      rateLimitUntil,
+      pendingSince,
       pendingEntry: Object.assign({}, entry, {
         ...(scopeGameId ? { gameId: scopeGameId } : {}),
         ...(Number.isInteger(scopePuzzleNum) && scopePuzzleNum >= 0
@@ -20415,45 +20599,95 @@
         leagueSlug: scopeLeagueSlug,
         matchId: scopeMatchId,
       }),
-      joinedAt: joined?.joinedAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      joinedAt: joined?.joinedAt || new Date(nowMs).toISOString(),
+      updatedAt: new Date(nowMs).toISOString(),
     });
-    trackEvent('open_challenge_sync_failed', {
-      gameId: failGameId,
-      puzzleNum: failPuzzleNum,
-      challenge_id: id,
-      reason: failure.errorCode,
-      outcome_reason: failOutcomeReason,
-      method: failMethod,
-      extraDetails: `challenge_id: ${id} | outcome_reason: ${failOutcomeReason} | reason: ${failure.errorCode} | method: ${failMethod}`,
-    });
+    if (!opts.suppressFailEvent) {
+      trackEvent('open_challenge_sync_failed', {
+        gameId: failGameId,
+        puzzleNum: failPuzzleNum,
+        challenge_id: id,
+        reason: failure.errorCode,
+        outcome_reason: failOutcomeReason,
+        method: failMethod,
+        ...(retryAfterSec ? { retry_after_sec: retryAfterSec } : {}),
+        extraDetails: `challenge_id: ${id} | outcome_reason: ${failOutcomeReason} | reason: ${failure.errorCode} | method: ${failMethod}${retryAfterSec ? ` | retry_after_sec: ${retryAfterSec}` : ''}`,
+      });
+    }
     return {
       status: 'pending_sync',
       pendingSync: true,
       retryable: true,
       synced: false,
+      errorCode: failure.errorCode,
+      ...(retryAfterSec ? { retryAfterSec } : {}),
+      retryCount: nextRetryCount,
+      nextRetryAt,
       entry,
       challenge: cachedBefore || null,
-      message: getOpenChallengeSyncCopy('transient'),
+      message:
+        failure.errorCode === 'rate_limited'
+          ? _ocRateLimitMsg(retryAfterSec)
+          : getOpenChallengeSyncCopy('transient'),
     };
   }
 
   async function retryPendingOpenChallengeSync(challengeId, opts = {}) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return null;
+    const wasPending = _readJoinedOpenChallenge(id)?.syncStatus === 'pending_sync';
     const syncState = getOpenChallengeSyncState(id);
     if (!syncState || syncState.status !== 'pending_sync' || !syncState.pendingEntry) {
+      if (
+        wasPending &&
+        syncState?.status === 'terminal_error' &&
+        (syncState.errorCode === 'sync_expired' || syncState.errorCode === 'retry_exhausted')
+      ) {
+        return {
+          status: 'error',
+          terminal: true,
+          synced: false,
+          errorCode: syncState.errorCode,
+          message: getOpenChallengeSyncCopy(syncState.errorCode),
+          challenge: _getCachedOc(id),
+        };
+      }
       return null;
     }
     const method = opts.method || 'auto_retry';
+    const isAutoRetry = method === 'auto_retry';
+    const nowMs = Date.now();
+    if (isAutoRetry && !syncState.canAutoRetry) {
+      return null;
+    }
+    if (!isAutoRetry && !syncState.canManualRetry) {
+      const remainingSec =
+        _ocNormalizeRetryAfterSec((syncState.rateLimitUntil - nowMs) / 1000) || 1;
+      return {
+        status: 'pending_sync',
+        pendingSync: true,
+        retryable: true,
+        synced: false,
+        skipped: true,
+        errorCode: 'rate_limited',
+        retryAfterSec: remainingSec,
+        message: _ocRateLimitMsg(remainingSec),
+        challenge: _getCachedOc(id),
+      };
+    }
     const shareSurface = opts.shareSurface || opts.share_surface || 'unknown';
-    const res = await submitOpenChallengeEntry(id, syncState.pendingEntry, { method });
+    const attemptCount = (syncState.retryCount || 0) + 1;
+    const res = await submitOpenChallengeEntry(id, syncState.pendingEntry, {
+      method,
+      suppressFailEvent: true,
+    });
     const outcomeReason =
       res?.status === 'success' ? 'synced' : res?.terminal ? 'terminal_error' : 'pending_sync';
     const reason =
       outcomeReason === 'synced'
         ? undefined
         : res?.errorCode || (res?.terminal ? 'error' : 'transient');
+    const retryAfterSec = res?.retryAfterSec || 0;
     const cached = res?.challenge || _getCachedOc(id);
     const meta = getActiveGameMetadata();
     const gameId = cached?.gameId || meta.gameId || '';
@@ -20463,7 +20697,9 @@
       `method: ${method}`,
       `share_surface: ${shareSurface}`,
       `outcome_reason: ${outcomeReason}`,
+      `retry_count: ${attemptCount}`,
       ...(reason ? [`reason: ${reason}`] : []),
+      ...(retryAfterSec ? [`retry_after_sec: ${retryAfterSec}`] : []),
     ];
     trackEvent('open_challenge_sync_retry', {
       gameId,
@@ -20472,7 +20708,9 @@
       method,
       share_surface: shareSurface,
       outcome_reason: outcomeReason,
+      retry_count: attemptCount,
       ...(reason ? { reason } : {}),
+      ...(retryAfterSec ? { retry_after_sec: retryAfterSec } : {}),
       extraDetails: details.join(' | '),
     });
     return res;
@@ -21459,6 +21697,18 @@
         } else {
           refreshBtn.disabled = false;
           refreshBtn.setAttribute?.('aria-label', refreshAria);
+          if (res?.status === 'rate_limited') {
+            const retryAfterSec = _ocNormalizeRetryAfterSec(res.retryAfterSec) || 60;
+            trackEvent('open_challenge_rate_limited', {
+              gameId: challenge.gameId,
+              puzzleNum: challenge.puzzleNum,
+              challenge_id: challenge.id,
+              method: 'refresh',
+              share_surface: 'oc_dashboard_refresh',
+              retry_after_sec: retryAfterSec,
+              extraDetails: `challenge_id: ${challenge.id} | method: refresh | share_surface: oc_dashboard_refresh | retry_after_sec: ${retryAfterSec}`,
+            });
+          }
           toast(
             res?.status === 'rate_limited'
               ? _ocRateLimitMsg(res.retryAfterSec, 'refresh')
@@ -21509,13 +21759,14 @@
           });
           _focusOpenChallengeView(syncRes?.terminal ? '#fa-oc-copy-btn' : '#fa-oc-retry-sync-btn');
           toast(
-            syncRes?.terminal
+            syncRes?.terminal || (syncRes?.errorCode === 'rate_limited' && syncRes?.message)
               ? syncRes.message
               : _ocT(
                   'oc_sync_still_pending',
                   'Still couldn’t sync. We’ll keep your score queued.',
                   'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
-                )
+                ),
+            syncRes?.errorCode === 'rate_limited' ? 'error' : undefined
           );
         }
       };
@@ -21549,6 +21800,16 @@
         let targetUrl;
         const nextRes = await fetchOpenChallenge(nextChallengeId);
         if (nextRes?.status === 'rate_limited') {
+          const retryAfterSec = _ocNormalizeRetryAfterSec(nextRes.retryAfterSec) || 60;
+          trackEvent('open_challenge_rate_limited', {
+            gameId: challenge.gameId,
+            puzzleNum: challenge.puzzleNum,
+            challenge_id: nextChallengeId,
+            method: 'next_round',
+            share_surface: 'oc_dashboard_next_round',
+            retry_after_sec: retryAfterSec,
+            extraDetails: `challenge_id: ${nextChallengeId} | method: next_round | share_surface: oc_dashboard_next_round | retry_after_sec: ${retryAfterSec}`,
+          });
           nextRoundBtn.disabled = false;
           toast(_ocRateLimitMsg(nextRes.retryAfterSec, 'load'), 'error');
           return;
@@ -21694,7 +21955,12 @@
         isRefresh: Boolean(opts.isRefresh),
         onNavigate: opts.onNavigate,
       });
-      if (!opts.skipAutoRetry && getOpenChallengeSyncState(active.id)?.status === 'pending_sync') {
+      const modalSyncState = getOpenChallengeSyncState(active.id);
+      if (
+        !opts.skipAutoRetry &&
+        modalSyncState?.status === 'pending_sync' &&
+        modalSyncState.canAutoRetry
+      ) {
         retryPendingOpenChallengeSync(active.id, {
           method: 'auto_retry',
           shareSurface: opts.shareSurface || 'header_btn',
@@ -21880,7 +22146,8 @@
       };
 
       let challenge = null;
-      if (getOpenChallengeSyncState(id)?.status === 'pending_sync') {
+      const ocInitSyncState = getOpenChallengeSyncState(id);
+      if (ocInitSyncState?.status === 'pending_sync' && ocInitSyncState.canAutoRetry) {
         const retryRes = await retryPendingOpenChallengeSync(id, {
           method: 'auto_retry',
           shareSurface: 'oc_returning_link',
@@ -21973,7 +22240,8 @@
     const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(searchStr);
     const wantsRematch = /[?&]oc_rematch=1(?:&|$)/.test(searchStr);
     if (existing) {
-      if (getOpenChallengeSyncState(existing.id)?.status === 'pending_sync') {
+      const scopedSyncState = getOpenChallengeSyncState(existing.id);
+      if (scopedSyncState?.status === 'pending_sync' && scopedSyncState.canAutoRetry) {
         const retryRes = await retryPendingOpenChallengeSync(existing.id, {
           method: 'auto_retry',
           shareSurface: 'init_scoped',
@@ -29353,12 +29621,14 @@
                         drawActiveCard(res.challenge || challenge, res);
                         if (res?.status === 'pending_sync') {
                           window.FootyUI?.toast?.(
-                            uiT(
-                              'oc_submit_unsynced',
-                              isEs
-                                ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                                : "Score saved on this device, but couldn't sync to the live leaderboard right now."
-                            ),
+                            res.errorCode === 'rate_limited' && res.message
+                              ? res.message
+                              : uiT(
+                                  'oc_submit_unsynced',
+                                  isEs
+                                    ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                                    : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                                ),
                             'error'
                           );
                           qId(ocEl, 'fa-open-challenge-retry-btn')?.focus?.();
@@ -29425,14 +29695,15 @@
                     } else {
                       drawActiveCard(res?.challenge || challenge, res);
                       window.FootyUI?.toast?.(
-                        res?.terminal
+                        res?.terminal || (res?.errorCode === 'rate_limited' && res?.message)
                           ? res.message
                           : uiT(
                               'oc_sync_still_pending',
                               isEs
                                 ? 'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
                                 : 'Still couldn’t sync. We’ll keep your score queued.'
-                            )
+                            ),
+                        res?.errorCode === 'rate_limited' ? 'error' : undefined
                       );
                     }
                   })
@@ -29551,6 +29822,7 @@
                 entryPayload &&
                 ocSubmittedForId !== activeOc.id &&
                 !alreadySubmitted &&
+                !hasPendingOrTerminal &&
                 !refreshOpts?.skipAutoSubmit &&
                 resolvedPlayerName
               ) {
@@ -29577,12 +29849,14 @@
                       drawActiveCard(res.challenge || activeOc, res);
                       if (res?.status === 'pending_sync') {
                         window.FootyUI?.toast?.(
-                          uiT(
-                            'oc_submit_unsynced',
-                            isEs
-                              ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
-                              : "Score saved on this device, but couldn't sync to the live leaderboard right now."
-                          ),
+                          res.errorCode === 'rate_limited' && res.message
+                            ? res.message
+                            : uiT(
+                                'oc_submit_unsynced',
+                                isEs
+                                  ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                                  : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                              ),
                           'error'
                         );
                       }

@@ -5393,10 +5393,9 @@
       timestamp: queuedTimestamp || nowIso(),
     };
 
-    const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
-        ','
-      );
+    const EXTRA_EVENT_KEYS = csv(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
+    );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
     if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
@@ -7138,34 +7137,34 @@
 
     function formatUtcCountdown(nowInput) {
       const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
-      const p = (n) => String(n).padStart(2, '0');
-      return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+      return [s / 3600, (s % 3600) / 60, s % 60]
+        .map((n) => String(n | 0).padStart(2, '0'))
+        .join(':');
     }
 
     function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
-      const isObj = opts && typeof opts === 'object';
-      const rawMs = isObj ? opts.intervalMs : opts;
-      const resolvedInterval = typeof rawMs === 'number' ? rawMs : 1000;
-      const rawCb = typeof opts === 'function' ? opts : isObj ? opts.onRollover : onRollover;
+      const rawMs = opts?.intervalMs ?? opts;
+      const rawCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
       const rolloverCb = typeof rawCb === 'function' ? rawCb : null;
 
       let lastDateStr = new Date().toISOString().slice(0, 10);
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
-      const timerId = setInterval(() => {
-        const now = new Date();
-        const currentDateStr = now.toISOString().slice(0, 10);
-        onTick?.(formatUtcCountdown(now));
-        if (currentDateStr !== lastDateStr) {
-          const prevDateStr = lastDateStr;
-          lastDateStr = currentDateStr;
-          rolloverCb?.(currentDateStr, prevDateStr);
-        }
-      }, resolvedInterval);
+      const timerId = setInterval(
+        () => {
+          const now = new Date();
+          const currentDateStr = now.toISOString().slice(0, 10);
+          onTick?.(formatUtcCountdown(now));
+          if (currentDateStr !== lastDateStr) {
+            const prevDateStr = lastDateStr;
+            lastDateStr = currentDateStr;
+            rolloverCb?.(currentDateStr, prevDateStr);
+          }
+        },
+        typeof rawMs === 'number' ? rawMs : 1000
+      );
       timerId?.unref?.();
-      return () => {
-        if (typeof clearInterval === 'function') clearInterval(timerId);
-      };
+      return () => clearInterval?.(timerId);
     }
 
     const resolveLocale = (opts = {}) => {
@@ -7223,9 +7222,7 @@
         Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
       const liveGames = sourceList.filter(
         (g) =>
-          g &&
-          g.status !== 'coming_soon' &&
-          (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
+          g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
       const statusByGameId = opts.statusByGameId;
       const targetDate = opts.targetDate;
