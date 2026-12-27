@@ -1872,6 +1872,150 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 guard.assert_no_errors(f"lobby label-in-name {lang} {theme}")
 
+    def test_result_modal_accessible_names_label_in_name_en_and_es(self):
+        """EN and ES post-game result modals align #modal-x-btn and .fa-png-ready-badge accessible names and pass axe-core label-content-name-mismatch in Light and Dark themes."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (REPO_ROOT / "node_modules" / "axe-core" / "axe.min.js")
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        cases = [
+            (
+                "/games/more_or_less.html",
+                "en",
+                "light",
+                {"width": 1280, "height": 800},
+                "POST ON X",
+                "PNG CARD READY",
+                "PNG Card Ready: Open scorecard preview",
+            ),
+            (
+                "/games/more_or_less.html",
+                "en",
+                "dark",
+                {"width": 320, "height": 640},
+                "POST ON X",
+                "PNG CARD READY",
+                "PNG Card Ready: Open scorecard preview",
+            ),
+            (
+                "/es/games/more_or_less.html",
+                "es",
+                "light",
+                {"width": 1280, "height": 800},
+                "PUBLICAR EN X",
+                "TARJETA PNG LISTA",
+                "Tarjeta PNG Lista: Abrir vista previa",
+            ),
+            (
+                "/es/games/more_or_less.html",
+                "es",
+                "dark",
+                {"width": 320, "height": 640},
+                "PUBLICAR EN X",
+                "TARJETA PNG LISTA",
+                "Tarjeta PNG Lista: Abrir vista previa",
+            ),
+        ]
+        for (
+            route,
+            lang,
+            theme,
+            viewport,
+            expected_x_text,
+            expected_png_text,
+            expected_png_aria,
+        ) in cases:
+            with self.subTest(route=route, lang=lang, theme=theme, viewport=viewport):
+                page, guard = self._new_guarded_page(viewport=viewport)
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('footy_theme', {theme!r});
+                    localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                    """
+                )
+                page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
+                    timeout=10000,
+                )
+                page.evaluate(
+                    """(t) => {
+                        document.documentElement.setAttribute('data-theme', t);
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const m = new window.FootyUI.FootyModal({ modalId: 'result-modal' });
+                        m.show({
+                            gameId: 'more_or_less',
+                            puzzleNum: 142,
+                            won: true,
+                            outcome: 'win',
+                            score: 5,
+                            maxScore: 5,
+                            lives: 3,
+                            emojiGrid: '🟢🟢🟢🟢🟢',
+                            isRestore: true,
+                        });
+                    }""",
+                    theme,
+                )
+                page.locator("#modal-x-btn").wait_for(state="visible", timeout=5000)
+                page.locator(".fa-png-ready-badge").wait_for(state="visible", timeout=5000)
+
+                info = page.evaluate(
+                    """() => {
+                        const xBtn = document.getElementById('modal-x-btn');
+                        const xSvg = xBtn?.querySelector('svg');
+                        const pngBtn = document.querySelector('.fa-png-ready-badge');
+                        const miniCard = pngBtn?.querySelector('.fa-png-mini-card');
+                        const miniScore = pngBtn?.querySelector('.fa-png-mini-score');
+                        return {
+                            xHasAria: xBtn ? xBtn.hasAttribute('aria-label') : null,
+                            xText: xBtn ? xBtn.textContent.replace(/\\s+/g, ' ').trim() : '',
+                            xSvgHidden: xSvg ? xSvg.getAttribute('aria-hidden') : null,
+                            pngAria: pngBtn ? pngBtn.getAttribute('aria-label') : null,
+                            pngText: pngBtn ? pngBtn.textContent.replace(/\\s+/g, ' ').trim() : '',
+                            miniCardHidden: miniCard ? miniCard.getAttribute('aria-hidden') : null,
+                            miniScoreData: miniScore ? miniScore.getAttribute('data-score') : null,
+                        };
+                    }"""
+                )
+                self.assertFalse(
+                    info["xHasAria"],
+                    f"{route} ({theme}): #modal-x-btn must not set conflicting aria-label",
+                )
+                self.assertEqual(info["xText"], expected_x_text)
+                self.assertEqual(info["xSvgHidden"], "true")
+                self.assertEqual(info["pngAria"], expected_png_aria)
+                self.assertEqual(info["pngText"], expected_png_text)
+                self.assertTrue(
+                    info["pngAria"].lower().startswith(info["pngText"].lower()),
+                    f"{route} ({theme}): .fa-png-ready-badge aria-label must begin with visible text: {info}",
+                )
+                self.assertEqual(info["miniCardHidden"], "true")
+                self.assertEqual(info["miniScoreData"], "5/5")
+
+                if axe_src:
+                    page.add_script_tag(content=axe_src)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run('#result-modal', {
+                                runOnly: { type: 'rule', values: ['label-content-name-mismatch'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"axe-core label-content-name-mismatch violations on #result-modal ({lang} {theme} {viewport}): {violations}",
+                    )
+
+                guard.assert_no_errors(f"result modal label-in-name {lang} {theme}")
+
     def test_lobby_and_modal_resume_cta_priority_en_and_es(self):
         """Unplayed games outrank in_progress in lobby/modal with 2 modal quick-pick chips; RESUME:/REANUDAR: activates when zero unplayed remain."""
         cases = (

@@ -8670,6 +8670,197 @@ function createClientEnv({
     }
   });
 
+  await test('WCAG 2.2 SC 2.5.3: EN & ES #fa-oc-next-round-btn and #fa-oc-rematch-btn (game + all-done) omit conflicting aria-label overrides', async () => {
+    const allGameIds = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'teammates',
+      'anyone_but',
+      'passport_fc',
+      'linem_up',
+      'this_and_that',
+      'more_or_less',
+    ];
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const allPlayedStore = {};
+    for (const gid of allGameIds) {
+      allPlayedStore[`footy_v2_${gid}`] = JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: todayKey,
+        lastPuzzleNum: 97,
+        history: { 97: { won: true, outcome: 'win', score: 10, maxScore: 10, date: todayKey } },
+      });
+    }
+
+    const locales = [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        nextRoundText: 'Join Next Round',
+        rematchPrefix: 'Next Puzzle Rematch:',
+        allDoneText: 'All Done! Browse Open Challenges',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+        nextRoundText: 'Unirme a la Siguiente Ronda',
+        rematchPrefix: 'Revancha Siguiente Reto:',
+        allDoneText: '¡Todo Completado! Ver Retos Abiertos',
+      },
+    ];
+
+    for (const cfg of locales) {
+      // 1. Linked next round button (#fa-oc-next-round-btn)
+      const nextEnv = createClientEnv({
+        url: cfg.url,
+        lang: cfg.lang,
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+      });
+      nextEnv.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: {
+          id: 'oc_a11y_r1',
+          gameId: 'top_transfers',
+          puzzleNum: 97,
+          leagueSlug: '',
+          creatorName: 'Alex',
+          lang: cfg.lang,
+          nextChallengeId: 'oc_a11y_r2',
+          entries: [
+            {
+              playerName: 'Alex',
+              score: 9,
+              maxScore: 10,
+              lives: 4,
+              outcome: 'win',
+              isMe: true,
+              isHost: true,
+            },
+          ],
+        },
+      });
+      const nextBtn = nextEnv.document.getElementById('fa-oc-next-round-btn');
+      const nextCard = nextEnv.document.getElementById('fa-oc-card');
+      assert.ok(nextBtn, `${cfg.lang}: #fa-oc-next-round-btn must render`);
+      assert.strictEqual(
+        nextBtn.getAttribute('aria-label'),
+        null,
+        `${cfg.lang}: #fa-oc-next-round-btn must not set aria-label override`
+      );
+      assert.strictEqual(nextBtn.getAttribute('data-next-challenge-id'), 'oc_a11y_r2');
+      assert.ok(
+        nextCard.innerHTML.includes(cfg.nextRoundText) &&
+          nextCard.innerHTML.includes('aria-hidden="true"'),
+        `${cfg.lang}: #fa-oc-next-round-btn must expose visible text "${cfg.nextRoundText}" and aria-hidden SVG`
+      );
+
+      // 2. Rematch game state (#fa-oc-rematch-btn, data-rematch-type="game")
+      const gameEnv = createClientEnv({
+        url: cfg.url,
+        lang: cfg.lang,
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+      });
+      gameEnv.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: {
+          id: 'oc_a11y_game',
+          gameId: 'top_transfers',
+          puzzleNum: 97,
+          leagueSlug: '',
+          creatorName: 'Alex',
+          lang: cfg.lang,
+          entries: [
+            {
+              playerName: 'Alex',
+              score: 9,
+              maxScore: 10,
+              lives: 4,
+              outcome: 'win',
+              isMe: true,
+              isHost: true,
+            },
+          ],
+        },
+      });
+      const rematchGameBtn = gameEnv.document.getElementById('fa-oc-rematch-btn');
+      const rematchGameCard = gameEnv.document.getElementById('fa-oc-card');
+      assert.ok(rematchGameBtn, `${cfg.lang}: #fa-oc-rematch-btn (game) must render`);
+      assert.strictEqual(
+        rematchGameBtn.getAttribute('aria-label'),
+        null,
+        `${cfg.lang}: #fa-oc-rematch-btn (game) must not set aria-label override`
+      );
+      assert.strictEqual(rematchGameBtn.getAttribute('data-rematch-type'), 'game');
+      assert.ok(
+        rematchGameBtn.getAttribute('data-rematch-url'),
+        `${cfg.lang}: #fa-oc-rematch-btn (game) must preserve data-rematch-url`
+      );
+      assert.ok(
+        rematchGameCard.innerHTML.includes(cfg.rematchPrefix) &&
+          rematchGameCard.innerHTML.includes('aria-hidden="true"'),
+        `${cfg.lang}: #fa-oc-rematch-btn (game) must expose visible text "${cfg.rematchPrefix}"`
+      );
+
+      // 3. Rematch all-done state (#fa-oc-rematch-btn, data-rematch-type="lobby")
+      const allDoneEnv = createClientEnv({
+        url: cfg.url,
+        lang: cfg.lang,
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        localStore: allPlayedStore,
+      });
+      allDoneEnv.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: {
+          id: 'oc_a11y_done',
+          gameId: 'top_transfers',
+          puzzleNum: 97,
+          leagueSlug: '',
+          creatorName: 'Alex',
+          lang: cfg.lang,
+          entries: [
+            {
+              playerName: 'Alex',
+              score: 10,
+              maxScore: 10,
+              lives: 5,
+              outcome: 'win',
+              isMe: true,
+              isHost: true,
+            },
+          ],
+        },
+      });
+      const rematchDoneBtn = allDoneEnv.document.getElementById('fa-oc-rematch-btn');
+      const rematchDoneCard = allDoneEnv.document.getElementById('fa-oc-card');
+      assert.ok(rematchDoneBtn, `${cfg.lang}: #fa-oc-rematch-btn (all-done) must render`);
+      assert.strictEqual(
+        rematchDoneBtn.getAttribute('aria-label'),
+        null,
+        `${cfg.lang}: #fa-oc-rematch-btn (all-done) must not set aria-label override`
+      );
+      assert.strictEqual(rematchDoneBtn.getAttribute('data-rematch-type'), 'lobby');
+      assert.ok(
+        rematchDoneBtn.getAttribute('data-rematch-url'),
+        `${cfg.lang}: #fa-oc-rematch-btn (all-done) must preserve data-rematch-url`
+      );
+      assert.ok(
+        rematchDoneCard.innerHTML.includes(cfg.allDoneText) &&
+          rematchDoneCard.innerHTML.includes('aria-hidden="true"'),
+        `${cfg.lang}: #fa-oc-rematch-btn (all-done) must expose visible text "${cfg.allDoneText}"`
+      );
+    }
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);

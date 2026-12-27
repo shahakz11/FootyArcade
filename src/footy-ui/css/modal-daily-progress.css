@@ -683,6 +683,10 @@
   color: var(--fa-text-strong);
 }
 
+.fa-png-mini-score::before {
+  content: attr(data-score);
+}
+
 .fa-png-mini-line {
   width: 72%;
   height: 2px;

@@ -22258,12 +22258,7 @@
         'Join Next Round',
         'Unirme a la Siguiente Ronda'
       );
-      const nextRoundAria = _ocT(
-        'oc_join_next_round_aria',
-        'Open the linked next round Open Challenge',
-        'Abrir el Reto Abierto de la siguiente ronda'
-      );
-      rematchCtaHtml = `<button id="fa-oc-next-round-btn" type="button" class="fa-oc-primary-btn fa-oc-next-round-btn" data-next-challenge-id="${escapeStatsHtml(nextChallengeId)}" aria-label="${escapeStatsHtml(nextRoundAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(nextRoundLabel)}</span></button>`;
+      rematchCtaHtml = `<button id="fa-oc-next-round-btn" type="button" class="fa-oc-primary-btn fa-oc-next-round-btn" data-next-challenge-id="${escapeStatsHtml(nextChallengeId)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(nextRoundLabel)}</span></button>`;
     } else if (rematchTarget) {
       const rematchLabel =
         rematchTarget.type === 'game'
@@ -22278,20 +22273,7 @@
               'All Done! Browse Open Challenges',
               '¡Todo Completado! Ver Retos Abiertos'
             );
-      const rematchAria =
-        rematchTarget.type === 'game'
-          ? _ocT(
-              'oc_rematch_next_aria',
-              `Start an Open Challenge rematch on ${rematchTarget.title}`,
-              `Iniciar una revancha de Reto Abierto en ${rematchTarget.title}`,
-              { game: rematchTarget.title }
-            )
-          : _ocT(
-              'oc_rematch_all_done_aria',
-              'All daily games completed. Return to lobby Open Challenges',
-              'Todos los juegos diarios completados. Volver a Retos Abiertos en el lobby'
-            );
-      rematchCtaHtml = `<button id="fa-oc-rematch-btn" type="button" class="fa-oc-primary-btn fa-oc-rematch-btn" data-rematch-type="${escapeStatsHtml(rematchTarget.type)}" data-rematch-url="${escapeStatsHtml(rematchTarget.url)}" aria-label="${escapeStatsHtml(rematchAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(rematchLabel)}</span></button>`;
+      rematchCtaHtml = `<button id="fa-oc-rematch-btn" type="button" class="fa-oc-primary-btn fa-oc-rematch-btn" data-rematch-type="${escapeStatsHtml(rematchTarget.type)}" data-rematch-url="${escapeStatsHtml(rematchTarget.url)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(rematchLabel)}</span></button>`;
     }
     const shareExpanded =
       typeof opts.shareExpanded === 'boolean'
@@ -30127,12 +30109,20 @@
             : '';
         const pngBadgeLabel = _mPick(lang, 'PNG CARD', 'TARJETA PNG', 'CARTÃO PNG');
         const pngReadyLabel = _mPick(lang, 'READY', 'LISTA', 'PRONTO');
-        const pngOpenAria = uiT('png_preview_open_aria', 'Open PNG scorecard preview');
+        const pngOpenAria = uiT(
+          'png_preview_open_aria',
+          _mPick(
+            lang,
+            'PNG Card Ready: Open scorecard preview',
+            'Tarjeta PNG Lista: Abrir vista previa',
+            'Cartão PNG Pronto: Abrir pré-visualização'
+          )
+        );
         const scoreBadge =
           opts.score !== undefined && opts.maxScore !== undefined
             ? `${opts.score}/${opts.maxScore}`
             : 'PNG';
-        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
+        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score" data-score="${escapeStatsHtml(scoreBadge)}"></span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span> <span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
         emojiPreviewEl.title = _mPick(
           lang,
           'Click to share result',
@@ -30166,10 +30156,6 @@
           'x_btn',
           _mPick(lang, 'POST ON X', 'PUBLICAR EN X', 'PUBLICAR NO X')
         ).toUpperCase();
-        const xAria = uiT(
-          'x_btn_aria',
-          _mPick(lang, 'Post result on X', 'Publicar resultado en X', 'Publicar resultado no X')
-        );
         const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
         const xIconSvg =
           '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -30221,7 +30207,7 @@
           );
         }
         xBtn.innerHTML = xHtml;
-        xBtn.setAttribute?.('aria-label', xAria);
+        xBtn.removeAttribute?.('aria-label');
 
         if (!imageBtn) {
           imageBtn = makeActionBtn(
