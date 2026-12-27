@@ -16,6 +16,9 @@ export default [
       'games/engines/*.min.js',
       'games/footy-ui.js',
       'games/footy-shell.js',
+      'games/footy-league-mode.js',
+      'games/footy-league-hub.js',
+      'games/footy-pass-and-play.js',
       'assets/**',
       'private/**',
       'reports/**',
@@ -118,6 +121,29 @@ export default [
     },
   },
   {
+    name: 'league-runtime-modules',
+    files: [
+      'src/league-shared/**/*.js',
+      'src/footy-league-mode.js',
+      'src/footy-league-hub.js',
+      'src/footy-pass-and-play.js',
+    ],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.browser,
+        FootyI18n: 'writable',
+        FootyUI: 'writable',
+        FootyEngineKit: 'writable',
+      },
+    },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    },
+  },
+  {
     name: 'browser-runtime',
     files: ['games/*.js'],
     languageOptions: {
@@ -146,7 +172,15 @@ export default [
   },
   {
     name: 'i18n-helper-guardrail',
-    files: ['src/footy-ui/js/**/*.js', 'src/engines/*.js', 'games/*.js'],
+    files: [
+      'src/footy-ui/js/**/*.js',
+      'src/league-shared/**/*.js',
+      'src/footy-league-mode.js',
+      'src/footy-league-hub.js',
+      'src/footy-pass-and-play.js',
+      'src/engines/*.js',
+      'games/*.js',
+    ],
     ignores: ['games/footy-i18n.js'],
     rules: {
       'no-restricted-syntax': [
