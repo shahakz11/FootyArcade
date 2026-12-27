@@ -7787,6 +7787,530 @@ function createClientEnv({
     assert.strictEqual(gtagCreated.params.parent_challenge_id, 'oc_rl0001');
   });
 
+  await test('GAS: non-participant cannot write Column K on parent challenge and receives rematchLinkStatus=not_participant', () => {
+    const gas = createGasSandbox();
+    const r1 = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_alex_host',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(r1.status, 'success');
+    assert.strictEqual(r1.challenge.nextChallengeId, '');
+
+    // External attacker who never created or joined Round 1 attempts to hijack Column K
+    const hijack = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Intruder',
+      participantId: 'p_intruder',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+    });
+    assert.strictEqual(hijack.status, 'success');
+    assert.strictEqual(
+      hijack.rematchLinkStatus,
+      'not_participant',
+      'Unauthorized caller must receive rematchLinkStatus: "not_participant"'
+    );
+    assert.notStrictEqual(hijack.challenge.id, r1.challenge.id);
+    assert.ok(!hijack.rematchCoalesced, 'Unauthorized caller must not coalesce into Round 2');
+
+    // Verify Round 1 Column K remains empty
+    gas.cacheStore.delete(`open_challenge_v1_${r1.challenge.id}`);
+    const r1AfterHijack = gas.get({ action: 'get_open_challenge', id: r1.challenge.id });
+    assert.strictEqual(
+      r1AfterHijack.challenge.nextChallengeId,
+      '',
+      'Non-participant must not be allowed to write Column K on parent challenge'
+    );
+
+    // Once a legitimate participant joins Round 1, they CAN link Round 2
+    const joinRes = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: r1.challenge.id,
+      playerName: 'Sam',
+      participantId: 'p_sam_friend',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      outcome: 'win',
+    });
+    assert.strictEqual(joinRes.status, 'success');
+
+    const r2ByFriend = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Sam',
+      participantId: 'p_sam_friend',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+    });
+    assert.strictEqual(r2ByFriend.status, 'success');
+    assert.ok(!r2ByFriend.rematchLinkStatus, 'Verified participant must link without warning');
+
+    const r1AfterValidLink = gas.get({ action: 'get_open_challenge', id: r1.challenge.id });
+    assert.strictEqual(
+      r1AfterValidLink.challenge.nextChallengeId,
+      r2ByFriend.challenge.id,
+      'Verified participant must be able to link Round 1 -> Round 2'
+    );
+  });
+
+  await test('GAS: concurrent rematch creations by valid parent participants coalesce into a single Round 2 row and merge matching initialEntry', () => {
+    const gas = createGasSandbox();
+    const r1 = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_alex_r1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(r1.status, 'success');
+
+    // Friends Sam and Taylor join Round 1
+    for (const [name, pid] of [
+      ['Sam', 'p_sam_r1'],
+      ['Taylor', 'p_taylor_r1'],
+    ]) {
+      const sub = gas.post({
+        type: 'submit_open_challenge_entry',
+        challengeId: r1.challenge.id,
+        playerName: name,
+        participantId: pid,
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        score: 7,
+        maxScore: 10,
+        lives: 2,
+        outcome: 'win',
+      });
+      assert.strictEqual(sub.status, 'success');
+    }
+
+    const challengesSheet = gas.sheets.get('Open_Challenges');
+    const entriesSheet = gas.sheets.get('Open_Challenge_Entries');
+    const rowsBeforeR2 = challengesSheet._rows.length;
+
+    // Player 1 (Alex) creates Round 2 on player_chain #97 with initialEntry
+    const r2First = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_alex_r1',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+      initialEntry: { score: 6, maxScore: 8, lives: 3, outcome: 'win' },
+    });
+    assert.strictEqual(r2First.status, 'success');
+    assert.ok(!r2First.rematchCoalesced);
+    assert.strictEqual(challengesSheet._rows.length, rowsBeforeR2 + 1);
+
+    // Player 2 (Sam) concurrently creates Round 2 on the SAME puzzle with initialEntry
+    const r2Second = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Sam',
+      participantId: 'p_sam_r1',
+      gameId: 'player_chain',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+      initialEntry: { score: 7, maxScore: 8, lives: 4, outcome: 'win' },
+    });
+    assert.strictEqual(r2Second.status, 'success');
+    assert.strictEqual(
+      r2Second.rematchCoalesced,
+      true,
+      'Second valid participant must receive rematchCoalesced: true'
+    );
+    assert.strictEqual(
+      r2Second.challenge.id,
+      r2First.challenge.id,
+      'Concurrent rematch must coalesce to the first Round 2 challenge ID'
+    );
+    assert.strictEqual(
+      challengesSheet._rows.length,
+      rowsBeforeR2 + 1,
+      'Coalesced rematch must NOT append a duplicate Round 2 row'
+    );
+    assert.strictEqual(
+      r2Second.challenge.entries.length,
+      2,
+      'Matching initialEntry must be merged into existing Round 2 entries'
+    );
+    assert.ok(
+      r2Second.challenge.entries.some((e) => e.playerName === 'Sam' && e.score === 7 && e.isMe),
+      'Coalesced response must include merged entry for second participant'
+    );
+
+    // Player 3 (Taylor) concurrently creates Round 2 on a DIFFERENT game with initialEntry -> coalesces without merging wrong-game score
+    const entriesBeforeTaylor = entriesSheet._rows.length;
+    const r2Third = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Taylor',
+      participantId: 'p_taylor_r1',
+      gameId: 'club_connect',
+      puzzleNum: 97,
+      parentChallengeId: r1.challenge.id,
+      initialEntry: { score: 4, maxScore: 5, lives: 3, outcome: 'win' },
+    });
+    assert.strictEqual(r2Third.status, 'success');
+    assert.strictEqual(r2Third.rematchCoalesced, true);
+    assert.strictEqual(r2Third.challenge.id, r2First.challenge.id);
+    assert.strictEqual(
+      challengesSheet._rows.length,
+      rowsBeforeR2 + 1,
+      'Different-puzzle coalesced rematch must still not append a duplicate Round 2 row'
+    );
+    assert.strictEqual(
+      entriesSheet._rows.length,
+      entriesBeforeTaylor,
+      'Mismatched-scope initialEntry must NOT be merged into existing Round 2 entries'
+    );
+    assert.strictEqual(r2Third.challenge.entries.length, 2);
+  });
+
+  await test('Client UI: dismissing pre-game rematch modal retains oc_parent for end-game modal, header button, and direct create, then clears on create', async () => {
+    const postedBodies = [];
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html?oc_rematch=1&oc_parent=oc_round1keep',
+      gameId: 'club_connect',
+      puzzleNum: 97,
+      lang: 'en',
+      fetchImpl: async (url, init) => {
+        if (init && init.method === 'POST') {
+          const body = JSON.parse(init.body);
+          postedBodies.push(body);
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              challenge: {
+                id: 'oc_round2kept',
+                gameId: body.gameId,
+                puzzleNum: body.puzzleNum,
+                leagueSlug: body.leagueSlug || '',
+                creatorName: body.creatorName,
+                lang: body.lang || 'en',
+                nextChallengeId: '',
+                isCreator: true,
+                entries: [],
+              },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ status: 'not_found' }) };
+      },
+    });
+    env.FootyUI.setChallengeName('Alex');
+
+    // 1. Auto-open pre-game rematch modal, then dismiss it to play first
+    await env.FootyUI.initOpenChallenge();
+    assert.ok(env.document.getElementById('fa-oc-create-form'));
+    env.FootyUI.closeOpenChallengeModal();
+
+    // 2. Simulate end-game modal CTA opening create modal without passing parentChallengeId
+    env.FootyUI.openOpenChallengeModal({
+      mode: 'create',
+      gameId: 'club_connect',
+      puzzleNum: 97,
+      leagueSlug: '',
+      entrySource: 'end_modal',
+      initialEntry: { score: 4, maxScore: 5, lives: 3, outcome: 'win' },
+    });
+    const endModalForm = env.document.getElementById('fa-oc-create-form');
+    assert.ok(endModalForm, 'End-game modal create form must open');
+    await endModalForm.onsubmit({ preventDefault() {} });
+    assert.strictEqual(postedBodies.length, 1);
+    assert.strictEqual(
+      postedBodies[0].parentChallengeId,
+      'oc_round1keep',
+      'End-game modal create after dismissing pre-game modal must preserve parentChallengeId'
+    );
+
+    // 3. After creation, retained oc_parent for this puzzle scope is cleared
+    const challengeApi = await env.FootyUI._loadChallenge();
+    await challengeApi.createOpenChallenge({
+      creatorName: 'Alex',
+      gameId: 'club_connect',
+      puzzleNum: 97,
+      leagueSlug: '',
+    });
+    assert.strictEqual(postedBodies.length, 2);
+    assert.strictEqual(
+      postedBodies[1].parentChallengeId,
+      undefined,
+      'Retained oc_parent must be cleared after a challenge is created for that puzzle scope'
+    );
+
+    // 4. Header trophy button flow on a fresh session with ?oc_rematch=1&oc_parent=oc_round1hdr
+    const hdrPosts = [];
+    const hdrEnv = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html?oc_rematch=1&oc_parent=oc_round1hdr',
+      gameId: 'club_connect',
+      puzzleNum: 97,
+      lang: 'en',
+      fetchImpl: async (url, init) => {
+        if (init && init.method === 'POST') {
+          const body = JSON.parse(init.body);
+          hdrPosts.push(body);
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              challenge: {
+                id: 'oc_round2hdr',
+                gameId: body.gameId,
+                puzzleNum: body.puzzleNum,
+                leagueSlug: body.leagueSlug || '',
+                creatorName: body.creatorName,
+                lang: body.lang || 'en',
+                nextChallengeId: '',
+                isCreator: true,
+                entries: [],
+              },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ status: 'not_found' }) };
+      },
+    });
+    hdrEnv.FootyUI.setChallengeName('Alex');
+    await hdrEnv.FootyUI.initOpenChallenge();
+    hdrEnv.FootyUI.closeOpenChallengeModal();
+    // Header button calls openOpenChallengeModal with shareSurface/entrySource only (no parentChallengeId)
+    hdrEnv.FootyUI.openOpenChallengeModal({
+      shareSurface: 'header_btn',
+      entrySource: 'header_btn',
+    });
+    const hdrForm = hdrEnv.document.getElementById('fa-oc-create-form');
+    await hdrForm.onsubmit({ preventDefault() {} });
+    assert.strictEqual(hdrPosts.length, 1);
+    assert.strictEqual(
+      hdrPosts[0].parentChallengeId,
+      'oc_round1hdr',
+      'Header button create after dismissing pre-game modal must preserve parentChallengeId'
+    );
+  });
+
+  await test('Client UI: _renderCreateView handles rematchCoalesced for same-puzzle dashboard and different-puzzle navigation in EN and ES', async () => {
+    for (const cfg of [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/club_connect.html?oc_rematch=1&oc_parent=oc_r1coal',
+        sameToastFrag: 'Round 2',
+        otherToastFrag: 'another puzzle',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/club_connect.html?oc_rematch=1&oc_parent=oc_r1coal',
+        sameToastFrag: 'Ronda 2',
+        otherToastFrag: 'otro reto',
+      },
+    ]) {
+      // A. Same-puzzle coalesced rematch -> opens dashboard + localized toast
+      const sameToasts = [];
+      const sameEnv = createClientEnv({
+        url: cfg.url,
+        gameId: 'club_connect',
+        puzzleNum: 97,
+        lang: cfg.lang,
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            rematchCoalesced: true,
+            challenge: {
+              id: 'oc_r2shared',
+              gameId: 'club_connect',
+              puzzleNum: 97,
+              leagueSlug: '',
+              creatorName: 'Alex',
+              lang: cfg.lang,
+              nextChallengeId: '',
+              isCreator: false,
+              entries: [
+                {
+                  playerName: 'Alex',
+                  score: 4,
+                  maxScore: 5,
+                  lives: 3,
+                  outcome: 'win',
+                  isHost: true,
+                },
+                { playerName: 'Sam', score: 5, maxScore: 5, lives: 4, outcome: 'win', isMe: true },
+              ],
+            },
+          }),
+        }),
+      });
+      const sameToastContainer = sameEnv.document.createElement('div');
+      sameToastContainer.id = 'fa-toast-container';
+      const origSameAppend = sameToastContainer.appendChild.bind(sameToastContainer);
+      sameToastContainer.appendChild = (item) => {
+        sameToasts.push({ msg: item.textContent, className: item.className });
+        return origSameAppend(item);
+      };
+      sameEnv.document.body.appendChild(sameToastContainer);
+      sameEnv.FootyUI.setChallengeName('Sam');
+      sameEnv.FootyUI.openOpenChallengeModal({ mode: 'create', parentChallengeId: 'oc_r1coal' });
+      await sameEnv.document.getElementById('fa-oc-create-form').onsubmit({ preventDefault() {} });
+      assert.ok(
+        sameEnv.document.getElementById('fa-oc-refresh-btn'),
+        `${cfg.lang}: same-puzzle coalesced rematch must open dashboard view`
+      );
+      const sameToast = sameToasts[sameToasts.length - 1]?.msg || '';
+      assert.ok(
+        sameToast.includes(cfg.sameToastFrag),
+        `${cfg.lang}: expected same-puzzle coalesced toast containing "${cfg.sameToastFrag}", got "${sameToast}"`
+      );
+
+      // B. Different-puzzle coalesced rematch -> shows notice toast and navigates cleanly to Round 2 URL
+      const navigated = [];
+      const diffToasts = [];
+      const diffEnv = createClientEnv({
+        url: cfg.url,
+        gameId: 'club_connect',
+        puzzleNum: 97,
+        lang: cfg.lang,
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            rematchCoalesced: true,
+            challenge: {
+              id: 'oc_r2other',
+              gameId: 'player_chain',
+              puzzleNum: 97,
+              leagueSlug: '',
+              creatorName: 'Alex',
+              lang: cfg.lang,
+              nextChallengeId: '',
+              isCreator: false,
+              entries: [],
+            },
+          }),
+        }),
+      });
+      const diffToastContainer = diffEnv.document.createElement('div');
+      diffToastContainer.id = 'fa-toast-container';
+      const origDiffAppend = diffToastContainer.appendChild.bind(diffToastContainer);
+      diffToastContainer.appendChild = (item) => {
+        diffToasts.push({ msg: item.textContent, className: item.className });
+        return origDiffAppend(item);
+      };
+      diffEnv.document.body.appendChild(diffToastContainer);
+      diffEnv.FootyUI.setChallengeName('Sam');
+      diffEnv.FootyUI.openOpenChallengeModal({
+        mode: 'create',
+        parentChallengeId: 'oc_r1coal',
+        onNavigate: (url, meta) => navigated.push({ url, meta }),
+      });
+      await diffEnv.document.getElementById('fa-oc-create-form').onsubmit({ preventDefault() {} });
+      assert.strictEqual(
+        navigated.length,
+        1,
+        `${cfg.lang}: different-puzzle coalesced rematch must navigate to existing Round 2 URL`
+      );
+      assert.ok(
+        navigated[0].url.includes('player_chain_p97.html?oc=oc_r2other'),
+        `${cfg.lang}: expected player_chain Round 2 URL, got ${navigated[0].url}`
+      );
+      const diffToast = diffToasts[diffToasts.length - 1]?.msg || '';
+      assert.ok(
+        diffToast.includes(cfg.otherToastFrag),
+        `${cfg.lang}: expected other-puzzle coalesced toast containing "${cfg.otherToastFrag}", got "${diffToast}"`
+      );
+    }
+  });
+
+  await test('Client UI: failed fetchOpenChallenge in nextRoundBtn.onclick re-enables button, shows localized EN/ES toasts, and does not redirect to parent game', async () => {
+    for (const cfg of [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers.html',
+        notFoundFrag: 'no longer available',
+        netFrag: 'Check your connection',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers.html',
+        notFoundFrag: 'ya no está disponible',
+        netFrag: 'Comprueba tu conexión',
+      },
+    ]) {
+      for (const failureMode of ['not_found', 'network_error']) {
+        const navigated = [];
+        const errToasts = [];
+        const env = createClientEnv({
+          url: cfg.url,
+          gameId: 'top_transfers',
+          puzzleNum: 97,
+          lang: cfg.lang,
+          fetchImpl: async () => {
+            if (failureMode === 'not_found') {
+              return { ok: true, json: async () => ({ status: 'not_found' }) };
+            }
+            throw new Error('Simulated network drop');
+          },
+        });
+        const toastContainer = env.document.createElement('div');
+        toastContainer.id = 'fa-toast-container';
+        const origAppend = toastContainer.appendChild.bind(toastContainer);
+        toastContainer.appendChild = (item) => {
+          errToasts.push({ msg: item.textContent, className: item.className });
+          return origAppend(item);
+        };
+        env.document.body.appendChild(toastContainer);
+        env.FootyUI.openOpenChallengeModal({
+          mode: 'dashboard',
+          challenge: {
+            id: 'oc_round1err',
+            gameId: 'top_transfers',
+            puzzleNum: 97,
+            leagueSlug: '',
+            creatorName: 'Alex',
+            lang: cfg.lang,
+            nextChallengeId: 'oc_round2err',
+            entries: [
+              {
+                playerName: 'Alex',
+                score: 9,
+                maxScore: 10,
+                lives: 4,
+                outcome: 'win',
+                isMe: true,
+                isHost: true,
+              },
+            ],
+          },
+          onNavigate: (url, meta) => navigated.push({ url, meta }),
+        });
+        const nextBtn = env.document.getElementById('fa-oc-next-round-btn');
+        assert.ok(nextBtn, `${cfg.lang}/${failureMode}: #fa-oc-next-round-btn must render`);
+        await nextBtn.onclick();
+        assert.strictEqual(
+          nextBtn.disabled,
+          false,
+          `${cfg.lang}/${failureMode}: nextRoundBtn must be re-enabled on fetch failure`
+        );
+        assert.strictEqual(
+          navigated.length,
+          0,
+          `${cfg.lang}/${failureMode}: nextRoundBtn must NOT redirect to parent gameId on fetch failure`
+        );
+        const toastText = errToasts[errToasts.length - 1]?.msg || '';
+        const expectedFrag = failureMode === 'not_found' ? cfg.notFoundFrag : cfg.netFrag;
+        assert.ok(
+          toastText.includes(expectedFrag),
+          `${cfg.lang}/${failureMode}: expected toast containing "${expectedFrag}", got "${toastText}"`
+        );
+      }
+    }
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);
