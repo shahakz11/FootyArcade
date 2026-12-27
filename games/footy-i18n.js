@@ -2159,6 +2159,9 @@
   'flamengo,palmeiras,benfica,porto,sporting-cp'
     .split(',')
     .forEach((s) => addRoute(`/clubs/${s}/`, `/es/clubes/${s}/`, `/pt/clubes/${s}/`));
+  'about,contact,privacy,terms,report-bug'
+    .split(',')
+    .forEach((s) => addRoute(`/${s}.html`, `/es/${s}.html`, `/pt/${s}.html`));
   _each(
     'football-wordle-games;juegos-wordle-futbol\n' +
       'how-to-play;como-jugar\n' +

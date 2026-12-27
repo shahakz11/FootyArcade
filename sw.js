@@ -10,34 +10,41 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v131';
+const CACHE_NAME = 'playmaker-v132';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
+  './pt/offline.html',
   './manifest.json',
   './es/manifest.json',
+  './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=131',
-  './games/footy-ui.min.css?v=131',
-  './games/fonts/material-symbols-outlined.woff2?v=131',
-  './games/footy-i18n-shell.en.min.js?v=131',
-  './games/footy-i18n-shell.es.min.js?v=131',
-  './games/footy-shell.min.js?v=131',
-  './games/footy-ui.min.js?v=131',
+  './games/tailwind.min.css?v=132',
+  './games/footy-ui.min.css?v=132',
+  './games/fonts/material-symbols-outlined.woff2?v=132',
+  './games/footy-i18n-shell.en.min.js?v=132',
+  './games/footy-i18n-shell.es.min.js?v=132',
+  './games/footy-i18n-shell.pt.min.js?v=132',
+  './games/footy-shell.min.js?v=132',
+  './games/footy-ui.min.js?v=132',
   './games/chunks/chunk-7PVAYCIO.js',
   './games/chunks/chunk-FBHC4BSP.js',
   './games/chunks/chunk-W6CXWXHT.js',
   './games/chunks/chunk-XI7352SI.js',
   './games/chunks/delegated-analytics-UJD6QIES.js',
   './games/chunks/header-overflow-EAY7NM55.js',
-  './games/footy-lobby.min.js?v=131',
-  './games/footy-sfx.min.js?v=131',
+  './games/footy-lobby.min.js?v=132',
+  './games/footy-sfx.min.js?v=132',
 ];
-const CRITICAL_PRECACHE_ASSETS = new Set(['./offline.html', './es/offline.html']);
+const CRITICAL_PRECACHE_ASSETS = new Set([
+  './offline.html',
+  './es/offline.html',
+  './pt/offline.html',
+]);
 
 function getCanonicalHtmlPathname(pathname) {
-  return pathname.replace(/^(\/(?:es\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
+  return pathname.replace(/^(\/(?:(?:es|pt)\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
 }
 
 function trackCacheWrite(event, promise) {
@@ -489,7 +496,12 @@ self.addEventListener('fetch', (event) => {
                 return cached;
               }
               const isEsRoute = url.pathname === '/es' || url.pathname.startsWith('/es/');
-              const offlineFallbackUrl = isEsRoute ? './es/offline.html' : './offline.html';
+              const isPtRoute = url.pathname === '/pt' || url.pathname.startsWith('/pt/');
+              const offlineFallbackUrl = isEsRoute
+                ? './es/offline.html'
+                : isPtRoute
+                  ? './pt/offline.html'
+                  : './offline.html';
               return caches.match(offlineFallbackUrl).then((fallback) => {
                 if (fallback) {
                   return fallback;

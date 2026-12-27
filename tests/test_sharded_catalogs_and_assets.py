@@ -359,8 +359,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         expected_precache_entries = [
             "./offline.html",
             "./es/offline.html",
+            "./pt/offline.html",
             "./manifest.json",
             "./es/manifest.json",
+            "./pt/manifest.json",
             "./favicon.ico",
             "./assets/favicon-192.png",
             f"./games/tailwind.min.css?v={expected_v}",
@@ -368,6 +370,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
             f"./games/footy-i18n-shell.en.min.js?v={expected_v}",
             f"./games/footy-i18n-shell.es.min.js?v={expected_v}",
+            f"./games/footy-i18n-shell.pt.min.js?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
             *[f"./games/chunks/{chunk}" for chunk in precache_ui_chunks],
@@ -444,7 +447,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 160 * 1024
+        max_precache_gzip_bytes = 175 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,

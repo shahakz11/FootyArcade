@@ -26,6 +26,16 @@ PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 LOCALE_OUTPUT_PATHS: dict[str, Path] = {
     "en": Path("offline.html"),
     "es": Path("es") / "offline.html",
+    "pt": Path("pt") / "offline.html",
+}
+
+_PT_GAME_TITLES: dict[str, str] = {
+    "top_transfers": "Maiores Transferências",
+    "transfer_destination": "Destino da Transferência",
+    "top_scorers": "Maiores Artilheiros",
+    "passport_fc": "Passaporte FC",
+    "linem_up": "Escalação Histórica",
+    "more_or_less": "Mais ou Menos",
 }
 
 
@@ -125,6 +135,37 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "LEAGUE_MODE_ID_EXPR": _build_league_mode_id_expr("slug_es"),
         "LEAGUE_LABEL_EXPR": _build_league_label_expr("es"),
     },
+    "pt": {
+        "LANG": "pt-BR",
+        "PAGE_TITLE": "Sem Conexão | Playmaker",
+        "MANIFEST_HREF": "/pt/manifest.json",
+        "APPLE_TOUCH_ICON_HREF": "/assets/apple-touch-icon.png",
+        "HOME_HREF": "/pt/",
+        "HEADER_LOBBY_LABEL": "Lobby do Arcade",
+        "BADGE_TEXT": "Conexão Perdida",
+        "HEADING_TEXT": "Você Está Sem Conexão",
+        "DESCRIPTION_TEXT": (
+            "Este desafio ainda não foi salvo para jogar sem internet. "
+            "Verifique sua conexão e tente novamente, ou volte ao lobby do Playmaker."
+        ),
+        "CACHED_GAMES_HEADING": "Jogos Salvos Sem Conexão",
+        "RETRY_BUTTON_LABEL": "Tentar Novamente",
+        "LOBBY_BUTTON_LABEL": "Voltar ao Lobby do Arcade",
+        "ALT_LANG": "en",
+        "LANG_SWITCH_PROMPT": "Prefer English?",
+        "ALT_OFFLINE_HREF": "/offline.html",
+        "LANG_SWITCH_LINK_LABEL": "View in English",
+        "FOOTER_HOME_LABEL": "Início",
+        "ALT_HOME_HREF": "/",
+        "FOOTER_ALT_LANG_LABEL": "English",
+        "LOBBY_PATH_CHECK_EXPR": "p==='/pt/'||p==='/pt'||p==='/pt/index.html'",
+        "GAME_PATH_REGEX": r"/^\/pt\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/",
+        "GAME_PATH_PREFIX": "/pt/games/",
+        "LEAGUE_PATH_REGEX": _build_league_path_regex(r"\/pt\/ligas\/", "slug_es"),
+        "LEAGUE_PATH_PREFIX": "/pt/ligas/",
+        "LEAGUE_MODE_ID_EXPR": _build_league_mode_id_expr("slug_es"),
+        "LEAGUE_LABEL_EXPR": _build_league_label_expr("pt"),
+    },
 }
 
 
@@ -161,6 +202,8 @@ def load_offline_game_titles(
             continue
         if locale == "es":
             title = entry.get("name_es") or entry.get("name") or ""
+        elif locale == "pt":
+            title = entry.get("name_pt") or _PT_GAME_TITLES.get(game_id) or entry.get("name") or ""
         else:
             title = entry.get("name") or ""
         titles[game_id] = str(title)

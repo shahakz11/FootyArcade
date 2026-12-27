@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-MAX_PRECACHE_GZIP_BYTES = 160 * 1024  # 163,840 bytes
+MAX_PRECACHE_GZIP_BYTES = 175 * 1024  # 179,200 bytes (EN + ES + PT offline/manifest/shell)
 LIGHT_LUMINANCE_THRESHOLD = 128.0
 MIN_LIGHT_MEAN_LUMINANCE = 150.0
 MIN_LIGHT_CORNER_LUMINANCE = 180.0

@@ -307,19 +307,24 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     # 2 Trivia Hubs (EN + ES)
     "trivia/index.html",
     "es/trivia/index.html",
-    # 12 Trust, Press & Legal Pages (6 EN + 6 ES)
+    # 17 Trust, Press & Legal Pages (6 EN + 6 ES + 5 PT)
     "about.html",
     "es/about.html",
+    "pt/about.html",
     "contact.html",
     "es/contact.html",
+    "pt/contact.html",
     "marketing.html",
     "es/marketing.html",
     "report-bug.html",
     "es/report-bug.html",
+    "pt/report-bug.html",
     "privacy.html",
     "es/privacy.html",
+    "pt/privacy.html",
     "terms.html",
     "es/terms.html",
+    "pt/terms.html",
 )
 
 SOCIAL_SAME_AS = [
@@ -331,8 +336,13 @@ SOCIAL_SAME_AS = [
 
 
 def build_contact_point(lang="en"):
-    """Returns a localized schema.org/ContactPoint pointing to /es/contact.html for Spanish pages."""
-    url = f"{SITE_URL}/es/contact.html" if lang == "es" else f"{SITE_URL}/contact.html"
+    """Returns a localized schema.org/ContactPoint pointing to /es/contact.html or /pt/contact.html."""
+    if lang == "es":
+        url = f"{SITE_URL}/es/contact.html"
+    elif lang in ("pt", "pt-BR"):
+        url = f"{SITE_URL}/pt/contact.html"
+    else:
+        url = f"{SITE_URL}/contact.html"
     return {
         "@type": "ContactPoint",
         "contactType": "customer support",
@@ -750,7 +760,7 @@ def build_dataset_node(
             f"{coverage_clause} e súmulas oficiais da UEFA/FIFA para Escalação."
         )
         temporal_coverage = f"1990/{default_iso}"
-        license_url = f"{SITE_URL}/terms.html"
+        license_url = f"{SITE_URL}/pt/terms.html"
         variables = [
             "Valores de transferências em euros (EUR)",
             "Jogos oficiais por clubes profissionais",
@@ -764,7 +774,7 @@ def build_dataset_node(
             "artilheiros",
             "escalaçōes UEFA/FIFA",
         ]
-        default_url = f"{SITE_URL}/pt/"
+        default_url = f"{SITE_URL}/pt/about.html"
     elif is_es:
         name = "Conjunto de Datos de Fútbol de Playmaker"
         coverage_clause = (
