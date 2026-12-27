@@ -2178,11 +2178,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         no_archive_lbl = "Sin archivo" if is_es else "Archive unavailable"
         d1_action_html = (
             f'<a href="{d1_href}" class="fa-actr">'
-            f'<span class="material-symbols-outlined" aria-hidden="true">history</span>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">history</i>'
             f"{esc(play_yest_lbl)}</a>"
             if d1_href
             else f'<span class="fa-actr opacity-60">'
-            f'<span class="material-symbols-outlined" aria-hidden="true">history</span>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">history</i>'
             f"{esc(no_archive_lbl)}</span>"
         )
 
@@ -2192,20 +2192,20 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f'<article class="fa-acard">'
             f'<div class="fa-ahead">'
             f'<div class="fa-aicon fa-accent-badge-{hue}">'
-            f'<span class="material-symbols-outlined" aria-hidden="true">{c["icon"]}</span></div>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">{c["icon"]}</i></div>'
             f'<div><h3 class="fa-atitle fa-accent-{hue}">{esc(mname)}</h3>'
             f'<div class="fa-asub">{puzzle_lbl} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div></div>'
             f"</div>"
             f'<p class="fa-aprompt">{esc(prompt)}</p>'
             f'<details class="fa-adetails">'
             f'<summary class="fa-asum"><span class="fa-asum-l">'
-            f'<span class="material-symbols-outlined fa-accent-{hue}" aria-hidden="true">visibility</span>'
+            f'<i class="material-symbols-outlined fa-accent-{hue}" aria-hidden="true">visibility</i>'
             f"{esc(toggle_lbl)}</span>"
-            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
             f'<ul class="fa-alist">{bullet_items}</ul></details>'
             f'<div class="fa-afoot">'
             f'<a href="{live_href}" class="fa-actl fa-accent-{hue}">{esc(play_today_lbl)}'
-            f'<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>'
+            f'<i class="material-symbols-outlined" aria-hidden="true">arrow_forward</i></a>'
             f"{d1_action_html}"
             f"</div></article>"
         )
@@ -2232,7 +2232,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 f'<div><div class="fa-asub fa-accent-cyan">{esc(day_tag)}</div>'
                 f'<div class="fa-dtitle">{esc(d_str)} UTC</div>'
                 f'<div class="fa-asub">{esc(count_lbl)}</div></div>'
-                f'<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>'
+                f'<i class="material-symbols-outlined" aria-hidden="true">arrow_forward</i></a>'
             )
         else:
             older_by_month.setdefault(d_str[:7], []).append(d_str)
@@ -2280,7 +2280,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         monthly_groups_html.append(
             f'<details class="fa-mgrp" data-archive-month="{esc(ym)}">'
             f'<summary class="fa-qsum">{esc(mo_name)} {esc(yr_str)} ({esc(days_lbl)})'
-            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
             f'<div class="fa-mdates">{day_links}</div></details>'
         )
     monthly_archive_html = ""
@@ -2298,7 +2298,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 
     faq_html = "".join(
         f'<details class="fa-faq"><summary class="fa-qsum">{esc(q)}'
-        f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+        f'<i class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</i></summary>'
         f"<p>{esc(a)}</p></details>"
         for q, a in faqs
     )
