@@ -11,7 +11,7 @@ import re
 import json
 import urllib.request
 import urllib.parse
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BADGES_DIR = os.path.join(BASE_DIR, "assets", "badges")
@@ -268,6 +268,79 @@ def generate_procedural_crest(club_name, size=(160, 160)):
     return img
 
 
+def normalize_badge_image(
+    img: Image.Image,
+    target_size: tuple[int, int],
+    *,
+    padding_ratio: float = 0.08,
+) -> Image.Image:
+    """
+    Trims excess transparent or uniform solid outer margins from a club badge and
+    fits the artwork proportionally inside ``target_size`` with consistent padding.
+
+    Preserves uniform single-color images (no distinct inner artwork) as a direct
+    resize so callers and tests using solid placeholder squares remain unaffected.
+    """
+    tw, th = int(target_size[0]), int(target_size[1])
+    rgba_img = img.convert("RGBA")
+    w, h = rgba_img.size
+    if w <= 0 or h <= 0 or tw <= 0 or th <= 0:
+        return rgba_img.resize((max(1, tw), max(1, th)), Image.Resampling.LANCZOS)
+
+    # 1. Trim transparent outer margins (ignore faint alpha <= 16 halo dust)
+    alpha = rgba_img.getchannel("A")
+    alpha_mask = alpha.point(lambda a: 255 if a > 16 else 0)
+    alpha_bbox = alpha_mask.getbbox()
+    if alpha_bbox is None:
+        return Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+
+    has_transparent_border = alpha_bbox != (0, 0, w, h)
+    cropped = rgba_img.crop(alpha_bbox) if has_transparent_border else rgba_img
+
+    # 2. If all four corners are opaque and share a uniform background color,
+    #    trim the solid outer padding around the crest (e.g. white-boxed logos).
+    cw, ch = cropped.size
+    corners = (
+        cropped.getpixel((0, 0)),
+        cropped.getpixel((cw - 1, 0)),
+        cropped.getpixel((0, ch - 1)),
+        cropped.getpixel((cw - 1, ch - 1)),
+    )
+    if all(px[3] >= 240 for px in corners):
+        ref_rgb = corners[0][:3]
+        if all(max(abs(px[c] - ref_rgb[c]) for c in range(3)) <= 18 for px in corners[1:]):
+            rgb_img = cropped.convert("RGB")
+            bg = Image.new("RGB", (cw, ch), ref_rgb)
+            diff = ImageChops.difference(rgb_img, bg).convert("L")
+            diff_mask = diff.point(lambda v: 255 if v > 24 else 0)
+            solid_bbox = diff_mask.getbbox()
+            if solid_bbox is None:
+                # Uniform single-color image: preserve directly without adding padding
+                if rgba_img.size == (tw, th):
+                    return rgba_img
+                return rgba_img.resize((tw, th), Image.Resampling.LANCZOS)
+            if solid_bbox != (0, 0, cw, ch):
+                cropped = cropped.crop(solid_bbox)
+
+    # 3. Fit cropped artwork proportionally into target_size with consistent padding
+    pad_x = max(0, int(round(tw * padding_ratio)))
+    pad_y = max(0, int(round(th * padding_ratio)))
+    inner_w = max(1, tw - 2 * pad_x)
+    inner_h = max(1, th - 2 * pad_y)
+
+    src_w, src_h = cropped.size
+    scale = min(inner_w / float(src_w), inner_h / float(src_h))
+    new_w = max(1, int(round(src_w * scale)))
+    new_h = max(1, int(round(src_h * scale)))
+    fitted = cropped.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+    canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    offset_x = (tw - new_w) // 2
+    offset_y = (th - new_h) // 2
+    canvas.paste(fitted, (offset_x, offset_y), fitted)
+    return canvas
+
+
 def get_club_badge(club_name, size=(160, 160)):
     """
     Returns a PIL Image (RGBA) for the requested club name.
@@ -294,8 +367,7 @@ def get_club_badge(club_name, size=(160, 160)):
         try:
             with Image.open(cache_path) as raw_im:
                 im = raw_im.convert("RGBA")
-            if im.size != target_size:
-                im = im.resize(target_size, Image.Resampling.LANCZOS)
+            im = normalize_badge_image(im, target_size)
             return _store_badge_in_cache(cache_key, im)
         except Exception:
             pass
@@ -338,8 +410,7 @@ def get_club_badge(club_name, size=(160, 160)):
                 _save_cached_badge(im, cache_path)
                 if os.path.exists(temp_save):
                     os.remove(temp_save)
-                if im.size != target_size:
-                    im = im.resize(target_size, Image.Resampling.LANCZOS)
+                im = normalize_badge_image(im, target_size)
                 return _store_badge_in_cache(cache_key, im)
         except Exception as e:
             print(f"⚠️ Failed to download crest for '{canonical}' ({crest_url}): {e}")
