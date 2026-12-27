@@ -22,7 +22,7 @@ import re
 import tempfile
 import time
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1412,9 +1412,24 @@ def _capture_route_screenshots(
     }
 
 
-def _seed_all_done_and_milestone_storage(page: Page) -> None:
+def _get_embedded_puzzle_utc_date(game_rel_path: str, game_id: str) -> str:
+    """Resolve the UTC release date (YYYY-MM-DD) for the embedded PUZZLE_NUMBER in a game HTML file."""
+    html = (REPO_ROOT / game_rel_path).read_text(encoding="utf-8")
+    match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html)
+    if not match:
+        raise AssertionError(f"Could not find PUZZLE_NUMBER in {game_rel_path}")
+    puzzle_num = int(match.group(1))
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    for entry in games:
+        if entry.get("id") == game_id and entry.get("launchDate"):
+            launch = date.fromisoformat(entry["launchDate"])
+            return (launch + timedelta(days=puzzle_num - 1)).isoformat()
+    raise AssertionError(f"Could not resolve launchDate for {game_id!r} in games.json")
+
+
+def _seed_all_done_and_milestone_storage(page: Page, today: str | None = None) -> None:
     """Seed localStorage with the other 11 daily games won today so winning played_with triggers both milestone and all-done CTA."""
-    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    today = today or datetime.now(UTC).strftime("%Y-%m-%d")
     entries: dict[str, str] = {
         "playmaker_cookie_consent": "granted",
         "footy_consent": "accepted",
@@ -1709,7 +1724,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     # 5. Result modal (#result-modal) with milestone banner + all-done CTA
                     guard.clear()
                     page.set_viewport_size(MOBILE_VIEWPORT)
-                    _seed_all_done_and_milestone_storage(page)
+                    played_with_date = _get_embedded_puzzle_utc_date(
+                        "games/played_with.html", "played_with"
+                    )
+                    page.clock.install(time=f"{played_with_date}T12:00:00Z")
+                    _seed_all_done_and_milestone_storage(page, today=played_with_date)
                     page.goto(
                         f"{server.base_url}/games/played_with.html",
                         wait_until="domcontentloaded",
