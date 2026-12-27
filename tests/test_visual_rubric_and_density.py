@@ -1605,9 +1605,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 )
                 try:
                     install_external_route_blocker(ctx)
+                    htp_seen_init_js = "".join(
+                        f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');"
+                        for mode in GAME_MODES
+                    )
                     ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                        "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                     )
                     ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                     ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
@@ -1888,7 +1892,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     install_external_route_blocker(desktop_ctx)
                     desktop_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                        "localStorage.setItem('footy_consent', 'accepted');"
+                        "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                     )
                     desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                     desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")

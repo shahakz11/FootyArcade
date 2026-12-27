@@ -35,7 +35,11 @@ import {
   ICON_ARROW_BACK,
   sanitizeLeaderboardNickname,
   getDailyLeaderboardNickname,
+  hasPendingDailyLeaderboardSync,
+  enqueuePendingDailyLeaderboardSync,
+  clearPendingDailyLeaderboardSync,
   trLeaderboard,
+  renderPostGameLeaderboardPendingView,
   renderPostGameLeaderboardSyncedView,
   renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
@@ -3185,122 +3189,205 @@ export function FootyModal(cfg, facade) {
         }
         if (lbEl) {
           const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-          if (isOnline) {
+          const lbLang = lang;
+          const lbOpts = {
+            lang: lbLang,
+            gameId: activeGameId,
+            score: opts.score,
+            maxScore: opts.maxScore,
+            won: Boolean(opts.won || outcome === 'win'),
+            isRestore,
+          };
+          const savedNick = getDailyLeaderboardNickname();
+          if (savedNick) {
             lbEl.classList?.remove?.('hidden');
-            const lbLang = lang;
-            const lbOpts = {
-              lang: lbLang,
+            const today = todayStr();
+            const pendingPayload = {
+              utcDate: today,
+              nickname: savedNick,
               gameId: activeGameId,
               score: opts.score,
               maxScore: opts.maxScore,
               won: Boolean(opts.won || outcome === 'win'),
-              isRestore,
             };
-            const savedNick = getDailyLeaderboardNickname();
-            if (savedNick) {
-              renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
-              if (!isRestore) {
-                Promise.resolve(
-                  window.FootyUI?.syncOptedInDailyScores?.({
-                    lang: lbLang,
-                    entrySource: 'post_game_modal',
-                  })
-                ).catch(() => {});
+            const runOptedInSync = () => {
+              const onlineNow = typeof navigator === 'undefined' || navigator.onLine !== false;
+              const seq = (lbEl._faLbSyncSeq = (lbEl._faLbSyncSeq || 0) + 1);
+              if (!onlineNow) {
+                enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+                renderPostGameLeaderboardPendingView(lbEl, savedNick, {
+                  state: 'offline',
+                  lang: lbLang,
+                  onRetry: runOptedInSync,
+                });
+                return;
               }
-            } else {
-              const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
-                lbEl,
-                lbLang
-              );
-              input?.addEventListener('input', () => {
-                setFieldInvalid(input, feedbackId, false);
+              renderPostGameLeaderboardPendingView(lbEl, savedNick, {
+                state: 'syncing',
+                lang: lbLang,
               });
-              let submitting = false;
-              form?.addEventListener('submit', (e) => {
-                e.preventDefault();
-                if (submitting) return;
-                const clean = sanitizeLeaderboardNickname(input?.value || '');
-                if (clean.length < 2) {
-                  trackEvent('daily_leaderboard_error', {
-                    entry_source: 'post_game_modal',
-                    surface: 'post_game_modal',
-                    method: 'manual_submit',
-                    reason: 'invalid_nickname',
-                    locale: lbLang,
-                  });
-                  if (fb) {
-                    fb.textContent = trLeaderboard(
-                      'lb_nickname_invalid',
-                      'Enter a nickname (2–16 characters).',
-                      'Introduce un apodo (2–16 caracteres).',
-                      null,
-                      lbLang
-                    );
-                    fb.classList.remove('hidden', 'is-ok');
-                    fb.classList.add('is-error');
+              Promise.resolve(
+                window.FootyUI?.syncOptedInDailyScores?.({
+                  lang: lbLang,
+                  entrySource: 'post_game_modal',
+                  utcDate: today,
+                  gameId: activeGameId,
+                  score: opts.score,
+                  maxScore: opts.maxScore,
+                  won: Boolean(opts.won || outcome === 'win'),
+                })
+              )
+                .then((res) => {
+                  if (lbEl._faLbSyncSeq !== seq) return;
+                  if (res?.status === 'success') {
+                    clearPendingDailyLeaderboardSync(today);
+                    renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
+                  } else if (res?.status === 'skipped' && !hasPendingDailyLeaderboardSync(today)) {
+                    renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
+                  } else {
+                    const stillOffline =
+                      typeof navigator !== 'undefined' && navigator.onLine === false;
+                    enqueuePendingDailyLeaderboardSync({
+                      ...pendingPayload,
+                      reason: res?.code || (stillOffline ? 'offline' : 'sync_failed'),
+                    });
+                    renderPostGameLeaderboardPendingView(lbEl, savedNick, {
+                      state: stillOffline ? 'offline' : 'failed',
+                      lang: lbLang,
+                      onRetry: runOptedInSync,
+                    });
                   }
-                  setFieldInvalid(input, feedbackId, true);
-                  input?.focus?.();
-                  return;
-                }
+                })
+                .catch(() => {
+                  if (lbEl._faLbSyncSeq !== seq) return;
+                  const stillOffline =
+                    typeof navigator !== 'undefined' && navigator.onLine === false;
+                  enqueuePendingDailyLeaderboardSync({
+                    ...pendingPayload,
+                    reason: stillOffline ? 'offline' : 'network_error',
+                  });
+                  renderPostGameLeaderboardPendingView(lbEl, savedNick, {
+                    state: stillOffline ? 'offline' : 'failed',
+                    lang: lbLang,
+                    onRetry: runOptedInSync,
+                  });
+                });
+            };
 
-                setFieldInvalid(input, feedbackId, false);
-                submitting = true;
-                const origBtnText = btn?.textContent || '';
-                if (btn) {
-                  btn.disabled = true;
-                  btn.textContent = trLeaderboard(
-                    'lb_saving',
-                    'Syncing...',
-                    'Sincronizando...',
+            if (isRestore) {
+              if (hasPendingDailyLeaderboardSync(today)) {
+                renderPostGameLeaderboardPendingView(lbEl, savedNick, {
+                  state: isOnline ? 'failed' : 'offline',
+                  lang: lbLang,
+                  onRetry: runOptedInSync,
+                });
+              } else {
+                renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
+              }
+            } else if (!isOnline) {
+              enqueuePendingDailyLeaderboardSync({ ...pendingPayload, reason: 'offline' });
+              renderPostGameLeaderboardPendingView(lbEl, savedNick, {
+                state: 'offline',
+                lang: lbLang,
+                onRetry: runOptedInSync,
+              });
+            } else {
+              runOptedInSync();
+            }
+          } else if (isOnline) {
+            lbEl.classList?.remove?.('hidden');
+            const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+              lbEl,
+              lbLang
+            );
+            input?.addEventListener('input', () => {
+              setFieldInvalid(input, feedbackId, false);
+            });
+            let submitting = false;
+            form?.addEventListener('submit', (e) => {
+              e.preventDefault();
+              if (submitting) return;
+              const clean = sanitizeLeaderboardNickname(input?.value || '');
+              if (clean.length < 2) {
+                trackEvent('daily_leaderboard_error', {
+                  entry_source: 'post_game_modal',
+                  surface: 'post_game_modal',
+                  method: 'manual_submit',
+                  reason: 'invalid_nickname',
+                  locale: lbLang,
+                });
+                if (fb) {
+                  fb.textContent = trLeaderboard(
+                    'lb_nickname_invalid',
+                    'Enter a nickname (2–16 characters).',
+                    'Introduce un apodo (2–16 caracteres).',
                     null,
                     lbLang
                   );
+                  fb.classList.remove('hidden', 'is-ok');
+                  fb.classList.add('is-error');
                 }
-                if (fb) fb.classList.add('hidden');
+                setFieldInvalid(input, feedbackId, true);
+                input?.focus?.();
+                return;
+              }
 
-                const showLoadFailure = () => {
-                  trackEvent('daily_leaderboard_error', {
-                    entry_source: 'post_game_modal',
-                    surface: 'post_game_modal',
-                    method: 'chunk_load',
-                    reason: 'chunk_load_failed',
-                    locale: lbLang,
-                  });
-                  if (btn) {
-                    btn.disabled = false;
-                    btn.textContent = origBtnText;
-                  }
-                  if (fb) {
-                    fb.textContent = trLeaderboard(
-                      'lb_offline_error',
-                      'Could not load global standings right now.',
-                      'No se pudo cargar la clasificación global ahora mismo.',
-                      null,
-                      lbLang
-                    );
-                    fb.classList.remove('hidden', 'is-ok');
-                    fb.classList.add('is-error');
-                  }
-                  setFieldInvalid(input, feedbackId, true);
-                };
+              setFieldInvalid(input, feedbackId, false);
+              submitting = true;
+              const origBtnText = btn?.textContent || '';
+              if (btn) {
+                btn.disabled = true;
+                btn.textContent = trLeaderboard(
+                  'lb_saving',
+                  'Syncing...',
+                  'Sincronizando...',
+                  null,
+                  lbLang
+                );
+              }
+              if (fb) fb.classList.add('hidden');
 
-                Promise.resolve(
-                  window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
-                    ...lbOpts,
-                    submitNickname: clean,
-                    _submitUi: { btn, fb, input, feedbackId, origBtnText },
-                  })
-                )
-                  .then((res) => {
-                    if (res === undefined) showLoadFailure();
-                  })
-                  .catch(showLoadFailure)
-                  .finally(() => {
-                    submitting = false;
-                  });
-              });
-            }
+              const showLoadFailure = () => {
+                trackEvent('daily_leaderboard_error', {
+                  entry_source: 'post_game_modal',
+                  surface: 'post_game_modal',
+                  method: 'chunk_load',
+                  reason: 'chunk_load_failed',
+                  locale: lbLang,
+                });
+                if (btn) {
+                  btn.disabled = false;
+                  btn.textContent = origBtnText;
+                }
+                if (fb) {
+                  fb.textContent = trLeaderboard(
+                    'lb_offline_error',
+                    'Could not load global standings right now.',
+                    'No se pudo cargar la clasificación global ahora mismo.',
+                    null,
+                    lbLang
+                  );
+                  fb.classList.remove('hidden', 'is-ok');
+                  fb.classList.add('is-error');
+                }
+                setFieldInvalid(input, feedbackId, true);
+              };
+
+              Promise.resolve(
+                window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+                  ...lbOpts,
+                  submitNickname: clean,
+                  _submitUi: { btn, fb, input, feedbackId, origBtnText },
+                })
+              )
+                .then((res) => {
+                  if (res === undefined) showLoadFailure();
+                })
+                .catch(showLoadFailure)
+                .finally(() => {
+                  submitting = false;
+                });
+            });
           } else {
             lbEl.classList?.add?.('hidden');
             lbEl.innerHTML = '';

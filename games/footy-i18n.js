@@ -312,6 +312,7 @@
       challenge_friend: 'Friend',
       challenge_back_btn: 'Challenge Back',
       challenge_h2h_image_btn: 'Share Image',
+      oc_title: 'Open Challenge',
       oc_share_image: 'Share Image',
       png_preview_open_aria: 'PNG Card Ready: Open scorecard preview',
       oc_rematch_coalesced_same_puzzle:
@@ -1011,6 +1012,7 @@
       challenge_friend: 'Amigo',
       challenge_back_btn: 'Retar de Vuelta',
       challenge_h2h_image_btn: 'Compartir Imagen',
+      oc_title: 'Reto Abierto',
       oc_share_image: 'Compartir Imagen',
       png_preview_open_aria: 'Tarjeta PNG Lista: Abrir vista previa',
       oc_rematch_coalesced_same_puzzle: 'Ronda 2 ya iniciada — ¡te uniste a su tabla!',
@@ -1721,6 +1723,7 @@
       challenge_friend: 'Amigo',
       challenge_back_btn: 'Desafiar de Volta',
       challenge_h2h_image_btn: 'Compartilhar Imagem',
+      oc_title: 'Desafio Aberto',
       oc_share_image: 'Compartilhar Imagem',
       png_preview_open_aria: 'Cartão PNG Pronto: Abrir pré-visualização',
       oc_rematch_coalesced_same_puzzle: 'Rodada 2 já iniciada — você entrou no placar!',
