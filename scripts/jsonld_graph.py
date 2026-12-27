@@ -953,3 +953,87 @@ def build_faq_node(faqs):
         "@type": "FAQPage",
         "mainEntity": entities,
     }
+
+
+def build_collection_page_graph(
+    canonical_url,
+    name,
+    description,
+    lang,
+    date_modified,
+    itemlist_name,
+    itemlist_items,
+    breadcrumb_items,
+    faqs=None,
+    include_dataset=False,
+    about=None,
+    date_published=DATE_PUBLISHED,
+    games=None,
+    extra_nodes=None,
+    after_page_nodes=None,
+    dataset_position="before_page",
+    breadcrumb_first=False,
+):
+    """Assembles a complete CollectionPage JSON-LD @context/@graph payload."""
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    dataset_node = (
+        build_dataset_node(
+            lang=lang,
+            date_modified=date_modified,
+            canonical_url=canonical_url,
+        )
+        if include_dataset
+        else None
+    )
+
+    graph_nodes = [
+        build_organization_node(games=games, lang=lang),
+        build_website_node(lang=lang),
+    ]
+    if dataset_node is not None and dataset_position == "before_page":
+        graph_nodes.append(dataset_node)
+
+    graph_nodes.append(
+        build_collection_page_node(
+            canonical_url=canonical_url,
+            name=name,
+            description=description,
+            lang=lang,
+            date_modified=date_modified,
+            itemlist_id=itemlist_id,
+            breadcrumb_id=breadcrumb_id,
+            date_published=date_published,
+            about=about,
+        )
+    )
+    if after_page_nodes:
+        graph_nodes.extend(after_page_nodes)
+    if dataset_node is not None and dataset_position == "after_page":
+        graph_nodes.append(dataset_node)
+
+    itemlist_node = build_item_list_node(
+        name=itemlist_name,
+        items=itemlist_items,
+        node_id=itemlist_id,
+    )
+    breadcrumb_node = build_breadcrumb_node(
+        breadcrumb_items,
+        node_id=breadcrumb_id,
+    )
+    if breadcrumb_first:
+        graph_nodes.extend([breadcrumb_node, itemlist_node])
+    else:
+        graph_nodes.extend([itemlist_node, breadcrumb_node])
+
+    if dataset_node is not None and dataset_position == "after_itemlist":
+        graph_nodes.append(dataset_node)
+    if faqs:
+        graph_nodes.append(build_faq_node(faqs))
+    if extra_nodes:
+        graph_nodes.extend(extra_nodes)
+
+    return {
+        "@context": "https://schema.org",
+        "@graph": graph_nodes,
+    }

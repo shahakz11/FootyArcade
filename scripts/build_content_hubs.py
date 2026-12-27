@@ -62,6 +62,7 @@ from scripts.jsonld_graph import (
     SITE_URL,
     build_article_node,
     build_breadcrumb_node,
+    build_collection_page_graph,
     build_collection_page_node,
     build_dataset_node,
     build_faq_node,
@@ -2634,6 +2635,87 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
 </html>"""
 
 
+def render_mode_pills_html(
+    games,
+    game_prefix,
+    lang,
+    query_suffix="",
+    label_suffix="",
+    nofollow=False,
+):
+    """Renders the shared mode pill card grid for SEO hubs and editorial guides."""
+    is_es = lang == "es"
+    rel_attr = ' rel="nofollow"' if nofollow else ""
+    return "\n".join(
+        f"""                <a href="{game_prefix}{g["id"]}.html{query_suffix}"{rel_attr} class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}{label_suffix}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in games
+    )
+
+
+def render_faq_details_html(faqs):
+    """Renders the shared FAQ accordion details list for SEO hubs and editorial guides."""
+    return "\n".join(
+        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+
+def render_hub_page_shell(
+    lang,
+    title,
+    description,
+    canonical_path,
+    en_path,
+    es_path,
+    asset_prefix,
+    jsonld_obj,
+    main_html,
+    og_type="website",
+    og_image_url=None,
+    og_image_alt=None,
+    pt_path=None,
+    extra_scripts=None,
+    main_class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12",
+    main_attrs="",
+    body_class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col",
+):
+    """Wraps render_head, render_header, <body>/<main>, and render_footer for static hubs."""
+    head_html = render_head(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        og_type=og_type,
+        og_image_url=og_image_url,
+        og_image_alt=og_image_alt,
+        pt_path=pt_path,
+    )
+    header_html = render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
+    footer_html = render_footer(lang, asset_prefix, extra_scripts=extra_scripts)
+    attrs_suffix = f" {main_attrs.strip()}" if main_attrs and main_attrs.strip() else ""
+    return f"""{head_html}
+<body class="{body_class}">
+{header_html}
+    <main class="{main_class}"{attrs_suffix}>
+{main_html}
+    </main>
+{footer_html}
+"""
+
+
 def _format_mode_list(names, is_es=False):
     if not names:
         return ""
@@ -2925,43 +3007,31 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     quiz_questions = build_competition_quiz_questions(cfg, records, lang, root_dir=_ROOT_DIR)
     quiz_section_html = render_league_quiz_section(league_name, quiz_questions, lang)
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    graph_nodes = [
-        build_organization_node(games=games, lang=lang),
-        build_website_node(lang=lang),
-        build_collection_page_node(
-            canonical_url=canonical_url,
-            name=title.replace(" | Playmaker", ""),
-            description=description,
-            lang=lang,
-            date_modified=resolved_date_modified,
-            itemlist_id=itemlist_id,
-            breadcrumb_id=breadcrumb_id,
-        ),
-        build_item_list_node(
-            name=f"{league_name} Trivia Challenges"
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name=(
+            f"{league_name} Trivia Challenges"
             if not is_es
-            else f"Retos de Trivia {prep_es} {league_name}",
-            items=[(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
-            node_id=itemlist_id,
+            else f"Retos de Trivia {prep_es} {league_name}"
         ),
-        build_breadcrumb_node(
-            [
-                ("Inicio" if is_es else "Home", home_url),
-                ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_anchor}"),
-                (league_name, canonical_url),
-            ],
-            node_id=breadcrumb_id,
+        itemlist_items=[(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
+        breadcrumb_items=[
+            ("Inicio" if is_es else "Home", home_url),
+            ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_anchor}"),
+            (league_name, canonical_url),
+        ],
+        faqs=faqs,
+        games=games,
+        extra_nodes=(
+            [build_quiz_jsonld_node(canonical_url, league_name, quiz_questions, lang)]
+            if quiz_questions
+            else None
         ),
-        build_faq_node(faqs),
-    ]
-    if quiz_questions:
-        graph_nodes.append(build_quiz_jsonld_node(canonical_url, league_name, quiz_questions, lang))
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": graph_nodes,
-    }
+    )
 
     cta_label = "JUGAR RETO" if is_es else "PLAY CHALLENGE"
     challenge_cards_html = []
@@ -3441,30 +3511,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         if og_image_slug
         else None
     )
-    head_html = render_head(
-        lang=lang,
-        title=title,
-        description=description,
-        canonical_path=canonical_path,
-        en_path=cfg["en_path"],
-        es_path=cfg["es_path"],
-        asset_prefix=asset_prefix,
-        jsonld_obj=jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
-    )
-    header_html = render_header(lang, asset_prefix, cfg["en_path"], cfg["es_path"])
-    footer_html = render_footer(
-        lang,
-        asset_prefix,
-        extra_scripts=["games/footy-league-hub.min.js", "games/league-quiz.js"],
-    )
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-28 pb-12 space-y-4 sm:space-y-14" data-league-hub="true" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}">
-        <section class="text-center max-w-3xl mx-auto space-y-1.5 sm:space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-1.5 sm:space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
@@ -3533,10 +3580,24 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {"".join(cross_links_html)}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=cfg["en_path"],
+        es_path=cfg["es_path"],
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="website",
+        og_image_url=og_image_url,
+        extra_scripts=["games/footy-league-hub.min.js", "games/league-quiz.js"],
+        main_class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-28 pb-12 space-y-4 sm:space-y-14",
+        main_attrs=f'data-league-hub="true" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}"',
+    )
 
 
 def render_wordle_guide(games, lang, date_modified=None):
@@ -3909,13 +3970,7 @@ def render_wordle_guide(games, lang, date_modified=None):
         for h, p in editorial_sections
     )
 
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
-                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
-                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
-    )
+    faq_html = render_faq_details_html(faqs)
 
     league_links = "".join(
         f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
@@ -3929,20 +3984,6 @@ def render_wordle_guide(games, lang, date_modified=None):
     companion_lbl = (
         f"Cómo Jugar los {mode_count} Modos" if is_es else f"How to Play All {mode_count} Modes"
     )
-
-    head_html = render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="article",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
 
     comparison_rows_html = []
     for fmt_name, mechanic, clues, skill, mode_links in comparison_rows:
@@ -3988,11 +4029,7 @@ def render_wordle_guide(games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -4045,10 +4082,20 @@ def render_wordle_guide(games, lang, date_modified=None):
                     <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="article",
+    )
 
 
 def render_how_to_play_guide(games, lang, date_modified=None):
@@ -4262,13 +4309,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
                 </p>
             </article>""")
 
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
-                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
-                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
-    )
+    faq_html = render_faq_details_html(faqs)
 
     league_links = "".join(
         f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
@@ -4283,25 +4324,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
     )
     companion_lbl = "Juegos Wordle de Fútbol" if is_es else "Football Wordle Guide"
 
-    head_html = render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="article",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -4343,10 +4366,20 @@ def render_how_to_play_guide(games, lang, date_modified=None):
                     <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="article",
+    )
 
 
 def render_transfer_fact_check_guide(games, lang, date_modified=None):
@@ -5180,24 +5213,9 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         for c in case_files
     )
 
-    mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for g in games
-    )
+    mode_pills_html = render_mode_pills_html(games, game_prefix, lang)
 
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
-                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
-                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
-    )
+    faq_html = render_faq_details_html(faqs)
 
     league_links = "".join(
         f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
@@ -5212,25 +5230,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         for href, lbl, col in companion_links
     )
 
-    head_html = render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="article",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -5287,10 +5287,20 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 {league_links}
                 {companion_html}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="article",
+    )
 
 
 def _truncate_toc_label(text: str, max_len: int = 34) -> str:
@@ -6818,24 +6828,9 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
         )
     blocks_html = "\n".join(blocks_parts)
 
-    mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for g in games
-    )
+    mode_pills_html = render_mode_pills_html(games, game_prefix, lang)
 
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
-                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
-                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
-                </details>"""
-        for q, a in faqs
-    )
+    faq_html = render_faq_details_html(faqs)
 
     entity_links_html = "".join(
         f'<a href="{e["es_path"] if is_es else e["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
@@ -6850,25 +6845,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
         for href, lbl, col in companion_links
     )
 
-    head_html = render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="article",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -6919,10 +6896,20 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 {companion_html}
                 {entity_links_html}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="article",
+    )
 
 
 def _render_structured_guide_page(
@@ -7137,24 +7124,20 @@ def _render_structured_guide_page(
         </section>"""
 
     display_modes = item_list_games if item_list_games else games
-    mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html{"?mode=pass-and-play" if item_list_games else ""}"{' rel="nofollow"' if item_list_games else ""} class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}{" · Pasar y Jugar 2P" if (item_list_games and is_es) else (" · 2P Pass & Play" if item_list_games else "")}</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for g in display_modes
+    mode_pills_html = render_mode_pills_html(
+        display_modes,
+        game_prefix,
+        lang,
+        query_suffix="?mode=pass-and-play" if item_list_games else "",
+        label_suffix=(
+            " · Pasar y Jugar 2P"
+            if (item_list_games and is_es)
+            else (" · 2P Pass & Play" if item_list_games else "")
+        ),
+        nofollow=bool(item_list_games),
     )
 
-    faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
-                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
-                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
-                </details>"""
-        for q, a in spec["faqs"]
-    )
+    faq_html = render_faq_details_html(spec["faqs"])
 
     _, total_league_packs, _ = get_league_pack_summary()
     if is_es:
@@ -7209,25 +7192,7 @@ def _render_structured_guide_page(
         for href, lbl, col in companion_links
     )
 
-    head_html = render_head(
-        lang,
-        spec["title"],
-        spec["description"],
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="article",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-5">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-5">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -7282,10 +7247,20 @@ def _render_structured_guide_page(
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {companion_html}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=spec["title"],
+        description=spec["description"],
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="article",
+    )
 
 
 def render_mode_strategy_guide(route_key, games, lang, date_modified=None):
@@ -7935,33 +7910,17 @@ def render_guides_index(games, lang, date_modified=None):
         trivia_href, trivia_lbl = "/trivia/", "Football Trivia Bank"
         answers_href, answers_lbl = "/answers/", "Yesterday's Answers"
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name="Guías de Playmaker" if is_es else "Playmaker Guides",
-                items=[(item["title"], item["url"]) for item in guides_list],
-                node_id=itemlist_id,
-            ),
-            build_breadcrumb_node(
-                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
-                node_id=breadcrumb_id,
-            ),
-        ],
-    }
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name="Guías de Playmaker" if is_es else "Playmaker Guides",
+        itemlist_items=[(item["title"], item["url"]) for item in guides_list],
+        breadcrumb_items=[("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+        games=games,
+    )
 
     guide_cards_html = "\n".join(
         f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-6 group">
@@ -7983,16 +7942,7 @@ def render_guides_index(games, lang, date_modified=None):
         for item in guides_list
     )
 
-    mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for g in games
-    )
+    mode_pills_html = render_mode_pills_html(games, game_prefix, lang)
 
     from scripts import build_entity_hubs
 
@@ -8009,25 +7959,7 @@ def render_guides_index(games, lang, date_modified=None):
         build_entity_hubs.NATION_HUB_CONFIGS, is_es, "fa-accent-amber"
     )
 
-    head_html = render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -8069,10 +8001,20 @@ def render_guides_index(games, lang, date_modified=None):
                 {entity_club_links}
                 {entity_nation_links}
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="website",
+    )
 
 
 def _render_entity_hub_cards(configs, is_es, accent_class):
@@ -8208,33 +8150,17 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
             }
         )
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=itemlist_name,
-                items=[(item["name"], item["url"]) for item in league_items],
-                node_id=itemlist_id,
-            ),
-            build_breadcrumb_node(
-                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
-                node_id=breadcrumb_id,
-            ),
-        ],
-    }
+    jsonld_obj = build_collection_page_graph(
+        canonical_url=canonical_url,
+        name=title.replace(" | Playmaker", ""),
+        description=description,
+        lang=lang,
+        date_modified=resolved_date_modified,
+        itemlist_name=itemlist_name,
+        itemlist_items=[(item["name"], item["url"]) for item in league_items],
+        breadcrumb_items=[("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+        games=games,
+    )
 
     league_cards_html = "\n".join(
         f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
@@ -8294,16 +8220,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         )
     league_mode_section_html = "\n".join(league_mode_cards)
 
-    mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
-                    <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
-                    </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for g in games
-    )
+    mode_pills_html = render_mode_pills_html(games, game_prefix, lang)
 
     from scripts import build_entity_hubs
 
@@ -8320,25 +8237,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
     )
     var_pillar_lbl = "Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"
 
-    head_html = render_head(
-        lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-    )
-    header_html = render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
@@ -8410,10 +8309,20 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
                     <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
-        </section>
-    </main>
-{footer_html}
-"""
+        </section>"""
+
+    return render_hub_page_shell(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        main_html=main_html,
+        og_type="website",
+    )
 
 
 def write_page(root_dir, url_path, html_content):
