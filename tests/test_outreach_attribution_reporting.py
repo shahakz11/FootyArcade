@@ -446,7 +446,7 @@ class TestOutreachAttributionReporting(unittest.TestCase):
         self.assertEqual(expressions[1]["filter"]["fieldName"], "eventName")
         self.assertEqual(
             expressions[1]["filter"]["inListFilter"]["values"],
-            ["game_start", "guess"],
+            ["guess"],
         )
 
     def test_collect_gsc_and_ga4_performance_7d_and_28d_windows_and_retention(self):
@@ -1094,11 +1094,18 @@ class TestOutreachAttributionReporting(unittest.TestCase):
                     "https://playmaker.best/low-ctr-rank-26",
                 ],
             )
+            self.assertEqual(send_stitch_loop_streams.DEFAULT_GA4_PROPERTY_ID, "545336808")
             ga4_unset = stream_unset["data"]["ga4"]
             self.assertEqual(
                 ga4_unset["property_id"], send_stitch_loop_streams.DEFAULT_GA4_PROPERTY_ID
             )
+            self.assertEqual(ga4_unset["property_id"], "545336808")
             self.assertFalse(ga4_unset["configured_via_env"])
+            ga4_unset_calls = ga4_svc_1.properties.return_value.runReport.call_args_list
+            self.assertGreater(len(ga4_unset_calls), 0)
+            self.assertTrue(
+                all(call.kwargs["property"] == "properties/545336808" for call in ga4_unset_calls)
+            )
 
             # Case 2: GA4_PROPERTY_ID explicitly set -> configured_via_env=True
             gsc_svc_2, ga4_svc_2 = _make_fake_services()
@@ -1126,6 +1133,38 @@ class TestOutreachAttributionReporting(unittest.TestCase):
             ga4_set = stream_set["data"]["ga4"]
             self.assertEqual(ga4_set["property_id"], "412345678")
             self.assertTrue(ga4_set["configured_via_env"])
+
+            # Case 3: GA4_PROPERTY_ID blank whitespace -> falls back to default 545336808
+            gsc_svc_3, ga4_svc_3 = _make_fake_services()
+            fake_disc_3 = mock.MagicMock()
+            fake_disc_3.build.side_effect = lambda api, ver, credentials=None: (
+                gsc_svc_3 if api == "searchconsole" else ga4_svc_3
+            )
+            env_blank_ga4 = dict(env_without_ga4)
+            env_blank_ga4["GA4_PROPERTY_ID"] = "   "
+            with (
+                mock.patch.dict(os.environ, env_blank_ga4, clear=True),
+                mock.patch.dict(
+                    sys.modules,
+                    {
+                        "google": mock.MagicMock(),
+                        "google.oauth2": mock.MagicMock(service_account=fake_sa_mod),
+                        "google.oauth2.service_account": fake_sa_mod,
+                        "googleapiclient": mock.MagicMock(),
+                        "googleapiclient.discovery": fake_disc_3,
+                    },
+                ),
+            ):
+                stream_blank = send_stitch_loop_streams.collect_gsc_and_ga4_performance()
+
+            ga4_blank = stream_blank["data"]["ga4"]
+            self.assertEqual(ga4_blank["property_id"], "545336808")
+            self.assertFalse(ga4_blank["configured_via_env"])
+            ga4_blank_calls = ga4_svc_3.properties.return_value.runReport.call_args_list
+            self.assertGreater(len(ga4_blank_calls), 0)
+            self.assertTrue(
+                all(call.kwargs["property"] == "properties/545336808" for call in ga4_blank_calls)
+            )
 
 
 class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
