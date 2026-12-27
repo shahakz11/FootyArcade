@@ -2153,17 +2153,48 @@ class TestLeagueModeOverrideSync(_SharedReadOnlyCatalogMixin, unittest.TestCase)
             )
 
             # 1. Cross-league shared pool: pc_8a82c8059b6f is referenced only once in bundesliga
-            #    (index 16: harry-kane-17), so bundesliga's manifest drops it, but premier-league
+            #    (currently harry-kane-15), so bundesliga's manifest drops it, but premier-league
             #    still references it — the pool file must stay on disk.
             shared_pool_id = "pc_8a82c8059b6f"
             shared_pool_path = os.path.join(packs_root, "_pools", f"{shared_pool_id}.json")
             self.assertTrue(os.path.isfile(shared_pool_path))
 
+            bundesliga_index_before = json.loads(
+                open(
+                    os.path.join(packs_root, "bundesliga", "player_chain", "index.json"),
+                    encoding="utf-8",
+                ).read()
+            )
+            matching_indices = [
+                idx
+                for idx, pool_id in enumerate(bundesliga_index_before.get("puzzle_pools", []))
+                if pool_id == shared_pool_id
+            ]
+            self.assertEqual(
+                len(matching_indices),
+                1,
+                f"Expected exactly 1 bundesliga/player_chain puzzle referencing {shared_pool_id}",
+            )
+            chunk_size = bundesliga_index_before.get("chunk_size", 10)
+            target_idx = matching_indices[0]
+            target_chunk = json.loads(
+                open(
+                    os.path.join(
+                        packs_root,
+                        "bundesliga",
+                        "player_chain",
+                        f"c{target_idx // chunk_size}.json",
+                    ),
+                    encoding="utf-8",
+                ).read()
+            )
+            bundesliga_puzzle_id = target_chunk["puzzles"][target_idx % chunk_size]["id"]
+
             ok_cross, msg_cross = vdp.apply_approved_override_to_league_pack(
                 {
                     "rowIndex": 402,
                     "gameId": "player_chain",
-                    "puzzleId": "league:bundesliga:harry-kane-17",
+                    "puzzleId": f"league:bundesliga:{bundesliga_puzzle_id}",
                     "player_name": "Casemiro",
                     "player_id": "16306",
                     "step_number": 2,
