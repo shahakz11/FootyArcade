@@ -67,15 +67,14 @@ export function enforceCanonicalDomain() {
   const loc = typeof window < 'u' && window.location;
   if (!loc) return false;
   const { hostname: h, pathname: p } = loc;
-  if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
-    loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
-    return true;
-  }
-  if (p.startsWith('/templates/') || p.includes('_template.html')) {
-    loc.replace('https://playmaker.best/');
-    return true;
-  }
-  return false;
+  const dest =
+    h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com'
+      ? `${p}${loc.search}${loc.hash}`
+      : p.startsWith('/templates/') || p.includes('_template.html')
+        ? '/'
+        : '';
+  if (dest) loc.replace(`https://playmaker.best${dest}`);
+  return Boolean(dest);
 }
 
 const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
@@ -144,17 +143,17 @@ const DARK_ACCESSIBLE_ACCENT_HEX = {
   '#059669': '#34d399',
   '#10b981': '#34d399',
   '#ff6699': '#ff94b8',
+  '#f97316': '#fb923c',
+  '#c084fc': '#d8b4fe',
+  '#fb7185': '#fda4af',
 };
 
 export function initAccentColor(hex) {
-  const normalized = String(hex || '')
-    .trim()
-    .toLowerCase();
-  const resolved = DARK_ACCESSIBLE_ACCENT_HEX[normalized] || hex;
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16));
+  const resolved = DARK_ACCESSIBLE_ACCENT_HEX[`${hex || ''}`.trim().toLowerCase()] || hex;
+  const rgb = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16)).join(',');
   const st = document.documentElement.style;
-  st.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
-  st.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
+  st.setProperty('--fa-accent-rgb', rgb);
+  st.setProperty('--fa-accent-glow', `rgba(${rgb},0.25)`);
 }
 
 // ────────────────────────────────────────────────────────
@@ -165,10 +164,8 @@ export function todayStr() {
 }
 
 export function formatSolveTime(sec) {
-  const s = Math.round(Number(sec));
-  return Number.isFinite(s) && s > 0
-    ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-    : '';
+  const s = Math.round(+sec);
+  return s > 0 && Number.isFinite(s) ? `${(s / 60) | 0}:${`${s % 60}`.padStart(2, '0')}` : '';
 }
 
 /**
@@ -196,9 +193,7 @@ export const ICON_EMOJI_EVENTS =
 export const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
 
 export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
-  const c = className ? ` class="${className}"` : '';
-  const s = style ? ` style="${style}"` : '';
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${c}${s} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${className ? ` class="${className}"` : ''}${style ? ` style="${style}"` : ''} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 }
 
 export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
@@ -400,23 +395,16 @@ export const isLeagueLoadInFlight = (gameId) =>
 
 export function remapEmojiGrid(gridStr) {
   if (!gridStr) return '';
-  const prefs = getDisplayPrefs();
-  let out = String(gridStr);
-  if (prefs.contrast === 'high') {
-    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-  }
-  if (prefs.theme === 'light') {
-    out = out.replace(/⬛/g, '⬜');
-  }
-  return out;
+  const p = getDisplayPrefs();
+  let out = `${gridStr}`;
+  if (p.contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+  return p.theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
 }
 
 export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
   let out = '';
-  for (let i = 0; i < maxScore; i++) {
-    if (i && i % 5 === 0) out += '\n';
-    out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
-  }
+  for (let i = 0; i < maxScore; i++)
+    out += (i && i % 5 === 0 ? '\n' : '') + (i < score ? '🟩' : isPartial ? '🟨' : '⬛');
   return remapEmojiGrid(out);
 }
 
