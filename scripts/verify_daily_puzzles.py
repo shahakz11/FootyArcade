@@ -4037,6 +4037,15 @@ class PuzzleVerifier:
                         day_num = 0
                     rows_by_day.setdefault(day_num, []).append(row)
 
+            if self._override_ledger_index is None:
+                self._override_ledger_index = load_approved_override_index(
+                    ledger_path=self._override_ledger_path
+                )
+            overridden_days = {
+                key[1]
+                for key in (self._override_ledger_index or ())
+                if len(key) >= 2 and key[0] == "top_transfers"
+            }
             seen_themes = {}
             for day_num in sorted(rows_by_day.keys()):
                 day_rows = rows_by_day[day_num]
@@ -4056,7 +4065,7 @@ class PuzzleVerifier:
                             "transfer_date": r.get("transfer_date", ""),
                         }
                     )
-                if theme_name:
+                if theme_name and day_num not in overridden_days:
                     signature = tuple(
                         sorted(
                             (
