@@ -2186,15 +2186,32 @@ const SHELL_MODAL_ONLY_MODULES = new Set([
   'share-transport.js',
 ]);
 
+const GAMEPLAY_ONLY_KEYS = new Set([
+  'a11y_hint_revealed',
+  'a11y_player_revealed',
+  'a11y_step_revealed',
+  'b_as',
+  'b_ca',
+  'b_ls',
+  'b_p',
+  'b_rk',
+  'b_t',
+  'b_wr',
+  'back_to_playmaker',
+  'badge_failed',
+  'badge_in_progress',
+  'badge_new',
+  'badge_partial',
+  'badge_solved',
+  'feedback_modal_title_puzzle',
+  'more_daily_challenges',
+  'puzzle_pill',
+]);
+
 function extractI18nKeysFromFiles(filePaths, bilingualKeys) {
   const keys = new Set();
   const callRe =
     /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
-  const GAMEPLAY_ONLY_KEYS = new Set([
-    'a11y_hint_revealed',
-    'a11y_player_revealed',
-    'a11y_step_revealed',
-  ]);
   for (const filePath of filePaths) {
     if (!fs.existsSync(filePath)) continue;
     const src = fs.readFileSync(filePath, 'utf8');
@@ -2222,6 +2239,17 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
   for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
     coreKeys.add(k);
+  }
+  const registryPath = path.join(jsDir, 'registry.js');
+  if (fs.existsSync(registryPath)) {
+    const regSrc = fs.readFileSync(registryPath, 'utf8');
+    const regMatch = regSrc.match(/export\s+const\s+GAMES_REGISTRY\s*=\s*\[([\s\S]*?)\];/);
+    if (regMatch) {
+      for (const idMatch of regMatch[1].matchAll(/\bid\s*:\s*['"]([a-z][a-z0-9_]{1,60})['"]/g)) {
+        const gameKey = `game_${idMatch[1]}`;
+        if (bilingualKeys.has(gameKey) && !GAMEPLAY_ONLY_KEYS.has(gameKey)) coreKeys.add(gameKey);
+      }
+    }
   }
   const rawModalKeys = extractI18nKeysFromFiles(modalPaths, bilingualKeys);
   for (const k of bilingualKeys) {
@@ -3229,6 +3257,7 @@ module.exports = {
   loadEsGlossary,
   buildEsGlossaryMapsSource,
   syncEsGlossaryInI18nSource,
+  collectShellI18nKeys,
   RUNTIME_CACHE_MANIFEST_REL,
   RUNTIME_CACHE_TRACKED_BUNDLES,
   OFFLINE_ESSENTIAL_CHUNK_PREFIXES,

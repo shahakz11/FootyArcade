@@ -572,7 +572,80 @@ async function verifyFootyUiApiParity() {
       syncModulePreloadsInHtml,
       syncStaticChunksInSwSource,
       collectRuntimeHtmlFiles,
+      collectShellI18nKeys,
     } = require('../scripts/build_runtime.js');
+
+    // Verify collectShellI18nKeys auto-collects all live GAMES_REGISTRY game_<id> keys
+    {
+      const vm = require('vm');
+      const i18nSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+      const i18nSb = { window: {}, document: {}, location: { pathname: '/' } };
+      vm.runInNewContext(i18nSrc, i18nSb);
+      const bilingualKeys = new Set(Object.keys(i18nSb.window.FootyI18n.TRANSLATIONS.en));
+      const { coreKeys: collected } = collectShellI18nKeys(bilingualKeys, ROOT);
+      const regSrc = fs.readFileSync(
+        path.join(ROOT, 'src', 'footy-ui', 'js', 'registry.js'),
+        'utf8'
+      );
+      const regIds = Array.from(
+        regSrc
+          .match(/export\s+const\s+GAMES_REGISTRY\s*=\s*\[([\s\S]*?)\];/)[1]
+          .matchAll(/\bid\s*:\s*['"]([a-z][a-z0-9_]{1,60})['"]/g),
+        (m) => m[1]
+      );
+      assert.strictEqual(regIds.length, 12, 'Expected 12 live GAMES_REGISTRY entries');
+      for (const id of regIds) {
+        assert.ok(
+          collected.has(`game_${id}`),
+          `collectShellI18nKeys must auto-collect game_${id} from GAMES_REGISTRY`
+        );
+      }
+      for (const locale of ['en', 'es', 'pt']) {
+        const shellCode = fs.readFileSync(
+          path.join(ROOT, 'games', `footy-i18n-shell.${locale}.min.js`),
+          'utf8'
+        );
+        const sb = {
+          window: {},
+          document: {},
+          location: { pathname: locale === 'en' ? '/' : `/${locale}/` },
+        };
+        vm.runInNewContext(shellCode, sb);
+        const dict = sb.window.FootyI18n.TRANSLATIONS[locale];
+        for (const id of regIds) {
+          assert.ok(
+            typeof dict[`game_${id}`] === 'string' && dict[`game_${id}`].length > 0,
+            `footy-i18n-shell.${locale}.min.js must contain game_${id}`
+          );
+        }
+      }
+
+      // Synthetic registry entry test: adding a new game to GAMES_REGISTRY auto-collects its key
+      const tmpRoot = fs.mkdtempSync(path.join(require('os').tmpdir(), 'footy-shell-i18n-'));
+      try {
+        const tmpJsDir = path.join(tmpRoot, 'src', 'footy-ui', 'js');
+        fs.mkdirSync(tmpJsDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(tmpJsDir, 'registry.js'),
+          "export const GAMES_REGISTRY = [{ id: 'synthetic_mode' }, { id: 'untranslated_mode' }];\n",
+          'utf8'
+        );
+        const { coreKeys: synthKeys } = collectShellI18nKeys(
+          new Set(['game_synthetic_mode']),
+          tmpRoot
+        );
+        assert.ok(
+          synthKeys.has('game_synthetic_mode'),
+          'collectShellI18nKeys must collect game_<id> for newly added GAMES_REGISTRY entries'
+        );
+        assert.ok(
+          !synthKeys.has('game_untranslated_mode'),
+          'collectShellI18nKeys must omit game_<id> not present in bilingualKeys'
+        );
+      } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
+    }
 
     assert.ok(
       RUNTIME_CACHE_TRACKED_BUNDLES.includes('games/footy-sfx.min.js'),
