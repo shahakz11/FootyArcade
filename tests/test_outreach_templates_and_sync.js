@@ -900,6 +900,148 @@ function runTests() {
       assert.strictEqual(setupSheet._rows[1][3], '');
     }
 
+    // setupSheetTab must propagate READY / PENDING_REVIEW -> NEEDS_FALLBACK while preserving terminal rows
+    {
+      const headers = [
+        'Status',
+        'Company / Entity',
+        'Category',
+        'Recipient Email',
+        'Fallback Channel',
+        'Fallback URL / Handle',
+        'Subject',
+        'Email Body',
+        'Sent Timestamp',
+        'Notes / Log',
+        'Follow-up 1 Timestamp',
+        'Follow-up 2 Timestamp',
+        'Reply Timestamp',
+      ];
+      const existingSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'READY',
+          'The Set Pieces',
+          'Newsletter / Culture Creator',
+          'hello@thesetpieces.com',
+          'Web Contact',
+          'https://thesetpieces.com/contact-us/',
+          'Subject 1',
+          'Body 1',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'PENDING_REVIEW',
+          'Tifo Football',
+          'YouTube / Video Creator',
+          'business@theathletic.com',
+          'YouTube / Twitter',
+          'https://www.youtube.com/@Tifo',
+          'Subject 2',
+          'Body 2',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'SENT',
+          'Sidemen',
+          'TikTok & YouTube Shorts Creator',
+          'enquiries@sidemen-ent.com',
+          'YouTube / TikTok',
+          'https://www.youtube.com/@Sidemen',
+          'Subject 3',
+          'Body 3',
+          '2026-12-01T00:00:00Z',
+          'Sent ok',
+          '',
+          '',
+          '',
+        ],
+        [
+          'BOUNCED',
+          'Diario Depor (Perú)',
+          'Medio Deportivo Digital (Perú / LatAm)',
+          'depor@depor.pe',
+          'X DM',
+          'https://x.com/deportuit_peru',
+          'Subject 4',
+          'Body 4',
+          '2026-12-02T00:00:00Z',
+          '550 bounce',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const { sandbox: downgradeSandbox } = loadGasOutreach({
+        sheets: { 'Outreach - English': existingSheet },
+      });
+      const catalog = [
+        {
+          status: 'NEEDS_FALLBACK',
+          company: 'The Set Pieces',
+          category: 'Newsletter / Culture Creator',
+          email: 'hello@thesetpieces.com',
+          fallbackChannel: 'Web Contact',
+          fallbackUrl: 'https://thesetpieces.com/contact-us/',
+          subject: 'Subject 1',
+          body: 'Body 1',
+        },
+        {
+          status: 'NEEDS_FALLBACK',
+          company: 'Tifo Football',
+          category: 'YouTube / Video Creator',
+          email: 'business@theathletic.com',
+          fallbackChannel: 'YouTube / Twitter',
+          fallbackUrl: 'https://www.youtube.com/@Tifo',
+          subject: 'Subject 2',
+          body: 'Body 2',
+        },
+        {
+          status: 'NEEDS_FALLBACK',
+          company: 'Sidemen',
+          category: 'TikTok & YouTube Shorts Creator',
+          email: 'enquiries@sidemen-ent.com',
+          fallbackChannel: 'YouTube / TikTok',
+          fallbackUrl: 'https://www.youtube.com/@Sidemen',
+          subject: 'Updated Subject 3',
+          body: 'Updated Body 3',
+        },
+        {
+          status: 'NEEDS_FALLBACK',
+          company: 'Diario Depor (Perú)',
+          category: 'Medio Deportivo Digital (Perú / LatAm)',
+          email: 'depor@depor.pe',
+          fallbackChannel: 'X DM',
+          fallbackUrl: 'https://x.com/deportuit_peru',
+          subject: 'Updated Subject 4',
+          body: 'Updated Body 4',
+        },
+      ];
+      const firstRun = downgradeSandbox.setupSheetTab('Outreach - English', catalog);
+      assert.strictEqual(firstRun.added, 0);
+      assert.strictEqual(firstRun.updated, 2);
+      assert.strictEqual(firstRun.preserved, 2);
+      assert.strictEqual(existingSheet._rows[1][0], 'NEEDS_FALLBACK');
+      assert.strictEqual(existingSheet._rows[2][0], 'NEEDS_FALLBACK');
+      assert.strictEqual(existingSheet._rows[3][0], 'SENT');
+      assert.strictEqual(existingSheet._rows[3][6], 'Subject 3');
+      assert.strictEqual(existingSheet._rows[4][0], 'BOUNCED');
+      assert.strictEqual(existingSheet._rows[4][6], 'Subject 4');
+
+      const secondRun = downgradeSandbox.setupSheetTab('Outreach - English', catalog);
+      assert.strictEqual(secondRun.added, 0);
+      assert.strictEqual(secondRun.updated, 0);
+      assert.strictEqual(secondRun.preserved, 4);
+    }
+
     console.log(
       '  ✓ Validators fail fast on field drift, missing UTMs, missing opt-out footers, or contact-hygiene regressions'
     );

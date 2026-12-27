@@ -17609,6 +17609,8 @@
     modal.classList.add('hidden');
   }
 
+  const _sKey = (key, fallback, vars) => _tKey(key, fallback, vars) || fallback;
+
   function openSettingsModal(triggerEl, opts = {}) {
     if (typeof document === 'undefined' || !document.body) return;
     const modal = _ensureSettingsModal();
@@ -17618,7 +17620,7 @@
     const esc = escapeStatsHtml;
     const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, isEs });
     const resetInfo = formatLocalUtcResetTime({ isEs });
-    const reminderDesc = _tKey(
+    const reminderDesc = _sKey(
       'rem_desc_local',
       isEs
         ? `Elige cuándo recibir aviso antes del reinicio ${resetInfo.label}`
@@ -17632,44 +17634,44 @@
       `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
       `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
 
-    const backupTitle = _tKey(
+    const backupTitle = _sKey(
       'backup_section_title',
       isEs ? 'COPIA DE SEGURIDAD Y RESTAURACIÓN' : 'BACKUP & RESTORE'
     );
-    const backupDesc = _tKey(
+    const backupDesc = _sKey(
       'backup_desc',
       isEs
         ? 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.'
         : 'Save or move your game history and streaks across devices with no account.'
     );
-    const copyCodeLbl = _tKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
-    const exportJsonLbl = _tKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
-    const importFileLbl = _tKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
-    const importFileAriaLbl = _tKey(
+    const copyCodeLbl = _sKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
+    const exportJsonLbl = _sKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
+    const importFileLbl = _sKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
+    const importFileAriaLbl = _sKey(
       'backup_import_file_aria',
       isEs ? 'Importar archivo JSON de copia de seguridad' : 'Import JSON backup file'
     );
-    const pastePlaceholder = _tKey(
+    const pastePlaceholder = _sKey(
       'backup_paste_placeholder',
       isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
     );
-    const mergeModeLbl = _tKey('backup_mode_merge', isEs ? 'Combinar por fecha' : 'Merge by date');
-    const replaceModeLbl = _tKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
-    const restoreBtnLbl = _tKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
+    const mergeModeLbl = _sKey('backup_mode_merge', isEs ? 'Combinar por fecha' : 'Merge by date');
+    const replaceModeLbl = _sKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
+    const restoreBtnLbl = _sKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
 
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
-      `<p class="fa-settings-subtitle">${esc(_tKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
-      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_tKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
+      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
+      `<p class="fa-settings-subtitle">${esc(_sKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
+      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_sKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
       faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
         'dark',
         'fa-toggle-dark-theme',
         prefs.theme === 'dark',
-        _tKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
-        _tKey(
+        _sKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
+        _sKey(
           'settings_dark_theme_desc',
           isEs
             ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
@@ -17680,8 +17682,8 @@
         'hc',
         'fa-toggle-high-contrast',
         prefs.contrast === 'high',
-        _tKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
-        _tKey(
+        _sKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
+        _sKey(
           'settings_high_contrast_desc',
           isEs
             ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
@@ -17692,19 +17694,19 @@
         'sfx',
         'fa-toggle-sound-effects',
         prefs.sound !== 'off',
-        _tKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
-        _tKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
+        _sKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
+        _sKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
       ) +
       `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
-      `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
+      `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
-      `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_tKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
+      `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
       `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
       `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
       `<div class="fa-reminder-actions">` +
-      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_tKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
+      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_sKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
       `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
-      `</div><p class="fa-reminder-caption">${esc(_tKey('rem_cap', isEs ? 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.' : 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
+      `</div><p class="fa-reminder-caption">${esc(_sKey('rem_cap', isEs ? 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.' : 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
       `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
       `<h3 class="fa-settings-section-title">${esc(backupTitle)}</h3>` +
       `<p class="fa-settings-row-desc fa-backup-desc">${esc(backupDesc)}</p>` +

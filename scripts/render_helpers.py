@@ -29,6 +29,9 @@ from scripts.brand_tokens import (
     FONT_DATA_BOLD,
     FONT_DATA_REGULAR,
     FONT_HEADLINE,
+    FONT_HEADLINE_BOLD,
+    FONT_HEADLINE_EXTRABOLD_ITALIC,
+    FONT_HEADLINE_ITALIC,
     FONT_UI_BOLD,
     FONT_UI_REGULAR,
     FONT_UI_SEMIBOLD,
@@ -59,11 +62,17 @@ FFMPEG_EXE: str = get_ffmpeg_exe()
 def _brand_font_candidates(role: str | None, bold: bool) -> list[str]:
     """Maps a typography role or family name to ordered bundled TTF filenames."""
     key = (role or "ui").strip().lower().replace("-", "_").replace(" ", "_")
-    if key in ("headline", "anton", "display"):
-        return [FONT_HEADLINE, FONT_UI_BOLD]
-    if key in ("data", "body", "archivo_narrow", "archivo"):
+    if key in ("headline_italic", "display_italic", "barlow_condensed_italic"):
+        return [FONT_HEADLINE_EXTRABOLD_ITALIC, FONT_HEADLINE_ITALIC, FONT_HEADLINE]
+    if key in ("headline", "display", "barlow_condensed", "barlow"):
+        return (
+            [FONT_HEADLINE, FONT_HEADLINE_BOLD, FONT_UI_BOLD]
+            if bold
+            else [FONT_HEADLINE_BOLD, FONT_HEADLINE, FONT_UI_BOLD]
+        )
+    if key in ("data", "body"):
         return [FONT_DATA_BOLD, FONT_DATA_REGULAR] if bold else [FONT_DATA_REGULAR, FONT_DATA_BOLD]
-    # Default "ui" / "title" / "space_grotesk"
+    # Default "ui" / "title" / "plus_jakarta_sans" / "jakarta"
     return (
         [FONT_UI_BOLD, FONT_UI_SEMIBOLD, FONT_UI_REGULAR]
         if bold
@@ -80,9 +89,9 @@ def get_font(
     family: str | None = None,
 ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """
-    Loads bundled Playmaker OFL brand typography (Anton, Space Grotesk, Archivo Narrow)
-    by role ("headline", "ui", "data") or family name, falling back cleanly to bundled
-    Arial and system sans-serif fonts.
+    Loads bundled Playmaker Editorial Emerald OFL typography (Barlow Condensed,
+    Plus Jakarta Sans) by role ("headline", "ui", "data") or family name, falling
+    back cleanly to bundled Arial and system sans-serif fonts.
     """
     from PIL import ImageFont
 

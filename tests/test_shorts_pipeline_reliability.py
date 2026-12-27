@@ -33,12 +33,12 @@ from audio_sfx import build_audio_track
 from render_this_and_that_final_video import DEFAULT_SOUND_EVENTS, select_puzzle_row
 from scripts.upload_daily_shorts import (
     DEFAULT_PEAK_SLOTS,
+    TIKTOK_AUDIT_REQUIRED_STATUS,
+    TIKTOK_INBOX_DRAFT_STATUS,
     TIKTOK_INBOX_FULL_STATUS,
     classify_failure_status,
-    classify_warning_status,
     compute_scheduled_slots,
     has_pipeline_failures,
-    has_pipeline_warnings,
     main as upload_main,
     write_step_summary,
 )
@@ -117,7 +117,14 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
 
     def test_has_pipeline_failures_detects_error_statuses(self):
         for field in ("yt_status", "ig_status", "tt_status"):
-            for status in ("Render Failed", "Upload Error", "Queue Error"):
+            for status in (
+                "Render Failed",
+                "Upload Error",
+                "Queue Error",
+                TIKTOK_INBOX_DRAFT_STATUS,
+                TIKTOK_AUDIT_REQUIRED_STATUS,
+                TIKTOK_INBOX_FULL_STATUS,
+            ):
                 with self.subTest(field=field, status=status):
                     self.assertTrue(has_pipeline_failures([{"game": "Test", field: status}]))
 
@@ -127,7 +134,7 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
                 "game": "Player Chain",
                 "yt_status": "Live Now",
                 "ig_status": "Already Uploaded",
-                "tt_status": "Inbox Draft",
+                "tt_status": "Live Now",
             },
             {
                 "game": "Passport FC",
@@ -315,8 +322,8 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
                 "yt_url": "—",
                 "ig_status": "Skipped",
                 "ig_url": "—",
-                "tt_status": "Inbox Draft",
-                "tt_url": "publish_id_123",
+                "tt_status": "Live Now",
+                "tt_url": "PublishID: v_pub_file_123",
             }
         ]
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -348,61 +355,68 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
             self.assertEqual(payload["platforms"]["instagram"]["status"], "skipped")
             self.assertEqual(payload["platforms"]["tiktok"]["status"], "completed")
 
-    def test_main_exits_0_and_writes_degraded_summary_and_outcome_on_tiktok_inbox_full(self):
-        degraded_results = [
-            {
-                "game": "Career Flight",
-                "yt_status": "Live Now",
-                "yt_url": "https://youtube.com/shorts/abc123",
-                "ig_status": "Live Now",
-                "ig_url": "https://instagram.com/reel/xyz789",
-                "tt_status": TIKTOK_INBOX_FULL_STATUS,
-                "tt_url": "TikTok Creator Inbox is full (spam_risk_too_many_pending_share)",
-            }
-        ]
-        self.assertFalse(has_pipeline_failures(degraded_results))
-        self.assertTrue(has_pipeline_warnings(degraded_results))
-        self.assertEqual(classify_failure_status(TIKTOK_INBOX_FULL_STATUS), "")
-        self.assertEqual(classify_warning_status(TIKTOK_INBOX_FULL_STATUS), "tiktok_inbox_full")
+    def test_main_exits_1_and_writes_diagnostics_on_tiktok_draft_audit_and_inbox_full(self):
+        cases = (
+            (TIKTOK_INBOX_DRAFT_STATUS, "tiktok_inbox_draft"),
+            (TIKTOK_AUDIT_REQUIRED_STATUS, "audit_required"),
+            (TIKTOK_INBOX_FULL_STATUS, "tiktok_inbox_full"),
+        )
+        for tt_status, expected_classification in cases:
+            with self.subTest(tt_status=tt_status):
+                failing_results = [
+                    {
+                        "game": "Career Flight",
+                        "yt_status": "Live Now",
+                        "yt_url": "https://youtube.com/shorts/abc123",
+                        "ig_status": "Live Now",
+                        "ig_url": "https://instagram.com/reel/xyz789",
+                        "tt_status": tt_status,
+                        "tt_url": f"TikTok failure: {expected_classification}",
+                    }
+                ]
+                self.assertTrue(has_pipeline_failures(failing_results))
+                self.assertEqual(classify_failure_status(tt_status), expected_classification)
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            outcome_path = os.path.join(tmpdir, "publisher_outcome.json")
-            summary_path = os.path.join(tmpdir, "step_summary.md")
-            with (
-                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary_path}, clear=False),
-                patch(
-                    "sys.argv",
-                    [
-                        "upload_daily_shorts.py",
-                        "--mode",
-                        "career_flight",
-                        "--outcome-json",
-                        outcome_path,
-                    ],
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.process_all_games",
-                    new=AsyncMock(return_value=degraded_results),
-                ),
-            ):
-                result = upload_main()
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    outcome_path = os.path.join(tmpdir, "publisher_outcome.json")
+                    summary_path = os.path.join(tmpdir, "step_summary.md")
+                    with (
+                        patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary_path}, clear=False),
+                        patch(
+                            "sys.argv",
+                            [
+                                "upload_daily_shorts.py",
+                                "--mode",
+                                "career_flight",
+                                "--outcome-json",
+                                outcome_path,
+                            ],
+                        ),
+                        patch(
+                            "scripts.upload_daily_shorts.process_all_games",
+                            new=AsyncMock(return_value=failing_results),
+                        ),
+                    ):
+                        with self.assertRaises(SystemExit) as ctx:
+                            upload_main()
+                    self.assertEqual(ctx.exception.code, 1)
 
-            self.assertEqual(result, degraded_results)
-            with open(outcome_path, encoding="utf-8") as f:
-                payload = json.load(f)
-            self.assertFalse(payload["has_failures"])
-            self.assertTrue(payload["has_warnings"])
-            self.assertEqual(payload["platforms"]["youtube"]["status"], "completed")
-            self.assertEqual(payload["platforms"]["instagram"]["status"], "completed")
-            self.assertEqual(payload["platforms"]["tiktok"]["status"], "skipped")
-            self.assertEqual(payload["platforms"]["tiktok"]["raw_status"], TIKTOK_INBOX_FULL_STATUS)
-            self.assertEqual(payload["platforms"]["tiktok"]["reason"], "tiktok_inbox_full")
+                    with open(outcome_path, encoding="utf-8") as f:
+                        payload = json.load(f)
+                    self.assertTrue(payload["has_failures"])
+                    self.assertEqual(payload["platforms"]["youtube"]["status"], "completed")
+                    self.assertEqual(payload["platforms"]["instagram"]["status"], "completed")
+                    self.assertEqual(payload["platforms"]["tiktok"]["status"], "failed")
+                    self.assertEqual(payload["platforms"]["tiktok"]["raw_status"], tt_status)
+                    self.assertEqual(
+                        payload["platforms"]["tiktok"]["classification"], expected_classification
+                    )
 
-            with open(summary_path, encoding="utf-8") as f:
-                summary_text = f.read()
-            self.assertIn("Daily Publisher Warnings (Degraded Run)", summary_text)
-            self.assertIn("`tiktok_inbox_full`", summary_text)
-            self.assertIn(TIKTOK_INBOX_FULL_STATUS, summary_text)
+                    with open(summary_path, encoding="utf-8") as f:
+                        summary_text = f.read()
+                    self.assertIn("Daily Publisher Failure Diagnostics", summary_text)
+                    self.assertIn(f"`{expected_classification}`", summary_text)
+                    self.assertIn(tt_status, summary_text)
 
 
 class TestThisAndThatWrappingAndAudio(unittest.TestCase):
@@ -484,8 +498,11 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
             cls.workflow_text = f.read()
 
     def test_tiktok_verify_does_not_swallow_errors(self):
-        self.assertIn("python3 scripts/tiktok_uploader.py --verify", self.workflow_text)
+        self.assertIn(
+            "python3 scripts/tiktok_uploader.py --verify --require-direct-post", self.workflow_text
+        )
         self.assertNotIn("tiktok_uploader.py --verify || true", self.workflow_text)
+        self.assertIn('TT_CLASS="audit_required"', self.workflow_text)
 
     def test_auto_reply_step_is_gated_on_dry_run(self):
         marker = "- name: Auto-Reply to Correct Answers on Recent Reels"

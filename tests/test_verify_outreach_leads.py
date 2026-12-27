@@ -1284,6 +1284,56 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             },
         )
 
+    def test_live_fallback_confirms_cloudflare_href_email_without_warning(self):
+        key = 0x2A
+        cf_hex = f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in "editorial@footyblog.com")
+        en = [
+            _make_valid_row(
+                "FootyBlog",
+                "editorial@footyblog.com",
+                fallback_url="https://footyblog.com/contact",
+            )
+        ]
+        es = [
+            _make_valid_row(
+                "Futbol ES",
+                "hola@futboles.example",
+                fallback_url="https://futboles.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://footyblog.com/contact":
+                return (
+                    200,
+                    url,
+                    f'<html><body><a href="/cdn-cgi/l/email-protection#{cf_hex}">[email protected]</a></body></html>',
+                    None,
+                    {},
+                )
+            return (
+                200,
+                url,
+                '<html><body><a href="mailto:hola@futboles.example">Contacto</a></body></html>',
+                None,
+                {},
+            )
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok)
+        joined_warnings = "\n".join(report.warnings)
+        self.assertNotIn("[LIVE FALLBACK EMAIL]", joined_warnings)
+
     def test_extract_emails_reexports_and_parity_with_outreach_prospector(self):
         import outreach_domain_checks as odc
         import outreach_prospector
@@ -1654,6 +1704,119 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertIn("Dormant Blog", joined_warnings)
         self.assertIn("2022-05-23", joined_warnings)
         self.assertNotIn("Active Blog", joined_warnings)
+
+    def test_live_rss_freshness_prioritizes_publication_fallback_over_stale_email_domain(self):
+        import datetime
+
+        # Active publication hosted on its own domain, with parent network email domain having a stale feed
+        active_partner = _make_valid_row(
+            "Football Whispers Clone",
+            "websites@parent-network.example",
+            fallback_url="https://footballwhispers.example/about-us/",
+        )
+        # Dormant publication where both publication fallback feed and email domain feed are stale
+        dormant_partner = _make_valid_row(
+            "Dormant Partner",
+            "hello@dormant-parent.example",
+            fallback_url="https://dormantpub.example/contact-us/",
+        )
+        # Valid Spanish row with stale fallback feed but fresh email-domain feed (multi-feed freshness)
+        multi_feed_es = _make_valid_row(
+            "Multi Feed ES",
+            "hola@multifeed.example",
+            fallback_url="https://multifeed-old.example/contacto",
+            is_spanish=True,
+        )
+        report = verifier.validate_offline_rows(
+            [active_partner, dormant_partner], [multi_feed_es], min_en=1, min_es=1
+        )
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768, **kwargs):
+            if url == "https://parent-network.example":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>Parent Network</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://footballwhispers.example/about-us/":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>websites@parent-network.example</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://parent-network.example/feed/":
+                rss = "<rss><channel><item><pubDate>Thu, 26 Jun 2025 12:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            if url == "https://footballwhispers.example/feed/":
+                rss = "<rss><channel><item><pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            if url == "https://dormant-parent.example":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>Dormant Parent</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://dormantpub.example/contact-us/":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>hello@dormant-parent.example</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://dormant-parent.example/feed/":
+                rss = "<rss><channel><item><pubDate>Thu, 26 Jun 2025 12:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            if url == "https://dormantpub.example/feed/":
+                rss = "<rss><channel><item><pubDate>Fri, 05 Jun 2026 12:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            if url == "https://multifeed-old.example/contacto":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>hola@multifeed.example</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://multifeed.example":
+                html = (
+                    '<html><head><link rel="alternate" type="application/rss+xml" '
+                    'href="/feed/"></head><body>Multi Feed ES</body></html>'
+                )
+                return 200, url, html, None, {}
+            if url == "https://multifeed-old.example/feed/":
+                rss = "<rss><channel><item><pubDate>Mon, 01 Jan 2024 12:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            if url == "https://multifeed.example/feed/":
+                rss = "<rss><channel><item><pubDate>Fri, 25 Dec 2026 12:00:00 GMT</pubDate></item></channel></rss>"
+                return 200, url, rss, None, {}
+            return 200, url, "<html><body>OK</body></html>", None, {}
+
+        ref_now = datetime.datetime(2026, 12, 26, tzinfo=datetime.UTC)
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(
+                [active_partner, dormant_partner],
+                [multi_feed_es],
+                report,
+                max_workers=2,
+                max_stale_days=180,
+                now=ref_now,
+            )
+
+        self.assertTrue(report.ok, f"Unexpected errors: {report.errors}")
+        stale_warnings = [w for w in report.warnings if w.startswith("[LIVE FEED STALE]")]
+        self.assertEqual(
+            len(stale_warnings),
+            1,
+            f"Expected exactly 1 stale feed warning (Dormant Partner only), got: {stale_warnings}",
+        )
+        self.assertIn("Dormant Partner", stale_warnings[0])
+        self.assertIn("https://dormantpub.example/feed/", stale_warnings[0])
+        self.assertIn("2026-06-05", stale_warnings[0])
+        self.assertNotIn("Football Whispers Clone", "\n".join(stale_warnings))
+        self.assertNotIn("Multi Feed ES", "\n".join(stale_warnings))
 
 
 if __name__ == "__main__":

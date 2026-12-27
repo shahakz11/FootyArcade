@@ -303,8 +303,15 @@ def fetch_url(
     allowed_content_types: tuple[str, ...] | list[str] | set[str] | frozenset[str] | None = (
         DEFAULT_ALLOWED_CONTENT_TYPES
     ),
+    allow_cross_host_redirects: bool = False,
 ) -> tuple[str | None, str]:
-    """Fetches an http(s) URL with bounded same-site redirects, public IP checks, and a size cap.
+    """Fetches an http(s) URL with bounded redirects, public IP checks, and a size cap.
+
+    By default (`allow_cross_host_redirects=False`), redirects are strictly restricted to
+    the initial apex domain (and its `www.` host). Callers that need to follow cross-host
+    redirects (such as podcast RSS feeds) may opt in with `allow_cross_host_redirects=True`,
+    which still validates every hop's scheme, public FQDN, credentials/port absence, and
+    public IP resolution before opening a connection.
 
     Returns (decoded_body_or_none, canonical_base_url).
     """
@@ -360,7 +367,8 @@ def fetch_url(
             if hop >= hop_limit or not redirect_location.strip():
                 return None, canonical_base_url
             next_candidate = urllib.parse.urljoin(current_url, redirect_location.strip())
-            parsed_next = _parse_same_site_http_url(next_candidate, expected_apex_domain)
+            next_expected_apex = None if allow_cross_host_redirects else expected_apex_domain
+            parsed_next = _parse_same_site_http_url(next_candidate, next_expected_apex)
             if parsed_next is None:
                 return None, canonical_base_url
             current_url, canonical_base_url, current_host = parsed_next
@@ -749,9 +757,19 @@ def scan_prospect_domain(
         mx_cache[em_dom] = status
         return status
 
+    def _is_same_domain_email(em: str) -> bool:
+        if "@" not in em:
+            return False
+        em_dom = em.rsplit("@", 1)[1].strip().lower().rstrip(".")
+        return em_dom == clean_domain or em_dom.endswith(f".{clean_domain}")
+
     def _has_verified_viable_email(emails: set[str]) -> bool:
         for em in sorted(emails):
-            if _is_viable_email_candidate(em) and _get_email_mx_status(em) is True:
+            if (
+                _is_viable_email_candidate(em)
+                and _is_same_domain_email(em)
+                and _get_email_mx_status(em) is True
+            ):
                 return True
         return False
 
@@ -828,7 +846,9 @@ def scan_prospect_domain(
         else:
             rejected_emails.append(em)
 
-    primary_email, extra_rejected = select_primary_email(verified_emails)
+    primary_email, extra_rejected = select_primary_email(
+        verified_emails, prospect_domain=clean_domain
+    )
     if extra_rejected:
         rejected_emails.extend(e for e in extra_rejected if e not in rejected_emails)
 
