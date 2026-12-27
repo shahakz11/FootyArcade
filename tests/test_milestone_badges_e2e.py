@@ -351,7 +351,19 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 shelf = page.locator("#stats-trophy-shelf")
                 expect(shelf).to_be_visible(timeout=5000)
                 page.wait_for_function(
-                    "() => { const c = document.querySelector('.fa-stats-card--lobby'); return Boolean(c && getComputedStyle(c).transform === 'none'); }",
+                    """() => {
+                        const modal = document.getElementById('stats-modal');
+                        const card = document.querySelector('.fa-stats-card--lobby');
+                        if (!modal || !card) return false;
+                        const anims = [
+                            ...(typeof modal.getAnimations === 'function' ? modal.getAnimations() : []),
+                            ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
+                        ];
+                        if (anims.some((a) => a.playState !== 'finished' && a.playState !== 'idle')) {
+                            return false;
+                        }
+                        return getComputedStyle(card).transform === 'none';
+                    }""",
                     timeout=5000,
                 )
 
@@ -435,7 +447,19 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 shelf = page.locator("#stats-trophy-shelf")
                 expect(shelf).to_be_visible(timeout=5000)
                 page.wait_for_function(
-                    "() => { const c = document.querySelector('.fa-stats-card--lobby'); return Boolean(c && getComputedStyle(c).transform === 'none'); }",
+                    """() => {
+                        const modal = document.getElementById('stats-modal');
+                        const card = document.querySelector('.fa-stats-card--lobby');
+                        if (!modal || !card) return false;
+                        const anims = [
+                            ...(typeof modal.getAnimations === 'function' ? modal.getAnimations() : []),
+                            ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
+                        ];
+                        if (anims.some((a) => a.playState !== 'finished' && a.playState !== 'idle')) {
+                            return false;
+                        }
+                        return getComputedStyle(card).transform === 'none';
+                    }""",
                     timeout=5000,
                 )
 
