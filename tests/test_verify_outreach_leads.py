@@ -218,6 +218,85 @@ class TestVerifyOutreachLeadsOffline(unittest.TestCase):
             {"argentina": 1, "mexico": 1, "colombia": 1, "peru": 1, "chile": 1},
         )
 
+    def test_rejects_stale_pre_world_cup_2026_phrasing_in_ready_leads(self):
+        stale_en = _make_valid_row("US Soccer Show", "editor@ussoccershow.example")
+        stale_en["Email Body"] = stale_en["Email Body"].replace(
+            "Try Playmaker", "Ahead of World Cup 2026, try Playmaker"
+        )
+        stale_es = _make_valid_row(
+            "Diario Futbolero", "redaccion@diariofutbolero.example", is_spanish=True
+        )
+        stale_es["Email Body"] = stale_es["Email Body"].replace(
+            "Prueba Playmaker", "Rumbo al Mundial 2026, prueba Playmaker"
+        )
+
+        fail_report = verifier.validate_offline_rows([stale_en], [stale_es], min_en=1, min_es=1)
+        self.assertFalse(fail_report.ok)
+        joined = "\n".join(fail_report.errors)
+        self.assertIn("stale pre-World Cup 2026 phrasing detected", joined)
+        self.assertIn("ahead of World Cup 2026", joined)
+        self.assertIn("rumbo al Mundial 2026", joined)
+
+        # Evergreen June 2026 data freshness and World Cup mentions without future-tense 2026 framing must pass
+        fresh_en = _make_valid_row("Global Footy", "editor@globalfooty.example")
+        fresh_en["Email Body"] = fresh_en["Email Body"].replace(
+            "Try Playmaker",
+            "Backed by verified June 2026 Transfermarkt data and our World Cup hub, try Playmaker",
+        )
+        fresh_es = _make_valid_row("Fútbol Global", "hola@futbolglobal.example", is_spanish=True)
+        fresh_es["Email Body"] = fresh_es["Email Body"].replace(
+            "Prueba Playmaker",
+            "Con datos actualizados a junio de 2026 y nuestro Hub del Mundial, prueba Playmaker",
+        )
+        ok_report = verifier.validate_offline_rows([fresh_en], [fresh_es], min_en=1, min_es=1)
+        self.assertTrue(ok_report.ok, f"Expected evergreen copy to pass, got: {ok_report.errors}")
+
+    def test_offline_hub_coverage_quotas_enforced_across_bilingual_queues(self):
+        plain_en = _make_valid_row("Plain EN", "editor@plainen.example")
+        plain_es = _make_valid_row("Plain ES", "hola@plaines.example", is_spanish=True)
+
+        fail_report = verifier.validate_offline_rows(
+            [plain_en],
+            [plain_es],
+            min_en=1,
+            min_es=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=0,
+            min_en_us_na=0,
+            min_es_latam=0,
+            min_es_latam_podcasts=0,
+            min_per_latam_country=0,
+            min_en_club_hubs=1,
+            min_es_club_hubs=1,
+            min_en_nation_hubs=1,
+            min_es_nation_hubs=1,
+            min_en_europa_league_hubs=1,
+            min_es_europa_league_hubs=1,
+        )
+        self.assertFalse(fail_report.ok)
+        joined = "\n".join(fail_report.errors)
+        self.assertIn("English Club Hub links (/clubs/)", joined)
+        self.assertIn("Spanish Club Hub links (/es/clubes/)", joined)
+        self.assertIn("English Nation Hub links (/nations/)", joined)
+        self.assertIn("Spanish Nation Hub links (/es/selecciones/)", joined)
+        self.assertIn("English UEFA Europa League hub links (/leagues/europa-league/)", joined)
+        self.assertIn("Spanish UEFA Europa League hub links (/es/ligas/europa-league/)", joined)
+
+        # Committed CSVs must satisfy all bilingual hub coverage metrics
+        committed = verifier.verify_files(live=False)
+        self.assertTrue(committed.ok, f"Committed CSVs failed: {committed.errors}")
+        for key in (
+            "en_club_hub_links",
+            "es_club_hub_links",
+            "en_nation_hub_links",
+            "es_nation_hub_links",
+            "en_europa_league_hub_links",
+            "es_europa_league_hub_links",
+        ):
+            self.assertGreaterEqual(
+                committed.coverage.get(key, 0), 1, f"Expected non-zero {key} in committed CSVs"
+            )
+
     def test_needs_fallback_allows_empty_recipient_email_with_valid_fallback_url(self):
         fallback_only = _make_valid_row(
             "Culture Football Weekly",

@@ -6,6 +6,7 @@ import json
 import re
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -427,12 +428,32 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "cada tablero incluye enlaces Open Challenge sin registro, duelos locales", es_html
         )
 
-        # Accurate 8 League Hubs, 40 Club Hubs, 16 Nation Hubs, 180 dated answer archives (568 canonical bilingual pages), UEFA Europa League, FIFA World Cup / Mundial, 10 of 12 Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
-        for stale_scale in ("98 bilingual", "7 LEAGUE HUBS", "7 League Hubs"):
+        # Dynamically compute canonical bilingual page count from live sitemaps
+        sitemap_total = sum(
+            sum(1 for elem in ET.parse(REPO_ROOT / sm).getroot().iter() if elem.tag.endswith("loc"))
+            for sm in ("sitemap-core.xml", "sitemap-archive.xml")
+        )
+        self.assertGreater(sitemap_total, 0, "Expected non-zero canonical URLs in sitemaps")
+
+        # Accurate 8 League Hubs, 40 Club Hubs, 16 Nation Hubs, 180 dated answer archives (dynamic sitemap total), UEFA Europa League, FIFA World Cup / Mundial, Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
+        for stale_scale in (
+            "98 bilingual",
+            "7 LEAGUE HUBS",
+            "7 League Hubs",
+            "568 canonical",
+            "568 bilingual",
+            "568 Canonical",
+        ):
             self.assertNotIn(
                 stale_scale, en_html, f"Stale scale claim {stale_scale!r} in marketing.html"
             )
-        for stale_scale in ("98 páginas", "7 HUBS DE LIGA", "7 Hubs de Liga"):
+        for stale_scale in (
+            "98 páginas",
+            "7 HUBS DE LIGA",
+            "7 Hubs de Liga",
+            "568 páginas",
+            "568 Páginas",
+        ):
             self.assertNotIn(
                 stale_scale, es_html, f"Stale scale claim {stale_scale!r} in es/marketing.html"
             )
@@ -441,7 +462,9 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "8 LEAGUE HUBS",
             "UEFA Europa League",
             "FIFA World Cup",
-            "568 canonical",
+            f"{sitemap_total} canonical",
+            f"{sitemap_total} bilingual",
+            f"{sitemap_total} Canonical Pages",
             "40 Club Hubs",
             "16 Nation Hubs",
             "180 dated answer archives",
@@ -452,6 +475,12 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             'id="backlink-snippets"',
             'id="backlink-leagues-html-en"',
             'id="backlink-clubs-html-en"',
+            'id="backlink-europa-html-en"',
+            'id="backlink-europa-md-en"',
+            'id="backlink-nations-html-en"',
+            'id="backlink-nations-md-en"',
+            "https://playmaker.best/leagues/europa-league/",
+            "https://playmaker.best/nations/",
             "Private Friend Leagues",
             "Live Per-Slot Pick Rarity",
             "18 Milestone Badges",
@@ -467,7 +496,9 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "8 HUBS DE LIGA",
             "UEFA Europa League",
             "Mundial",
-            "568 páginas canónicas",
+            f"{sitemap_total} páginas canónicas",
+            f"{sitemap_total} páginas bilingües",
+            f"{sitemap_total} Páginas Canónicas",
             "40 Hubs de Club",
             "16 Hubs de Selección",
             "180 archivos diarios",
@@ -478,6 +509,12 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             'id="backlink-snippets"',
             'id="backlink-leagues-html-es"',
             'id="backlink-clubs-html-es"',
+            'id="backlink-europa-html-es"',
+            'id="backlink-europa-md-es"',
+            'id="backlink-nations-html-es"',
+            'id="backlink-nations-md-es"',
+            "https://playmaker.best/es/ligas/europa-league/",
+            "https://playmaker.best/es/selecciones/",
             "Ligas Privadas de Amigos",
             "Rareza de Elección en Vivo",
             "18 Insignias",

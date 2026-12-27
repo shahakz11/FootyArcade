@@ -1162,6 +1162,8 @@ function runTests() {
     );
     assert.ok(dmEsCopy.copyText.includes('¿Les gustaría'));
     assert.ok(dmEsCopy.copyText.includes('su comunidad'));
+    assert.ok(dmEsCopy.copyText.includes('8 Hubs de Liga'));
+    assert.ok(dmEsCopy.copyText.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos'));
 
     assert.strictEqual(
       vosotrosRe.test(webEsEntry.copyText),
@@ -1170,6 +1172,40 @@ function runTests() {
     );
     assert.ok(webEsEntry.copyText.includes('Les escribimos'));
     assert.ok(webEsEntry.copyText.includes('Pueden probarlo'));
+    assert.ok(webEsEntry.copyText.includes('8 Hubs de Liga'));
+    assert.ok(webEsEntry.copyText.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos'));
+
+    const dmEnCopy = sandbox.buildFallbackCopyForLead({
+      company: 'Footy Creator',
+      category: 'Podcast',
+      fallbackChannel: 'X DM',
+      fallbackUrl: 'https://x.com/footycreator',
+      emailBody:
+        'Try: https://playmaker.best/?utm_source=footy_creator&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+      isSpanish: false,
+    });
+    assert.ok(dmEnCopy.copyText.includes('8 League Hubs'));
+    assert.ok(dmEnCopy.copyText.includes('2-Player Pass & Play across 12 of 12 modes'));
+
+    const webEnCopy = sandbox.buildFallbackCopyForLead({
+      company: 'Matchday Blog',
+      category: 'Digital Football Media',
+      fallbackChannel: 'Web Contact',
+      fallbackUrl: 'https://matchdayblog.com/contact',
+      emailBody:
+        'Try: https://playmaker.best/?utm_source=matchday_blog&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+      isSpanish: false,
+    });
+    assert.ok(webEnCopy.copyText.includes('8 League Hubs'));
+    assert.ok(webEnCopy.copyText.includes('2-Player Pass & Play across 12 of 12 modes'));
+
+    const followUpEn = sandbox.buildFollowUpReplyBody('Matchday Blog', false, null, 'a@b.com');
+    assert.ok(followUpEn.includes('8 League Hubs'));
+    assert.ok(followUpEn.includes('2-Player Pass & Play across 12 of 12 modes'));
+
+    const followUpEs = sandbox.buildFollowUpReplyBody('Diario Gol', true, null, 'a@b.es');
+    assert.ok(followUpEs.includes('8 Hubs de Liga'));
+    assert.ok(followUpEs.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos'));
 
     // Default email UTM builder must remain outreach_email
     const defaultEmailUrl = sandbox.buildPlaymakerUtmUrl(
