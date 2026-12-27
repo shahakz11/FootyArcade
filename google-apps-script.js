@@ -191,6 +191,7 @@ const OPEN_CHALLENGE_HEADERS = [
   'Lang',
   'Match ID',
   'Next Challenge ID',
+  'Max Score',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -1258,6 +1259,12 @@ function buildEventsRow(headers, payload, timestamp) {
         return '';
       }
     }
+    if (h === 'cta slot' || h === 'cta_slot') {
+      return payload.cta_slot !== undefined && payload.cta_slot !== null ? payload.cta_slot : '';
+    }
+    if (h === 'pick rank' || h === 'pick_rank') {
+      return payload.pick_rank !== undefined && payload.pick_rank !== null ? payload.pick_rank : '';
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -1425,11 +1432,39 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.challengeId
           : '';
     }
+    if (h === 'parent challenge id' || h === 'parent_challenge_id') {
+      return payload.parent_challenge_id !== undefined && payload.parent_challenge_id !== null
+        ? payload.parent_challenge_id
+        : payload.parentChallengeId !== undefined && payload.parentChallengeId !== null
+          ? payload.parentChallengeId
+          : '';
+    }
+    if (h === 'retry after sec' || h === 'retry_after_sec') {
+      return payload.retry_after_sec !== undefined && payload.retry_after_sec !== null
+        ? payload.retry_after_sec
+        : payload.retryAfterSec !== undefined && payload.retryAfterSec !== null
+          ? payload.retryAfterSec
+          : '';
+    }
+    if (h === 'retry count' || h === 'retry_count') {
+      return payload.retry_count !== undefined && payload.retry_count !== null
+        ? payload.retry_count
+        : payload.retryCount !== undefined && payload.retryCount !== null
+          ? payload.retryCount
+          : '';
+    }
     if (h === 'entry source' || h === 'entry_source') {
       return payload.entry_source !== undefined && payload.entry_source !== null
         ? payload.entry_source
         : payload.entrySource !== undefined && payload.entrySource !== null
           ? payload.entrySource
+          : '';
+    }
+    if (h === 'ios browser' || h === 'ios_browser') {
+      return payload.ios_browser !== undefined && payload.ios_browser !== null
+        ? payload.ios_browser
+        : payload.iosBrowser !== undefined && payload.iosBrowser !== null
+          ? payload.iosBrowser
           : '';
     }
     if (h === 'shot clock seconds' || h === 'shot_clock_seconds') {
@@ -1862,6 +1897,12 @@ function ensureEventsHeaders(sheet) {
       'Streak Freezes Remaining',
       'Backup Source',
       'Is Live Rarity',
+      'Parent Challenge ID',
+      'Retry After Sec',
+      'Retry Count',
+      'CTA Slot',
+      'Pick Rank',
+      'iOS Browser',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1883,7 +1924,11 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
-      { name: 'Step', includes: ['step', 'slot'], excludeExact: ['slot picks', 'slot_picks'] },
+      {
+        name: 'Step',
+        includes: ['step', 'slot'],
+        excludeExact: ['slot picks', 'slot_picks', 'cta slot', 'cta_slot'],
+      },
       {
         name: 'Target',
         includes: ['target'],
@@ -1983,6 +2028,12 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
       { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
+      { name: 'Parent Challenge ID', exact: ['parent challenge id', 'parent_challenge_id'] },
+      { name: 'Retry After Sec', exact: ['retry after sec', 'retry_after_sec'] },
+      { name: 'Retry Count', exact: ['retry count', 'retry_count'] },
+      { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
+      { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
+      { name: 'iOS Browser', exact: ['ios browser', 'ios_browser'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -6884,8 +6935,12 @@ function stripClubDisbandmentSuffix_(str) {
  * Strips common club prefixes/suffixes (FC, CF, AFC, etc.) for resilient club comparison.
  */
 function stripClubAffixes_(normStr) {
-  return String(normStr || '')
-    .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+  const norm = normalizeVarText_(stripClubDisbandmentSuffix_(normStr));
+  if (!norm) return '';
+  const base =
+    norm.replace(VAR_CLUB_AFFIX_PREFIX_RE_, '').replace(VAR_CLUB_AFFIX_SUFFIX_RE_, '').trim() ||
+    norm;
+  return base
     .replace(
       /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
       ' '
@@ -6903,7 +6958,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'akhmat grozny|rfk akhmat grozny;al ahli doha|al ahli sc doha;' +
     'al ahli saudi|al ahli saudi fc;al duhail|al duhail sc;al hilal|al hilal saudi;' +
     'al ittihad alexandria|ittihad alex;al ittihad|al ittihad club|al ittihad jeddah;' +
-    'alaves|deportivo alaves;anderlecht|rsc anderlecht;apol limassol|apollon limassol;' +
+    'alaves|deportivo alaves;apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
     'arsenal de sarandi|arsenal sarandi;as monaco|association sportive de monaco|monaco;' +
     'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
@@ -6943,7 +6998,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
     'inter miami|inter miami cf;' +
     'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
-    'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;' +
+    'ipswich town|ipswich;juventus|juve|juve e|juventus fc;' +
     'krylya sovetov samara|pfk krylya sovetov samara;la galaxy|los angeles galaxy;' +
     'las palmas|ud las palmas;lask|lask linz;le havre|le havre ac;leeds united|leeds;' +
     'leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -6954,7 +7009,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
     'manchester city|man city;manchester united|man united|man utd;' +
     'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
-    'molde|molde fk;neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
+    'neas ionias|ao neas ionias;neos asteras|ao neos asteras;new york city;' +
     'new york red bulls;newcastle jets|newcastle united jets;newcastle united|newcastle;' +
     'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
     'novi|rfk novi;olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;' +
@@ -6970,15 +7025,14 @@ const VAR_CLUB_ALIASES_ = (() => {
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'recr huelva|recreativo de huelva|recreativo huelva;' +
     'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-    'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
-    'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
-    'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
-    'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
-    'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
-    'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
-    'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
-    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
-    'stade brestois 29|stade brestois;stade reims|stade de reims;' +
+    'royal charleroi sporting|charleroi;salernitana|salernitana 1919;' +
+    'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
+    'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
+    'sheffield united|sheff utd;sheriff tiraspol|fc sheriff tiraspol;' +
+    'shrewsbury|shrewsbury town;sl benfica|benfica;slavia prague|slavia praha;' +
+    'spartak moscow|spartak moskva;sporting cp|sporting|sporting lisbon;' +
+    'sporting gijon|sporting de gijon;ss lazio|lazio|societa sportiva lazio s p a;' +
+    'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
     'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
     'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
     'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
@@ -7104,6 +7158,10 @@ const VAR_NATIONALITY_MAP_ = (() => {
 })();
 // END GENERATED: VAR_NATIONALITY_MAP_
 
+// BEGIN GENERATED: CLUB_AFFIX_RULES (from scripts/build_runtime.js — run `npm run build:runtime`)
+const VAR_CLUB_AFFIX_PREFIX_RE_ =
+  /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/;
+const VAR_CLUB_AFFIX_SUFFIX_RE_ = /\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/;
 const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
   atletico: true,
   inter: true,
@@ -7111,6 +7169,7 @@ const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
   athletic: true,
   vitoria: true,
 };
+// END GENERATED: CLUB_AFFIX_RULES
 
 /**
  * Canonicalizes a club name using exact alias lookup before affix stripping so
@@ -7126,11 +7185,8 @@ function canonicalVarClub_(clubName) {
   // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
   if (/-[A-Z]{2}$/.test(raw)) return norm;
   const stripped = norm
-    .replace(
-      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
-      ''
-    )
-    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/, '')
+    .replace(VAR_CLUB_AFFIX_PREFIX_RE_, '')
+    .replace(VAR_CLUB_AFFIX_SUFFIX_RE_, '')
     .trim();
   if (
     stripped &&
@@ -7341,11 +7397,17 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
       }
     }
   }
-  if (!VAR_CLUB_ALIASES_[normClub]) {
+  if (!VAR_CLUB_ALIASES_[normClub] && !/-[A-Z]{2}$/.test(cleanClub)) {
     const coreClub = stripClubAffixes_(normClub);
     if (
       coreClub &&
       coreClub.length >= 3 &&
+      !(
+        coreClub !== normClub &&
+        VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_[coreClub] &&
+        VAR_CLUB_ALIASES_[coreClub] &&
+        VAR_CLUB_ALIASES_[coreClub] !== targetCanon
+      ) &&
       (!VAR_CLUB_ALIASES_[coreClub] || VAR_CLUB_ALIASES_[coreClub] === targetCanon) &&
       candidates.indexOf(coreClub) === -1
     ) {
@@ -11313,6 +11375,7 @@ const OPEN_CHALLENGES_SHEET_HEADER_CONFIG_ = {
     { name: 'Lang', exact: ['lang'] },
     { name: 'Match ID', exact: ['match id'] },
     { name: 'Next Challenge ID', exact: ['next challenge id'] },
+    { name: 'Max Score', exact: ['max score'] },
   ],
 };
 
@@ -11417,6 +11480,7 @@ function buildOpenChallengeRow_(headers, fields) {
     lang: fields.lang,
     'match id': fields.matchId,
     'next challenge id': fields.nextChallengeId !== undefined ? fields.nextChallengeId : '',
+    'max score': fields.maxScore !== undefined && fields.maxScore !== null ? fields.maxScore : '',
   });
 }
 
@@ -11746,11 +11810,16 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
   const langIdx = resolveHeaderIdx_(headerMap, 'lang', 8);
   const matchIdIdx = resolveHeaderIdx_(headerMap, 'match id', 9);
   const nextIdIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
+  const maxScoreIdx = resolveHeaderIdx_(headerMap, 'max score', 11);
 
   const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[idIdx]));
   if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
     return null;
   }
+  const rawMaxScore = row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
+  const parsedMaxScoreNum = rawMaxScore !== '' ? Number(rawMaxScore) : NaN;
+  const maxScore =
+    Number.isInteger(parsedMaxScoreNum) && parsedMaxScoreNum >= 1 ? parsedMaxScoreNum : null;
   return {
     id: rowId,
     createdAt: unquoteSheetCell_(row[createdAtIdx]),
@@ -11769,6 +11838,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
         : '',
     nextChallengeId:
       row.length > nextIdIdx ? normalizeOpenChallengeId_(unquoteSheetCell_(row[nextIdIdx])) : '',
+    maxScore: maxScore,
     entries: [],
   };
 }
@@ -12222,6 +12292,8 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
       sanitizedEntries.push(sanitized);
     }
   }
+  const maxScoreNum = Number(challenge.maxScore);
+  const maxScore = Number.isInteger(maxScoreNum) && maxScoreNum >= 1 ? maxScoreNum : null;
   return {
     id: challenge.id,
     createdAt: challenge.createdAt,
@@ -12233,6 +12305,7 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
     lang: challenge.lang,
     matchId: challenge.matchId || '',
     nextChallengeId: normalizeOpenChallengeId_(challenge.nextChallengeId),
+    maxScore: maxScore,
     isCreator: Boolean(callerPid && creatorPid && callerPid === creatorPid),
     entries: sanitizedEntries,
   };
@@ -12275,6 +12348,20 @@ function handleGetOpenChallenge_(params) {
   });
 }
 
+function isOpenChallengeParticipant_(challenge, participantId) {
+  if (!challenge || typeof challenge !== 'object') return false;
+  const safePid = sanitizeOpenChallengeParticipantId_(participantId);
+  if (!safePid) return false;
+  const creatorPid = sanitizeOpenChallengeParticipantId_(challenge.creatorParticipantId);
+  if (creatorPid && creatorPid === safePid) return true;
+  const entries = Array.isArray(challenge.entries) ? challenge.entries : [];
+  for (let i = 0; i < entries.length; i++) {
+    const entryPid = entries[i] && sanitizeOpenChallengeParticipantId_(entries[i].participantId);
+    if (entryPid && entryPid === safePid) return true;
+  }
+  return false;
+}
+
 function handleCreateOpenChallenge_(payload) {
   const creatorName = sanitizeOpenChallengeName_(payload.creatorName || payload.name || '');
   if (!creatorName) {
@@ -12283,8 +12370,22 @@ function handleCreateOpenChallenge_(payload) {
   const gameId = String(payload.gameId || '')
     .trim()
     .toLowerCase();
-  if (!getOpenChallengeGameRules_(gameId)) {
+  const gameRules = getOpenChallengeGameRules_(gameId);
+  if (!gameRules) {
     return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
+  }
+  const hasSuppliedMaxScore =
+    payload.maxScore !== undefined &&
+    payload.maxScore !== null &&
+    String(payload.maxScore).trim() !== '';
+  const suppliedMaxScore = hasSuppliedMaxScore ? Number(payload.maxScore) : NaN;
+  if (
+    hasSuppliedMaxScore &&
+    (!Number.isInteger(suppliedMaxScore) ||
+      suppliedMaxScore < 1 ||
+      suppliedMaxScore > gameRules.maxScore)
+  ) {
+    return jsonResponse_({ status: 'error', message: 'Invalid maxScore' });
   }
   const puzzleNum = Number(payload.puzzleNum) || 0;
   if (!Number.isInteger(puzzleNum) || puzzleNum < 0 || puzzleNum > 100000) {
@@ -12339,7 +12440,15 @@ function handleCreateOpenChallenge_(payload) {
     if (!initialEntry) {
       return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
     }
+    if (hasSuppliedMaxScore && initialEntry.maxScore !== suppliedMaxScore) {
+      return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
+    }
   }
+  const challengeMaxScore = hasSuppliedMaxScore
+    ? suppliedMaxScore
+    : initialEntry
+      ? initialEntry.maxScore
+      : gameRules.maxScore;
 
   const createdAt = new Date().toISOString();
   const buildOpenChallengeRowBuilders = (id) => ({
@@ -12357,6 +12466,7 @@ function handleCreateOpenChallenge_(payload) {
           lang: lang,
           matchId: matchId,
           nextChallengeId: '',
+          maxScore: challengeMaxScore,
         })
       ),
     initialEntryRowBuilder: initialEntry
@@ -12393,94 +12503,216 @@ function handleCreateOpenChallenge_(payload) {
     });
   }
   let challenge;
+  let rematchCoalesced = false;
+  let rematchLinkStatus = '';
   try {
     const existingLookup = readExistingOpenChallengeIds_(doc);
     const existingIds = existingLookup.existingIds;
     doc = existingLookup.doc;
 
-    if (!challengeId || existingIds.has(challengeId)) {
-      challengeId = '';
-      for (let attempt = 1; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
-        const candidate = generateOpenChallengeId_();
-        if (candidate && !existingIds.has(candidate)) {
-          challengeId = candidate;
-          break;
+    let canLinkParent = false;
+    if (parentChallengeId && existingIds.has(parentChallengeId)) {
+      const parentReadState = { doc: doc };
+      const parentChallenge = readOpenChallengeFromSheets_(doc, parentChallengeId, parentReadState);
+      doc = parentReadState.doc;
+      if (parentChallenge) {
+        if (!isOpenChallengeParticipant_(parentChallenge, creatorParticipantId)) {
+          rematchLinkStatus = 'not_participant';
+        } else {
+          const existingNextId = normalizeOpenChallengeId_(parentChallenge.nextChallengeId);
+          if (existingNextId && existingNextId !== parentChallengeId) {
+            const nextReadState = { doc: doc };
+            const existingNextChallenge = readOpenChallengeFromSheets_(
+              doc,
+              existingNextId,
+              nextReadState
+            );
+            doc = nextReadState.doc;
+            if (existingNextChallenge) {
+              if (!Array.isArray(existingNextChallenge.entries)) {
+                existingNextChallenge.entries = [];
+              }
+              if (initialEntry) {
+                const existingPuzzleNum = Number(existingNextChallenge.puzzleNum) || 0;
+                const existingLeagueSlug = String(existingNextChallenge.leagueSlug || '')
+                  .trim()
+                  .toLowerCase();
+                const existingMatchId = sanitizeOpenChallengeMatchId_(
+                  existingNextChallenge.matchId
+                );
+                const scopeMatches =
+                  existingNextChallenge.gameId === gameId &&
+                  (existingPuzzleNum === 0 || puzzleNum === existingPuzzleNum) &&
+                  existingLeagueSlug === leagueSlug &&
+                  existingMatchId === matchId;
+                const alreadySubmitted = existingNextChallenge.entries.some(
+                  (e) => e && e.participantId && e.participantId === creatorParticipantId
+                );
+                if (
+                  scopeMatches &&
+                  !alreadySubmitted &&
+                  existingNextChallenge.entries.length < OPEN_CHALLENGE_MAX_ENTRIES
+                ) {
+                  const gameRules = getOpenChallengeGameRules_(existingNextChallenge.gameId);
+                  const storedNextMaxScore = Number(existingNextChallenge.maxScore);
+                  const firstNextEntry =
+                    existingNextChallenge.entries.length > 0
+                      ? existingNextChallenge.entries[0]
+                      : null;
+                  const isCreatorFirstNextEntry = Boolean(
+                    firstNextEntry &&
+                    firstNextEntry.participantId &&
+                    existingNextChallenge.creatorParticipantId &&
+                    firstNextEntry.participantId === existingNextChallenge.creatorParticipantId
+                  );
+                  const creatorFirstNextMaxScore = isCreatorFirstNextEntry
+                    ? Number(firstNextEntry.maxScore)
+                    : NaN;
+                  const candidateMaxScore = Number(initialEntry.maxScore);
+                  const pinnedMaxScore =
+                    gameRules &&
+                    Number.isInteger(storedNextMaxScore) &&
+                    storedNextMaxScore >= 1 &&
+                    storedNextMaxScore <= gameRules.maxScore
+                      ? storedNextMaxScore
+                      : gameRules &&
+                          Number.isInteger(creatorFirstNextMaxScore) &&
+                          creatorFirstNextMaxScore >= 1 &&
+                          creatorFirstNextMaxScore <= gameRules.maxScore
+                        ? creatorFirstNextMaxScore
+                        : gameRules &&
+                            Number.isInteger(candidateMaxScore) &&
+                            candidateMaxScore >= 1 &&
+                            candidateMaxScore <= gameRules.maxScore
+                          ? candidateMaxScore
+                          : gameRules
+                            ? gameRules.maxScore
+                            : initialEntry.maxScore;
+                  if (initialEntry.score <= pinnedMaxScore) {
+                    initialEntry.maxScore = pinnedMaxScore;
+                    doc = appendOpenChallengeRow_(
+                      OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+                      OPEN_CHALLENGE_ENTRIES_HEADERS,
+                      (liveHeaders) =>
+                        sanitizeRow(
+                          buildOpenChallengeEntryRow_(
+                            liveHeaders,
+                            existingNextChallenge.id,
+                            initialEntry
+                          )
+                        ),
+                      doc,
+                      true
+                    );
+                    existingNextChallenge.entries.push(initialEntry);
+                  }
+                }
+              }
+              const coalescedCacheKey = OPEN_CHALLENGE_CACHE_PREFIX + existingNextChallenge.id;
+              safeCachePutJson_(
+                coalescedCacheKey,
+                existingNextChallenge,
+                OPEN_CHALLENGE_CACHE_TTL_SECONDS
+              );
+              challenge = existingNextChallenge;
+              rematchCoalesced = true;
+            }
+          } else {
+            canLinkParent = true;
+          }
         }
       }
-      if (!challengeId) {
-        return jsonResponse_({
-          status: 'error',
-          message: 'Failed to generate unique challenge ID, please retry',
-        });
-      }
-      ({ challengeRowBuilder, initialEntryRowBuilder } =
-        buildOpenChallengeRowBuilders(challengeId));
     }
 
-    doc = appendOpenChallengeRow_(
-      OPEN_CHALLENGES_SHEET_NAME,
-      OPEN_CHALLENGE_HEADERS,
-      challengeRowBuilder,
-      doc,
-      true
-    );
+    if (!rematchCoalesced) {
+      if (!challengeId || existingIds.has(challengeId)) {
+        challengeId = '';
+        for (let attempt = 1; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
+          const candidate = generateOpenChallengeId_();
+          if (candidate && !existingIds.has(candidate)) {
+            challengeId = candidate;
+            break;
+          }
+        }
+        if (!challengeId) {
+          return jsonResponse_({
+            status: 'error',
+            message: 'Failed to generate unique challenge ID, please retry',
+          });
+        }
+        ({ challengeRowBuilder, initialEntryRowBuilder } =
+          buildOpenChallengeRowBuilders(challengeId));
+      }
 
-    const entries = [];
-    if (initialEntry) {
-      appendOpenChallengeRow_(
-        OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
-        OPEN_CHALLENGE_ENTRIES_HEADERS,
-        initialEntryRowBuilder,
+      doc = appendOpenChallengeRow_(
+        OPEN_CHALLENGES_SHEET_NAME,
+        OPEN_CHALLENGE_HEADERS,
+        challengeRowBuilder,
         doc,
         true
       );
-      entries.push(initialEntry);
-    }
 
-    challenge = {
-      id: challengeId,
-      createdAt: createdAt,
-      gameId: gameId,
-      puzzleNum: puzzleNum,
-      leagueSlug: leagueSlug,
-      creatorName: creatorName,
-      creatorParticipantId: creatorParticipantId,
-      puzzleUrl: puzzleUrl,
-      lang: lang,
-      matchId: matchId,
-      nextChallengeId: '',
-      entries: entries,
-    };
-
-    const keysToInvalidate = [OPEN_CHALLENGE_CACHE_PREFIX + challenge.id];
-    if (
-      parentChallengeId &&
-      parentChallengeId !== challengeId &&
-      existingIds.has(parentChallengeId)
-    ) {
-      const linkRes = linkParentOpenChallenge_(
-        doc,
-        parentChallengeId,
-        challengeId,
-        existingLookup.rowNumberById ? existingLookup.rowNumberById[parentChallengeId] : null
-      );
-      doc = linkRes.doc || doc;
-      if (linkRes.linked) {
-        keysToInvalidate.push(OPEN_CHALLENGE_CACHE_PREFIX + parentChallengeId);
+      const entries = [];
+      if (initialEntry) {
+        doc = appendOpenChallengeRow_(
+          OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+          OPEN_CHALLENGE_ENTRIES_HEADERS,
+          initialEntryRowBuilder,
+          doc,
+          true
+        );
+        entries.push(initialEntry);
       }
-    }
 
-    const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
-    safeCacheRemoveKeys_(keysToInvalidate);
-    safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+      challenge = {
+        id: challengeId,
+        createdAt: createdAt,
+        gameId: gameId,
+        puzzleNum: puzzleNum,
+        leagueSlug: leagueSlug,
+        creatorName: creatorName,
+        creatorParticipantId: creatorParticipantId,
+        puzzleUrl: puzzleUrl,
+        lang: lang,
+        matchId: matchId,
+        nextChallengeId: '',
+        maxScore: challengeMaxScore,
+        entries: entries,
+      };
+
+      const keysToInvalidate = [OPEN_CHALLENGE_CACHE_PREFIX + challenge.id];
+      if (canLinkParent && parentChallengeId && parentChallengeId !== challengeId) {
+        const linkRes = linkParentOpenChallenge_(
+          doc,
+          parentChallengeId,
+          challengeId,
+          existingLookup.rowNumberById ? existingLookup.rowNumberById[parentChallengeId] : null
+        );
+        doc = linkRes.doc || doc;
+        if (linkRes.linked) {
+          keysToInvalidate.push(OPEN_CHALLENGE_CACHE_PREFIX + parentChallengeId);
+        }
+      }
+
+      const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
+      safeCacheRemoveKeys_(keysToInvalidate);
+      safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+    }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Open Challenge');
   }
 
-  return jsonResponse_({
+  const responsePayload = {
     status: 'success',
     challenge: sanitizeOpenChallengeForResponse_(challenge, creatorParticipantId),
-  });
+  };
+  if (rematchCoalesced) {
+    responsePayload.rematchCoalesced = true;
+  }
+  if (rematchLinkStatus) {
+    responsePayload.rematchLinkStatus = rematchLinkStatus;
+  }
+  return jsonResponse_(responsePayload);
 }
 
 function handleSubmitOpenChallengeEntry_(payload) {
@@ -12606,27 +12838,42 @@ function handleSubmitOpenChallengeEntry_(payload) {
     }
 
     const gameRules = getOpenChallengeGameRules_(challenge.gameId);
-    const initialMaxScore =
+    const storedChallengeMaxScore = Number(challenge.maxScore);
+    const firstEntry =
       Array.isArray(challenge.entries) && challenge.entries.length > 0
-        ? Number(challenge.entries[0].maxScore)
-        : NaN;
-    const candidateEntryMaxScore = Number(entry.maxScore);
-    const pinnedMaxScore =
-      Number.isInteger(initialMaxScore) &&
-      initialMaxScore >= 1 &&
-      initialMaxScore <= gameRules.maxScore
-        ? initialMaxScore
-        : Number.isInteger(candidateEntryMaxScore) &&
-            candidateEntryMaxScore >= 1 &&
-            candidateEntryMaxScore <= gameRules.maxScore
-          ? candidateEntryMaxScore
-          : gameRules.maxScore;
-    if (entry.score > pinnedMaxScore) {
-      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+        ? challenge.entries[0]
+        : null;
+    const isCreatorFirstEntry = Boolean(
+      firstEntry &&
+      firstEntry.participantId &&
+      challenge.creatorParticipantId &&
+      firstEntry.participantId === challenge.creatorParticipantId
+    );
+    const creatorFirstEntryMaxScore = isCreatorFirstEntry ? Number(firstEntry.maxScore) : NaN;
+    let pinnedMaxScore = null;
+    if (
+      Number.isInteger(storedChallengeMaxScore) &&
+      storedChallengeMaxScore >= 1 &&
+      storedChallengeMaxScore <= gameRules.maxScore
+    ) {
+      pinnedMaxScore = storedChallengeMaxScore;
+    } else if (
+      Number.isInteger(creatorFirstEntryMaxScore) &&
+      creatorFirstEntryMaxScore >= 1 &&
+      creatorFirstEntryMaxScore <= gameRules.maxScore
+    ) {
+      pinnedMaxScore = creatorFirstEntryMaxScore;
     }
-    const maxScoreChanged = entry.maxScore !== pinnedMaxScore;
-    if (maxScoreChanged) {
-      entry.maxScore = pinnedMaxScore;
+
+    if (pinnedMaxScore !== null) {
+      if (entry.score > pinnedMaxScore) {
+        return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+      }
+      if (entry.maxScore !== pinnedMaxScore) {
+        entry.maxScore = pinnedMaxScore;
+      }
+    } else if (entry.score > gameRules.maxScore) {
+      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
 
     // Idempotent check: if this participant already submitted, preserve their original entry
@@ -12750,9 +12997,14 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
               remainingChallenges = cData.length - 1;
             } else {
               if (keptRows.length > 0) {
+                const normalizedKeptRows = keptRows.map((r) => {
+                  const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+                  while (copy.length < numCols) copy.push('');
+                  return sanitizeRow(copy);
+                });
                 challengesSheet
-                  .getRange(2, 1, keptRows.length, numCols)
-                  .setValues(keptRows.map(sanitizeRow));
+                  .getRange(2, 1, normalizedKeptRows.length, numCols)
+                  .setValues(normalizedKeptRows);
               }
               challengesSheet.deleteRows(2 + keptRows.length, prunedChallenges);
             }
@@ -13439,6 +13691,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   let postWriteRows;
   let postWriteHeaders;
   let postWriteSheetTz;
+  let discoveredActiveLeagueCodes = null;
   try {
     const upsertResult = upsertDailyLeaderboardEntriesInLock_({
       doc: doc,
@@ -13455,6 +13708,17 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     postWriteRows = upsertResult.postWriteRows;
     postWriteHeaders = upsertResult.postWriteHeaders;
     postWriteSheetTz = upsertResult.postWriteSheetTz;
+
+    if (updateNicknameOnly) {
+      const memberNickSync = syncPrivateLeagueMemberNicknameInLock_({
+        doc: doc,
+        persistedSpreadsheetId: persistedSpreadsheetId,
+        participantId: participantId,
+        nickname: nickname,
+      });
+      doc = memberNickSync.doc;
+      discoveredActiveLeagueCodes = memberNickSync.activeLeagueCodes;
+    }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
   }
@@ -13473,7 +13737,11 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('daily', todayUtc),
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
-  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  invalidatePrivateLeagueCachesForParticipant_(
+    participantId,
+    todayUtc,
+    discoveredActiveLeagueCodes
+  );
 
   const rawSnapshotPeriod =
     payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
@@ -14260,15 +14528,211 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
   ]);
 }
 
-function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
+function syncPrivateLeagueMemberNicknameInLock_(params) {
+  let doc = params.doc || null;
+  const persistedSpreadsheetId = params.persistedSpreadsheetId || getPersistedSpreadsheetId_();
+  const participantId = String(params.participantId || '').trim();
+  const nickname = String(params.nickname || '').trim();
+  if (!participantId || !nickname) {
+    return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+  }
+
+  // Fast exit when per-participant membership cache explicitly confirms zero active leagues
+  const cachedMemberCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
+  if (Array.isArray(cachedMemberCodes) && cachedMemberCodes.length === 0) {
+    return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+  }
+
+  let membersSheet = null;
+  let memberRows = null;
+  let memberHeaders = null;
+
+  if (!doc && persistedSpreadsheetId) {
+    const cachedMemberHeaders = getCachedSheetHeadersForV4_(
+      PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_,
+      SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS
+    );
+    if (cachedMemberHeaders) {
+      const memberEndCol = colIndexToLetter_(cachedMemberHeaders.length - 1);
+      const v4Read = readPrivateLeagueRangesViaSheetsV4_(
+        persistedSpreadsheetId,
+        ["'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:" + memberEndCol],
+        [SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS],
+        [SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS]
+      );
+      if (v4Read.ok) {
+        memberRows = v4Read.valueRanges[0];
+        memberHeaders = cachedMemberHeaders;
+      }
+    } else if (hasSheetsValuesMethod_('get')) {
+      try {
+        const cachedRawHeaders = safeCacheGetJson_(
+          PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_.cacheKey
+        );
+        const resolvedHeaders = hasValidSheetHeaders_(
+          cachedRawHeaders,
+          PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_
+        )
+          ? cachedRawHeaders
+          : PRIVATE_LEAGUE_MEMBERS_HEADERS;
+        const memberEndCol = colIndexToLetter_(resolvedHeaders.length - 1);
+        const resp = Sheets.Spreadsheets.Values.get(
+          persistedSpreadsheetId,
+          "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:" + memberEndCol
+        );
+        memberRows = resp && Array.isArray(resp.values) ? resp.values : [];
+        memberHeaders = resolvedHeaders;
+      } catch (_) {
+        // Private_League_Members sheet not initialized yet on warm Sheets v4 path
+        return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+      }
+    }
+  }
+
+  if (memberRows === null) {
+    doc = doc || getActiveSpreadsheetAndPersistId_();
+    membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    if (!membersSheet || membersSheet.getLastRow() < 2) {
+      return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+    }
+    memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
+    memberRows = membersSheet
+      .getRange(2, 1, membersSheet.getLastRow() - 1, memberHeaders.length)
+      .getValues();
+  }
+
+  const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
+  const nickColLetter = colIndexToLetter_(mCols.playerNameIdx);
+  const activeLeagueCodes = [];
+  const rowNumbersToUpdate = [];
+
+  for (let i = 0; i < memberRows.length; i++) {
+    const row = memberRows[i];
+    if (!Array.isArray(row) || row.length === 0) continue;
+    const rPid = String(unquoteSheetCell_(row[mCols.participantIdIdx]) || '').trim();
+    if (rPid !== participantId) continue;
+    const rStatus = String(unquoteSheetCell_(row[mCols.statusIdx]) || '')
+      .trim()
+      .toLowerCase();
+    if (rStatus !== 'active') continue;
+    const rCode = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
+    if (rCode && activeLeagueCodes.indexOf(rCode) === -1) {
+      activeLeagueCodes.push(rCode);
+    }
+    const prevNick = String(unquoteSheetCell_(row[mCols.playerNameIdx]) || '').trim();
+    if (prevNick !== nickname) {
+      rowNumbersToUpdate.push(i + 2);
+    }
+  }
+
+  if (rowNumbersToUpdate.length > 0) {
+    const sanitizedNickname = sanitizeCellValue(nickname);
+    const contiguousRanges = groupContiguousRowNumbers_(rowNumbersToUpdate);
+    const activeSpreadsheetId = persistedSpreadsheetId || getPersistedSpreadsheetId_();
+    let wroteV4 = false;
+
+    if (
+      activeSpreadsheetId &&
+      hasSheetsValuesMethod_('batchUpdate') &&
+      safeCacheGetJson_(SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS)
+    ) {
+      try {
+        const batchData = [];
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          const seg = contiguousRanges[r];
+          const values = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            values.push([sanitizedNickname]);
+          }
+          batchData.push({
+            range:
+              "'" +
+              PRIVATE_LEAGUE_MEMBERS_SHEET_NAME +
+              "'!" +
+              nickColLetter +
+              seg.start +
+              ':' +
+              nickColLetter +
+              seg.end,
+            values: values,
+          });
+        }
+        Sheets.Spreadsheets.Values.batchUpdate(
+          {
+            valueInputOption: 'RAW',
+            data: batchData,
+          },
+          activeSpreadsheetId
+        );
+        wroteV4 = true;
+      } catch (v4NickErr) {
+        console.warn(
+          'Sheets v4 batchUpdate failed on Private_League_Members nickname sync; falling back to SpreadsheetApp:',
+          v4NickErr
+        );
+        safeCacheRemoveKeys_([
+          SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+          SHEET_HEADERS_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS,
+        ]);
+      }
+    }
+
+    if (!wroteV4) {
+      doc = doc || getActiveSpreadsheetAndPersistId_();
+      membersSheet = membersSheet || doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      if (membersSheet) {
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          const seg = contiguousRanges[r];
+          const count = seg.end - seg.start + 1;
+          const values = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            values.push([sanitizedNickname]);
+          }
+          membersSheet.getRange(seg.start, mCols.playerNameIdx + 1, count, 1).setValues(values);
+        }
+      }
+    }
+  }
+
+  const allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders);
+  updatePrivateLeagueParticipantMembershipCache_(
+    participantId,
+    activeLeagueCodes,
+    allActiveMembers
+  );
+
+  return {
+    doc: doc,
+    updatedCount: rowNumbersToUpdate.length,
+    activeLeagueCodes: activeLeagueCodes,
+  };
+}
+
+function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, knownActiveCodes) {
   if (!participantId) return;
-  const cachedCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
-  if (!Array.isArray(cachedCodes) || cachedCodes.length === 0) return;
+  let codes = Array.isArray(knownActiveCodes) ? knownActiveCodes : null;
+  if (!codes) {
+    const cachedCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
+    if (Array.isArray(cachedCodes)) {
+      codes = cachedCodes;
+    } else {
+      const allActiveMembers = safeCacheGetJson_(PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY);
+      if (
+        allActiveMembers &&
+        typeof allActiveMembers === 'object' &&
+        !Array.isArray(allActiveMembers) &&
+        Array.isArray(allActiveMembers[participantId])
+      ) {
+        codes = allActiveMembers[participantId];
+      }
+    }
+  }
+  if (!Array.isArray(codes) || codes.length === 0) return;
   const dateStr = todayUtc || formatDailyLeaderboardUtcDate_(new Date());
   const keys = [];
   const seen = new Set();
-  for (let i = 0; i < cachedCodes.length; i++) {
-    const code = normalizePrivateLeagueCode_(cachedCodes[i]);
+  for (let i = 0; i < codes.length; i++) {
+    const code = normalizePrivateLeagueCode_(codes[i]);
     if (code && !seen.has(code)) {
       seen.add(code);
       keys.push(getPrivateLeagueCacheKey_(code, 'daily', dateStr));

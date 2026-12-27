@@ -8,6 +8,7 @@ import {
 } from './normalization.js';
 import { runtimeState } from './state.js';
 
+const isCatArr = Array.isArray;
 const normType = (t) => (t === 'clubs' ? 'clubs' : 'players');
 const exactListCache = { players: new WeakMap(), clubs: new WeakMap() };
 const putFirst = (m, k, v) => k && !m.has(k) && m.set(k, v);
@@ -34,7 +35,7 @@ function buildExactIndex(items, isClub, labelFn) {
     if (!strG) continue;
     const val = isClub ? [item, ord] : item;
     const aliases = typeof item === 'object' && (item.Aliases || item.aliases);
-    for (let j = -1, len = Array.isArray(aliases) ? aliases.length : 0; j < len; j++) {
+    for (let j = -1, len = isCatArr(aliases) ? aliases.length : 0; j < len; j++) {
       const s = j < 0 ? strG : aliases[j];
       const nk = normalizeStr(s);
       if (!nk) continue;
@@ -46,7 +47,7 @@ function buildExactIndex(items, isClub, labelFn) {
 }
 
 export function matchExactInList(entityType, list, rawName, labelFn, cacheMap) {
-  if (!Array.isArray(list) || !list.length || !rawName) return null;
+  if (!isCatArr(list) || !list.length || !rawName) return null;
   const normTarget = normalizeStr(rawName);
   if (!normTarget) return null;
   const type = normType(entityType);
@@ -78,26 +79,23 @@ export function matchExactInList(entityType, list, rawName, labelFn, cacheMap) {
 // 0.5. FootyCatalog — Prefix-sharded async catalog client
 // ────────────────────────────────────────────────────────
 export const FootyCatalog = (function () {
-  const shardCache = { players: new Map(), clubs: new Map() };
-  const inflight = { players: new Map(), clubs: new Map() };
-  const seedCache = { players: null, clubs: null };
-  const seedInflight = { players: null, clubs: null };
-  const loadedItemsCache = { players: null, clubs: null };
-  const EMBEDDED_PLAYERS_MANIFEST = __FOOTY_PLAYERS_MANIFEST__;
+  const mkPair = (f) => ({ players: f(), clubs: f() });
+  const shardCache = mkPair(() => new Map());
+  const inflight = mkPair(() => new Map());
+  const seedCache = mkPair(() => null);
+  const seedInflight = mkPair(() => null);
+  const loadedItemsCache = mkPair(() => null);
   function createManifest(data) {
-    const obj = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
-    if (!obj) return null;
-    return {
-      split2: new Set(Array.isArray(obj.split2) ? obj.split2 : []),
-      split3: new Set(Array.isArray(obj.split3) ? obj.split3 : []),
-    };
+    return data && typeof data === 'object' && !isCatArr(data)
+      ? {
+          split2: new Set(isCatArr(data.split2) ? data.split2 : []),
+          split3: new Set(isCatArr(data.split3) ? data.split3 : []),
+        }
+      : null;
   }
-  const embeddedPlayersManifest = createManifest(EMBEDDED_PLAYERS_MANIFEST);
-  const manifestCache = {
-    players: embeddedPlayersManifest,
-    clubs: null,
-  };
-  const manifestInflight = { players: null, clubs: null };
+  const embeddedPlayersManifest = createManifest(__FOOTY_PLAYERS_MANIFEST__);
+  const manifestCache = { players: embeddedPlayersManifest, clubs: null };
+  const manifestInflight = mkPair(() => null);
   const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
   const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
   const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
@@ -124,22 +122,20 @@ export const FootyCatalog = (function () {
       }
       scriptSrc ||= runtimeState.entryScriptUrl || import.meta.url || '';
       if (scriptSrc) {
-        const qIdx = scriptSrc.indexOf('?');
-        const m = qIdx !== -1 && scriptSrc.slice(qIdx + 1).match(/(?:^|&)v=([^&]+)/);
+        const [cleanSrc, qs = ''] = scriptSrc.split('?');
+        const m = qs.match(/(?:^|&)v=([^&]+)/);
         if (m) version = decodeURIComponent(m[1]);
-        const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
         if (FOOTY_UI_PATH_RE.test(cleanSrc)) {
           baseUrl = cleanSrc.replace(FOOTY_UI_PATH_RE, '/catalog');
         }
       }
-    } catch (e) {}
+    } catch (_) {}
     return (resolvedConfig = { baseUrl, version });
   }
 
   function buildUrl(entityType, fileName) {
-    const cfg = getConfig();
-    const q = cfg.version ? `?v=${encodeURIComponent(cfg.version)}` : '';
-    return `${cfg.baseUrl}/${entityType}/${fileName}.json${q}`;
+    const { baseUrl, version } = getConfig();
+    return `${baseUrl}/${entityType}/${fileName}.json${version ? `?v=${encodeURIComponent(version)}` : ''}`;
   }
 
   function getShardPrefix(query, manifest) {
@@ -156,24 +152,21 @@ export const FootyCatalog = (function () {
         break;
       }
     }
-    if (tok === null) {
+    if (!tok) {
       const collapsed = norm.replace(/[^a-z0-9]/g, '');
-      if (collapsed.length >= 2) {
-        tok = collapsed;
-        tokIdx = rawWords.length - 1;
-      }
+      if (collapsed.length < 2) return null;
+      tok = collapsed;
+      tokIdx = rawWords.length - 1;
     }
-    if (!tok) return null;
-    const p2 = tok.slice(0, 2);
-    if (!/^[a-z]{2}$/.test(p2)) return '_other';
+    let prefix = tok.slice(0, 2);
+    if (!/^[a-z]{2}$/.test(prefix)) return '_other';
 
-    let prefix = p2;
     for (const [len, splitKey] of [
       [2, 'split2'],
       [3, 'split3'],
     ]) {
       const raw = manifest?.[splitKey];
-      const splitSet = raw instanceof Set ? raw : Array.isArray(raw) ? new Set(raw) : null;
+      const splitSet = raw instanceof Set ? raw : isCatArr(raw) ? new Set(raw) : null;
       if (!splitSet?.has(prefix)) return prefix;
       if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${prefix}_` : prefix;
       const ch = tok.charAt(len);
@@ -186,7 +179,7 @@ export const FootyCatalog = (function () {
     if (normType(entityType) !== 'players') return false;
     const m = manifestCache.players || embeddedPlayersManifest;
     const p = m && getShardPrefix(query, m);
-    return Boolean(p && (m.split2.has(p) || m.split3.has(p)));
+    return !!(p && (m.split2.has(p) || m.split3.has(p)));
   }
 
   const makeEntitySlug = (text) =>
@@ -196,30 +189,29 @@ export const FootyCatalog = (function () {
 
   function makeCustomPlayerId(name, nat, pos) {
     const parts = [makeEntitySlug(name)];
-    const natSlug = nat ? makeEntitySlug(canonicalizeCountry(nat)) : '';
-    const posSlug = pos && String(pos).toLowerCase() !== 'player' ? makeEntitySlug(pos) : '';
-    if (natSlug && natSlug !== 'unknown') parts.push(natSlug);
-    if (posSlug && posSlug !== 'unknown') parts.push(posSlug);
+    for (const s of [
+      nat && makeEntitySlug(canonicalizeCountry(nat)),
+      pos && String(pos).toLowerCase() !== 'player' && makeEntitySlug(pos),
+    ]) {
+      if (s && s !== 'unknown') parts.push(s);
+    }
     return 'custom:player:' + parts.join('-');
   }
 
-  function makeCustomClubId(name) {
-    return 'custom:club:' + makeEntitySlug(name);
-  }
-
-  const hasExplicitId = (v) => v != null && v !== '' && !Array.isArray(v);
+  const hasExplicitId = (v) => v != null && v !== '' && !isCatArr(v);
   const failResult = () => ({ ok: false, notFound: false, items: [], cached: false });
+  const okResult = (items, cached, notFound = false) => ({ ok: true, notFound, items, cached });
 
   function unpackTuple(entityType, row) {
-    if (!Array.isArray(row)) return row;
+    if (!isCatArr(row)) return row;
     const name = row[0] || '';
     if (entityType === 'clubs') {
       const explicit = row.length > 2 && hasExplicitId(row[2]);
       return {
-        club_id: explicit && row[2] !== 'c' ? row[2] : makeCustomClubId(name),
+        club_id: explicit && row[2] !== 'c' ? row[2] : 'custom:club:' + makeEntitySlug(name),
         name,
         market_value: Number(row[1]) || 0,
-        aliases: Array.isArray(row[2]) ? row[2] : Array.isArray(row[3]) ? row[3] : [],
+        aliases: isCatArr(row[2]) ? row[2] : isCatArr(row[3]) ? row[3] : [],
       };
     }
     const explicit = row.length > 4 && hasExplicitId(row[4]);
@@ -232,7 +224,7 @@ export const FootyCatalog = (function () {
       Position: pos,
       MarketValue: Number(row[3]) || 0,
     };
-    const aliases = Array.isArray(row[4]) ? row[4] : Array.isArray(row[5]) ? row[5] : null;
+    const aliases = isCatArr(row[4]) ? row[4] : isCatArr(row[5]) ? row[5] : null;
     if (aliases?.length) obj.Aliases = aliases;
     const disambiguator =
       (typeof row[6] === 'string' && row[6]) ||
@@ -243,7 +235,7 @@ export const FootyCatalog = (function () {
   }
 
   const unpackList = (entityType, rows) =>
-    Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
+    isCatArr(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
   async function fetchJson(url) {
     const err = { ok: false, notFound: false, data: [] };
@@ -257,22 +249,24 @@ export const FootyCatalog = (function () {
     }
   }
 
-  const okResult = (items, cached, notFound = false) => ({ ok: true, notFound, items, cached });
+  const finishLoad = (type, res, save) => {
+    if (!res.ok) return failResult();
+    const items = unpackList(type, res.data);
+    save(items);
+    loadedItemsCache[type] = null;
+    return okResult(items, false, !!res.notFound);
+  };
 
   async function loadSeedResult(entityType) {
     const type = normType(entityType);
     if (seedCache[type] !== null) return okResult(seedCache[type], true);
-    if (seedInflight[type]) return seedInflight[type];
-    const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
-      seedInflight[type] = null;
-      if (!res.ok) return failResult();
-      const items = unpackList(type, res.data);
-      seedCache[type] = items;
-      loadedItemsCache[type] = null;
-      return okResult(items, false, Boolean(res.notFound));
-    });
-    seedInflight[type] = p;
-    return p;
+    return (
+      seedInflight[type] ||
+      (seedInflight[type] = fetchJson(buildUrl(type, '_seed')).then((res) => {
+        seedInflight[type] = null;
+        return finishLoad(type, res, (items) => (seedCache[type] = items));
+      }))
+    );
   }
 
   const loadSeed = (entityType) => loadSeedResult(entityType).then((r) => r.items);
@@ -285,48 +279,40 @@ export const FootyCatalog = (function () {
 
     const p = fetchJson(buildUrl(type, prefix)).then((res) => {
       inflight[type].delete(prefix);
-      if (!res.ok) return failResult();
-      const items = unpackList(type, res.data);
-      shardCache[type].set(prefix, items);
-      loadedItemsCache[type] = null;
-      return okResult(items, false, Boolean(res.notFound));
+      return finishLoad(type, res, (items) => shardCache[type].set(prefix, items));
     });
     inflight[type].set(prefix, p);
     return p;
   }
 
+  const mRes = (manifest, cached, ok = true) => ({ ok, manifest, cached });
+
   async function loadManifest(entityType) {
     const type = normType(entityType);
-    if (type !== 'players') return { ok: true, manifest: EMPTY_MANIFEST, cached: true };
-    if (manifestCache[type] !== null) {
-      return { ok: true, manifest: manifestCache[type], cached: true };
-    }
-    if (manifestInflight[type]) return manifestInflight[type];
-
-    const p = fetchJson(buildUrl(type, '_manifest')).then((res) => {
-      manifestInflight[type] = null;
-      if (!res.ok) return { ok: false, manifest: EMPTY_MANIFEST, cached: false };
-      const manifest = createManifest(res.data) || EMPTY_MANIFEST;
-      manifestCache[type] = manifest;
-      return { ok: true, manifest, cached: false };
-    });
-    manifestInflight[type] = p;
-    return p;
+    if (type !== 'players') return mRes(EMPTY_MANIFEST, true);
+    if (manifestCache[type] !== null) return mRes(manifestCache[type], true);
+    return (
+      manifestInflight[type] ||
+      (manifestInflight[type] = fetchJson(buildUrl(type, '_manifest')).then((res) => {
+        manifestInflight[type] = null;
+        if (!res.ok) return mRes(EMPTY_MANIFEST, false, false);
+        return mRes((manifestCache[type] = createManifest(res.data) || EMPTY_MANIFEST), false);
+      }))
+    );
   }
 
   async function resolveShardPrefix(entityType, query) {
     const type = normType(entityType);
     const prefix = getShardPrefix(query, null);
     if (!prefix || type !== 'players') return { ok: true, prefix };
-    const mRes = await loadManifest(type);
-    return { ok: mRes.ok, prefix: mRes.ok ? getShardPrefix(query, mRes.manifest) : prefix };
+    const m = await loadManifest(type);
+    return { ok: m.ok, prefix: m.ok ? getShardPrefix(query, m.manifest) : prefix };
   }
 
   async function loadQueryResult(entityType, query) {
     const type = normType(entityType);
     const resolved = await resolveShardPrefix(type, query);
-    if (!resolved.ok) return failResult();
-    return resolved.prefix ? loadShardResult(type, resolved.prefix) : loadSeedResult(type);
+    return resolved.ok ? loadShardResult(type, resolved.prefix) : failResult();
   }
 
   const loadShard = (entityType, prefix) =>
@@ -341,12 +327,11 @@ export const FootyCatalog = (function () {
   function getLoadedItems(entityType) {
     const type = normType(entityType);
     if (loadedItemsCache[type] !== null) return loadedItemsCache[type];
-    const combined = Array.isArray(seedCache[type]) ? [...seedCache[type]] : [];
+    const combined = isCatArr(seedCache[type]) ? [...seedCache[type]] : [];
     shardCache[type].forEach((items) => {
-      for (let i = 0; i < items.length; i++) combined.push(items[i]);
+      for (const it of items) combined.push(it);
     });
-    loadedItemsCache[type] = combined;
-    return combined;
+    return (loadedItemsCache[type] = combined);
   }
 
   function findCached(entityType, rawName) {
@@ -383,8 +368,12 @@ export const FootyCatalog = (function () {
     for (const k of ['players', 'clubs']) {
       shardCache[k].clear();
       inflight[k].clear();
-      seedCache[k] = seedInflight[k] = manifestCache[k] = manifestInflight[k] = null;
-      loadedItemsCache[k] = null;
+      loadedItemsCache[k] =
+        seedCache[k] =
+        seedInflight[k] =
+        manifestCache[k] =
+        manifestInflight[k] =
+          null;
     }
   }
 

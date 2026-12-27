@@ -1080,7 +1080,7 @@ async function runTests() {
       `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
     );
 
-    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (53 URLs, including footy-gameplay-deferred.min.css and daily-scorecard-share-*.js)
+    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route and /games.json (56 URLs, including footy-gameplay-deferred.min.css and daily-scorecard-share-*.js)
     for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
       const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
       const lobbySandbox = {
@@ -1107,6 +1107,10 @@ async function runTests() {
       assert.ok(enPack.includes('/'), `${relPath}: EN daily pack must include '/'`);
       assert.ok(!enPack.includes('/es/'), `${relPath}: EN daily pack must not include '/es/'`);
       assert.ok(
+        enPack.includes('/games.json'),
+        `${relPath}: EN daily pack must include '/games.json'`
+      );
+      assert.ok(
         enPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: EN daily pack must include footy-gameplay-deferred.min.css`
       );
@@ -1121,6 +1125,10 @@ async function runTests() {
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
+      assert.ok(
+        esPack.includes('/games.json'),
+        `${relPath}: ES daily pack must include '/games.json'`
+      );
       assert.ok(
         esPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: ES daily pack must include footy-gameplay-deferred.min.css`
@@ -1137,7 +1145,7 @@ async function runTests() {
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 54 localized URLs'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 55 localized URLs including /games.json'
     );
   }
 
@@ -1355,6 +1363,14 @@ async function runTests() {
             setItem: (k, v) => storage.set(k, String(v)),
             removeItem: (k) => storage.delete(k),
           },
+          sessionStorage: (() => {
+            const ss = new Map();
+            return {
+              getItem: (k) => (ss.has(k) ? ss.get(k) : null),
+              setItem: (k, v) => ss.set(k, String(v)),
+              removeItem: (k) => ss.delete(k),
+            };
+          })(),
           document: {
             scripts: [{ getAttribute: () => '/games/footy-ui.min.js?v=90' }],
             createElement: (tag) => createFakeEl(tag),
@@ -1465,10 +1481,37 @@ async function runTests() {
           0,
           `${relPath} (${lang}): safety timer must be cleared when DAILY_PACK_STATUS arrives`
         );
+        const quotaPackEvent = trackedEvents.find(
+          (e) => e.name === 'offline_pack_ready' && e.payload?.ready === false
+        );
+        assert.ok(quotaPackEvent, `${relPath} (${lang}): expected offline_pack_ready on failure`);
+        assert.strictEqual(quotaPackEvent.payload.outcome_reason, 'quota_exceeded_error');
 
-        // 10b. Manual click -> safety timeout fires -> pill resets & shows retry toast;
-        //      late DAILY_PACK_STATUS { ready: false } does NOT emit a duplicate toast
+        // 10a2. Partial cache without explicit error -> outcome_reason: 'partial_cache'
+        trackedEvents.length = 0;
+        for (const fn of swMessageListeners) {
+          fn({
+            data: {
+              type: 'DAILY_PACK_STATUS',
+              ready: false,
+              cachedCount: 12,
+              totalCount: 52,
+              dateKey: '2026-12-26',
+            },
+          });
+        }
+        const partialPackEvent = trackedEvents.find((e) => e.name === 'offline_pack_ready');
+        assert.ok(
+          partialPackEvent,
+          `${relPath} (${lang}): expected offline_pack_ready on partial cache`
+        );
+        assert.strictEqual(partialPackEvent.payload.ready, false);
+        assert.strictEqual(partialPackEvent.payload.outcome_reason, 'partial_cache');
+
+        // 10b. Manual click -> safety timeout fires -> pill resets, shows retry toast, emits outcome_reason='timeout';
+        //      late DAILY_PACK_STATUS { ready: false } does NOT emit a duplicate toast or duplicate failure event
         toasts.length = 0;
+        trackedEvents.length = 0;
         pillEl.click();
         assert.strictEqual(pillEl.getAttribute('data-offline-state'), 'saving');
         assert.strictEqual(pillEl.disabled, true);
@@ -1489,8 +1532,16 @@ async function runTests() {
           toasts[0].msg.toLowerCase().includes(expectedRetrySubstr.toLowerCase()),
           `${relPath} (${lang}): expected retry error toast, got "${toasts[0].msg}"`
         );
+        const timeoutPackEvents = trackedEvents.filter((e) => e.name === 'offline_pack_ready');
+        assert.strictEqual(
+          timeoutPackEvents.length,
+          1,
+          `${relPath} (${lang}): timeout must emit 1 offline_pack_ready event`
+        );
+        assert.strictEqual(timeoutPackEvents[0].payload.ready, false);
+        assert.strictEqual(timeoutPackEvents[0].payload.outcome_reason, 'timeout');
 
-        // Stale DAILY_PACK_STATUS arriving after timeout must NOT show a duplicate error toast
+        // Stale DAILY_PACK_STATUS arriving after timeout must NOT show a duplicate error toast or duplicate failure event
         for (const fn of swMessageListeners) {
           fn({
             data: {
@@ -1507,9 +1558,15 @@ async function runTests() {
           1,
           `${relPath} (${lang}): stale DAILY_PACK_STATUS after timeout must not show a duplicate toast`
         );
+        assert.strictEqual(
+          trackedEvents.filter((e) => e.name === 'offline_pack_ready').length,
+          1,
+          `${relPath} (${lang}): stale DAILY_PACK_STATUS after timeout must not emit duplicate failure telemetry`
+        );
 
-        // 10c. sw.ready rejection during manual click resets pill and shows error toast
+        // 10c. sw.ready rejection during manual click resets pill, shows error toast, and emits normalized outcome_reason
         toasts.length = 0;
+        trackedEvents.length = 0;
         swReadyFactory = () => {
           const err = new Error('Storage access blocked');
           err.name = 'SecurityError';
@@ -1527,6 +1584,36 @@ async function runTests() {
         );
         assert.strictEqual(toasts.length, 1, 'Manual sw.ready rejection must show error toast');
         assert.strictEqual(toasts[0].type, 'error');
+        const rejectPackEvents = trackedEvents.filter((e) => e.name === 'offline_pack_ready');
+        assert.strictEqual(
+          rejectPackEvents.length,
+          1,
+          `${relPath} (${lang}): sw.ready rejection must emit offline_pack_ready`
+        );
+        assert.strictEqual(rejectPackEvents[0].payload.ready, false);
+        assert.strictEqual(rejectPackEvents[0].payload.outcome_reason, 'security_error');
+
+        // 10d. Returning visit with valid daily pack stamp emits cache_reuse once per session
+        trackedEvents.length = 0;
+        const todayUtc = new Date().toISOString().slice(0, 10);
+        storage.set('footy_offline_pack_v1', JSON.stringify({ [lang]: `${lang}|90|${todayUtc}` }));
+        swReadyFactory = () => Promise.resolve({ active: { postMessage: () => {} } });
+        lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+        await new Promise((resolve) => setImmediate(resolve));
+        lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+        await new Promise((resolve) => setImmediate(resolve));
+        const reuseEvents = trackedEvents.filter(
+          (e) => e.name === 'offline_pack_ready' && e.payload?.trigger_source === 'cache_reuse'
+        );
+        assert.strictEqual(
+          reuseEvents.length,
+          1,
+          `${relPath} (${lang}): cache_reuse must emit exactly once per session`
+        );
+        assert.strictEqual(reuseEvents[0].payload.ready, true);
+        assert.strictEqual(reuseEvents[0].payload.method, 'cache_reuse');
+        assert.strictEqual(reuseEvents[0].payload.date_key, todayUtc);
+        assert.strictEqual(reuseEvents[0].payload.locale, lang);
       }
     }
 

@@ -850,11 +850,34 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
   h.document.getElementById('fa-reminder-ics-btn').click();
   h.document.getElementById('fa-reminder-gcal-btn').click();
 
-  // 2. Clicking #fa-modal-reminder-btn in post-game modal emits reminder_cta_click then settings_modal_open and downstream reminder events with entry_source='result_modal_reminder_cta'
+  // Verify Settings active reminder status badge refreshed live after .ics / GCal
+  const liveBadge = h.document.getElementById('fa-reminder-status-badge');
+  assert.ok(
+    liveBadge && !liveBadge.classList.contains('hidden'),
+    'Active reminder status badge must be visible after saving'
+  );
+  assert.ok(
+    liveBadge.innerHTML.includes('18:45'),
+    'Active reminder badge must show saved reminder time'
+  );
+
+  // When a reminder is active (addedAt set), post-game modal must suppress #fa-modal-reminder-btn
   const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
   postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+  assert.strictEqual(
+    h.document.getElementById('fa-modal-reminder-btn'),
+    null,
+    'Post-game modal must suppress #fa-modal-reminder-btn once a reminder is active'
+  );
+
+  // Clear addedAt to verify #fa-modal-reminder-btn renders and tracks entry_source='result_modal_reminder_cta'
+  h.window.localStorage.setItem(
+    'footy_v2_reminder_prefs',
+    JSON.stringify({ time: '18:45', addedAt: null })
+  );
+  postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
   const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
-  assert.ok(reminderBtn, 'Post-game reminder CTA must be rendered');
+  assert.ok(reminderBtn, 'Post-game reminder CTA must be rendered when no reminder is active');
   reminderBtn.click();
 
   const ctaTimeInput = h.document.getElementById('fa-reminder-time-input');
@@ -1031,6 +1054,53 @@ test('openSettingsModal focuses #fa-reminder-time-input and maps lobby_streak_ri
     openEvents[openEvents.length - 1]?.entry_source,
     'lobby_streak_risk_banner',
     '#fa-streak-risk-remind-btn trigger must map to lobby_streak_risk_banner entry_source'
+  );
+});
+
+test('Settings active reminder badge renders localized state in EN/ES and maps comeback/progress-strip entry sources', () => {
+  const savedPrefs = JSON.stringify({ time: '09:30', addedAt: '2026-06-10T12:00:00.000Z' });
+  const en = createHarness('/index.html', { grantConsent: true });
+  en.window.localStorage.setItem('footy_v2_reminder_prefs', savedPrefs);
+  en.fireDOMContentLoaded();
+  en.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+  const enModalHtml = en.document.getElementById('fa-settings-modal').innerHTML;
+  assert.ok(enModalHtml.includes('id="fa-reminder-status-badge"'), 'EN badge must be mounted');
+  assert.ok(
+    enModalHtml.includes('Active · 09:30'),
+    'EN badge must use English Active copy and saved time'
+  );
+
+  const es = createHarness('/es/index.html', { grantConsent: true });
+  es.window.localStorage.setItem('footy_v2_reminder_prefs', savedPrefs);
+  es.fireDOMContentLoaded();
+  es.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+  const esModalHtml = es.document.getElementById('fa-settings-modal').innerHTML;
+  assert.ok(esModalHtml.includes('id="fa-reminder-status-badge"'), 'ES badge must be mounted');
+  assert.ok(
+    esModalHtml.includes('Activo · 09:30'),
+    'ES badge must use Spanish Activo copy and saved time'
+  );
+
+  // Verify lobby_comeback_banner and lobby_progress_strip entry_source mappings
+  const comebackTrigger = en.document.createElement('button');
+  comebackTrigger.id = 'fa-streak-comeback-remind-btn';
+  en.FootyUI.openSettingsModal(comebackTrigger, { focusSection: 'reminders' });
+
+  const chipTrigger = en.document.createElement('button');
+  chipTrigger.id = 'fa-hub-reminder-chip';
+  en.FootyUI.openSettingsModal(chipTrigger, { focusSection: 'reminders' });
+
+  const openSources = en
+    .flushAnalyticsEvents()
+    .filter((e) => e.eventName === 'settings_modal_open')
+    .map((e) => e.entry_source);
+  assert.ok(
+    openSources.includes('lobby_comeback_banner'),
+    '#fa-streak-comeback-remind-btn must map to lobby_comeback_banner'
+  );
+  assert.ok(
+    openSources.includes('lobby_progress_strip'),
+    '#fa-hub-reminder-chip must map to lobby_progress_strip'
   );
 });
 

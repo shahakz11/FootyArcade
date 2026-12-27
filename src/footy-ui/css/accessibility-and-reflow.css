@@ -216,6 +216,10 @@ footer div:has(> .fa-social-link) {
     gap: 6px;
   }
 
+  #fa-lives-bar > div:last-child {
+    flex: 1 0 100%;
+  }
+
   #fa-lives-bar button {
     min-width: 44px;
     min-height: 44px;

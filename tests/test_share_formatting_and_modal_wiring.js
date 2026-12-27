@@ -136,7 +136,13 @@ function createMockWindow(opts = {}) {
     'modal-gif-container',
     'modal-gif',
     'fa-post-game-bar',
+    'fa-post-game-next-cta',
     'fa-reopen-modal-btn',
+    'fa-template-reopen-actions',
+    'fa-template-next-game-cta',
+    'fa-inline-next-game-cta',
+    'fa-lives-bar',
+    'inline-summary-card',
     'fa-toast-container',
     'fa-manual-copy-box',
     'fa-manual-copy-textarea',
@@ -2292,6 +2298,380 @@ async function runAsyncModalTests() {
     }
     console.log(
       "  ✓ Verified archive pill status badges, Today's Puzzle pill, legacy storage safety, and Puzzle #1 edge case in EN/ES"
+    );
+  }
+
+  console.log(
+    '\nTest Suite 11: Unified Inline Next Game CTA across all 3 post-game surfaces (EN/ES, Resume, Sweep, League, Idempotency)'
+  );
+  {
+    const runSurfaceCase = ({
+      lang,
+      surfaceType,
+      gameId = 'club_connect',
+      seedInProgress = null,
+      seedAllDone = false,
+      league = null,
+    }) => {
+      const url =
+        lang === 'es'
+          ? `https://playmaker.best/es/games/${gameId}.html${league ? `?league=${league.slug}&p=${league.index + 1}` : ''}`
+          : `https://playmaker.best/games/${gameId}.html${league ? `?league=${league.slug}&p=${league.index + 1}` : ''}`;
+      const env = createMockWindow({ lang, url });
+      env.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+      const beacons = [];
+      env.mockWin.navigator.sendBeacon = (_u, data) => {
+        const parsed = JSON.parse(data);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          beacons.push(...parsed.events);
+        } else {
+          beacons.push(parsed);
+        }
+        return true;
+      };
+      env.mockWin.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+
+      const today = new Date().toISOString().slice(0, 10);
+      const allIds = [
+        'club_connect',
+        'anyone_but',
+        'played_with',
+        'top_scorers',
+        'top_transfers',
+        'transfer_destination',
+        'linem_up',
+        'passport_fc',
+        'player_chain',
+        'this_and_that',
+        'teammates',
+        'more_or_less',
+      ];
+      const markCompleted = (id) => {
+        env.mockWin.localStorage.setItem(
+          `footy_v2_${id}`,
+          JSON.stringify({
+            played: 1,
+            won: 1,
+            streak: 1,
+            maxStreak: 1,
+            lastPlayedDate: today,
+            lastPuzzleNum: 100,
+            history: { 100: { date: today, won: true, outcome: 'win', score: 5, maxScore: 5 } },
+          })
+        );
+      };
+      if (seedAllDone) {
+        for (const id of allIds) markCompleted(id);
+      } else if (seedInProgress) {
+        for (const id of allIds) {
+          if (id !== seedInProgress) markCompleted(id);
+        }
+        env.mockWin.localStorage.setItem(
+          `footy_v2_${seedInProgress}_inprogress`,
+          JSON.stringify({ date: today, puzzleNum: 55, state: { guesses: ['Messi'] } })
+        );
+      } else {
+        markCompleted(gameId);
+      }
+
+      if (league) {
+        env.mockWin.FootyLeagueMode = { active: league };
+      }
+
+      const { FootyUI } = loadFootyEnv(env.mockWin);
+
+      // Register dynamic elements created via document.createElement into env
+      const origCreate = env.mockWin.document.createElement;
+      env.mockWin.document.createElement = (tag) => {
+        const el = origCreate(tag);
+        const origAppend = el.appendChild.bind(el);
+        el.appendChild = (child) => {
+          if (child?.id) env.registerEl(child);
+          return origAppend(child);
+        };
+        const origInsert = el.insertBefore.bind(el);
+        el.insertBefore = (child, ref) => {
+          if (child?.id) env.registerEl(child);
+          return origInsert(child, ref);
+        };
+        return el;
+      };
+
+      const modal = env.registerEl(createMockElement('result-modal', 'div'));
+      const card = createMockElement('modal-card-surface', 'div');
+      card.classList.add('fa-modal-card');
+      const modalActionRow = createMockElement('modal-actions-surface', 'div');
+      const shareBtn = env.registerEl(createMockElement('modal-share-btn', 'button'));
+      modalActionRow.appendChild(shareBtn);
+      card.appendChild(modalActionRow);
+      modal.appendChild(card);
+
+      let postBarCta = null;
+      const mainContainer = env.registerEl(createMockElement('main-wrap', 'main'));
+      if (surfaceType === 'post_game_bar') {
+        const livesBar = env.registerEl(createMockElement('fa-lives-bar', 'div'));
+        mainContainer.appendChild(livesBar);
+        const origMainInsert = mainContainer.insertBefore.bind(mainContainer);
+        mainContainer.insertBefore = (node, ref) => {
+          if (node?.id) env.registerEl(node);
+          if (node?.id === 'fa-post-game-bar') {
+            node.querySelector = (sel) => {
+              if (sel === '#fa-post-game-next-cta') {
+                if (!postBarCta) {
+                  postBarCta = env.registerEl(createMockElement('fa-post-game-next-cta', 'a'));
+                }
+                return postBarCta;
+              }
+              if (sel === '#fa-reopen-modal-btn') {
+                return env.registerEl(createMockElement('fa-reopen-modal-btn', 'button'));
+              }
+              return null;
+            };
+          }
+          return origMainInsert(node, ref);
+        };
+      } else if (surfaceType === 'template_reopen_row') {
+        const header = env.registerEl(createMockElement('endgame-header', 'div'));
+        const reopenBtn = env.registerEl(createMockElement('reopen-modal-btn', 'button'));
+        header.appendChild(reopenBtn);
+        mainContainer.appendChild(header);
+        const origHeaderInsert = header.insertBefore.bind(header);
+        header.insertBefore = (node, ref) => {
+          if (node?.id) env.registerEl(node);
+          return origHeaderInsert(node, ref);
+        };
+      } else if (surfaceType === 'inline_summary_card') {
+        const inlineCard = env.registerEl(createMockElement('inline-summary-card', 'section'));
+        const header = env.registerEl(createMockElement('inline-summary-header-row', 'div'));
+        const inlineActionRow = env.registerEl(createMockElement('inline-summary-btn-row', 'div'));
+        const inlineShare = env.registerEl(createMockElement('inline-share-btn', 'button'));
+        const inlineModal = env.registerEl(createMockElement('inline-modal-btn', 'button'));
+        inlineActionRow.appendChild(inlineShare);
+        inlineActionRow.appendChild(inlineModal);
+        header.appendChild(inlineActionRow);
+        inlineCard.appendChild(header);
+        mainContainer.appendChild(inlineCard);
+        const origRowInsert = inlineActionRow.insertBefore.bind(inlineActionRow);
+        inlineActionRow.insertBefore = (node, ref) => {
+          if (node?.id) env.registerEl(node);
+          return origRowInsert(node, ref);
+        };
+      }
+
+      const modalCtrl = new FootyUI.FootyModal({ modalId: 'result-modal' });
+      const showOpts = {
+        gameId,
+        puzzleNum: 100,
+        won: true,
+        outcome: 'win',
+        score: 5,
+        maxScore: 5,
+        streak: 2,
+      };
+      modalCtrl.show(showOpts);
+      // Repeated call with isRestore: true to assert idempotency
+      modalCtrl.show({ ...showOpts, isRestore: true });
+
+      return { env, beacons, getPostBarCta: () => postBarCta };
+    };
+
+    // 1) Standard #fa-post-game-bar in EN (Play Next + Resume) and ES
+    for (const lang of ['en', 'es']) {
+      const r = runSurfaceCase({ lang, surfaceType: 'post_game_bar', gameId: 'club_connect' });
+      const bar = r.env.mockWin.document.getElementById('fa-post-game-bar');
+      assert.ok(bar, `${lang}: #fa-post-game-bar must be rendered`);
+      assert.ok(
+        bar.innerHTML.includes('id="fa-post-game-next-cta"'),
+        `${lang}: #fa-post-game-bar must render #fa-post-game-next-cta`
+      );
+      assert.ok(
+        bar.innerHTML.includes(lang === 'es' ? 'SIGUIENTE:' : 'PLAY NEXT:'),
+        `${lang}: #fa-post-game-bar must include localized Play Next copy`
+      );
+      assert.strictEqual(
+        (bar.innerHTML.match(/id="fa-post-game-next-cta"/g) || []).length,
+        1,
+        `${lang}: repeated modal.show() must not duplicate #fa-post-game-next-cta`
+      );
+      r.getPostBarCta().dispatchEvent('click');
+      const clickEv = r.beacons.find((e) => e.eventName === 'next_game_cta_click');
+      assert.ok(clickEv, `${lang}: clicking #fa-post-game-next-cta must emit next_game_cta_click`);
+      assert.strictEqual(clickEv.surface, 'post_game_bar');
+
+      // Resume state
+      const res = runSurfaceCase({
+        lang,
+        surfaceType: 'post_game_bar',
+        gameId: 'club_connect',
+        seedInProgress: 'top_scorers',
+      });
+      const resBar = res.env.mockWin.document.getElementById('fa-post-game-bar');
+      assert.ok(
+        resBar.innerHTML.includes(lang === 'es' ? 'REANUDAR:' : 'RESUME:'),
+        `${lang}: in-progress puzzle must render Resume copy`
+      );
+      assert.ok(
+        resBar.innerHTML.includes('data-cta-mode="resume"'),
+        `${lang}: in-progress CTA must carry data-cta-mode="resume"`
+      );
+    }
+
+    // 2) Template #reopen-modal-btn row (EN & ES + idempotency + no duplicate #fa-post-game-bar)
+    for (const lang of ['en', 'es']) {
+      const r = runSurfaceCase({
+        lang,
+        surfaceType: 'template_reopen_row',
+        gameId: 'this_and_that',
+      });
+      assert.strictEqual(
+        r.env.mockWin.document.getElementById('fa-post-game-bar'),
+        null,
+        `${lang}: template reopen mode must NOT mount #fa-post-game-bar`
+      );
+      const wrap = r.env.mockWin.document.getElementById('fa-template-reopen-actions');
+      assert.ok(wrap, `${lang}: #fa-template-reopen-actions wrapper must be created`);
+      const ctas = wrap.children.filter((c) => c.id === 'fa-template-next-game-cta');
+      assert.strictEqual(
+        ctas.length,
+        1,
+        `${lang}: exactly one #fa-template-next-game-cta must exist after repeated show()`
+      );
+      assert.ok(
+        ctas[0].innerHTML.includes(lang === 'es' ? 'SIGUIENTE:' : 'PLAY NEXT:'),
+        `${lang}: template CTA must include localized Play Next copy`
+      );
+      ctas[0].dispatchEvent('click');
+      const clickEv = r.beacons.find((e) => e.eventName === 'next_game_cta_click');
+      assert.ok(clickEv, `${lang}: clicking template CTA must emit next_game_cta_click`);
+      assert.strictEqual(clickEv.surface, 'template_reopen_row');
+    }
+
+    // 3) Inline summary card (#inline-summary-card, no #fa-lives-bar) in EN & ES
+    for (const lang of ['en', 'es']) {
+      const r = runSurfaceCase({
+        lang,
+        surfaceType: 'inline_summary_card',
+        gameId: 'teammates',
+      });
+      const row = r.env.mockWin.document.getElementById('inline-summary-btn-row');
+      const ctas = row.children.filter((c) => c.id === 'fa-inline-next-game-cta');
+      assert.strictEqual(
+        ctas.length,
+        1,
+        `${lang}: exactly one #fa-inline-next-game-cta must exist after repeated show()`
+      );
+      assert.ok(
+        row.classList.contains('fa-inline-summary-actions'),
+        `${lang}: inline action row must get fa-inline-summary-actions class`
+      );
+      ctas[0].dispatchEvent('click');
+      const clickEv = r.beacons.find((e) => e.eventName === 'next_game_cta_click');
+      assert.ok(clickEv, `${lang}: clicking inline summary CTA must emit next_game_cta_click`);
+      assert.strictEqual(clickEv.surface, 'inline_summary_card');
+    }
+
+    // 4) Daily Sweep (12/12 completed) -> localized hub CTA & all_done_hub_cta_click
+    for (const lang of ['en', 'es']) {
+      const r = runSurfaceCase({
+        lang,
+        surfaceType: 'inline_summary_card',
+        gameId: 'teammates',
+        seedAllDone: true,
+      });
+      const cta = r.env.mockWin.document.getElementById('fa-inline-next-game-cta');
+      assert.ok(cta, `${lang}: daily sweep inline CTA must be rendered`);
+      assert.ok(
+        cta.href === (lang === 'es' ? '../../es/' : '/'),
+        `${lang}: daily sweep CTA must link to localized hub, got ${cta.href}`
+      );
+      cta.dispatchEvent('click');
+      const sweepEv = r.beacons.find((e) => e.eventName === 'all_done_hub_cta_click');
+      assert.ok(sweepEv, `${lang}: daily sweep inline CTA must emit all_done_hub_cta_click`);
+      assert.strictEqual(sweepEv.surface, 'inline_summary_card');
+    }
+
+    // 5) League Mode on inline surface -> emits league_next_puzzle_cta_click / league_hub_cta_click, NEVER next_game_cta_click
+    {
+      const leagueNext = {
+        slug: 'premier-league',
+        gameId: 'top_transfers',
+        leagueName: 'Premier League',
+        hubUrl: '/leagues/premier-league/',
+        dailyUrl: 'top_transfers.html',
+        index: 0,
+        total: 14,
+        getPackProgress: () => ({
+          solved: 1,
+          total: 14,
+          remaining: 13,
+          percent: 7,
+          allCompleted: false,
+          nextIndex: 1,
+          nextHref: 'top_transfers.html?league=premier-league&p=2',
+        }),
+      };
+      const rNext = runSurfaceCase({
+        lang: 'en',
+        surfaceType: 'post_game_bar',
+        gameId: 'top_transfers',
+        league: leagueNext,
+      });
+      rNext.getPostBarCta().dispatchEvent('click');
+      assert.ok(
+        rNext.beacons.some(
+          (e) =>
+            e.eventName === 'league_next_puzzle_cta_click' &&
+            e.league_id === 'premier-league' &&
+            e.surface === 'post_game_bar'
+        ),
+        'League Mode inline CTA must emit league_next_puzzle_cta_click with surface'
+      );
+      assert.strictEqual(
+        rNext.beacons.filter((e) => e.eventName === 'next_game_cta_click').length,
+        0,
+        'League Mode inline CTA must NEVER emit daily next_game_cta_click'
+      );
+
+      const leagueDone = {
+        ...leagueNext,
+        index: 13,
+        getPackProgress: () => ({
+          solved: 14,
+          total: 14,
+          remaining: 0,
+          percent: 100,
+          allCompleted: true,
+          nextIndex: -1,
+          nextHref: null,
+        }),
+      };
+      const rDone = runSurfaceCase({
+        lang: 'en',
+        surfaceType: 'template_reopen_row',
+        gameId: 'top_transfers',
+        league: leagueDone,
+      });
+      const hubCta = rDone.env.mockWin.document.getElementById('fa-template-next-game-cta');
+      assert.ok(hubCta, 'League Mode pack-complete inline CTA must render');
+      hubCta.dispatchEvent('click');
+      assert.ok(
+        rDone.beacons.some(
+          (e) =>
+            e.eventName === 'league_hub_cta_click' &&
+            e.league_id === 'premier-league' &&
+            e.surface === 'template_reopen_row'
+        ),
+        'League Mode pack-complete inline CTA must emit league_hub_cta_click with surface'
+      );
+      assert.strictEqual(
+        rDone.beacons.filter((e) => e.eventName === 'next_game_cta_click').length,
+        0,
+        'League Mode pack-complete inline CTA must NEVER emit daily next_game_cta_click'
+      );
+    }
+
+    console.log(
+      '  ✓ Verified unified inline Next Game CTA across post_game_bar, template_reopen_row, and inline_summary_card (EN/ES, Resume, Sweep, League, Idempotency)'
     );
   }
 }

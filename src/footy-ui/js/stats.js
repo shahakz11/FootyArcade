@@ -39,7 +39,7 @@ export {
   getTrophyShelfData,
   shareMilestoneCard,
 } from './milestones.js';
-import { formatLocalUtcResetTime } from './reminders.js';
+import { formatLocalUtcResetTime, getReminderPrefs } from './reminders.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -232,14 +232,19 @@ export function computeLobbyStatsData(referenceDate) {
   const recoverableStreak = streakMetrics.recoverableStreak || 0;
   const missedDate = streakMetrics.missedDate || null;
   const isRecoverable = Boolean(streakMetrics.isRecoverable);
-  const displayArcadeStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+  const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+  const displayArcadeStreak = isRepairAvailable
+    ? recoverableStreak
+    : arcadeStreak > 0
+      ? arcadeStreak
+      : recoverableStreak;
   const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
   const recordsByGameId = {};
   games.forEach((g, idx) => {
     recordsByGameId[g.id] = rawRecords[idx];
   });
   const comebackCta =
-    comebackStatus !== 'none' && playedTodayCount === 0
+    comebackStatus !== 'none' && (playedTodayCount === 0 || isRepairAvailable)
       ? resolveComebackCtaTarget(comebackStatus, {
           lang,
           referenceDate,
@@ -581,12 +586,16 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
   const comebackStatus = lobbyData.comebackStatus || 'none';
-  const isComebackActive =
-    comebackStatus !== 'none' &&
-    lobbyData.playedTodayCount === 0 &&
-    lobbyData.displayArcadeStreak > 0;
   const isRepairComeback = comebackStatus === 'repair_available';
   const isFrostComeback = comebackStatus === 'freeze_ready' || comebackStatus === 'frozen_grace';
+  const displayedArcadeStreak =
+    isRepairComeback && lobbyData.recoverableStreak > 0
+      ? lobbyData.recoverableStreak
+      : lobbyData.displayArcadeStreak;
+  const isComebackActive =
+    comebackStatus !== 'none' &&
+    (lobbyData.playedTodayCount === 0 || isRepairComeback) &&
+    displayedArcadeStreak > 0;
 
   const comebackTagText = isRepairComeback
     ? statsT('streak_tag_repairable', isEs ? 'Reparable' : 'Repairable')
@@ -616,13 +625,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const summaryHtml = [
     ['played', lobbyData.totalPlayed, playedLabel, '', ''],
     ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
-    [
-      'arcadestreak',
-      lobbyData.displayArcadeStreak,
-      arcadeStreakLabel,
-      streakValCls,
-      streakMetricExtras,
-    ],
+    ['arcadestreak', displayedArcadeStreak, arcadeStreakLabel, streakValCls, streakMetricExtras],
     ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
     ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
   ]
@@ -634,7 +637,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
 
   const showBanner =
     (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
-  const bannerStreak = isComebackActive ? lobbyData.displayArcadeStreak : lobbyData.arcadeStreak;
+  const bannerStreak = isComebackActive ? displayedArcadeStreak : lobbyData.arcadeStreak;
   const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
   const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
   let riskBannerHtml = '';
@@ -661,7 +664,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
       isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
     );
     if (isComebackActive) {
-      const count = lobbyData.displayArcadeStreak;
+      const count = displayedArcadeStreak;
       const variantCls = isRepairComeback
         ? 'fa-streak-risk-banner--repair'
         : 'fa-streak-risk-banner--frost';
@@ -767,6 +770,10 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
           ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
           : '';
       const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
+      const hasActiveReminder = Boolean(getReminderPrefs()?.addedAt);
+      const statsRemindBtnHtml = hasActiveReminder
+        ? ''
+        : `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>`;
       riskBannerHtml =
         `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--has-actions" role="status">` +
         `<div class="fa-streak-risk-header">` +
@@ -776,7 +783,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         `</div>` +
         `<div class="fa-streak-risk-actions fa-streak-risk-actions--stats">` +
         playCtaHtml +
-        `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>` +
+        statsRemindBtnHtml +
         `</div></div>`;
     }
   }

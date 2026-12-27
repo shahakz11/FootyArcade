@@ -2222,6 +2222,191 @@ function createEnv({
       '✓ 12. Schema v2 puzzle binding, legacy v1 decode, lowerIsBetter loss ties, and ?oc= precedence verified'
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // 13. Double-loss ties (Give Up vs out-of-lives) & hiding lives on losses (EN/ES)
+  // ---------------------------------------------------------------------------
+  {
+    const env = createEnv({
+      url: 'https://playmaker.best/games/club_connect_p142.html',
+      lang: 'en',
+    });
+    const cmp = env.FootyUI.compareChallengeResults;
+
+    // lowerIsBetter: 3-life immediate Give Up must tie 0-life genuine loss regardless of lives/rarity/time
+    const ccGiveUpVsLoss = cmp(
+      {
+        gameId: 'club_connect',
+        score: 1,
+        maxScore: 5,
+        lives: 3,
+        won: false,
+        outcome: 'loss',
+        rarityScore: 20,
+        solveTimeSec: 12,
+      },
+      {
+        gameId: 'club_connect',
+        score: 5,
+        maxScore: 5,
+        lives: 0,
+        outcome: 'loss',
+        rarityScore: 80,
+        solveTimeSec: 95,
+        name: 'Alex',
+      }
+    );
+    assert.strictEqual(
+      ccGiveUpVsLoss.verdict,
+      'tie',
+      'Club Connect 3-life Give Up must tie 0-life genuine loss'
+    );
+    assert.strictEqual(
+      ccGiveUpVsLoss.tieBreaker,
+      undefined,
+      'Club Connect double-loss tie must not report a tieBreaker'
+    );
+
+    // Standard game: equal-score 3-life Give Up must tie 0-life loss regardless of lives/rarity/time
+    const stdGiveUpVsLoss = cmp(
+      {
+        gameId: 'top_transfers',
+        score: 0,
+        maxScore: 10,
+        lives: 3,
+        won: false,
+        outcome: 'loss',
+        rarityScore: 15,
+        solveTimeSec: 8,
+      },
+      {
+        gameId: 'top_transfers',
+        score: 0,
+        maxScore: 10,
+        lives: 0,
+        outcome: 'loss',
+        rarityScore: 90,
+        solveTimeSec: 120,
+        name: 'Sam',
+      }
+    );
+    assert.strictEqual(
+      stdGiveUpVsLoss.verdict,
+      'tie',
+      'Standard game equal-score 3-life Give Up must tie 0-life loss'
+    );
+    assert.strictEqual(
+      stdGiveUpVsLoss.tieBreaker,
+      undefined,
+      'Standard game double-loss tie must not report a tieBreaker'
+    );
+
+    // Standard game: higher-score loss still beats lower-score loss
+    const stdHigherLoss = cmp(
+      { gameId: 'top_transfers', score: 3, maxScore: 10, lives: 0, won: false, outcome: 'loss' },
+      { gameId: 'top_transfers', score: 0, maxScore: 10, lives: 5, outcome: 'loss', name: 'Sam' }
+    );
+    assert.strictEqual(
+      stdHigherLoss.verdict,
+      'win',
+      'Standard game higher-score loss must still beat lower-score loss'
+    );
+
+    // formatChallengeStats hides lives on losses, keeps lives on wins/partials
+    const lossFmt = env.FootyUI.formatChallengeStats({
+      gameId: 'club_connect',
+      score: 1,
+      maxScore: 5,
+      lives: 3,
+      outcome: 'loss',
+      lang: 'en',
+    });
+    assert.strictEqual(lossFmt.showLives, false, 'formatChallengeStats must hide lives on loss');
+    assert.strictEqual(
+      lossFmt.livesText,
+      '',
+      'formatChallengeStats livesText must be empty on loss'
+    );
+
+    const winFmt = env.FootyUI.formatChallengeStats({
+      gameId: 'club_connect',
+      score: 2,
+      maxScore: 5,
+      lives: 2,
+      outcome: 'win',
+      lang: 'en',
+    });
+    assert.strictEqual(winFmt.showLives, true, 'formatChallengeStats must show lives on win');
+    assert.strictEqual(winFmt.livesText, '❤️ 2');
+
+    // H2H modal omits lives line on double losses in both EN and ES and renders tie verdict
+    for (const cfg of [
+      { lang: 'en', path: '/games/club_connect_p142.html', tieText: 'tie', missed: 'Missed' },
+      {
+        lang: 'es',
+        path: '/es/games/club_connect_p142.html',
+        tieText: 'empate',
+        missed: 'Fallado',
+      },
+    ]) {
+      const encoded = env.FootyUI.encodeChallengePayload({
+        score: 5,
+        maxScore: 5,
+        lives: 0,
+        outcome: 'loss',
+        name: 'Alex',
+        solveTimeSec: 95,
+      });
+      const mEnv = createEnv({
+        url: `https://playmaker.best${cfg.path}#c=${encoded}`,
+        lang: cfg.lang,
+      });
+      const modal = new mEnv.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        iconId: 'modal-icon',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      modal.show({
+        gameId: 'club_connect',
+        puzzleNum: 142,
+        won: false,
+        outcome: 'loss',
+        score: 1,
+        maxScore: 5,
+        lives: 3,
+        solveTimeSec: 12,
+        streak: 0,
+        title: 'GAME OVER',
+        message: 'Gave up',
+      });
+      const h2hEl = mEnv.doc.getElementById('fa-modal-h2h');
+      assert.ok(h2hEl, `${cfg.lang}: H2H modal card must render`);
+      assert.strictEqual(
+        h2hEl.getAttribute('data-verdict'),
+        'tie',
+        `${cfg.lang}: double-loss H2H modal must have tie verdict`
+      );
+      assert.ok(
+        h2hEl.innerHTML.toLowerCase().includes(cfg.tieText),
+        `${cfg.lang}: H2H modal must display localized tie verdict`
+      );
+      assert.ok(
+        h2hEl.innerHTML.includes(cfg.missed),
+        `${cfg.lang}: H2H modal must display localized Missed label`
+      );
+      assert.ok(
+        !h2hEl.innerHTML.includes('❤️'),
+        `${cfg.lang}: H2H modal must omit remaining lives heart on double losses`
+      );
+    }
+
+    console.log(
+      '✓ 13. Double-loss ties (Give Up vs out-of-lives) & loss lives omission (EN/ES) verified'
+    );
+  }
   console.log('ALL CHALLENGE LINK TESTS PASSED!');
 })().catch((err) => {
   console.error(err);

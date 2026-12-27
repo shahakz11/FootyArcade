@@ -266,7 +266,6 @@ except ImportError:
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.llm_verify_utils import (
-    DEFAULT_GEMINI_MODELS,
     DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
     NON_RETRYABLE_HTTP_CODES as NON_RETRYABLE_HTTP_CODES,
     ModelHealthTracker as ModelHealthTracker,
@@ -277,6 +276,7 @@ from scripts.llm_verify_utils import (
     evaluate_anyone_but_numeric_cutoffs,
     expand_player_aliases,
     get_gemini_api_key,
+    get_gemini_models,
     load_career_stats_profiles_lookup,
     max_answers_for_category,
     update_anyone_but_csv_pools,
@@ -322,15 +322,28 @@ def footy_canonical_club(s):
 FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 
-PRIMARY_AI_MODELS = [
-    {"provider": "gemini", "model": model_name, "use_search": True}
-    for model_name in DEFAULT_GEMINI_MODELS
-]
 
-CONSENSUS_AI_MODELS = [
-    {"provider": "gemini", "model": model_name, "use_search": True}
-    for model_name in (DEFAULT_GEMINI_MODELS[1:] + DEFAULT_GEMINI_MODELS[:1])
-]
+def build_primary_ai_models(models=None):
+    """Builds the ordered search-grounded Gemini model list, honoring GEMINI_AUDIT_MODELS."""
+    model_names = tuple(models) if models is not None else get_gemini_models()
+    return [
+        {"provider": "gemini", "model": model_name, "use_search": True}
+        for model_name in model_names
+    ]
+
+
+def build_consensus_ai_models(models=None):
+    """Builds the rotated search-grounded Gemini consensus model list, honoring GEMINI_AUDIT_MODELS."""
+    model_names = tuple(models) if models is not None else get_gemini_models()
+    rotated = model_names[1:] + model_names[:1]
+    return [
+        {"provider": "gemini", "model": model_name, "use_search": True} for model_name in rotated
+    ]
+
+
+PRIMARY_AI_MODELS = build_primary_ai_models()
+
+CONSENSUS_AI_MODELS = build_consensus_ai_models()
 
 
 def _build_master_club_set(clubs_path):
@@ -1139,11 +1152,11 @@ def cross_examine_pool_with_ai(
         concurrency_semaphore=concurrency_semaphore,
     )
     if res1.get("status") in ("skipped", "error"):
-        return {"status": "skipped", "reason": res1.get("reason", "Model query failed")}
+        return res1
 
     model1_players = res1.get("qualifying_players", [])
     if not isinstance(model1_players, list):
-        return {"status": "skipped", "reason": "Invalid response structure from Model 1"}
+        return {"status": "error", "reason": "Invalid response structure from Model 1"}
 
     lookup = (
         catalog_lookup if isinstance(catalog_lookup, dict) else _default_player_catalog_lookup()
@@ -7385,10 +7398,13 @@ class PuzzleVerifier:
                         "data/world_cup_top_scorers.json: top-level JSON must be a non-empty list",
                     )
                 else:
+                    career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
                     self._audit_world_cup_top_scorers_entries(
                         wc_ts,
                         dataset_label="world_cup_top_scorers",
                         source_label="data/world_cup_top_scorers.json",
+                        root_dir=root_dir,
+                        career_profiles_map=career_profiles_map,
                     )
 
         # 2c. Audit data/world_cup_linem_up.json
@@ -7416,12 +7432,14 @@ class PuzzleVerifier:
                     )
                 else:
                     peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                    career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
                     self._audit_world_cup_linem_up_matches(
                         wc_lu,
                         dataset_label="world_cup_linem_up",
                         source_label="data/world_cup_linem_up.json",
                         root_dir=root_dir,
                         peak_mv_map=peak_mv_map,
+                        career_profiles_map=career_profiles_map,
                     )
 
         # 2d. Audit data/league_membership_index.json
@@ -7934,6 +7952,42 @@ class PuzzleVerifier:
 
         return len(self.issues) - issues_before
 
+    # Verified World Cup tactical position shifts / catalog-position discrepancies
+    # keyed by (game_id, player_id) so DEF <-> ATT/FWD inversions remain strictly guarded.
+    WORLD_CUP_TACTICAL_SHIFT_ALLOWLIST = frozenset(
+        {
+            (90201004, 15951),  # Dani Alves: 2010 QF NED vs BRA (started Right Winger)
+            (90201403, 4010),  # Dirk Kuyt: 2014 SF NED vs ARG (started Right-Back)
+            (90201406, 4010),  # Dirk Kuyt: 2014 3rd-place BRA vs NED (started Right-Back)
+            (90201802, 373170),  # Cristian Pavón: 2018 R16 FRA vs ARG (started Right Winger)
+        }
+    )
+
+    def _load_career_stats_profiles(self, root_dir=PROJECT_ROOT):
+        """Load profiles dict {str(player_id): profile} from player_career_stats_summary.json."""
+        candidates = [os.path.join(root_dir, "data", "player_career_stats_summary.json")]
+        if os.path.abspath(root_dir) != os.path.abspath(PROJECT_ROOT):
+            candidates.append(
+                os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+            )
+        for pcs_path in candidates:
+            if not os.path.isfile(pcs_path):
+                continue
+            try:
+                if os.path.abspath(pcs_path) == os.path.abspath(
+                    os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+                ):
+                    pcs = load_json_cached(pcs_path)
+                else:
+                    with open(pcs_path, encoding="utf-8") as f:
+                        pcs = json.load(f)
+            except Exception:
+                continue
+            profiles = pcs.get("profiles") if isinstance(pcs, dict) else None
+            if isinstance(profiles, dict):
+                return profiles
+        return {}
+
     def _load_peak_market_values(self, root_dir=PROJECT_ROOT):
         """Load verified peak_market_value map {str(player_id): float} from player_career_stats_summary.json."""
         candidates = [os.path.join(root_dir, "data", "player_career_stats_summary.json")]
@@ -7972,11 +8026,15 @@ class PuzzleVerifier:
         tournaments,
         dataset_label="world_cup_top_scorers",
         source_label="data/world_cup_top_scorers.json",
+        root_dir=PROJECT_ROOT,
+        career_profiles_map=None,
     ):
-        """Validate World Cup top scorers tournaments for catalog-ID parity and descending goal order."""
-        from scripts.alias_utils import normalize_entity_id
+        """Validate World Cup top scorers tournaments for catalog-ID parity, nationality, caps/goals, and descending goal order."""
+        from scripts.alias_utils import normalize_entity_id, normalize_nationality
 
         resolver = self._get_player_resolver()
+        if career_profiles_map is None:
+            career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
         for t_idx, raw_entry in enumerate(tournaments):
             if not isinstance(raw_entry, dict):
                 self.log_issue(
@@ -7990,6 +8048,8 @@ class PuzzleVerifier:
             target = str(
                 entry.get("selected_target") or entry.get("name") or f"entry[{t_idx}]"
             ).strip()
+            m_year = re.search(r"\b(19\d\d|20\d\d)\b", target)
+            tournament_year = int(m_year.group(1)) if m_year else None
             scorers = entry.get("scorers")
             if not isinstance(scorers, list) or not scorers:
                 self.log_issue(
@@ -8045,6 +8105,82 @@ class PuzzleVerifier:
                             pname,
                         )
 
+                    cat_rec = resolver.get_record_by_id(pid)
+                    scorer_nat_raw = str(scorer.get("nationality") or "").strip()
+                    cat_nat_raw = (
+                        str(cat_rec.get("Nationality") or "").strip()
+                        if isinstance(cat_rec, dict)
+                        else ""
+                    )
+                    scorer_nat = normalize_nationality(scorer_nat_raw) if scorer_nat_raw else ""
+                    cat_nat = normalize_nationality(cat_nat_raw) if cat_nat_raw else ""
+                    if scorer_nat and cat_nat and scorer_nat != cat_nat:
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{source_label} ({target})[{s_idx}]: player_id={pid} ('{pname}') "
+                            f"nationality '{scorer_nat}' != catalog Nationality '{cat_nat}'",
+                            "player",
+                            pname,
+                        )
+
+                    profile = (
+                        career_profiles_map.get(str(pid))
+                        if isinstance(career_profiles_map, dict)
+                        else None
+                    )
+                    if isinstance(profile, dict):
+                        intl = profile.get("international")
+                        if isinstance(intl, dict):
+                            caps = intl.get("caps")
+                            intl_goals = intl.get("goals")
+                            if (
+                                isinstance(caps, (int, float))
+                                and not isinstance(caps, bool)
+                                and caps == 0
+                            ):
+                                self.log_issue(
+                                    dataset_label,
+                                    0,
+                                    "ERROR",
+                                    f"{source_label} ({target})[{s_idx}]: player_id={pid} ('{pname}') "
+                                    f"has international.caps == 0 in player_career_stats_summary.json",
+                                    "player",
+                                    pname,
+                                )
+                            if (
+                                isinstance(intl_goals, (int, float))
+                                and not isinstance(intl_goals, bool)
+                                and intl_goals == 0
+                            ):
+                                self.log_issue(
+                                    dataset_label,
+                                    0,
+                                    "ERROR",
+                                    f"{source_label} ({target})[{s_idx}]: player_id={pid} ('{pname}') "
+                                    f"has international.goals == 0 in player_career_stats_summary.json",
+                                    "player",
+                                    pname,
+                                )
+                    elif (
+                        isinstance(pid, int)
+                        and not isinstance(pid, bool)
+                        and pid > 300000
+                        and tournament_year is not None
+                        and tournament_year < 2010
+                    ):
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{source_label} ({target})[{s_idx}]: unprofiled high numeric "
+                            f"player_id={pid} ('{pname}') on pre-2010 tournament "
+                            f"({tournament_year}); likely younger homonym",
+                            "player",
+                            pname,
+                        )
+
                 goals = scorer.get("goals")
                 if isinstance(goals, bool) or not isinstance(goals, (int, float)) or goals <= 0:
                     self.log_issue(
@@ -8071,13 +8207,16 @@ class PuzzleVerifier:
         source_label="data/world_cup_linem_up.json",
         root_dir=PROJECT_ROOT,
         peak_mv_map=None,
+        career_profiles_map=None,
     ):
-        """Validate World Cup Lin'em Up matches for catalog-ID parity, valuation bounds, and non-placeholder crests."""
-        from scripts.alias_utils import normalize_entity_id
+        """Validate World Cup Lin'em Up matches for catalog-ID parity, nationality, position, caps, valuation bounds, and non-placeholder crests."""
+        from scripts.alias_utils import normalize_entity_id, normalize_nationality
 
         resolver = self._get_player_resolver()
         if peak_mv_map is None:
             peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+        if career_profiles_map is None:
+            career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
         unprofiled_synthetic_threshold = 80_000_000
 
         for m_idx, raw_match in enumerate(matches):
@@ -8095,6 +8234,16 @@ class PuzzleVerifier:
                 or f"{match.get('home_club_name', '?')} vs {match.get('away_club_name', '?')}"
             ).strip()
             match_label = f"{source_label} ({clash} {match.get('date', '')})".strip()
+            raw_gid = match.get("game_id")
+            try:
+                game_id_int = (
+                    int(raw_gid) if raw_gid is not None and not isinstance(raw_gid, bool) else None
+                )
+            except (TypeError, ValueError):
+                game_id_int = None
+            date_str = str(match.get("date") or match.get("season") or "").strip()
+            m_year = re.search(r"\b(19\d\d|20\d\d)\b", date_str)
+            match_year = int(m_year.group(1)) if m_year else None
 
             for crest_key in ("home_club_crest", "away_club_crest"):
                 crest_val = str(match.get(crest_key) or "").strip()
@@ -8123,7 +8272,10 @@ class PuzzleVerifier:
                         f"{match_label}: {crest_key} file '{crest_val}' does not exist",
                     )
 
-            for side in ("home_lineup", "away_lineup"):
+            for side, team_key in (
+                ("home_lineup", "home_club_name"),
+                ("away_lineup", "away_club_name"),
+            ):
                 lineup = match.get(side)
                 if not isinstance(lineup, list) or not lineup:
                     self.log_issue(
@@ -8133,6 +8285,8 @@ class PuzzleVerifier:
                         f"{match_label}: missing or empty {side}",
                     )
                     continue
+                team_name_raw = str(match.get(team_key) or "").strip()
+                team_nat = normalize_nationality(team_name_raw) if team_name_raw else ""
                 for s_idx, slot in enumerate(lineup):
                     if not isinstance(slot, dict):
                         self.log_issue(
@@ -8178,6 +8332,124 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"{match_label} {side}[{s_idx}]: player_id={pid} name '{slot_name}' "
                                 f"!= canonical all_players.json Name '{canon}'",
+                                "player",
+                                slot_name,
+                            )
+
+                        cat_rec = resolver.get_record_by_id(pid)
+                        slot_nat_raw = str(slot.get("nationality") or "").strip()
+                        slot_nat = normalize_nationality(slot_nat_raw) if slot_nat_raw else ""
+                        cat_nat_raw = (
+                            str(cat_rec.get("Nationality") or "").strip()
+                            if isinstance(cat_rec, dict)
+                            else ""
+                        )
+                        cat_nat = normalize_nationality(cat_nat_raw) if cat_nat_raw else ""
+                        if team_nat and slot_nat and slot_nat != team_nat:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"slot nationality '{slot_nat}' != national team '{team_nat}'",
+                                "player",
+                                slot_name,
+                            )
+                        if cat_nat and team_nat and cat_nat != team_nat:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"catalog Nationality '{cat_nat}' != national team '{team_nat}'",
+                                "player",
+                                slot_name,
+                            )
+                        elif cat_nat and slot_nat and cat_nat != slot_nat:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"catalog Nationality '{cat_nat}' != slot nationality '{slot_nat}'",
+                                "player",
+                                slot_name,
+                            )
+
+                        slot_zone = str(slot.get("zone") or "").strip().upper()
+                        cat_pos = (
+                            str(cat_rec.get("Position") or "").strip()
+                            if isinstance(cat_rec, dict)
+                            else ""
+                        )
+                        if slot_zone and cat_pos:
+                            if (slot_zone == "GK") != (cat_pos == "Goalkeeper"):
+                                self.log_issue(
+                                    dataset_label,
+                                    0,
+                                    "ERROR",
+                                    f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                    f"incompatible goalkeeper position zone='{slot_zone}' "
+                                    f"vs catalog Position='{cat_pos}'",
+                                    "player",
+                                    slot_name,
+                                )
+                            elif (slot_zone == "DEF" and cat_pos == "Attack") or (
+                                slot_zone in ("ATT", "FWD") and cat_pos == "Defender"
+                            ):
+                                if (
+                                    game_id_int,
+                                    pid,
+                                ) not in self.WORLD_CUP_TACTICAL_SHIFT_ALLOWLIST:
+                                    self.log_issue(
+                                        dataset_label,
+                                        0,
+                                        "ERROR",
+                                        f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                        f"incompatible outfield position zone='{slot_zone}' "
+                                        f"vs catalog Position='{cat_pos}'",
+                                        "player",
+                                        slot_name,
+                                    )
+
+                        profile = (
+                            career_profiles_map.get(str(pid))
+                            if isinstance(career_profiles_map, dict)
+                            else None
+                        )
+                        if isinstance(profile, dict):
+                            intl = profile.get("international")
+                            if isinstance(intl, dict):
+                                caps = intl.get("caps")
+                                if (
+                                    isinstance(caps, (int, float))
+                                    and not isinstance(caps, bool)
+                                    and caps == 0
+                                ):
+                                    self.log_issue(
+                                        dataset_label,
+                                        0,
+                                        "ERROR",
+                                        f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                        f"World Cup starter has international.caps == 0 in "
+                                        f"player_career_stats_summary.json",
+                                        "player",
+                                        slot_name,
+                                    )
+                        elif (
+                            isinstance(pid, int)
+                            and not isinstance(pid, bool)
+                            and pid > 300000
+                            and match_year is not None
+                            and match_year < 2015
+                        ):
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"unprofiled high numeric player_id={pid} on pre-2015 match "
+                                f"({match_year}); likely younger homonym",
                                 "player",
                                 slot_name,
                             )
@@ -8355,6 +8627,7 @@ class PuzzleVerifier:
             return ""
 
         peak_mv_map = None
+        career_profiles_map = None
         for pack_path in pack_files:
             rel_path = os.path.relpath(pack_path, root_dir)
             try:
@@ -8379,20 +8652,27 @@ class PuzzleVerifier:
 
             # World Cup specialized structural & factual audits (do not skip club-token auditing)
             if rel_posix.startswith("games/league-packs/world-cup/top_scorers/c"):
+                if career_profiles_map is None:
+                    career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
                 self._audit_world_cup_top_scorers_entries(
                     puzzles,
                     dataset_label="league_packs",
                     source_label=rel_posix,
+                    root_dir=root_dir,
+                    career_profiles_map=career_profiles_map,
                 )
             elif rel_posix.startswith("games/league-packs/world-cup/linem_up/c"):
                 if peak_mv_map is None:
                     peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                if career_profiles_map is None:
+                    career_profiles_map = self._load_career_stats_profiles(root_dir=root_dir)
                 self._audit_world_cup_linem_up_matches(
                     puzzles,
                     dataset_label="league_packs",
                     source_label=rel_posix,
                     root_dir=root_dir,
                     peak_mv_map=peak_mv_map,
+                    career_profiles_map=career_profiles_map,
                 )
 
             # Club-token canonicalization audits across all 12 league-pack modes
@@ -13507,6 +13787,27 @@ def validate_patched_league_pack_entry(
     return errors
 
 
+def _is_league_player_chain_pool_referenced(packs_root, pool_id):
+    """Return True if pool_id is still referenced by any league's player_chain/index.json manifest."""
+    if not pool_id or not packs_root or not os.path.isdir(packs_root):
+        return False
+    for entry in sorted(os.listdir(packs_root)):
+        if entry == "_pools":
+            continue
+        manifest_path = os.path.join(packs_root, entry, "player_chain", "index.json")
+        if not os.path.isfile(manifest_path):
+            continue
+        with open(manifest_path, encoding="utf-8") as mf:
+            manifest = json.load(mf)
+        pools_map = manifest.get("pools") or {}
+        if isinstance(pools_map, dict) and pool_id in pools_map:
+            return True
+        puzzle_pools = manifest.get("puzzle_pools") or []
+        if isinstance(puzzle_pools, list) and pool_id in puzzle_pools:
+            return True
+    return False
+
+
 def apply_approved_override_to_league_pack(
     item,
     games_by_id=None,
@@ -13637,6 +13938,8 @@ def apply_approved_override_to_league_pack(
     # Handle externalized player_chain step-0 pool patching
     pool_writes = []  # list of (path, new_bytes, orig_bytes_or_None)
     pool_changed = False
+    replaced_old_pool_id = None
+    replaced_old_pool_path = None
     if gid == "player_chain":
         steps = pdata.get("steps") or []
         if (
@@ -13672,6 +13975,9 @@ def apply_approved_override_to_league_pack(
             )
             if p_changed:
                 pool_changed = True
+                if old_pool_id and old_pool_id != new_pool_id:
+                    replaced_old_pool_id = old_pool_id
+                    replaced_old_pool_path = old_pool_path
                 steps[0]["valid_players_pool"] = {"id": new_pool_id, "v": new_pool_hash}
 
                 new_pool_path = os.path.join(packs_root, "_pools", f"{new_pool_id}.json")
@@ -13813,6 +14119,16 @@ def apply_approved_override_to_league_pack(
             f"Deterministic re-validation failed after League Mode override (rolled back): {errors[0]}",
         )
 
+    if (
+        replaced_old_pool_id
+        and replaced_old_pool_path
+        and not _is_league_player_chain_pool_referenced(packs_root, replaced_old_pool_id)
+    ):
+        try:
+            os.unlink(replaced_old_pool_path)
+        except FileNotFoundError:
+            pass
+
     return (
         True,
         f"Applied League Mode override '{player_name}' to {found_chunk_path} [{gid} {raw_puzzle_id}]",
@@ -13867,9 +14183,17 @@ def sync_approved_overrides(
         slug, _ = parse_league_mode_puzzle_id(item.get("puzzleId"))
         if slug is not None:
             return False
-        print(
-            f"  ⏭️ Skipping unscoped non-numeric override [{item.get('gameId')} {item.get('puzzleId')}]"
+        row_index = item.get("rowIndex")
+        game_id = item.get("gameId")
+        puzzle_id = item.get("puzzleId")
+        warning_msg = (
+            f"Skipping unscoped non-numeric override "
+            f"(rowIndex={row_index}, gameId={game_id}, puzzleId={puzzle_id}): "
+            f"expected league:<slug>:<raw_id> format"
         )
+        print(f"  ⏭️ {warning_msg}")
+        if os.environ.get("GITHUB_ACTIONS", "").strip().lower() == "true":
+            print(f"::warning::{warning_msg}")
         return True
 
     def _apply_daily_or_league(item, games_by_id=None, recompile=True):

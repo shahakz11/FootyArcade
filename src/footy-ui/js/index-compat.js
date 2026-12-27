@@ -58,7 +58,13 @@ import {
   initReportBugForm,
   initSupportForms,
 } from './feedback.js';
-import { showIOSInstallSheet, renderPWABanner, initPWAInstall } from './pwa.js';
+import {
+  showIOSInstallSheet,
+  renderPWABanner,
+  initPWAInstall,
+  triggerManualPWAInstall,
+  getPWAInstallState,
+} from './pwa.js';
 import {
   ONBOARDING_REGISTRY,
   resolveOnboardingGameId,
@@ -284,6 +290,8 @@ function initFootyUIRuntime(global) {
       initPWAInstall,
       showIOSInstallSheet,
       renderPWABanner,
+      triggerManualPWAInstall,
+      getPWAInstallState,
       initHowToPlay,
       ONBOARDING_REGISTRY,
       resolveOnboardingGameId,
