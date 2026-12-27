@@ -3103,6 +3103,12 @@ jobs:
             f"Playwright shards have overlapping targets: {overlaps}",
         )
 
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip --shard-tests",
+            steps_block,
+            "playwright-e2e-shard must invoke scripts/run_unittest.py --fail-on-skip --shard-tests",
+        )
+
         # Verify AGENTS.md Playwright E2E shard commands match ci.yml targets exactly
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
         agents_e2e_block_match = re.search(
@@ -3133,9 +3139,9 @@ jobs:
         )
         for doc_id, doc_name, doc_body in zip(doc_shard_ids, doc_shard_names, doc_shard_bodies):
             self.assertIn(
-                "scripts/run_unittest.py --fail-on-skip",
+                "scripts/run_unittest.py --fail-on-skip --shard-tests",
                 doc_body,
-                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip",
+                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip --shard-tests",
             )
             doc_targets = _extract_python_test_targets(doc_body)
             self.assertEqual(
@@ -3407,6 +3413,17 @@ jobs:
             compile_block,
             r"firebase_config_sha256:\s*\$\{\{\s*steps\.package_site\.outputs\.firebase_config_sha256\s*\}\}",
         )
+        self.assertIn("tar -czf /tmp/compiled-site.tar.gz -C dist .", compile_block)
+        self.assertNotIn(
+            "--exclude='./assets'",
+            compile_block,
+            "compile_and_stage must package staged dist/assets/ into compiled-site.tar.gz",
+        )
+        self.assertNotRegex(
+            compile_block,
+            r"tar\s+-czf\s+/tmp/compiled-site\.tar\.gz[^\n]*--exclude[^\n]*assets",
+            "compile_and_stage must not exclude assets from compiled-site.tar.gz",
+        )
         self.assertIn("sha256sum /tmp/compiled-site.tar.gz", compile_block)
         self.assertIn("cp firebase.json /tmp/firebase.json", compile_block)
         self.assertIn("sha256sum /tmp/firebase.json", compile_block)
@@ -3530,12 +3547,31 @@ jobs:
         self.assertIn('if [ -z "$EXPECTED_SHA256" ]', deploy_block)
         self.assertIn('if [ -z "$EXPECTED_FIREBASE_SHA256" ]', deploy_block)
 
-        tar_extract_cmd = "tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C ."
+        dist_reset_cmd = "rm -rf dist && mkdir -p dist"
+        tar_extract_cmd = "tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C dist"
         firebase_restore_cmd = "cp /tmp/compiled-site/firebase.json ./firebase.json"
+        verify_only_cmd = "python scripts/stage_hosting_dist.py --verify-only"
         self.assertIn(sha_check_cmd, deploy_block)
         self.assertIn(firebase_sha_check_cmd, deploy_block)
+        self.assertIn(dist_reset_cmd, deploy_block)
         self.assertIn(tar_extract_cmd, deploy_block)
         self.assertIn(firebase_restore_cmd, deploy_block)
+        self.assertIn(verify_only_cmd, deploy_block)
+        self.assertNotRegex(
+            deploy_block,
+            r"(?m)^\s*python3?\s+scripts/stage_hosting_dist\.py\s*$",
+            "deploy must verify the extracted dist bundle with --verify-only instead of re-staging from checkout",
+        )
+        self.assertLess(
+            deploy_block.index(sha_check_cmd),
+            deploy_block.index(dist_reset_cmd),
+            "deploy must verify the SHA-256 digest before resetting dist/",
+        )
+        self.assertLess(
+            deploy_block.index(dist_reset_cmd),
+            deploy_block.index(tar_extract_cmd),
+            "deploy must reset dist/ before extracting compiled-site.tar.gz into dist",
+        )
         self.assertLess(
             deploy_block.index(sha_check_cmd),
             deploy_block.index(tar_extract_cmd),
@@ -3545,6 +3581,16 @@ jobs:
             deploy_block.index(firebase_sha_check_cmd),
             deploy_block.index(firebase_restore_cmd),
             "deploy must verify firebase.json SHA-256 before restoring ./firebase.json",
+        )
+        self.assertLess(
+            deploy_block.index(tar_extract_cmd),
+            deploy_block.index(verify_only_cmd),
+            "deploy must extract compiled-site.tar.gz into dist before running --verify-only",
+        )
+        self.assertLess(
+            deploy_block.index(verify_only_cmd),
+            deploy_block.index("FirebaseExtended/action-hosting-deploy@"),
+            "deploy must run scripts/stage_hosting_dist.py --verify-only before calling FirebaseExtended/action-hosting-deploy",
         )
         self.assertLess(
             deploy_block.index(firebase_restore_cmd),
