@@ -1987,11 +1987,14 @@ function createClientEnv({
     await form.onsubmit({ preventDefault() {} });
     assert.ok(!errEl.classList.contains('hidden'), 'Blank name must display inline error');
 
-    // Valid name should create challenge, copy URL, render dashboard empty state
+    // Valid name should create challenge, copy UTM-tagged URL, render dashboard empty state
     nameInput.value = '  Maria  ';
     await form.onsubmit({ preventDefault() {} });
     assert.strictEqual(env.clipboardWrites.length, 1);
-    assert.match(env.clipboardWrites[0], /\?oc=oc_[a-z0-9]{8}$/);
+    assert.match(
+      env.clipboardWrites[0],
+      /\?oc=oc_[a-z0-9]{8}&utm_source=copy_link&utm_medium=social_share&utm_campaign=open_challenge$/
+    );
     const card = env.document.getElementById('fa-oc-card');
     assert.ok(
       card.innerHTML.includes('Waiting for the first score'),
@@ -3066,7 +3069,10 @@ function createClientEnv({
       failBackend = false;
       await form.onsubmit({ preventDefault() {} });
       assert.strictEqual(env.clipboardWrites.length, 1);
-      assert.match(env.clipboardWrites[0], /\?oc=oc_[a-z0-9]{8}$/);
+      assert.match(
+        env.clipboardWrites[0],
+        /\?oc=oc_[a-z0-9]{8}&utm_source=copy_link&utm_medium=social_share&utm_campaign=open_challenge$/
+      );
       assert.ok(env.document.getElementById('fa-oc-share-url-input'));
       const cached = JSON.parse(env.localStorageStore.fa_open_challenges_v1 || '{}');
       const ids = Object.keys(cached);
@@ -7112,6 +7118,155 @@ function createClientEnv({
       lang: 'en',
     });
     assert.strictEqual(err500Create.status, 'error');
+  });
+
+  await test('Client: Open Challenge external share channels emit UTM tags in EN/ES while internal redirects stay untagged', async () => {
+    for (const cfg of [
+      { lang: 'en', url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_utm12345' },
+      { lang: 'es', url: 'https://playmaker.best/es/games/top_transfers_p97.html?oc=oc_utm12345' },
+    ]) {
+      const challenge = {
+        id: 'oc_utm12345',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        creatorName: 'Diego',
+        creatorParticipantId: 'p_diego',
+        nextChallengeId: 'oc_next9999',
+        entries: [
+          {
+            participantId: 'p_diego',
+            playerName: 'Diego',
+            score: 10,
+            maxScore: 10,
+            outcome: 'win',
+            solveTimeSec: 40,
+          },
+        ],
+      };
+
+      const openedUrls = [];
+      let imageShareOpts = null;
+      const env = createClientEnv({
+        url: cfg.url,
+        lang: cfg.lang,
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge }),
+        }),
+      });
+      env.window.open = (u) => openedUrls.push(u);
+      env.FootyUI.shareOpenChallengeImage = async (opts) => {
+        imageShareOpts = opts;
+        return { method: 'image_download', downloaded: true };
+      };
+
+      // 1. Untracked internal buildOpenChallengeUrl omits UTM tags
+      const untagged = env.FootyUI.buildOpenChallengeUrl(challenge.id, {
+        ...challenge,
+        lang: cfg.lang,
+      });
+      assert.ok(!untagged.includes('utm_source='), `${cfg.lang}: default URL must stay untagged`);
+
+      // 2. Explicit utmSource emits utm_source, utm_medium=social_share, utm_campaign=open_challenge
+      for (const src of ['copy_link', 'whatsapp', 'image']) {
+        const tagged = new URL(
+          env.FootyUI.buildOpenChallengeUrl(challenge.id, {
+            ...challenge,
+            lang: cfg.lang,
+            utmSource: src,
+          })
+        );
+        assert.strictEqual(tagged.searchParams.get('oc'), challenge.id);
+        assert.strictEqual(tagged.searchParams.get('utm_source'), src);
+        assert.strictEqual(tagged.searchParams.get('utm_medium'), 'social_share');
+        assert.strictEqual(tagged.searchParams.get('utm_campaign'), 'open_challenge');
+      }
+
+      // 3. Banner Copy Link emits utm_source=copy_link
+      env.FootyUI.renderOpenChallengeBanner(challenge);
+      env.document.getElementById('fa-oc-banner-copy-btn').onclick();
+      await new Promise((r) => setImmediate(r));
+      const bannerCopied = new URL(env.clipboardWrites[env.clipboardWrites.length - 1]);
+      assert.strictEqual(bannerCopied.searchParams.get('utm_source'), 'copy_link');
+      assert.strictEqual(bannerCopied.searchParams.get('utm_medium'), 'social_share');
+      assert.strictEqual(bannerCopied.searchParams.get('utm_campaign'), 'open_challenge');
+
+      // 4. Dashboard Copy Link, WhatsApp, and Image emit channel-specific UTM tags
+      let navigatedUrl = '';
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge,
+        onNavigate: (u) => {
+          navigatedUrl = u;
+        },
+      });
+      env.document.getElementById('fa-oc-copy-btn').onclick();
+      await new Promise((r) => setImmediate(r));
+      const dashCopied = new URL(env.clipboardWrites[env.clipboardWrites.length - 1]);
+      assert.strictEqual(dashCopied.searchParams.get('utm_source'), 'copy_link');
+      assert.strictEqual(dashCopied.searchParams.get('utm_medium'), 'social_share');
+      assert.strictEqual(dashCopied.searchParams.get('utm_campaign'), 'open_challenge');
+
+      env.document.getElementById('fa-oc-wa-btn').onclick();
+      const waRaw = decodeURIComponent(openedUrls[openedUrls.length - 1].split('text=')[1] || '');
+      assert.ok(
+        waRaw.includes('utm_source=whatsapp&utm_medium=social_share&utm_campaign=open_challenge'),
+        `${cfg.lang}: WhatsApp message must contain whatsapp UTM params, got: ${waRaw}`
+      );
+
+      env.document.getElementById('fa-oc-image-btn').onclick();
+      await new Promise((r) => setImmediate(r));
+      const imgUrl = new URL(imageShareOpts.shareUrl);
+      assert.strictEqual(imgUrl.searchParams.get('utm_source'), 'image');
+      assert.strictEqual(imgUrl.searchParams.get('utm_medium'), 'social_share');
+      assert.strictEqual(imgUrl.searchParams.get('utm_campaign'), 'open_challenge');
+
+      // 5. Internal Next Round redirect stays untagged
+      const nextBtn = env.document.getElementById('fa-oc-next-round-btn');
+      if (nextBtn) {
+        await nextBtn.onclick();
+        assert.ok(
+          navigatedUrl && !navigatedUrl.includes('utm_source='),
+          `${cfg.lang}: internal Next Round navigation must remain untagged, got: ${navigatedUrl}`
+        );
+      }
+
+      // 6. End-game modal Copy Link emits utm_source=copy_link
+      env.FootyUI._challengeApi = {
+        ...env.FootyUI,
+        getActiveOpenChallenge: () => challenge,
+        hasSubmittedOpenChallenge: () => true,
+        getOpenChallengeSyncState: () => ({ status: 'synced' }),
+        copyTextToClipboard: (txt) => {
+          env.clipboardWrites.push(txt);
+          return Promise.resolve(true);
+        },
+        getOpenChallengeCopyToast: () => 'Copied!',
+      };
+      const modal = new env.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        streak: 1,
+      });
+      await new Promise((r) => setImmediate(r));
+      const endCopyBtn = env.document.getElementById('fa-open-challenge-copy-link-btn');
+      assert.ok(endCopyBtn, `${cfg.lang}: end-game modal copy button must render`);
+      endCopyBtn.onclick();
+      await new Promise((r) => setImmediate(r));
+      const endCopied = new URL(env.clipboardWrites[env.clipboardWrites.length - 1]);
+      assert.strictEqual(endCopied.searchParams.get('utm_source'), 'copy_link');
+      assert.strictEqual(endCopied.searchParams.get('utm_medium'), 'social_share');
+      assert.strictEqual(endCopied.searchParams.get('utm_campaign'), 'open_challenge');
+    }
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);

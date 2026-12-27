@@ -35,6 +35,7 @@ import {
   trackEvent,
 } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
+import { appendSocialUtm, copyTextWithFallback } from './share-transport.js';
 
 import {
   isValidStats,
@@ -836,7 +837,15 @@ export function buildOpenChallengeUrl(challengeId, opts = {}) {
   target.searchParams.delete('c');
   target.searchParams.set('oc', id);
   target.hash = '';
-  return target.toString();
+  const urlStr = target.toString();
+  if (opts.utmSource) {
+    return appendSocialUtm(urlStr, {
+      utmSource: opts.utmSource,
+      utmMedium: opts.utmMedium || 'social_share',
+      utmCampaign: opts.utmCampaign || 'open_challenge',
+    });
+  }
+  return urlStr;
 }
 
 export function rankOpenChallengeEntries(entries, gameId = '') {
@@ -1607,31 +1616,7 @@ export function getActiveOpenChallenge(gameId, puzzleNum, leagueSlug, matchId) {
 }
 
 export function copyTextToClipboard(text) {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text).then(
-      () => true,
-      () => _fallbackCopyText(text)
-    );
-  }
-  return Promise.resolve(_fallbackCopyText(text));
-}
-
-function _fallbackCopyText(text) {
-  if (typeof document === 'undefined' || !document.body) return false;
-  try {
-    const ta = $el('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
-    ta.remove?.();
-    return Boolean(ok);
-  } catch (_) {
-    return false;
-  }
+  return copyTextWithFallback(text);
 }
 
 export function renderOpenChallengeBanner(challenge) {
@@ -1694,7 +1679,11 @@ export function renderOpenChallengeBanner(challenge) {
   const copyBtn = _ocQ(banner, 'fa-oc-banner-copy-btn');
   if (copyBtn) {
     copyBtn.onclick = () =>
-      _ocCopyAndShare(challenge, buildOpenChallengeUrl(challenge.id, challenge), 'oc_banner');
+      _ocCopyAndShare(
+        challenge,
+        buildOpenChallengeUrl(challenge.id, { ...challenge, utmSource: 'copy_link' }),
+        'oc_banner'
+      );
   }
   const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
   if (dismissBtn) {
@@ -1871,7 +1860,12 @@ function _renderCreateView(
         initialEntry: resolvedInitial,
       });
       if (res?.status === 'success' && res.challenge) {
-        const copied = await copyTextToClipboard(res.url);
+        const createdCopyUrl = buildOpenChallengeUrl(res.challenge.id, {
+          ...res.challenge,
+          lang,
+          utmSource: 'copy_link',
+        });
+        const copied = await copyTextToClipboard(createdCopyUrl);
         toast(
           copied
             ? _ocT(
@@ -2080,7 +2074,9 @@ function _renderDashboardView(card, challenge, opts = {}) {
   }
   const title = _ocT('oc_title', 'Open Challenge', 'Reto Abierto');
   const sub = _resolvePuzzleSubtitle(challenge.gameId, challenge.puzzleNum, challenge.creatorName);
-  const shareUrl = buildOpenChallengeUrl(challenge.id, challenge);
+  const shareUrl = buildOpenChallengeUrl(challenge.id, { ...challenge, utmSource: 'copy_link' });
+  const imageShareUrl = buildOpenChallengeUrl(challenge.id, { ...challenge, utmSource: 'image' });
+  const waShareUrl = buildOpenChallengeUrl(challenge.id, { ...challenge, utmSource: 'whatsapp' });
   const mode = getChallengeModeMeta(challenge.gameId);
   const ranked = rankOpenChallengeEntries(challenge.entries || [], challenge.gameId);
   const myParticipantId = getOpenChallengeParticipantId();
@@ -2375,7 +2371,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
           challenge,
           ranked,
           myParticipantId,
-          shareUrl,
+          shareUrl: imageShareUrl,
           shareSurface: 'oc_dashboard',
         })
       )
@@ -2405,18 +2401,18 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const waBtn = _ocQ(card, 'fa-oc-wa-btn');
   if (waBtn) {
     waBtn.onclick = () => {
-      _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', shareUrl);
+      _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', waShareUrl);
       const gameName = getGameDisplayName ? getGameDisplayName(challenge.gameId) : challenge.gameId;
       const numVal = Number(challenge.puzzleNum);
       const hasValidNum = Number.isInteger(numVal) && numVal > 0;
       const gameLabel = hasValidNum ? `${gameName} #${numVal}` : gameName;
       const msg = _ocT(
         hasValidNum ? 'oc_share_wa_text' : 'oc_share_wa_text_no_num',
-        `⚽ Join my Playmaker Open Challenge (${gameLabel})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
-        `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameLabel})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
+        `⚽ Join my Playmaker Open Challenge (${gameLabel})! Play the exact same puzzle and see where you rank: ${waShareUrl}`,
+        `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameLabel})! Juega el mismo reto y mira tu puesto: ${waShareUrl}`,
         hasValidNum
-          ? { game: gameName, num: numVal, url: shareUrl }
-          : { game: gameName, url: shareUrl }
+          ? { game: gameName, num: numVal, url: waShareUrl }
+          : { game: gameName, url: waShareUrl }
       );
       window.open?.(
         `https://wa.me/?text=${encodeURIComponent(msg)}`,
