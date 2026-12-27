@@ -4065,15 +4065,19 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     core_sections.append("")
     core_sections.append("  <!-- Legal / Trust -->")
     trust_pairs = [
-        ("about.html", "es/about.html", "0.8"),
-        ("contact.html", "es/contact.html", "0.8"),
-        ("report-bug.html", "es/report-bug.html", "0.8"),
-        ("marketing.html", "es/marketing.html", "0.7"),
+        ("about.html", "es/about.html", "pt/about.html", "0.8"),
+        ("contact.html", "es/contact.html", "pt/contact.html", "0.8"),
+        ("report-bug.html", "es/report-bug.html", "pt/report-bug.html", "0.8"),
+        ("marketing.html", "es/marketing.html", None, "0.7"),
     ]
-    for en_file, es_file, priority in trust_pairs:
+    for en_file, es_file, pt_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"
         es_url = f"{site_url}/{es_file}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        alts = [("en", en_url), ("es", es_url)]
+        if pt_file:
+            pt_url = f"{site_url}/{pt_file}"
+            alts.append(("pt-BR", pt_url))
+        alts.append(("x-default", en_url))
         core_sections.append(
             _url_block(
                 en_url,
@@ -4092,15 +4096,26 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
                 alts,
             )
         )
+        if pt_file:
+            core_sections.append(
+                _url_block(
+                    pt_url,
+                    _get_stable_file_lastmod(pt_file, root_dir=root_dir),
+                    "monthly",
+                    priority,
+                    alts,
+                )
+            )
 
     legal_pairs = [
-        ("privacy.html", "es/privacy.html", "0.6"),
-        ("terms.html", "es/terms.html", "0.6"),
+        ("privacy.html", "es/privacy.html", "pt/privacy.html", "0.6"),
+        ("terms.html", "es/terms.html", "pt/terms.html", "0.6"),
     ]
-    for en_file, es_file, priority in legal_pairs:
+    for en_file, es_file, pt_file, priority in legal_pairs:
         en_url = f"{site_url}/{en_file}"
         es_url = f"{site_url}/{es_file}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        pt_url = f"{site_url}/{pt_file}"
+        alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
         core_sections.append(
             _url_block(
                 en_url,
@@ -4114,6 +4129,15 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             _url_block(
                 es_url,
                 _get_stable_file_lastmod(es_file, root_dir=root_dir),
+                "monthly",
+                priority,
+                alts,
+            )
+        )
+        core_sections.append(
+            _url_block(
+                pt_url,
+                _get_stable_file_lastmod(pt_file, root_dir=root_dir),
                 "monthly",
                 priority,
                 alts,

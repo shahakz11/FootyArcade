@@ -208,7 +208,12 @@
         "/pt/selecoes/*/$"
       ],
       "staticPages": [
-        "pt/index.html"
+        "pt/index.html",
+        "pt/about.html",
+        "pt/contact.html",
+        "pt/report-bug.html",
+        "pt/privacy.html",
+        "pt/terms.html"
       ],
       "llms": {
         "sectionHeading": "## Modos Diários Piloto (Português PT-BR)",

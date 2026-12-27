@@ -160,6 +160,7 @@ bootstrapFootyRuntime(
     trackEvent('page_view');
     const start = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    (typeof requestIdleCallback < 'u' ? requestIdleCallback : setTimeout)(start, 1);
+    if (typeof requestIdleCallback < 'u') requestIdleCallback(start);
+    else setTimeout(start, 1);
   }
 );

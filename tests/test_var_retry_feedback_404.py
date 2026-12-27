@@ -78,6 +78,7 @@ class TestVarRetryFeedback404(unittest.TestCase):
             'href="/terms.html"',
             "'/games/footy-i18n-shell.en.min.js?v=",
             "'/games/footy-i18n-shell.es.min.js?v=",
+            "'/games/footy-i18n-shell.pt.min.js?v=",
             'src="/games/footy-shell.min.js',
         ]:
             self.assertIn(
@@ -89,6 +90,11 @@ class TestVarRetryFeedback404(unittest.TestCase):
             content.index('src="/games/footy-shell.min.js'),
             "404.html must load locale i18n bundle before footy-shell.min.js",
         )
+        self.assertLess(
+            content.index("'/games/footy-i18n-shell.pt.min.js?v="),
+            content.index('src="/games/footy-shell.min.js'),
+            "404.html must load PT locale i18n bundle before footy-shell.min.js",
+        )
 
         # No leftover relative asset/script/game links
         self.assertIsNone(
@@ -98,10 +104,11 @@ class TestVarRetryFeedback404(unittest.TestCase):
             )
         )
 
-        # Spanish /es/ routing logic
+        # Spanish /es/ and Portuguese /pt/ routing logic
         self.assertIn("pathname.indexOf('/es/') === 0", content)
-        self.assertIn("link.setAttribute('href', '/es/')", content)
-        self.assertIn("link.setAttribute('href', '/es' + basePath)", content)
+        self.assertIn("pathname.indexOf('/pt/') === 0", content)
+        self.assertIn("link.setAttribute('href', prefix + '/')", content)
+        self.assertIn("link.setAttribute('href', prefix + basePath)", content)
 
     def test_apps_script_has_explicit_this_and_that_var_rules(self):
         content = self._read("google-apps-script.js")

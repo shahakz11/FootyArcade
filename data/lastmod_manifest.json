@@ -1565,6 +1565,10 @@
       "sha256": "48f77b8ce1b2823b972fb0a68403e337b802d66e9550b9332be361a1614b872d",
       "lastmod": "2026-12-27"
     },
+    "pt/about.html": {
+      "sha256": "f0d68cbe02cd1ec332658ef46e28b3012d8192d56b1a3716761bcc2248c0d7a0",
+      "lastmod": "2026-12-27"
+    },
     "pt/clubes/benfica/index.html": {
       "sha256": "b0c98753e1055467a84debc199139bd111188c178b5b3d172683fc724ed2e36b",
       "lastmod": "2026-12-27"
@@ -1585,6 +1589,10 @@
       "sha256": "07ee3800e76d826e87435cd955d6d20a50b75236c20a200788b7be61ef398055",
       "lastmod": "2026-12-27"
     },
+    "pt/contact.html": {
+      "sha256": "aff2330d4a1ce45716f89296f57670a5dd9ef2a83acfcc437a212dfdbb6c9ea9",
+      "lastmod": "2026-12-27"
+    },
     "pt/ligas/brasileirao/index.html": {
       "sha256": "0912774fbe16f06a7b1de5be10908746c6a64cab46ae5cbcb4ddf193ed089660",
       "lastmod": "2026-12-27"
@@ -1593,12 +1601,24 @@
       "sha256": "8ccd845a3037523b8980ebe910d64daa0a2ae1468b79cd7975aa5c609852365f",
       "lastmod": "2026-12-27"
     },
+    "pt/privacy.html": {
+      "sha256": "fef38701b553dd30d333c93889435334427390a80fc6a0843b073059dc9eb1e6",
+      "lastmod": "2026-12-27"
+    },
+    "pt/report-bug.html": {
+      "sha256": "6ba3d2c13222f3c162962de8643149cfce2aafe6b64693b5d0ca20a3dfaf0af9",
+      "lastmod": "2026-12-27"
+    },
     "pt/selecoes/brasil/index.html": {
       "sha256": "a90c7232eb241efde4b7292776666277fa5b60323f6822bb1404c22e972ed3f7",
       "lastmod": "2026-12-27"
     },
     "pt/selecoes/portugal/index.html": {
       "sha256": "1054b1bddae9ee755050f5a9f4c074197203585a9f1de66008ced963a3b462d6",
+      "lastmod": "2026-12-27"
+    },
+    "pt/terms.html": {
+      "sha256": "1a1a78d9eacf18382f75e4fd70345be16783c0e58d463be4617fc675633632d8",
       "lastmod": "2026-12-27"
     },
     "report-bug.html": {
