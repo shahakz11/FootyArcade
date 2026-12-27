@@ -299,6 +299,8 @@ function createMockSheet(name, initialRows = []) {
   let getDataRangeCalls = 0;
   let cellsRead = 0;
   let clearContentsCalls = 0;
+  let styleCalls = 0;
+  let failNextSetValues = null;
 
   function makeRange(startRow, startCol, numRows = 1, numCols = 1, fromDataRange = false) {
     return {
@@ -338,6 +340,11 @@ function createMockSheet(name, initialRows = []) {
           numRows: vals.length,
           numCols: vals[0] ? vals[0].length : 0,
         });
+        if (failNextSetValues) {
+          const err = failNextSetValues;
+          failNextSetValues = null;
+          throw err;
+        }
         for (let r = 0; r < vals.length; r++) {
           while (rows.length < startRow + r) rows.push([]);
           for (let c = 0; c < vals[r].length; c++) {
@@ -350,6 +357,7 @@ function createMockSheet(name, initialRows = []) {
         return this;
       },
       setFontWeight() {
+        styleCalls += 1;
         return this;
       },
       setBackground() {
@@ -394,6 +402,9 @@ function createMockSheet(name, initialRows = []) {
       clearContentsCalls += 1;
       rows.length = 0;
     },
+    _setFailNextSetValues: (err) => {
+      failNextSetValues = err;
+    },
     _rows: rows,
     _setValueCalls: setValueCalls,
     _setValuesCalls: setValuesCalls,
@@ -409,6 +420,9 @@ function createMockSheet(name, initialRows = []) {
     },
     get _clearContentsCalls() {
       return clearContentsCalls;
+    },
+    get _styleCalls() {
+      return styleCalls;
     },
   };
 }
@@ -2536,6 +2550,167 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     '  ✓ runOutreachAttributionRollup retries transient lock/429/5xx/fetch errors with bounded backoff, fails fast on non-retryables, and exposes lock_timeout metadata'
+  );
+}
+
+// Test 21: runOutreachAttributionRollup overwrites in place, trims trailing rows, skips redundant styling, and retains prior rows on setValues failure
+{
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const initialReferrals = [
+    refHeaders,
+    [
+      '2026-12-22',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      5,
+      '2026-12-22T10:00:00.000Z',
+    ],
+    [
+      '2026-12-22',
+      'panenka',
+      'outreach_email',
+      'partner_outreach_es',
+      'press_kit',
+      'es',
+      '/es/',
+      3,
+      '2026-12-22T11:00:00.000Z',
+    ],
+  ];
+
+  // 21a. Overwrite-then-trim, conditional header styling, and zero-row cleanup
+  const { ctx, sheets } = loadAnalyticsGas({ Outreach_Referrals: initialReferrals });
+  ctx.runOutreachAttributionRollup();
+
+  const summarySheet = sheets.Outreach_Attribution_Rollup;
+  assert.ok(summarySheet, 'Outreach_Attribution_Rollup sheet must be created');
+  assert.strictEqual(
+    summarySheet._clearContentsCalls,
+    0,
+    'runOutreachAttributionRollup must never call clearContents()'
+  );
+  assert.strictEqual(
+    summarySheet._setValuesCalls.length,
+    1,
+    'Initial outreach rollup must write headers + data in one setValues() call'
+  );
+  assert.deepStrictEqual(summarySheet._setValuesCalls[0], {
+    row: 1,
+    col: 1,
+    numRows: 3,
+    numCols: 9,
+  });
+  assert.strictEqual(summarySheet._styleCalls, 1, 'New summary sheet must style row 1 once');
+  assert.strictEqual(summarySheet._deleteRowsCalls.length, 0);
+  assert.strictEqual(summarySheet._rows.length, 3);
+
+  // Shrink from 2 segments to 1 segment
+  sheets.Outreach_Referrals = createMockSheet('Outreach_Referrals', [
+    refHeaders,
+    initialReferrals[1],
+  ]);
+  ctx.runOutreachAttributionRollup();
+  assert.strictEqual(summarySheet._clearContentsCalls, 0);
+  assert.strictEqual(summarySheet._setValuesCalls.length, 2);
+  assert.deepStrictEqual(summarySheet._setValuesCalls[1], {
+    row: 1,
+    col: 1,
+    numRows: 2,
+    numCols: 9,
+  });
+  assert.deepStrictEqual(
+    summarySheet._deleteRowsCalls,
+    [{ rowPosition: 3, howMany: 1 }],
+    'Shrinking outreach rollup must trim only stale trailing rows'
+  );
+  assert.strictEqual(
+    summarySheet._styleCalls,
+    1,
+    'Matching header row must not trigger redundant styleHeaderRange_ calls'
+  );
+  assert.strictEqual(summarySheet._rows.length, 2);
+  assert.strictEqual(summarySheet._rows[1][0], 'the_athletic');
+
+  // Header mismatch re-triggers styling
+  summarySheet.getRange(1, 1, 1, 1).setValues([['Legacy Source']]);
+  const styleBeforeMismatch = summarySheet._styleCalls;
+  ctx.runOutreachAttributionRollup();
+  assert.strictEqual(
+    summarySheet._styleCalls,
+    styleBeforeMismatch + 1,
+    'Header mismatch must re-apply styleHeaderRange_'
+  );
+
+  // Zero-segment rollup keeps row 1 headers and trims row 2+
+  sheets.Outreach_Referrals = createMockSheet('Outreach_Referrals', [refHeaders]);
+  ctx.runOutreachAttributionRollup();
+  assert.strictEqual(summarySheet._clearContentsCalls, 0);
+  assert.strictEqual(summarySheet._rows.length, 1);
+  assert.strictEqual(summarySheet._rows[0][0], 'UTM Source');
+  assert.deepStrictEqual(summarySheet._deleteRowsCalls.slice(-1)[0], {
+    rowPosition: 2,
+    howMany: 1,
+  });
+
+  // 21b. Mid-write setValues failure retains prior Outreach_Attribution_Rollup rows
+  const priorSummaryRows = [
+    [
+      'UTM Source',
+      'UTM Campaign',
+      'UTM Content',
+      'Cookieless Landings',
+      'Consented Visits',
+      'Game Starts',
+      'Press Kit Downloads',
+      'Last Referral At',
+      'Rollup Updated At',
+    ],
+    [
+      'prior_partner',
+      'partner_outreach_en',
+      'hero_cta',
+      9,
+      2,
+      1,
+      0,
+      '2026-12-21T00:00:00.000Z',
+      '2026-12-21T03:00:00.000Z',
+    ],
+  ];
+  const failRun = loadAnalyticsGas({
+    Outreach_Referrals: initialReferrals,
+    Outreach_Attribution_Rollup: priorSummaryRows,
+  });
+  const failSummary = failRun.sheets.Outreach_Attribution_Rollup;
+  failSummary._setFailNextSetValues(new Error('Simulated Sheets RPC timeout on outreach rollup'));
+  assert.throws(
+    () => failRun.ctx.runOutreachAttributionRollup(),
+    /Simulated Sheets RPC timeout on outreach rollup/
+  );
+  assert.strictEqual(failSummary._clearContentsCalls, 0);
+  assert.strictEqual(failSummary._deleteRowsCalls.length, 0);
+  assert.deepStrictEqual(
+    failSummary._rows,
+    priorSummaryRows,
+    'Simulated setValues failure must leave prior Outreach_Attribution_Rollup rows intact'
+  );
+
+  console.log(
+    '  ✓ runOutreachAttributionRollup overwrites in place, trims trailing rows, skips redundant styling, and retains prior rows on setValues failure'
   );
 }
 
