@@ -56,19 +56,19 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=113" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=113" />
-<link rel="modulepreload" href="../../games/chunks/chunk-BZQT4LRG.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-Q6CAK6PV.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-SHAQT3WJ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=113"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=113" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=115" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=115" />
+<link rel="modulepreload" href="../../games/chunks/chunk-CKP3X6DG.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-DQ6FPNQW.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-KEEYOI4Q.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=115"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=115" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=113"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=115"/>
 </noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=113" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=115" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=113"/>
+<link rel="stylesheet" href="../../games/footy-gameplay-deferred.min.css?v=115"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -888,9 +888,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=113"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=113"></script>
-<script defer src="../../games/footy-permalink.min.js?v=113"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=115"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=115"></script>
+<script defer src="../../games/footy-permalink.min.js?v=115"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 8, "main_player": {"player_id": 640428, "name": "Eduardo Camavinga", "nationality": "France", "position": "Midfield", "peak_value_eur": 100000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/640428-1668500874.jpg?lm=1"}, "teammates": [{"player_id": 371998, "name": "Vinicius Junior", "nationality": "Brazil", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/371998-1761575144.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 203, "flag": "🇧🇷"}, {"player_id": 296622, "name": "Marco Asensio", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/296622-1765459707.png?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 79, "flag": "🇪🇸"}, {"player_id": 486049, "name": "Jérémy Doku", "nationality": "Belgium", "position": "Attack", "peak_value_eur": 75000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/486049-1743670159.jpg?lm=1", "shared_clubs": ["Rennes"], "matches_together": 35, "flag": "🇧🇪"}, {"player_id": 192279, "name": "Kepa Arrizabalaga", "nationality": "Spain", "position": "Goalkeeper", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/192279-1661855851.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 18, "flag": "🇪🇸"}, {"player_id": 319745, "name": "Dani Ceballos", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/319745-1723666162.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 113, "flag": "🇪🇸"}, {"player_id": 538977, "name": "Georginio Rutter", "nationality": "France", "position": "Attack", "peak_value_eur": 32000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/538977-1727785742.jpg?lm=1", "shared_clubs": ["Rennes"], "matches_together": 5, "flag": "🇫🇷"}, {"player_id": 404839, "name": "Andriy Lunin", "nationality": "Ukraine", "position": "Goalkeeper", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/404839-1701294131.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 60, "flag": "🇺🇦"}, {"player_id": 659543, "name": "Matthis Abline", "nationality": "France", "position": "Attack", "peak_value_eur": 22000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/659543-1704213657.jpg?lm=1", "shared_clubs": ["Rennes"], "matches_together": 1, "flag": "🇫🇷"}, {"player_id": 157501, "name": "M'Baye Niang", "nationality": "Senegal", "position": "Attack", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/157501-1695124679.png?lm=1", "shared_clubs": ["Rennes"], "matches_together": 44, "flag": "🇸🇳"}, {"player_id": 711969, "name": "Lorenz Assignon", "nationality": "France", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/711969-1753307527.jpg?lm=1", "shared_clubs": ["Rennes"], "matches_together": 1, "flag": "🇫🇷"}]};
@@ -912,7 +912,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=113"></script>
-<script defer src="../../games/engines/teammates.min.js?v=113"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=115"></script>
+<script defer src="../../games/engines/teammates.min.js?v=115"></script>
 </body>
 </html>

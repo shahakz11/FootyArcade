@@ -1488,4 +1488,197 @@ test('renders EN & ES comeback banners, streak pills, dynamic CTA targets, and s
   );
 });
 
+test('persists repair_available in Lobby/Stats and renders compact post-game modal repair strip (EN & ES) with mode/dismissal guards', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const days = [-6, -5, -4, -3, -2].map((delta) => shift(today, delta));
+
+  const makePostTodayStore = (hRef) => {
+    const todayNum = hRef.FootyUI.getGamePuzzleNum('top_transfers', today);
+    return {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 6,
+        won: 6,
+        streak: 1,
+        bestStreak: 5,
+        lastPlayedDate: today,
+        lastPuzzleNum: todayNum,
+        history: {
+          ...Object.fromEntries(
+            days.map((date, idx) => [String(100 + idx), { won: true, score: 5, maxScore: 5, date }])
+          ),
+          [String(todayNum)]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 1,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: today,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    };
+  };
+
+  // 1) EN Lobby + Stats after today's first play
+  const hRef = createHarness({ pathname: '/index.html' });
+  const postTodayStore = makePostTodayStore(hRef);
+
+  const hLobbyEn = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: postTodayStore,
+  });
+  const stripEn = hLobbyEn.document.createElement('div');
+  stripEn.id = 'fa-daily-progress-strip';
+  hLobbyEn.document.body.appendChild(stripEn);
+  hLobbyEn.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+
+  assert.ok(
+    stripEn.innerHTML.includes('5-DAY STREAK · REPAIRABLE'),
+    'EN lobby progress strip must keep 5-DAY STREAK · REPAIRABLE after today first play'
+  );
+  const lobbyBannerEn = hLobbyEn.document.getElementById('fa-streak-risk-banner');
+  assert.ok(lobbyBannerEn, 'EN lobby comeback banner must stay visible after today first play');
+  assert.ok(
+    lobbyBannerEn.innerHTML.includes('Your 5-day Played Streak can be repaired!'),
+    'EN lobby comeback banner must display recoverableStreak (5)'
+  );
+
+  const statsDataEn = hLobbyEn.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(statsDataEn.playedTodayCount, 1);
+  assert.strictEqual(statsDataEn.comebackStatus, 'repair_available');
+  assert.strictEqual(statsDataEn.displayArcadeStreak, 5);
+  assert.ok(statsDataEn.comebackCta?.href?.endsWith('_d1.html'));
+
+  hLobbyEn.FootyUI.openStatsModal('lobby');
+  const statsModalEn = hLobbyEn.document.getElementById('stats-modal');
+  assert.ok(
+    statsModalEn.innerHTML.includes('id="stats-streak-comeback-cta"'),
+    'Stats modal must keep comeback repair CTA visible after today first play'
+  );
+  hLobbyEn.FootyUI.closeStatsModal();
+
+  // 2) Direct-to-game post-game modal repair strip in EN & ES + telemetry
+  for (const cfg of [
+    {
+      lang: 'en',
+      pathname: '/games/top_transfers.html',
+      prompt: 'Restore your 5-day streak',
+      cta: 'Repair Yesterday',
+      hrefPrefix: '/games/',
+    },
+    {
+      lang: 'es',
+      pathname: '/es/games/top_transfers.html',
+      prompt: 'Restaura tu racha de 5 días',
+      cta: 'Reparar ayer',
+      hrefPrefix: '/es/games/',
+    },
+  ]) {
+    const hGame = createHarness({
+      pathname: cfg.pathname,
+      initialStore: postTodayStore,
+    });
+    const tracked = [];
+    const origTrack = hGame.FootyUI.trackEvent;
+    hGame.FootyUI.trackEvent = (name, params) => {
+      tracked.push({ name, params });
+      return origTrack?.(name, params);
+    };
+
+    const modalEl = hGame.document.createElement('div');
+    modalEl.id = 'result-modal';
+    modalEl.className = 'hidden';
+    const cardEl = hGame.document.createElement('div');
+    cardEl.className = 'fa-modal-card';
+    modalEl.appendChild(cardEl);
+    hGame.document.body.appendChild(modalEl);
+
+    const modal = new hGame.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+      bestStreak: 5,
+      gameId: 'top_transfers',
+      skipConfetti: true,
+    });
+
+    const row = hGame.document.getElementById('modal-arcade-streak-row');
+    assert.ok(row, `${cfg.lang} post-game modal must render #modal-arcade-streak-row`);
+    assert.ok(
+      row.innerHTML.includes('id="modal-arcade-repair-strip"'),
+      `${cfg.lang} post-game modal must render #modal-arcade-repair-strip`
+    );
+    assert.ok(
+      row.innerHTML.includes(cfg.prompt),
+      `${cfg.lang} repair strip must include "${cfg.prompt}"`
+    );
+    assert.ok(
+      row.innerHTML.includes(cfg.cta),
+      `${cfg.lang} repair strip must include "${cfg.cta}"`
+    );
+    assert.ok(
+      new RegExp(`href="${cfg.hrefPrefix}[a-z_]+_d1\\.html"`).test(row.innerHTML),
+      `${cfg.lang} repair CTA must link to an unplayed yesterday _d1.html puzzle`
+    );
+
+    // Hidden in Pass-and-Play mode
+    modal.show({
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+      bestStreak: 5,
+      gameId: 'top_transfers',
+      isPassAndPlay: true,
+      skipConfetti: true,
+    });
+    assert.ok(
+      !row.innerHTML.includes('id="modal-arcade-repair-strip"'),
+      `${cfg.lang} repair strip must hide during Pass-and-Play mode`
+    );
+
+    // Hidden on archive play
+    modal.show({
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+      bestStreak: 5,
+      gameId: 'top_transfers',
+      isBackInTime: true,
+      skipConfetti: true,
+    });
+    assert.ok(
+      !row.innerHTML.includes('id="modal-arcade-repair-strip"'),
+      `${cfg.lang} repair strip must hide during archive plays`
+    );
+
+    // Hidden after daily dismissal
+    hGame.FootyUI.dismissStreakRiskBanner(today);
+    modal.show({
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+      bestStreak: 5,
+      gameId: 'top_transfers',
+      skipConfetti: true,
+    });
+    assert.ok(
+      !row.innerHTML.includes('id="modal-arcade-repair-strip"'),
+      `${cfg.lang} repair strip must hide after streak alert is dismissed today`
+    );
+  }
+});
+
 console.log(`\nAll ${passed} streak freeze, repair, backup, alert, and milestone tests passed!`);

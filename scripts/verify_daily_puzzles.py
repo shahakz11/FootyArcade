@@ -266,7 +266,6 @@ except ImportError:
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.llm_verify_utils import (
-    DEFAULT_GEMINI_MODELS,
     DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
     NON_RETRYABLE_HTTP_CODES as NON_RETRYABLE_HTTP_CODES,
     ModelHealthTracker as ModelHealthTracker,
@@ -277,6 +276,7 @@ from scripts.llm_verify_utils import (
     evaluate_anyone_but_numeric_cutoffs,
     expand_player_aliases,
     get_gemini_api_key,
+    get_gemini_models,
     load_career_stats_profiles_lookup,
     max_answers_for_category,
     update_anyone_but_csv_pools,
@@ -322,15 +322,28 @@ def footy_canonical_club(s):
 FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 
-PRIMARY_AI_MODELS = [
-    {"provider": "gemini", "model": model_name, "use_search": True}
-    for model_name in DEFAULT_GEMINI_MODELS
-]
 
-CONSENSUS_AI_MODELS = [
-    {"provider": "gemini", "model": model_name, "use_search": True}
-    for model_name in (DEFAULT_GEMINI_MODELS[1:] + DEFAULT_GEMINI_MODELS[:1])
-]
+def build_primary_ai_models(models=None):
+    """Builds the ordered search-grounded Gemini model list, honoring GEMINI_AUDIT_MODELS."""
+    model_names = tuple(models) if models is not None else get_gemini_models()
+    return [
+        {"provider": "gemini", "model": model_name, "use_search": True}
+        for model_name in model_names
+    ]
+
+
+def build_consensus_ai_models(models=None):
+    """Builds the rotated search-grounded Gemini consensus model list, honoring GEMINI_AUDIT_MODELS."""
+    model_names = tuple(models) if models is not None else get_gemini_models()
+    rotated = model_names[1:] + model_names[:1]
+    return [
+        {"provider": "gemini", "model": model_name, "use_search": True} for model_name in rotated
+    ]
+
+
+PRIMARY_AI_MODELS = build_primary_ai_models()
+
+CONSENSUS_AI_MODELS = build_consensus_ai_models()
 
 
 def _build_master_club_set(clubs_path):
@@ -1139,11 +1152,11 @@ def cross_examine_pool_with_ai(
         concurrency_semaphore=concurrency_semaphore,
     )
     if res1.get("status") in ("skipped", "error"):
-        return {"status": "skipped", "reason": res1.get("reason", "Model query failed")}
+        return res1
 
     model1_players = res1.get("qualifying_players", [])
     if not isinstance(model1_players, list):
-        return {"status": "skipped", "reason": "Invalid response structure from Model 1"}
+        return {"status": "error", "reason": "Invalid response structure from Model 1"}
 
     lookup = (
         catalog_lookup if isinstance(catalog_lookup, dict) else _default_player_catalog_lookup()

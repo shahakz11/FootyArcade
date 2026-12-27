@@ -912,6 +912,391 @@ class TestLlmVerifyUtils(unittest.TestCase):
         with open(csv_path, "rb") as f:
             self.assertEqual(f.read(), original_content)
 
+    def test_default_gemini_models_includes_gemini_2_5_fallbacks(self):
+        from scripts.llm_verify_utils import supports_gemini_thinking_level
+
+        self.assertIn("gemini-2.5-flash", DEFAULT_GEMINI_MODELS)
+        self.assertIn("gemini-2.5-flash-lite", DEFAULT_GEMINI_MODELS)
+        self.assertFalse(supports_gemini_thinking_level("gemini-2.5-flash"))
+        self.assertFalse(supports_gemini_thinking_level("gemini-2.5-flash-lite"))
+
+    def test_gemini_audit_models_env_override_in_utils_and_verify_daily_puzzles(self):
+        from scripts.llm_verify_utils import get_gemini_models
+        from scripts.verify_daily_puzzles import (
+            build_consensus_ai_models,
+            build_primary_ai_models,
+        )
+
+        with patch.dict(os.environ, {"GEMINI_AUDIT_MODELS": ""}, clear=False):
+            self.assertEqual(get_gemini_models(), DEFAULT_GEMINI_MODELS)
+
+        with patch.dict(os.environ, {"GEMINI_AUDIT_MODELS": " , ,  "}, clear=False):
+            self.assertEqual(get_gemini_models(), DEFAULT_GEMINI_MODELS)
+
+        with patch.dict(
+            os.environ,
+            {
+                "GEMINI_AUDIT_MODELS": " gemini-2.5-flash , gemini-2.5-flash-lite , gemini-2.5-flash "
+            },
+            clear=False,
+        ):
+            self.assertEqual(
+                get_gemini_models(),
+                ("gemini-2.5-flash", "gemini-2.5-flash-lite"),
+            )
+            primary = build_primary_ai_models()
+            consensus = build_consensus_ai_models()
+            self.assertEqual(
+                primary,
+                [
+                    {"provider": "gemini", "model": "gemini-2.5-flash", "use_search": True},
+                    {"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True},
+                ],
+            )
+            self.assertEqual(
+                consensus,
+                [
+                    {"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True},
+                    {"provider": "gemini", "model": "gemini-2.5-flash", "use_search": True},
+                ],
+            )
+
+            captured_urls = []
+
+            def fake_urlopen(req, timeout=25):
+                captured_urls.append(req.full_url)
+                return _FakeResponse('{"ok": true}')
+
+            with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                res = call_gemini("sys", "usr", api_key="KEY")
+            self.assertEqual(res, {"ok": True, "model_used": "gemini-2.5-flash"})
+            self.assertEqual(len(captured_urls), 1)
+            self.assertIn("/models/gemini-2.5-flash:generateContent", captured_urls[0])
+
+        # Single-model override rotates cleanly without errors
+        with patch.dict(os.environ, {"GEMINI_AUDIT_MODELS": "gemini-2.5-flash-lite"}, clear=False):
+            self.assertEqual(
+                build_consensus_ai_models(),
+                [{"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True}],
+            )
+
+    def test_extract_http_error_detail_preserves_long_429_message_and_quota_violations(self):
+        from scripts.llm_verify_utils import _extract_http_error_detail
+
+        err_429 = urllib.error.HTTPError(
+            "https://example.test", 429, "Too Many Requests", Message(), None
+        )
+        long_google_429 = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": (
+                        "You exceeded your current quota, please check your plan and billing details. "
+                        "For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. "
+                        "To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit.\n"
+                        "* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, "
+                        "limit: 0, model: gemini-3.8-flash\n"
+                        "* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, "
+                        "limit: 0, model: gemini-3.8-flash"
+                    ),
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                    "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                                    "quotaValue": "0",
+                                },
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_input_token_count",
+                                    "quotaId": "GenerateContentInputTokensPerModelPerMinute-FreeTier",
+                                    "quotaValue": 0,
+                                },
+                            ],
+                        },
+                        {
+                            "@type": "type.googleapis.com/google.rpc.Help",
+                            "links": [{"url": "https://ai.google.dev/gemini-api/docs/rate-limits"}],
+                        },
+                    ],
+                }
+            }
+        )
+
+        detail = _extract_http_error_detail(err_429, long_google_429)
+        self.assertIn("RESOURCE_EXHAUSTED", detail)
+        self.assertIn("limit: 0", detail)
+        self.assertIn(
+            "quotaMetric=generativelanguage.googleapis.com/generate_content_free_tier_requests",
+            detail,
+        )
+        self.assertIn("quotaId=GenerateRequestsPerDayPerProjectPerModel-FreeTier", detail)
+        self.assertIn("quotaValue=0", detail)
+
+    def test_is_daily_quota_exhausted_detects_multiline_limit_zero_and_json_quota_value(self):
+        err_429 = urllib.error.HTTPError(
+            "https://example.test", 429, "Too Many Requests", Message(), None
+        )
+        err_500 = urllib.error.HTTPError(
+            "https://example.test", 500, "Internal Server Error", Message(), None
+        )
+
+        multiline_limit_zero = (
+            "You exceeded your current quota, please check your plan and billing details.\n"
+            "* Metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-3.8-flash"
+        )
+        json_multiline_limit_zero = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": multiline_limit_zero,
+                }
+            }
+        )
+        json_quota_value_str_zero = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Resource has been exhausted.",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                    "quotaValue": "0",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            }
+        )
+        json_quota_value_int_zero = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Resource has been exhausted.",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                    "quotaValue": 0,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            }
+        )
+        json_rpm_nonzero = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Quota exceeded for metric: requests, limit: 15",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                    "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                                    "quotaValue": "15",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            }
+        )
+
+        self.assertTrue(is_daily_quota_exhausted(err_429, multiline_limit_zero))
+        self.assertTrue(is_daily_quota_exhausted(err_429, json_multiline_limit_zero))
+        self.assertTrue(is_daily_quota_exhausted(err_429, json_quota_value_str_zero))
+        self.assertTrue(is_daily_quota_exhausted(err_429, json_quota_value_int_zero))
+        self.assertFalse(is_daily_quota_exhausted(err_429, json_rpm_nonzero))
+        self.assertFalse(is_daily_quota_exhausted(err_429, "Quota exceeded, limit: 0.5"))
+        self.assertFalse(is_daily_quota_exhausted(err_500, json_quota_value_str_zero))
+
+    def test_call_gemini_short_circuits_on_zero_quota_and_mid_loop_unhealthy_status(self):
+        from scripts.llm_verify_utils import ModelHealthTracker
+
+        # Case 1: Zero-quota structured 429 trips circuit breaker on first request and falls back to 2.5
+        tracker_zero = ModelHealthTracker(max_consecutive_429=2)
+        calls_zero = []
+        sleeps_zero = []
+        zero_quota_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "You exceeded your current quota.\n* Metric: free_tier_requests, limit: 0",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                    "quotaValue": "0",
+                                }
+                            ],
+                        }
+                    ],
+                }
+            }
+        ).encode("utf-8")
+
+        def fake_urlopen_zero(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            calls_zero.append(model_name)
+            if model_name == "gemini-3.8-flash":
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    429,
+                    "Too Many Requests",
+                    Message(),
+                    io.BytesIO(zero_quota_body),
+                )
+            return _FakeResponse('{"ok": true}')
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen_zero),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res_zero = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-3.8-flash", "gemini-2.5-flash"],
+                max_attempts=3,
+                health_tracker=tracker_zero,
+                sleep_fn=sleeps_zero.append,
+            )
+
+        self.assertEqual(res_zero, {"ok": True, "model_used": "gemini-2.5-flash"})
+        self.assertEqual(calls_zero, ["gemini-3.8-flash", "gemini-2.5-flash"])
+        self.assertEqual(sleeps_zero, [])
+        self.assertTrue(tracker_zero.is_unhealthy("gemini", "gemini-3.8-flash"))
+
+        # Case 2: Another worker marks model unhealthy while current worker is sleeping before retry
+        tracker_mid = ModelHealthTracker(max_consecutive_429=3)
+        calls_mid = []
+
+        def fake_urlopen_mid(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            calls_mid.append(model_name)
+            if model_name == "gemini-3.8-flash":
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", Message(), None
+                )
+            return _FakeResponse('{"ok": true}')
+
+        def fake_sleep_marks_unhealthy(_sec):
+            tracker_mid.mark_unhealthy("gemini", "gemini-3.8-flash", 429, "marked by peer worker")
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen_mid),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res_mid = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-3.8-flash", "gemini-2.5-flash"],
+                max_attempts=3,
+                health_tracker=tracker_mid,
+                sleep_fn=fake_sleep_marks_unhealthy,
+            )
+
+        self.assertEqual(res_mid, {"ok": True, "model_used": "gemini-2.5-flash"})
+        self.assertEqual(calls_mid, ["gemini-3.8-flash", "gemini-2.5-flash"])
+
+        # Case 3: Another worker marks model unhealthy while current worker is waiting in rate_limiter.acquire
+        tracker_rl = ModelHealthTracker(max_consecutive_429=2)
+        calls_rl = []
+
+        class _MarkingRateLimiter:
+            def acquire(self, _provider):
+                if not tracker_rl.is_unhealthy("gemini", "gemini-3.8-flash"):
+                    tracker_rl.mark_unhealthy(
+                        "gemini", "gemini-3.8-flash", 429, "marked while waiting for rate limiter"
+                    )
+
+            def backoff(self, _provider, _delay):
+                pass
+
+        def fake_urlopen_rl(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            calls_rl.append(model_name)
+            return _FakeResponse('{"ok": true}')
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen_rl):
+            res_rl = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-3.8-flash", "gemini-2.5-flash"],
+                max_attempts=2,
+                health_tracker=tracker_rl,
+                rate_limiter=_MarkingRateLimiter(),
+            )
+
+        self.assertEqual(res_rl, {"ok": True, "model_used": "gemini-2.5-flash"})
+        self.assertEqual(calls_rl, ["gemini-2.5-flash"])
+
+        # Case 4: Two concurrent workers hitting transient 429s send at most max_consecutive_429 requests
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        from scripts.llm_verify_utils import ProviderRateLimiter
+
+        tracker_concurrent = ModelHealthTracker(max_consecutive_429=2)
+        limiter_concurrent = ProviderRateLimiter(min_interval_sec=0.02)
+        concurrent_counts = {}
+        count_lock = threading.Lock()
+
+        def fake_urlopen_concurrent(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            with count_lock:
+                concurrent_counts[model_name] = concurrent_counts.get(model_name, 0) + 1
+            if model_name == "gemini-3.8-flash":
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", Message(), None
+                )
+            return _FakeResponse('{"ok": true}')
+
+        def _worker(_idx):
+            return call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-3.8-flash", "gemini-2.5-flash"],
+                max_attempts=2,
+                retry_429_sleep=0.05,
+                health_tracker=tracker_concurrent,
+                rate_limiter=limiter_concurrent,
+            )
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen_concurrent),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            results = list(pool.map(_worker, range(2)))
+
+        for res in results:
+            self.assertEqual(res, {"ok": True, "model_used": "gemini-2.5-flash"})
+        self.assertLessEqual(concurrent_counts.get("gemini-3.8-flash", 0), 2)
+        self.assertEqual(concurrent_counts.get("gemini-2.5-flash"), 2)
+        self.assertTrue(tracker_concurrent.is_unhealthy("gemini", "gemini-3.8-flash"))
+
 
 if __name__ == "__main__":
     unittest.main()

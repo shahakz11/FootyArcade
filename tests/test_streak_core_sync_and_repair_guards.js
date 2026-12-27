@@ -65,9 +65,12 @@ async function run() {
   const { FootyStorage } = await import(
     pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'storage.js')).href
   );
-  const { getArcadeStreakState, recordYesterdayRepair } = await import(
-    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'streak-core.js')).href
-  );
+  const {
+    getArcadeStreakState,
+    recordYesterdayRepair,
+    computeArcadeStreakMetrics,
+    readAllDailyGameRecords,
+  } = await import(pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'streak-core.js')).href);
 
   // Ensure modal/milestones are unloaded and lazy loader is never invoked
   let lazyLoadCount = 0;
@@ -294,6 +297,119 @@ async function run() {
     const liveRes = liveStorage.recordResult(10, true, 5, 5, false, 'win', { puzzleDate: today });
     assert.strictEqual(liveRes.streak, 3, 'Per-game streak must continue to 3 after repair');
     assert.strictEqual(liveRes.arcadeStreakUpdate.current, 4);
+  });
+
+  // Post-today comeback persistence & freeze deduplication guards
+  test('Post-today play after missed yesterday with 0 freezes keeps repair_available and prevents duplicate freeze award on repair', () => {
+    const d4 = shiftUtc(today, -4);
+    const d5 = shiftUtc(today, -5);
+    const d6 = shiftUtc(today, -6);
+
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 5,
+        won: 5,
+        streak: 5,
+        bestStreak: 5,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          4: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d6 },
+          5: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+          6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 5,
+        best: 5,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 5,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    // 1) Play today's puzzle first -> current drops to 1, lastEarnedAtStreak stays 5
+    const liveStorage = new FootyStorage('top_transfers');
+    const liveRes = liveStorage.recordResult(10, true, 5, 5, false, 'win', { puzzleDate: today });
+    assert.strictEqual(liveRes.arcadeStreakUpdate.current, 1);
+    assert.strictEqual(liveRes.arcadeStreakUpdate.lastEarnedAtStreak, 5);
+
+    const postPlayMetrics = computeArcadeStreakMetrics(readAllDailyGameRecords(), today);
+    assert.strictEqual(postPlayMetrics.playedToday, true);
+    assert.strictEqual(postPlayMetrics.currentArcadeStreak, 1);
+    assert.strictEqual(postPlayMetrics.comebackStatus, 'repair_available');
+    assert.strictEqual(postPlayMetrics.isRecoverable, true);
+    assert.strictEqual(postPlayMetrics.missedDate, d1);
+    assert.strictEqual(postPlayMetrics.recoverableStreak, 5);
+
+    // 2) Repair yesterday -> bridges to 7, must NOT double-award freeze at step 5
+    globalThis.location.pathname = '/games/top_transfers_d1.html';
+    const d1Storage = new FootyStorage('top_transfers');
+    const repairRes = d1Storage.recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    assert.strictEqual(repairRes.arcadeStreakUpdate.repaired, true);
+    assert.strictEqual(repairRes.arcadeStreakUpdate.current, 7);
+    assert.strictEqual(
+      repairRes.arcadeStreakUpdate.freezeEarned,
+      false,
+      'Post-today repair must not double-award freeze when no new 5-day step is crossed'
+    );
+    assert.strictEqual(repairRes.arcadeStreakUpdate.freezes, 0);
+
+    const afterRepairMetrics = computeArcadeStreakMetrics(readAllDailyGameRecords(), today);
+    assert.strictEqual(afterRepairMetrics.comebackStatus, 'none');
+    assert.strictEqual(afterRepairMetrics.currentArcadeStreak, 7);
+  });
+
+  test('Post-today repair awards a freeze when bridged streak crosses a new 5-day multiple', () => {
+    const d4 = shiftUtc(today, -4);
+    const d5 = shiftUtc(today, -5);
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 4,
+        won: 4,
+        streak: 4,
+        bestStreak: 4,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          5: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+          6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 4,
+        best: 4,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    globalThis.location.pathname = '/games/top_transfers_d1.html';
+    const repairRes = new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', {
+      puzzleDate: d1,
+    });
+    assert.strictEqual(repairRes.arcadeStreakUpdate.current, 6);
+    assert.strictEqual(
+      repairRes.arcadeStreakUpdate.freezeEarned,
+      true,
+      'Bridging 4 -> 6 crosses 5-day multiple and must award 1 freeze'
+    );
+    assert.strictEqual(repairRes.arcadeStreakUpdate.freezes, 1);
+    assert.strictEqual(repairRes.arcadeStreakUpdate.lastEarnedAtStreak, 5);
   });
 
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');

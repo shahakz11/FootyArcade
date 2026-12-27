@@ -6127,6 +6127,193 @@ async function runTests() {
     );
   }
 
+  // ── Regression: Pack filtering, Club Connect revealed answer, and deferred turn timer ──
+  {
+    const {
+      pnp,
+      fetchedUrls,
+      document: doc,
+    } = createTestEnv({
+      pathname: '/games/club_connect.html',
+    });
+    const origGetById = doc.getElementById.bind(doc);
+    const modalEls = {};
+    doc.getElementById = (id) => {
+      const found = origGetById(id);
+      if (found) return found;
+      if (!modalEls[id]) modalEls[id] = createFakeElement('div');
+      return modalEls[id];
+    };
+
+    // 1. resolveGamePageUrl sanitizes incompatible league packs
+    assert.strictEqual(
+      pnp.resolveGamePageUrl('club_connect', 'world-cup').includes('league=world-cup'),
+      false,
+      'resolveGamePageUrl must strip world-cup for club_connect'
+    );
+    assert.strictEqual(
+      pnp
+        .resolveGamePageUrl('club_connect', 'champions-league')
+        .includes('league=champions-league'),
+      true,
+      'resolveGamePageUrl must preserve compatible champions-league pack for club_connect'
+    );
+    assert.strictEqual(
+      pnp.resolveGamePageUrl('linem_up', 'europa-league').includes('league=europa-league'),
+      true,
+      'resolveGamePageUrl must preserve compatible europa-league pack for linem_up'
+    );
+
+    // 2. renderResultModal filters excluded packs and renders getRevealedAnswer()
+    const ccAdapter = {
+      gameId: 'club_connect',
+      initialLives: 3,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 42,
+      getRevealedAnswer: () => ({ label: 'THE MYSTERY CLUB WAS', value: 'Mainz 05' }),
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+    pnp.startMatch(ccAdapter, {
+      p1Name: 'Alice',
+      p2Name: 'Bob',
+      livesPerPlayer: 3,
+      shotClockSeconds: 15,
+    });
+    pnp.onMatchEnd({ reason: 'manual_end' });
+    const resultModal = origGetById('fa-pnp-result-modal');
+    assert.ok(resultModal, 'club_connect result modal must mount');
+    assert.strictEqual(
+      resultModal.innerHTML.includes('value="world-cup"'),
+      false,
+      'club_connect result modal pack select must exclude world-cup'
+    );
+    assert.strictEqual(
+      resultModal.innerHTML.includes('value="champions-league"'),
+      true,
+      'club_connect result modal pack select must include champions-league'
+    );
+    assert.strictEqual(
+      resultModal.innerHTML.includes('id="fa-pnp-result-answer"'),
+      true,
+      'result modal must render #fa-pnp-result-answer when getRevealedAnswer() returns a value'
+    );
+    assert.strictEqual(
+      resultModal.innerHTML.includes('THE MYSTERY CLUB WAS') &&
+        resultModal.innerHTML.includes('Mainz 05'),
+      true,
+      'result modal must include revealed answer label and club name'
+    );
+
+    // 3. rematch guards incompatible requestedPack (falls back to '' instead of fetching world-cup)
+    fetchedUrls.length = 0;
+    await pnp.rematch(null, { packSlug: 'world-cup' });
+    assert.strictEqual(
+      fetchedUrls.some((u) => u.includes('world-cup')),
+      false,
+      'rematch must not fetch excluded world-cup pack for club_connect'
+    );
+
+    // 4. switchGameBtn sanitizes chosenPack against targetGameId
+    const {
+      window: switchWin,
+      pnp: switchPnp,
+      document: switchDoc,
+    } = createTestEnv({
+      pathname: '/games/player_chain.html',
+    });
+    let navigatedUrl = '';
+    switchWin.location.assign = (u) => {
+      navigatedUrl = u;
+    };
+    const origSwitchGetById = switchDoc.getElementById.bind(switchDoc);
+    const switchEls = {};
+    switchDoc.getElementById = (id) => {
+      const found = origSwitchGetById(id);
+      if (found) return found;
+      if (!switchEls[id]) switchEls[id] = createFakeElement('div');
+      return switchEls[id];
+    };
+    const pcAdapter = {
+      gameId: 'player_chain',
+      initialLives: 3,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 10,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+    switchPnp.startMatch(pcAdapter, {
+      p1Name: 'A',
+      p2Name: 'B',
+      livesPerPlayer: 3,
+      packSlug: 'world-cup',
+    });
+    switchPnp.onMatchEnd({ reason: 'manual_end' });
+    switchEls['fa-pnp-game-select'].value = 'club_connect';
+    switchEls['fa-pnp-result-pack-select'].value = 'world-cup';
+    switchEls['fa-pnp-switch-game-btn'].click();
+    assert.ok(
+      navigatedUrl.includes('club_connect.html?mode=pass-and-play'),
+      'switchGameBtn must navigate to target game'
+    );
+    assert.strictEqual(
+      navigatedUrl.includes('league=world-cup'),
+      false,
+      'switchGameBtn must drop incompatible world-cup pack when switching to club_connect'
+    );
+
+    // 5. deferTurnTimer holds shot clock until startTurnTimer() is called
+    const { pnp: timerPnp, kit: timerKit } = createTestEnv({
+      pathname: '/games/more_or_less.html',
+    });
+    const molTimerAdapter = {
+      gameId: 'more_or_less',
+      initialLives: 3,
+      anchorSelector: '#arena-section',
+      getPuzzleNum: () => 5,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+    timerPnp.startMatch(molTimerAdapter, {
+      p1Name: 'P1',
+      p2Name: 'P2',
+      livesPerPlayer: 3,
+      shotClockSeconds: 15,
+    });
+    assert.strictEqual(timerPnp.isTimerRunning(), true, 'timer must run after startMatch');
+    timerPnp.onGuessResult({ isCorrect: true, deferTurnTimer: true });
+    assert.strictEqual(
+      timerPnp.isTimerRunning(),
+      false,
+      'onGuessResult({ deferTurnTimer: true }) must not start shot clock interval immediately'
+    );
+    assert.strictEqual(
+      timerPnp.getState().turnTimeRemaining,
+      15,
+      'turnTimeRemaining must reset to full shotClockSeconds while deferred'
+    );
+    assert.strictEqual(
+      typeof timerPnp.startTurnTimer,
+      'function',
+      'FootyPassAndPlay must export startTurnTimer'
+    );
+    assert.strictEqual(
+      typeof timerKit.startTurnTimer,
+      'function',
+      'FootyEngineKit must forward startTurnTimer'
+    );
+    timerKit.startTurnTimer();
+    assert.strictEqual(
+      timerPnp.isTimerRunning(),
+      true,
+      'startTurnTimer() must resume the shot clock interval'
+    );
+    timerPnp.exitToSolo();
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
