@@ -516,6 +516,7 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
         )
         self.assertIn("steps.resolve-slot.outputs.dry_run != 'true'", step_block)
         self.assertIn("steps.slot-guard.outputs.skip != 'true'", step_block)
+        self.assertIn("steps.window-guard.outputs.skip != 'true'", step_block)
         self.assertIn("steps.record-slot.outputs.instagram_succeeded == 'true'", step_block)
         self.assertIn("scripts/auto_reply_comments.py", step_block)
 
@@ -524,7 +525,13 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
         self.assertIn('CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"', self.workflow_text)
 
     def test_early_slot_gate_and_always_guards_in_daily_shorts_workflow(self):
+        window_guard_idx = self.workflow_text.index("- name: Check Publish Window")
         slot_guard_idx = self.workflow_text.index("- name: Check Publishing Slot Ledger")
+        self.assertLess(
+            window_guard_idx,
+            slot_guard_idx,
+            "Check Publish Window must run before Check Publishing Slot Ledger",
+        )
         for heavy_step in (
             "- name: Set up FFmpeg",
             "- name: Install Python dependencies",
@@ -538,13 +545,17 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
                 f"{heavy_step} must run after Check Publishing Slot Ledger",
             )
         self.assertIn(
-            "if: always() && steps.slot-guard.outputs.skip != 'true' && "
+            "if: always() && steps.window-guard.outputs.skip != 'true' && "
+            "steps.slot-guard.outputs.skip != 'true' && "
             "steps.resolve-slot.outputs.dry_run != 'true' && "
             "steps.publish-shorts.outcome != 'skipped'",
             self.workflow_text,
         )
         self.assertGreaterEqual(
-            self.workflow_text.count("if: always() && steps.slot-guard.outputs.skip != 'true'"),
+            self.workflow_text.count(
+                "if: always() && steps.window-guard.outputs.skip != 'true' && "
+                "steps.slot-guard.outputs.skip != 'true'"
+            ),
             2,
         )
 

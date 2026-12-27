@@ -146,8 +146,9 @@ FootyUI.bootGamePermalink(
           .match(/^(.+?)\s*\(\s*(\d{4})\s*[-–—]\s*(\d{4})\s*\)$/);
         if (clubSpanMatch) {
           const targetClub = clubSpanMatch[1].trim();
-          const yearRange = `${clubSpanMatch[2]}–${clubSpanMatch[3]}`;
-          return `Top goalscorers for ${targetClub} (${yearRange}). 10th-place cutoff is ${lowestGoals} goals. The goals field MUST be senior goals scored specifically for ${targetClub} during ${yearRange} (do not include goals for other clubs or outside this year range), and club MUST match ${targetClub}. Verify if ${playerName} scored at least ${lowestGoals} goals for ${targetClub} in ${yearRange}.`;
+          const startYear = clubSpanMatch[2];
+          const yearRange = `${startYear}–${clubSpanMatch[3]}`;
+          return `Top goalscorers for ${targetClub} (${yearRange}). 10th-place cutoff is ${lowestGoals} goals. The goals field MUST be senior goals scored specifically for ${targetClub} during ${yearRange} (do not include goals for other clubs or outside this year range), and club MUST match ${targetClub}. If ${playerName} joined ${targetClub} before ${startYear}, you MUST subtract all pre-${startYear} seasons and never use full club career totals; return accepted=false if exact per-season splits cannot be verified. Verify if ${playerName} scored at least ${lowestGoals} goals for ${targetClub} in ${yearRange}.`;
         }
         const isDomesticLeague =
           /\b(?:premier\s*league|la\s*liga|serie\s*a|bundesliga|ligue\s*1|eredivisie|primeira\s*liga|liga\s*portugal|scottish\s*premiership|super\s*lig|süper\s*lig|mls|major\s*league\s*soccer|brasileirão|brasileirao|championship|pro\s*league)\b/i.test(

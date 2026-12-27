@@ -2085,7 +2085,7 @@ function ensureVarReviewsHeaders(sheet) {
       { name: 'Fee Amount', includes: ['fee'] },
       { name: 'Year', exact: ['year'] },
       { name: 'From Club', includes: ['from'] },
-      { name: 'To Club', includes: ['to'], excludeIncludes: ['visitor'] },
+      { name: 'To Club', exact: ['to', 'to_club'], includes: ['to club'] },
       { name: 'Goals', includes: ['goal'] },
       { name: 'Appearances', includes: ['app'] },
       { name: 'Nationality', includes: ['nation'] },
@@ -2133,13 +2133,13 @@ function buildVarReviewsRow(headers, data) {
     if (h === 'stat' || (h.includes('stat') && !h.includes('status'))) return data.stat || '';
     if (h.includes('fee')) return data.fee_amount || 0;
     if (h === 'year') return data.year || '';
+    if (h.includes('prompt')) return data.prompt || '';
     if (h.includes('from')) return data.from_club || '';
-    if (h.includes('to') && !h.includes('visitor')) return data.to_club || '';
+    if (h.includes('to club') || h === 'to_club' || h === 'to') return data.to_club || '';
     if (h.includes('goal')) return data.goals || 0;
     if (h.includes('app')) return data.appearances || '';
     if (h.includes('nation')) return data.nationality || '';
     if (h.includes('model')) return data.modelUsed || '';
-    if (h.includes('prompt')) return data.prompt || '';
     if (h.includes('response') || h.includes('raw')) return data.rawResponse || '';
     if (h.includes('payload') || h.includes('request')) return data.requestPayload || '';
     if (h.includes('error') || h.includes('exception')) return data.errorDetails || '';
@@ -3450,9 +3450,22 @@ function getVarGameCriteria_(gameId, theme, guess) {
       parsedTopScorers.club +
       "' within " +
       yearRange +
-      " (do NOT include goals scored for other clubs or outside that year range). You MUST return 'club' matching '" +
+      " (do NOT include goals scored for other clubs or outside that year range). If the player joined '" +
       parsedTopScorers.club +
-      "'. If their qualifying goals for '" +
+      "' before " +
+      parsedTopScorers.startYear +
+      ', you MUST subtract all pre-' +
+      parsedTopScorers.startYear +
+      ' seasons and NEVER use their full club career total; if exact per-season splits cannot be verified, you MUST return accepted=false.\n' +
+      "   * You MUST return 'club' matching '" +
+      parsedTopScorers.club +
+      "' and 'year' within " +
+      yearRange +
+      " (e.g. '" +
+      parsedTopScorers.startYear +
+      '-' +
+      parsedTopScorers.endYear +
+      "' or an in-window year). If their qualifying goals for '" +
       parsedTopScorers.club +
       "' equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.";
   } else if (parsedTopScorers && parsedTopScorers.mode === 'domestic_league') {
@@ -4403,6 +4416,14 @@ function handleVarCheck(payload) {
           } else if (!Number.isFinite(actualFee) || actualFee <= 0) {
             varResult.accepted = false;
             varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
+          } else if (actualFee > 250000000) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Transfer fee of ' +
+              formatFeeForReason_(actualFee) +
+              ' for ' +
+              guess +
+              ' exceeds the maximum valid transfer fee ceiling (€250M).';
           } else if (actualFee < cutoffFee) {
             varResult.accepted = false;
             varResult.reason =
@@ -4413,6 +4434,20 @@ function handleVarCheck(payload) {
               ' is below the 10th-place cutoff fee of ' +
               formatFeeForReason_(cutoffFee) +
               '.';
+          } else if (
+            !String(varResult.from_club || '').trim() ||
+            !String(varResult.to_club || '').trim()
+          ) {
+            varResult.accepted = false;
+            varResult.reason = 'Unable to verify both selling and buying clubs for ' + guess + '.';
+          } else if (clubMatchesTheme_(varResult.from_club, varResult.to_club)) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Self-transfer between ' +
+              varResult.from_club +
+              ' and ' +
+              varResult.to_club +
+              ' is not valid.';
           } else if (
             isClubMode &&
             (!varResult.to_club || !clubMatchesTheme_(varResult.to_club, theme))
@@ -4437,6 +4472,16 @@ function handleVarCheck(payload) {
           ) {
             varResult.accepted = false;
             varResult.reason = 'Outgoing transfers from ' + theme + ' are not valid in club mode.';
+          } else if (
+            hasContradictoryTransferClubsInReason_(
+              rawParsedReason,
+              varResult.from_club,
+              varResult.to_club
+            )
+          ) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR detected contradictory transfer clubs in the ruling for ' + guess + '.';
           }
         } else if (gameId === 'top_scorers') {
           const parsedTheme = parseTopScorersTheme_(theme);
@@ -4484,6 +4529,25 @@ function handleVarCheck(payload) {
               ' scored those goals for ' +
               parsedTheme.club +
               '.';
+          } else if (parsedTheme.mode === 'club_span') {
+            const spanCheck = validateClubSpanYearWindow_(
+              varResult.year,
+              rawParsedReason,
+              parsedTheme.startYear,
+              parsedTheme.endYear
+            );
+            if (!spanCheck.valid) {
+              varResult.accepted = false;
+              varResult.reason =
+                spanCheck.reason ||
+                'VAR could not verify that ' +
+                  guess +
+                  ' scored those goals within ' +
+                  parsedTheme.startYear +
+                  '–' +
+                  parsedTheme.endYear +
+                  '.';
+            }
           }
         } else if (gameId === 'anyone_but') {
           let excludedName = String(theme || '')
@@ -7079,6 +7143,153 @@ function canonicalVarClub_(clubName) {
   }
   if (VAR_CLUB_ALIASES_[stripped]) return VAR_CLUB_ALIASES_[stripped];
   return stripped || norm;
+}
+
+/**
+ * Extracts explicit "from Club A to Club B" transfer club pairs from a VAR reason string,
+ * ignoring non-club year or currency ranges (e.g. "from 2019 to 2021", "from €20M to €25M").
+ */
+function extractTransferClubPairsFromReason_(reason) {
+  const text = String(reason || '').trim();
+  if (!text) return [];
+  const pairs = [];
+  const pattern =
+    /\bfrom\s+((?:[^,;!?()\n.]|\.(?=\s*(?:FC|CF|SC|AC|AS|SV|BV|VfB|VfL|TSG|FSV|Pauli|Étienne|Etienne|Germain|Gallen|Truiden|Pölten|Polten|Johnstone|Mirren|Albans|Kilda|Louis|Gilloise|[A-Z]\.)))+?)\s+to\s+((?:[^,;!?()\n.]|\.(?=\s*(?:FC|CF|SC|AC|AS|SV|BV|VfB|VfL|TSG|FSV|Pauli|Étienne|Etienne|Germain|Gallen|Truiden|Pölten|Polten|Johnstone|Mirren|Albans|Kilda|Louis|Gilloise|[A-Z]\.)))+?)(?=\s+(?:in|for|on|during|at|worth|after|before|exceeding|meeting|surpassing|which|where|with|as|when|and|but|however|although|while)\b|[,;!?()]|\.(?:\s|$)|$)/gi;
+  let m;
+  while ((m = pattern.exec(text)) !== null) {
+    const rawFrom = m[1].replace(/\.+$/, '').trim();
+    const rawTo = m[2].replace(/\.+$/, '').trim();
+    if (!rawFrom || !rawTo) continue;
+    if (rawFrom.length > 60 || rawTo.length > 60) continue;
+    // Ignore year ranges (e.g. "from 2019 to 2021") and fee/numeric ranges (e.g. "from €20M to €25M")
+    const nonClubRe = /^(?:(?:19|20)\d{2}(?:\/\d{2,4})?|[€$£]\s*\d|\d+(?:[.,]\d+)?\s*[mkb]?\b)/i;
+    if (nonClubRe.test(rawFrom) || nonClubRe.test(rawTo)) continue;
+    pairs.push({ fromClub: rawFrom, toClub: rawTo });
+  }
+  return pairs;
+}
+
+/**
+ * Returns true if the VAR reason explicitly cites one or more "from Club A to Club B"
+ * transfer pairs and NONE of them match the structured (fromClub, toClub) values via clubMatchesTheme_.
+ */
+function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
+  const pairs = extractTransferClubPairsFromReason_(reason);
+  if (pairs.length === 0) return false;
+  for (let i = 0; i < pairs.length; i++) {
+    if (
+      clubMatchesTheme_(pairs[i].fromClub, fromClub) &&
+      clubMatchesTheme_(pairs[i].toClub, toClub)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Validates varResult.year and any year spans in rawParsedReason against [startYear, endYear]
+ * for top_scorers club_span puzzles. Rejects missing/out-of-window years and pre-startYear
+ * career spans that lack an explicit in-window subtraction/subtotal.
+ */
+function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearStr) {
+  const startY = parseInt(startYearStr, 10);
+  const endY = parseInt(endYearStr, 10);
+  if (!Number.isFinite(startY) || !Number.isFinite(endY) || startY > endY) {
+    return { valid: false, reason: 'Unable to verify valid puzzle year window.' };
+  }
+
+  const yearMatches = String(yearStr || '').match(/\b(?:19|20)\d{2}\b/g);
+  if (!yearMatches || yearMatches.length === 0) {
+    return {
+      valid: false,
+      reason:
+        'VAR response is missing a verifiable scoring year within ' + startY + '–' + endY + '.',
+    };
+  }
+  for (let i = 0; i < yearMatches.length; i++) {
+    const y = parseInt(yearMatches[i], 10);
+    if (!Number.isFinite(y) || y < startY || y > endY) {
+      return {
+        valid: false,
+        reason:
+          'Reported scoring year (' +
+          yearMatches[i] +
+          ') falls outside the ' +
+          startY +
+          '–' +
+          endY +
+          ' window.',
+      };
+    }
+  }
+
+  const reason = String(reasonStr || '');
+  if (!reason) return { valid: true, reason: '' };
+
+  const spans = [];
+  const dashOrToRe =
+    /\b((?:19|20)\d{2})(?:\/\d{2,4})?\s*(?:[-–—]|\bto\b|\bthrough\b|\buntil\b)\s*((?:19|20)\d{2})(?:\/\d{2,4})?\b/gi;
+  let sm;
+  while ((sm = dashOrToRe.exec(reason)) !== null) {
+    spans.push({ start: parseInt(sm[1], 10), end: parseInt(sm[2], 10) });
+  }
+  const betweenRe =
+    /\bbetween\s+((?:19|20)\d{2})(?:\/\d{2,4})?\s+and\s+((?:19|20)\d{2})(?:\/\d{2,4})?\b/gi;
+  while ((sm = betweenRe.exec(reason)) !== null) {
+    spans.push({ start: parseInt(sm[1], 10), end: parseInt(sm[2], 10) });
+  }
+
+  if (spans.length === 0) return { valid: true, reason: '' };
+
+  const hasExplicitInWindowSpan = spans.some((sp) => {
+    return sp.start >= startY && sp.end <= endY && sp.start <= sp.end;
+  });
+  const hasExplicitSubtractionLanguage =
+    /\b(?:subtract(?:ed|ing)?|exclud(?:ed|ing)?|pre-(?:19|20)\d{2}|in-window|after\s+(?:19|20)\d{2}|from\s+(?:19|20)\d{2}\s+onward|since\s+(?:19|20)\d{2})\b/i.test(
+      reason
+    );
+  const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
+
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i];
+    if (sp.end < startY || sp.start > endY) {
+      return {
+        valid: false,
+        reason:
+          'Cited scoring span (' +
+          sp.start +
+          '–' +
+          sp.end +
+          ') falls outside the ' +
+          startY +
+          '–' +
+          endY +
+          ' window.',
+      };
+    }
+    if (sp.start < startY && !hasExplicitInWindowSubtotal) {
+      return {
+        valid: false,
+        reason:
+          'Cited career span (' +
+          sp.start +
+          '–' +
+          sp.end +
+          ') begins before ' +
+          startY +
+          ' without an explicit in-window subtotal.',
+      };
+    }
+    if (sp.end > endY && !hasExplicitInWindowSubtotal) {
+      return {
+        valid: false,
+        reason: 'Cited scoring span (' + sp.start + '–' + sp.end + ') extends beyond ' + endY + '.',
+      };
+    }
+  }
+
+  return { valid: true, reason: '' };
 }
 
 /**
