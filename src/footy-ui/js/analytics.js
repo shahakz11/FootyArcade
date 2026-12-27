@@ -406,20 +406,18 @@ const batchBytes = (events) => {
   return safeTry(() => encodeURIComponent(s).replace(/%../g, 'x').length, s.length * 3);
 };
 
-const isWebhookDispatchDisabled = () => W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true;
-
-function isProdAnalyticsContext() {
-  if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
+function canDispatchAnalytics(allowDisabled) {
+  if (
+    (!allowDisabled && W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true) ||
+    !FEEDBACK_WEBHOOK_URL ||
+    FEEDBACK_WEBHOOK_URL.includes('XXXX')
+  )
+    return false;
   const loc = W()?.location;
   return !(
     loc &&
     (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
   );
-}
-
-function canDispatchAnalytics() {
-  if (isWebhookDispatchDisabled()) return false;
-  return isProdAnalyticsContext();
 }
 
 const serializeBatchEnvelope = (events) =>
@@ -697,7 +695,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     return;
   }
 
-  if (!isProdAnalyticsContext()) return;
+  if (!canDispatchAnalytics(1)) return;
 
   if (isPageView && !isOff) {
     if (runtimeState.hasTrackedPageView) return;

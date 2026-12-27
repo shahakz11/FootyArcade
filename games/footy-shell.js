@@ -1437,31 +1437,25 @@
     return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
   }
 
-  function getLaunchDaysDiff(launchStr, targetDate) {
-    if (!launchStr) return null;
-    const parts = String(launchStr).split('-').map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return null;
-    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-
-    let targetUtc;
-    if (targetDate instanceof Date) {
-      targetUtc = Date.UTC(
-        targetDate.getUTCFullYear(),
-        targetDate.getUTCMonth(),
-        targetDate.getUTCDate()
-      );
-    } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
-      const tParts = targetDate.split('-').map(Number);
-      targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
-    } else {
-      const d = new Date();
-      targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-    }
-
-    return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
-  }
-
   const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const parseIsoParts = (s) => {
+    const p = String(s).split('-').map(Number);
+    return p.length === 3 && !p.some(isNaN) ? p : null;
+  };
+
+  function getLaunchDaysDiff(launchStr, targetDate) {
+    const parts = launchStr && parseIsoParts(launchStr);
+    if (!parts) return null;
+    const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+    const d =
+      targetDate instanceof Date
+        ? targetDate
+        : typeof targetDate === 'string' && ISO_DATE_RE.test(targetDate)
+          ? new Date(`${targetDate}T00:00:00Z`)
+          : new Date();
+    const targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    return Math.floor((targetUtc - launchUtc) / 864e5);
+  }
 
   /**
    * Calculates the monotonic chronological puzzle number (1-based) for a given game.
@@ -1473,13 +1467,9 @@
       const found = GAMES_REGISTRY.find((g) => g.id === game);
       return found ? getGamePuzzleNum(found, targetDate) : 0;
     }
-    if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
-      return game.puzzleNum;
-    }
-    const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
-    const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
-    if (daysDiff === null || daysDiff < 0) return 0;
-    return daysDiff + 1;
+    if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) return game.puzzleNum;
+    const daysDiff = getLaunchDaysDiff(game.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
+    return daysDiff === null || daysDiff < 0 ? 0 : daysDiff + 1;
   }
 
   /**
@@ -1501,26 +1491,24 @@
     if (winDate && ISO_DATE_RE.test(winDate)) {
       const winGameId = win?.GAME_ID || '';
       const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
-      const gameMatches = !winGameId || !gameId || winGameId === gameId;
-      const numMatches =
-        !Number.isFinite(winPuzzleNum) ||
-        winPuzzleNum <= 0 ||
-        !hasValidNum ||
-        Math.floor(n) === Math.floor(winPuzzleNum);
-      if (gameMatches && numMatches) return winDate;
+      if (
+        (!winGameId || !gameId || winGameId === gameId) &&
+        (!Number.isFinite(winPuzzleNum) ||
+          winPuzzleNum <= 0 ||
+          !hasValidNum ||
+          Math.floor(n) === Math.floor(winPuzzleNum))
+      )
+        return winDate;
     }
 
     if (!game || !hasValidNum) return null;
-    let entry = game;
-    if (typeof game === 'string') {
-      entry = GAMES_REGISTRY.find((g) => g.id === game);
-      if (!entry) return null;
-    }
-    const launchStr = entry.launchDate || DEFAULT_LAUNCH_DATE;
-    const parts = String(launchStr).split('-').map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return null;
-    const utcMs = Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1));
-    return new Date(utcMs).toISOString().slice(0, 10);
+    const entry = typeof game === 'string' ? GAMES_REGISTRY.find((g) => g.id === game) : game;
+    const parts = entry && parseIsoParts(entry.launchDate || DEFAULT_LAUNCH_DATE);
+    return parts
+      ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1)))
+          .toISOString()
+          .slice(0, 10)
+      : null;
   }
 
   /**
@@ -4940,20 +4928,18 @@
     return safeTry(() => encodeURIComponent(s).replace(/%../g, 'x').length, s.length * 3);
   };
 
-  const isWebhookDispatchDisabled = () => W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true;
-
-  function isProdAnalyticsContext() {
-    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
+  function canDispatchAnalytics(allowDisabled) {
+    if (
+      (!allowDisabled && W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true) ||
+      !FEEDBACK_WEBHOOK_URL ||
+      FEEDBACK_WEBHOOK_URL.includes('XXXX')
+    )
+      return false;
     const loc = W()?.location;
     return !(
       loc &&
       (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
     );
-  }
-
-  function canDispatchAnalytics() {
-    if (isWebhookDispatchDisabled()) return false;
-    return isProdAnalyticsContext();
   }
 
   const serializeBatchEnvelope = (events) =>
@@ -5231,7 +5217,7 @@
       return;
     }
 
-    if (!isProdAnalyticsContext()) return;
+    if (!canDispatchAnalytics(1)) return;
 
     if (isPageView && !isOff) {
       if (runtimeState.hasTrackedPageView) return;
