@@ -61,7 +61,6 @@ Disallow: /gas/
 Disallow: /gas_outreach/
 Disallow: /docs/
 Disallow: /scripts/
-Disallow: /supabase/
 Disallow: /*.csv$
 Disallow: /*.py$
 Disallow: /*.ipynb$
@@ -116,7 +115,6 @@ Disallow: /gas/
 Disallow: /gas_outreach/
 Disallow: /docs/
 Disallow: /scripts/
-Disallow: /supabase/
 Disallow: /*.csv$
 Disallow: /*.py$
 Disallow: /*.ipynb$

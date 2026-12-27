@@ -57,6 +57,7 @@ const GMAIL_SEARCH_MAX_THREADS = 500;
 const DAILY_MONITOR_HANDLER = 'runDailyOutreachMonitor';
 const DAILY_PIPELINE_HANDLER = 'runDailyOutreachPipeline';
 const DAILY_OUTREACH_TRIGGER_HANDLERS = [DAILY_MONITOR_HANDLER, DAILY_PIPELINE_HANDLER];
+const MAX_PROJECT_TRIGGERS = 20;
 const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
 const FOLLOWUP_ENABLED_PROPERTY = 'OUTREACH_FOLLOWUP_ENABLED';
 const FOLLOWUP_DELAY_DAYS = 7;
@@ -542,7 +543,15 @@ function isAllowedSameSiteRedirectTarget(targetUrl, expectedApexDomain) {
  * Every UrlFetchApp.fetch call enforces followRedirects: false and muteHttpExceptions: true.
  * Every redirect target is re-validated via validateAndNormalizeDomain() before fetching.
  */
-function fetchWithBoundedSameSiteRedirects(initialUrl, expectedApexDomain, fetchOptions, maxHops) {
+function fetchWithBoundedSameSiteRedirects(
+  initialUrl,
+  expectedApexDomain,
+  fetchOptions,
+  maxHops,
+  startTimeMs
+) {
+  const effectiveStartTimeMs =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
   const hopLimit = typeof maxHops === 'number' && maxHops >= 0 ? maxHops : MAX_REDIRECT_HOPS;
   let currentUrl = initialUrl;
   let parsedCurrent = parseHttpUrl(currentUrl);
@@ -560,6 +569,17 @@ function fetchWithBoundedSameSiteRedirects(initialUrl, expectedApexDomain, fetch
   const baseOpts = fetchOptions && typeof fetchOptions === 'object' ? fetchOptions : {};
 
   for (let hop = 0; hop <= hopLimit; hop++) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      return {
+        response: null,
+        finalUrl: currentUrl,
+        baseUrl: parsedCurrent.baseUrl,
+        statusCode: 0,
+        hops: hop,
+        abortedReason: 'time_limit',
+      };
+    }
+
     const reqOpts = Object.assign({}, baseOpts, {
       muteHttpExceptions: true,
       followRedirects: false,
@@ -829,12 +849,13 @@ function writeMatrixToSheetSafe_(sheet, startRow, startCol, matrix) {
 }
 
 /**
- * Migrates legacy 10-column or pre-PR-#475 15-column sheets so follow-up headers
- * (Thread ID, Follow-Up Stage, Next Action Date) exist without overwriting attribution columns.
+ * Migrates legacy 10-column, pre-PR-#475 15-column, or partially migrated sheets so follow-up
+ * headers (Thread ID, Follow-Up Stage, Next Action Date) exist without duplicating existing
+ * follow-up headers or overwriting attribution columns.
  * - Idempotent: if all 3 follow-up headers already exist anywhere in row 1, makes no shifts.
- * - If any OUTREACH_ATTRIBUTION_HEADERS occupy columns K to O (specifically colliding with
- *   columns 11 to 13) and follow-up headers are missing, shifts columns 11..lastCol right by 3
- *   (moving K..O to N..R) before writing follow-up headers to K1:M1.
+ * - If only 1 or 2 follow-up headers are missing, inserts or appends ONLY the missing headers.
+ * - If any OUTREACH_ATTRIBUTION_HEADERS exist in row 1, inserts only the missing header count
+ *   immediately before the earliest attribution column so attribution data is shifted intact.
  */
 function migrateAndEnsureFollowUpHeaders_(sheet) {
   if (!sheet) {
@@ -855,7 +876,11 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   const existingStageCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[1])] || null;
   const existingNextDateCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[2])] || null;
 
-  if (existingThreadCol && existingStageCol && existingNextDateCol) {
+  const missingHeaders = FOLLOWUP_HEADERS.filter(
+    (headerName) => !headerToCol[normalizeSheetHeader_(headerName)]
+  );
+
+  if (missingHeaders.length === 0) {
     return {
       threadIdCol: existingThreadCol,
       followupStageCol: existingStageCol,
@@ -868,36 +893,49 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
   const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
 
-  // Detect whether any attribution header occupies columns K..M (11..13, indices 10..12)
-  // which would be overwritten by writing the 3 follow-up headers at K..M.
-  let hasAttributionInFollowUpSlot = false;
-  for (let c = COL_THREAD_ID - 1; c < Math.min(headerRow.length, COL_NEXT_ACTION_DATE); c++) {
-    if (attributionSet.has(normalizeSheetHeader_(headerRow[c]))) {
-      hasAttributionInFollowUpSlot = true;
-      break;
-    }
-  }
-
-  if (hasAttributionInFollowUpSlot) {
-    const shiftCount = FOLLOWUP_HEADERS.length;
-    if (typeof sheet.insertColumnsBefore === 'function') {
-      sheet.insertColumnsBefore(COL_THREAD_ID, shiftCount);
-    } else {
-      const shiftWidth = Math.max(1, lastCol - (COL_THREAD_ID - 1));
-      const existingTailValues = sheet.getRange(1, COL_THREAD_ID, lastRow, shiftWidth).getValues();
-      writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID + shiftCount, existingTailValues);
-      if (lastRow > 1) {
-        const blankRows = [];
-        for (let r = 1; r < lastRow; r++) {
-          blankRows.push(['', '', '']);
-        }
-        writeMatrixToSheetSafe_(sheet, 2, COL_THREAD_ID, blankRows);
+  let firstAttributionCol = null;
+  let lastNonEmptyHeaderCol = 0;
+  for (let c = 0; c < headerRow.length; c++) {
+    const norm = normalizeSheetHeader_(headerRow[c]);
+    if (norm) {
+      lastNonEmptyHeaderCol = c + 1;
+      if (firstAttributionCol === null && attributionSet.has(norm)) {
+        firstAttributionCol = c + 1;
       }
     }
   }
 
-  writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID, [FOLLOWUP_HEADERS]);
-  const followUpHeaderRange = sheet.getRange(1, COL_THREAD_ID, 1, FOLLOWUP_HEADERS.length);
+  const missingCount = missingHeaders.length;
+  let writeStartCol;
+
+  if (firstAttributionCol !== null) {
+    writeStartCol = firstAttributionCol;
+    if (typeof sheet.insertColumnsBefore === 'function') {
+      sheet.insertColumnsBefore(firstAttributionCol, missingCount);
+    } else {
+      const shiftWidth = Math.max(1, lastCol - (firstAttributionCol - 1));
+      const existingTailValues = sheet
+        .getRange(1, firstAttributionCol, lastRow, shiftWidth)
+        .getValues();
+      writeMatrixToSheetSafe_(sheet, 1, firstAttributionCol + missingCount, existingTailValues);
+      if (lastRow > 1) {
+        const blankRow = [];
+        for (let b = 0; b < missingCount; b++) {
+          blankRow.push('');
+        }
+        const blankRows = [];
+        for (let r = 1; r < lastRow; r++) {
+          blankRows.push(blankRow.slice());
+        }
+        writeMatrixToSheetSafe_(sheet, 2, firstAttributionCol, blankRows);
+      }
+    }
+  } else {
+    writeStartCol = Math.max(lastNonEmptyHeaderCol + 1, COL_THREAD_ID);
+  }
+
+  writeMatrixToSheetSafe_(sheet, 1, writeStartCol, [missingHeaders]);
+  const followUpHeaderRange = sheet.getRange(1, writeStartCol, 1, missingCount);
   if (typeof followUpHeaderRange.setBackground === 'function') {
     followUpHeaderRange
       .setBackground('#0E0E0E')
@@ -907,6 +945,54 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   }
 
   return resolveFollowUpColumns_(sheet);
+}
+
+/**
+ * Builds a sanitized outreach row aligned to the live sheet header index map (1-based columns)
+ * instead of assuming fixed positional indices.
+ */
+function buildOutreachRowFromHeaderMap_(headerToCol, fields, minWidth) {
+  const fieldByHeader = [
+    ['Status', fields.status],
+    ['Company / Entity', fields.company],
+    ['Category', fields.category],
+    ['Recipient Email', fields.email],
+    ['Fallback Channel', fields.fallbackChannel],
+    ['Fallback URL / Handle', fields.fallbackUrl],
+    ['Subject', fields.subject],
+    ['Email Body', fields.body],
+    ['Sent Timestamp', fields.sentTimestamp !== undefined ? fields.sentTimestamp : ''],
+    ['Notes / Log', fields.notes],
+    ['Thread ID', fields.threadId !== undefined ? fields.threadId : ''],
+    ['Follow-Up Stage', fields.followupStage !== undefined ? fields.followupStage : ''],
+    ['Next Action Date', fields.nextActionDate !== undefined ? fields.nextActionDate : ''],
+  ];
+
+  let rowWidth = Math.max(HEADERS.length, Number(minWidth) || 0);
+  for (let i = 0; i < fieldByHeader.length; i++) {
+    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
+    if (col && col > rowWidth) {
+      rowWidth = col;
+    }
+  }
+
+  const row = [];
+  for (let c = 0; c < rowWidth; c++) {
+    row.push('');
+  }
+
+  for (let i = 0; i < fieldByHeader.length; i++) {
+    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
+    const targetIdx = col ? col - 1 : i;
+    if (targetIdx >= 0) {
+      while (row.length <= targetIdx) {
+        row.push('');
+      }
+      row[targetIdx] = fieldByHeader[i][1] !== undefined ? fieldByHeader[i][1] : '';
+    }
+  }
+
+  return sanitizeRow(row);
 }
 
 /**
@@ -3070,25 +3156,38 @@ function promptProspectDomains() {
   const isSpanish = !langResponse.getResponseText().trim().toUpperCase().includes('EN');
 
   const rawDomains = text.split(/[\n,;]+/);
+  const domains = rawDomains.map((raw) => raw.trim()).filter(Boolean);
+  const startTimeMs = Date.now();
   let addedCount = 0;
   const duplicateDomains = [];
   const errors = [];
+  const skippedTimeoutDomains = [];
 
-  rawDomains.forEach((raw) => {
-    const d = raw.trim();
-    if (d) {
-      try {
-        const res = prospectAndAddDomain(d, isSpanish);
-        if (res && res.success) {
-          addedCount++;
-        } else if (res && res.duplicate) {
-          duplicateDomains.push(res.domain || d);
-        }
-      } catch (err) {
-        errors.push(d + ' (' + (err.message || String(err)) + ')');
+  for (let i = 0; i < domains.length; i++) {
+    const d = domains[i];
+    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+      for (let j = i; j < domains.length; j++) {
+        skippedTimeoutDomains.push(domains[j]);
       }
+      break;
     }
-  });
+    try {
+      const res = prospectAndAddDomain(d, isSpanish, startTimeMs);
+      if (res && res.timedOut) {
+        for (let j = i; j < domains.length; j++) {
+          skippedTimeoutDomains.push(domains[j]);
+        }
+        break;
+      }
+      if (res && res.success) {
+        addedCount++;
+      } else if (res && res.duplicate) {
+        duplicateDomains.push(res.domain || d);
+      }
+    } catch (err) {
+      errors.push(d + ' (' + (err.message || String(err)) + ')');
+    }
+  }
 
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
   let summaryMsg =
@@ -3104,10 +3203,24 @@ function promptProspectDomains() {
       ' duplicados ya existentes:\n- ' +
       duplicateDomains.join('\n- ');
   }
+  if (skippedTimeoutDomains.length > 0) {
+    summaryMsg +=
+      '\n\n⏱️ Límite de tiempo alcanzado; se omitieron ' +
+      skippedTimeoutDomains.length +
+      ' dominios sin procesar:\n- ' +
+      skippedTimeoutDomains.join('\n- ');
+  }
   if (errors.length > 0) {
     summaryMsg += '\n\n⚠️ No se pudieron analizar:\n- ' + errors.join('\n- ');
   }
   ui.alert('Resultado de Auto-Prospección', summaryMsg, ui.ButtonSet.OK);
+  return {
+    addedCount: addedCount,
+    duplicateDomains: duplicateDomains,
+    skippedTimeoutDomains: skippedTimeoutDomains,
+    errors: errors,
+    timedOut: skippedTimeoutDomains.length > 0,
+  };
 }
 
 /**
@@ -3130,7 +3243,9 @@ function isValidProspectEmail(rawEmail) {
 /**
  * Crawls a domain, extracts emails/forms/socials, creates tailored pitch, and appends to Sheet
  */
-function prospectAndAddDomain(rawDomain, isSpanish) {
+function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
+  const effectiveStartTimeMs =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
   const domain = validateAndNormalizeDomain(rawDomain);
 
   if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
@@ -3145,14 +3260,25 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
     return { success: false, duplicate: true, domain: domain };
   }
 
+  if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+    return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+  }
+
   // 1. Fetch Homepage (following bounded same-site redirects with followRedirects: false)
   let html = '';
   let canonicalBaseUrl = 'https://' + domain;
   const homeHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
   try {
-    const homeFetch = fetchWithBoundedSameSiteRedirects(canonicalBaseUrl, domain, {
-      headers: homeHeaders,
-    });
+    const homeFetch = fetchWithBoundedSameSiteRedirects(
+      canonicalBaseUrl,
+      domain,
+      { headers: homeHeaders },
+      MAX_REDIRECT_HOPS,
+      effectiveStartTimeMs
+    );
+    if (homeFetch.abortedReason === 'time_limit') {
+      return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+    }
     if (homeFetch.baseUrl) {
       canonicalBaseUrl = homeFetch.baseUrl;
     }
@@ -3160,8 +3286,20 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       html = homeFetch.response.getContentText() || '';
     }
   } catch (e) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+    }
     try {
-      const httpHomeFetch = fetchWithBoundedSameSiteRedirects('http://' + domain, domain, {});
+      const httpHomeFetch = fetchWithBoundedSameSiteRedirects(
+        'http://' + domain,
+        domain,
+        {},
+        MAX_REDIRECT_HOPS,
+        effectiveStartTimeMs
+      );
+      if (httpHomeFetch.abortedReason === 'time_limit') {
+        return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+      }
       if (httpHomeFetch.baseUrl) {
         canonicalBaseUrl = httpHomeFetch.baseUrl;
       }
@@ -3201,11 +3339,21 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 
   if (cleanEmails.length === 0) {
     for (let s = 0; s < subpages.length; s++) {
+      if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+        return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+      }
       const subUrl = canonicalBaseUrl + '/' + subpages[s];
       try {
-        const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-        });
+        const subFetch = fetchWithBoundedSameSiteRedirects(
+          subUrl,
+          domain,
+          { headers: { 'User-Agent': 'Mozilla/5.0' } },
+          MAX_REDIRECT_HOPS,
+          effectiveStartTimeMs
+        );
+        if (subFetch.abortedReason === 'time_limit') {
+          return { success: false, timedOut: true, reason: 'time_limit', domain: domain };
+        }
         if (subFetch.response && subFetch.statusCode === 200) {
           fallbackFormUrl = subFetch.finalUrl || subUrl;
           const subHtml = subFetch.response.getContentText() || '';
@@ -3312,30 +3460,37 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       }
     }
 
-    sheet.appendRow(
-      sanitizeRow([
-        initialStatus,
-        company,
-        detectedCategory.label,
-        primaryEmail,
-        fallbackChannel,
-        fallbackUrl,
-        subject,
-        body,
-        '',
-        notesLog,
-        '',
-        '',
-        '',
-      ])
+    migrateAndEnsureFollowUpHeaders_(sheet);
+    const headerToCol = readSheetHeaderIndexMap_(sheet);
+    const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    const rowToAppend = buildOutreachRowFromHeaderMap_(
+      headerToCol,
+      {
+        status: initialStatus,
+        company: company,
+        category: detectedCategory.label,
+        email: primaryEmail,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        subject: subject,
+        body: body,
+        sentTimestamp: '',
+        notes: notesLog,
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      },
+      rowWidth
     );
+    sheet.appendRow(rowToAppend);
 
     // Apply status dropdown validation to newly appended row
     const lastRow = sheet.getLastRow();
+    const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
     const statusRule = SpreadsheetApp.newDataValidation()
       .requireValueInList(STATUS_OPTIONS, true)
       .build();
-    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    sheet.getRange(lastRow, statusCol).setDataValidation(statusRule);
     safeSpreadsheetFlush();
 
     return { success: true, company: company, email: primaryEmail, domain: domain };
@@ -3937,16 +4092,30 @@ function formatIsoDateOnly(timestampMs) {
 }
 
 /**
- * Computes an ISO date string (YYYY-MM-DD) `daysAhead` days after `baseMs`.
+ * Computes an ISO date string (YYYY-MM-DD) `daysAhead` calendar days after `baseMs`
+ * in the script timezone using UTC calendar arithmetic (DST-safe).
  */
 function computeNextActionDateIso(baseMs, daysAhead) {
-  const offsetDays = typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? daysAhead : 0;
-  return formatIsoDateOnly(baseMs + offsetDays * 24 * 60 * 60 * 1000);
+  const offsetDays =
+    typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? Math.trunc(daysAhead) : 0;
+  const baseDateIso = formatIsoDateOnly(baseMs);
+  const parts = baseDateIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) {
+    return baseDateIso;
+  }
+  const target = new Date(
+    Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]) + offsetDays)
+  );
+  const y = String(target.getUTCFullYear()).padStart(4, '0');
+  const m = String(target.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(target.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
 }
 
 /**
  * Normalizes a sheet cell value (ISO string or Date object) to YYYY-MM-DD in the script timezone,
- * or '' if invalid.
+ * or '' if invalid. Bare YYYY-MM-DD strings return unchanged; full ISO timestamps with time or
+ * timezone suffixes are parsed as instants and formatted in the script timezone.
  */
 function normalizeIsoDateOnly(value) {
   const isDateObj =
@@ -3958,12 +4127,15 @@ function normalizeIsoDateOnly(value) {
     .replace(/^'/, '')
     .trim();
   if (!str) return '';
-  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoMatch) return isoMatch[1];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
   const parsed = Date.parse(str);
   if (!Number.isNaN(parsed)) {
     return formatIsoDateOnly(parsed);
   }
+  const isoPrefixMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoPrefixMatch) return isoPrefixMatch[1];
   return '';
 }
 
@@ -3973,7 +4145,22 @@ function normalizeIsoDateOnly(value) {
  */
 function sendInitialEmailAndCaptureThreadId(recipient, subject, body, sendOptions) {
   const draft = GmailApp.createDraft(recipient, subject, body, sendOptions);
-  const sentMessage = draft.send();
+  let sentMessage;
+  try {
+    sentMessage = draft.send();
+  } catch (sendErr) {
+    try {
+      if (draft && typeof draft.deleteDraft === 'function') {
+        draft.deleteDraft();
+      }
+    } catch (deleteErr) {
+      Logger.log(
+        'Warning: failed to delete orphaned outreach draft after send error: ' +
+          (deleteErr && deleteErr.message ? deleteErr.message : String(deleteErr))
+      );
+    }
+    throw sendErr;
+  }
   let threadId = '';
   if (sentMessage && typeof sentMessage.getThread === 'function') {
     const thread = sentMessage.getThread();
@@ -6298,23 +6485,21 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       if (!pendingRowsByTab[tabName]) {
         pendingRowsByTab[tabName] = [];
       }
-      pendingRowsByTab[tabName].push(
-        sanitizeRow([
-          initialStatus,
-          company,
-          category.label,
-          primaryEmail,
-          fallbackChannel,
-          fallbackUrl,
-          pitch.subject,
-          pitch.body,
-          '',
-          notesLog,
-          '',
-          '',
-          '',
-        ])
-      );
+      pendingRowsByTab[tabName].push({
+        status: initialStatus,
+        company: company,
+        category: category.label,
+        email: primaryEmail,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        subject: pitch.subject,
+        body: pitch.body,
+        sentTimestamp: '',
+        notes: notesLog,
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      });
 
       batchDomains.add(domain);
       existingDomains.add(domain);
@@ -6337,8 +6522,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
 
     for (let t = 0; t < tabsToWrite.length; t++) {
       const tabName = tabsToWrite[t];
-      const rowsToAppend = pendingRowsByTab[tabName];
-      if (!rowsToAppend || rowsToAppend.length === 0) continue;
+      const pendingRecords = pendingRowsByTab[tabName];
+      if (!pendingRecords || pendingRecords.length === 0) continue;
 
       const isSpanishTab = tabName === OUTREACH_TAB_ES;
       let sheet = ss.getSheetByName(tabName);
@@ -6347,6 +6532,13 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         else setupEnglishOutreachTab();
         sheet = ss.getSheetByName(tabName);
       }
+
+      migrateAndEnsureFollowUpHeaders_(sheet);
+      const headerToCol = readSheetHeaderIndexMap_(sheet);
+      const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+      const rowsToAppend = pendingRecords.map((record) =>
+        buildOutreachRowFromHeaderMap_(headerToCol, record, rowWidth)
+      );
 
       const startRow = sheet.getLastRow() + 1;
       sheet
@@ -6357,7 +6549,8 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
           .requireValueInList(STATUS_OPTIONS, true)
           .build();
       }
-      sheet.getRange(startRow, 1, rowsToAppend.length, 1).setDataValidation(statusRule);
+      const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
+      sheet.getRange(startRow, statusCol, rowsToAppend.length, 1).setDataValidation(statusRule);
       wroteAny = true;
     }
 
@@ -8101,6 +8294,24 @@ function sendWeeklyFallbackDigest() {
     };
   }
 
+  const remainingQuota = MailApp.getRemainingDailyQuota();
+  if (remainingQuota <= 0) {
+    Logger.log(
+      'Weekly fallback digest skipped: daily Gmail quota exhausted (remaining=' +
+        remainingQuota +
+        ').'
+    );
+    return {
+      sent: false,
+      reason: 'quota_exhausted',
+      remainingQuota: remainingQuota,
+      recipient: recipientEmail,
+      total: collected.total,
+      bounced: collected.bouncedCount,
+      needsFallback: collected.needsFallbackCount,
+    };
+  }
+
   const subject =
     'Playmaker Weekly Fallback Digest: ' +
     collected.total +
@@ -8111,7 +8322,21 @@ function sendWeeklyFallbackDigest() {
     ' NEEDS_FALLBACK)';
   const body = formatWeeklyFallbackDigestBody(collected);
 
-  GmailApp.sendEmail(recipientEmail, subject, body);
+  try {
+    GmailApp.sendEmail(recipientEmail, subject, body);
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    Logger.log('Weekly fallback digest failed to send to ' + recipientEmail + ': ' + errMsg);
+    return {
+      sent: false,
+      reason: 'send_error',
+      error: errMsg,
+      recipient: recipientEmail,
+      total: collected.total,
+      bounced: collected.bouncedCount,
+      needsFallback: collected.needsFallbackCount,
+    };
+  }
   Logger.log(
     'Sent weekly fallback digest to ' + recipientEmail + ' (' + collected.total + ' leads).'
   );
@@ -8128,28 +8353,121 @@ function sendWeeklyFallbackDigest() {
 }
 
 /**
+ * Safely installs a replacement recurring trigger using create-before-delete:
+ * 1. Snapshots all project triggers and rejects without deleting anything at >= MAX_PROJECT_TRIGGERS.
+ * 2. Snapshots existing triggers matching matchingHandlers.
+ * 3. Creates the replacement trigger inside try/catch; preserves existing triggers on error.
+ * 4. Deletes only the snapshotted old triggers after .create() succeeds.
+ */
+function replaceRecurringTrigger_(handlerName, matchingHandlers, createTriggerFn) {
+  const existingTriggers = ScriptApp.getProjectTriggers() || [];
+  if (existingTriggers.length >= MAX_PROJECT_TRIGGERS) {
+    const quotaMsg =
+      'Cannot install trigger for ' +
+      handlerName +
+      ': project already has ' +
+      existingTriggers.length +
+      '/' +
+      MAX_PROJECT_TRIGGERS +
+      ' triggers. Delete an unused trigger before retrying.';
+    Logger.log(quotaMsg);
+    showUiAlertIfAvailable('Trigger Quota Limit Reached', quotaMsg);
+    return {
+      installed: false,
+      handler: handlerName,
+      reason: 'trigger_quota_exceeded',
+      existingTriggerCount: existingTriggers.length,
+      maxProjectTriggers: MAX_PROJECT_TRIGGERS,
+      removedExisting: 0,
+    };
+  }
+
+  const triggersToDelete = [];
+  for (let i = 0; i < existingTriggers.length; i++) {
+    const trigger = existingTriggers[i];
+    if (
+      trigger &&
+      typeof trigger.getHandlerFunction === 'function' &&
+      matchingHandlers.indexOf(trigger.getHandlerFunction()) !== -1
+    ) {
+      triggersToDelete.push(trigger);
+    }
+  }
+
+  try {
+    createTriggerFn();
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    Logger.log('Failed to install trigger for ' + handlerName + ': ' + errMsg);
+    showUiAlertIfAvailable(
+      'Trigger Installation Failed',
+      'Could not install trigger for ' +
+        handlerName +
+        ': ' +
+        errMsg +
+        '\nExisting triggers were preserved.'
+    );
+    return {
+      installed: false,
+      handler: handlerName,
+      reason: 'create_error',
+      error: errMsg,
+      removedExisting: 0,
+    };
+  }
+
+  let removedExisting = 0;
+  for (let i = 0; i < triggersToDelete.length; i++) {
+    try {
+      ScriptApp.deleteTrigger(triggersToDelete[i]);
+      removedExisting++;
+    } catch (deleteErr) {
+      Logger.log(
+        'Warning: failed to delete superseded trigger for ' +
+          handlerName +
+          ': ' +
+          (deleteErr && deleteErr.message ? deleteErr.message : String(deleteErr))
+      );
+    }
+  }
+
+  return {
+    installed: true,
+    handler: handlerName,
+    removedExisting: removedExisting,
+  };
+}
+
+/**
  * Installs a deduplicated weekly time-driven trigger for sendWeeklyFallbackDigest(),
  * preserving daily monitor/pipeline triggers and all unrelated triggers.
  */
 function installWeeklyFallbackDigestTrigger() {
-  const removedExisting = clearPendingResumeTriggers(WEEKLY_FALLBACK_DIGEST_HANDLER);
-
-  const timeTrigger = ScriptApp.newTrigger(WEEKLY_FALLBACK_DIGEST_HANDLER).timeBased();
-  if (
-    typeof timeTrigger.onWeekDay === 'function' &&
-    ScriptApp.WeekDay &&
-    ScriptApp.WeekDay.MONDAY !== undefined
-  ) {
-    timeTrigger.onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).create();
-  } else {
-    timeTrigger.everyWeeks(1).atHour(9).create();
+  const result = replaceRecurringTrigger_(
+    WEEKLY_FALLBACK_DIGEST_HANDLER,
+    [WEEKLY_FALLBACK_DIGEST_HANDLER],
+    () => {
+      const timeTrigger = ScriptApp.newTrigger(WEEKLY_FALLBACK_DIGEST_HANDLER).timeBased();
+      if (
+        typeof timeTrigger.onWeekDay === 'function' &&
+        ScriptApp.WeekDay &&
+        ScriptApp.WeekDay.MONDAY !== undefined
+      ) {
+        timeTrigger.onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).create();
+      } else {
+        timeTrigger.everyWeeks(1).atHour(9).create();
+      }
+    }
+  );
+  if (!result.installed) {
+    return result;
   }
 
   Logger.log(
     'Installed weekly fallback digest trigger for ' +
       WEEKLY_FALLBACK_DIGEST_HANDLER +
       ' (removed ' +
-      removedExisting +
+      result.removedExisting +
       ' existing triggers).'
   );
   showUiAlertIfAvailable(
@@ -8158,11 +8476,7 @@ function installWeeklyFallbackDigestTrigger() {
       WEEKLY_FALLBACK_DIGEST_HANDLER +
       ' to run weekly on Mondays at 09:00 with all BOUNCED and NEEDS_FALLBACK leads.'
   );
-  return {
-    installed: true,
-    handler: WEEKLY_FALLBACK_DIGEST_HANDLER,
-    removedExisting: removedExisting,
-  };
+  return result;
 }
 
 /**
@@ -8193,15 +8507,22 @@ function removeDailyOutreachTriggers() {
  * removing any existing daily pipeline or standalone monitor triggers so only one daily job runs.
  */
 function installDailyOutreachPipelineTrigger() {
-  const removedExisting = removeDailyOutreachTriggers();
-
-  ScriptApp.newTrigger(DAILY_PIPELINE_HANDLER).timeBased().everyDays(1).atHour(9).create();
+  const result = replaceRecurringTrigger_(
+    DAILY_PIPELINE_HANDLER,
+    DAILY_OUTREACH_TRIGGER_HANDLERS,
+    () => {
+      ScriptApp.newTrigger(DAILY_PIPELINE_HANDLER).timeBased().everyDays(1).atHour(9).create();
+    }
+  );
+  if (!result.installed) {
+    return result;
+  }
 
   Logger.log(
     'Installed daily outreach pipeline trigger for ' +
       DAILY_PIPELINE_HANDLER +
       ' (removed ' +
-      removedExisting +
+      result.removedExisting +
       ' existing daily outreach triggers).'
   );
   showUiAlertIfAvailable(
@@ -8216,11 +8537,7 @@ function installDailyOutreachPipelineTrigger() {
       AUTO_SEND_ENABLED_PROPERTY +
       ' is set to "true".'
   );
-  return {
-    installed: true,
-    handler: DAILY_PIPELINE_HANDLER,
-    removedExisting: removedExisting,
-  };
+  return result;
 }
 
 /**
@@ -8249,15 +8566,22 @@ function runDailyOutreachMonitor() {
  * removing any existing daily monitor or full pipeline triggers so only one daily job runs.
  */
 function installDailyOutreachMonitorTrigger() {
-  const removedExisting = removeDailyOutreachTriggers();
-
-  ScriptApp.newTrigger(DAILY_MONITOR_HANDLER).timeBased().everyDays(1).atHour(8).create();
+  const result = replaceRecurringTrigger_(
+    DAILY_MONITOR_HANDLER,
+    DAILY_OUTREACH_TRIGGER_HANDLERS,
+    () => {
+      ScriptApp.newTrigger(DAILY_MONITOR_HANDLER).timeBased().everyDays(1).atHour(8).create();
+    }
+  );
+  if (!result.installed) {
+    return result;
+  }
 
   Logger.log(
     'Installed daily outreach monitor trigger for ' +
       DAILY_MONITOR_HANDLER +
       ' (removed ' +
-      removedExisting +
+      result.removedExisting +
       ' existing daily outreach triggers).'
   );
   showUiAlertIfAvailable(
@@ -8269,11 +8593,7 @@ function installDailyOutreachMonitorTrigger() {
       DAILY_PIPELINE_HANDLER +
       ') has been removed.'
   );
-  return {
-    installed: true,
-    handler: DAILY_MONITOR_HANDLER,
-    removedExisting: removedExisting,
-  };
+  return result;
 }
 
 /**
@@ -8402,13 +8722,25 @@ function doPost(e) {
     const action = payload.action || (e && e.parameter && e.parameter.action) || 'bounces';
 
     if (action === 'prospect_domain') {
+      const startTimeMs = Date.now();
       const domain =
         payload.domain !== undefined ? payload.domain : e && e.parameter && e.parameter.domain;
       const isSpanish =
         payload.isSpanish !== undefined
           ? payload.isSpanish
           : e && e.parameter && e.parameter.isSpanish !== 'false';
-      const res = prospectAndAddDomain(domain, isSpanish);
+      const res = prospectAndAddDomain(domain, isSpanish, startTimeMs);
+      if (res && res.timedOut) {
+        return ContentService.createTextOutput(
+          JSON.stringify({
+            status: 'timeout',
+            action: 'prospect_domain',
+            timedOut: true,
+            reason: res.reason || 'time_limit',
+            result: res,
+          })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
       return ContentService.createTextOutput(
         JSON.stringify({ status: 'ok', result: res })
       ).setMimeType(ContentService.MimeType.JSON);

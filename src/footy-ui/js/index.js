@@ -291,6 +291,7 @@ bootstrapFootyRuntime(
       'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData',
     ],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadModal, 'spawnWinConfetti'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       _once(() => import('./leaderboard.js')),
