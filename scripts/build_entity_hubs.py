@@ -3038,9 +3038,9 @@ def _render_featured_links(featured_links):
 
 def _render_faq_items(faqs):
     return "\n".join(
-        f"""                <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
+        f"""                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_esc(q)}</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>{_esc(a)}</p></div>
                 </details>"""
         for q, a in faqs
     )
@@ -3170,7 +3170,7 @@ def _render_entity_detail_hub(
             )
         else:
             nav_parts.append(
-                f'                <a href="{crumb_href}" class="hover:text-on-background transition-colors">{_esc(crumb_lbl)}</a>'
+                f'                <a href="{crumb_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{_esc(crumb_lbl)}</a>'
             )
     breadcrumb_nav_html = "\n".join(nav_parts)
 
@@ -3932,8 +3932,8 @@ def _render_entity_directory_index(
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{_esc(crumb_label)}</span>
             </nav>
