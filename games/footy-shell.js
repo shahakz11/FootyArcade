@@ -7286,8 +7286,11 @@
     };
   })();
 
+  let stopSuggestionsRollover = null;
+
   function initGameSuggestions(opts = {}) {
-    const container = $id(opts.containerId || 'fa-game-suggestions');
+    const containerId = opts.containerId || 'fa-game-suggestions';
+    const container = $id(containerId);
     if (!container) return;
 
     const currentGame =
@@ -7296,7 +7299,7 @@
       (typeof window !== 'undefined' ? window.GAME_ID : '') ||
       '';
     const lang = isSpanishLocale() ? 'es' : 'en';
-    const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
+    const snap = opts.snapshot || FootyDailyProgress.getSnapshot({ context: 'game', lang });
     const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
     const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
     const backText = uiT('back_to_playmaker', '← Back to Playmaker');
@@ -7352,6 +7355,16 @@
           locale: lang,
         });
       });
+    });
+
+    if (typeof stopSuggestionsRollover === 'function') {
+      try {
+        stopSuggestionsRollover();
+      } catch (_) {}
+      stopSuggestionsRollover = null;
+    }
+    stopSuggestionsRollover = FootyDailyProgress.startUtcCountdown(null, 60000, () => {
+      initGameSuggestions({ containerId, currentGame });
     });
   }
 
