@@ -2,8 +2,8 @@
 """
 tests/test_this_and_that_fonts_e2e.py
 
-Playwright E2E test verifying that Chromium loads all five bundled Pitch Neon
-OFL font faces (Anton, Space Grotesk 400/700, Archivo Narrow 400/700) from
+Playwright E2E test verifying that Chromium loads all bundled Editorial Emerald
+OFL font faces (Barlow Condensed 700/800, Plus Jakarta Sans 400/600/700) from
 assets/fonts/ with zero fallback/error when tight_header_stadium.html is opened
 from a temporary directory with <base href>, and that .broadcast-header and
 .broadcast-footer bounding boxes stay strictly within scripts/brand_tokens.py
@@ -34,11 +34,11 @@ from tests._playwright_e2e_helpers import create_isolated_page
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 EXPECTED_FONT_FACES = (
-    ("Anton", "400"),
-    ("Space Grotesk", "400"),
-    ("Space Grotesk", "700"),
-    ("Archivo Narrow", "400"),
-    ("Archivo Narrow", "700"),
+    ("Barlow Condensed", "700"),
+    ("Barlow Condensed", "800"),
+    ("Plus Jakarta Sans", "400"),
+    ("Plus Jakarta Sans", "600"),
+    ("Plus Jakarta Sans", "700"),
 )
 
 LOCALIZED_FIXTURES = {
@@ -79,7 +79,7 @@ def _build_temp_html(lang: str) -> str:
 
 
 class TestThisAndThatFontsAndSafeZoneE2E(unittest.TestCase):
-    def test_chromium_loads_all_pitch_neon_fonts_and_respects_safe_zones(self):
+    def test_chromium_loads_all_editorial_emerald_fonts_and_respects_safe_zones(self):
         launch_kwargs: dict = {}
         custom_chrome = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
         if custom_chrome:

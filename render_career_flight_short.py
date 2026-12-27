@@ -41,10 +41,10 @@ from scripts.audio_manager import select_audio_track
 from scripts.badge_manager import get_club_badge
 from scripts.player_image_manager import resolve_player_image_path
 from scripts.brand_tokens import (
-    DEEP_CHARCOAL_RGB,
+    SLATE_CARD_RGB,
     MUTED_SLATE_RGB,
-    PITCH_BLACK_RGB,
-    PITCH_NEON_RGB,
+    DEEP_SLATE_RGB,
+    DARK_EMERALD_RGB,
     SAFE_BOTTOM,
     SAFE_LEFT,
     SAFE_RIGHT,
@@ -1053,7 +1053,7 @@ def render_flight_frame(
                 else:
                     # Outer Pitch Neon glow
                     for k in range(len(pts) - 1):
-                        draw.line([pts[k], pts[k + 1]], fill=rgba(PITCH_NEON_RGB, 125), width=10)
+                        draw.line([pts[k], pts[k + 1]], fill=rgba(DARK_EMERALD_RGB, 125), width=10)
                     # Core bright trail
                     for k in range(len(pts) - 1):
                         draw.line([pts[k], pts[k + 1]], fill=rgba(TEXT_CRISP_RGB, 240), width=4)
@@ -1092,7 +1092,7 @@ def render_flight_frame(
             is_loc_car = False
             if i_loc > 0 and i_loc - 1 < len(legs):
                 is_loc_car = legs[i_loc - 1].get("travel_method") == "car"
-            dot_color = (255, 200, 0, 240) if is_loc_car else rgba(PITCH_NEON_RGB, 240)
+            dot_color = (255, 200, 0, 240) if is_loc_car else rgba(DARK_EMERALD_RGB, 240)
             draw.ellipse(
                 [px - 7, py - 7, px + 7, py + 7],
                 fill=dot_color,
@@ -1102,7 +1102,7 @@ def render_flight_frame(
             # Radar pulse rings on latest destination
             if not is_outro and loc == legs[active_leg_idx]["to_loc"] and leg_progress > 0.7:
                 is_active_car = legs[active_leg_idx].get("travel_method") == "car"
-                pulse_color = (255, 200, 0, 180) if is_active_car else rgba(PITCH_NEON_RGB, 180)
+                pulse_color = (255, 200, 0, 180) if is_active_car else rgba(DARK_EMERALD_RGB, 180)
                 pulse_r = 12 + int(14 * ((frame_idx % 20) / 20.0))
                 draw.ellipse(
                     [px - pulse_r, py - pulse_r, px + pulse_r, py + pulse_r],
@@ -1113,8 +1113,8 @@ def render_flight_frame(
     # 5. Top Header Banner (strictly below SAFE_TOP = 240)
     header_y0 = SAFE_TOP
     header_y1 = SAFE_TOP + 155
-    draw.rectangle([0, header_y0, WIDTH, header_y1], fill=rgba(DEEP_CHARCOAL_RGB, 238))
-    draw.line([(0, header_y1), (WIDTH, header_y1)], fill=rgba(PITCH_NEON_RGB, 220), width=3)
+    draw.rectangle([0, header_y0, WIDTH, header_y1], fill=rgba(SLATE_CARD_RGB, 238))
+    draw.line([(0, header_y1), (WIDTH, header_y1)], fill=rgba(DARK_EMERALD_RGB, 220), width=3)
 
     header_title = (
         f"CARRERA DE {player_name.upper()}"
@@ -1152,13 +1152,13 @@ def render_flight_frame(
         subtitle_text = (
             "MAPA DE VUELOS • PLAYMAKER" if norm_lang == "es" else "CAREER FLIGHT MAP • PLAYMAKER"
         )
-        pill_border = PITCH_NEON_RGB
-        pill_text_col = PITCH_NEON_RGB
+        pill_border = DARK_EMERALD_RGB
+        pill_text_col = DARK_EMERALD_RGB
 
     draw.rounded_rectangle(
         [pill_x0, pill_y0, pill_x0 + pill_w, pill_y0 + pill_h],
         radius=14,
-        fill=PITCH_BLACK_RGB,
+        fill=DEEP_SLATE_RGB,
         outline=pill_border,
         width=2,
     )
@@ -1184,8 +1184,8 @@ def render_flight_frame(
     draw.rounded_rectangle(
         [odo_x0, odo_y0, odo_x1, odo_y1],
         radius=12,
-        fill=rgba(PITCH_BLACK_RGB, 235),
-        outline=rgba(PITCH_NEON_RGB, 200),
+        fill=rgba(DEEP_SLATE_RGB, 235),
+        outline=rgba(DARK_EMERALD_RGB, 200),
         width=2,
     )
     leg_counter_text = (
@@ -1196,7 +1196,7 @@ def render_flight_frame(
     draw.text(
         ((odo_x0 + odo_x1) // 2, odo_y0 + 20),
         leg_counter_text,
-        fill=rgba(PITCH_NEON_RGB, 255),
+        fill=rgba(DARK_EMERALD_RGB, 255),
         font=get_font(15, True, role="ui"),
         anchor="mm",
     )
@@ -1211,9 +1211,9 @@ def render_flight_frame(
     # 7. Destination Club Glassmorphic Card (Center HUD below header)
     if not is_outro:
         card_x, card_y, card_w, card_h = 60, header_y1 + 20, 960, 205
-        glass = Image.new("RGBA", (card_w, card_h), rgba(DEEP_CHARCOAL_RGB, 236))
+        glass = Image.new("RGBA", (card_w, card_h), rgba(SLATE_CARD_RGB, 236))
         ImageDraw.Draw(glass).rounded_rectangle(
-            [0, 0, card_w, card_h], radius=24, outline=rgba(PITCH_NEON_RGB, 200), width=2
+            [0, 0, card_w, card_h], radius=24, outline=rgba(DARK_EMERALD_RGB, 200), width=2
         )
         frame.alpha_composite(glass, (card_x, card_y))
 
@@ -1250,7 +1250,7 @@ def render_flight_frame(
         draw.ellipse(
             [badge_cx - 64, badge_cy - 64, badge_cx + 64, badge_cy + 64],
             fill=rgba(TEXT_CRISP_RGB, 35),
-            outline=rgba(PITCH_NEON_RGB, 190),
+            outline=rgba(DARK_EMERALD_RGB, 190),
             width=2,
         )
         badge = get_club_badge(disp_club, (112, 112))
@@ -1272,7 +1272,7 @@ def render_flight_frame(
         localized_country = localize_country_name(disp_loc["country"], lang=norm_lang)
         city_line = f"{disp_loc['city'].upper()}, {localized_country.upper()} [{disp_loc['code']}]"
         marker_color = (
-            (255, 200, 0, 255) if (not is_intro and is_car_leg) else rgba(PITCH_NEON_RGB, 255)
+            (255, 200, 0, 255) if (not is_intro and is_car_leg) else rgba(DARK_EMERALD_RGB, 255)
         )
         draw.ellipse([card_x + 188, card_y + 102, card_x + 200, card_y + 114], fill=marker_color)
         draw.text(
@@ -1287,7 +1287,7 @@ def render_flight_frame(
         draw.rounded_rectangle(
             [card_x + 185, card_y + 140, card_x + 505, card_y + 182],
             radius=10,
-            fill=rgba(PITCH_NEON_RGB, 235),
+            fill=rgba(DARK_EMERALD_RGB, 235),
         )
         fee_pill_text = f"{disp_tag} • {disp_fee}"
         fee_fitted = fit_career_flight_hud_text(
@@ -1297,24 +1297,24 @@ def render_flight_frame(
             draw,
             fee_fitted,
             (card_x + 345, card_y + 161),
-            fill_color=rgba(PITCH_BLACK_RGB, 255),
+            fill_color=rgba(DEEP_SLATE_RGB, 255),
             with_outline_and_shadow=False,
         )
 
         # Right pill (Distance)
         dist_fill = (
-            (255, 200, 0, 230) if (not is_intro and is_car_leg) else rgba(PITCH_BLACK_RGB, 240)
+            (255, 200, 0, 230) if (not is_intro and is_car_leg) else rgba(DEEP_SLATE_RGB, 240)
         )
         dist_text_col = (
-            rgba(PITCH_BLACK_RGB, 255)
+            rgba(DEEP_SLATE_RGB, 255)
             if (not is_intro and is_car_leg)
-            else rgba(PITCH_NEON_RGB, 255)
+            else rgba(DARK_EMERALD_RGB, 255)
         )
         draw.rounded_rectangle(
             [card_x + 520, card_y + 140, card_x + 780, card_y + 182],
             radius=10,
             fill=dist_fill,
-            outline=rgba(PITCH_NEON_RGB, 210),
+            outline=rgba(DARK_EMERALD_RGB, 210),
             width=2,
         )
         draw.text(
@@ -1327,16 +1327,16 @@ def render_flight_frame(
     else:
         # Outro Full Recap Summary Card
         card_x, card_y, card_w, card_h = 60, header_y1 + 20, 960, 220
-        glass = Image.new("RGBA", (card_w, card_h), rgba(DEEP_CHARCOAL_RGB, 242))
+        glass = Image.new("RGBA", (card_w, card_h), rgba(SLATE_CARD_RGB, 242))
         ImageDraw.Draw(glass).rounded_rectangle(
-            [0, 0, card_w, card_h], radius=24, outline=rgba(PITCH_NEON_RGB, 220), width=2
+            [0, 0, card_w, card_h], radius=24, outline=rgba(DARK_EMERALD_RGB, 220), width=2
         )
         frame.alpha_composite(glass, (card_x, card_y))
 
         draw.text(
             (card_x + card_w // 2, card_y + 35),
             "RUTA COMPLETA DE CARRERA" if norm_lang == "es" else "COMPLETE CAREER ROUTE",
-            fill=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(DARK_EMERALD_RGB, 255),
             font=get_font(34, True, role="headline"),
             anchor="mm",
         )
@@ -1366,7 +1366,7 @@ def render_flight_frame(
         draw.text(
             (card_x + col_w * 1.5, card_y + 85),
             f"{int(total_km):,}",
-            fill=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(DARK_EMERALD_RGB, 255),
             font=get_font(44, True, role="data"),
             anchor="mm",
         )
@@ -1387,7 +1387,7 @@ def render_flight_frame(
         draw.text(
             (card_x + col_w * 2.5, card_y + 85),
             fee_str,
-            fill=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(DARK_EMERALD_RGB, 255),
             font=get_font(44, True, role="data"),
             anchor="mm",
         )
@@ -1403,8 +1403,8 @@ def render_flight_frame(
         draw.rounded_rectangle(
             [card_x + 40, card_y + 160, card_x + card_w - 40, card_y + 200],
             radius=10,
-            fill=PITCH_BLACK_RGB,
-            outline=PITCH_NEON_RGB,
+            fill=DEEP_SLATE_RGB,
+            outline=DARK_EMERALD_RGB,
             width=2,
         )
         draw.text(
@@ -1412,7 +1412,7 @@ def render_flight_frame(
             f"¿ADIVINAS LA CARRERA DE HOY? JUEGA EN {get_cta_display_url('es', uppercase=True)}"
             if norm_lang == "es"
             else f"CAN YOU GUESS TODAY'S CAREER? PLAY ON {get_cta_display_url('en', uppercase=True)}",
-            fill=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(DARK_EMERALD_RGB, 255),
             font=get_font(17 if norm_lang == "es" else 18, True, role="ui"),
             anchor="mm",
         )
@@ -1436,7 +1436,7 @@ def render_flight_frame(
         # Outer glowing ring
         draw.ellipse(
             [portrait_x0 - 5, portrait_y0 - 5, portrait_x0 + pw + 5, portrait_y0 + ph + 5],
-            outline=rgba(PITCH_NEON_RGB, 235),
+            outline=rgba(DARK_EMERALD_RGB, 235),
             width=6,
         )
         frame.paste(p_circ, (portrait_x0, portrait_y0), mask_c)
@@ -1446,8 +1446,8 @@ def render_flight_frame(
         draw.rounded_rectangle(
             badge_box,
             radius=12,
-            fill=rgba(DEEP_CHARCOAL_RGB, 242),
-            outline=rgba(PITCH_NEON_RGB, 210),
+            fill=rgba(SLATE_CARD_RGB, 242),
+            outline=rgba(DARK_EMERALD_RGB, 210),
             width=2,
         )
         badge_text = format_player_fifa_badge(player_name, puzzle_data.get("nationality", ""))
@@ -1466,7 +1466,7 @@ def render_flight_frame(
     draw.text(
         (60, SAFE_BOTTOM - 215),
         get_cta_display_url(norm_lang),
-        fill=rgba(PITCH_NEON_RGB, 245),
+        fill=rgba(DARK_EMERALD_RGB, 245),
         font=get_font(30, True, role="ui"),
     )
     draw.text(

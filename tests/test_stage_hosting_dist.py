@@ -736,27 +736,24 @@ class TestStageHostingDist(unittest.TestCase):
             dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             games_list = json.loads((dist_dir / "games.json").read_text(encoding="utf-8"))
-            club_cfg = next(g for g in games_list if g["id"] == "club_connect")
-            today_num = _compute_live_today_puzzle_num(club_cfg)
+            for game_cfg in games_list:
+                today_num = _compute_live_today_puzzle_num(game_cfg)
+                if today_num < 1:
+                    continue
+                game_puzzles_dir = dist_dir / "games" / "puzzles" / game_cfg["id"]
+                game_puzzles_dir.mkdir(parents=True, exist_ok=True)
+                for pnum in range(1, today_num + 1):
+                    (game_puzzles_dir / f"p{pnum}.json").write_text(
+                        json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"clubs": []}}),
+                        encoding="utf-8",
+                    )
 
             puzzles_dir = dist_dir / "games" / "puzzles" / "club_connect"
-            puzzles_dir.mkdir(parents=True, exist_ok=True)
-            (puzzles_dir / "p1.json").write_text(
-                json.dumps({"puzzleNum": 1, "puzzleId": 1, "data": {"clubs": []}}),
-                encoding="utf-8",
-            )
-            if today_num >= 1:
-                (puzzles_dir / f"p{today_num}.json").write_text(
-                    json.dumps(
-                        {"puzzleNum": today_num, "puzzleId": today_num, "data": {"clubs": []}}
-                    ),
-                    encoding="utf-8",
-                )
             errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertEqual(
                 errors,
                 [],
-                f"Valid p1.json and today's puzzle should pass verification, got: {errors}",
+                f"Valid contiguous archives for all active games should pass verification, got: {errors}",
             )
 
             # Future puzzle JSON (N > today) must fail staging verification
@@ -1789,14 +1786,17 @@ class TestStageHostingDist(unittest.TestCase):
                 games_json = dist_dir / "games.json"
                 games_json.write_text(json.dumps([game_entry]), encoding="utf-8")
 
-                # Valid UTC archive (p153.json) passes.
-                (top_dir / "p153.json").write_text(
-                    json.dumps({"puzzleNum": 153, "puzzleId": 153, "data": {"ok": True}}),
-                    encoding="utf-8",
-                )
+                # Valid contiguous UTC archive (p1..p153.json) passes.
+                for pnum in range(1, 154):
+                    (top_dir / f"p{pnum}.json").write_text(
+                        json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"ok": True}}),
+                        encoding="utf-8",
+                    )
                 errors, checked = _verify_puzzle_archive_dir(dist_dir, games_json)
-                self.assertEqual(errors, [], f"Expected valid UTC p153.json to pass, got: {errors}")
-                self.assertEqual(checked, 1)
+                self.assertEqual(
+                    errors, [], f"Expected valid UTC p1..p153.json to pass, got: {errors}"
+                )
+                self.assertEqual(checked, 153)
 
                 # Unpublished next-day p154.json is rejected even though local date is 2026-12-27.
                 (top_dir / "p154.json").write_text(
@@ -1811,6 +1811,146 @@ class TestStageHostingDist(unittest.TestCase):
                     ),
                     f"Expected unpublished p154.json to fail under strict UTC, got: {errors}",
                 )
+
+    def test_verify_puzzle_archive_rejects_missing_active_game_dir(self):
+        """_verify_puzzle_archive_dir fails when any launched active game is missing its archive directory."""
+        from datetime import date
+
+        from scripts.stage_hosting_dist import _verify_puzzle_archive_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            top_dir = dist_dir / "games" / "puzzles" / "top_transfers"
+            top_dir.mkdir(parents=True)
+
+            games_json = dist_dir / "games.json"
+            games_json.write_text(
+                json.dumps(
+                    [
+                        {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360},
+                        {"id": "club_connect", "launchDate": "2026-07-27", "cycleDays": 360},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            # On 2026-07-29, both active games have today_puzzle_num == 3.
+            # Stage complete archive for top_transfers, omit club_connect directory entirely.
+            for pnum in range(1, 4):
+                (top_dir / f"p{pnum}.json").write_text(
+                    json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"ok": True}}),
+                    encoding="utf-8",
+                )
+
+            errors, checked = _verify_puzzle_archive_dir(
+                dist_dir, games_json, today_date=date(2026, 7, 29)
+            )
+            self.assertEqual(checked, 3)
+            self.assertTrue(
+                any(
+                    "Missing puzzle archive directory" in err
+                    and "games/puzzles/club_connect/" in err
+                    for err in errors
+                ),
+                f"Expected missing archive directory error for club_connect, got: {errors}",
+            )
+
+    def test_verify_puzzle_archive_rejects_historical_gaps(self):
+        """_verify_puzzle_archive_dir reports historical gaps in 1..today-1 concisely per game."""
+        from datetime import date
+
+        from scripts.stage_hosting_dist import _verify_puzzle_archive_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            top_dir = dist_dir / "games" / "puzzles" / "top_transfers"
+            top_dir.mkdir(parents=True)
+
+            games_json = dist_dir / "games.json"
+            games_json.write_text(
+                json.dumps(
+                    [
+                        {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            # On 2026-08-05, today_puzzle_num == 10. Stage only p1, p5, p10 (missing 7 historical files).
+            for pnum in (1, 5, 10):
+                (top_dir / f"p{pnum}.json").write_text(
+                    json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"ok": True}}),
+                    encoding="utf-8",
+                )
+
+            errors, checked = _verify_puzzle_archive_dir(
+                dist_dir, games_json, today_date=date(2026, 8, 5)
+            )
+            self.assertEqual(checked, 3)
+            self.assertEqual(
+                len(errors),
+                1,
+                f"Expected a single concise historical-gap error for top_transfers, got: {errors}",
+            )
+            err = errors[0]
+            self.assertIn("Missing 7 historical puzzle JSON(s)", err)
+            self.assertIn("games/puzzles/top_transfers/p2.json", err)
+            self.assertIn("games/puzzles/top_transfers/p7.json", err)
+            self.assertTrue(err.endswith(", ..."), f"Expected truncated sample list, got: {err}")
+            self.assertFalse(
+                any("Missing today's live puzzle JSON" in e for e in errors),
+                f"Should not report missing today puzzle when p10.json is present: {errors}",
+            )
+
+    def test_verify_puzzle_archive_exempts_prelaunch_inactive_and_coming_soon_games(self):
+        """Pre-launch, active=false, and status=coming_soon games do not fail when archive dirs are absent."""
+        from datetime import date
+
+        from scripts.stage_hosting_dist import _verify_puzzle_archive_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            top_dir = dist_dir / "games" / "puzzles" / "top_transfers"
+            top_dir.mkdir(parents=True)
+
+            games_json = dist_dir / "games.json"
+            games_json.write_text(
+                json.dumps(
+                    [
+                        {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360},
+                        {"id": "future_game", "launchDate": "2027-01-10", "cycleDays": 360},
+                        {
+                            "id": "retired_game",
+                            "active": False,
+                            "launchDate": "2026-07-27",
+                            "cycleDays": 360,
+                        },
+                        {
+                            "id": "upcoming_game",
+                            "status": "coming_soon",
+                            "launchDate": "2026-07-27",
+                            "cycleDays": 360,
+                        },
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            for pnum in range(1, 4):
+                (top_dir / f"p{pnum}.json").write_text(
+                    json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"ok": True}}),
+                    encoding="utf-8",
+                )
+
+            errors, checked = _verify_puzzle_archive_dir(
+                dist_dir, games_json, today_date=date(2026, 7, 29)
+            )
+            self.assertEqual(
+                errors,
+                [],
+                f"Expected pre-launch, inactive, and coming_soon games to be exempt, got: {errors}",
+            )
+            self.assertEqual(checked, 3)
 
     def test_deploy_workflow_cleanup_matches_allowed_public_dirs(self):
         """Pre-unpack rm -rf in .github/workflows/deploy.yml cleans every ALLOWED_PUBLIC_DIRS entry except assets."""

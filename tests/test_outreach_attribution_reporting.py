@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -1307,10 +1308,108 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
 
     def test_retry_defaults_mirror_outreach_prospector_bounds(self):
         script = self._extract_inline_python()
+        self.assertIn("timeout-minutes: 20", self.rollup_text)
         self.assertIn('os.environ.get("ROLLUP_MAX_RETRIES", "4")', script)
         self.assertIn('os.environ.get("ROLLUP_INITIAL_BACKOFF_SECONDS", "2.0")', script)
         self.assertIn('os.environ.get("ROLLUP_MAX_BACKOFF_SECONDS", "30.0")', script)
         self.assertIn('os.environ.get("ROLLUP_MAX_TOTAL_BACKOFF_SECONDS", "60.0")', script)
+        self.assertIn('os.environ.get("ROLLUP_HTTP_TIMEOUT_SECONDS", "180.0")', script)
+        self.assertIn("timeout=HTTP_TIMEOUT_SECONDS", script)
+
+    def test_slow_server_timeout_retries_and_clamps_non_positive_timeout(self):
+        release_event = threading.Event()
+        state = {"count": 0, "slow_attempts": 1}
+
+        class _SlowHandler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                attempt_num = state["count"] + 1
+                state["count"] = attempt_num
+                if attempt_num <= state["slow_attempts"]:
+                    release_event.wait(timeout=2.0)
+                body = json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 1,
+                            "segmentCount": 1,
+                            "totals": {
+                                "cookieless_landings": 3,
+                                "consented_visits": 1,
+                                "game_starts": 1,
+                                "press_kit_downloads": 0,
+                            },
+                            "sync": {"synced": True, "attempts": 1},
+                        },
+                    }
+                ).encode("utf-8")
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _SlowHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            started = time.monotonic()
+            result = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": "admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/app/exec",
+                    "OUTREACH_API_TOKEN": "outreach-tok",
+                    "ROLLUP_HTTP_TIMEOUT_SECONDS": "0",
+                    "ROLLUP_MAX_RETRIES": "1",
+                    "ROLLUP_INITIAL_BACKOFF_SECONDS": "0.005",
+                    "ROLLUP_MAX_BACKOFF_SECONDS": "0.02",
+                    "ROLLUP_MAX_TOTAL_BACKOFF_SECONDS": "1.0",
+                }
+            )
+            elapsed = time.monotonic() - started
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(state["count"], 2)
+            self.assertGreaterEqual(
+                elapsed,
+                0.9,
+                "Non-positive ROLLUP_HTTP_TIMEOUT_SECONDS must clamp to 1.0s minimum",
+            )
+            self.assertIn("synced=True", result.stdout)
+            self.assertIn("::warning::Transient outreach rollup failure", result.stdout)
+
+            state["count"] = 0
+            state["slow_attempts"] = 2
+            failed = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": "admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/app/exec",
+                    "OUTREACH_API_TOKEN": "outreach-tok",
+                    "ROLLUP_HTTP_TIMEOUT_SECONDS": "-5",
+                    "ROLLUP_MAX_RETRIES": "0",
+                }
+            )
+            self.assertEqual(failed.returncode, 1)
+            self.assertEqual(state["count"], 1)
+            self.assertIn(
+                "::error::Daily outreach attribution rollup failed after 1 attempt(s)",
+                failed.stderr,
+            )
+        finally:
+            release_event.set()
+            server.shutdown()
+            server.server_close()
 
     def test_retries_transient_lock_timeout_locked_sync_and_http_429_503_until_success(self):
         responses = [

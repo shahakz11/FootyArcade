@@ -1,31 +1,36 @@
 /**
- * Canonical Playmaker ("Pitch Neon") brand color tokens, typography stacks,
- * and 1080x1920 vertical social safe-zone bounds.
+ * Canonical Playmaker ("Editorial Emerald") dark-surface brand color tokens,
+ * typography stacks, and 1080x1920 vertical social safe-zone bounds.
  *
- * Parity source: MARKETING.md and scripts/brand_tokens.py.
+ * Single source of truth: ../../brand_tokens.json (mirrored by MARKETING.md
+ * and scripts/brand_tokens.py).
  */
 
+import brandTokens from '../../brand_tokens.json';
+
 export const BRAND_COLORS = {
-  PITCH_NEON: '#39FF14',
-  PITCH_BLACK: '#0E0E0E',
-  DEEP_CHARCOAL: '#131313',
-  TEXT_CRISP: '#E5E2E1',
-  MUTED_SLATE: '#A3A3A3',
+  DARK_EMERALD: brandTokens.colors.DARK_EMERALD,
+  EDITORIAL_EMERALD: brandTokens.colors.EDITORIAL_EMERALD,
+  DEEP_SLATE: brandTokens.colors.DEEP_SLATE,
+  SLATE_CARD: brandTokens.colors.SLATE_CARD,
+  TEXT_CRISP: brandTokens.colors.TEXT_CRISP,
+  MUTED_SLATE: brandTokens.colors.MUTED_SLATE,
+  CTA_INK: brandTokens.colors.CTA_INK,
 } as const;
 
 export const SAFE_ZONE = {
-  FRAME_WIDTH: 1080,
-  FRAME_HEIGHT: 1920,
-  SAFE_TOP: 240,
-  SAFE_BOTTOM: 1520,
-  SAFE_LEFT: 48,
-  SAFE_RIGHT: 920,
-  RIGHT_RAIL_Y_MIN: 900,
-  RIGHT_RAIL_Y_MAX: 1650,
+  FRAME_WIDTH: brandTokens.safe_zone.FRAME_WIDTH,
+  FRAME_HEIGHT: brandTokens.safe_zone.FRAME_HEIGHT,
+  SAFE_TOP: brandTokens.safe_zone.SAFE_TOP,
+  SAFE_BOTTOM: brandTokens.safe_zone.SAFE_BOTTOM,
+  SAFE_LEFT: brandTokens.safe_zone.SAFE_LEFT,
+  SAFE_RIGHT: brandTokens.safe_zone.SAFE_RIGHT,
+  RIGHT_RAIL_Y_MIN: brandTokens.safe_zone.RIGHT_RAIL_Y_MIN,
+  RIGHT_RAIL_Y_MAX: brandTokens.safe_zone.RIGHT_RAIL_Y_MAX,
 } as const;
 
 export const BRAND_FONTS = {
-  HEADLINE: "'Anton', sans-serif",
-  UI: "'Space Grotesk', sans-serif",
-  DATA: "'Archivo Narrow', sans-serif",
+  HEADLINE: brandTokens.fonts.HEADLINE,
+  UI: brandTokens.fonts.UI,
+  DATA: brandTokens.fonts.DATA,
 } as const;

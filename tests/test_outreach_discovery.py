@@ -734,7 +734,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 },
             ]
 
-        def fake_scan(domain, *, language="en", source="discovery"):
+        def fake_scan(domain, *, language="en", source="discovery", category_bucket=""):
             return {
                 "domain": domain,
                 "company": domain.split(".")[0].title(),
@@ -1938,6 +1938,198 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
             ),
             ("US", "us_na_media"),
         )
+
+    def test_extract_outbound_domains_ignores_head_script_style_and_recovers_body_anchors(self):
+        html = """
+        <!doctype html>
+        <html>
+          <head>
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">
+            <link rel="dns-prefetch" href="https://s.w.org">
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap/dist/css/bootstrap.min.css">
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+            <link rel="stylesheet" href="https://use.typekit.net/abc123.css">
+            <link rel="icon" href="https://custom-asset-cdn.example/favicon.ico">
+            <a href="https://stray-head-anchor.example/ignored">Head Anchor</a>
+            <style>
+              /* <a href="https://style-fake-anchor.example/nope">Style</a> */
+              @import url("https://unpkg.com/reset.css");
+            </style>
+            <script>
+              const fakeLink = '<a href="https://script-fake-anchor.example/nope">Script</a>';
+            </script>
+          </head>
+          <body>
+            <a href="https://seedblog.example/internal">Self</a>
+            <a href="https://partner-one.example/premier-league">Partner 1</a>
+            <a href="https://partner-two.example/la-liga?ref=1&amp;lang=es">Partner 2</a>
+            <script>const more = '<a href="https://body-script-link.example/">No</a>';</script>
+            <style>.x { background: url("https://body-style-link.example/bg.png"); }</style>
+            <a href="https://partner-three.example/trivia">Partner 3</a>
+          </body>
+        </html>
+        """
+        outbound = outreach_discovery.extract_outbound_domains_from_html(
+            html,
+            "seedblog.example",
+            outreach_prospector.validate_and_normalize_domain,
+            max_links=5,
+        )
+        self.assertEqual(
+            outbound,
+            ["partner-one.example", "partner-two.example", "partner-three.example"],
+        )
+
+    def test_extract_outbound_domains_recovers_body_anchors_when_head_unclosed(self):
+        html = """
+        <html>
+          <head>
+            <link rel="stylesheet" href="https://custom-cdn.example/a.css">
+          <body>
+            <a href="https://recovered-partner.example/news">News</a>
+          </body>
+        </html>
+        """
+        outbound = outreach_discovery.extract_outbound_domains_from_html(
+            html,
+            "seedblog.example",
+            outreach_prospector.validate_and_normalize_domain,
+            max_links=5,
+        )
+        self.assertEqual(outbound, ["recovered-partner.example"])
+
+    def test_excluded_discovery_domains_blocks_common_head_asset_and_cdn_hosts(self):
+        asset_hosts = [
+            "fonts.gstatic.com",
+            "fonts.googleapis.com",
+            "s.w.org",
+            "cdn.jsdelivr.net",
+            "cdnjs.cloudflare.com",
+            "unpkg.com",
+            "use.typekit.net",
+            "i0.wp.com",
+        ]
+        for host in asset_hosts:
+            with self.subTest(host=host):
+                self.assertIn(host, outreach_discovery.EXCLUDED_DISCOVERY_DOMAINS)
+                self.assertTrue(outreach_discovery.is_excluded_discovery_domain(host))
+
+    def test_discover_itunes_resolves_publisher_across_cross_subdomain_and_cross_host_rss_redirects(
+        self,
+    ):
+        itunes_payload = {
+            "results": [
+                {
+                    "collectionName": "Megaphone Subdomain Redirect Show",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id101",
+                    "feedUrl": "https://feeds.megaphone.fm/footballshow",
+                },
+                {
+                    "collectionName": "Feedburner To Acast Show",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id102",
+                    "feedUrl": "https://feeds.feedburner.com/futbolsemanal",
+                },
+                {
+                    "collectionName": "SSRF Redirect To Private IP",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id103",
+                    "feedUrl": "https://feeds.feedburner.com/malicious",
+                },
+            ]
+        }
+
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        megaphone_rss = (
+            b'<?xml version="1.0"?><rss><channel>'
+            b"<title>Megaphone Football Show</title>"
+            b"<link>https://www.megaphonefooty.example/</link>"
+            b"</channel></rss>"
+        )
+        acast_rss = (
+            b'<?xml version="1.0"?><rss><channel>'
+            b"<title>Futbol Semanal</title>"
+            b"<link>https://futbolsemanal.example/podcast</link>"
+            b"</channel></rss>"
+        )
+
+        opened_urls: list[str] = []
+
+        def fake_open(req, timeout=8):
+            opened_urls.append(req.full_url)
+            if req.full_url == "https://feeds.megaphone.fm/footballshow":
+                raise _make_redirect_error(
+                    req.full_url, 301, "https://rss.megaphone.fm/footballshow.xml"
+                )
+            if req.full_url == "https://rss.megaphone.fm/footballshow.xml":
+                return _make_fake_response(megaphone_rss, "application/rss+xml; charset=utf-8")
+            if req.full_url == "https://feeds.feedburner.com/futbolsemanal":
+                raise _make_redirect_error(
+                    req.full_url, 302, "https://feeds.acast.com/public/shows/futbolsemanal"
+                )
+            if req.full_url == "https://feeds.acast.com/public/shows/futbolsemanal":
+                return _make_fake_response(acast_rss, "application/xml; charset=utf-8")
+            if req.full_url == "https://feeds.feedburner.com/malicious":
+                raise _make_redirect_error(req.full_url, 302, "http://127.0.0.1/secret.xml")
+            raise AssertionError(f"Unexpected URL opened: {req.full_url}")
+
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_open
+
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            results = outreach_discovery.discover_itunes_podcast_domains(
+                "en",
+                outreach_prospector.validate_and_normalize_domain,
+                fetch_url_fn=outreach_prospector.fetch_url,
+                limit=5,
+                countries=("US",),
+                http_get=lambda _u, **_kw: json.dumps(itunes_payload),
+                request_delay_seconds=0.0,
+                rotation_week=0,
+            )
+
+        self.assertEqual(
+            [r["domain"] for r in results],
+            ["megaphonefooty.example", "futbolsemanal.example"],
+        )
+        self.assertIn("https://rss.megaphone.fm/footballshow.xml", opened_urls)
+        self.assertIn("https://feeds.acast.com/public/shows/futbolsemanal", opened_urls)
+        self.assertNotIn("http://127.0.0.1/secret.xml", opened_urls)
+
+    def test_discover_itunes_rss_fetch_backward_compatible_with_legacy_stub_signature(self):
+        itunes_payload = {
+            "results": [
+                {
+                    "collectionName": "Legacy Stub Podcast",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id201",
+                    "feedUrl": "https://feeds.buzzsprout.com/201.rss",
+                }
+            ]
+        }
+        called_urls: list[str] = []
+
+        # Intentionally does NOT accept allow_cross_host_redirects or **kwargs
+        def legacy_stub_fetch(url, timeout=6, max_bytes=65536, allowed_content_types=None):
+            called_urls.append(url)
+            return (
+                "<rss><channel><link>https://legacystubpod.example/</link></channel></rss>",
+                "https://feeds.buzzsprout.com",
+            )
+
+        results = outreach_discovery.discover_itunes_podcast_domains(
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            fetch_url_fn=legacy_stub_fetch,
+            limit=2,
+            countries=("US",),
+            http_get=lambda _u, **_kw: json.dumps(itunes_payload),
+            request_delay_seconds=0.0,
+            rotation_week=0,
+        )
+        self.assertEqual([r["domain"] for r in results], ["legacystubpod.example"])
+        self.assertEqual(called_urls, ["https://feeds.buzzsprout.com/201.rss"])
 
 
 class TestSelectPrimaryEmailDomainAffinity(unittest.TestCase):

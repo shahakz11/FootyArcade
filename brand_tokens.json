@@ -1,0 +1,38 @@
+{
+  "theme": "Editorial Emerald",
+  "colors": {
+    "DARK_EMERALD": "#10B981",
+    "EDITORIAL_EMERALD": "#059669",
+    "DEEP_SLATE": "#0F172A",
+    "SLATE_CARD": "#1E293B",
+    "TEXT_CRISP": "#F8FAFC",
+    "MUTED_SLATE": "#94A3B8",
+    "CTA_INK": "#020617"
+  },
+  "fonts": {
+    "HEADLINE": "'Barlow Condensed', sans-serif",
+    "UI": "'Plus Jakarta Sans', sans-serif",
+    "DATA": "'Plus Jakarta Sans', sans-serif"
+  },
+  "font_files": {
+    "HEADLINE": "BarlowCondensed-ExtraBold.ttf",
+    "HEADLINE_BOLD": "BarlowCondensed-Bold.ttf",
+    "HEADLINE_ITALIC": "BarlowCondensed-BoldItalic.ttf",
+    "HEADLINE_EXTRABOLD_ITALIC": "BarlowCondensed-ExtraBoldItalic.ttf",
+    "UI_REGULAR": "PlusJakartaSans-Regular.ttf",
+    "UI_SEMIBOLD": "PlusJakartaSans-SemiBold.ttf",
+    "UI_BOLD": "PlusJakartaSans-Bold.ttf",
+    "DATA_REGULAR": "PlusJakartaSans-Regular.ttf",
+    "DATA_BOLD": "PlusJakartaSans-Bold.ttf"
+  },
+  "safe_zone": {
+    "FRAME_WIDTH": 1080,
+    "FRAME_HEIGHT": 1920,
+    "SAFE_TOP": 240,
+    "SAFE_BOTTOM": 1520,
+    "SAFE_LEFT": 48,
+    "SAFE_RIGHT": 920,
+    "RIGHT_RAIL_Y_MIN": 900,
+    "RIGHT_RAIL_Y_MAX": 1650
+  }
+}

@@ -43,9 +43,9 @@ except Exception:
 
 from audio_sfx import build_audio_track
 from scripts.brand_tokens import (
-    DEEP_CHARCOAL_RGB,
-    PITCH_BLACK_RGB,
-    PITCH_NEON_RGB,
+    SLATE_CARD_RGB,
+    DEEP_SLATE_RGB,
+    DARK_EMERALD_RGB,
     SAFE_BOTTOM,
     SAFE_RIGHT,
     SAFE_TOP,
@@ -150,7 +150,7 @@ def create_fallback_background(width: int = WIDTH, height: int = HEIGHT) -> Imag
 
 def create_placeholder_portrait(player_name: str = "", size: int = 440) -> Image.Image:
     """Creates a clean stylized placeholder portrait with initials when offline/unavailable."""
-    img = Image.new("RGBA", (size, size), rgba(DEEP_CHARCOAL_RGB, 255))
+    img = Image.new("RGBA", (size, size), rgba(SLATE_CARD_RGB, 255))
     draw = ImageDraw.Draw(img)
 
     # Subtle radial-like concentric rings
@@ -158,7 +158,7 @@ def create_placeholder_portrait(player_name: str = "", size: int = 440) -> Image
     draw.ellipse(
         (16, 16, size - 16, size - 16),
         fill=(26, 26, 26, 255),
-        outline=rgba(PITCH_NEON_RGB, 190),
+        outline=rgba(DARK_EMERALD_RGB, 190),
         width=4,
     )
 
@@ -560,7 +560,7 @@ _DIM_OVERLAY: Image.Image | None = None
 def _get_dim_overlay() -> Image.Image:
     global _DIM_OVERLAY
     if _DIM_OVERLAY is None:
-        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), rgba(PITCH_BLACK_RGB, 145))
+        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), rgba(DEEP_SLATE_RGB, 145))
     return _DIM_OVERLAY
 
 
@@ -617,8 +617,8 @@ def _build_teammates_static_overlay(
     draw_ol.rounded_rectangle(
         (60, SAFE_TOP + 8, WIDTH - 60, SAFE_TOP + 178),
         radius=26,
-        fill=rgba(DEEP_CHARCOAL_RGB, 232),
-        outline=rgba(PITCH_NEON_RGB, 225),
+        fill=rgba(SLATE_CARD_RGB, 232),
+        outline=rgba(DARK_EMERALD_RGB, 225),
         width=4,
     )
 
@@ -626,7 +626,7 @@ def _build_teammates_static_overlay(
     draw_ol.rounded_rectangle(
         (220, SAFE_TOP + 194, WIDTH - 220, SAFE_TOP + 256),
         radius=22,
-        fill=rgba(DEEP_CHARCOAL_RGB, 230),
+        fill=rgba(SLATE_CARD_RGB, 230),
         outline=(*tier_color, 255),
         width=3,
     )
@@ -636,8 +636,8 @@ def _build_teammates_static_overlay(
         draw_ol.rounded_rectangle(
             (lower_x0, 868, lower_x1, 1018),
             radius=24,
-            fill=rgba(DEEP_CHARCOAL_RGB, 232),
-            outline=rgba(PITCH_NEON_RGB, 210),
+            fill=rgba(SLATE_CARD_RGB, 232),
+            outline=rgba(DARK_EMERALD_RGB, 210),
             width=3,
         )
 
@@ -646,12 +646,12 @@ def _build_teammates_static_overlay(
         draw_ol.rounded_rectangle(
             (lower_x0, 1038, lower_x1, 1265),
             radius=26,
-            fill=rgba(DEEP_CHARCOAL_RGB, 238),
-            outline=rgba(PITCH_NEON_RGB, 235),
+            fill=rgba(SLATE_CARD_RGB, 238),
+            outline=rgba(DARK_EMERALD_RGB, 235),
             width=4,
         )
         draw_ol.rounded_rectangle(
-            (120, 1220, 848, 1242), radius=11, fill=rgba(PITCH_BLACK_RGB, 220)
+            (120, 1220, 848, 1242), radius=11, fill=rgba(DEEP_SLATE_RGB, 220)
         )
 
     if show_reveal:
@@ -659,8 +659,8 @@ def _build_teammates_static_overlay(
         draw_ol.rounded_rectangle(
             (lower_x0, 1038, lower_x1, 1265),
             radius=28,
-            fill=rgba(DEEP_CHARCOAL_RGB, 242),
-            outline=rgba(PITCH_NEON_RGB, 255),
+            fill=rgba(SLATE_CARD_RGB, 242),
+            outline=rgba(DARK_EMERALD_RGB, 255),
             width=5,
         )
 
@@ -668,8 +668,8 @@ def _build_teammates_static_overlay(
     draw_ol.rounded_rectangle(
         (lower_x0, SAFE_BOTTOM - 200, lower_x1, SAFE_BOTTOM - 20),
         radius=24,
-        fill=rgba(DEEP_CHARCOAL_RGB, 235),
-        outline=rgba(PITCH_NEON_RGB, 215),
+        fill=rgba(SLATE_CARD_RGB, 235),
+        outline=rgba(DARK_EMERALD_RGB, 215),
         width=3,
     )
 
@@ -697,7 +697,7 @@ def _build_teammates_static_overlay(
         (WIDTH // 2, SAFE_TOP + 132),
         main_label,
         font=get_font(main_fs, bold=True, role="ui"),
-        fill_color=PITCH_NEON_RGB,
+        fill_color=DARK_EMERALD_RGB,
         stroke_width=4,
     )
 
@@ -732,7 +732,7 @@ def _build_teammates_static_overlay(
             (lower_cx, 908),
             "CLUB(ES) EN COMÚN" if norm_lang == "es" else "SHARED CLUB(S)",
             font=get_font(28, bold=True, role="ui"),
-            fill_color=PITCH_NEON_RGB,
+            fill_color=DARK_EMERALD_RGB,
             stroke_width=4,
         )
         clubs_fs = calculate_adaptive_font_size(
@@ -753,7 +753,7 @@ def _build_teammates_static_overlay(
             (lower_cx, 1082),
             "¡SUELTA TU RESPUESTA!" if norm_lang == "es" else "LOCK IN YOUR GUESS!",
             font=get_font(32, bold=True, role="ui"),
-            fill_color=PITCH_NEON_RGB,
+            fill_color=DARK_EMERALD_RGB,
             stroke_width=4,
         )
 
@@ -764,7 +764,7 @@ def _build_teammates_static_overlay(
             (lower_cx, 1118),
             tm_name,
             font=get_font(name_fs, bold=True, role="headline"),
-            fill_color=PITCH_NEON_RGB,
+            fill_color=DARK_EMERALD_RGB,
             stroke_width=6,
         )
         draw_text_with_outline_and_shadow(
@@ -794,7 +794,7 @@ def _build_teammates_static_overlay(
         if norm_lang == "es"
         else "PLAYMAKER.BEST  •  DAILY TRIVIA",
         font=get_font(28 if norm_lang == "es" else 30, bold=True, role="ui"),
-        fill_color=PITCH_NEON_RGB,
+        fill_color=DARK_EMERALD_RGB,
         stroke_width=4,
     )
 
@@ -893,7 +893,7 @@ def render_teammates_frame(
     if static_overlay is None:
         circ_portrait = None
         if show_clue and portrait_img is not None:
-            border_col = PITCH_NEON_RGB if show_reveal else tier_color
+            border_col = DARK_EMERALD_RGB if show_reveal else tier_color
             circ_portrait = _get_cached_circular_portrait(
                 portrait_img, border_col, render_cache=render_cache
             )
@@ -920,7 +920,7 @@ def render_teammates_frame(
         bar_w = int(728 * max(0.0, min(1.0, 1.0 - cd_frac)))
         if bar_w > 12:
             draw.rounded_rectangle(
-                (120, 1220, 120 + bar_w, 1242), radius=11, fill=rgba(PITCH_NEON_RGB, 255)
+                (120, 1220, 120 + bar_w, 1242), radius=11, fill=rgba(DARK_EMERALD_RGB, 255)
             )
         cd_num = 3 - min(2, int(cd_frac * 3))
         draw_text_with_outline_and_shadow(

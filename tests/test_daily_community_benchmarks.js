@@ -42,7 +42,12 @@ function createMockSheet(name, initialRows = []) {
   let readCount = 0;
   let getDataRangeCalls = 0;
   let cellsRead = 0;
+  let clearContentsCalls = 0;
+  let styleCalls = 0;
+  let failNextSetValues = null;
   const getRangeReadCalls = [];
+  const setValuesCalls = [];
+  const deleteRowsCalls = [];
   return {
     name,
     getName: () => name,
@@ -50,9 +55,21 @@ function createMockSheet(name, initialRows = []) {
     getDataRangeCalls: () => getDataRangeCalls,
     getRangeReadCalls: () => getRangeReadCalls.slice(),
     getCellsRead: () => cellsRead,
+    getClearContentsCalls: () => clearContentsCalls,
+    getSetValuesCalls: () => setValuesCalls.slice(),
+    getDeleteRowsCalls: () => deleteRowsCalls.slice(),
+    getStyleCalls: () => styleCalls,
+    setFailNextSetValues: (err) => {
+      failNextSetValues = err;
+    },
     getRows: () => rows.map((r) => r.slice()),
     clearContents() {
+      clearContentsCalls += 1;
       rows.length = 0;
+    },
+    deleteRows(rowPosition, howMany) {
+      deleteRowsCalls.push({ rowPosition, howMany });
+      rows.splice(rowPosition - 1, howMany);
     },
     getDataRange() {
       return {
@@ -104,6 +121,17 @@ function createMockSheet(name, initialRows = []) {
           return out;
         },
         setValues(vals) {
+          setValuesCalls.push({
+            row: startRow,
+            col: startCol,
+            numRows: effectiveRows,
+            numCols: effectiveCols,
+          });
+          if (failNextSetValues) {
+            const err = failNextSetValues;
+            failNextSetValues = null;
+            throw err;
+          }
           for (let r = 0; r < effectiveRows; r++) {
             const idx = startRow - 1 + r;
             if (!rows[idx]) rows[idx] = [];
@@ -113,6 +141,7 @@ function createMockSheet(name, initialRows = []) {
           }
         },
         setFontWeight() {
+          styleCalls += 1;
           return this;
         },
         setBackground() {
@@ -3690,6 +3719,264 @@ async function runTests() {
   }
   console.log(
     '✓ 11. GAS buildEventsRow Slot Picks & Is Live Rarity mapping and client live rarity attribution passed'
+  );
+
+  // ── Test 12: In-place overwrite-then-trim, mid-write failure retention, and empty-sheet cache guard ──
+  {
+    const eventHeaders = [
+      'Timestamp',
+      'Event',
+      'Game',
+      'Puzzle #',
+      'Score',
+      'Max Score',
+      'Won',
+      'Outcome',
+      'Solve Time Sec',
+      'Back in Time',
+      'Is Replay',
+      'League ID',
+    ];
+    const makePlay = (game, puzzleNum) => [
+      '2026-12-26T10:00:00Z',
+      'game_end',
+      game,
+      puzzleNum,
+      6,
+      6,
+      true,
+      'win',
+      45,
+      false,
+      false,
+      '',
+    ];
+
+    // 12a. Overwrite-then-trim, single setValues call, conditional header styling, and zero-row cleanup
+    const initialEvents = [
+      eventHeaders,
+      makePlay('passport_fc', 1),
+      makePlay('club_connect', 2),
+      makePlay('top_scorers', 3),
+    ];
+    const h = createGasHarness(initialEvents);
+    h.sandbox.runDailyBenchmarkRollup();
+
+    const benchSheet = h.sheets.get('Daily_Puzzle_Benchmarks');
+    assert.ok(benchSheet, 'Daily_Puzzle_Benchmarks sheet must be created');
+    assert.strictEqual(
+      benchSheet.getClearContentsCalls(),
+      0,
+      'runDailyBenchmarkRollup must never call clearContents()'
+    );
+    assert.strictEqual(
+      benchSheet.getSetValuesCalls().length,
+      1,
+      'Initial rollup must write header and data rows in one setValues() call'
+    );
+    assert.deepStrictEqual(benchSheet.getSetValuesCalls()[0], {
+      row: 1,
+      col: 1,
+      numRows: 4,
+      numCols: 13,
+    });
+    assert.strictEqual(
+      benchSheet.getStyleCalls(),
+      1,
+      'New Daily_Puzzle_Benchmarks sheet must style row 1 once'
+    );
+    assert.strictEqual(benchSheet.getDeleteRowsCalls().length, 0);
+    assert.strictEqual(benchSheet.getRows().length, 4);
+
+    // Shrink dataset from 3 puzzles to 1 puzzle: overwrite rows 1..2 in place, delete rows 3..4, skip re-styling
+    h.sheets.set('Events', createMockSheet('Events', [eventHeaders, makePlay('passport_fc', 1)]));
+    h.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(benchSheet.getClearContentsCalls(), 0);
+    assert.strictEqual(benchSheet.getSetValuesCalls().length, 2);
+    assert.deepStrictEqual(benchSheet.getSetValuesCalls()[1], {
+      row: 1,
+      col: 1,
+      numRows: 2,
+      numCols: 13,
+    });
+    assert.deepStrictEqual(
+      benchSheet.getDeleteRowsCalls(),
+      [{ rowPosition: 3, howMany: 2 }],
+      'Shrinking rollup must trim only excess trailing rows after setValues succeeds'
+    );
+    assert.strictEqual(
+      benchSheet.getStyleCalls(),
+      1,
+      'Matching header row must not trigger redundant styleHeaderRange_ RPCs'
+    );
+    assert.strictEqual(benchSheet.getRows().length, 2);
+    assert.strictEqual(benchSheet.getRows()[1][0], 'passport_fc');
+
+    // Header mismatch re-triggers styling
+    benchSheet.getRange(1, 1, 1, 1).setValues([['Legacy Game ID']]);
+    const styleBeforeMismatch = benchSheet.getStyleCalls();
+    h.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(
+      benchSheet.getStyleCalls(),
+      styleBeforeMismatch + 1,
+      'Header mismatch must re-apply styleHeaderRange_'
+    );
+
+    // Zero-row rollup keeps row 1 headers intact and trims row 2+
+    h.sheets.set('Events', createMockSheet('Events', [eventHeaders]));
+    h.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(benchSheet.getClearContentsCalls(), 0);
+    assert.strictEqual(
+      benchSheet.getRows().length,
+      1,
+      'Zero-row rollup must keep row 1 headers and remove stale data rows'
+    );
+    assert.strictEqual(benchSheet.getRows()[0][0], 'Game ID');
+    assert.deepStrictEqual(
+      benchSheet.getDeleteRowsCalls().slice(-1)[0],
+      { rowPosition: 2, howMany: 1 },
+      'Zero-row rollup must delete rows starting from row 2'
+    );
+
+    // 12b. Mid-write setValues failure leaves prior Daily_Puzzle_Benchmarks contents intact
+    const priorRows = [
+      [
+        'Game ID',
+        'Puzzle Number',
+        'Sample Count',
+        'Win Count',
+        'Partial Count',
+        'Loss Count',
+        'Score Sum',
+        'Max Score',
+        'Solve Time Sum',
+        'Solve Time Count',
+        'Score Histogram JSON',
+        'Slot Picks JSON',
+        'Updated At',
+      ],
+      ['passport_fc', 42, 25, 18, 4, 3, 124, 6, 1120, 22, '{"6":18}', '{}', '2026-12-26T00:00:00Z'],
+    ];
+    const failH = createGasHarness([eventHeaders, makePlay('club_connect', 9)], {
+      initialBenchmarksRows: priorRows,
+    });
+    const failSheet = failH.sheets.get('Daily_Puzzle_Benchmarks');
+    failSheet.setFailNextSetValues(new Error('Simulated transient Sheets RPC timeout'));
+    assert.throws(
+      () => failH.sandbox.runDailyBenchmarkRollup(),
+      /Simulated transient Sheets RPC timeout/
+    );
+    assert.strictEqual(failSheet.getClearContentsCalls(), 0);
+    assert.strictEqual(failSheet.getDeleteRowsCalls().length, 0);
+    assert.deepStrictEqual(
+      failSheet.getRows(),
+      priorRows,
+      'Simulated setValues failure must leave prior Daily_Puzzle_Benchmarks rows intact'
+    );
+
+    // 12c. Empty/headerless sheet cache guard (Sheets v4 & SpreadsheetApp fallback)
+    const emptyCases = [
+      { label: 'blank sheet', rows: [] },
+      {
+        label: 'headerless sheet',
+        rows: [
+          ['passport_fc', 42, 25, 18, 4, 3, 124, 6, 1120, 22, '{}', '{}', '2026-12-26T00:00:00Z'],
+          ['club_connect', 7, 12, 8, 2, 2, 50, 6, 400, 10, '{}', '{}', '2026-12-26T00:00:00Z'],
+        ],
+      },
+      {
+        label: 'header-only sheet (0 data rows)',
+        rows: [priorRows[0]],
+      },
+    ];
+    for (const tc of emptyCases) {
+      // Sheets v4 path
+      const v4EmptyMock = makeMockSheetsV4([], { getBenchmarksRows: tc.rows });
+      const v4EmptyH = createGasHarness([], {
+        sheetsApi: v4EmptyMock.api,
+        initialBenchmarksRows: tc.rows,
+        initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-empty-v4' },
+      });
+      const v4EmptyRes = JSON.parse(
+        v4EmptyH.sandbox
+          .doGet({
+            parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+          })
+          .getContent()
+      );
+      assert.strictEqual(v4EmptyRes.status, 'success');
+      assert.strictEqual(v4EmptyRes.ready, false, `v4 ${tc.label} must return ready: false`);
+      assert.strictEqual(
+        v4EmptyH.cacheStore.has('daily_benchmark_v1_passport_fc_42'),
+        false,
+        `v4 ${tc.label} must not store a 1200-second entry in ScriptCache`
+      );
+
+      // SpreadsheetApp fallback path
+      const fbEmptyH = createGasHarness([], { initialBenchmarksRows: tc.rows });
+      const fbEmptyRes = JSON.parse(
+        fbEmptyH.sandbox
+          .doGet({
+            parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+          })
+          .getContent()
+      );
+      assert.strictEqual(fbEmptyRes.status, 'success');
+      assert.strictEqual(fbEmptyRes.ready, false, `fallback ${tc.label} must return ready: false`);
+      assert.strictEqual(
+        fbEmptyH.cacheStore.has('daily_benchmark_v1_passport_fc_42'),
+        false,
+        `fallback ${tc.label} must not store a 1200-second entry in ScriptCache`
+      );
+    }
+
+    // Minimal getDataRange()-only mock with blank or headerless data must also skip caching
+    for (const minimalRows of [[], [['passport_fc', 42, 25]]]) {
+      const minEmptyH = createGasHarness([]);
+      minEmptyH.sheets.set('Daily_Puzzle_Benchmarks', {
+        getDataRange: () => ({
+          getValues: () => minimalRows.map((r) => r.slice()),
+        }),
+      });
+      const minRes = JSON.parse(
+        minEmptyH.sandbox
+          .doGet({
+            parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '42' },
+          })
+          .getContent()
+      );
+      assert.strictEqual(minRes.ready, false);
+      assert.strictEqual(minEmptyH.cacheStore.has('daily_benchmark_v1_passport_fc_42'), false);
+    }
+
+    // Populated sheet with < 20 samples still returns ready: false and caches normally for 1200s
+    const lowSampleRows = [
+      priorRows[0],
+      ['club_connect', 7, 12, 8, 2, 2, 50, 6, 400, 10, '{"6":4}', '{}', '2026-12-26T00:00:00Z'],
+    ];
+    const lowSampleV4 = makeMockSheetsV4([], { getBenchmarksRows: lowSampleRows });
+    const lowSampleH = createGasHarness([], {
+      sheetsApi: lowSampleV4.api,
+      initialBenchmarksRows: lowSampleRows,
+      initialProperties: { SHEET_SPREADSHEET_ID: 'sheet-low-sample' },
+    });
+    const lowSampleRes = JSON.parse(
+      lowSampleH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'club_connect', puzzleNum: '7' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(lowSampleRes.ready, false);
+    assert.strictEqual(lowSampleRes.sampleCount, 12);
+    assert.strictEqual(
+      lowSampleH.cacheStore.get('daily_benchmark_v1_club_connect_7').ttl,
+      1200,
+      'Populated sheet with < 20 samples must still cache normally for 1200 seconds'
+    );
+  }
+  console.log(
+    '✓ 12. In-place overwrite-then-trim, mid-write failure retention, and empty-sheet cache guard passed'
   );
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }

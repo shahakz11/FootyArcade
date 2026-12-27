@@ -47,6 +47,27 @@ class TestReducedMotion(unittest.TestCase):
         ]:
             self.assertIn(selector, css, f"Missing reduced-motion coverage for {selector}")
 
+    def test_footy_ui_deferred_css_toast_reduced_motion_rules(self):
+        import re
+
+        deferred_css_path = os.path.join(self.root_dir, "games", "footy-ui-deferred.css")
+        with open(deferred_css_path, encoding="utf-8") as f:
+            css = f.read()
+
+        match = re.search(
+            r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}",
+            css,
+        )
+        self.assertIsNotNone(
+            match,
+            "Missing @media (prefers-reduced-motion: reduce) block in games/footy-ui-deferred.css",
+        )
+        block = match.group(1)
+        self.assertIn("#fa-toast-container", block)
+        self.assertIn(".fa-toast-item", block)
+        self.assertIn("animation: none !important", block)
+        self.assertIn("transition: none !important", block)
+
     def test_no_raw_smooth_scroll_in_templates(self):
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
         self.assertEqual(len(templates), 12, "Expected 12 game templates")
