@@ -1060,7 +1060,7 @@
       const path = window.location?.pathname || '';
       s.src = src
         ? src.replace(/footy-engine-kit(?:\.min)?\.js/, 'footy-pass-and-play.min.js')
-        : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-pass-and-play.min.js`;
+        : `${/\/(?:es|pt)\/games\//.test(path) ? '../../games/' : '../games/'}footy-pass-and-play.min.js`;
       s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : fail());
       s.onerror = fail;
       target.appendChild(s);

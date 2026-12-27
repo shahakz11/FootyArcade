@@ -6,8 +6,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 
 from scripts import (
@@ -415,6 +417,199 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             size = os.path.getsize(card_path)
             self.assertGreater(size, 5_000, f"Suspiciously small OG card: {filename}")
             self.assertLess(size, 150 * 1024, f"OG card exceeds 150 KB: {filename} ({size} B)")
+
+    def test_pt_games_have_zero_static_english_bleed_and_localized_game_note(self):
+        """All 48 compiled pt/games/*.html files must have zero English UI bleed, attributes, or GAME_NOTE."""
+
+        class _BodyTextAttrScanner(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_body = False
+                self.skip_stack: list[str] = []
+                self.texts: list[str] = []
+                self.attrs: list[tuple[str, str]] = []
+
+            def handle_starttag(self, tag, attrs):
+                t = tag.lower()
+                if t == "body":
+                    self.in_body = True
+                if t in ("script", "style", "svg", "noscript"):
+                    self.skip_stack.append(t)
+                    return
+                if not self.in_body or self.skip_stack:
+                    return
+                for k, v in attrs:
+                    if k in ("placeholder", "aria-label", "title", "alt") and v and v.strip():
+                        self.attrs.append((k, v.strip()))
+
+            def handle_endtag(self, tag):
+                t = tag.lower()
+                if self.skip_stack and self.skip_stack[-1] == t:
+                    self.skip_stack.pop()
+
+            def handle_data(self, data):
+                if not self.in_body or self.skip_stack:
+                    return
+                cleaned = re.sub(r"\s+", " ", data).strip()
+                if cleaned:
+                    self.texts.append(cleaned)
+
+        english_bleed_re = re.compile(
+            r"\b("
+            r"How to Play|HOW TO PLAY|Give Up|GIVE UP|GOT IT|Play Past Puzzles|"
+            r"INCORRECT GUESSES|RECORD SIGNINGS|TOP 10 SCORERS|GUESS ANY MISSING|"
+            r"MATCH COMPLETED|LINEUPS SOLVED|THE PLAYER WAS|ANCHOR CLUB|"
+            r"ROUND BREAKDOWN|FINAL SCORE|Does the challenger|Keyboard:|"
+            r"Please select|Please pick|Type and select|Search player|Type footballer|"
+            r"Type player|Back to game lobby|Report puzzle issue|Close modal|"
+            r"Close how to play|Switch to English|Cambiar a Español|Play previous|"
+            r"Play newer|Daily puzzle number|Local 2-Player|Giphy GIF|celebration GIF|"
+            r"player portrait|10-round progress|Reveal this step|Skip this nationality|"
+            r"All Games|About|Contact|Lives:|Guessed:|Progress:|Stamp:|Streak|Best|"
+            r"Daily Football Artilheiros Quiz|Fill the|Guess each previous|"
+            r"Name qualifying|Uncover the top|Retrace the featured|Name the top 10|"
+            r"Guess the 6 missing|Fill today's club|Compare the Anchor|Database Scope|"
+            r"Reverse Chronology|Timeline Clues|Step Reveals|Free Clues|"
+            r"Progressive Stamps|Escalating Difficulty|Any Valid Player|Win Condition|"
+            r"Sliding Chain|Pick More or Less|From Club|Nationality|Actions|Apps|Goals|"
+            r"Fee|Year|3 MISSING|0/3 FOUND|Club Goals|International Caps|VIEW RESULTS|"
+            r"PUZZLE #|TOP TRANSFERS|TRANSFER DESTINATION|TOP SCORERS|LIN'EM UP|"
+            r"PASSPORT FC|MORE OR LESS"
+            r")\b"
+        )
+
+        games_by_id = {
+            g["id"]: g for g in json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        }
+
+        expected_files: list[tuple[str, Path]] = []
+        for gid in i18n_pt.PT_PILOT_GAME_IDS:
+            self.assertTrue(
+                games_by_id[gid].get("note_pt"),
+                f"games.json missing note_pt for PT-BR pilot game {gid}",
+            )
+            expected_files.append((gid, REPO_ROOT / "pt" / "games" / f"{gid}.html"))
+            for d in range(1, 8):
+                expected_files.append((gid, REPO_ROOT / "pt" / "games" / f"{gid}_d{d}.html"))
+
+        self.assertEqual(len(expected_files), 48)
+
+        for gid, html_path in expected_files:
+            with self.subTest(file=html_path.name):
+                self.assertTrue(html_path.is_file(), f"Missing PT game page: {html_path}")
+                html_text = html_path.read_text(encoding="utf-8")
+
+                scanner = _BodyTextAttrScanner()
+                scanner.feed(html_text)
+
+                text_hits = [
+                    (m.group(0), t)
+                    for t in scanner.texts
+                    if (m := english_bleed_re.search(t)) is not None
+                ]
+                self.assertEqual(
+                    text_hits,
+                    [],
+                    f"English UI bleed in {html_path.name}: {text_hits[:5]}",
+                )
+
+                attr_hits = [
+                    (k, v, m.group(0))
+                    for k, v in scanner.attrs
+                    if (m := english_bleed_re.search(v)) is not None
+                ]
+                self.assertEqual(
+                    attr_hits,
+                    [],
+                    f"English attribute bleed in {html_path.name}: {attr_hits[:5]}",
+                )
+
+                note_match = re.search(r'const GAME_NOTE = "(.*?)";', html_text)
+                self.assertIsNotNone(note_match, f"Missing GAME_NOTE in {html_path.name}")
+                self.assertEqual(
+                    note_match.group(1),
+                    games_by_id[gid]["note_pt"],
+                    f"Untranslated or mismatched GAME_NOTE in {html_path.name}",
+                )
+
+                if gid == "top_scorers":
+                    self.assertIn("· Quiz Diário de Artilheiros", html_text)
+                    self.assertNotIn("· Daily Football Artilheiros Quiz", html_text)
+
+    def test_locale_aware_path_depth_supports_pt_and_es(self):
+        """Shared templates and runtime JS helpers must resolve two-level depth for both /es/ and /pt/."""
+        linem_up_tmpl = (REPO_ROOT / "templates" / "linem_up_template.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("pathname.includes('/es/')", linem_up_tmpl)
+        self.assertEqual(linem_up_tmpl.count("/\\/(?:es|pt)\\//.test(window.location.pathname)"), 4)
+
+        pt_linem_up = (REPO_ROOT / "pt" / "games" / "linem_up.html").read_text(encoding="utf-8")
+        self.assertNotIn("pathname.includes('/es/')", pt_linem_up)
+        self.assertEqual(pt_linem_up.count("/\\/(?:es|pt)\\//.test(window.location.pathname)"), 4)
+
+        linem_up_engine = (REPO_ROOT / "src" / "engines" / "linem_up.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("/\\/(?:es|pt)\\//.test(window.location.pathname", linem_up_engine)
+
+        for rel_path in (
+            "games/footy-route-prefetch.js",
+            "src/footy-ui/js/daily-scorecard-share.js",
+            "games/footy-league-mode.js",
+            "games/footy-pass-and-play.js",
+            "games/footy-engine-kit.js",
+            "games/footy-permalink.js",
+        ):
+            src = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertNotIn(
+                "includes('/es/games/')",
+                src,
+                f"{rel_path} still hardcodes /es/games/-only path depth check",
+            )
+
+        # Verify footy-route-prefetch.js resolves ../../games/ on /pt/games/ routes.
+        node_script = """
+        const fs = require('fs');
+        const vm = require('vm');
+        const code = fs.readFileSync('games/footy-route-prefetch.js', 'utf8');
+        function runFor(pathname, search) {
+          const fetched = [];
+          const sandbox = {
+            window: { location: { pathname, search } },
+            document: { querySelector: () => null },
+            URLSearchParams,
+            encodeURIComponent,
+            fetch: (url) => {
+              fetched.push(url);
+              return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+            },
+          };
+          vm.runInNewContext(code, sandbox);
+          return { fetched, prefetch: sandbox.window.__faRoutePrefetch || null };
+        }
+        const ptPermalink = runFor('/pt/games/top_scorers_p12.html', '');
+        const ptLeague = runFor('/pt/games/linem_up.html', '?league=champions-league');
+        const esPermalink = runFor('/es/games/top_scorers_p12.html', '');
+        console.log(JSON.stringify({ ptPermalink, ptLeague, esPermalink }));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=str(REPO_ROOT), capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Node prefetch check failed: {res.stderr}")
+        payload = json.loads(res.stdout.strip())
+        self.assertEqual(
+            payload["ptPermalink"]["fetched"],
+            ["../../games/puzzles/top_scorers/p12.json"],
+        )
+        self.assertEqual(
+            payload["ptLeague"]["fetched"],
+            ["../../games/league-packs/champions-league/linem_up/index.json"],
+        )
+        self.assertEqual(
+            payload["esPermalink"]["fetched"],
+            ["../../games/puzzles/top_scorers/p12.json"],
+        )
 
 
 if __name__ == "__main__":
