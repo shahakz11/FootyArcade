@@ -129,7 +129,7 @@ PT_PILOT_GAME_IDS = (
 )
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "113"
+ASSET_VERSION = "117"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -844,7 +844,12 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
         "@context": "https://schema.org",
         "@graph": [
             build_organization_node(games=games, lang="pt"),
-            build_website_node(lang="pt"),
+            build_website_node(
+                lang="pt",
+                description=description,
+                date_published="2026-06-01",
+                date_modified=date_modified,
+            ),
             {
                 "@type": "WebApplication",
                 "name": "Playmaker PT-BR",

@@ -473,25 +473,25 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-CF7AT73V.js',
+    'chunk-2RF7WHXI.js',
+    'chunk-57ZVWVWD.js',
+    'chunk-B3XNYRX7.js',
     'chunk-D5AEM6ST.js',
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
-    'chunk-JMS2KMRY.js',
-    'chunk-JWTGODDY.js',
-    'chunk-MN4ZTBK5.js',
-    'chunk-NHPB66YN.js',
     'chunk-NWOGPJ3Z.js',
+    'chunk-OLZBQ3NJ.js',
     'chunk-OS7GAGEE.js',
+    'chunk-WXB7LAQL.js',
     'chunk-Z7H34UFK.js',
-    'chunk-ZQUAFCPP.js',
-    'daily-scorecard-share-VTMO44U7.js',
-    'modal-PDBRXMBB.js',
-    'onboarding-XHN534UB.js',
-    'settings-TLSMDTXS.js',
-    'share-TWEKG4ZF.js',
-    'stats-RJRVB3VA.js',
-    'var-KXRY7R4X.js',
+    'chunk-ZZO5HZCW.js',
+    'daily-scorecard-share-EWWVJX3S.js',
+    'modal-GJHF7A7J.js',
+    'onboarding-4OO3DEXH.js',
+    'settings-OIYTXA2A.js',
+    'share-3F4K6BR7.js',
+    'stats-XU5REWJ5.js',
+    'var-N4OI3WZE.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -503,6 +503,7 @@
     const seen = new Set();
     const add = (u) => u && !seen.has(u) && (seen.add(u), urls.push(u));
     add(l === 'es' ? '/es/' : '/');
+    add('/games.json');
     (Array.isArray(games) && games.length ? games : FALLBACK_GAMES).forEach((g) => {
       if (!g?.id || g.status === 'coming_soon') return;
       add(`${l === 'es' ? '/es' : ''}/games/${g.id}.html`);
@@ -987,21 +988,28 @@
     let missedDate = null;
     let isRecoverable = false;
 
-    if (!playedToday && !playedYesterday && yesterday) {
+    if (!playedYesterday && yesterday) {
       let gapStreak = twoDaysAgo ? walkFrom(twoDaysAgo) : 0;
-      if (gapStreak === 0 && storedCurrent > 0 && storedDiff === 2) {
+      if (!playedToday && gapStreak === 0 && storedCurrent > 0 && storedDiff === 2) {
         gapStreak = storedCurrent;
       }
       if (gapStreak > 0) {
-        missedDate = yesterday;
-        recoverableStreak = gapStreak;
-        isRecoverable = true;
-        if (frozenYesterday) {
-          streak = gapStreak;
-          comebackStatus = 'frozen_grace';
-        } else if (freezes > 0) {
-          comebackStatus = 'freeze_ready';
-        } else {
+        if (!playedToday) {
+          missedDate = yesterday;
+          recoverableStreak = gapStreak;
+          isRecoverable = true;
+          if (frozenYesterday) {
+            streak = gapStreak;
+            comebackStatus = 'frozen_grace';
+          } else if (freezes > 0) {
+            comebackStatus = 'freeze_ready';
+          } else {
+            comebackStatus = 'repair_available';
+          }
+        } else if (!frozenYesterday && freezes === 0) {
+          missedDate = yesterday;
+          recoverableStreak = gapStreak;
+          isRecoverable = true;
           comebackStatus = 'repair_available';
         }
       }
@@ -1173,10 +1181,19 @@
       statsByGameId = null,
     } = opts;
     const isEs = lang === 'es';
-    const displayStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+    const displayStreak = isRepairAvailable
+      ? recoverableStreak
+      : arcadeStreak > 0
+        ? arcadeStreak
+        : recoverableStreak;
     const isComeback = comebackStatus !== 'none' && displayStreak > 0;
 
-    if ((!isComeback && arcadeStreak < 2) || completed > 0 || isStreakRiskDismissedTodayLocal()) {
+    if (
+      (!isComeback && arcadeStreak < 2) ||
+      (completed > 0 && !isRepairAvailable) ||
+      isStreakRiskDismissedTodayLocal()
+    ) {
       existing?.remove?.();
       return;
     }
@@ -1447,7 +1464,12 @@
       typeof cfg.recoverableStreak === 'number'
         ? cfg.recoverableStreak
         : streakSummary.recoverableStreak || 0;
-    const displayStreak = arcadeStreak > 0 ? arcadeStreak : recoverableStreak;
+    const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
+    const displayStreak = isRepairAvailable
+      ? recoverableStreak
+      : arcadeStreak > 0
+        ? arcadeStreak
+        : recoverableStreak;
     renderLobbyStreakRiskBanner(strip, {
       arcadeStreak,
       completed: snapshot.completed,
@@ -1467,7 +1489,9 @@
       lang
     );
     const isComebackPill =
-      comebackStatus !== 'none' && displayStreak > 0 && snapshot.completed === 0;
+      comebackStatus !== 'none' &&
+      displayStreak > 0 &&
+      (snapshot.completed === 0 || isRepairAvailable);
     const isRepairPill = isComebackPill && comebackStatus === 'repair_available';
     const milestoneTier =
       !isComebackPill && displayStreak >= 30

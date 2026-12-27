@@ -3529,6 +3529,10 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     elif is_es:
         lslug_es = cfg.get("league_es_slug", cfg["league_slug"])
         title = f"Trivia del {name}: Fichajes Récord | Playmaker"
+        if len(title) > 60:
+            title = f"Trivia del {name}: Fichajes | Playmaker"
+        if len(title) > 60:
+            title = f"Trivia del {name} | Playmaker"
         description = (
             f"Juega trivia del {name} con datos de Transfermarkt: fichaje récord {top0['player_name']} "
             f"({top0['fee_str']}), {rec['legends_total']} leyendas verificadas y modos diarios."
@@ -3573,8 +3577,10 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         ]
     else:
         title = f"{name} Trivia, Record Transfers & Lineups | Playmaker"
-        if len(title) > 65:
+        if len(title) > 60:
             title = f"{name} Trivia, Transfers & Lineups | Playmaker"
+        if len(title) > 60:
+            title = f"{name} Football Trivia | Playmaker"
         description = (
             f"Play free {name} football trivia backed by Transfermarkt: record signing "
             f"{top0['player_name']} ({top0['fee_str']}), {rec['legends_total']} legends, and daily modes."
@@ -3892,9 +3898,9 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     )
 
     if is_pt:
-        title = f"Trivia da Seleção de {name}: Transferências e Lendas | Playmaker"
-        if len(title) > 65:
-            title = f"Trivia de {name}: Copa do Mundo e Transferências | Playmaker"
+        title = f"Trivia de {name}: Transferências e Lendas | Playmaker"
+        if len(title) > 60:
+            title = f"Trivia de {name}: Copa e Transferências | Playmaker"
         if titles_count > 0:
             description = (
                 f"Jogue trivia da Seleção do {name} ({titles_count} Copas do Mundo) com dados do "

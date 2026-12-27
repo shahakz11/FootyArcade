@@ -1504,10 +1504,14 @@ class TestSpanishLocalization(unittest.TestCase):
                 meta.get("og:locale"), expected_locale, f"{rel_path} og:locale mismatch"
             )
             if expected_alt is not None:
-                self.assertEqual(
-                    meta.get("og:locale:alternate"),
+                alt_locales = re.findall(
+                    r'<meta\s+property="og:locale:alternate"\s+content="([^"]+)"',
+                    content,
+                )
+                self.assertIn(
                     expected_alt,
-                    f"{rel_path} og:locale:alternate mismatch",
+                    alt_locales,
+                    f"{rel_path} og:locale:alternate mismatch: {alt_locales}",
                 )
             if require_twitter_img:
                 expected_img = (

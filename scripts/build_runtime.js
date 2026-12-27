@@ -384,6 +384,83 @@ const SUPPLEMENTAL_CLUB_ALIAS_GROUPS = [
   ['fc copenhagen', 'copenhagen'],
 ];
 
+const CLUB_AFFIX_RULES = {
+  prefixes: [
+    '1 fc',
+    '1 fsv',
+    'fc',
+    'cf',
+    'ac',
+    'as',
+    'ss',
+    'sv',
+    'sc',
+    'sd',
+    'cd',
+    'ud',
+    'rc',
+    'rcd',
+    'fk',
+    'sk',
+    'bk',
+    'if',
+    'ifk',
+    'ogc',
+    'us',
+    'afc',
+    'ca',
+    'vfb',
+    'vfl',
+    'tsg',
+    'bsc',
+    'fsv',
+    'sl',
+    'ssc',
+    'acf',
+    'rsc',
+    'krc',
+    'hnk',
+    'uc',
+    'kv',
+    'ao',
+    'pfk',
+    'aps',
+  ],
+  suffixes: [
+    'fc',
+    'cf',
+    'cfc',
+    'sc',
+    'bk',
+    'sv',
+    'ac',
+    'sd',
+    'ud',
+    'rc',
+    'afc',
+    'bc',
+    'cp',
+    'osc',
+    'fk',
+    'kv',
+  ],
+  ambiguousStems: ['atletico', 'inter', 'sporting', 'athletic', 'vitoria'],
+};
+
+function buildClubAffixRegexSources(affixRules = CLUB_AFFIX_RULES) {
+  const prefixPattern = affixRules.prefixes.map((p) => p.replace(/\s+/g, '\\s+')).join('|');
+  const suffixPattern = affixRules.suffixes.map((s) => s.replace(/\s+/g, '\\s+')).join('|');
+  return {
+    prefixSource: `^(${prefixPattern})\\s+`,
+    suffixSource: `\\s+(${suffixPattern})$`,
+  };
+}
+
+const CLUB_AFFIX_REGEX_SOURCES = buildClubAffixRegexSources(CLUB_AFFIX_RULES);
+const CLUB_AFFIX_PREFIX_RE = new RegExp(CLUB_AFFIX_REGEX_SOURCES.prefixSource);
+const CLUB_AFFIX_SUFFIX_RE = new RegExp(CLUB_AFFIX_REGEX_SOURCES.suffixSource);
+const CLUB_AMBIGUOUS_AFFIX_STEMS = new Set(CLUB_AFFIX_RULES.ambiguousStems);
+
 function buildClubAliasSpecFromConfig(rootDir = ROOT) {
   const cfgPath = path.join(rootDir, 'data', 'aliases_config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
@@ -435,17 +512,9 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     if (/-[A-Z]{2}$/.test(clean) || /\(-\d{4}\)/.test(clean)) return '';
     const n = normalizeTaxonomyText(clean);
     if (!n) return '';
-    return (
-      n
-        .replace(
-          /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|ao|pfk|aps)\s+/,
-          ''
-        )
-        .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
-        .trim() || n
-    );
+    return n.replace(CLUB_AFFIX_PREFIX_RE, '').replace(CLUB_AFFIX_SUFFIX_RE, '').trim() || n;
   };
-  const ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic']);
+  const ambiguousAffixStems = CLUB_AMBIGUOUS_AFFIX_STEMS;
 
   const jsonGroups = (cfg && cfg.clubs && cfg.clubs.groups) || [];
   for (const g of jsonGroups) {
@@ -561,7 +630,12 @@ function replaceBoundedBlock(rawSource, beginMarker, endMarker, replacementBody,
   );
 }
 
-async function syncClubAliasesInNormalizationSource(rawSource, clubSpec, natSpec) {
+async function syncClubAliasesInNormalizationSource(
+  rawSource,
+  clubSpec,
+  natSpec,
+  affixRules = CLUB_AFFIX_RULES
+) {
   const beginMarker =
     '// BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)';
   const endMarker = '// END GENERATED: CLUB_ALIASES';
@@ -574,6 +648,25 @@ async function syncClubAliasesInNormalizationSource(rawSource, clubSpec, natSpec
     beginMarker,
     endMarker,
     body,
+    'src/footy-ui/js/normalization.js'
+  );
+  const { prefixSource, suffixSource } = buildClubAffixRegexSources(affixRules);
+  const affixBegin =
+    '// BEGIN GENERATED: CLUB_AFFIX_RULES (from scripts/build_runtime.js — run `npm run build:runtime`)';
+  const affixEnd = '// END GENERATED: CLUB_AFFIX_RULES';
+  const affixStemsList = affixRules.ambiguousStems
+    .map((s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
+    .join(', ');
+  const affixBody = [
+    `const _clubAffixPrefixRe = /${prefixSource}/;`,
+    `const _clubAffixSuffixRe = /${suffixSource}/;`,
+    `const _ambiguousAffixStems = new Set([${affixStemsList}]);`,
+  ].join('\n');
+  updated = replaceBoundedBlock(
+    updated,
+    affixBegin,
+    affixEnd,
+    affixBody,
     'src/footy-ui/js/normalization.js'
   );
   if (typeof natSpec === 'string' && natSpec.length > 0) {
@@ -598,7 +691,12 @@ async function syncClubAliasesInNormalizationSource(rawSource, clubSpec, natSpec
   });
 }
 
-async function syncTaxonomiesInGasSource(rawSource, clubSpec, natSpec) {
+async function syncTaxonomiesInGasSource(
+  rawSource,
+  clubSpec,
+  natSpec,
+  affixRules = CLUB_AFFIX_RULES
+) {
   const clubBegin =
     '// BEGIN GENERATED: VAR_CLUB_ALIASES_ (from data/aliases_config.json — run `npm run build:runtime`)';
   const clubEnd = '// END GENERATED: VAR_CLUB_ALIASES_';
@@ -650,6 +748,19 @@ async function syncTaxonomiesInGasSource(rawSource, clubSpec, natSpec) {
     '})();',
   ].join('\n');
 
+  const { prefixSource, suffixSource } = buildClubAffixRegexSources(affixRules);
+  const affixBegin =
+    '// BEGIN GENERATED: CLUB_AFFIX_RULES (from scripts/build_runtime.js — run `npm run build:runtime`)';
+  const affixEnd = '// END GENERATED: CLUB_AFFIX_RULES';
+  const gasAmbiguousEntries = affixRules.ambiguousStems.map((s) => `  ${s}: true,`).join('\n');
+  const affixBody = [
+    `const VAR_CLUB_AFFIX_PREFIX_RE_ = /${prefixSource}/;`,
+    `const VAR_CLUB_AFFIX_SUFFIX_RE_ = /${suffixSource}/;`,
+    'const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {',
+    gasAmbiguousEntries,
+    '};',
+  ].join('\n');
+
   let updated = replaceBoundedBlock(
     rawSource,
     clubBegin,
@@ -658,6 +769,7 @@ async function syncTaxonomiesInGasSource(rawSource, clubSpec, natSpec) {
     'google-apps-script.js'
   );
   updated = replaceBoundedBlock(updated, natBegin, natEnd, natBody, 'google-apps-script.js');
+  updated = replaceBoundedBlock(updated, affixBegin, affixEnd, affixBody, 'google-apps-script.js');
   return prettier.format(updated, {
     ...PRETTIER_CONFIG,
     parser: 'babel',
@@ -1675,7 +1787,12 @@ async function syncEsGlossaryInI18nSource(rawSource, glossary) {
 }
 
 function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
-  const keys = new Set(['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']);
+  const keys = new Set([
+    'switch_to',
+    'switch_to_en_title',
+    'switch_to_es_title',
+    'switch_to_pt_title',
+  ]);
   const jsDir = path.join(rootDir, 'src', 'footy-ui', 'js');
   const sourcePaths = [
     ...FOOTY_SHELL_JS_MODULES.map((mod) => path.join(jsDir, mod)),
@@ -1817,8 +1934,8 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
           "      return u && u.origin !== 'null' && (u.origin === o || u.origin === CANONICAL_ORIGIN) ? u.pathname : null;\n" +
           '    } catch { return null; }\n' +
           '  }\n' +
-          '  const _ptOf = (p) => _isPt(p) ? p : getHreflangCounterpart(\'pt-BR\');\n' +
-          '  const hasPortugueseCounterpart = () => Boolean(_ptOf(_path() || \'/\'));\n' +
+          "  const _ptOf = (p) => _isPt(p) ? p : getHreflangCounterpart('pt-BR');\n" +
+          "  const hasPortugueseCounterpart = () => Boolean(_ptOf(_path() || '/'));\n" +
           '  function getCounterpartUrl(targetLang) {\n' +
           '    const loc = _win?.location;\n' +
           "    if (!loc) return '/';\n" +
@@ -2537,6 +2654,8 @@ if (require.main === module) {
 }
 
 module.exports = {
+  CLUB_AFFIX_RULES,
+  buildClubAffixRegexSources,
   normalizeTaxonomyText,
   buildClubAliasSpecFromConfig,
   buildNationalitySpecFromTaxonomy,
