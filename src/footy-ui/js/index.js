@@ -308,7 +308,7 @@ bootstrapFootyRuntime(
     ],
     [
       loadSettings,
-      'openSettingsModal,closeSettingsModal,getPushSupportState,enablePushReminders,updatePushReminderSchedule,disablePushReminders',
+      'openSettingsModal,closeSettingsModal,trackPushLanding,getPushSupportState,enablePushReminders,updatePushReminderSchedule,disablePushReminders',
     ],
     [loadModal, 'spawnWinConfetti'],
     [

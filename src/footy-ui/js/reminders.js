@@ -653,3 +653,22 @@ export function disablePushReminders(opts = {}) {
     return { ok: true, prefs };
   })();
 }
+
+export function trackPushLanding(global = typeof window !== 'undefined' ? window : null) {
+  try {
+    const sp = new URLSearchParams(global?.location?.search || '');
+    const ss = global?.sessionStorage;
+    const k = 'fa_push_click_tracked';
+    if (
+      sp.get('utm_source') === 'web_push' &&
+      sp.get('utm_campaign') === 'daily_reminder' &&
+      !ss?.getItem(k)
+    ) {
+      ss?.setItem(k, '1');
+      trackEvent('daily_reminder_push_click', {
+        method: 'web_push',
+        entry_source: 'push_notification',
+      });
+    }
+  } catch (_) {}
+}

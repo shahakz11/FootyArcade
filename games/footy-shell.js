@@ -13775,6 +13775,25 @@
     })();
   }
 
+  function trackPushLanding(global = typeof window !== 'undefined' ? window : null) {
+    try {
+      const sp = new URLSearchParams(global?.location?.search || '');
+      const ss = global?.sessionStorage;
+      const k = 'fa_push_click_tracked';
+      if (
+        sp.get('utm_source') === 'web_push' &&
+        sp.get('utm_campaign') === 'daily_reminder' &&
+        !ss?.getItem(k)
+      ) {
+        ss?.setItem(k, '1');
+        trackEvent('daily_reminder_push_click', {
+          method: 'web_push',
+          entry_source: 'push_notification',
+        });
+      }
+    } catch (_) {}
+  }
+
   // ── Module: src/footy-ui/js/backup.js ──
   // Zero-sign-up client-side Backup & Restore (compact URL-safe base64 code + JSON export/import)
 
@@ -14402,20 +14421,27 @@
     const activeReminderBadgeText = hasActiveReminder
       ? formatActiveReminderBadge(reminderPrefs.time)
       : '';
+    const isPt = Boolean(window?.FootyI18n?.isPortuguese?.());
+    const pickLoc = (en, es, pt) => (isEs ? es : isPt ? pt : en);
     const pushLabel = _sKey('rem_push_lbl', isEs ? 'Notificaciones Push' : 'Push Notifications');
-    const pushDesc = _sKey(
-      'rem_push_desc',
-      isEs
-        ? 'Recibe un aviso diario en este dispositivo. Sin cuenta.'
-        : 'Get a daily alert on this device. No account needed.'
+    const pushDesc = pickLoc(
+      'Get a daily alert on this device. No account needed.',
+      'Recibe un aviso diario en este dispositivo. Sin cuenta.',
+      'Receba um alerta diário neste dispositivo. Sem conta.'
     );
     const calendarOrLabel = _sKey(
       'rem_cal_or',
       isEs ? 'O añade al calendario:' : 'Or add to calendar:'
     );
-    const iosGuideCta = _sKey(
-      'rem_push_ios_cta',
-      isEs ? 'Ver pasos de instalación' : 'Show Install Steps'
+    const iosGuideCta = pickLoc(
+      'Show Install Steps',
+      'Ver pasos de instalación',
+      'Ver passos de instalação'
+    );
+    const pushBlockedMsg = pickLoc(
+      'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.',
+      'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.',
+      'As notificações estão bloqueadas no navegador. Ative-as para este site ou use a agenda abaixo.'
     );
 
     const resolvePushStatusBarModel = (prefsObj, supportObj, errorMsg = '') => {
@@ -14425,11 +14451,10 @@
       if (supportObj.isIOSNonStandalone) {
         return {
           tone: 'warn',
-          text: _sKey(
-            'rem_push_ios',
-            isEs
-              ? 'En iPhone/iPad, añade Playmaker a tu pantalla de inicio primero para activar alertas push.'
-              : 'On iPhone/iPad, add Playmaker to your Home Screen first to enable push alerts.'
+          text: pickLoc(
+            'On iPhone/iPad, add Playmaker to your Home Screen first to enable push alerts.',
+            'En iPhone/iPad, añade Playmaker a tu pantalla de inicio primero para activar alertas push.',
+            'No iPhone/iPad, adicione o Playmaker à Tela Inicial primeiro para ativar alertas push.'
           ),
           showIosBtn: true,
         };
@@ -14437,11 +14462,10 @@
       if (!supportObj.supported) {
         return {
           tone: 'warn',
-          text: _sKey(
-            'rem_push_unsupported',
-            isEs
-              ? 'Este navegador no admite alertas push. Usa los enlaces de calendario de abajo.'
-              : 'Push alerts are not supported in this browser. Use the calendar links below.'
+          text: pickLoc(
+            'Push alerts are not supported in this browser. Use the calendar links below.',
+            'Este navegador no admite alertas push. Usa los enlaces de calendario de abajo.',
+            'Este navegador não suporta alertas push. Use os links de calendário abaixo.'
           ),
           showIosBtn: false,
         };
@@ -14449,12 +14473,7 @@
       if (supportObj.permission === 'denied') {
         return {
           tone: 'warn',
-          text: _sKey(
-            'rem_push_blocked',
-            isEs
-              ? 'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.'
-              : 'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.'
-          ),
+          text: pushBlockedMsg,
           showIosBtn: false,
         };
       }
@@ -14462,12 +14481,10 @@
         const displayTime = formatReminderDisplayTime(prefsObj.time, isEs);
         return {
           tone: 'active',
-          text: _sKey(
-            'rem_push_on',
-            isEs
-              ? `Aviso diario activo a las ${displayTime} (antes del reinicio 00:00 UTC)`
-              : `Daily push active for ${displayTime} (before 00:00 UTC reset)`,
-            { time: displayTime }
+          text: pickLoc(
+            `Daily push active for ${displayTime} (before 00:00 UTC reset)`,
+            `Aviso diario activo a las ${displayTime} (antes del reinicio 00:00 UTC)`,
+            `Push diário ativo às ${displayTime} (antes do reinício 00:00 UTC)`
           ),
           showIosBtn: false,
         };
@@ -14731,22 +14748,13 @@
           ) {
             refreshReminderStatus();
             if (res.reason === 'permission_denied') {
-              FootyAnnouncer.announce(
-                _sKey(
-                  'rem_push_blocked',
-                  isEs
-                    ? 'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.'
-                    : 'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.'
-                ),
-                'polite'
-              );
+              FootyAnnouncer.announce(pushBlockedMsg, 'polite');
             }
           } else {
-            const errText = _sKey(
-              'rem_push_err',
-              isEs
-                ? 'No se pudo guardar el aviso push. Inténtalo de nuevo.'
-                : 'Could not save push reminder. Please try again.'
+            const errText = pickLoc(
+              'Could not save push reminder. Please try again.',
+              'No se pudo guardar el aviso push. Inténtalo de nuevo.',
+              'Não foi possível salvar o alerta push. Tente novamente.'
             );
             refreshReminderStatus(errText);
             FootyAnnouncer.announce(errText, 'polite');
@@ -15222,27 +15230,15 @@
       FootyAnnouncer.init();
       const daily = onPreBoot?.();
       initAnalyticsAndConsent();
+      const q = global.location?.search || '';
       if (
         !FootyConsent.getConsent() &&
-        /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(global.location?.search || '')
+        /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
       ) {
         onOutreach?.();
       }
       if (daily) trackEvent('page_view');
-      try {
-        const sp = new URLSearchParams(global.location?.search || '');
-        if (
-          sp.get('utm_source') === 'web_push' &&
-          sp.get('utm_campaign') === 'daily_reminder' &&
-          !global.sessionStorage?.getItem('fa_push_click_tracked')
-        ) {
-          global.sessionStorage?.setItem('fa_push_click_tracked', '1');
-          trackEvent('daily_reminder_push_click', {
-            method: 'web_push',
-            entry_source: 'push_notification',
-          });
-        }
-      } catch (_) {}
+      if (q.includes('web_push')) ui.trackPushLanding?.(global);
       (onFeedback || mountFeedbackTrigger)();
       if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
       const sw = typeof navigator < 'u' && navigator.serviceWorker;
@@ -15291,10 +15287,7 @@
         initDisplaySettings,
         openSettingsModal,
         closeSettingsModal,
-        getPushSupportState,
-        enablePushReminders,
-        updatePushReminderSchedule,
-        disablePushReminders,
+        trackPushLanding,
         buildDailyScorecardUrl,
         buildDailyScorecardText,
         copyScorecardText,

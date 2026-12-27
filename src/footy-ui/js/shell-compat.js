@@ -43,10 +43,7 @@ import {
   closeSettingsModal,
   openSettingsModal,
   initDisplaySettings,
-  getPushSupportState,
-  enablePushReminders,
-  updatePushReminderSchedule,
-  disablePushReminders,
+  trackPushLanding,
 } from './settings.js';
 import {
   getLeaderboardApiUrl,
@@ -113,10 +110,7 @@ function initFootyShellRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
-      getPushSupportState,
-      enablePushReminders,
-      updatePushReminderSchedule,
-      disablePushReminders,
+      trackPushLanding,
       buildDailyScorecardUrl,
       buildDailyScorecardText,
       copyScorecardText,

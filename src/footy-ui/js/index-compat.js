@@ -96,6 +96,7 @@ import {
   enablePushReminders,
   updatePushReminderSchedule,
   disablePushReminders,
+  trackPushLanding,
 } from './settings.js';
 import {
   syncOptedInDailyScores,
@@ -318,6 +319,7 @@ function initFootyUIRuntime(global) {
       enablePushReminders,
       updatePushReminderSchedule,
       disablePushReminders,
+      trackPushLanding,
       CHALLENGE_SCHEMA_VERSION,
       CHALLENGE_NAME_STORAGE_KEY,
       getChallengeModeMeta,

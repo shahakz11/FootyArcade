@@ -120,27 +120,15 @@ export function bootstrapFootyRuntime(
     FootyAnnouncer.init();
     const daily = onPreBoot?.();
     initAnalyticsAndConsent();
+    const q = global.location?.search || '';
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(global.location?.search || '')
+      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
     ) {
       onOutreach?.();
     }
     if (daily) trackEvent('page_view');
-    try {
-      const sp = new URLSearchParams(global.location?.search || '');
-      if (
-        sp.get('utm_source') === 'web_push' &&
-        sp.get('utm_campaign') === 'daily_reminder' &&
-        !global.sessionStorage?.getItem('fa_push_click_tracked')
-      ) {
-        global.sessionStorage?.setItem('fa_push_click_tracked', '1');
-        trackEvent('daily_reminder_push_click', {
-          method: 'web_push',
-          entry_source: 'push_notification',
-        });
-      }
-    } catch (_) {}
+    if (q.includes('web_push')) ui.trackPushLanding?.(global);
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
     const sw = typeof navigator < 'u' && navigator.serviceWorker;

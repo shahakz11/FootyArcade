@@ -112,20 +112,8 @@
       rem_lbl: 'Daily Reminder Time',
       rem_desc: 'Choose when to get reminded before the 00:00 UTC reset',
       rem_ics: 'Download .ics',
-      rem_cap: 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.',
       rem_cta: 'Set Daily Reminder',
       rem_push_lbl: 'Push Notifications',
-      rem_push_desc: 'Get a daily alert on this device. No account needed.',
-      rem_push_on: 'Daily push active for {time} (before 00:00 UTC reset)',
-      rem_push_off: 'Daily push alerts are off.',
-      rem_push_blocked:
-        'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.',
-      rem_push_unsupported:
-        'Push alerts are not supported in this browser. Use the calendar links below.',
-      rem_push_ios:
-        'On iPhone/iPad, add Playmaker to your Home Screen first to enable push alerts.',
-      rem_push_ios_cta: 'Show Install Steps',
-      rem_push_err: 'Could not save push reminder. Please try again.',
       rem_cal_or: 'Or add to calendar:',
       rem_push_active_short: 'Push · {time}',
       feedback: 'Feedback',
@@ -812,20 +800,8 @@
       rem_lbl: 'Hora del Recordatorio Diario',
       rem_desc: 'Elige la hora antes del reinicio 00:00 UTC',
       rem_ics: 'Descargar .ics',
-      rem_cap: 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.',
       rem_cta: 'Recordatorio Diario',
       rem_push_lbl: 'Notificaciones Push',
-      rem_push_desc: 'Recibe un aviso diario en este dispositivo. Sin cuenta.',
-      rem_push_on: 'Aviso diario activo a las {time} (antes del reinicio 00:00 UTC)',
-      rem_push_off: 'Los avisos diarios están desactivados.',
-      rem_push_blocked:
-        'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.',
-      rem_push_unsupported:
-        'Este navegador no admite alertas push. Usa los enlaces de calendario de abajo.',
-      rem_push_ios:
-        'En iPhone/iPad, añade Playmaker a tu pantalla de inicio primero para activar alertas push.',
-      rem_push_ios_cta: 'Ver pasos de instalación',
-      rem_push_err: 'No se pudo guardar el aviso push. Inténtalo de nuevo.',
       rem_cal_or: 'O añade al calendario:',
       rem_push_active_short: 'Push · {time}',
       feedback: 'Comentarios',
@@ -1521,20 +1497,8 @@
       rem_lbl: 'Horário do Lembrete Diário',
       rem_desc: 'Escolha quando receber lembrete antes do reinício às 00:00 UTC',
       rem_ics: 'Baixar .ics',
-      rem_cap: 'Funciona no Apple Calendar, Google Agenda e Outlook. Sem conta.',
       rem_cta: 'Definir Lembrete Diário',
       rem_push_lbl: 'Notificações Push',
-      rem_push_desc: 'Receba um alerta diário neste dispositivo. Sem conta.',
-      rem_push_on: 'Push diário ativo às {time} (antes do reinício 00:00 UTC)',
-      rem_push_off: 'Os alertas diários estão desativados.',
-      rem_push_blocked:
-        'As notificações estão bloqueadas no navegador. Ative-as para este site ou use a agenda abaixo.',
-      rem_push_unsupported:
-        'Este navegador não suporta alertas push. Use os links de calendário abaixo.',
-      rem_push_ios:
-        'No iPhone/iPad, adicione o Playmaker à Tela Inicial primeiro para ativar alertas push.',
-      rem_push_ios_cta: 'Ver passos de instalação',
-      rem_push_err: 'Não foi possível salvar o alerta push. Tente novamente.',
       rem_cal_or: 'Ou adicione à agenda:',
       rem_push_active_short: 'Push · {time}',
       feedback: 'Feedback',

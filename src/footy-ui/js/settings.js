@@ -55,6 +55,7 @@ export {
   enablePushReminders,
   updatePushReminderSchedule,
   disablePushReminders,
+  trackPushLanding,
 } from './reminders.js';
 
 export {
@@ -175,20 +176,27 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const activeReminderBadgeText = hasActiveReminder
     ? formatActiveReminderBadge(reminderPrefs.time)
     : '';
+  const isPt = Boolean(window?.FootyI18n?.isPortuguese?.());
+  const pickLoc = (en, es, pt) => (isEs ? es : isPt ? pt : en);
   const pushLabel = _sKey('rem_push_lbl', isEs ? 'Notificaciones Push' : 'Push Notifications');
-  const pushDesc = _sKey(
-    'rem_push_desc',
-    isEs
-      ? 'Recibe un aviso diario en este dispositivo. Sin cuenta.'
-      : 'Get a daily alert on this device. No account needed.'
+  const pushDesc = pickLoc(
+    'Get a daily alert on this device. No account needed.',
+    'Recibe un aviso diario en este dispositivo. Sin cuenta.',
+    'Receba um alerta diário neste dispositivo. Sem conta.'
   );
   const calendarOrLabel = _sKey(
     'rem_cal_or',
     isEs ? 'O añade al calendario:' : 'Or add to calendar:'
   );
-  const iosGuideCta = _sKey(
-    'rem_push_ios_cta',
-    isEs ? 'Ver pasos de instalación' : 'Show Install Steps'
+  const iosGuideCta = pickLoc(
+    'Show Install Steps',
+    'Ver pasos de instalación',
+    'Ver passos de instalação'
+  );
+  const pushBlockedMsg = pickLoc(
+    'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.',
+    'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.',
+    'As notificações estão bloqueadas no navegador. Ative-as para este site ou use a agenda abaixo.'
   );
 
   const resolvePushStatusBarModel = (prefsObj, supportObj, errorMsg = '') => {
@@ -198,11 +206,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
     if (supportObj.isIOSNonStandalone) {
       return {
         tone: 'warn',
-        text: _sKey(
-          'rem_push_ios',
-          isEs
-            ? 'En iPhone/iPad, añade Playmaker a tu pantalla de inicio primero para activar alertas push.'
-            : 'On iPhone/iPad, add Playmaker to your Home Screen first to enable push alerts.'
+        text: pickLoc(
+          'On iPhone/iPad, add Playmaker to your Home Screen first to enable push alerts.',
+          'En iPhone/iPad, añade Playmaker a tu pantalla de inicio primero para activar alertas push.',
+          'No iPhone/iPad, adicione o Playmaker à Tela Inicial primeiro para ativar alertas push.'
         ),
         showIosBtn: true,
       };
@@ -210,11 +217,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
     if (!supportObj.supported) {
       return {
         tone: 'warn',
-        text: _sKey(
-          'rem_push_unsupported',
-          isEs
-            ? 'Este navegador no admite alertas push. Usa los enlaces de calendario de abajo.'
-            : 'Push alerts are not supported in this browser. Use the calendar links below.'
+        text: pickLoc(
+          'Push alerts are not supported in this browser. Use the calendar links below.',
+          'Este navegador no admite alertas push. Usa los enlaces de calendario de abajo.',
+          'Este navegador não suporta alertas push. Use os links de calendário abaixo.'
         ),
         showIosBtn: false,
       };
@@ -222,12 +228,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     if (supportObj.permission === 'denied') {
       return {
         tone: 'warn',
-        text: _sKey(
-          'rem_push_blocked',
-          isEs
-            ? 'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.'
-            : 'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.'
-        ),
+        text: pushBlockedMsg,
         showIosBtn: false,
       };
     }
@@ -235,12 +236,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
       const displayTime = formatReminderDisplayTime(prefsObj.time, isEs);
       return {
         tone: 'active',
-        text: _sKey(
-          'rem_push_on',
-          isEs
-            ? `Aviso diario activo a las ${displayTime} (antes del reinicio 00:00 UTC)`
-            : `Daily push active for ${displayTime} (before 00:00 UTC reset)`,
-          { time: displayTime }
+        text: pickLoc(
+          `Daily push active for ${displayTime} (before 00:00 UTC reset)`,
+          `Aviso diario activo a las ${displayTime} (antes del reinicio 00:00 UTC)`,
+          `Push diário ativo às ${displayTime} (antes do reinício 00:00 UTC)`
         ),
         showIosBtn: false,
       };
@@ -504,22 +503,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
         ) {
           refreshReminderStatus();
           if (res.reason === 'permission_denied') {
-            FootyAnnouncer.announce(
-              _sKey(
-                'rem_push_blocked',
-                isEs
-                  ? 'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.'
-                  : 'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.'
-              ),
-              'polite'
-            );
+            FootyAnnouncer.announce(pushBlockedMsg, 'polite');
           }
         } else {
-          const errText = _sKey(
-            'rem_push_err',
-            isEs
-              ? 'No se pudo guardar el aviso push. Inténtalo de nuevo.'
-              : 'Could not save push reminder. Please try again.'
+          const errText = pickLoc(
+            'Could not save push reminder. Please try again.',
+            'No se pudo guardar el aviso push. Inténtalo de nuevo.',
+            'Não foi possível salvar o alerta push. Tente novamente.'
           );
           refreshReminderStatus(errText);
           FootyAnnouncer.announce(errText, 'polite');

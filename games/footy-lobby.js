@@ -459,9 +459,9 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-2C3ZNK4U.js',
     'chunk-2RF7WHXI.js',
     'chunk-D5AEM6ST.js',
-    'chunk-GJH3PZ5H.js',
     'chunk-GSMJKPM3.js',
     'chunk-HHMCCGHL.js',
     'chunk-J344KZ37.js',
@@ -471,11 +471,11 @@
     'chunk-Z7H34UFK.js',
     'chunk-ZPOVKQYL.js',
     'daily-scorecard-share-62VAGFA4.js',
-    'modal-HSAHFP6X.js',
+    'modal-IRRT4GDC.js',
     'onboarding-DIGSZDH2.js',
-    'settings-F5P2TJEG.js',
+    'settings-2GJQW4ZB.js',
     'share-A6LB2KFY.js',
-    'stats-VHD5S43E.js',
+    'stats-DVD5JXEY.js',
     'var-OCK63IZR.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
