@@ -96,6 +96,14 @@ def build_homepage_faqs(games, lang="en", root_dir=None):
                 ),
             },
             {
+                "question": "¿Playmaker es un juego de fútbol o la posición táctica de mediapunta?",
+                "answer": (
+                    f"Playmaker (playmaker.best) es un arcade diario gratuito de trivia de fútbol en navegador con "
+                    f"{mode_count} juegos sin registro, no un artículo sobre la posición táctica de playmaker o creador "
+                    "de juego. Aquí adivinas fichajes, trayectorias, compañeros, alineaciones y goleadores cada día."
+                ),
+            },
+            {
                 "question": "¿Cómo se juega a Playmaker?",
                 "answer": (
                     f"Elige cualquiera de los {mode_count} retos diarios, escribe nombres de futbolistas o "
@@ -2187,8 +2195,8 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
         hub_url = f"{SITE_URL}/es/"
         website_name = "Playmaker"
         website_desc = (
-            f"Juega gratis a {mode_count} juegos diarios de fútbol sin registro: fichajes, "
-            "trayectorias, goleadores y alineaciones. Solo, Pasar y Jugar o Desafío Abierto."
+            f"Arcade gratis de trivia de fútbol en navegador sin registro: {mode_count} juegos diarios "
+            "de fichajes, trayectorias, goleadores y alineaciones. Juega ya."
         )
         list_name = "Modos de Juego Diarios de Playmaker"
     else:
@@ -3093,6 +3101,7 @@ def _sync_mode_count_copy(content, mode_count, lang="en"):
     if lang == "es":
         patterns = [
             (r"(Juega gratis a )\d+( juegos diarios)", rf"\g<1>{mode_count}\2"),
+            (r"(sin registro: )\d+( juegos diarios)", rf"\g<1>{mode_count}\2"),
             (r"(Cómo Jugar los )\d+( Modos)", rf"\g<1>{mode_count}\2"),
             (r"(en )\d+( juegos diarios de fútbol)", rf"\g<1>{mode_count}\2"),
             (r"(en )\d+( modos diarios de trivia de fútbol)", rf"\g<1>{mode_count}\2"),

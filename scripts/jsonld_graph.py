@@ -602,12 +602,20 @@ def build_org_description(games=None, lang="en", root_dir=None):
     )
 
 
+def _localized_alternate_names(lang="en"):
+    """Returns localized alternateName disambiguation signals for Organization and WebSite nodes."""
+    if lang == "es":
+        return ["Playmaker Juego de Fútbol", "Playmaker Trivia"]
+    return ["Playmaker Football Trivia", "Playmaker Soccer Trivia"]
+
+
 def build_organization_node(games=None, lang="en"):
     """Returns the canonical Organization JSON-LD node with @id https://playmaker.best/#organization."""
     return {
         "@type": "Organization",
         "@id": ORG_ID,
         "name": "Playmaker",
+        "alternateName": _localized_alternate_names(lang=lang),
         "url": f"{SITE_URL}/",
         "description": build_org_description(games, lang=lang),
         "logo": {
@@ -635,6 +643,7 @@ def build_website_node(
         "@type": "WebSite",
         "@id": WEBSITE_ID,
         "name": name or "Playmaker",
+        "alternateName": _localized_alternate_names(lang="es" if is_es else "en"),
         "url": url or (f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"),
         "inLanguage": "es" if is_es else "en",
         "publisher": {"@id": ORG_ID},

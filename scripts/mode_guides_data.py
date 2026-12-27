@@ -335,7 +335,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "game_id": "transfer_destination",
             "accent": "#39ff14",
             "icon": "alt_route",
-            "title": "Transfer Destination Strategy: Reverse Career Paths | Playmaker",
+            "title": "Transfer Destination Strategy: Career Path Tips | Playmaker",
             "description": (
                 "Win Playmaker's Transfer Destination career path quiz: reverse-chronological "
                 "rules, Euro fee and year decoding, worked Transfermarkt examples, and 5-life tips."
@@ -611,7 +611,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "game_id": "linem_up",
             "accent": "#a3e635",
             "icon": "scoreboard",
-            "title": "Lin'em Up Strategy Guide: Missing XI Lineup Tactics | Playmaker",
+            "title": "Lin'em Up Strategy Guide: Missing XI Tactics | Playmaker",
             "description": (
                 "Solve Playmaker's Lin'em Up missing starting XI quiz: formation geometry, shirt "
                 "numbers, dual-team guesses, UEFA/FIFA match sheets, and 5-life strategy."
@@ -1032,7 +1032,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "game_id": "top_transfers",
             "accent": "#00f0ff",
             "icon": "payments",
-            "title": "Guía de Estrategia de Top Fichajes: Clubes y Países | Playmaker",
+            "title": "Estrategia de Top Fichajes: Clubes y Países | Playmaker",
             "description": (
                 "Domina Top Fichajes en Playmaker: traspasos permanentes en euros (€), exclusión "
                 "de cesiones, 50 nacionalidades FIFA, récords de América Latina y Revisar VAR."
@@ -3272,7 +3272,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "route_key": "daily_alternatives",
         "accent": "#00f0ff",
         "icon": "emoji_events",
-        "title": "Daily Football Trivia Alternatives: 12 Free Modes | Playmaker",
+        "title": "Daily Football Trivia Alternatives: 12 Modes | Playmaker",
         "description": (
             "Looking for a free daily football trivia alternative? Compare Playmaker's 12 "
             "instant-play modes, zero-sign-up browser play, 7-day archive, and VAR."
@@ -3464,7 +3464,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "route_key": "daily_alternatives",
         "accent": "#00f0ff",
         "icon": "emoji_events",
-        "title": "Alternativas de Trivia de Fútbol Diaria: 12 Modos | Playmaker",
+        "title": "Alternativas de Trivia de Fútbol: 12 Modos | Playmaker",
         "description": (
             "¿Buscas una alternativa gratis de trivia de fútbol diaria? Conoce los 12 modos "
             "de Playmaker sin registro, archivo de 7 días y datos de Transfermarkt."

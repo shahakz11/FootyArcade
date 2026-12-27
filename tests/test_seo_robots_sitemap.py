@@ -1525,8 +1525,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertGreater(len(title_text), 0, f"Empty <title> in {local_file}")
             self.assertLessEqual(
                 len(title_text),
-                65,
-                f"<title> too long ({len(title_text)} > 65 chars) in {local_file}: {title_text!r}",
+                60,
+                f"<title> too long ({len(title_text)} > 60 chars) in {local_file}: {title_text!r}",
             )
 
             desc_value = None

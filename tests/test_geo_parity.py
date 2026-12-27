@@ -1021,8 +1021,8 @@ class TestGeoParity(unittest.TestCase):
             (
                 "es/index.html",
                 "es",
-                "Juegos de Fútbol Diarios Gratis | Playmaker",
-                "Juega gratis a 12 juegos diarios de fútbol sin registro: fichajes, trayectorias, goleadores y alineaciones. Solo, Pasar y Jugar o Desafío Abierto.",
+                "Trivia de Fútbol Diaria Gratis sin Registro | Playmaker",
+                "Arcade gratis de trivia de fútbol en navegador sin registro: 12 juegos diarios de fichajes, trayectorias, goleadores y alineaciones. Juega ya.",
             ),
         ]
         for rel_path, lang, expected_title, expected_desc in homepage_expectations:
@@ -1060,16 +1060,30 @@ class TestGeoParity(unittest.TestCase):
             )
 
             home_ld = json.loads(_extract_jsonld(home_html)[0])
+            org_node = next(n for n in home_ld["@graph"] if n.get("@type") == "Organization")
             ws_node = next(n for n in home_ld["@graph"] if n.get("@type") == "WebSite")
             wa_node = next(n for n in home_ld["@graph"] if n.get("@type") == "WebApplication")
             self.assertEqual(ws_node.get("name"), "Playmaker", f"{rel_path} WebSite.name mismatch")
             self.assertEqual(ws_node.get("description"), home_desc)
             self.assertEqual(wa_node.get("description"), home_desc)
+            if lang == "es":
+                self.assertIn("Playmaker Juego de Fútbol", org_node.get("alternateName", []))
+                self.assertIn("Playmaker Trivia", org_node.get("alternateName", []))
+                self.assertIn("Playmaker Juego de Fútbol", ws_node.get("alternateName", []))
+                self.assertIn("Playmaker Trivia", ws_node.get("alternateName", []))
+                faq_node = next(n for n in home_ld["@graph"] if n.get("@type") == "FAQPage")
+                faq_questions = [q.get("name", "") for q in faq_node.get("mainEntity", [])]
+                disambig_q = "¿Playmaker es un juego de fútbol o la posición táctica de mediapunta?"
+                self.assertIn(disambig_q, faq_questions)
+                self.assertIn(disambig_q, home_html)
 
             # Verify build_homepage_jsonld() matches the rendered homepage JSON-LD
             built_ld = build_geo_surfaces.build_homepage_jsonld(self.games, lang=lang)
+            built_org = next(n for n in built_ld["@graph"] if n.get("@type") == "Organization")
             built_ws = next(n for n in built_ld["@graph"] if n.get("@type") == "WebSite")
             built_wa = next(n for n in built_ld["@graph"] if n.get("@type") == "WebApplication")
+            self.assertEqual(built_org.get("alternateName"), org_node.get("alternateName"))
+            self.assertEqual(built_ws.get("alternateName"), ws_node.get("alternateName"))
             self.assertEqual(built_ws.get("name"), "Playmaker")
             self.assertEqual(built_ws.get("description"), home_desc)
             self.assertEqual(built_wa.get("description"), home_desc)

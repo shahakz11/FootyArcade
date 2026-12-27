@@ -1618,7 +1618,7 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
     lmeta = LEAGUE_META[league_slug]
     if mode["game_id"] in EXPANSION_MODES:
         title, desc = build_expansion_title_and_desc(league_slug, lmeta, mode, pack_total, is_es)
-        if not (1 <= len(title) <= 65):
+        if not (1 <= len(title) <= 60):
             raise ValueError(
                 f"Title out of bounds ({len(title)} chars) for {league_slug}/{mode['game_id']} ({is_es}): {title}"
             )
@@ -1634,9 +1634,9 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
 
     if is_es:
         title = f"{lname} {mname} – Quiz de Fútbol | Playmaker"
-        if len(title) > 65:
+        if len(title) > 60:
             title = f"{lshort} {mname} – Trivia Fútbol | Playmaker"
-        if len(title) > 65:
+        if len(title) > 60:
             title = f"{lshort} {mname} | Playmaker"
         if league_slug == "world-cup":
             desc_templates = {
@@ -1691,8 +1691,10 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
         desc = desc_templates[mode["game_id"]]
     else:
         title = f"{lname} {mname} – Football Quiz | Playmaker"
-        if len(title) > 65:
+        if len(title) > 60:
             title = f"{lshort} {mname} Quiz | Playmaker"
+        if len(title) > 60:
+            title = f"{lshort} {mname} | Playmaker"
         if league_slug == "world-cup":
             desc_templates = {
                 "top_transfers": (
@@ -1745,7 +1747,7 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
             }
         desc = desc_templates[mode["game_id"]]
 
-    if not (1 <= len(title) <= 65):
+    if not (1 <= len(title) <= 60):
         raise ValueError(
             f"Title out of bounds ({len(title)} chars) for {league_slug}/{mode['game_id']} ({is_es}): {title}"
         )
