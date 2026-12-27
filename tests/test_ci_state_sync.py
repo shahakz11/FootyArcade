@@ -821,7 +821,7 @@ class TestWorkflowWiring(unittest.TestCase):
 
         # Step ordering: Resolve Publishing Slot -> Check Publish Window -> Restore Automation State -> Check Publishing Slot Ledger -> heavy setup
         checkout_idx = content.index("- name: Check out repository")
-        python_idx = content.index("- name: Set up Python")
+        python_idx = content.index("- name: Set up Python and cache pipeline packages")
         resolve_slot_idx = content.index("- name: Resolve Publishing Slot")
         window_guard_idx = content.index("- name: Check Publish Window")
         restore_state_idx = content.index("- name: Restore Automation State")
@@ -842,6 +842,9 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertLess(resolve_slot_idx, window_guard_idx)
         self.assertLess(window_guard_idx, restore_state_idx)
         self.assertLess(restore_state_idx, slot_guard_idx)
+        python_setup_block = content[python_idx:resolve_slot_idx]
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", python_setup_block)
+        self.assertIn("install: 'false'", python_setup_block)
         for heavy_idx in (
             ffmpeg_idx,
             install_py_idx,

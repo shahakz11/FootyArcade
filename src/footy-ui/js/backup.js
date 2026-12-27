@@ -10,6 +10,11 @@ import {
 } from './arcade-streak.js';
 
 const _BACKUP_ARCADE_STREAK_KEY = 'footy_v2_arcade_streak';
+const _BACKUP_MILESTONES_KEY = 'footy_v2_milestones';
+const _BACKUP_PRIVATE_LEAGUES_KEY = 'fa_private_leagues_v1';
+const _BACKUP_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
+const _BACKUP_PRIVATE_LEAGUE_MAX_JOINED = 10;
+const _BACKUP_LEAGUE_CODE_RE = /^[A-Z0-9]{6}$/;
 
 export const BACKUP_SCHEMA_VERSION = 1;
 export const BACKUP_CODE_PREFIX = 'PM1.';
@@ -22,6 +27,9 @@ const ALLOWED_STATIC_KEYS = new Set([
   _BACKUP_ARCADE_STREAK_KEY,
   'footy_v2_display_prefs',
   'footy_v2_reminder_prefs',
+  _BACKUP_MILESTONES_KEY,
+  _BACKUP_PRIVATE_LEAGUES_KEY,
+  _BACKUP_LEADERBOARD_NICKNAME_KEY,
 ]);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const LEAGUE_KEY_RE = /^footy_v2_([a-z0-9_]+)_league_([a-z0-9_-]{1,32})$/;
@@ -70,15 +78,92 @@ function base64UrlToBytes(b64url) {
 }
 
 export function isAllowedBackupKey(key) {
-  if (typeof key !== 'string' || !key.startsWith('footy_v2_') || FORBIDDEN_KEYS.has(key)) {
+  if (typeof key !== 'string' || FORBIDDEN_KEYS.has(key)) {
     return false;
   }
   if (ALLOWED_STATIC_KEYS.has(key)) return true;
+  if (!key.startsWith('footy_v2_')) return false;
   const rawId = key.slice('footy_v2_'.length);
   if (ALLOWED_GAME_IDS.has(rawId)) return true;
   const leagueMatch = LEAGUE_KEY_RE.exec(key);
   if (leagueMatch && ALLOWED_GAME_IDS.has(leagueMatch[1])) return true;
   return false;
+}
+
+function sanitizeBackupNickname(raw, { truncate = false } = {}) {
+  if (raw === undefined || raw === null) return '';
+  let clean = String(raw)
+    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+    .replace(/<[^>]*>/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (truncate) clean = clean.slice(0, 16).trim();
+  return clean;
+}
+
+function normalizeBackupLeagueCode(raw) {
+  if (raw === undefined || raw === null) return '';
+  const cleaned = String(raw)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  return _BACKUP_LEAGUE_CODE_RE.test(cleaned) ? cleaned : '';
+}
+
+function sanitizeBackupLeagueName(raw) {
+  if (raw === undefined || raw === null) return '';
+  return (
+    String(raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24)
+      .trim()
+  );
+}
+
+function sanitizePrivateLeaguesList(list, { strict = false } = {}) {
+  if (!Array.isArray(list)) return null;
+  if (strict && list.length > _BACKUP_PRIVATE_LEAGUE_MAX_JOINED) return null;
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (!backupIsPlainObj(item)) {
+      if (strict) return null;
+      continue;
+    }
+    if (strict && item.name !== undefined && item.name !== null && typeof item.name !== 'string') {
+      return null;
+    }
+    if (
+      strict &&
+      item.joinedAt !== undefined &&
+      item.joinedAt !== null &&
+      typeof item.joinedAt !== 'string'
+    ) {
+      return null;
+    }
+    const code = normalizeBackupLeagueCode(item.code);
+    if (!code) {
+      if (strict) return null;
+      continue;
+    }
+    if (seen.has(code)) continue;
+    seen.add(code);
+    out.push({
+      code,
+      name: sanitizeBackupLeagueName(item.name) || code,
+      joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : '',
+    });
+    if (out.length >= _BACKUP_PRIVATE_LEAGUE_MAX_JOINED) break;
+  }
+  return out;
 }
 
 function stripUnsafeKeys(obj, depth = 0) {
@@ -112,7 +197,21 @@ export function exportBackupPayload() {
       try {
         const raw = localStorage.getItem(key);
         if (!raw) continue;
+        if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
+          const cleanNick = sanitizeBackupNickname(raw, { truncate: true });
+          if (cleanNick.length >= 2 && cleanNick.length <= 16) {
+            keys[key] = cleanNick;
+          }
+          continue;
+        }
         const parsed = JSON.parse(raw);
+        if (key === _BACKUP_PRIVATE_LEAGUES_KEY) {
+          const cleanLeagues = sanitizePrivateLeaguesList(parsed, { strict: false });
+          if (cleanLeagues) {
+            keys[key] = stripUnsafeKeys(cleanLeagues);
+          }
+          continue;
+        }
         if (backupIsPlainObj(parsed)) {
           keys[key] = stripUnsafeKeys(parsed);
         }
@@ -236,6 +335,37 @@ export function parseAndValidateBackup(rawInput) {
       };
     }
     const val = parsed.keys[k];
+    if (k === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
+      if (typeof val !== 'string') {
+        return {
+          ok: false,
+          code: 'invalid_value',
+          error: `Invalid data structure for key: ${k}`,
+        };
+      }
+      const cleanNick = sanitizeBackupNickname(val, { truncate: false });
+      if (cleanNick.length < 2 || cleanNick.length > 16) {
+        return {
+          ok: false,
+          code: 'invalid_value',
+          error: `Invalid data structure for key: ${k}`,
+        };
+      }
+      sanitizedKeys[k] = cleanNick;
+      continue;
+    }
+    if (k === _BACKUP_PRIVATE_LEAGUES_KEY) {
+      const cleanLeagues = sanitizePrivateLeaguesList(val, { strict: true });
+      if (!cleanLeagues) {
+        return {
+          ok: false,
+          code: 'invalid_value',
+          error: `Invalid data structure for key: ${k}`,
+        };
+      }
+      sanitizedKeys[k] = stripUnsafeKeys(cleanLeagues);
+      continue;
+    }
     if (!backupIsPlainObj(val)) {
       return {
         ok: false,
@@ -371,6 +501,87 @@ function mergeArcadeStreakRecord(existing, incoming) {
   };
 }
 
+function mergeMilestonesRecord(existing, incoming) {
+  const ex = backupIsPlainObj(existing) ? existing : {};
+  const inc = backupIsPlainObj(incoming) ? incoming : {};
+  const mergedUnlocked = {};
+
+  const addUnlocked = (src) => {
+    if (!backupIsPlainObj(src)) return;
+    for (const [id, entry] of Object.entries(src)) {
+      if (FORBIDDEN_KEYS.has(id) || !backupIsPlainObj(entry)) continue;
+      const entryDate =
+        typeof entry.unlockedAt === 'string' && BACKUP_UTC_DATE_RE.test(entry.unlockedAt)
+          ? entry.unlockedAt
+          : null;
+      const entryBackfilled = Boolean(entry.backfilled);
+      const prev = mergedUnlocked[id];
+      if (!prev) {
+        mergedUnlocked[id] = {
+          unlockedAt: entryDate || todayStr(),
+          ...(entryBackfilled ? { backfilled: true } : {}),
+        };
+      } else {
+        const earliestDate =
+          entryDate && (!prev.unlockedAt || entryDate < prev.unlockedAt)
+            ? entryDate
+            : prev.unlockedAt;
+        const stillBackfilled = Boolean(prev.backfilled) && entryBackfilled;
+        mergedUnlocked[id] = {
+          unlockedAt: earliestDate,
+          ...(stillBackfilled ? { backfilled: true } : {}),
+        };
+      }
+    }
+  };
+
+  addUnlocked(ex.unlocked);
+  addUnlocked(inc.unlocked);
+
+  const sweepSet = new Set();
+  for (const arr of [ex.cleanSweepDates, inc.cleanSweepDates]) {
+    if (!Array.isArray(arr)) continue;
+    for (const d of arr) {
+      if (typeof d === 'string' && BACKUP_UTC_DATE_RE.test(d)) sweepSet.add(d);
+    }
+  }
+
+  const backfilledAt =
+    [ex.backfilledAt, inc.backfilledAt].filter((s) => typeof s === 'string' && s).sort()[0] || null;
+
+  return {
+    version: 1,
+    backfilledAt,
+    unlocked: mergedUnlocked,
+    cleanSweepDates: Array.from(sweepSet).sort(),
+  };
+}
+
+function mergePrivateLeaguesRecord(existing, incoming) {
+  const ex = sanitizePrivateLeaguesList(existing, { strict: false }) || [];
+  const inc = sanitizePrivateLeaguesList(incoming, { strict: false }) || [];
+  const byCode = new Map();
+  for (const item of ex) {
+    byCode.set(item.code, { ...item });
+  }
+  for (const item of inc) {
+    const prev = byCode.get(item.code);
+    if (prev) {
+      const name = prev.name && prev.name !== prev.code ? prev.name : item.name || prev.code;
+      const joinedAt =
+        prev.joinedAt && item.joinedAt
+          ? prev.joinedAt <= item.joinedAt
+            ? prev.joinedAt
+            : item.joinedAt
+          : prev.joinedAt || item.joinedAt || '';
+      byCode.set(item.code, { code: prev.code, name, joinedAt });
+    } else if (byCode.size < _BACKUP_PRIVATE_LEAGUE_MAX_JOINED) {
+      byCode.set(item.code, { ...item });
+    }
+  }
+  return Array.from(byCode.values()).slice(0, _BACKUP_PRIVATE_LEAGUE_MAX_JOINED);
+}
+
 export function restoreBackup(rawInput, opts = {}) {
   const mode = opts.mode === 'replace' ? 'replace' : 'merge';
   const validation = parseAndValidateBackup(rawInput);
@@ -401,6 +612,41 @@ export function restoreBackup(rawInput, opts = {}) {
 
     for (const [key, incomingVal] of Object.entries(keys)) {
       if (key === _BACKUP_ARCADE_STREAK_KEY) continue;
+      if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
+        let existingNick = '';
+        if (mode === 'merge') {
+          try {
+            existingNick = sanitizeBackupNickname(localStorage.getItem(key), { truncate: true });
+          } catch (_) {}
+        }
+        const nextNick =
+          incomingVal && incomingVal.length >= 2
+            ? incomingVal
+            : existingNick.length >= 2
+              ? existingNick
+              : '';
+        if (nextNick) {
+          localStorage.setItem(key, nextNick);
+          restoredKeys.push(key);
+        }
+        continue;
+      }
+      if (key === _BACKUP_PRIVATE_LEAGUES_KEY) {
+        let nextLeagues = incomingVal;
+        if (mode === 'merge') {
+          let existingLeagues = null;
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) existingLeagues = JSON.parse(raw);
+          } catch (_) {}
+          if (Array.isArray(existingLeagues)) {
+            nextLeagues = mergePrivateLeaguesRecord(existingLeagues, incomingVal);
+          }
+        }
+        localStorage.setItem(key, JSON.stringify(nextLeagues));
+        restoredKeys.push(key);
+        continue;
+      }
       let nextVal = incomingVal;
       if (mode === 'merge') {
         let existingVal = null;
@@ -409,7 +655,9 @@ export function restoreBackup(rawInput, opts = {}) {
           if (raw) existingVal = JSON.parse(raw);
         } catch (_) {}
         if (existingVal && backupIsPlainObj(existingVal)) {
-          if (key === 'footy_v2_display_prefs' || key === 'footy_v2_reminder_prefs') {
+          if (key === _BACKUP_MILESTONES_KEY) {
+            nextVal = mergeMilestonesRecord(existingVal, incomingVal);
+          } else if (key === 'footy_v2_display_prefs' || key === 'footy_v2_reminder_prefs') {
             nextVal = { ...existingVal, ...incomingVal };
           } else {
             nextVal = mergeGameRecord(existingVal, incomingVal);
