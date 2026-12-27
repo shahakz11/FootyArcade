@@ -245,20 +245,20 @@
   },
   "top_scorers": {
     "en": {
-      "title": "Football Top Scorers Quiz - Daily Trivia | Playmaker",
-      "description": "Name the top 10 football goalscorers from Europe's top leagues, UEFA tournaments, and club tables since 2012. Free daily football game, no sign-up.",
-      "og_title": "Football Top Scorers Quiz - Daily Trivia | Playmaker",
-      "og_description": "Name the top 10 football goalscorers from Europe's top leagues, UEFA tournaments, and club tables since 2012. Free daily football game, no sign-up.",
+      "title": "Guess Top 10 Football Scorers - Daily Quiz | Playmaker",
+      "description": "Name all 10 top football goalscorers from Europe's top 5 leagues, UEFA tournaments, and club tables since 2012. Free daily quiz with 6 lives, no sign-up.",
+      "og_title": "Guess Top 10 Football Scorers - Daily Quiz | Playmaker",
+      "og_description": "Name all 10 top football goalscorers from Europe's top 5 leagues, UEFA tournaments, and club tables since 2012. Free daily quiz with 6 lives, no sign-up.",
       "og_url": "https://playmaker.best/games/top_scorers.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Football Top Scorers Quiz (Daily Trivia)",
-      "twitter_title": "Football Top Scorers Quiz - Daily Trivia | Playmaker",
-      "twitter_description": "Name the top 10 football goalscorers from Europe's top leagues, UEFA tournaments, and club tables since 2012. Free daily football game, no sign-up.",
+      "og_image_alt": "Playmaker - Guess Top 10 Football Scorers (Daily Quiz)",
+      "twitter_title": "Guess Top 10 Football Scorers - Daily Quiz | Playmaker",
+      "twitter_description": "Name all 10 top football goalscorers from Europe's top 5 leagues, UEFA tournaments, and club tables since 2012. Free daily quiz with 6 lives, no sign-up.",
       "twitter_image": "https://playmaker.best/assets/og/game-top_scorers-en.png",
       "jsonld": {
-        "video_game_name": "Football Top Scorers Quiz - Daily Trivia",
-        "video_game_description": "Name the top 10 football goalscorers from Europe's top leagues, UEFA tournaments, and club tables since 2012. Free daily football game, no sign-up.",
+        "video_game_name": "Guess Top 10 Football Scorers - Daily Quiz",
+        "video_game_description": "Name all 10 top football goalscorers from Europe's top 5 leagues, UEFA tournaments, and club tables since 2012. Free daily quiz with 6 lives, no sign-up.",
         "genre": [
           "Trivia",
           "Sports"
@@ -302,7 +302,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-top_scorers-en.png",
-      "twitter_image_alt": "Playmaker - Football Top Scorers Quiz (Daily Trivia)"
+      "twitter_image_alt": "Playmaker - Guess Top 10 Football Scorers (Daily Quiz)"
     },
     "es": {
       "title": "Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker",
@@ -367,20 +367,20 @@
   },
   "club_connect": {
     "en": {
-      "title": "Guess the Football Club Quiz - Club Connect | Playmaker",
-      "description": "Five footballers were signed by one mystery club. Guess the football club before all five clues flip in this free daily game, no sign-up needed.",
-      "og_title": "Guess the Football Club Quiz - Club Connect | Playmaker",
-      "og_description": "Five footballers were signed by one mystery club. Guess the football club before all five clues flip in this free daily game, no sign-up needed.",
+      "title": "5-Clue Guess the Football Club - Club Connect | Playmaker",
+      "description": "Guess the mystery football club from 5 Transfermarkt signings revealed cheapest to priciest. Play Club Connect free daily in your browser—no sign-up.",
+      "og_title": "5-Clue Guess the Football Club - Club Connect | Playmaker",
+      "og_description": "Guess the mystery football club from 5 Transfermarkt signings revealed cheapest to priciest. Play Club Connect free daily in your browser—no sign-up.",
       "og_url": "https://playmaker.best/games/club_connect.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Guess the Football Club Quiz (Club Connect)",
-      "twitter_title": "Guess the Football Club Quiz - Club Connect | Playmaker",
-      "twitter_description": "Five footballers were signed by one mystery club. Guess the football club before all five clues flip in this free daily game, no sign-up needed.",
+      "og_image_alt": "Playmaker - 5-Clue Guess the Football Club (Club Connect)",
+      "twitter_title": "5-Clue Guess the Football Club - Club Connect | Playmaker",
+      "twitter_description": "Guess the mystery football club from 5 Transfermarkt signings revealed cheapest to priciest. Play Club Connect free daily in your browser—no sign-up.",
       "twitter_image": "https://playmaker.best/assets/og/game-club_connect-en.png",
       "jsonld": {
-        "video_game_name": "Guess the Football Club Quiz - Club Connect",
-        "video_game_description": "Five footballers were signed by one mystery club. Guess the football club before all five clues flip in this free daily game, no sign-up needed.",
+        "video_game_name": "5-Clue Guess the Football Club - Club Connect",
+        "video_game_description": "Guess the mystery football club from 5 Transfermarkt signings revealed cheapest to priciest. Play Club Connect free daily in your browser—no sign-up.",
         "genre": [
           "Trivia",
           "Sports"
@@ -424,7 +424,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-club_connect-en.png",
-      "twitter_image_alt": "Playmaker - Guess the Football Club Quiz (Club Connect)"
+      "twitter_image_alt": "Playmaker - 5-Clue Guess the Football Club (Club Connect)"
     },
     "es": {
       "title": "Adivina el Club de Fútbol - Conexión de Clubes | Playmaker",
@@ -489,20 +489,20 @@
   },
   "player_chain": {
     "en": {
-      "title": "Guess the Football Player Chain - Player Chain | Playmaker",
-      "description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
-      "og_title": "Guess the Football Player Chain - Player Chain | Playmaker",
-      "og_description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
+      "title": "Club-by-Club Football Player Quiz - Player Chain | Playmaker",
+      "description": "Link footballers across an expanding club chain to deduce today's mystery star. Play Player Chain free daily in your browser with 5 lives—no sign-up.",
+      "og_title": "Club-by-Club Football Player Quiz - Player Chain | Playmaker",
+      "og_description": "Link footballers across an expanding club chain to deduce today's mystery star. Play Player Chain free daily in your browser with 5 lives—no sign-up.",
       "og_url": "https://playmaker.best/games/player_chain.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Guess the Football Player Chain (Player Chain)",
-      "twitter_title": "Guess the Football Player Chain - Player Chain | Playmaker",
-      "twitter_description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
+      "og_image_alt": "Playmaker - Club-by-Club Football Player Quiz (Player Chain)",
+      "twitter_title": "Club-by-Club Football Player Quiz - Player Chain | Playmaker",
+      "twitter_description": "Link footballers across an expanding club chain to deduce today's mystery star. Play Player Chain free daily in your browser with 5 lives—no sign-up.",
       "twitter_image": "https://playmaker.best/assets/og/game-player_chain-en.png",
       "jsonld": {
-        "video_game_name": "Guess the Football Player Chain - Player Chain",
-        "video_game_description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
+        "video_game_name": "Club-by-Club Football Player Quiz - Player Chain",
+        "video_game_description": "Link footballers across an expanding club chain to deduce today's mystery star. Play Player Chain free daily in your browser with 5 lives—no sign-up.",
         "genre": [
           "Trivia",
           "Sports"
@@ -546,7 +546,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-player_chain-en.png",
-      "twitter_image_alt": "Playmaker - Guess the Football Player Chain (Player Chain)"
+      "twitter_image_alt": "Playmaker - Club-by-Club Football Player Quiz (Player Chain)"
     },
     "es": {
       "title": "Adivina el Jugador por Clubes - Cadena | Playmaker",
@@ -612,20 +612,20 @@
   },
   "played_with": {
     "en": {
-      "title": "Guess the Football Player - Played With | Playmaker",
-      "description": "Guess the mystery footballer from 5 teammates in Played With. Play this free daily football trivia game right in your browser, no sign-up needed.",
-      "og_title": "Guess the Football Player - Played With | Playmaker",
-      "og_description": "Guess the mystery footballer from 5 teammates in Played With. Play this free daily football trivia game right in your browser, no sign-up needed.",
+      "title": "5-Teammate Football Player Quiz - Played With | Playmaker",
+      "description": "Guess the mystery football player from 5 career teammates ranked by matches played together. Play Played With free daily in your browser—no sign-up.",
+      "og_title": "5-Teammate Football Player Quiz - Played With | Playmaker",
+      "og_description": "Guess the mystery football player from 5 career teammates ranked by matches played together. Play Played With free daily in your browser—no sign-up.",
       "og_url": "https://playmaker.best/games/played_with.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Guess the Football Player by Teammates (Played With)",
-      "twitter_title": "Guess the Football Player - Played With | Playmaker",
-      "twitter_description": "Guess the mystery footballer from 5 teammates in Played With. Play this free daily football trivia game right in your browser, no sign-up needed.",
+      "og_image_alt": "Playmaker - 5-Teammate Football Player Quiz (Played With)",
+      "twitter_title": "5-Teammate Football Player Quiz - Played With | Playmaker",
+      "twitter_description": "Guess the mystery football player from 5 career teammates ranked by matches played together. Play Played With free daily in your browser—no sign-up.",
       "twitter_image": "https://playmaker.best/assets/og/game-played_with-en.png",
       "jsonld": {
-        "video_game_name": "Guess the Football Player - Played With",
-        "video_game_description": "Guess the mystery footballer from 5 teammates in Played With. Play this free daily football trivia game right in your browser, no sign-up needed.",
+        "video_game_name": "5-Teammate Football Player Quiz - Played With",
+        "video_game_description": "Guess the mystery football player from 5 career teammates ranked by matches played together. Play Played With free daily in your browser—no sign-up.",
         "genre": [
           "Trivia",
           "Sports"
@@ -669,24 +669,24 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-played_with-en.png",
-      "twitter_image_alt": "Playmaker - Guess the Football Player by Teammates (Played With)"
+      "twitter_image_alt": "Playmaker - 5-Teammate Football Player Quiz (Played With)"
     },
     "es": {
-      "title": "Jugó Con: Adivina el Futbolista por Compañeros | Playmaker",
-      "description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
+      "title": "Jugó Con: Adivina el Jugador por 5 Compañeros | Playmaker",
+      "description": "Adivina el futbolista misterioso con 5 compañeros ordenados del 20.º al #1 por partidos juntos. Juega gratis cada día a Jugó Con sin registro.",
       "keywords": "jugó con, adivina el jugador, adivina el futbolista, compañeros de fútbol, trivia de fútbol, quiz diario fútbol, playmaker",
-      "og_title": "Jugó Con: Adivina el Futbolista por Compañeros | Playmaker",
-      "og_description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
+      "og_title": "Jugó Con: Adivina el Jugador por 5 Compañeros | Playmaker",
+      "og_description": "Adivina el futbolista misterioso con 5 compañeros ordenados del 20.º al #1 por partidos juntos. Juega gratis cada día a Jugó Con sin registro.",
       "og_url": "https://playmaker.best/es/games/played_with.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Jugó Con (Adivina el Futbolista por Compañeros)",
-      "twitter_title": "Jugó Con: Adivina el Futbolista por Compañeros | Playmaker",
-      "twitter_description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
+      "og_image_alt": "Playmaker - Jugó Con (Adivina el Jugador por 5 Compañeros)",
+      "twitter_title": "Jugó Con: Adivina el Jugador por 5 Compañeros | Playmaker",
+      "twitter_description": "Adivina el futbolista misterioso con 5 compañeros ordenados del 20.º al #1 por partidos juntos. Juega gratis cada día a Jugó Con sin registro.",
       "twitter_image": "https://playmaker.best/assets/og/game-played_with-es.png",
       "jsonld": {
-        "video_game_name": "Jugó Con: Adivina el Futbolista por Compañeros",
-        "video_game_description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
+        "video_game_name": "Jugó Con: Adivina el Jugador por 5 Compañeros",
+        "video_game_description": "Adivina el futbolista misterioso con 5 compañeros ordenados del 20.º al #1 por partidos juntos. Juega gratis cada día a Jugó Con sin registro.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -730,7 +730,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-played_with-es.png",
-      "twitter_image_alt": "Playmaker - Jugó Con (Adivina el Futbolista por Compañeros)"
+      "twitter_image_alt": "Playmaker - Jugó Con (Adivina el Jugador por 5 Compañeros)"
     }
   },
   "passport_fc": {
