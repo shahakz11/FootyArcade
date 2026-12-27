@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=105) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=108) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1170,37 +1170,26 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
-.fa-filter-chip-oc {
-  gap: 6px;
-}
-.fa-oc-ico {
-  font-size: 15px;
-  line-height: 1;
-}
 .fa-oc-lobby-btn svg {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
 }
-.fa-filter-chip-oc.is-active,
 .fa-oc-lobby-btn {
   color: var(--fa-partial-text);
   border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
   background: rgba(var(--fa-partial-rgb), 0.14);
-}
-.fa-filter-chip-oc.is-active,
-.fa-oc-lobby-btn:hover,
-.fa-oc-lobby-btn.is-active,
-html[data-contrast=high] .fa-oc-lobby-btn {
-  border-color: var(--fa-partial-text);
-}
-.fa-oc-lobby-btn {
   gap: 5px;
   padding: 6px 10px;
   border-radius: 0.5rem;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
+}
+.fa-oc-lobby-btn:hover,
+.fa-oc-lobby-btn.is-active,
+html[data-contrast=high] .fa-oc-lobby-btn {
+  border-color: var(--fa-partial-text);
 }
 @media (max-width: 640px), (pointer: coarse) {
   #fa-oc-lobby-btn {
@@ -2121,20 +2110,6 @@ footer div:has(> .fa-social-link) {
     font-size: 11px;
     line-height: 1.2;
   }
-  #hint-pos-btn,
-  #skip-step-btn,
-  #skip-clue-btn,
-  .reveal-matches-btn {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-    box-sizing: border-box;
-  }
-}
-.fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 @media (max-width: 400px) {
   table.fa-leaderboard-table {
@@ -2173,19 +2148,6 @@ footer div:has(> .fa-social-link) {
     width: 104px;
     padding-left: 4px;
     padding-right: 4px;
-  }
-  .fa-leaderboard-table .fa-outcome-badge {
-    padding: 2px 5px;
-    gap: 2.5px;
-    font-size: 0.55rem;
-    letter-spacing: 0.03em;
-  }
-  .fa-leaderboard-table .fa-outcome-badge__icon {
-    font-size: 11px !important;
-  }
-  .fa-leaderboard-table .redacted-box {
-    width: 100%;
-    max-width: 7rem;
   }
   .fa-leaderboard-table td:last-child > div {
     gap: 6px;

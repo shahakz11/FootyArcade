@@ -1093,11 +1093,11 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     reduced_motion="reduce",
                 )
                 try:
-                    page.clock.install(time=f"{puzzle_date}T12:00:00Z")
                     context.add_init_script(
                         COOKIE_CONSENT_INIT_SCRIPT
                         + "localStorage.setItem('footy_v2_player_chain_htp_seen', '1');"
                     )
+                    page.clock.install(time=f"{puzzle_date}T12:00:00Z")
                     page.goto(self.url_for(route), wait_until="domcontentloaded")
                     expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
 
