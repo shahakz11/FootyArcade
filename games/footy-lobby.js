@@ -480,16 +480,16 @@
     'chunk-NXHFPISE.js',
     'chunk-OS7GAGEE.js',
     'chunk-SEWAUEHF.js',
+    'chunk-SZ76IXBY.js',
     'chunk-WLPBZ7FD.js',
     'chunk-Y3J2ZZRS.js',
-    'chunk-YFL2CXWM.js',
     'daily-scorecard-share-UABM2MQ5.js',
-    'modal-DNE2JWG4.js',
+    'modal-SY2VSLZN.js',
     'onboarding-C77WPZUA.js',
-    'settings-FYOT5INU.js',
+    'settings-HDMCWQR5.js',
     'share-ZXVVIP6K.js',
-    'stats-6U2RB6DI.js',
-    'var-PERZBR3N.js',
+    'stats-V7HG2F25.js',
+    'var-C76SZFHS.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 

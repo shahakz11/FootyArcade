@@ -7012,6 +7012,108 @@ function createClientEnv({
     assert.ok(urlInput, '#fa-oc-share-url-input must render in dashboard view');
   });
 
+  await test('Client UI: HTTP 429 JSON responses preserve retryAfterSec in _ocPost and fetchOpenChallenge (EN & ES) while malformed 429 / HTTP 500 preserve fallbacks', async () => {
+    for (const locale of [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers.html?oc=oc_rl429',
+        expectFrag: '37s',
+        expectBusy: 'busy',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers.html?oc=oc_rl429',
+        expectFrag: '37s',
+        expectBusy: 'ocupad',
+      },
+    ]) {
+      const env = createClientEnv({
+        url: locale.url,
+        lang: locale.lang,
+        fetchImpl: async () => ({
+          ok: false,
+          status: 429,
+          json: async () => ({
+            status: 'rate_limited',
+            retryAfterSec: 37,
+            message: 'Too many requests',
+          }),
+        }),
+      });
+
+      const fetchRes = await env.FootyUI.fetchOpenChallenge('oc_rl429');
+      assert.strictEqual(fetchRes.status, 'rate_limited');
+      assert.strictEqual(fetchRes.retryAfterSec, 37);
+      assert.ok(fetchRes.message.includes(locale.expectFrag));
+      assert.ok(fetchRes.message.toLowerCase().includes(locale.expectBusy));
+
+      const createRes = await env.FootyUI.createOpenChallenge({
+        creatorName: 'Alex',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        lang: locale.lang,
+      });
+      assert.strictEqual(createRes.status, 'rate_limited');
+      assert.strictEqual(createRes.retryAfterSec, 37);
+      assert.ok(createRes.message.includes(locale.expectFrag));
+      assert.ok(createRes.message.toLowerCase().includes(locale.expectBusy));
+
+      // Offline retry queue in submitOpenChallengeEntry must remain pending_sync on HTTP 429
+      const subRes = await env.FootyUI.submitOpenChallengeEntry('oc_rl429', {
+        playerName: 'Alex',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'win',
+      });
+      assert.strictEqual(subRes.status, 'pending_sync');
+    }
+
+    // Malformed JSON on HTTP 429 falls back cleanly to null / generic error
+    const badJsonEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?oc=oc_bad429',
+      lang: 'en',
+      fetchImpl: async () => ({
+        ok: false,
+        status: 429,
+        json: async () => {
+          throw new SyntaxError('Unexpected token < in JSON');
+        },
+      }),
+    });
+    const badFetch = await badJsonEnv.FootyUI.fetchOpenChallenge('oc_bad429');
+    assert.strictEqual(badFetch.status, 'error');
+    assert.strictEqual(badFetch.networkError, true);
+    const badCreate = await badJsonEnv.FootyUI.createOpenChallenge({
+      creatorName: 'Alex',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      lang: 'en',
+    });
+    assert.strictEqual(badCreate.status, 'error');
+
+    // Non-429 HTTP 500 still ignores error body and returns generic error
+    const err500Env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?oc=oc_err500',
+      lang: 'en',
+      fetchImpl: async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ status: 'rate_limited', retryAfterSec: 12 }),
+      }),
+    });
+    const err500Fetch = await err500Env.FootyUI.fetchOpenChallenge('oc_err500');
+    assert.strictEqual(err500Fetch.status, 'error');
+    assert.strictEqual(err500Fetch.networkError, true);
+    const err500Create = await err500Env.FootyUI.createOpenChallenge({
+      creatorName: 'Alex',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      lang: 'en',
+    });
+    assert.strictEqual(err500Create.status, 'error');
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);

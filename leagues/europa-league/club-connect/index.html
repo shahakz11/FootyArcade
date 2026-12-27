@@ -48,20 +48,20 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=104"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=104"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=106"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=106"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-2FRWNAWK.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-6KCLPACW.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-XNEPRUQ3.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=104" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=106" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=104"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=106"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=104" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=106" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=104"/>
+<link rel="stylesheet" href="../../../games/footy-gameplay-deferred.min.css?v=106"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/europa-league/club_connect",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=104",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e3962561cb41",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/europa-league/club_connect",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=106",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e3962561cb41",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 232,121,249; --fa-accent-glow: rgba(232,121,249,0.25); }
@@ -304,7 +304,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-club_connect-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-26"
+      "dateModified": "2026-12-27"
     },
     {
       "@type": "BreadcrumbList",
@@ -459,7 +459,7 @@ Players are revealed one by one — cheapest signing first. Guess the mystery cl
 </p>
 </section>
 
-<div id="game-note-bar" class="hidden max-w-xl mx-auto">
+<div id="game-note-bar" class="fa-note-pending max-w-xl mx-auto">
 <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
 <span id="game-note-text"></span>
@@ -487,7 +487,8 @@ Players are revealed one by one — cheapest signing first. Guess the mystery cl
 </section>
 
 <section class="relative z-10" aria-label="Revealed player cards">
-<div id="cards-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+<div id="cards-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 min-h-[334px] sm:min-h-[150px]">
+<div class="fa-skeleton min-h-[150px]"></div>
 </div>
 </section>
 
@@ -1156,10 +1157,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=104"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=104"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=104"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=104"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=106"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=106"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=106"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=106"></script>
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer data updated to June 2026. Players ordered from least to most expensive signing.";
         const PUZZLE_NUMBER    = 0;
@@ -1168,7 +1169,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=104"></script>
-<script defer src="../../../games/engines/club_connect.min.js?v=104"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=106"></script>
+<script defer src="../../../games/engines/club_connect.min.js?v=106"></script>
 </body>
 </html>
