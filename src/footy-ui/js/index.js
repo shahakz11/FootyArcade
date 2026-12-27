@@ -314,7 +314,7 @@ bootstrapFootyRuntime(
     ],
     [
       _once(() => import('./leaderboard.js')),
-      'openDailyLeaderboardModal,closeDailyLeaderboardModal,renderPostGameLeaderboardCard,syncOptedInDailyScores',
+      'openDailyLeaderboardModal,closeDailyLeaderboardModal,renderPostGameLeaderboardCard,syncOptedInDailyScores,replayPendingDailyLeaderboardSync',
     ],
     [
       loadChallenge,
