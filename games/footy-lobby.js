@@ -11,7 +11,12 @@
 
   const DEFAULT_LAUNCH_DATE = '2026-07-27';
   const SUPPORTED_LOCALES = ['en', 'es', 'pt'];
-  const normalizeLocale = (l) => (l === 'es' ? 'es' : l === 'pt' ? 'pt' : 'en');
+  const normalizeLocale = (l) => {
+    const s = String(l || '').toLowerCase();
+    if (s === 'es' || s.startsWith('es-')) return 'es';
+    if (s === 'pt' || s.startsWith('pt-')) return 'pt';
+    return 'en';
+  };
   const localePrefix = (l) => (l === 'es' ? '/es' : l === 'pt' ? '/pt' : '');
 
   const CATEGORIES = [
@@ -522,12 +527,14 @@
 
   function getOfflinePackErrorToast(lang, err) {
     const l = normalizeLocale(lang);
-    if (l === 'pt') {
-      return `Não foi possível salvar offline. ${isOfflineStorageError(err) ? 'Verifique o armazenamento do navegador.' : 'Tente novamente.'}`;
+    const isStorage = isOfflineStorageError(err);
+    if (l === 'es') {
+      return `No se pudo guardar sin conexión. ${isStorage ? 'Revisa el almacenamiento del navegador.' : 'Inténtalo de nuevo.'}`;
     }
-    return l === 'es'
-      ? `No se pudo guardar sin conexión. ${isOfflineStorageError(err) ? 'Revisa el almacenamiento del navegador.' : 'Inténtalo de nuevo.'}`
-      : `Couldn't save offline. ${isOfflineStorageError(err) ? 'Check browser storage settings or free space.' : 'Please try again.'}`;
+    if (l === 'pt') {
+      return `Não foi possível salvar offline. ${isStorage ? 'Verifique o armazenamento do navegador ou libere espaço.' : 'Tente novamente.'}`;
+    }
+    return `Couldn't save offline. ${isStorage ? 'Check browser storage settings or free space.' : 'Please try again.'}`;
   }
 
   function resolveAssetVersion() {
@@ -691,6 +698,33 @@
     setAttr(btn, 'aria-busy', saving ? 'true' : 'false');
     btn.disabled = saving;
     btn.innerHTML = `${icon}<span>${label}</span>`;
+  }
+
+  function bindOfflinePillClick(offlinePillEl, lang) {
+    if (!offlinePillEl || offlinePillEl._faOfflineBound) return;
+    offlinePillEl._faOfflineBound = true;
+    const l = normalizeLocale(lang);
+    offlinePillEl.addEventListener?.('click', () => {
+      const currentVersion = resolveAssetVersion();
+      const today = getUtcTodayStr();
+      if (
+        offlinePackState.lang === l &&
+        offlinePackState.version === currentVersion &&
+        offlinePackState.dateKey === today &&
+        (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
+      ) {
+        return;
+      }
+      if (typeof offlinePackTrigger === 'function' && offlinePackTrigger('manual') !== false) {
+        ui()?.trackEvent?.('offline_pack_save_click', {
+          locale: l,
+          date_key: today,
+          trigger_source: 'manual',
+          method: 'manual',
+          extraDetails: 'surface: lobby_offline_pill',
+        });
+      }
+    });
   }
 
   function scheduleDailyOfflinePrefetch(getGames, lang) {
@@ -1806,28 +1840,7 @@
       'lobby_progress_strip',
       true
     );
-    const offlinePillEl = findEl('fa-hub-offline-pill');
-    offlinePillEl?.addEventListener?.('click', () => {
-      const currentVersion = resolveAssetVersion();
-      const today = getUtcTodayStr();
-      if (
-        offlinePackState.lang === lang &&
-        offlinePackState.version === currentVersion &&
-        offlinePackState.dateKey === today &&
-        (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
-      ) {
-        return;
-      }
-      if (typeof offlinePackTrigger === 'function' && offlinePackTrigger('manual') !== false) {
-        ui()?.trackEvent?.('offline_pack_save_click', {
-          locale: lang,
-          date_key: today,
-          trigger_source: 'manual',
-          method: 'manual',
-          extraDetails: 'surface: lobby_offline_pill',
-        });
-      }
-    });
+    bindOfflinePillClick(findEl('fa-hub-offline-pill'), lang);
     const timerEl = findEl('fa-hub-reset-timer');
     if (timerEl && progressApi.startUtcCountdown) {
       stopDailyStripCountdown = progressApi.startUtcCountdown(
@@ -3069,8 +3082,31 @@
     else startApp();
   }
 
+  function initOfflinePackPill(config) {
+    const opts = config || {};
+    const l = normalizeLocale(opts.lang || 'pt');
+    const pillId = opts.pillId || 'fa-hub-offline-pill';
+    const getGames =
+      typeof opts.getGames === 'function'
+        ? opts.getGames
+        : () => (Array.isArray(opts.games) && opts.games.length ? opts.games : FALLBACK_GAMES);
+    const mount = () => {
+      scheduleDailyOfflinePrefetch(getGames, l);
+      syncOfflinePackStateForToday(l);
+      syncOfflinePillDom(l);
+      const pillEl = typeof document !== 'undefined' && document.getElementById(pillId);
+      bindOfflinePillClick(pillEl, l);
+    };
+    if (typeof document !== 'undefined' && document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mount);
+    } else {
+      mount();
+    }
+  }
+
   global.FootyLobby = {
     init,
+    initOfflinePackPill,
     loadGames,
     calculateGlobalStats,
     calculateArcadeStreak,
