@@ -834,9 +834,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             os.path.join(ROOT_DIR, "games", "footy-gameplay-deferred.min.css"), encoding="utf-8"
         ) as f:
             gameplay_deferred_min_css = f.read()
-        with open(
-            os.path.join(ROOT_DIR, "games", "hub-cards.min.css"), encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "games", "hub-cards.min.css"), encoding="utf-8") as f:
             hub_cards_min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
             self.assertIn(
