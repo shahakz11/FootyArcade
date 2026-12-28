@@ -93,9 +93,10 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (104 MiB, accounting for
-# rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs, 116 entity hubs, and 154 OG cards).
-MAX_DIST_BYTES: int = 104 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (112 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs,
+# 116 entity hubs, 154 OG cards, PT-BR localized pages, and EN/ES/PT PWA screenshots).
+MAX_DIST_BYTES: int = 112 * 1024 * 1024
 # Non-blocking early warning thresholds for staged dist/ utilization against MAX_DIST_BYTES.
 WARN_DIST_RATIO: float = 0.85
 HIGH_DIST_RATIO: float = 0.90
