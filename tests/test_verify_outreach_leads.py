@@ -2425,6 +2425,38 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
             f"Expected SSRF warning to remain for private-IP domain, got: {domain_http_warnings}",
         )
 
+    def test_committed_csvs_include_pt_br_and_latam_awards_hub_coverage(self):
+        report = verifier.verify_files()
+        self.assertTrue(report.ok, f"Unexpected errors: {report.errors}")
+        self.assertGreaterEqual(report.pt_count, verifier.MIN_PT_LEADS)
+        self.assertGreaterEqual(report.coverage.get("es_copa_libertadores_hub_links", 0), 1)
+        self.assertGreaterEqual(report.coverage.get("en_awards_hub_links", 0), 1)
+        self.assertGreaterEqual(report.coverage.get("es_awards_hub_links", 0), 1)
+        self.assertGreaterEqual(report.coverage.get("pt_hub_links", 0), 1)
+
+    def test_pt_row_rejects_non_pt_playmaker_route(self):
+        en = [_make_valid_row("Valid EN", "editor@validen.example")]
+        es = [_make_valid_row("Valid ES", "hola@valides.example", is_spanish=True)]
+        bad_pt = {
+            "Status": "READY",
+            "Target Company": "Portal BR",
+            "Category": "Mídia Esportiva (Brasil)",
+            "Recipient Email": "contato@portalbr.com.br",
+            "Fallback Channel": "Site",
+            "Fallback URL / Handle": "https://portalbr.com.br/contato",
+            "Subject": "Parceria Playmaker",
+            "Email Body": (
+                "Confira: https://playmaker.best/leagues/brasileirao/"
+                "?utm_source=portal_br&utm_medium=outreach_email&utm_campaign=partner_outreach_pt\n\n"
+                f"{verifier.OUTREACH_OPTOUT_PT}"
+            ),
+        }
+        report = verifier.validate_offline_rows(
+            en, es, pt_rows=[bad_pt], min_en=1, min_es=1, min_pt=1
+        )
+        self.assertFalse(report.ok)
+        self.assertTrue(any("must target a /pt/ route" in err for err in report.errors))
+
 
 if __name__ == "__main__":
     unittest.main()
