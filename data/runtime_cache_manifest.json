@@ -1,5 +1,5 @@
 {
-  "assetVersion": "148",
+  "assetVersion": "149",
   "chunks": [
     "challenge-W65NPJXQ.js",
     "chunk-2L3SXBBH.js",
@@ -38,7 +38,7 @@
   "bundles": {
     "games/footy-ui.min.js": "6737fbf5a4ecfcc1",
     "games/footy-shell.min.js": "fd60ed6f16617f28",
-    "games/footy-ui.min.css": "b946770d5515eccf",
+    "games/footy-ui.min.css": "bbe3644a6dd792a4",
     "games/footy-ui-deferred.min.css": "47f166d89034820d",
     "games/footy-lobby-deferred.min.css": "ac62978593ab88d5",
     "games/footy-gameplay-deferred.min.css": "f1fd2b06d2d57434",
@@ -58,5 +58,5 @@
     "games/footy-pass-and-play.min.js": "495d7960d0cb4508",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "72d1cece1d4fb16e"
+  "runtimeFingerprint": "2d96baa7ef582410"
 }
