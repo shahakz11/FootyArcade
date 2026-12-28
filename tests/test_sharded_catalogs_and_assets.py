@@ -202,7 +202,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -239,6 +239,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             }
             if path in homepages:
                 expected_assets.add("footy-lobby.min.js")
+                expected_assets.add("footy-lobby-critical.min.css")
                 expected_assets.add("footy-lobby-deferred.min.css")
             base_name = os.path.basename(path)
             if path not in homepages:
@@ -261,7 +262,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_inject_asset_version_bumps_lobby_deferred_css_on_homepages(self):
         next_v = str(int(fetch_daily.ASSET_VERSION) + 1)
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = [
             os.path.join(ROOT_DIR, "index.html"),
@@ -700,6 +701,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 ("footy-i18n.js", locale_i18n),
                 ("footy-lobby.js", "footy-lobby.min.js"),
                 ("footy-ui.css", "footy-ui.min.css"),
+                ("footy-lobby-critical.css", "footy-lobby-critical.min.css"),
                 ("footy-ui-deferred.css", "footy-ui-deferred.min.css"),
                 ("footy-lobby-deferred.css", "footy-lobby-deferred.min.css"),
                 ("footy-gameplay-deferred.css", "footy-gameplay-deferred.min.css"),
@@ -817,6 +819,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
         with open(
+            os.path.join(ROOT_DIR, "games", "footy-lobby-critical.min.css"), encoding="utf-8"
+        ) as f:
+            lobby_critical_min_css = f.read()
+        with open(
             os.path.join(ROOT_DIR, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
         ) as f:
             deferred_min_css = f.read()
@@ -828,34 +834,59 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             os.path.join(ROOT_DIR, "games", "footy-gameplay-deferred.min.css"), encoding="utf-8"
         ) as f:
             gameplay_deferred_min_css = f.read()
+        with open(
+            os.path.join(ROOT_DIR, "games", "hub-cards.min.css"), encoding="utf-8"
+        ) as f:
+            hub_cards_min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
             self.assertIn(
                 prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css"
             )
 
-        # Critical CSS budget & modal-split regression guardrail
-        # (gzip9 cap raised from 11,000 B to 11,500 B for .fa-dropdown-clear-btn styles in PR #532;
-        # raw cap raised from 56,000 B to 57,000 B for .fa-skip-link styles in PR #650 plus
-        # high-contrast --fa-error-banner-* tokens and .fa-support-status--{ok,error} in PR #653)
+        # Critical CSS budget & route-scoped lobby-split regression guardrail
+        # (lobby-only critical CSS extracted to games/footy-lobby-critical.min.css so
+        # global games/footy-ui.min.css stays well under the 9,500 B gz9 mobile target)
         critical_raw_bytes = len(min_css.encode("utf-8"))
         critical_gz_bytes = len(gzip.compress(min_css.encode("utf-8"), compresslevel=9))
         self.assertLess(
             critical_raw_bytes,
-            57000,
-            f"Critical games/footy-ui.min.css raw size exceeded 57,000 B budget: {critical_raw_bytes} B",
+            42000,
+            f"Critical games/footy-ui.min.css raw size exceeded 42,000 B budget: {critical_raw_bytes} B",
         )
         self.assertLess(
             critical_gz_bytes,
-            11500,
-            f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
+            9500,
+            f"Critical games/footy-ui.min.css gzip9 size exceeded 9,500 B mobile budget: {critical_gz_bytes} B",
+        )
+        lobby_critical_raw_bytes = len(lobby_critical_min_css.encode("utf-8"))
+        lobby_critical_gz_bytes = len(
+            gzip.compress(lobby_critical_min_css.encode("utf-8"), compresslevel=9)
+        )
+        self.assertLessEqual(
+            lobby_critical_raw_bytes,
+            15000,
+            f"Lobby critical games/footy-lobby-critical.min.css raw size exceeded 15,000 B budget: {lobby_critical_raw_bytes} B",
+        )
+        self.assertLessEqual(
+            lobby_critical_gz_bytes,
+            3400,
+            f"Lobby critical games/footy-lobby-critical.min.css gzip9 size exceeded 3,400 B budget: {lobby_critical_gz_bytes} B",
+        )
+        hub_cards_raw_bytes = len(hub_cards_min_css.encode("utf-8"))
+        hub_cards_gz_bytes = len(gzip.compress(hub_cards_min_css.encode("utf-8"), compresslevel=9))
+        self.assertLessEqual(
+            hub_cards_raw_bytes,
+            14000,
+            f"Hub cards games/hub-cards.min.css raw size exceeded 14,000 B budget: {hub_cards_raw_bytes} B",
+        )
+        self.assertLessEqual(
+            hub_cards_gz_bytes,
+            2400,
+            f"Hub cards games/hub-cards.min.css gzip9 size exceeded 2,400 B budget: {hub_cards_gz_bytes} B",
         )
         # Deferred CSS budget & gameplay-split regression guardrail
-        # (dropdown.css, gameplay.css, leaderboard reflow, and mobile hint/skip touch targets
-        # live in games/footy-gameplay-deferred.min.css; shared .fa-streak-risk-* rules are
-        # consolidated in src/footy-ui/css/streak-risk-banner.css inside
-        # games/footy-ui-deferred.min.css; cap raised from 12,500 B raw / 3,100 B gz9 to
-        # 13,500 B raw / 3,300 B gz9 for [data-contrast='high'] Editorial Sports streak-risk
-        # banner overrides added in PR #1167)
+        # (streak-risk-banner.css rerouted to lobby-deferred + lazy stats.js chunk;
+        # post-game-bar.css rerouted to lazy modal.js chunk)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
@@ -903,8 +934,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for deferred_selector in (
             ".fa-suggestions-wrapper{",
             "#fa-toast-container{",
-            ".fa-streak-risk-banner{",
-            ".fa-streak-risk-cta{",
             ".fa-consent-banner{",
             ".fa-footer-links{",
             ".fa-faq-item[open]{",
@@ -929,12 +958,34 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 gameplay_deferred_min_css,
                 f"Shared deferred selector {deferred_selector} must not duplicate into games/footy-gameplay-deferred.min.css",
             )
+        for streak_risk_selector in (
+            ".fa-streak-risk-banner{",
+            ".fa-streak-risk-cta{",
+        ):
+            self.assertNotIn(
+                streak_risk_selector,
+                min_css,
+                f"Streak-risk selector {streak_risk_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                streak_risk_selector,
+                deferred_min_css,
+                f"Streak-risk selector {streak_risk_selector} must not remain in global games/footy-ui-deferred.min.css",
+            )
+            self.assertNotIn(
+                streak_risk_selector,
+                gameplay_deferred_min_css,
+                f"Streak-risk selector {streak_risk_selector} must not leak into games/footy-gameplay-deferred.min.css",
+            )
+            self.assertIn(
+                streak_risk_selector,
+                lobby_deferred_min_css,
+                f"Streak-risk selector {streak_risk_selector} missing from games/footy-lobby-deferred.min.css",
+            )
         for gameplay_selector in (
             ".fa-dropdown-listbox{",
             ".fa-dropdown-row{",
             ".fa-wrong-badge{",
-            "#fa-post-game-bar{",
-            "#fa-reopen-modal-btn{",
             ".fa-leaderboard-table button:focus-visible{",
             "#hint-pos-btn,",
         ):
@@ -1012,8 +1063,13 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         ):
             self.assertIn(
                 critical_strip_selector,
+                lobby_critical_min_css,
+                f"Above-the-fold lobby selector {critical_strip_selector} missing from games/footy-lobby-critical.min.css",
+            )
+            self.assertNotIn(
+                critical_strip_selector,
                 min_css,
-                f"Above-the-fold strip selector {critical_strip_selector} missing from critical games/footy-ui.min.css",
+                f"Lobby-only selector {critical_strip_selector} must not re-enter global games/footy-ui.min.css",
             )
             self.assertNotIn(
                 critical_strip_selector,
@@ -1071,6 +1127,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "#fa-settings-modal{",
             "#fa-challenge-banner{",
             ".fa-lb-card{",
+            "#fa-post-game-bar{",
+            "#fa-reopen-modal-btn{",
         ):
             self.assertNotIn(
                 lazy_modal_selector,
@@ -1087,21 +1145,27 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 lobby_deferred_min_css,
                 f"Lazy modal selector {lazy_modal_selector} must not leak into games/footy-lobby-deferred.min.css",
             )
+            self.assertNotIn(
+                lazy_modal_selector,
+                gameplay_deferred_min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not leak into games/footy-gameplay-deferred.min.css",
+            )
             self.assertIn(
                 lazy_modal_selector,
                 all_chunks_text,
                 f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
             )
-        # Stats modal lazy chunk must retain only its --stats layout modifiers, not duplicate base rules
+        # Stats modal lazy chunk bundles streak-risk-banner.css alongside stats-modal.css
+        # so #stats-streak-risk-banner renders identically on non-lobby routes
         self.assertIn(
             ".fa-streak-risk-banner--stats{",
             all_chunks_text,
             "Stats modal lazy chunk under games/chunks/ missing .fa-streak-risk-banner--stats{",
         )
-        self.assertNotIn(
+        self.assertIn(
             ".fa-streak-risk-banner{",
             all_chunks_text,
-            "Stats modal lazy chunk under games/chunks/ must not duplicate base .fa-streak-risk-banner{",
+            "Stats modal lazy chunk under games/chunks/ missing base .fa-streak-risk-banner{",
         )
 
         # Shared modals.css and lazy-tokens.css rules must be emitted once in a single deduplicated chunk
@@ -1128,6 +1192,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         noscript_deferred_re = re.compile(
             rf'<noscript>[^<]*<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>',
             re.DOTALL,
+        )
+        lobby_critical_re = re.compile(
+            rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-lobby-critical\.min\.css\?v={re.escape(str(expected_v))}"\s*/>'
         )
         async_lobby_deferred_re = re.compile(
             rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-lobby-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s+media="print"\s+onload="this\.media=\'all\'"\s*/>'
@@ -1170,6 +1237,16 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 if rel in lobby_hub_rels:
                     self.assertRegex(
                         page_html,
+                        lobby_critical_re,
+                        f"{rel} missing render-blocking footy-lobby-critical.min.css?v={expected_v}",
+                    )
+                    self.assertLess(
+                        page_html.index("footy-ui.min.css"),
+                        page_html.index("footy-lobby-critical.min.css"),
+                        f"{rel} must load footy-lobby-critical.min.css after footy-ui.min.css",
+                    )
+                    self.assertRegex(
+                        page_html,
                         async_lobby_deferred_re,
                         f"{rel} missing async media='print' onload footy-lobby-deferred.min.css?v={expected_v}",
                     )
@@ -1179,6 +1256,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                         f"{rel} missing <noscript> fallback for footy-lobby-deferred.min.css?v={expected_v}",
                     )
                 else:
+                    self.assertNotIn(
+                        "footy-lobby-critical.min.css",
+                        page_html,
+                        f"Non-lobby route {rel} must not load footy-lobby-critical.min.css",
+                    )
                     self.assertNotIn(
                         "footy-lobby-deferred.min.css",
                         page_html,
@@ -3083,6 +3165,7 @@ vm.createContext(sandbox);
         css_bundles = {}
         for bundle_name in (
             "footy-ui.min.css",
+            "footy-lobby-critical.min.css",
             "footy-ui-deferred.min.css",
             "footy-lobby-deferred.min.css",
             "footy-gameplay-deferred.min.css",
@@ -3146,7 +3229,7 @@ vm.createContext(sandbox);
             ".fa-streak-risk-cta{": (("lobby",), False),
             # Shared & route-specific anchor selectors
             ".fa-lobby-game-card{": (("lobby",), False),
-            "#fa-post-game-bar{": (("game",), False),
+            "#fa-post-game-bar{": (("game",), True),
             "#fa-toast-container{": (("lobby", "game", "static"), False),
         }
 

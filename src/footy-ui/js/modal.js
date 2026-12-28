@@ -4,6 +4,7 @@ import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/modal-daily-progress.css';
 import '../css/modal-leaderboard-card.css';
+import '../css/post-game-bar.css';
 import {
   $id,
   $el,
