@@ -299,7 +299,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 self.assertTrue(outreach_discovery.is_excluded_discovery_domain(host))
 
         # Legitimate football publishers remain allowed
-        for allowed in ("thesefootballtimes.co", "panenka.org", "footygrid.com"):
+        for allowed in ("thesefootballtimes.co", "panenka.org", "breakingthelines.com"):
             with self.subTest(allowed=allowed):
                 self.assertFalse(outreach_discovery.is_excluded_discovery_domain(allowed))
 
@@ -1572,7 +1572,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
             (
                 "arsenal-fc.example",
                 "Arsenal FC Fan Blog",
-                "<html><body>Premier League fixtures, transfers, and matchday reports.</body></html>",
+                "<html><body><h1>Premier League fixtures, transfers, and matchday reports.</h1></body></html>",
                 "en",
             ),
             (
@@ -1649,7 +1649,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
         whitespace_html = (
             "<html><body>"
             + (" \n\t  " * 2500)
-            + "<p>Premier League football fixtures, Champions League tactics, and soccer quiz.</p>"
+            + "<h1>Premier League football fixtures, Champions League tactics, and soccer quiz.</h1>"
             + "</body></html>"
         )
         ws_res = outreach_discovery.score_football_relevance(
@@ -1668,7 +1668,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
             + ("body { color: #000; }\n" * 400)
             + "</style>"
             + "</head><body>"
-            + "<main>Alineaciones de LaLiga, fútbol, fichajes y goleadores de Champions.</main>"
+            + "<h1>Alineaciones de LaLiga, fútbol, fichajes y goleadores de Champions.</h1>"
             + "</body></html>"
         )
         head_res = outreach_discovery.score_football_relevance(
@@ -2194,6 +2194,123 @@ class TestSelectPrimaryEmailDomainAffinity(unittest.TestCase):
         )
         self.assertEqual(primary, "contact@webdesign-agency.com")
         self.assertEqual(rejected, ["noreply@footyblog.com"])
+
+
+class TestProspectHygieneDiscovery(unittest.TestCase):
+    def test_competitor_and_institutional_domains_excluded_and_absent_from_curated_seeds(self):
+        blocked_domains = (
+            "footygrid.com",
+            "www.footygrid.com",
+            "whoareya.com",
+            "play.whoareya.com",
+            "missing11.com",
+            "futgrid.com",
+            "futbol-11.com",
+            "fifpro.org",
+            "fifa.com",
+            "uefa.com",
+        )
+        for dom in blocked_domains:
+            with self.subTest(domain=dom):
+                self.assertTrue(
+                    outreach_discovery.is_excluded_discovery_domain(dom),
+                    f"Expected competitor/institutional domain {dom} to be excluded",
+                )
+
+        all_curated = set(outreach_discovery.CURATED_DIRECTORY_SEEDS["en"]) | set(
+            outreach_discovery.CURATED_DIRECTORY_SEEDS["es"]
+        )
+        for comp in (
+            "footygrid.com",
+            "whoareya.com",
+            "missing11.com",
+            "futgrid.com",
+            "futbol-11.com",
+        ):
+            self.assertNotIn(comp, all_curated)
+            self.assertNotIn(comp, outreach_discovery.CURATED_DIRECTORY_SEED_META)
+
+    def test_score_football_relevance_rejects_body_only_and_negative_topics(self):
+        # 1. Geopolitics site with incidental football mention and 'mundial' in domain
+        elorden = outreach_discovery.score_football_relevance(
+            "elordenmundial.com",
+            "El Orden Mundial - Geopolítica y relaciones internacionales",
+            (
+                "<html><head><meta name='description' content='Análisis de geopolítica y política exterior.'></head>"
+                "<body><h1>Geopolítica global</h1>"
+                "<p>Un artículo ocasional menciona el fútbol y la Champions League en Europa.</p></body></html>"
+            ),
+            language="es",
+        )
+        self.assertFalse(elorden["is_relevant"], f"Expected elordenmundial.com to fail: {elorden}")
+
+        # 2. General podcast network with incidental body-only mention of football
+        lantern = outreach_discovery.score_football_relevance(
+            "lanternpodcasts.com",
+            "Lantern Podcasts | Independent Podcast Network",
+            (
+                "<html><head><meta name='description' content='Award-winning audio network covering culture, comedy, and history.'></head>"
+                "<body><h1>Discover Our Shows</h1>"
+                "<p>Episodes span politics, music, Premier League football, and World Cup stories.</p></body></html>"
+            ),
+            language="en",
+        )
+        self.assertFalse(lantern["is_relevant"], f"Expected lanternpodcasts.com to fail: {lantern}")
+
+        # 3. Players union / institutional site even when football appears in title/h1
+        fifpro = outreach_discovery.score_football_relevance(
+            "fifpro.org",
+            "FIFPRO World Players' Union",
+            (
+                "<html><head><meta name='description' content='FIFPRO represents professional football players worldwide.'></head>"
+                "<body><h1>FIFPRO World Players' Union</h1>"
+                "<p>Collective bargaining and player welfare across world football.</p></body></html>"
+            ),
+            language="en",
+        )
+        self.assertFalse(fifpro["is_relevant"], f"Expected fifpro.org to fail: {fifpro}")
+
+        # 4. Generic news/blog with body-only incidental football mention (no domain/title/meta/h1 core signal)
+        body_only = outreach_discovery.score_football_relevance(
+            "dailyroundup.example",
+            "Daily Culture & Tech Roundup",
+            (
+                "<html><head><meta name='description' content='Daily essays on technology, design, and culture.'></head>"
+                "<body><h1>Today's Top Stories</h1>"
+                "<p>Last night's Premier League football match and Champions League fixtures trended online.</p></body></html>"
+            ),
+            language="en",
+        )
+        self.assertFalse(
+            body_only["is_relevant"], f"Expected body-only mention to fail: {body_only}"
+        )
+
+        # 5. Legitimate football site with core signal in meta description or H1 passes
+        meta_signal = outreach_discovery.score_football_relevance(
+            "sundaymorning.example",
+            "Sunday Morning Show",
+            (
+                "<html><head><meta name='description' content='Weekly Premier League football podcast and tactics.'></head>"
+                "<body><p>New episodes every Monday covering matchday analysis.</p></body></html>"
+            ),
+            language="en",
+        )
+        self.assertTrue(
+            meta_signal["is_relevant"], f"Expected meta football signal to pass: {meta_signal}"
+        )
+
+        h1_signal = outreach_discovery.score_football_relevance(
+            "tacticasdiarias.example",
+            "Tácticas Diarias",
+            (
+                "<html><body><h1>Análisis táctico de fútbol y LaLiga</h1>"
+                "<p>Resúmenes semanales de cada jornada.</p></body></html>"
+            ),
+            language="es",
+        )
+        self.assertTrue(
+            h1_signal["is_relevant"], f"Expected H1 football signal to pass: {h1_signal}"
+        )
 
 
 if __name__ == "__main__":

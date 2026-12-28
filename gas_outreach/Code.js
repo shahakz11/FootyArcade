@@ -175,6 +175,236 @@ const SHARED_FALLBACK_PLATFORM_DOMAINS = [
   'forms.gle',
   'docs.google.com',
 ];
+const BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS = [
+  // Direct football trivia & daily game competitors
+  'whoareya.com',
+  'whoareya.io',
+  'footygrid.com',
+  'footygrids.com',
+  'missing11.com',
+  'futgrid.com',
+  'futbol-11.com',
+  'futbol11.com',
+  'tiki-taka-toe.com',
+  'footytictactoe.com',
+  'box2box.game',
+  'immaculatefooty.com',
+  'footywordle.com',
+  'wordlefootball.com',
+  'footballwordle.com',
+  'guezz.com',
+  'careerpathgame.com',
+  'footyquiz.com',
+  'football501.com',
+  'footy501.com',
+  // Players unions, federations & governing institutions
+  'fifpro.org',
+  'fifa.com',
+  'uefa.com',
+  'conmebol.com',
+  'concacaf.com',
+  'thefa.com',
+  'rfef.es',
+  'afa.com.ar',
+  'fmf.mx',
+  'cafonline.com',
+  'the-afc.com',
+  'oceaniafootball.com',
+];
+const CLEANUP_OFF_TOPIC_DOMAINS = ['elordenmundial.com', 'lanternpodcasts.com'];
+const MAX_COMPANY_NAME_LENGTH = 40;
+const MAX_NO_EMAIL_PENDING_REVIEW_PER_RUN = 3;
+const PROTECTED_CLEANUP_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT'];
+const MULTI_PART_TLDS = [
+  '.co.uk',
+  '.org.uk',
+  '.com.ar',
+  '.com.mx',
+  '.com.co',
+  '.com.pe',
+  '.com.br',
+  '.com.au',
+  '.com.es',
+  '.net.au',
+];
+const COMPANY_GENERIC_EXACT_TITLES = [
+  'home',
+  'homepage',
+  'inicio',
+  'index',
+  'welcome',
+  'untitled',
+  '404',
+  'error',
+  'page not found',
+  'not found',
+  'access denied',
+  'just a moment',
+];
+const COMPANY_PRIMARY_SEP_REGEX = /\s*(?:[—–|•:]|\s+-\s+|\s+-\s*$)/;
+const COMPANY_TAGLINE_COMMA_REGEX =
+  /,\s+(?:the|a|an|your|home\s+of|official|breaking|latest|live|daily|football|soccer|sports|news|podcast|podcasts|fantasy|scores|results|fixtures|transfers|opinion|fútbol|futbol|noticias|el|la|los|las|tu|su|en\s+vivo|resultados)\b/i;
+const COMPANY_TAGLINE_PREFIX_REGEX =
+  /^(?:home\s+of|the\s+home\s+of|welcome\s+to|official\s+(?:site|website|home|page|fantasy)|the\s+official|latest\s+(?:football|soccer|sports|news)|breaking\s+(?:football|soccer|sports|news)|watch\s+live\s+|listen\s+to\s+|play\s+(?:free|daily|online)\s+|free\s+(?:daily|online)\s+|(?:the\s+)?#1\s+|all\s+the\s+latest|noticias\s+de|bienvenidos\s+a|el\s+sitio\s+oficial|la\s+casa\s+de)\b/i;
+const COMPANY_TAGLINE_BUZZWORD_REGEX =
+  /\b(?:news|scores|results|fixtures|transfers|live|breaking|official|opinion|betting|odds|watch|stream|streaming|noticias|resultados|directo|fichajes|en\s+vivo|apuestas)\b/gi;
+
+/**
+ * Returns true if domain matches a blocked direct football trivia competitor or governing union.
+ */
+function isBlockedProspectDomain(domain) {
+  const normalized = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.+$/, '');
+  if (!normalized) return true;
+  for (let i = 0; i < BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS.length; i++) {
+    const blocked = BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS[i];
+    if (normalized === blocked || normalized.endsWith('.' + blocked)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Formats a domain name into a clean, human-readable brand label <= maxLength characters.
+ */
+function formatDomainAsCompanyName(domain, maxLength) {
+  const cap = typeof maxLength === 'number' && maxLength > 0 ? maxLength : MAX_COMPANY_NAME_LENGTH;
+  const clean = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, '')
+    .split(/[/?#\s]/)[0]
+    .replace(/^www\./i, '')
+    .replace(/\.+$/, '');
+  if (!clean) return 'Partner';
+
+  let base = clean;
+  let strippedMulti = false;
+  for (let i = 0; i < MULTI_PART_TLDS.length; i++) {
+    const suffix = MULTI_PART_TLDS[i];
+    if (base.endsWith(suffix) && base.length > suffix.length) {
+      base = base.slice(0, -suffix.length);
+      strippedMulti = true;
+      break;
+    }
+  }
+  if (!strippedMulti && base.indexOf('.') !== -1) {
+    base = base.slice(0, base.lastIndexOf('.'));
+  }
+
+  const parts = base.split(/[._-]+/).filter(Boolean);
+  let label =
+    parts.length > 0
+      ? parts
+          .map((p) =>
+            p.length <= 2 && /^[a-z]+$/i.test(p)
+              ? p.toUpperCase()
+              : p.charAt(0).toUpperCase() + p.slice(1)
+          )
+          .join(' ')
+      : clean;
+  label = label.replace(/\s+/g, ' ').trim();
+  if (label.length > cap) {
+    label = label.slice(0, cap).replace(/[\s\-_.]+$/, '');
+  }
+  return label || 'Partner';
+}
+
+function looksLikeMarketingTagline_(text) {
+  const cleaned = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return true;
+  if (COMPANY_GENERIC_EXACT_TITLES.indexOf(cleaned.toLowerCase()) !== -1) return true;
+  if (COMPANY_TAGLINE_PREFIX_REGEX.test(cleaned)) return true;
+  const words = cleaned.split(/\s+/);
+  if (words.length >= 5) {
+    const matches = cleaned.match(COMPANY_TAGLINE_BUZZWORD_REGEX);
+    if (matches && matches.length >= 2) return true;
+  }
+  return false;
+}
+
+function stripControlChars_(value) {
+  const raw = String(value || '');
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    out += code <= 0x1f || code === 0x7f ? ' ' : raw.charAt(i);
+  }
+  return out;
+}
+
+/**
+ * Sanitizes a raw company/title string into a clean single-line brand name <= maxLength chars.
+ * Strips newlines, em-dashes, en-dashes, pipes, bullets, colons, and tagline commas, falling
+ * back to a formatted domain label when the result is empty, too long, or looks like a tagline.
+ */
+function sanitizeProspectCompanyName(rawCompany, domain, maxLength) {
+  const cap = typeof maxLength === 'number' && maxLength > 0 ? maxLength : MAX_COMPANY_NAME_LENGTH;
+  const text = stripControlChars_(rawCompany).replace(/\s+/g, ' ').trim();
+
+  if (text) {
+    let candidate = text.split(COMPANY_PRIMARY_SEP_REGEX)[0].trim();
+
+    const commaSplit = candidate.split(COMPANY_TAGLINE_COMMA_REGEX);
+    if (commaSplit.length > 1 && commaSplit[0].trim()) {
+      candidate = commaSplit[0].trim();
+    } else if (candidate.length > cap && candidate.indexOf(', ') !== -1) {
+      const leftComma = candidate.split(', ')[0].trim();
+      if (leftComma) candidate = leftComma;
+    }
+
+    if (
+      (candidate.length > cap || looksLikeMarketingTagline_(candidate)) &&
+      candidate.indexOf('-') !== -1
+    ) {
+      const leftHyphen = candidate.split('-')[0].trim();
+      if (leftHyphen) candidate = leftHyphen;
+    }
+
+    candidate = candidate
+      .replace(/^[\s\-–—|:•,]+|[\s\-–—|:•,]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (candidate && candidate.length <= cap && !looksLikeMarketingTagline_(candidate)) {
+      return candidate;
+    }
+  }
+
+  return formatDomainAsCompanyName(domain, cap);
+}
+
+/**
+ * Returns true iff url is an http(s) URL with a non-root path or query string (not a bare homepage).
+ */
+function hasDedicatedContactFormUrl(url) {
+  const raw = String(url || '').trim();
+  if (!/^https?:\/\/[^/\s]+/i.test(raw)) return false;
+  const withoutScheme = raw.replace(/^https?:\/\//i, '');
+  const slashIdx = withoutScheme.indexOf('/');
+  const queryIdx = withoutScheme.indexOf('?');
+  if (queryIdx !== -1 && queryIdx < withoutScheme.length - 1) return true;
+  if (slashIdx === -1) return false;
+  const pathAndMore = withoutScheme.slice(slashIdx).split('#')[0];
+  return pathAndMore.length > 1;
+}
+
+/**
+ * Returns true iff socials is an object containing at least one non-empty handle or profile URL.
+ */
+function hasActionableSocialHandle(socials) {
+  if (!socials || typeof socials !== 'object') return false;
+  const keys = Object.keys(socials);
+  for (let i = 0; i < keys.length; i++) {
+    if (String(socials[keys[i]] || '').trim()) return true;
+  }
+  return false;
+}
 const STRICT_EMAIL_SYNTAX_REGEX =
   /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
@@ -330,9 +560,16 @@ function normalizeProspectSlug(rawName, fallbackDomain) {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '');
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48)
+      .replace(/_+$/, '');
 
-  const primary = toSlug(rawName);
+  const cleanedRaw = stripControlChars_(rawName)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/\s*[—–|•]\s*/)[0]
+    .trim();
+  const primary = toSlug(cleanedRaw);
   if (primary) return primary;
   const fallback = toSlug(fallbackDomain);
   return fallback || 'partner';
@@ -1449,8 +1686,9 @@ function detectProspectCategory(domain, company, html, isSpanish, options) {
  * creator challenges with at most 2 concise links and distinct UTM tokens.
  */
 function buildDynamicOutreachPitch(opts) {
-  const company = String((opts && opts.company) || 'Partner').trim();
-  const domain = String((opts && opts.domain) || company).trim();
+  const rawCompany = String((opts && opts.company) || '').trim();
+  const domain = String((opts && opts.domain) || rawCompany || 'Partner').trim();
+  const company = rawCompany ? sanitizeProspectCompanyName(rawCompany, domain) : 'Partner';
   const categoryKey = String((opts && opts.categoryKey) || 'editorial').trim();
   const isSpanish = Boolean(opts && opts.isSpanish);
   const utmSource = normalizeProspectSlug(company, domain);
@@ -3009,13 +3247,14 @@ function onOpen() {
       '13. 🛡️ Limpiar enfriamiento de Bounce Circuit Breaker',
       'clearBounceCircuitBreakerCooldown'
     )
+    .addItem('14. 🧹 Auditar / Limpiar filas sucias (Dry-Run)', 'runDryRunDirtyProspectCleanup')
     .addSeparator()
     .addItem(
-      '14. 🔎 Vista previa reparación esquema ES (Dry-Run)',
+      '15. 🔎 Vista previa reparación esquema ES (Dry-Run)',
       'repairLegacySpanishOutreachSchemaDryRun'
     )
     .addItem(
-      '15. 🛠️ Reparar esquema Outreach - Spanish (Migrar y Deduplicar)',
+      '16. 🛠️ Reparar esquema Outreach - Spanish (Migrar y Deduplicar)',
       'repairLegacySpanishOutreachSchema'
     )
     .addToUi();
@@ -4055,6 +4294,9 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
 
   if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
     return { success: false, parked: true, domain: domain };
+  }
+  if (isBlockedProspectDomain(domain)) {
+    return { success: false, blocked: true, domain: domain };
   }
 
   const ss = getTargetSpreadsheet();
@@ -7771,10 +8013,12 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       skippedDuplicate: 0,
       skippedSuppressed: 0,
       rejectedInvalid: 0,
+      rejectedNoContact: 0,
       truncatedCount: truncatedCount,
       truncated: truncatedCount > 0,
       details: [],
     };
+    let noEmailPendingCount = 0;
 
     const pendingRowsByTab = Object.create(null);
 
@@ -7800,6 +8044,12 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
         summary.rejectedInvalid++;
         summary.details.push({ domain: domain, status: 'rejected_parked' });
+        continue;
+      }
+
+      if (isBlockedProspectDomain(domain)) {
+        summary.rejectedInvalid++;
+        summary.details.push({ domain: domain, status: 'rejected_blocked_domain' });
         continue;
       }
 
@@ -7861,11 +8111,7 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
 
       const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
 
-      let company = String(item.company || '').trim();
-      if (!company) {
-        const label = domain.split('.')[0] || domain;
-        company = label.charAt(0).toUpperCase() + label.slice(1);
-      }
+      const company = sanitizeProspectCompanyName(item.company, domain);
 
       const sourceTag = String(item.source || 'discovery').trim();
       const explicitCategoryKey = String(item.categoryKey || '').trim();
@@ -7898,14 +8144,30 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       let initialStatus;
       let notesLog;
       if (!primaryEmail) {
-        initialStatus = 'NEEDS_FALLBACK';
-        summary.insertedNeedsFallback++;
+        const hasDedicatedForm = hasDedicatedContactFormUrl(contactForm);
+        const hasSocial = hasActionableSocialHandle(socials);
+        if (!hasDedicatedForm && !hasSocial) {
+          summary.rejectedNoContact++;
+          summary.details.push({ domain: domain, status: 'rejected_no_contact' });
+          continue;
+        }
+        if (noEmailPendingCount >= MAX_NO_EMAIL_PENDING_REVIEW_PER_RUN) {
+          summary.rejectedNoContact++;
+          summary.details.push({ domain: domain, status: 'rejected_no_email_cap' });
+          continue;
+        }
+        noEmailPendingCount++;
+        initialStatus = 'PENDING_REVIEW';
+        summary.insertedPendingReview++;
         notesLog =
           'Auto-discovered (' +
           sourceTag +
           ') from ' +
           domain +
-          (blockedEmailNote ? ' — ' + blockedEmailNote : ' — No verified public email');
+          (blockedEmailNote
+            ? ' — ' + blockedEmailNote
+            : ' — Contact form/social only (no verified public email)') +
+          ' — Pending manual review';
       } else if (mxVerified && relevanceScore >= MIN_READY_RELEVANCE_SCORE) {
         initialStatus = 'READY';
         summary.insertedReady++;
@@ -10475,6 +10737,21 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'cleanup_dirty_prospects') {
+      const dryRun = payload.dryRun !== false;
+      const res = cleanupDirtyProspectRows({
+        dryRun: dryRun,
+        tabNames: Array.isArray(payload.tabNames) ? payload.tabNames : undefined,
+      });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'cleanup_dirty_prospects',
+          result: res,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (
       action === 'repair_legacy_spanish_outreach_schema' ||
       action === 'repairLegacySpanishOutreachSchema'
@@ -10763,4 +11040,292 @@ function syncOutreachAttribution(partnersInput) {
       tabs: tabSummary,
     };
   });
+}
+
+function isCleanupOffTopicDomain_(domain) {
+  const normalized = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.+$/, '');
+  if (!normalized) return false;
+  for (let i = 0; i < CLEANUP_OFF_TOPIC_DOMAINS.length; i++) {
+    const blocked = CLEANUP_OFF_TOPIC_DOMAINS[i];
+    if (normalized === blocked || normalized.endsWith('.' + blocked)) return true;
+  }
+  return false;
+}
+
+function fallbackUrlHasDedicatedContactOrSocial_(fallbackUrl, fallbackChannel) {
+  const rawUrl = String(fallbackUrl || '').trim();
+  const rawChannel = String(fallbackChannel || '').trim();
+  if (/\((?:Twitter|LinkedIn|Instagram|YouTube|TikTok|Facebook)\s*:/i.test(rawUrl)) {
+    return true;
+  }
+  if (/\b(?:Twitter|LinkedIn|Instagram|YouTube|TikTok)\b/i.test(rawChannel)) {
+    return true;
+  }
+  const primaryUrl = rawUrl.split(/\s+\(/)[0].trim();
+  return hasDedicatedContactFormUrl(primaryUrl);
+}
+
+function companyNeedsHygieneRepair_(company, domain, subject) {
+  const rawCompany = String(company || '');
+  const rawSubject = String(subject || '');
+  if (/[\r\n\t]/.test(rawCompany) || /[\r\n\t]/.test(rawSubject)) return true;
+  if (rawCompany.length > MAX_COMPANY_NAME_LENGTH) return true;
+  if (/[—–|•]/.test(rawCompany)) return true;
+  const sanitized = sanitizeProspectCompanyName(rawCompany, domain);
+  return sanitized !== rawCompany.trim();
+}
+
+/**
+ * Dry-runnable maintenance action that audits and remediates dirty prospect rows across
+ * Outreach - English and Outreach - Spanish without touching protected sent history
+ * (SENT, REPLIED, BOUNCED, UNSUBSCRIBED, FALLBACK_SENT).
+ *
+ * @param {Object=} options { dryRun: boolean (default true), tabNames: string[] }
+ */
+function cleanupDirtyProspectRows(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = opts.dryRun !== false;
+  const tabNames =
+    Array.isArray(opts.tabNames) && opts.tabNames.length > 0
+      ? opts.tabNames
+      : [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+
+  const execute = () => {
+    const ss = getTargetSpreadsheet();
+    const report = {
+      dryRun: dryRun,
+      scannedRows: 0,
+      protectedSkipped: 0,
+      unchanged: 0,
+      repaired: [],
+      reclassified: [],
+      removed: [],
+      tabs: {},
+    };
+
+    for (let t = 0; t < tabNames.length; t++) {
+      const tabName = tabNames[t];
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet || sheet.getLastRow() < 2) {
+        report.tabs[tabName] = { exists: Boolean(sheet), scanned: 0 };
+        continue;
+      }
+
+      const isSpanish = tabName === OUTREACH_TAB_ES;
+      const headerToCol = readSheetHeaderIndexMap_(sheet);
+      const colStatus = headerToCol['status'] || 1;
+      const colCompany = headerToCol['company / entity'] || 2;
+      const colCategory = headerToCol['category'] || 3;
+      const colEmail = headerToCol['recipient email'] || 4;
+      const colFallbackChannel = headerToCol['fallback channel'] || 5;
+      const colFallbackUrl = headerToCol['fallback url / handle'] || 6;
+      const colSubject = headerToCol['subject'] || 7;
+      const colBody = headerToCol['email body'] || 8;
+      const colNotes = headerToCol['notes / log'] || 10;
+
+      const lastRow = sheet.getLastRow();
+      const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+      const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+      const rowsToDelete = [];
+      let tabScanned = 0;
+
+      for (let i = 0; i < rows.length; i++) {
+        const rowIndex = i + 2;
+        const row = rows[i];
+        const status = String(row[colStatus - 1] || '')
+          .trim()
+          .toUpperCase();
+        const company = String(row[colCompany - 1] || '');
+        const categoryLabel = String(row[colCategory - 1] || '');
+        const email = String(row[colEmail - 1] || '').trim();
+        const fallbackChannel = String(row[colFallbackChannel - 1] || '').trim();
+        const fallbackUrl = String(row[colFallbackUrl - 1] || '').trim();
+        const subject = String(row[colSubject - 1] || '');
+        const notes = String(row[colNotes - 1] || '');
+
+        if (!status && !company && !email && !fallbackUrl) continue;
+        tabScanned++;
+        report.scannedRows++;
+
+        if (PROTECTED_CLEANUP_STATUSES.indexOf(status) !== -1 || status === 'SKIP') {
+          report.protectedSkipped++;
+          continue;
+        }
+
+        const domain = extractDomainForAttributionSlug_(email, fallbackUrl);
+        if (
+          domain &&
+          (isBlockedProspectDomain(domain) ||
+            KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1 ||
+            isCleanupOffTopicDomain_(domain))
+        ) {
+          const reason = isCleanupOffTopicDomain_(domain)
+            ? 'off_topic_domain'
+            : 'blocked_competitor_or_institution';
+          report.removed.push({
+            tab: tabName,
+            rowIndex: rowIndex,
+            status: status,
+            domain: domain,
+            company: company.replace(/\s+/g, ' ').trim(),
+            reason: reason,
+          });
+          rowsToDelete.push(rowIndex);
+          continue;
+        }
+
+        if (!email && status === 'NEEDS_FALLBACK') {
+          const hasContact = fallbackUrlHasDedicatedContactOrSocial_(fallbackUrl, fallbackChannel);
+          if (!hasContact) {
+            report.removed.push({
+              tab: tabName,
+              rowIndex: rowIndex,
+              status: status,
+              domain: domain,
+              company: company.replace(/\s+/g, ' ').trim(),
+              reason: 'no_email_bare_homepage',
+            });
+            rowsToDelete.push(rowIndex);
+            continue;
+          }
+
+          const cleanCompany = sanitizeProspectCompanyName(company, domain);
+          const category = resolveCategoryFromKey(
+            '',
+            domain,
+            cleanCompany || categoryLabel,
+            isSpanish
+          );
+          const pitch = buildDynamicOutreachPitch({
+            company: cleanCompany,
+            domain: domain || cleanCompany,
+            categoryKey: category.key,
+            isSpanish: isSpanish,
+          });
+          const updatedNotes = notes
+            ? notes + ' | Reclassified to PENDING_REVIEW (hygiene cleanup)'
+            : 'Reclassified to PENDING_REVIEW (hygiene cleanup)';
+
+          report.reclassified.push({
+            tab: tabName,
+            rowIndex: rowIndex,
+            domain: domain,
+            oldStatus: status,
+            newStatus: 'PENDING_REVIEW',
+            oldCompany: company,
+            newCompany: cleanCompany,
+          });
+
+          if (!dryRun) {
+            sheet.getRange(rowIndex, colStatus).setValue('PENDING_REVIEW');
+            sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
+            sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
+            sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
+            sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+          }
+          continue;
+        }
+
+        if (companyNeedsHygieneRepair_(company, domain, subject)) {
+          const cleanCompany = sanitizeProspectCompanyName(company, domain);
+          const category = resolveCategoryFromKey(
+            '',
+            domain,
+            cleanCompany || categoryLabel,
+            isSpanish
+          );
+          const pitch = buildDynamicOutreachPitch({
+            company: cleanCompany,
+            domain: domain || cleanCompany,
+            categoryKey: category.key,
+            isSpanish: isSpanish,
+          });
+          const updatedNotes = notes
+            ? notes + ' | Repaired brand name & pitch (hygiene cleanup)'
+            : 'Repaired brand name & pitch (hygiene cleanup)';
+
+          report.repaired.push({
+            tab: tabName,
+            rowIndex: rowIndex,
+            status: status,
+            domain: domain,
+            oldCompany: company,
+            newCompany: cleanCompany,
+            newSubject: pitch.subject,
+          });
+
+          if (!dryRun) {
+            sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
+            sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
+            sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
+            sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+          }
+          continue;
+        }
+
+        report.unchanged++;
+      }
+
+      if (!dryRun && rowsToDelete.length > 0) {
+        rowsToDelete.sort((a, b) => b - a);
+        for (let d = 0; d < rowsToDelete.length; d++) {
+          sheet.deleteRow(rowsToDelete[d]);
+        }
+      }
+
+      report.tabs[tabName] = { exists: true, scanned: tabScanned };
+    }
+
+    if (!dryRun) {
+      safeSpreadsheetFlush();
+    }
+    return report;
+  };
+
+  if (dryRun) {
+    return execute();
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock || !lock.tryLock(INGEST_LOCK_WAIT_MS)) {
+    const lockErr = new Error(
+      'Could not acquire script lock for prospect cleanup after waiting ' +
+        INGEST_LOCK_WAIT_MS +
+        'ms; retry shortly'
+    );
+    lockErr.code = 'locked';
+    throw lockErr;
+  }
+  try {
+    return execute();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Menu wrapper that runs cleanupDirtyProspectRows in dry-run mode and displays a summary.
+ */
+function runDryRunDirtyProspectCleanup() {
+  const report = cleanupDirtyProspectRows({ dryRun: true });
+  const msg =
+    'Dry-Run Prospect Hygiene Audit\n\n' +
+    'Scanned rows: ' +
+    report.scannedRows +
+    '\nProtected sent history skipped: ' +
+    report.protectedSkipped +
+    '\nRepaired (dirty brand/subject): ' +
+    report.repaired.length +
+    '\nReclassified (NEEDS_FALLBACK -> PENDING_REVIEW): ' +
+    report.reclassified.length +
+    '\nTo remove (competitors / off-topic / bare no-email): ' +
+    report.removed.length +
+    '\nUnchanged: ' +
+    report.unchanged;
+  Logger.log(msg);
+  showUiAlertIfAvailable('🧹 Prospect Hygiene Dry-Run', msg);
+  return report;
 }
