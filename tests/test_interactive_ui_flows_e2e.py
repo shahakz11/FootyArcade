@@ -2240,6 +2240,290 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
         self.assert_no_page_errors(guard, "settings modal above cookie consent banner (mobile)")
 
+    def test_web_push_toggle_subscribe_and_unsubscribe_en_and_es(self):
+        """Settings #fa-toggle-push-reminders subscribes and unsubscribes via PushManager and posts expected JSON payloads."""
+        test_endpoint = "https://fcm.googleapis.com/fcm/send/e2e-test-sub-001"
+        test_p256dh = "BTestP256dhKeyValue1234567890"
+        test_auth = "TestAuthSecret1234"
+        test_vapid_key = (
+            "BEJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI"
+        )
+        push_stub_script = f"""
+        (() => {{
+            window.__FA_VAPID_PUBLIC_KEY__ = {json.dumps(test_vapid_key)};
+            let currentPermission = 'default';
+            let activeSub = null;
+            const stubState = (window.__faPushE2E = {{
+                requestPermissionCalls: 0,
+                subscribeCalls: 0,
+                unsubscribeCalls: 0,
+                lastSubscribeOpts: null,
+            }});
+            if (typeof window.PushManager === 'undefined') {{
+                window.PushManager = function PushManager() {{}};
+            }}
+            const FakeNotification = function Notification() {{}};
+            Object.defineProperty(FakeNotification, 'permission', {{
+                configurable: true,
+                get: () => currentPermission,
+            }});
+            FakeNotification.requestPermission = () => {{
+                stubState.requestPermissionCalls += 1;
+                currentPermission = 'granted';
+                return Promise.resolve('granted');
+            }};
+            Object.defineProperty(window, 'Notification', {{
+                configurable: true,
+                writable: true,
+                value: FakeNotification,
+            }});
+            const fakePushManager = {{
+                getSubscription: () => Promise.resolve(activeSub),
+                subscribe: (opts) => {{
+                    stubState.subscribeCalls += 1;
+                    stubState.lastSubscribeOpts = {{
+                        userVisibleOnly: Boolean(opts && opts.userVisibleOnly),
+                        keyByteLength: opts && opts.applicationServerKey ? opts.applicationServerKey.byteLength : 0,
+                    }};
+                    activeSub = {{
+                        endpoint: {json.dumps(test_endpoint)},
+                        toJSON: () => ({{
+                            endpoint: {json.dumps(test_endpoint)},
+                            keys: {{
+                                p256dh: {json.dumps(test_p256dh)},
+                                auth: {json.dumps(test_auth)},
+                            }},
+                        }}),
+                        unsubscribe: () => {{
+                            stubState.unsubscribeCalls += 1;
+                            activeSub = null;
+                            return Promise.resolve(true);
+                        }},
+                    }};
+                    return Promise.resolve(activeSub);
+                }},
+            }};
+            const fakeReg = {{ pushManager: fakePushManager }};
+            Object.defineProperty(navigator, 'serviceWorker', {{
+                configurable: true,
+                value: {{
+                    controller: null,
+                    register: () => Promise.resolve(fakeReg),
+                    getRegistration: () => Promise.resolve(fakeReg),
+                    ready: Promise.resolve(fakeReg),
+                    addEventListener: () => {{}},
+                    removeEventListener: () => {{}},
+                }},
+            }});
+        }})();
+        """
+
+        cases = (
+            ("en", "/games/played_with.html", "Daily push active for"),
+            ("es", "/es/games/played_with.html", "Aviso diario activo a las"),
+        )
+        for lang, route, expected_active_fragment in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self.open_isolated_page(
+                    viewport={"width": 1280, "height": 860},
+                    accept_downloads=True,
+                )
+                subscribe_requests: list[dict] = []
+                unsubscribe_requests: list[dict] = []
+
+                def _handle_subscribe(route_obj):
+                    subscribe_requests.append(
+                        {
+                            "method": route_obj.request.method,
+                            "url": route_obj.request.url,
+                            "payload": route_obj.request.post_data_json,
+                        }
+                    )
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True}),
+                    )
+
+                def _handle_unsubscribe(route_obj):
+                    unsubscribe_requests.append(
+                        {
+                            "method": route_obj.request.method,
+                            "url": route_obj.request.url,
+                            "payload": route_obj.request.post_data_json,
+                        }
+                    )
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True}),
+                    )
+
+                page.route("**/api/push/subscribe", _handle_subscribe)
+                page.route("**/api/push/unsubscribe", _handle_unsubscribe)
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                page.add_init_script(push_stub_script)
+                page.goto(self.url_for(route), wait_until="networkidle")
+
+                page.locator("#fa-settings-btn").click()
+                page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
+
+                push_toggle = page.locator("#fa-toggle-push-reminders")
+                status_bar = page.locator("#fa-push-status-bar")
+                push_toggle.wait_for(state="visible", timeout=5000)
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertTrue(status_bar.is_hidden())
+
+                # Enable Web Push reminders
+                push_toggle.click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-toggle-push-reminders')?.getAttribute('aria-checked') === 'true'",
+                    timeout=5000,
+                )
+                status_bar.wait_for(state="visible", timeout=5000)
+                self.assertIn("is-active", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_active_fragment, status_bar.inner_text().strip())
+
+                self.assertEqual(len(subscribe_requests), 1)
+                self.assertEqual(subscribe_requests[0]["method"], "POST")
+                sub_payload = subscribe_requests[0]["payload"]
+                self.assertEqual(sub_payload["endpoint"], test_endpoint)
+                self.assertEqual(
+                    sub_payload["keys"],
+                    {"p256dh": test_p256dh, "auth": test_auth},
+                )
+                self.assertEqual(sub_payload["locale"], lang)
+                self.assertRegex(sub_payload["time"], r"^\d{2}:\d{2}$")
+                self.assertTrue(bool(sub_payload["timeZone"]))
+
+                stub_after_sub = page.evaluate("() => window.__faPushE2E")
+                self.assertEqual(stub_after_sub["requestPermissionCalls"], 1)
+                self.assertEqual(stub_after_sub["subscribeCalls"], 1)
+                self.assertTrue(stub_after_sub["lastSubscribeOpts"]["userVisibleOnly"])
+                self.assertGreater(stub_after_sub["lastSubscribeOpts"]["keyByteLength"], 0)
+
+                # Disable Web Push reminders
+                push_toggle.click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-toggle-push-reminders')?.getAttribute('aria-checked') === 'false'",
+                    timeout=5000,
+                )
+                status_bar.wait_for(state="hidden", timeout=5000)
+
+                self.assertEqual(len(unsubscribe_requests), 1)
+                self.assertEqual(unsubscribe_requests[0]["method"], "POST")
+                self.assertEqual(
+                    unsubscribe_requests[0]["payload"],
+                    {"endpoint": test_endpoint},
+                )
+                self.assertEqual(
+                    page.evaluate("() => window.__faPushE2E.unsubscribeCalls"),
+                    1,
+                )
+
+                self.assert_no_page_errors(guard, f"web push subscribe & unsubscribe ({lang})")
+
+    def test_web_push_permission_denied_renders_blocked_guidance_without_network_en_and_es(self):
+        """When Notification.permission === 'denied', #fa-push-status-bar shows localized blocked guidance and sends zero push API requests."""
+        denied_stub_script = """
+        (() => {
+            window.__FA_VAPID_PUBLIC_KEY__ = 'BEJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI';
+            if (typeof window.PushManager === 'undefined') {
+                window.PushManager = function PushManager() {};
+            }
+            const FakeNotification = function Notification() {};
+            Object.defineProperty(FakeNotification, 'permission', {
+                configurable: true,
+                get: () => 'denied',
+            });
+            FakeNotification.requestPermission = () => Promise.resolve('denied');
+            Object.defineProperty(window, 'Notification', {
+                configurable: true,
+                writable: true,
+                value: FakeNotification,
+            });
+            const fakeReg = {
+                pushManager: {
+                    getSubscription: () => Promise.resolve(null),
+                    subscribe: () => Promise.reject(new Error('Should not subscribe when denied')),
+                },
+            };
+            Object.defineProperty(navigator, 'serviceWorker', {
+                configurable: true,
+                value: {
+                    controller: null,
+                    register: () => Promise.resolve(fakeReg),
+                    getRegistration: () => Promise.resolve(fakeReg),
+                    ready: Promise.resolve(fakeReg),
+                    addEventListener: () => {},
+                    removeEventListener: () => {},
+                },
+            });
+        })();
+        """
+
+        cases = (
+            (
+                "en",
+                "/games/played_with.html",
+                "Notifications are blocked in browser settings",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "Las notificaciones están bloqueadas en el navegador",
+            ),
+        )
+        for lang, route, expected_blocked_fragment in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self.open_isolated_page(
+                    viewport={"width": 1280, "height": 860},
+                    accept_downloads=True,
+                )
+                push_api_calls: list[str] = []
+
+                def _record_push_api(route_obj):
+                    push_api_calls.append(route_obj.request.url)
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True}),
+                    )
+
+                page.route("**/api/push/**", _record_push_api)
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                page.add_init_script(denied_stub_script)
+                page.goto(self.url_for(route), wait_until="networkidle")
+
+                page.locator("#fa-settings-btn").click()
+                page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
+
+                push_toggle = page.locator("#fa-toggle-push-reminders")
+                status_bar = page.locator("#fa-push-status-bar")
+                push_toggle.wait_for(state="visible", timeout=5000)
+                status_bar.wait_for(state="visible", timeout=5000)
+
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertIn("is-warn", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_blocked_fragment, status_bar.inner_text().strip())
+
+                # Clicking the toggle while permission is denied must keep it off and send zero API requests
+                push_toggle.click()
+                page.wait_for_function(
+                    "() => !document.getElementById('fa-toggle-push-reminders')?.hasAttribute('aria-busy')",
+                    timeout=5000,
+                )
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertIn("is-warn", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_blocked_fragment, status_bar.inner_text().strip())
+                self.assertEqual(
+                    push_api_calls,
+                    [],
+                    f"[{lang}] Expected zero /api/push/* network requests when permission is denied",
+                )
+
+                self.assert_no_page_errors(guard, f"web push permission denied ({lang})")
+
     def _dismiss_how_to_play_if_visible(self, page) -> None:
         """Dismiss the first-visit How-to-Play modal cleanly if it is open."""
         for selector in ("#close-how-to-play-btn", "#close-how-to-play-btn2"):

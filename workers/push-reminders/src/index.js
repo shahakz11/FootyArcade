@@ -57,45 +57,44 @@ export function getLocalTimeParts(date, timeZone) {
   };
 }
 
-export function normalizeLocale(raw) {
-  const lower = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  if (lower === 'es' || lower.startsWith('es-') || lower.startsWith('es_')) return 'es';
-  if (lower === 'pt' || lower.startsWith('pt-') || lower.startsWith('pt_')) return 'pt';
-  return 'en';
-}
-
-export function buildNotificationPayload(locale) {
-  const lang = normalizeLocale(locale);
-  if (lang === 'es') {
-    return {
-      locale: 'es',
-      title: 'Playmaker · Retos Diarios ⚽',
-      body: 'Los 12 juegos diarios de fútbol ya están listos antes del reinicio 00:00 UTC.',
-      icon: '/assets/favicon-192.png',
-      badge: '/assets/favicon-192.png',
-      tag: 'playmaker-daily-reminder',
-      url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
-    };
-  }
-  if (lang === 'pt') {
-    return {
-      locale: 'pt',
-      title: 'Playmaker · Desafios Diários ⚽',
-      body: 'Os 12 jogos diários de futebol já estão no ar antes do reinício às 00:00 UTC.',
-      icon: '/assets/favicon-192.png',
-      badge: '/assets/favicon-192.png',
-      tag: 'playmaker-daily-reminder',
-      url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
-    };
-  }
-  return {
+const NOTIFICATION_PAYLOADS = {
+  en: {
     locale: 'en',
     title: 'Playmaker Daily Kickoff ⚽',
     body: "Today's 12 daily football puzzles are live before the 00:00 UTC reset.",
+    url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
+  es: {
+    locale: 'es',
+    title: 'Playmaker · Retos Diarios ⚽',
+    body: 'Los 12 juegos diarios de fútbol ya están listos antes del reinicio 00:00 UTC.',
+    url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
+  pt: {
+    locale: 'pt',
+    title: 'Playmaker · Desafios Diários ⚽',
+    body: 'Os 12 jogos diários de futebol já estão no ar antes do reinício às 00:00 UTC.',
+    url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
+};
+
+export function normalizeLocale(rawLocale) {
+  if (typeof rawLocale !== 'string') return 'en';
+  const base = rawLocale.trim().toLowerCase().split(/[-_]/)[0];
+  return Object.prototype.hasOwnProperty.call(NOTIFICATION_PAYLOADS, base) ? base : 'en';
+}
+
+export function buildNotificationPayload(locale) {
+  const normalized = normalizeLocale(locale);
+  const entry = NOTIFICATION_PAYLOADS[normalized] || NOTIFICATION_PAYLOADS.en;
+  return {
+    locale: entry.locale,
+    title: entry.title,
+    body: entry.body,
     icon: '/assets/favicon-192.png',
     badge: '/assets/favicon-192.png',
     tag: 'playmaker-daily-reminder',
-    url: '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+    url: entry.url,
   };
 }
 
