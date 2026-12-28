@@ -3,7 +3,14 @@ import { FEEDBACK_WEBHOOK_URL } from './core.js';
 import { FootyConsent } from './consent.js';
 import { getActiveLocale } from './analytics.js';
 
-const OUTREACH_UTM_MEDIUMS = new Set(['outreach_email', 'outreach_social_dm', 'outreach_web_form']);
+const OUTREACH_UTM_MEDIUMS = new Set([
+  'outreach_email',
+  'outreach_social_dm',
+  'outreach_web_form',
+  'shorts',
+  'reels',
+  'social',
+]);
 const OUTREACH_PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 let hasTrackedOutreachReferral = false;
 
@@ -30,8 +37,8 @@ function normalizeOutreachRoutePath(pathname) {
 
 /**
  * Sends a single cookieless, non-identifying aggregate ping per page load when a
- * visitor lands on a production playmaker.best route with utm_medium=outreach_email
- * and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
+ * visitor lands on a production playmaker.best route with a supported outreach/video/social
+ * utm_medium and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
  * Never sends when consent is 'denied' or 'granted', and never includes cookies or user IDs.
  */
 export function trackOutreachReferralLanding() {
