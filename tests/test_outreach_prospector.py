@@ -2782,6 +2782,45 @@ class TestOutreachCsvCompliance(unittest.TestCase):
             "outreach_spanish_leads.csv", 50, "partner_outreach_es", OUTREACH_OPTOUT_ES
         )
 
+    def test_portuguese_leads_csv_utm_and_optout_compliance(self):
+        from verify_outreach_leads import OUTREACH_OPTOUT_PT
+
+        self._assert_csv_compliance(
+            "outreach_portuguese_leads.csv", 5, "partner_outreach_pt", OUTREACH_OPTOUT_PT
+        )
+
+    def test_cli_supports_pt_and_all_while_preserving_both_and_payload_language(self):
+        parser = outreach_prospector.build_arg_parser()
+        for lang_arg in ("en", "es", "pt", "both", "all"):
+            parsed = parser.parse_args(["--discover", "--lang", lang_arg])
+            self.assertEqual(parsed.lang, lang_arg)
+
+        parsed_pt = parser.parse_args(["--pt", "trivela.com.br"])
+        self.assertTrue(parsed_pt.is_portuguese)
+
+        payload = outreach_prospector.build_verified_prospect_payload(
+            {
+                "domain": "trivela.com.br",
+                "company": "Trivela",
+                "primary_email": "contato@trivela.com.br",
+                "mx_verified": True,
+                "parked": False,
+                "relevance_score": 8,
+                "language": "pt",
+                "contact_forms": ["https://trivela.com.br/contato/"],
+                "socials": {},
+                "source": "curated_directory",
+            }
+        )
+        self.assertEqual(payload["language"], "pt")
+        self.assertFalse(payload["isSpanish"])
+
+        wf = (REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("all|both|en|es|pt", wf)
+        self.assertIn("pt_count", wf)
+
 
 class TestProspectHygieneProspector(unittest.TestCase):
     def test_extract_brand_name_handles_multiline_emdash_tagline_and_og_site_name(self):
