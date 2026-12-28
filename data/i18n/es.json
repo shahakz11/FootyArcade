@@ -519,6 +519,8 @@
     "cc_wrong_club_msg": "No es el {club}. Aquí tienes otra pista.",
     "cc_mystery_club_label": "EL CLUB MISTERIOSO",
     "cc_mystery_club_was_label": "EL CLUB MISTERIOSO ERA",
+    "mystery_player_label": "EL JUGADOR MISTERIOSO",
+    "mystery_player_was_label": "EL JUGADOR MISTERIOSO ERA",
     "cc_one_card": "1 pista",
     "cc_many_cards": "{count} pistas",
     "cc_connected_title": "¡CONECTADO!",
