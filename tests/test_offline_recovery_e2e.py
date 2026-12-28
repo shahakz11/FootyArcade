@@ -1186,14 +1186,15 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 )
                 install_external_route_blocker(context)
                 context.add_init_script(
-                    """() => {
+                    """(() => {
                         try {
+                            window.__FA_VAPID_PUBLIC_KEY__ = 'BEJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI';
                             localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                                 essential: true, analytics: false, timestamp: Date.now()
                             }));
                             localStorage.setItem('playmaker_cookie_consent', 'denied');
                         } catch (e) {}
-                    }"""
+                    })()"""
                 )
                 try:
                     page, guard = self._open_page(

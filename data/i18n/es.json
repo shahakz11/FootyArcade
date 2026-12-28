@@ -647,7 +647,24 @@
     "ho_data": "Info de datos",
     "ho_puz": "Reto",
     "ho_past": "Anterior",
-    "png_preview_open_aria": "Tarjeta PNG Lista: Abrir vista previa"
+    "png_preview_open_aria": "Tarjeta PNG Lista: Abrir vista previa",
+    "png_preview_title": "TU TARJETA PARA COMPARTIR",
+    "png_preview_loading": "Generando tarjeta PNG…",
+    "png_save_btn": "GUARDAR PNG",
+    "png_share_btn": "COMPARTIR IMAGEN",
+    "png_preview_close": "Cerrar vista previa PNG",
+    "lb_share_copied": "¡Puesto copiado! Compártelo con tus amigos.",
+    "lb_invite_copied": "¡Enlace de invitación copiado! Compártelo con tus amigos.",
+    "lb_share_error": "No se pudo copiar ahora mismo. Inténtalo de nuevo.",
+    "lb_png_error": "No se pudo crear la tarjeta PNG ahora mismo.",
+    "lb_png_saved": "¡Tarjeta PNG guardada!",
+    "lb_png_creating": "Creando...",
+    "lb_share_rank": "Compartir Puesto",
+    "lb_share_wa_aria": "WhatsApp: Compartir tu puesto",
+    "lb_share_png": "Tarjeta PNG",
+    "lb_share_png_aria": "Descargar o compartir imagen 1080x1080 de tu puesto",
+    "lb_invite_friends": "Invitar Amigos",
+    "lb_share_group_aria": "Acciones de compartir e invitar"
   },
   "glossary": {
     "positions": {

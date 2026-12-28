@@ -349,6 +349,23 @@
       oc_title: 'Open Challenge',
       oc_share_image: 'Share Image',
       png_preview_open_aria: 'PNG Card Ready: Open scorecard preview',
+      png_preview_title: 'YOUR SHARE CARD',
+      png_preview_loading: 'Rendering PNG scorecard…',
+      png_save_btn: 'SAVE PNG',
+      png_share_btn: 'SHARE IMAGE',
+      png_preview_close: 'Close PNG preview',
+      lb_share_copied: 'Rank copied! Share it with friends.',
+      lb_invite_copied: 'Invite link copied! Send it to friends.',
+      lb_share_error: 'Could not copy right now. Please try again.',
+      lb_png_error: 'Could not create PNG card right now.',
+      lb_png_saved: 'Rank PNG saved!',
+      lb_png_creating: 'Creating...',
+      lb_share_rank: 'Share My Rank',
+      lb_share_wa_aria: 'WhatsApp: Share your rank',
+      lb_share_png: 'PNG Card',
+      lb_share_png_aria: 'Download or share 1080x1080 rank image',
+      lb_invite_friends: 'Invite Friends',
+      lb_share_group_aria: 'Share and invite actions',
       oc_rematch_coalesced_same_puzzle:
         'A friend already started Round 2 — joined their leaderboard!',
       oc_rematch_coalesced_other_puzzle: 'A friend started Round 2 on another puzzle — opening it!',
@@ -1085,6 +1102,23 @@
       oc_title: 'Reto Abierto',
       oc_share_image: 'Compartir Imagen',
       png_preview_open_aria: 'Tarjeta PNG Lista: Abrir vista previa',
+      png_preview_title: 'TU TARJETA PARA COMPARTIR',
+      png_preview_loading: 'Generando tarjeta PNG…',
+      png_save_btn: 'GUARDAR PNG',
+      png_share_btn: 'COMPARTIR IMAGEN',
+      png_preview_close: 'Cerrar vista previa PNG',
+      lb_share_copied: '¡Puesto copiado! Compártelo con tus amigos.',
+      lb_invite_copied: '¡Enlace de invitación copiado! Compártelo con tus amigos.',
+      lb_share_error: 'No se pudo copiar ahora mismo. Inténtalo de nuevo.',
+      lb_png_error: 'No se pudo crear la tarjeta PNG ahora mismo.',
+      lb_png_saved: '¡Tarjeta PNG guardada!',
+      lb_png_creating: 'Creando...',
+      lb_share_rank: 'Compartir Puesto',
+      lb_share_wa_aria: 'WhatsApp: Compartir tu puesto',
+      lb_share_png: 'Tarjeta PNG',
+      lb_share_png_aria: 'Descargar o compartir imagen 1080x1080 de tu puesto',
+      lb_invite_friends: 'Invitar Amigos',
+      lb_share_group_aria: 'Acciones de compartir e invitar',
       oc_rematch_coalesced_same_puzzle: 'Ronda 2 ya iniciada — ¡te uniste a su tabla!',
       oc_rematch_coalesced_other_puzzle: 'Ronda 2 en otro reto — ¡abriéndolo!',
       oc_next_round_not_found: 'La siguiente ronda ya no está disponible.',
@@ -1831,6 +1865,23 @@
       oc_title: 'Desafio Aberto',
       oc_share_image: 'Compartilhar Imagem',
       png_preview_open_aria: 'Cartão PNG Pronto: Abrir pré-visualização',
+      png_preview_title: 'SEU CARTÃO PARA COMPARTILHAR',
+      png_preview_loading: 'Gerando cartão PNG…',
+      png_save_btn: 'SALVAR PNG',
+      png_share_btn: 'COMPARTILHAR IMAGEM',
+      png_preview_close: 'Fechar pré-visualização PNG',
+      lb_share_copied: 'Posição copiada! Compartilhe com amigos.',
+      lb_invite_copied: 'Link de convite copiado! Envie para seus amigos.',
+      lb_share_error: 'Não foi possível copiar agora. Tente novamente.',
+      lb_png_error: 'Não foi possível criar o cartão PNG agora.',
+      lb_png_saved: 'Cartão PNG salvo!',
+      lb_png_creating: 'Criando...',
+      lb_share_rank: 'Compartilhar Posição',
+      lb_share_wa_aria: 'WhatsApp: Compartilhar sua posição',
+      lb_share_png: 'Cartão PNG',
+      lb_share_png_aria: 'Baixar ou compartilhar imagem 1080x1080 da sua posição',
+      lb_invite_friends: 'Convidar Amigos',
+      lb_share_group_aria: 'Ações de compartilhamento e convite',
       oc_rematch_coalesced_same_puzzle: 'Rodada 2 já iniciada — você entrou no placar!',
       oc_rematch_coalesced_other_puzzle: 'Rodada 2 em outro desafio — abrindo!',
       oc_next_round_not_found: 'A próxima rodada não está mais disponível.',
@@ -2230,12 +2281,35 @@
   const _isEs = (p) => _pl(p) === 'es';
   const _isPt = (p) => _pl(p) === 'pt';
 
+  const SUPPORTED_LOCALES = ['en', 'es', 'pt'];
+  const LOCALE_META = {
+    en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
+    es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
+    pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+  };
+
   let currentLang = _isPt(_path()) ? 'pt' : _isEs(_path()) ? 'es' : 'en';
   const getLang = () => currentLang;
-  const getLocalePrefix = (l) =>
-    (l = (typeof l === 'string' && l.trim().toLowerCase().slice(0, 2)) || currentLang) === 'en'
-      ? ''
-      : '/' + l;
+  const normalizeLocale = (l) => {
+    if (l === undefined || l === null || l === '') return currentLang;
+    const c = String(l).trim().toLowerCase().slice(0, 2);
+    return LOCALE_META[c] ? c : 'en';
+  };
+  const getLocaleMeta = (l) => LOCALE_META[normalizeLocale(l)] || LOCALE_META.en;
+  const pickLocale = (map, l) => {
+    if (!map || typeof map !== 'object') return '';
+    const code = normalizeLocale(l);
+    return map[code] ?? map.en ?? '';
+  };
+  const formatNumber = (val, l) => {
+    const n = Number(val) || 0;
+    try {
+      return n.toLocaleString(getLocaleMeta(l).intlLocale);
+    } catch {
+      return String(n);
+    }
+  };
+  const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
   const stripLocalePrefix = (p) => (p ? String(p).replace(_pfxRe, '') || '/' : '');
   const _isLang = (c) => {
     const p = _path();
@@ -2875,7 +2949,13 @@
   }
 
   global.FootyI18n = {
+    SUPPORTED_LOCALES,
+    LOCALE_META,
     getLang,
+    normalizeLocale,
+    getLocaleMeta,
+    pickLocale,
+    formatNumber,
     getLocalePrefix,
     stripLocalePrefix,
     setLang,
