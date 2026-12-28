@@ -342,6 +342,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         cases = (
             ("/games/club_connect_d1.html", "en", "You're Offline"),
             ("/es/games/club_connect_d1.html", "es", "Estás Sin Conexión"),
+            ("/pt/games/top_transfers_d1.html", "pt-BR", "Você Está Sem Conexão"),
         )
         theme_cases = (
             ("light", None, "#f8fafc", "#047857"),

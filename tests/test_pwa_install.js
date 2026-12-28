@@ -739,6 +739,142 @@ async function runTests() {
   }
   console.log('PASS: Prompt dismissal cleanup, accepted flow, and double-click guard');
 
+  // 5b. Bundle-level prompt() throws and prompt()/userChoice rejections show fallback guidance
+  {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const bundleRejectionCases = [
+        {
+          label: 'banner throwing prompt()',
+          makeEvent: () => ({
+            preventDefault() {},
+            prompt() {
+              throw new Error('bundle prompt throw');
+            },
+            userChoice: Promise.resolve({ outcome: 'accepted' }),
+          }),
+        },
+        {
+          label: 'banner rejecting prompt()',
+          makeEvent: () => ({
+            preventDefault() {},
+            prompt() {
+              return Promise.reject(new Error('bundle prompt reject'));
+            },
+            userChoice: Promise.resolve({ outcome: 'accepted' }),
+          }),
+        },
+        {
+          label: 'banner rejecting userChoice',
+          makeEvent: () => {
+            let rejectChoice;
+            const userChoice = new Promise((_resolve, reject) => {
+              rejectChoice = reject;
+            });
+            return {
+              preventDefault() {},
+              prompt() {
+                rejectChoice(new Error('bundle userChoice reject'));
+              },
+              userChoice,
+            };
+          },
+        },
+      ];
+
+      for (const tc of bundleRejectionCases) {
+        const ctx = runBundle('games/footy-ui.js', {
+          readyState: 'complete',
+          initialStorage: {
+            playmaker_cookie_consent: 'granted',
+            playmaker_pwa_first_visit_utc: '2020-01-01',
+          },
+        });
+        ctx.sandbox.dispatchWindowEvent('beforeinstallprompt', tc.makeEvent());
+        const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
+        assert.ok(installBtn, `${tc.label}: install button must exist`);
+
+        await installBtn.click();
+
+        const toastContainer = ctx.doc.getElementById('fa-toast-container');
+        assert.ok(toastContainer, `${tc.label}: fallback toast container must render`);
+        assert.ok(
+          toastContainer.children.some(
+            (c) => c.textContent && c.textContent.includes('Install App')
+          ),
+          `${tc.label}: fallback toast item must contain guidance text`
+        );
+        assert.strictEqual(
+          ctx.doc.getElementById('fa-pwa-banner-wrap'),
+          null,
+          `${tc.label}: banner must be removed`
+        );
+        assert.strictEqual(
+          ctx.localStorage.getItem('playmaker_pwa_dismissed'),
+          null,
+          `${tc.label}: must not set dismissal cooldown`
+        );
+      }
+
+      // Manual trigger rejecting userChoice in compiled bundle
+      {
+        const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+        let rejectChoice;
+        const userChoice = new Promise((_resolve, reject) => {
+          rejectChoice = reject;
+        });
+        ctx.sandbox.dispatchWindowEvent('beforeinstallprompt', {
+          preventDefault() {},
+          prompt() {
+            rejectChoice(new Error('bundle manual userChoice reject'));
+          },
+          userChoice,
+        });
+
+        const res = await ctx.sandbox.FootyUI.triggerManualPWAInstall({
+          entrySource: 'settings_install_row',
+        });
+        assert.strictEqual(
+          res.status,
+          'fallback_toast',
+          'Bundle manual trigger rejection must resolve to fallback_toast'
+        );
+        const toastContainer = ctx.doc.getElementById('fa-toast-container');
+        assert.ok(
+          toastContainer &&
+            toastContainer.children.some(
+              (c) => c.textContent && c.textContent.includes('Install App')
+            ),
+          'Bundle manual trigger rejection must render fallback toast'
+        );
+
+        // Lock reset: subsequent call must not return busy
+        const nextRes = await ctx.sandbox.FootyUI.triggerManualPWAInstall({
+          entrySource: 'settings_install_row',
+        });
+        assert.notStrictEqual(
+          nextRes.status,
+          'busy',
+          'Bundle manual trigger lock must reset after rejection'
+        );
+      }
+
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        unhandled.length,
+        0,
+        `Bundle rejection tests produced unhandled rejections: ${unhandled.map(String).join('; ')}`
+      );
+    } finally {
+      process.removeListener('unhandledRejection', onUnhandled);
+    }
+  }
+  console.log(
+    'PASS: Bundle-level prompt() throws and userChoice rejections show fallback guidance'
+  );
+
   // 6. iOS install modal uses themed CSS classes and zero hardcoded inline colors/styles
   for (const bundle of ['games/footy-ui.js', 'games/footy-shell.min.js']) {
     await withBundle(bundle, { readyState: 'complete' }, async (ctx) => {
