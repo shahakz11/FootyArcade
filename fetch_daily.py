@@ -121,7 +121,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "156"
+ASSET_VERSION = "157"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1048,7 +1048,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
 
     faq_html = "\n".join(
         f"""                <details class="glass-card rounded-2xl p-5 border border-white/10 group"{" open" if idx == 0 else ""}>
-                    <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
+                    <summary class="flex items-center justify-between gap-3 min-h-[44px] font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
                         <span>{html_lib.escape(q)}</span>
                         <span class="font-mono text-xs text-accent">+</span>
                     </summary>
@@ -1060,7 +1060,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
     page_html = f"""{head_html}
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
-    <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[72px] sm:pt-[76px] pb-12 space-y-5 sm:space-y-6">
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[72px] sm:pt-[76px] pb-12 space-y-3 sm:space-y-4">
         <section class="text-center space-y-1">
             <h1 class="font-headline text-[1.4rem] sm:text-4xl tracking-tight uppercase italic text-on-background leading-none">
                 JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
@@ -1145,13 +1145,13 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
                     <p id="fa-lb-subtitle" class="fa-lb-subtitle">Pontuação normalizada combinada nos 12 jogos diários (máx. 1.200 pts)</p>
                 </div>
                 <div class="fa-lb-tabs" role="tablist" aria-label="Período da classificação">
-                    <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diária</button>
-                    <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="weekly">Semanal</button>
+                    <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active min-h-[44px] min-w-[44px]" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diária</button>
+                    <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="weekly">Semanal</button>
                 </div>
             </div>
             <nav id="fa-lb-scope-bar" class="fa-lb-scope-bar" aria-label="Seletor de liga">
-                <button type="button" class="fa-lb-scope-pill is-active" data-lb-scope="global" aria-current="page">Global</button>
-                <button type="button" class="fa-lb-scope-pill fa-lb-scope-pill--add" data-lb-action="open-league-manage">+ Liga</button>
+                <button type="button" class="fa-lb-scope-pill is-active min-h-[44px] min-w-[44px]" data-lb-scope="global" aria-current="page">Global</button>
+                <button type="button" class="fa-lb-scope-pill fa-lb-scope-pill--add min-h-[44px] min-w-[44px]" data-lb-action="open-league-manage">+ Liga</button>
             </nav>
             <div id="fa-lb-preview-panel" role="tabpanel" aria-labelledby="fa-lb-tab-daily">
                 <div id="fa-lb-preview-status" class="fa-lb-status">

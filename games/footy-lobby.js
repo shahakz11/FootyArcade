@@ -1665,7 +1665,7 @@
       const setCount = (count) => {
         valEl.textContent = tr(
           'm_ch',
-          isPt ? `${count} Conquistas` : isEs ? `${count} Logros` : `${count} Badges`,
+          isPt ? `${count} Troféus` : isEs ? `${count} Logros` : `${count} Badges`,
           { count },
           lang
         );
