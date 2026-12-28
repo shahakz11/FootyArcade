@@ -793,6 +793,270 @@ async function runTests() {
     assert.strictEqual(kvStore.size, 0);
   });
 
+  await test('sw.js push handler supports PT fallback copy and rejects protocol-relative icon/badge paths', async () => {
+    const sw = createSwHarness();
+    let waitP;
+
+    // PT payload with missing fields and external URL falls back to PT defaults and /pt/ UTM URL
+    sw.listeners.push({
+      data: { json: () => ({ locale: 'pt', url: 'https://evil.example/phish' }) },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw.shownNotifications.length, 1);
+    assert.ok(sw.shownNotifications[0].title.includes('Desafios Diários'));
+    assert.ok(sw.shownNotifications[0].opts.body.includes('12 jogos diários'));
+    assert.strictEqual(sw.shownNotifications[0].opts.data.locale, 'pt');
+    assert.strictEqual(
+      sw.shownNotifications[0].opts.data.url,
+      'https://playmaker.best/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push'
+    );
+
+    // Regional pt-BR tag normalizes to pt and rejects protocol-relative & external icon/badge values
+    sw.listeners.push({
+      data: {
+        json: () => ({
+          locale: 'pt-BR',
+          icon: '//evil.example/a.png',
+          badge: '//evil.example/b.png',
+        }),
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw.shownNotifications.length, 2);
+    assert.strictEqual(sw.shownNotifications[1].opts.data.locale, 'pt');
+    assert.strictEqual(sw.shownNotifications[1].opts.icon, '/assets/favicon-192.png');
+    assert.strictEqual(sw.shownNotifications[1].opts.badge, '/assets/favicon-192.png');
+
+    // Backslash and absolute external icon/badge paths are rejected while valid same-origin paths pass
+    sw.listeners.push({
+      data: {
+        json: () => ({
+          locale: 'pt',
+          icon: '/\\evil.example/a.png',
+          badge: 'https://evil.example/b.png',
+        }),
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw.shownNotifications[2].opts.icon, '/assets/favicon-192.png');
+    assert.strictEqual(sw.shownNotifications[2].opts.badge, '/assets/favicon-192.png');
+
+    sw.listeners.push({
+      data: {
+        json: () => ({
+          locale: 'pt',
+          icon: '/assets/custom-icon.png',
+          badge: '/assets/custom-badge.png',
+        }),
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw.shownNotifications[3].opts.icon, '/assets/custom-icon.png');
+    assert.strictEqual(sw.shownNotifications[3].opts.badge, '/assets/custom-badge.png');
+  });
+
+  await test('sw.js notificationclick isolates /, /es/, and /pt/ tabs accurately', async () => {
+    const ptUtmUrl =
+      '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push';
+    const enUtmUrl =
+      '/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push';
+
+    // Case 1: EN, ES, and PT tabs all open -> PT notification focuses only the /pt/ tab
+    const sw1 = createSwHarness({
+      clients: [
+        { url: 'https://playmaker.best/games/top_transfers.html' },
+        { url: 'https://playmaker.best/es/games/top_transfers.html' },
+        { url: 'https://playmaker.best/pt/games/top_transfers.html' },
+      ],
+    });
+    let waitP;
+    sw1.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: { locale: 'pt', url: ptUtmUrl },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.deepStrictEqual(sw1.focusedClients, [
+      'https://playmaker.best/pt/games/top_transfers.html',
+    ]);
+    assert.strictEqual(sw1.openedWindows.length, 0);
+
+    // Case 2: Only EN and ES tabs open -> PT notification opens a new /pt/ window
+    const sw2 = createSwHarness({
+      clients: [{ url: 'https://playmaker.best/' }, { url: 'https://playmaker.best/es/' }],
+    });
+    sw2.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: { locale: 'pt-BR', url: ptUtmUrl },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw2.focusedClients.length, 0);
+    assert.deepStrictEqual(sw2.openedWindows, [`https://playmaker.best${ptUtmUrl}`]);
+
+    // Case 3: /es/ and /pt/ tabs precede root EN tab -> EN notification ignores /es/ and /pt/ and selects root tab
+    const sw3 = createSwHarness({
+      clients: [
+        { url: 'https://playmaker.best/es/' },
+        { url: 'https://playmaker.best/pt/' },
+        { url: 'https://playmaker.best/games/top_transfers.html' },
+      ],
+    });
+    sw3.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: { locale: 'en', url: enUtmUrl },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.deepStrictEqual(sw3.focusedClients, ['https://playmaker.best/games/top_transfers.html']);
+    assert.strictEqual(sw3.openedWindows.length, 0);
+
+    // Case 4: Only /pt/ tab open -> EN notification excludes /pt/ tab and opens root window
+    const sw4 = createSwHarness({
+      clients: [{ url: 'https://playmaker.best/pt/games/top_transfers.html' }],
+    });
+    sw4.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: { locale: 'en', url: enUtmUrl },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw4.focusedClients.length, 0);
+    assert.deepStrictEqual(sw4.openedWindows, [`https://playmaker.best${enUtmUrl}`]);
+  });
+
+  await test('Cloudflare Worker persists pt and pt-BR subscriptions and builds Portuguese Cron payloads', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    assert.strictEqual(worker.normalizeLocale('pt'), 'pt');
+    assert.strictEqual(worker.normalizeLocale('pt-BR'), 'pt');
+    assert.strictEqual(worker.normalizeLocale('es-MX'), 'es');
+    assert.strictEqual(worker.normalizeLocale('fr-FR'), 'en');
+    assert.strictEqual(worker.normalizeLocale(null), 'en');
+
+    const kvStore = new Map();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: 'BTestPub',
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_SUBSCRIPTIONS: {
+        async get(k) {
+          return kvStore.has(k) ? kvStore.get(k) : null;
+        },
+        async put(k, v) {
+          kvStore.set(k, v);
+        },
+        async delete(k) {
+          kvStore.delete(k);
+        },
+        async list({ prefix = '' } = {}) {
+          const keys = Array.from(kvStore.keys())
+            .filter((k) => k.startsWith(prefix))
+            .map((name) => ({ name }));
+          return { keys, list_complete: true };
+        },
+      },
+    };
+
+    // Subscribe with locale: 'pt'
+    const ptReq = new Request('https://push.playmaker.best/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
+      body: JSON.stringify({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/active-pt',
+        keys: { p256dh: 'p256dh-pt', auth: 'auth-pt' },
+        time: '08:30',
+        timeZone: 'America/Sao_Paulo',
+        locale: 'pt',
+      }),
+    });
+    const ptRes = await worker.handleFetch(ptReq, env);
+    assert.strictEqual(ptRes.status, 200);
+    const ptBody = await ptRes.json();
+    assert.strictEqual(ptBody.locale, 'pt');
+
+    // Subscribe with regional locale: 'pt-BR' and update schedule without downgrading to 'en'
+    const ptBrReq = new Request('https://push.playmaker.best/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
+      body: JSON.stringify({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/active-pt-br',
+        keys: { p256dh: 'p256dh-pt-br', auth: 'auth-pt-br' },
+        time: '08:30',
+        timeZone: 'America/Sao_Paulo',
+        locale: 'pt-BR',
+      }),
+    });
+    const ptBrRes = await worker.handleFetch(ptBrReq, env);
+    assert.strictEqual(ptBrRes.status, 200);
+    const ptBrBody = await ptBrRes.json();
+    assert.strictEqual(ptBrBody.locale, 'pt');
+
+    for (const raw of kvStore.values()) {
+      const parsed = JSON.parse(raw);
+      assert.strictEqual(parsed.locale, 'pt', 'KV must persist normalized locale "pt"');
+    }
+
+    // Run Cron at 11:30 UTC (08:30 America/Sao_Paulo, UTC-3)
+    const sentPayloads = [];
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T11:30:00Z') },
+      env,
+      {
+        sendPush: async ({ subscription, payload }) => {
+          sentPayloads.push({ endpoint: subscription.endpoint, payload });
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(stats.checked, 2);
+    assert.strictEqual(stats.sent, 2);
+    assert.strictEqual(sentPayloads.length, 2);
+    for (const item of sentPayloads) {
+      assert.strictEqual(item.payload.locale, 'pt');
+      assert.ok(item.payload.title.includes('Desafios Diários'));
+      assert.ok(item.payload.body.includes('12 jogos diários'));
+      assert.strictEqual(
+        item.payload.url,
+        '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push'
+      );
+      assert.strictEqual(item.payload.icon, '/assets/favicon-192.png');
+      assert.strictEqual(item.payload.badge, '/assets/favicon-192.png');
+    }
+  });
+
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);
 }
 

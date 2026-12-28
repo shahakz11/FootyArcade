@@ -471,7 +471,7 @@
     'daily-scorecard-share-VZQ5DBNU.js',
     'modal-H4PUJCK6.js',
     'onboarding-YFJGAHU7.js',
-    'settings-TCWNQJF2.js',
+    'settings-7CWPYPCC.js',
     'share-CZORQ6SV.js',
     'stats-DGPK453E.js',
     'var-HSJSENZQ.js',
