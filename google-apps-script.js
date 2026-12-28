@@ -3777,7 +3777,10 @@ function getVarGameCriteria_(gameId, theme, guess) {
     top_scorers: topScorersCriteria,
     player_chain:
       "- For 'player_chain':\n" +
-      "   * The context specifies required clubs and/or national teams (e.g. 'Must have played for Club A & Club B & Country C'). The guessed player (" +
+      "   * IGNORE 'Target Player' in the theme — it is only the puzzle label. The guessed player (" +
+      guess +
+      ') does NOT need to be a teammate of, or have any career connection to, the Target Player.\n' +
+      "   * ONLY the clubs and/or national teams listed in the step constraint (e.g. 'Must have played for Club A & Club B & Country C') apply. The guessed player (" +
       guess +
       ") MUST have played senior professional matches for ALL listed clubs and represented any listed national team internationally. If they missed even one requirement, set accepted=false. Return 'nationality' when a national team is required.",
     passport_fc:
