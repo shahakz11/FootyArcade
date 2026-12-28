@@ -100,7 +100,7 @@ class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
             "api.groq.com", content, "Groq API calls must be removed from google-apps-script.js"
         )
 
-        # Check active Gemini 3.x/4.x models in priority order (grounded -> ungrounded fallback)
+        # Check active Gemini 3.x/4.x + free-tier 2.5 fallback models in priority order (grounded -> ungrounded fallback)
         expected_models = [
             "gemini-3.5-flash-lite",
             "gemini-3.1-flash-lite",
@@ -109,6 +109,8 @@ class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
             "gemini-helium",
             "gemini-4-hydrogen",
             "gemini-3-flash-preview",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
         ]
         last_idx = -1
         for model_id in expected_models:
@@ -141,18 +143,13 @@ class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
             content,
             "Missing Ungrounded label in google-apps-script.js",
         )
+        self.assertIn(
+            "isUngroundedRuling",
+            content,
+            "Missing ungrounded ruling cache guard in google-apps-script.js",
+        )
 
         # Ensure retired Gemini and ungrounded Groq models are not present
-        self.assertNotIn(
-            "gemini-2.5-flash-lite",
-            content,
-            "Retired gemini-2.5-flash-lite found in google-apps-script.js",
-        )
-        self.assertNotIn(
-            "gemini-2.5-flash",
-            content,
-            "Retired gemini-2.5-flash found in google-apps-script.js",
-        )
         self.assertNotIn(
             "gemini-2.0-flash", content, "Retired gemini-2.0-flash found in google-apps-script.js"
         )

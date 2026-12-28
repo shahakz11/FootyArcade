@@ -4145,10 +4145,11 @@ function buildVarUngroundedCooldownCacheKey_(geminiApiKey, modelName) {
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
- * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
- * (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota errors / HTTP 403 / tool 400,
- * and a short 5-minute per-model cooldown for repeated transient HTTP 429 bursts),
- * caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
+ * search-grounded steps to ungrounded fallback only when Search Grounding is explicitly unavailable
+ * on the key (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota
+ * errors / HTTP 403 / tool 400). For per-model grounded HTTP 429 quota errors (including plan/billing
+ * 429s), caches a 5-minute per-model cooldown and continues trying remaining grounded models.
+ * Also caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -4266,6 +4267,14 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     let shortCircuitedGrounded = false;
+    const raw429ErrBody =
+      evaluated && evaluated.statusCode === 429
+        ? (evaluated.rawResponse || '') + ' ' + (evaluated.error || '')
+        : '';
+    const isPlanBilling429 =
+      evaluated &&
+      evaluated.statusCode === 429 &&
+      /plan\s+and\s+billing\s+details/i.test(raw429ErrBody);
     if (useSearch) {
       if (isSearchGroundingUnavailableError_(step, evaluated)) {
         skipRemainingGrounded = true;
@@ -4282,32 +4291,21 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         if (step && step.model) {
           transient429GroundedModels.push(step.model);
         }
-        const rawErrBody = (evaluated.rawResponse || '') + ' ' + (evaluated.error || '');
-        const isPlanBilling429 = /plan\s+and\s+billing\s+details/i.test(rawErrBody);
         if (consecutiveGrounded429 >= VAR_MAX_CONSECUTIVE_GROUNDED_429) {
-          skipRemainingGrounded = true;
-          shortCircuitedGrounded = true;
-          if (isPlanBilling429 && groundingCooldownKey) {
-            safeCachePutJson_(
-              groundingCooldownKey,
-              { unavailable: true },
-              VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          for (let m = 0; m < transient429GroundedModels.length; m++) {
+            const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
+              geminiApiKey,
+              transient429GroundedModels[m]
             );
-          } else {
-            for (let m = 0; m < transient429GroundedModels.length; m++) {
-              const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
-                geminiApiKey,
-                transient429GroundedModels[m]
+            if (modelCooldownKey) {
+              safeCachePutJson_(
+                modelCooldownKey,
+                { unavailable: true, transient: true },
+                VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
               );
-              if (modelCooldownKey) {
-                safeCachePutJson_(
-                  modelCooldownKey,
-                  { unavailable: true, transient: true },
-                  VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
-                );
-              }
             }
           }
+          transient429GroundedModels = [];
         }
       } else {
         consecutiveGrounded429 = 0;
@@ -4325,9 +4323,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     const isZeroLimitQuota =
-      evaluated &&
-      evaluated.statusCode === 429 &&
-      VAR_ZERO_LIMIT_QUOTA_RE.test((evaluated.rawResponse || '') + ' ' + (evaluated.error || ''));
+      evaluated && evaluated.statusCode === 429 && VAR_ZERO_LIMIT_QUOTA_RE.test(raw429ErrBody);
 
     // Check if there is at least one runnable step remaining after this one
     let hasNextRunnableStep = false;
@@ -4343,6 +4339,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       hasNextRunnableStep &&
       !shortCircuitedGrounded &&
       !isZeroLimitQuota &&
+      !isPlanBilling429 &&
       evaluated &&
       (evaluated.statusCode === 429 || evaluated.statusCode === 503)
     ) {
@@ -4566,6 +4563,8 @@ function handleVarCheck(payload) {
         'gemini-helium',
         'gemini-4-hydrogen',
         'gemini-3-flash-preview',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
       if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
@@ -5595,7 +5594,8 @@ function handleVarCheck(payload) {
     isError: varResult.isError === true,
   };
 
-  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk) {
+  const isUngroundedRuling = /\(Ungrounded\)/i.test(String(modelUsed || ''));
+  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk && !isUngroundedRuling) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
