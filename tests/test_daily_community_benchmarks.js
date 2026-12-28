@@ -3950,12 +3950,22 @@ async function runTests() {
     assert.strictEqual(benchSheet.getDeleteRowsCalls().length, 0);
     assert.strictEqual(benchSheet.getRows().length, 4);
 
-    // Shrink dataset from 3 puzzles to 1 puzzle: overwrite rows 1..2 in place, delete rows 3..4, skip re-styling
+    // Shrink dataset from 3 puzzles to 1 puzzle:
+    // Default non-incremental run preserves older puzzles; opt-in destructiveReplace overwrites and trims trailing rows
     h.sheets.set('Events', createMockSheet('Events', [eventHeaders, makePlay('passport_fc', 1)]));
     h.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(
+      benchSheet.getRows().length,
+      4,
+      'Default non-incremental rollup must preserve historical rows absent from Events'
+    );
+    assert.strictEqual(benchSheet.getDeleteRowsCalls().length, 0);
+
+    const setValuesBeforeDestructive = benchSheet.getSetValuesCalls().length;
+    h.sandbox.runDailyBenchmarkRollup({ destructiveReplace: true });
     assert.strictEqual(benchSheet.getClearContentsCalls(), 0);
-    assert.strictEqual(benchSheet.getSetValuesCalls().length, 2);
-    assert.deepStrictEqual(benchSheet.getSetValuesCalls()[1], {
+    assert.strictEqual(benchSheet.getSetValuesCalls().length, setValuesBeforeDestructive + 1);
+    assert.deepStrictEqual(benchSheet.getSetValuesCalls().slice(-1)[0], {
       row: 1,
       col: 1,
       numRows: 2,
@@ -3964,7 +3974,7 @@ async function runTests() {
     assert.deepStrictEqual(
       benchSheet.getDeleteRowsCalls(),
       [{ rowPosition: 3, howMany: 2 }],
-      'Shrinking rollup must trim only excess trailing rows after setValues succeeds'
+      'Destructive shrinking rollup must trim only excess trailing rows after setValues succeeds'
     );
     assert.strictEqual(
       benchSheet.getStyleCalls(),
@@ -3984,9 +3994,9 @@ async function runTests() {
       'Header mismatch must re-apply styleHeaderRange_'
     );
 
-    // Zero-row rollup keeps row 1 headers intact and trims row 2+
+    // Zero-row rollup with destructiveReplace keeps row 1 headers intact and trims row 2+
     h.sheets.set('Events', createMockSheet('Events', [eventHeaders]));
-    h.sandbox.runDailyBenchmarkRollup();
+    h.sandbox.runDailyBenchmarkRollup({ destructiveReplace: true });
     assert.strictEqual(benchSheet.getClearContentsCalls(), 0);
     assert.strictEqual(
       benchSheet.getRows().length,
