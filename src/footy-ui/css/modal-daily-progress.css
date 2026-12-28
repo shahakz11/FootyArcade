@@ -1429,26 +1429,8 @@ html[data-contrast='high'] .fa-png-preview-btn {
   }
 
   .fa-modal-action-zone.is-daily-sweep-active .fa-modal-sweep-cta-row {
-    order: 99;
-    position: sticky;
-    bottom: -0.875rem;
-    z-index: 25;
-    width: calc(100% + 1.75rem);
-    margin: 0 -0.875rem -0.875rem;
-    padding: 0.55rem 0.875rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
-    background: var(--fa-card-bg);
-    border-top: 1px solid var(--fa-border-default);
-    box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.24);
+    order: -1;
     gap: 0.4rem;
-  }
-
-  :root[data-theme='light'] .fa-modal-action-zone.is-daily-sweep-active .fa-modal-sweep-cta-row {
-    box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.12);
-  }
-
-  :root[data-contrast='high'] .fa-modal-action-zone.is-daily-sweep-active .fa-modal-sweep-cta-row {
-    border-top-width: 2px;
-    border-top-color: var(--fa-border-strong);
   }
 
   #fa-modal-share-scorecard-btn.is-daily-sweep-primary,
@@ -1458,9 +1440,5 @@ html[data-contrast='high'] .fa-png-preview-btn {
     font-size: 0.8125rem;
     letter-spacing: 0.03em;
     gap: 0.3rem;
-  }
-
-  .fa-modal-action-zone.is-daily-sweep-active > .fa-modal-share-actions {
-    order: 50;
   }
 }
