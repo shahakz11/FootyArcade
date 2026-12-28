@@ -421,7 +421,8 @@
   opacity: 0.85;
   cursor: default;
 }
-html[lang='es'] .fa-offline-pill {
+html[lang='es'] .fa-offline-pill,
+html[lang^='pt'] .fa-offline-pill {
   min-width: 8.5rem;
 }
 @media (max-width: 639px), (pointer: coarse) {

@@ -27,8 +27,10 @@ import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
 
-const _u = import.meta.url;
-if (_u) runtimeState.entryScriptUrl = _u;
+const _entryUrl = import.meta.url;
+if (_entryUrl) {
+  runtimeState.entryScriptUrl = _entryUrl;
+}
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _g = globalThis;
@@ -36,25 +38,23 @@ const _noop = () => {};
 const _i18n = () => window?.FootyI18n;
 const _loadI18n = (kind, check) =>
   new Promise((res, rej) => {
-    const d = _g.document;
+    const d = document;
     if (!d?.head || !_g.HTMLScriptElement) return rej();
-    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell[^?]*(\?[^#]*)?/);
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
     const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
     const s = d.createElement('script');
     let done;
     const end = (ok) => {
-      if (!done) {
-        done = 1;
-        clearTimeout(t);
-        s.remove?.();
-        (ok === 1 && (!check || check()) ? res : rej)();
-      }
+      if (done) return;
+      done = 1;
+      clearTimeout(t);
+      s.remove?.();
+      (ok === 1 && (!check || check()) ? res : rej)();
     };
     const t = setTimeout(end, 3e3);
-    const p = `i18n-${kind}.`;
     s.src = ex
-      ? ex.replace('i18n-shell.', p)
-      : `${m?.[1] || '/games/'}footy-${p}${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
+      : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
     s.async = 1;
     s.onload = () => end(1);
     s.onerror = end;
@@ -116,32 +116,37 @@ bootstrapFootyRuntime(
     ],
   ],
   () => {
-    const d = _g.document;
+    const d = document;
     if (!runtimeState.delegatedTriggers && d) {
       runtimeState.delegatedTriggers = 1;
       d.addEventListener?.('click', (e) => {
         const t = e?.target;
-        const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
-        );
+        const fb = 'fa-feedback-btn',
+          lbId = 'lobby-stats-btn',
+          a1 = 'open-lobby-stats',
+          a2 = 'open-trophy-shelf',
+          el = (t?.closest ? t : t?.parentNode)?.closest?.(
+            `#${fb},[data-action="open-feedback"],#${lbId},[data-action="${a1}"],[data-action="${a2}"]`
+          );
         if (!el) return;
         const { id, dataset: ds } = el,
           ga = (k) => el.getAttribute?.(k),
           a = ga('data-action'),
-          fb = id === 'fa-feedback-btn';
-        if (!fb) e.preventDefault?.();
-        if (fb || a === 'open-feedback') return _open(loadFeedback, (m) => m.openFeedback(el));
-        const tr = a === 'open-trophy-shelf',
-          view = tr ? 'trophies' : ds?.view;
-        _openLobbyStats(el, {
-          ...(view && { view }),
-          entrySource:
-            ds?.entrySource ||
-            ga('data-entry-source') ||
-            (tr
-              ? 'trophy_shelf_trigger'
-              : `lobby_stats_${id === 'lobby-stats-btn' ? 'btn' : 'trigger'}`),
-        });
+          tr = a === a2,
+          lb = id === lbId;
+        if (lb || a === a1 || tr) {
+          e.preventDefault?.();
+          const view = tr ? 'trophies' : ds?.view;
+          return _openLobbyStats(el, {
+            ...(view && { view }),
+            entrySource:
+              ds?.entrySource ||
+              ga('data-entry-source') ||
+              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`),
+          });
+        }
+        if (id !== fb) e.preventDefault?.();
+        _open(loadFeedback, (m) => m.openFeedback(el));
       });
     }
   },
