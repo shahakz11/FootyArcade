@@ -1,22 +1,36 @@
 # Playmaker Daily Web Push Reminders Worker
 
-Stateless, zero-PII Cloudflare Worker + KV + Cron scheduler for Playmaker daily Web Push reminders.
+Stateless, zero-PII Cloudflare Worker + D1 + 15-minute Cron scheduler for Playmaker daily Web Push reminders.
 
 ## Architecture
 
-- **Zero PII**: Stores only `{ endpoint, keys: { p256dh, auth }, time, timeZone, locale, lastSentDate, updatedAt }` keyed by `sub:<sha256(endpoint)>` in Cloudflare KV (`PUSH_SUBSCRIPTIONS`).
+- **Zero PII**: Stores only `{ endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, updated_at }` in Cloudflare D1 (`PUSH_DB`, table `push_subscriptions`).
 - **Routes**:
-  - `POST /api/push/subscribe` — Saves or updates an anonymous subscription schedule.
-  - `POST /api/push/unsubscribe` — Removes the subscription from KV.
   - `GET /api/push/health` — Health check.
-- **Cron Trigger (`* * * * *`)**: Matches each subscriber's local `HH:MM` in their IANA `timeZone`, sends one localized (`en`, `es`, or `pt`) RFC 8291 `aes128gcm` Web Push payload per local day, and automatically deletes subscriptions returning HTTP `404` or `410`.
+  - `GET /api/push/config` — Returns the production `VAPID_PUBLIC_KEY` so clients do not embed demo keys.
+  - `POST /api/push/subscribe` — Validates `Origin`, per-IP rate limits, official Web Push provider hosts, and decoded P-256 (`p256dh`, 65 bytes with `0x04` prefix) / `auth` (16 bytes) keys, then upserts the anonymous subscription in D1.
+  - `POST /api/push/unsubscribe` — Validates `Origin`, per-IP rate limits, and endpoint host, then deletes the subscription from D1.
+- **Cron Trigger (`*/15 * * * *`)**: Runs 96 times/day with zero KV operations, queries due subscriptions from D1 in batches of at most 40 per tick (staying safely under Cloudflare's 50-subrequest limit), applies a 15-minute catch-up window with once-per-local-date deduplication, sends localized (`en`, `es`, or `pt`) RFC 8291 `aes128gcm` Web Push payloads, logs failures with status code and `endpoint_hash` only, and automatically deletes subscriptions returning HTTP `404` or `410`.
 
 ## Deployment
 
-1. Generate a VAPID P-256 keypair (base64url uncompressed public key + base64url private scalar `d`).
-2. Create the KV namespace and replace `REPLACE_WITH_KV_NAMESPACE_ID` in `wrangler.toml`:
+Automated deployment runs via `.github/workflows/deploy_push_worker.yml` using repository secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_D1_DATABASE_ID`
+- `VAPID_PUBLIC_KEY`
+- `VAPID_PRIVATE_KEY`
+
+### Manual Provisioning
+
+1. Create the D1 database once:
    ```bash
-   npx wrangler kv namespace create PUSH_SUBSCRIPTIONS
+   npx wrangler d1 create playmaker-push-reminders
+   ```
+2. Apply migrations:
+   ```bash
+   npx wrangler d1 migrations apply playmaker-push-reminders --remote
    ```
 3. Configure secrets (never commit private keys or API tokens):
    ```bash
@@ -27,5 +41,5 @@ Stateless, zero-PII Cloudflare Worker + KV + Cron scheduler for Playmaker daily 
    ```bash
    npm run deploy
    ```
-   `npm run check:deploy` fails fast if `wrangler.toml` still contains `REPLACE_WITH_KV_NAMESPACE_ID` or if production client bundles ship the dummy codelab VAPID key.
+   `npm run check:deploy` fails fast if `wrangler.toml` contains an unprovisioned placeholder or if production client bundles ship the dummy codelab VAPID key.
 5. Inject the production public VAPID key into the client build via `PLAYMAKER_VAPID_PUBLIC_KEY` (when running `npm run build:runtime`) or at runtime via `window.__FA_VAPID_PUBLIC_KEY__`. Unconfigured builds automatically hide the push toggle and fall back to `.ics` and Google Calendar controls.
