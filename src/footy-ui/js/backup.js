@@ -690,9 +690,13 @@ export function restoreBackup(rawInput, opts = {}) {
             }
           : mergeArcadeStreakRecord(existingArcade, incomingArcade);
       const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords(), todayStr(), baseArcade);
+      const persistedCurrent =
+        metrics.comebackStatus === 'freeze_ready'
+          ? metrics.recoverableStreak
+          : metrics.currentArcadeStreak;
       saveArcadeStreakState({
         ...baseArcade,
-        current: metrics.currentArcadeStreak,
+        current: persistedCurrent,
         best: metrics.bestArcadeStreak,
         lastPlayedDate: metrics.lastPlayedDate || baseArcade.lastPlayedDate,
       });
