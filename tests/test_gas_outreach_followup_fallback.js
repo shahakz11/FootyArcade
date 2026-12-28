@@ -2324,21 +2324,24 @@ function runTests() {
         'sendDueFollowUps must issue 0 setValue() calls on sent and failed rows'
       );
 
-      // Each of the 4 rows (2 sent + 2 failed) issues exactly 2 setValues() calls = 8 total
+      // Each of the 4 rows (2 sent + 2 failed) issues 3 setValues() calls:
+      // 1 pre-send FOLLOWUP_SENDING claim [12, 1] + 2 post-send/error writes ([10, 1] + [12, 2]) = 12 total
       const setValuesWrites = enSheet._writeLog.filter((w) => w.op === 'setValues');
-      assert.strictEqual(setValuesWrites.length, 8);
-      // Row 2 (error): [10, 1] + [13, 1] (Thread ID col 11 and Stage col 12 untouched)
+      assert.strictEqual(setValuesWrites.length, 12);
+      // Row 2 (error): [12, 1] (FOLLOWUP_SENDING claim) + [10, 1] (notes) + [12, 2] (stage 1 + backoff)
       assert.deepStrictEqual(
         setValuesWrites.filter((w) => w.row === 2).map((w) => [w.col, w.numCols]),
         [
+          [12, 1],
           [10, 1],
-          [13, 1],
+          [12, 2],
         ]
       );
-      // Row 3 (sent): [10, 1] + [12, 2] (Thread ID col 11 untouched)
+      // Row 3 (sent): [12, 1] (FOLLOWUP_SENDING claim) + [10, 1] (notes) + [12, 2] (stage 2 + empty nextActionDate)
       assert.deepStrictEqual(
         setValuesWrites.filter((w) => w.row === 3).map((w) => [w.col, w.numCols]),
         [
+          [12, 1],
           [10, 1],
           [12, 2],
         ]
@@ -2712,7 +2715,10 @@ function runTests() {
             setValue: () => {
               throw new Error('Sheets API writeback timeout on row 2');
             },
-            setValues: () => {
+            setValues: (matrix) => {
+              if (c === 12 && nc === 1 && matrix[0] && matrix[0][0] === 'FOLLOWUP_SENDING') {
+                return range.setValues(matrix);
+              }
               throw new Error('Sheets API writeback timeout on row 2');
             },
           });
@@ -2763,8 +2769,8 @@ function runTests() {
         logMessages.some((m) => m.includes('Post-send sheet writeback failed for follow-up')),
         'Post-send writeback error must be explicitly logged'
       );
-      // Row 2 remains unupdated (no error backoff written after delivery)
-      assert.strictEqual(enSheet._rows[1][11], 1);
+      // Row 2 retains write-ahead FOLLOWUP_SENDING claim (no error backoff written after delivery)
+      assert.strictEqual(enSheet._rows[1][11], 'FOLLOWUP_SENDING');
       assert.strictEqual(enSheet._rows[1][12], '2026-12-20');
       // Row 4 updated normally
       assert.strictEqual(enSheet._rows[3][11], 2);
@@ -2837,7 +2843,10 @@ function runTests() {
             setValue: () => {
               throw new Error('Sheets API transient failure');
             },
-            setValues: () => {
+            setValues: (matrix) => {
+              if (c === 12 && nc === 1 && matrix[0] && matrix[0][0] === 'FOLLOWUP_SENDING') {
+                return range.setValues(matrix);
+              }
               throw new Error('Sheets API transient failure');
             },
           });
@@ -3015,7 +3024,11 @@ function runTests() {
       const range = origGetRange(r, c, nr, nc);
       if (failWriteback && r === 2 && c >= 10) {
         return Object.assign({}, range, {
-          setValues: () => {
+          setValues: (matrix) => {
+            // Allow pre-send FOLLOWUP_SENDING write-ahead claim; fail post-send stage-2 writeback
+            if (c === 12 && nc === 1 && matrix[0] && matrix[0][0] === 'FOLLOWUP_SENDING') {
+              return range.setValues(matrix);
+            }
             throw new Error('Simulated Sheets writeback failure after follow-up send');
           },
         });
@@ -3049,7 +3062,11 @@ function runTests() {
     assert.strictEqual(run1.skipped, 1, 'Duplicate recipient row 3 must be suppressed in same run');
     assert.strictEqual(run1.errors, 1, 'Writeback failure must increment errorCount');
     assert.strictEqual(sentEmails.length, 1, 'Exactly one follow-up email must be sent');
-    assert.strictEqual(enSheet._rows[1][11], 1, 'Row 2 stage remains 1 while writeback is failing');
+    assert.strictEqual(
+      enSheet._rows[1][11],
+      'FOLLOWUP_SENDING',
+      'Row 2 stage remains FOLLOWUP_SENDING while post-send writeback is failing'
+    );
     assert.ok(
       getProp('OUTREACH_PENDING_SENT_LEDGER'),
       'Failed post-send follow-up writeback must record an entry in OUTREACH_PENDING_SENT_LEDGER'
@@ -3729,6 +3746,220 @@ function runTests() {
 
     console.log(
       '  ✓ 85-row Outreach - Spanish repair (dryRun + live + idempotency), header-aware collectFallbackLeads, 4-lead send recovery, and company/domain suppression verified'
+    );
+  }
+
+  // 20. Write-ahead FOLLOWUP_SENDING claim crash recovery, self-message count guard,
+  //     and pre-send error stage restoration
+  {
+    const nowMs = Date.parse('2026-12-22T10:00:00.000Z');
+
+    // 20a. Simulated crash after GmailApp.sendEmail (empty ledger): claim was flushed before send,
+    //      and next run sends 0 duplicate emails and promotes row to stage 2 + empty Next Action Date.
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Crash FU Co',
+          'Media',
+          'crash-fu@example.com',
+          'Web',
+          'https://crash-fu.example',
+          'Original Pitch',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial send note',
+          'thr_crash_fu_1',
+          1,
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+      const threadMessages = [createMockMessage('ops@playmaker.best', 'Initial')];
+      const thread1 = {
+        getId: () => 'thr_crash_fu_1',
+        getFirstMessageSubject: () => 'Original Pitch',
+        getMessages: () => threadMessages,
+      };
+
+      let flushCountBeforeSend = 0;
+      let stageAtSendTime = null;
+
+      const { sandbox, sentEmails, flushCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_crash_fu_1: thread1 },
+        dateNow: () => nowMs,
+      });
+
+      // Simulate hard GAS timeout/kill immediately after GmailApp.sendEmail delivers,
+      // leaving the pre-send FOLLOWUP_SENDING claim flushed on the sheet and ledger empty.
+      const origWriteback = sandbox.writeRowCellsBatched_;
+      let blockWritesAfterSend = false;
+      sandbox.GmailApp.sendEmail = (to, subject, body, opts) => {
+        stageAtSendTime = enSheet._rows[1][11];
+        flushCountBeforeSend = flushCalls.length;
+        sentEmails.push({ to, subject, body, opts });
+        threadMessages.push(createMockMessage('ops@playmaker.best', subject));
+        blockWritesAfterSend = true;
+        throw new Error('Simulated GAS timeout after Gmail delivery');
+      };
+      sandbox.writeRowCellsBatched_ = (sheet, rowIndex, updates) => {
+        if (blockWritesAfterSend) {
+          throw new Error('Process killed after Gmail delivery');
+        }
+        return origWriteback(sheet, rowIndex, updates);
+      };
+
+      sandbox.sendDueFollowUps();
+      assert.strictEqual(
+        stageAtSendTime,
+        'FOLLOWUP_SENDING',
+        'FOLLOWUP_SENDING claim must be written to the sheet BEFORE GmailApp.sendEmail'
+      );
+      assert.ok(
+        flushCountBeforeSend >= 1,
+        'safeSpreadsheetFlush() must be called after FOLLOWUP_SENDING claim before GmailApp.sendEmail'
+      );
+      assert.strictEqual(enSheet._rows[1][11], 'FOLLOWUP_SENDING');
+      assert.strictEqual(
+        sandbox.PropertiesService.getScriptProperties().getProperty('OUTREACH_PENDING_SENT_LEDGER'),
+        null,
+        'Ledger is empty after simulated hard kill'
+      );
+      assert.strictEqual(sentEmails.length, 1);
+
+      // Run 2 (recovery): restore normal writeback & sendEmail -> 0 duplicate emails, promoted to stage 2
+      blockWritesAfterSend = false;
+      sandbox.GmailApp.sendEmail = (to, subject, body, opts) => {
+        sentEmails.push({ to, subject, body, opts });
+      };
+      const run2 = sandbox.sendDueFollowUps();
+      assert.strictEqual(run2.sent, 0, 'Next run must send 0 duplicate follow-ups');
+      assert.strictEqual(
+        sentEmails.length,
+        1,
+        'Total emails sent across crash + recovery must stay 1'
+      );
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        2,
+        'Stale FOLLOWUP_SENDING claim with 2 self messages must be promoted to stage 2'
+      );
+      assert.strictEqual(
+        enSheet._rows[1][12],
+        '',
+        'Next Action Date must be cleared when promoted to stage 2'
+      );
+      assert.ok(
+        String(enSheet._rows[1][9]).includes('Recovered stale FOLLOWUP_SENDING claim'),
+        'Recovery must append an audit note'
+      );
+    }
+
+    // 20b. Stale FOLLOWUP_SENDING claim where Gmail thread has only 1 self-sent message
+    //      (crash before sendEmail) -> restores Follow-Up Stage = 1 with FOLLOWUP_ERROR_BACKOFF_DAYS.
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'PreSend Crash FU Co',
+          'Media',
+          'presend-crash@example.com',
+          'Web',
+          'https://presend-crash.example',
+          'Original Pitch',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial send note',
+          'thr_presend_crash_1',
+          'FOLLOWUP_SENDING',
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const thread1 = createMockThread('thr_presend_crash_1', [
+        createMockMessage('ops@playmaker.best', 'Initial'),
+      ]);
+
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_presend_crash_1: thread1 },
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 0, 'Restored row with 3-day backoff must not send immediately');
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        1,
+        'Stale FOLLOWUP_SENDING claim with <2 self messages must restore Follow-Up Stage = 1'
+      );
+      assert.strictEqual(
+        enSheet._rows[1][12],
+        '2026-12-25',
+        'Restored follow-up must apply FOLLOWUP_ERROR_BACKOFF_DAYS (3 days) delay'
+      );
+    }
+
+    // 20c. Self-message count guard: a stage-1 SENT row whose Gmail thread already has 2 non-draft
+    //      self-sent messages (plus a draft) is skipped by sendDueFollowUps and promoted to stage 2.
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Already Followed Up Co',
+          'Media',
+          'already-fu@example.com',
+          'Web',
+          'https://already-fu.example',
+          'Original Pitch',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial send note',
+          'thr_already_fu_1',
+          1,
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const thread1 = createMockThread('thr_already_fu_1', [
+        createMockMessage('ops@playmaker.best', 'Initial'),
+        createMockMessage('ops@playmaker.best', 'Re: Original Pitch'),
+        createMockMessage('ops@playmaker.best', 'Draft reply', { isDraft: true }),
+      ]);
+
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_already_fu_1: thread1 },
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 0, 'Thread with 2+ self-sent messages must send 0 follow-ups');
+      assert.strictEqual(res.skipped, 1);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        2,
+        'Self-message count guard must promote Follow-Up Stage from 1 to 2'
+      );
+      assert.strictEqual(
+        enSheet._rows[1][12],
+        '',
+        'Next Action Date must be cleared on stage 2 promotion'
+      );
+    }
+
+    console.log(
+      '  ✓ Follow-up write-ahead FOLLOWUP_SENDING claim crash recovery, stale-claim backoff, and self-message count guard verified'
     );
   }
 

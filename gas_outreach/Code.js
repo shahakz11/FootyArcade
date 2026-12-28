@@ -68,6 +68,8 @@ const FOLLOWUP_ENABLED_PROPERTY = 'OUTREACH_FOLLOWUP_ENABLED';
 const FOLLOWUP_DELAY_DAYS = 7;
 const FOLLOWUP_ERROR_BACKOFF_DAYS = 3;
 const MAX_FOLLOWUP_STAGE = 2;
+const FOLLOWUP_CLAIM_STAGE = 'FOLLOWUP_SENDING';
+const STALE_SENDING_GMAIL_SEARCH_LIMIT = 5;
 const FOLLOWUP_BLOCKED_STATUSES = ['REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT', 'SKIP'];
 const WEEKLY_FALLBACK_DIGEST_HANDLER = 'sendWeeklyFallbackDigest';
 const FALLBACK_QUEUE_TAB = 'Fallback Queue';
@@ -3225,6 +3227,10 @@ function onOpen() {
     .addSeparator()
     .addItem("7. 🔄 Reintentar solo filas con 'ERROR' (Pestaña Activa)", 'resetErrorsToReady')
     .addItem(
+      "7b. 🩺 Recuperar filas atascadas en 'SENDING' (Verificado con Gmail)",
+      'recoverStaleSendingRows'
+    )
+    .addItem(
       '8. ⏰ Activar solo monitor diario (Respuestas + Bounces — reemplaza pipeline)',
       'installDailyOutreachMonitorTrigger'
     )
@@ -5864,12 +5870,25 @@ function savePendingSentLedger_(entries, nowMs) {
 }
 
 /**
- * Appends a single compact sent record to OUTREACH_PENDING_SENT_LEDGER.
+ * Appends a single compact sent record to OUTREACH_PENDING_SENT_LEDGER inside ScriptLock
+ * so concurrent runs cannot overwrite each other's Script Properties updates.
  */
 function appendPendingSentLedgerEntry_(entry) {
-  const existing = getPendingSentLedger_();
-  existing.push(entry);
-  return savePendingSentLedger_(existing, Date.now());
+  try {
+    return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'pending sent ledger append', () => {
+      const existing = getPendingSentLedger_();
+      existing.push(entry);
+      return savePendingSentLedger_(existing, Date.now());
+    });
+  } catch (lockErr) {
+    Logger.log(
+      'Warning: could not acquire ScriptLock to append to ' +
+        PENDING_SENT_LEDGER_PROPERTY +
+        ': ' +
+        lockErr
+    );
+    return false;
+  }
 }
 
 /**
@@ -6131,6 +6150,561 @@ function reconcilePendingOutreachSentLedger_(ss, options) {
   }
 
   return { reconciled: reconciledCount, remaining: remaining.length, errors: errorCount };
+}
+
+/**
+ * Builds the set of lowercase self-sender addresses (active/effective user + configured Reply-To).
+ */
+function getOutreachSelfAddresses_() {
+  const selfAddresses = new Set();
+  const senderEmail = getOutreachSenderEmail();
+  if (senderEmail) selfAddresses.add(senderEmail);
+  try {
+    if (
+      typeof PropertiesService !== 'undefined' &&
+      PropertiesService &&
+      typeof PropertiesService.getScriptProperties === 'function'
+    ) {
+      const props = PropertiesService.getScriptProperties();
+      const replyTo =
+        props && typeof props.getProperty === 'function'
+          ? String(props.getProperty(REPLY_TO_PROPERTY) || '')
+              .trim()
+              .toLowerCase()
+          : '';
+      if (replyTo) selfAddresses.add(replyTo);
+    }
+  } catch (err) {
+    // Best-effort Reply-To lookup.
+  }
+  return selfAddresses;
+}
+
+/**
+ * Scans loaded tab snapshots (zero extra Sheets RPCs when already cached) for rows left in
+ * SENDING or with a stale FOLLOWUP_SENDING claim.
+ */
+function collectStaleOutreachClaimsFromSnapshot_(ss, pipelineSnapshot, tabs) {
+  const targetTabs =
+    Array.isArray(tabs) && tabs.length > 0 ? tabs : [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+  const claims = [];
+
+  for (let t = 0; t < targetTabs.length; t++) {
+    const tabName = targetTabs[t];
+    const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, pipelineSnapshot);
+    if (!tabSnapshot || !tabSnapshot.sheet || !Array.isArray(tabSnapshot.rows)) continue;
+
+    for (let r = 0; r < tabSnapshot.rows.length; r++) {
+      const row = tabSnapshot.rows[r];
+      const status = String(row.status || '')
+        .trim()
+        .toUpperCase();
+      const followupStageRaw = String(row.followupStage || '')
+        .trim()
+        .toUpperCase();
+      const recipient = String(row.recipientEmail || '')
+        .replace(/^'/, '')
+        .trim()
+        .toLowerCase();
+      const subject = String(row.subject || '').trim();
+      const threadId = String(row.threadId || '')
+        .replace(/^'/, '')
+        .trim();
+
+      if (status === 'SENDING') {
+        claims.push({
+          kind: 'sending',
+          tabName,
+          rowIndex: row.rowIndex,
+          recipient,
+          subject,
+          threadId,
+        });
+      } else if (status === 'SENT' && followupStageRaw === FOLLOWUP_CLAIM_STAGE) {
+        claims.push({
+          kind: 'followup_claim',
+          tabName,
+          rowIndex: row.rowIndex,
+          recipient,
+          subject,
+          threadId,
+        });
+      }
+    }
+  }
+
+  return claims;
+}
+
+/**
+ * Normalizes a subject string for loose comparison during Gmail Sent recovery.
+ */
+function normalizeSubjectForComparison_(subject) {
+  return String(subject || '')
+    .replace(/^(?:re|fwd?):\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Returns true if a non-draft GmailMessage matches the expected recipient email,
+ * optional subject, and selfAddresses (when available).
+ */
+function gmailMessageMatchesSentOutreach_(msg, recipientEmail, expectedSubject, selfAddresses) {
+  if (!msg) return false;
+  if (typeof msg.isDraft === 'function' && msg.isDraft()) return false;
+
+  if (typeof msg.getFrom === 'function') {
+    const fromEmail = extractEmailAddress(msg.getFrom());
+    if (fromEmail && selfAddresses && selfAddresses.size > 0 && !selfAddresses.has(fromEmail)) {
+      return false;
+    }
+  }
+
+  if (recipientEmail && typeof msg.getTo === 'function') {
+    const toRaw = String(msg.getTo() || '').toLowerCase();
+    if (toRaw && !toRaw.includes(recipientEmail)) {
+      return false;
+    }
+  }
+
+  const normExpected = normalizeSubjectForComparison_(expectedSubject);
+  if (normExpected && typeof msg.getSubject === 'function') {
+    const msgSubject = normalizeSubjectForComparison_(msg.getSubject());
+    if (msgSubject && msgSubject !== normExpected) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Verifies a single stale SENDING row against Gmail Sent using a bounded search.
+ * Returns { verified: true, delivered: true|false, threadId, sentAtMs } or
+ * { verified: false, error } if Gmail could not be queried safely.
+ */
+function verifyStaleSendingRowAgainstGmail_(claim, selfAddresses) {
+  const recipient = String((claim && claim.recipient) || '')
+    .trim()
+    .toLowerCase();
+  if (!recipient) {
+    return { verified: true, delivered: false, threadId: '', sentAtMs: Date.now() };
+  }
+  if (typeof GmailApp === 'undefined' || !GmailApp || typeof GmailApp.search !== 'function') {
+    return { verified: false, error: 'GmailApp.search unavailable' };
+  }
+
+  const sanitizedSubject = String((claim && claim.subject) || '')
+    .replace(/[\r\n"]+/g, ' ')
+    .trim();
+  const query = sanitizedSubject
+    ? 'in:sent to:' + recipient + ' subject:"' + sanitizedSubject + '"'
+    : 'in:sent to:' + recipient;
+
+  try {
+    const threads = GmailApp.search(query, 0, STALE_SENDING_GMAIL_SEARCH_LIMIT) || [];
+    for (let i = 0; i < threads.length; i++) {
+      const thread = threads[i];
+      if (!thread || typeof thread.getMessages !== 'function') continue;
+      const messages = thread.getMessages() || [];
+      for (let j = 0; j < messages.length; j++) {
+        const msg = messages[j];
+        if (gmailMessageMatchesSentOutreach_(msg, recipient, claim.subject, selfAddresses)) {
+          const capturedThreadId =
+            (typeof thread.getId === 'function' ? String(thread.getId() || '').trim() : '') ||
+            String(claim.threadId || '').trim();
+          let sentAtMs = Date.now();
+          if (typeof msg.getDate === 'function') {
+            const d = msg.getDate();
+            if (d) {
+              const parsedMs = new Date(d).getTime();
+              if (Number.isFinite(parsedMs) && parsedMs > 0) {
+                sentAtMs = parsedMs;
+              }
+            }
+          }
+          return {
+            verified: true,
+            delivered: true,
+            threadId: capturedThreadId,
+            sentAtMs,
+          };
+        }
+      }
+    }
+    return { verified: true, delivered: false, threadId: '', sentAtMs: Date.now() };
+  } catch (err) {
+    Logger.log(
+      'Warning: Gmail Sent verification failed for stale SENDING row [' +
+        claim.tabName +
+        '] row ' +
+        claim.rowIndex +
+        ' (' +
+        recipient +
+        '): ' +
+        err
+    );
+    return { verified: false, error: err };
+  }
+}
+
+/**
+ * Verifies a single stale FOLLOWUP_SENDING claim against its Gmail thread via GmailApp.getThreadById.
+ */
+function verifyStaleFollowUpClaimAgainstGmail_(claim, selfAddresses) {
+  const threadId = String((claim && claim.threadId) || '').trim();
+  if (!threadId) {
+    return { verified: true, delivered: false };
+  }
+  if (
+    typeof GmailApp === 'undefined' ||
+    !GmailApp ||
+    typeof GmailApp.getThreadById !== 'function'
+  ) {
+    return { verified: false, error: 'GmailApp.getThreadById unavailable' };
+  }
+
+  try {
+    const thread = GmailApp.getThreadById(threadId);
+    if (!thread || typeof thread.getMessages !== 'function') {
+      return { verified: true, delivered: false };
+    }
+    const messages = thread.getMessages() || [];
+    const selfCount = countNonDraftSelfMessages_(messages, selfAddresses);
+    return { verified: true, delivered: selfCount >= MAX_FOLLOWUP_STAGE };
+  } catch (err) {
+    Logger.log(
+      'Warning: Gmail thread verification failed for stale FOLLOWUP_SENDING row [' +
+        claim.tabName +
+        '] row ' +
+        claim.rowIndex +
+        ' (thread=' +
+        threadId +
+        '): ' +
+        err
+    );
+    return { verified: false, error: err };
+  }
+}
+
+/**
+ * Verifies a list of stale SENDING / FOLLOWUP_SENDING claims against Gmail OUTSIDE ScriptLock,
+ * respecting MAX_EXECUTION_MS.
+ */
+function verifyStaleOutreachClaimsAgainstGmail_(claims, options) {
+  const opts = options || {};
+  const startTimeMs =
+    typeof opts.startTimeMs === 'number' && Number.isFinite(opts.startTimeMs)
+      ? opts.startTimeMs
+      : Date.now();
+  const selfAddresses = opts.selfAddresses || getOutreachSelfAddresses_();
+  const verifiedList = [];
+
+  for (let i = 0; i < claims.length; i++) {
+    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+      break;
+    }
+    const claim = claims[i];
+    if (claim.kind === 'sending') {
+      const check = verifyStaleSendingRowAgainstGmail_(claim, selfAddresses);
+      verifiedList.push({ claim, check });
+    } else if (claim.kind === 'followup_claim') {
+      const check = verifyStaleFollowUpClaimAgainstGmail_(claim, selfAddresses);
+      verifiedList.push({ claim, check });
+    }
+  }
+
+  return verifiedList;
+}
+
+/**
+ * Applies Gmail-verified stale-claim writebacks inside a caller-held ScriptLock,
+ * preserving CONCURRENT_SUPPRESSION_STATUSES (UNSUBSCRIBED, REPLIED, BOUNCED).
+ */
+function applyVerifiedStaleOutreachClaims_(ss, verifiedList, options) {
+  const opts = options || {};
+  const spreadsheet = ss || getTargetSpreadsheet();
+  const pipelineSnapshot = opts.pipelineSnapshot || null;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const followUpColsByTab = Object.create(null);
+
+  const summary = {
+    scanned: verifiedList.length,
+    resolvedSent: 0,
+    resolvedError: 0,
+    resolvedFollowUpStage2: 0,
+    resolvedFollowUpRestored: 0,
+    unverified: 0,
+    errors: 0,
+  };
+
+  let pendingWritesCount = 0;
+
+  for (let i = 0; i < verifiedList.length; i++) {
+    const item = verifiedList[i];
+    const claim = item.claim;
+    const check = item.check;
+    if (!check || !check.verified) {
+      summary.unverified++;
+      continue;
+    }
+
+    const sheet = spreadsheet ? spreadsheet.getSheetByName(claim.tabName) : null;
+    if (!sheet) continue;
+
+    try {
+      const lastRow = sheet.getLastRow();
+      if (claim.rowIndex < 2 || claim.rowIndex > lastRow) continue;
+
+      const liveStatus = String(sheet.getRange(claim.rowIndex, 1).getValue() || '')
+        .trim()
+        .toUpperCase();
+      if (CONCURRENT_SUPPRESSION_STATUSES.indexOf(liveStatus) !== -1) {
+        continue;
+      }
+
+      const existingNotes = String(sheet.getRange(claim.rowIndex, 10).getValue() || '').trim();
+
+      if (claim.kind === 'sending') {
+        if (liveStatus !== 'SENDING') continue;
+
+        if (check.delivered) {
+          if (!(claim.tabName in followUpColsByTab)) {
+            followUpColsByTab[claim.tabName] = resolveFollowUpColumns_(sheet, { ensure: true });
+          }
+          const followUpCols = followUpColsByTab[claim.tabName];
+          const sentAtMs =
+            typeof check.sentAtMs === 'number' && Number.isFinite(check.sentAtMs)
+              ? check.sentAtMs
+              : nowMs;
+          const sentAtIso = new Date(sentAtMs).toISOString();
+          const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
+          const auditNote =
+            '[' + nowIso + '] Recovered stale SENDING row via Gmail Sent verification';
+          const mergedNotes = sanitizeCellValue(
+            existingNotes ? existingNotes + ' | ' + auditNote : auditNote
+          );
+          const sanitizedThreadId = check.threadId ? sanitizeCellValue(check.threadId) : '';
+
+          const cellUpdates = [
+            { col: 1, value: 'SENT' },
+            { col: 9, value: sentAtIso },
+            { col: 10, value: mergedNotes },
+          ];
+          if (followUpCols.threadIdCol && sanitizedThreadId) {
+            cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizedThreadId });
+          }
+          if (followUpCols.followupStageCol) {
+            cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
+          }
+          if (followUpCols.nextActionDateCol) {
+            cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
+          }
+
+          writeRowCellsBatched_(sheet, claim.rowIndex, cellUpdates);
+          pendingWritesCount++;
+          summary.resolvedSent++;
+
+          const patch = {
+            status: 'SENT',
+            sentTimestamp: sentAtIso,
+            notes: mergedNotes,
+            followUpCols,
+          };
+          if (followUpCols.threadIdCol && sanitizedThreadId) patch.threadId = sanitizedThreadId;
+          if (followUpCols.followupStageCol) patch.followupStage = 1;
+          if (followUpCols.nextActionDateCol) patch.nextActionDate = nextActionDate;
+          applyOutreachSnapshotRowMutation_(pipelineSnapshot, claim.tabName, claim.rowIndex, patch);
+        } else {
+          const auditNote =
+            '[' +
+            nowIso +
+            '] Recovered stale SENDING row: no matching sent email found in Gmail Sent (interrupted send); marked ERROR';
+          const mergedNotes = sanitizeCellValue(
+            existingNotes ? existingNotes + ' | ' + auditNote : auditNote
+          );
+          writeRowCellsBatched_(sheet, claim.rowIndex, [
+            { col: 1, value: 'ERROR' },
+            { col: 10, value: mergedNotes },
+          ]);
+          pendingWritesCount++;
+          summary.resolvedError++;
+          applyOutreachSnapshotRowMutation_(pipelineSnapshot, claim.tabName, claim.rowIndex, {
+            status: 'ERROR',
+            notes: mergedNotes,
+          });
+        }
+      } else if (claim.kind === 'followup_claim') {
+        if (liveStatus !== 'SENT') continue;
+        if (!(claim.tabName in followUpColsByTab)) {
+          followUpColsByTab[claim.tabName] = resolveFollowUpColumns_(sheet, { ensure: true });
+        }
+        const followUpCols = followUpColsByTab[claim.tabName];
+        if (!followUpCols.followupStageCol) continue;
+
+        const liveStage = String(
+          sheet.getRange(claim.rowIndex, followUpCols.followupStageCol).getValue() || ''
+        )
+          .trim()
+          .toUpperCase();
+        if (liveStage !== FOLLOWUP_CLAIM_STAGE) continue;
+
+        if (check.delivered) {
+          const auditNote =
+            '[' +
+            nowIso +
+            '] Recovered stale FOLLOWUP_SENDING claim via Gmail thread verification (finalized stage 2)';
+          const mergedNotes = sanitizeCellValue(
+            existingNotes ? existingNotes + ' | ' + auditNote : auditNote
+          );
+          if (
+            followUpCols.nextActionDateCol &&
+            followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1
+          ) {
+            writeRowCellsBatched_(sheet, claim.rowIndex, [
+              { col: 10, value: mergedNotes },
+              { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+            ]);
+            writeRowCellsBatched_(sheet, claim.rowIndex, [
+              { col: followUpCols.nextActionDateCol, value: '' },
+            ]);
+          } else {
+            const updates = [
+              { col: 10, value: mergedNotes },
+              { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+            ];
+            if (followUpCols.nextActionDateCol) {
+              updates.push({ col: followUpCols.nextActionDateCol, value: '' });
+            }
+            writeRowCellsBatched_(sheet, claim.rowIndex, updates);
+          }
+          pendingWritesCount++;
+          summary.resolvedFollowUpStage2++;
+          applyOutreachSnapshotRowMutation_(pipelineSnapshot, claim.tabName, claim.rowIndex, {
+            followupStage: MAX_FOLLOWUP_STAGE,
+            nextActionDate: '',
+            notes: mergedNotes,
+            followUpCols,
+          });
+        } else {
+          const backoffDate = computeNextActionDateIso(nowMs, FOLLOWUP_ERROR_BACKOFF_DAYS);
+          const auditNote =
+            '[' +
+            nowIso +
+            '] Recovered stale FOLLOWUP_SENDING claim: follow-up not found in Gmail thread (restored stage 1, backoff until ' +
+            backoffDate +
+            ')';
+          const mergedNotes = sanitizeCellValue(
+            existingNotes ? existingNotes + ' | ' + auditNote : auditNote
+          );
+          const updates = [
+            { col: 10, value: mergedNotes },
+            { col: followUpCols.followupStageCol, value: 1 },
+          ];
+          if (followUpCols.nextActionDateCol) {
+            updates.push({ col: followUpCols.nextActionDateCol, value: backoffDate });
+          }
+          writeRowCellsBatched_(sheet, claim.rowIndex, updates);
+          pendingWritesCount++;
+          summary.resolvedFollowUpRestored++;
+          applyOutreachSnapshotRowMutation_(pipelineSnapshot, claim.tabName, claim.rowIndex, {
+            followupStage: 1,
+            nextActionDate: backoffDate,
+            notes: mergedNotes,
+            followUpCols,
+          });
+        }
+      }
+    } catch (applyErr) {
+      summary.errors++;
+      invalidateOutreachTabSnapshot_(pipelineSnapshot, claim.tabName);
+      Logger.log(
+        'Warning: failed to apply stale-claim recovery for [' +
+          claim.tabName +
+          '] row ' +
+          claim.rowIndex +
+          ': ' +
+          applyErr
+      );
+    }
+  }
+
+  if (pendingWritesCount > 0) {
+    safeSpreadsheetFlush();
+  }
+
+  return summary;
+}
+
+/**
+ * End-to-end stale-claim reconciliation helper that scans loaded tab snapshots under ScriptLock,
+ * verifies any stale SENDING or FOLLOWUP_SENDING rows against Gmail OUTSIDE ScriptLock, and
+ * writes back verified states under ScriptLock. Safe to call standalone (checks active send lease)
+ * or inside a send runner that already holds OUTREACH_SEND_LEASE (opts.hasSendLease === true).
+ */
+function reconcileStaleOutreachClaims_(ss, options) {
+  const opts = options || {};
+  const spreadsheet = ss || getTargetSpreadsheet();
+  const pipelineSnapshot = opts.pipelineSnapshot || createOutreachPipelineSnapshot_(spreadsheet);
+  const startTimeMs =
+    typeof opts.startTimeMs === 'number' && Number.isFinite(opts.startTimeMs)
+      ? opts.startTimeMs
+      : Date.now();
+  const tabs = opts.tabs || [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+
+  if (opts.hasSendLease !== true) {
+    const existingLease = readOutreachSendLeaseUnlocked_();
+    if (existingLease && existingLease.expiresAtMs > Date.now()) {
+      return {
+        scanned: 0,
+        resolvedSent: 0,
+        resolvedError: 0,
+        resolvedFollowUpStage2: 0,
+        resolvedFollowUpRestored: 0,
+        unverified: 0,
+        errors: 0,
+        skippedActiveLease: true,
+      };
+    }
+  }
+
+  const staleClaims = withOutreachWriteLock_(
+    OUTREACH_SEND_LOCK_WAIT_MS,
+    'stale outreach claim scan',
+    () => collectStaleOutreachClaimsFromSnapshot_(spreadsheet, pipelineSnapshot, tabs)
+  );
+
+  if (staleClaims.length === 0) {
+    return {
+      scanned: 0,
+      resolvedSent: 0,
+      resolvedError: 0,
+      resolvedFollowUpStage2: 0,
+      resolvedFollowUpRestored: 0,
+      unverified: 0,
+      errors: 0,
+      skippedActiveLease: false,
+    };
+  }
+
+  const verifiedList = verifyStaleOutreachClaimsAgainstGmail_(staleClaims, {
+    startTimeMs,
+    selfAddresses: opts.selfAddresses || getOutreachSelfAddresses_(),
+  });
+
+  const summary = withOutreachWriteLock_(
+    INGEST_LOCK_WAIT_MS,
+    'stale outreach claim writeback',
+    () =>
+      applyVerifiedStaleOutreachClaims_(spreadsheet, verifiedList, {
+        pipelineSnapshot,
+      })
+  );
+  summary.skippedActiveLease = false;
+  return summary;
 }
 
 /**
@@ -6654,7 +7228,9 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       });
     } catch (writeErr) {
       invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
-      throw writeErr;
+      Logger.log(
+        `Warning: failed to write ERROR status for ${rowItem.recipient} (row ${rowItem.rowIndex}) after send failure (${err}); row remains SENDING for automatic Gmail-verified stale-SENDING reconciliation on the next run: ${writeErr}`
+      );
     }
     if (typeof context.formatErrorLog === 'function') {
       Logger.log(context.formatErrorLog(rowItem, err));
@@ -6713,70 +7289,95 @@ function batchSendActiveTabOutreach(targetTabName, options) {
       const batchSnapshot = createOutreachPipelineSnapshot_(ss);
 
       try {
-        let initOutcome;
-        try {
-          initOutcome = withOutreachWriteLock_(
-            OUTREACH_SEND_LOCK_WAIT_MS,
-            'batch outreach initial read',
-            () => {
-              let sheet = null;
-              if (targetTabName === OUTREACH_TAB_ES || targetTabName === OUTREACH_TAB_EN) {
-                sheet = ss.getSheetByName(targetTabName);
-              }
-              if (!sheet) sheet = ss.getActiveSheet();
-              if (
-                !sheet ||
-                (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)
-              ) {
-                sheet = ss.getSheetByName(OUTREACH_TAB_ES);
-              }
-              if (!sheet) {
-                throw new Error(
-                  'No se encontró la pestaña de outreach. Ejecuta la inicialización primero.'
-                );
-              }
-
-              const tabName = sheet.getName();
-              reconcilePendingOutreachSentLedger_(ss, { startTimeMs });
-              const preflight = validateOutreachSendPreflight_({
-                ss,
+        const runBatchInitialReadLocked = (verifiedStaleClaims) =>
+          withOutreachWriteLock_(OUTREACH_SEND_LOCK_WAIT_MS, 'batch outreach initial read', () => {
+            if (Array.isArray(verifiedStaleClaims) && verifiedStaleClaims.length > 0) {
+              applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
                 pipelineSnapshot: batchSnapshot,
-                compliancePrefix: `Blocked outreach send on ${tabName}`,
-                showAlert: true,
-                complianceAlertTitle: `Outreach Configuration Error — ${tabName}`,
-                bounceAlertTitle: `Outreach Batch Paused — ${tabName}`,
-                quotaAlertTitle: `Outreach Batch Stopped — ${tabName}`,
-                formatQuotaLog: (rem, res) =>
-                  `Batch send stopped before starting on ${tabName}: remaining Gmail quota (${rem}) is at or below reserve (${res}).`,
-                formatQuotaAlertBody: (rem, res) =>
-                  `Remaining Gmail quota (${rem}) is at or below the reserve (${res}). No emails were sent.`,
-                baseResult,
-                extraResultFields: { resumeScheduled: false },
               });
-              if (!preflight.ok) {
-                return {
-                  earlyOutcome: {
-                    result: preflight.result,
-                    alertTitle: preflight.alertTitle,
-                    alertBody: preflight.alertBody,
-                  },
-                };
-              }
+            }
 
-              const data = sheet.getDataRange().getValues();
-              const suppressedRecipients =
-                data.length > 1 ? buildSuppressedRecipientsMap(ss, batchSnapshot) : new Map();
-              const suppressionVersion = getOutreachSuppressionVersion_();
+            let sheet = null;
+            if (targetTabName === OUTREACH_TAB_ES || targetTabName === OUTREACH_TAB_EN) {
+              sheet = ss.getSheetByName(targetTabName);
+            }
+            if (!sheet) sheet = ss.getActiveSheet();
+            if (
+              !sheet ||
+              (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)
+            ) {
+              sheet = ss.getSheetByName(OUTREACH_TAB_ES);
+            }
+            if (!sheet) {
+              throw new Error(
+                'No se encontró la pestaña de outreach. Ejecuta la inicialización primero.'
+              );
+            }
+
+            const tabName = sheet.getName();
+            if (!verifiedStaleClaims) {
+              reconcilePendingOutreachSentLedger_(ss, {
+                startTimeMs,
+                pipelineSnapshot: batchSnapshot,
+              });
+              const staleClaims = collectStaleOutreachClaimsFromSnapshot_(ss, batchSnapshot, [
+                OUTREACH_TAB_EN,
+                OUTREACH_TAB_ES,
+              ]);
+              if (staleClaims.length > 0) {
+                return { staleClaims };
+              }
+            }
+
+            const preflight = validateOutreachSendPreflight_({
+              ss,
+              pipelineSnapshot: batchSnapshot,
+              compliancePrefix: `Blocked outreach send on ${tabName}`,
+              showAlert: true,
+              complianceAlertTitle: `Outreach Configuration Error — ${tabName}`,
+              bounceAlertTitle: `Outreach Batch Paused — ${tabName}`,
+              quotaAlertTitle: `Outreach Batch Stopped — ${tabName}`,
+              formatQuotaLog: (rem, res) =>
+                `Batch send stopped before starting on ${tabName}: remaining Gmail quota (${rem}) is at or below reserve (${res}).`,
+              formatQuotaAlertBody: (rem, res) =>
+                `Remaining Gmail quota (${rem}) is at or below the reserve (${res}). No emails were sent.`,
+              baseResult,
+              extraResultFields: { resumeScheduled: false },
+            });
+            if (!preflight.ok) {
               return {
-                sheet,
-                tabName,
-                preflight,
-                data,
-                suppressedRecipients,
-                suppressionVersion,
+                earlyOutcome: {
+                  result: preflight.result,
+                  alertTitle: preflight.alertTitle,
+                  alertBody: preflight.alertBody,
+                },
               };
             }
-          );
+
+            const data = sheet.getDataRange().getValues();
+            const suppressedRecipients =
+              data.length > 1 ? buildSuppressedRecipientsMap(ss, batchSnapshot) : new Map();
+            const suppressionVersion = getOutreachSuppressionVersion_();
+            return {
+              sheet,
+              tabName,
+              preflight,
+              data,
+              suppressedRecipients,
+              suppressionVersion,
+            };
+          });
+
+        let initOutcome;
+        try {
+          initOutcome = runBatchInitialReadLocked(null);
+          if (initOutcome && initOutcome.staleClaims && initOutcome.staleClaims.length > 0) {
+            const verifiedStaleClaims = verifyStaleOutreachClaimsAgainstGmail_(
+              initOutcome.staleClaims,
+              { startTimeMs }
+            );
+            initOutcome = runBatchInitialReadLocked(verifiedStaleClaims);
+          }
         } catch (lockErr) {
           if (lockErr && lockErr.code === 'locked') {
             return {
@@ -8548,16 +9149,28 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
       const ss = (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
       const effectiveSnapshot = pipelineSnapshot || createOutreachPipelineSnapshot_(ss);
       try {
-        let initOutcome;
-        try {
-          initOutcome = withOutreachWriteLock_(
+        const runDailyInitialReadLocked = (verifiedStaleClaims) =>
+          withOutreachWriteLock_(
             OUTREACH_SEND_LOCK_WAIT_MS,
             'daily bilingual outreach initial read',
             () => {
-              reconcilePendingOutreachSentLedger_(ss, {
-                startTimeMs: startedAt,
-                pipelineSnapshot: effectiveSnapshot,
-              });
+              if (Array.isArray(verifiedStaleClaims) && verifiedStaleClaims.length > 0) {
+                applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
+                  pipelineSnapshot: effectiveSnapshot,
+                });
+              } else {
+                reconcilePendingOutreachSentLedger_(ss, {
+                  startTimeMs: startedAt,
+                  pipelineSnapshot: effectiveSnapshot,
+                });
+                const staleClaims = collectStaleOutreachClaimsFromSnapshot_(ss, effectiveSnapshot, [
+                  OUTREACH_TAB_EN,
+                  OUTREACH_TAB_ES,
+                ]);
+                if (staleClaims.length > 0) {
+                  return { staleClaims };
+                }
+              }
               const configuredDailyCap = getConfiguredIntProperty(
                 DAILY_SEND_CAP_PROPERTY,
                 DEFAULT_DAILY_SEND_CAP,
@@ -8640,6 +9253,17 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
               };
             }
           );
+
+        let initOutcome;
+        try {
+          initOutcome = runDailyInitialReadLocked(null);
+          if (initOutcome && initOutcome.staleClaims && initOutcome.staleClaims.length > 0) {
+            const verifiedStaleClaims = verifyStaleOutreachClaimsAgainstGmail_(
+              initOutcome.staleClaims,
+              { startTimeMs: startedAt }
+            );
+            initOutcome = runDailyInitialReadLocked(verifiedStaleClaims);
+          }
         } catch (lockErr) {
           if (lockErr && lockErr.code === 'locked') {
             return lockedResult;
@@ -9041,6 +9665,30 @@ function messagesHaveExternalOrBounceMessage(messages, selfAddresses) {
 }
 
 /**
+ * Counts non-draft messages in a GmailMessage array sent by any address in selfAddresses.
+ */
+function countNonDraftSelfMessages_(messages, selfAddresses) {
+  if (!Array.isArray(messages) || messages.length === 0 || !selfAddresses) {
+    return 0;
+  }
+
+  let count = 0;
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (!msg) continue;
+    if (typeof msg.isDraft === 'function' && msg.isDraft()) {
+      continue;
+    }
+    const fromRaw = typeof msg.getFrom === 'function' ? msg.getFrom() : '';
+    const fromEmail = extractEmailAddress(fromRaw);
+    if (fromEmail && selfAddresses.has(fromEmail)) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
  * Inspects a GmailThread and returns true if it contains zero messages, an unidentifiable
  * sender, any bounce daemon message, or any non-draft message from an external sender.
  */
@@ -9173,133 +9821,153 @@ function sendDueFollowUps(options) {
         const todayIso = formatIsoDateOnly(startedAt);
         const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
 
-        let initOutcome;
-        try {
-          initOutcome = withOutreachWriteLock_(
-            OUTREACH_SEND_LOCK_WAIT_MS,
-            'follow-up initial read',
-            () => {
+        const runFollowUpInitialReadLocked = (verifiedStaleClaims) =>
+          withOutreachWriteLock_(OUTREACH_SEND_LOCK_WAIT_MS, 'follow-up initial read', () => {
+            if (Array.isArray(verifiedStaleClaims) && verifiedStaleClaims.length > 0) {
+              applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
+                pipelineSnapshot: effectiveSnapshot,
+              });
+            } else {
               reconcilePendingOutreachSentLedger_(ss, {
                 startTimeMs: startedAt,
                 pipelineSnapshot: effectiveSnapshot,
               });
-              const configuredDailyCap = getConfiguredIntProperty(
-                DAILY_SEND_CAP_PROPERTY,
-                DEFAULT_DAILY_SEND_CAP,
-                1
-              );
-              const maxSends =
-                typeof opts.maxSends === 'number' && Number.isFinite(opts.maxSends)
-                  ? Math.max(0, Math.min(configuredDailyCap, Math.floor(opts.maxSends)))
-                  : configuredDailyCap;
-
-              const preflight = validateOutreachSendPreflight_({
+              const staleClaims = collectStaleOutreachClaimsFromSnapshot_(
                 ss,
-                pipelineSnapshot: effectiveSnapshot,
-                compliancePrefix: 'Blocked outreach follow-up send',
-                showAlert,
-                complianceAlertTitle: 'Follow-Up Configuration Error',
-                bounceAlertTitle: 'Follow-Up Pass Paused — Bounce Circuit Breaker',
-                quotaAlertTitle: 'Follow-Up Pass Stopped',
-                maxSends,
-                formatQuotaLog: (rem, res) =>
-                  `Follow-up pass stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
-                formatQuotaAlertBody: (rem, res) =>
-                  `Remaining Gmail quota (${rem}) is at or below reserve (${res}). No follow-ups were sent.`,
-                baseResult,
-              });
-              if (!preflight.ok) {
-                return {
-                  earlyOutcome: {
-                    result: preflight.result,
-                    alertTitle: preflight.alertTitle,
-                    alertBody: preflight.alertBody,
-                  },
-                };
+                effectiveSnapshot,
+                tabs
+              );
+              if (staleClaims.length > 0) {
+                return { staleClaims };
+              }
+            }
+            const configuredDailyCap = getConfiguredIntProperty(
+              DAILY_SEND_CAP_PROPERTY,
+              DEFAULT_DAILY_SEND_CAP,
+              1
+            );
+            const maxSends =
+              typeof opts.maxSends === 'number' && Number.isFinite(opts.maxSends)
+                ? Math.max(0, Math.min(configuredDailyCap, Math.floor(opts.maxSends)))
+                : configuredDailyCap;
+
+            const preflight = validateOutreachSendPreflight_({
+              ss,
+              pipelineSnapshot: effectiveSnapshot,
+              compliancePrefix: 'Blocked outreach follow-up send',
+              showAlert,
+              complianceAlertTitle: 'Follow-Up Configuration Error',
+              bounceAlertTitle: 'Follow-Up Pass Paused — Bounce Circuit Breaker',
+              quotaAlertTitle: 'Follow-Up Pass Stopped',
+              maxSends,
+              formatQuotaLog: (rem, res) =>
+                `Follow-up pass stopped before starting: remaining quota (${rem}) <= reserve (${res}).`,
+              formatQuotaAlertBody: (rem, res) =>
+                `Remaining Gmail quota (${rem}) is at or below reserve (${res}). No follow-ups were sent.`,
+              baseResult,
+            });
+            if (!preflight.ok) {
+              return {
+                earlyOutcome: {
+                  result: preflight.result,
+                  alertTitle: preflight.alertTitle,
+                  alertBody: preflight.alertBody,
+                },
+              };
+            }
+
+            const blockedRecipients = buildFollowUpBlockedRecipientsSet(ss, effectiveSnapshot);
+            const suppressionVersion = getOutreachSuppressionVersion_();
+            const tabWork = [];
+
+            for (let t = 0; t < tabs.length; t++) {
+              const tabName = tabs[t];
+              const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
+              if (!tabSnapshot || !tabSnapshot.sheet) continue;
+              const sheet = tabSnapshot.sheet;
+              const followUpCols = tabSnapshot.followUpCols || {};
+              if (
+                !followUpCols.threadIdCol ||
+                !followUpCols.followupStageCol ||
+                !followUpCols.nextActionDateCol
+              ) {
+                continue;
               }
 
-              const blockedRecipients = buildFollowUpBlockedRecipientsSet(ss, effectiveSnapshot);
-              const suppressionVersion = getOutreachSuppressionVersion_();
-              const tabWork = [];
+              const tabCandidates = [];
+              for (let r = 0; r < tabSnapshot.rows.length; r++) {
+                const row = tabSnapshot.rows[r];
+                const status = String(row.status || '')
+                  .trim()
+                  .toUpperCase();
+                if (status !== 'SENT') continue;
 
-              for (let t = 0; t < tabs.length; t++) {
-                const tabName = tabs[t];
-                const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, effectiveSnapshot);
-                if (!tabSnapshot || !tabSnapshot.sheet) continue;
-                const sheet = tabSnapshot.sheet;
-                const followUpCols = tabSnapshot.followUpCols || {};
-                if (
-                  !followUpCols.threadIdCol ||
-                  !followUpCols.followupStageCol ||
-                  !followUpCols.nextActionDateCol
-                ) {
-                  continue;
-                }
+                const stage = parseInt(String(row.followupStage || '').trim(), 10);
+                if (stage !== 1) continue;
 
-                const tabCandidates = [];
-                for (let r = 0; r < tabSnapshot.rows.length; r++) {
-                  const row = tabSnapshot.rows[r];
-                  const status = String(row.status || '')
-                    .trim()
-                    .toUpperCase();
-                  if (status !== 'SENT') continue;
-
-                  const stage = parseInt(String(row.followupStage || '').trim(), 10);
-                  if (stage !== 1) continue;
-
-                  const threadId = String(row.threadId || '')
-                    .replace(/^'/, '')
-                    .trim();
-                  if (!threadId) {
-                    tabCandidates.push({
-                      rowIndex: row.rowIndex,
-                      row,
-                      threadId: '',
-                      recipient: '',
-                      missingThreadId: true,
-                      thread: null,
-                      messages: null,
-                    });
-                    continue;
-                  }
-
-                  const nextActionIso = normalizeIsoDateOnly(row.nextActionDate);
-                  if (!nextActionIso || nextActionIso > todayIso) {
-                    continue;
-                  }
-
-                  const recipient = String(row.recipientEmail || '')
-                    .trim()
-                    .toLowerCase();
+                const threadId = String(row.threadId || '')
+                  .replace(/^'/, '')
+                  .trim();
+                if (!threadId) {
                   tabCandidates.push({
                     rowIndex: row.rowIndex,
                     row,
-                    threadId,
-                    recipient,
-                    missingThreadId: false,
+                    threadId: '',
+                    recipient: '',
+                    missingThreadId: true,
                     thread: null,
                     messages: null,
                   });
+                  continue;
                 }
 
-                tabWork.push({
-                  tabName,
-                  isSpanish: tabName === OUTREACH_TAB_ES,
-                  sheet,
-                  followUpCols,
-                  tabCandidates,
+                const nextActionIso = normalizeIsoDateOnly(row.nextActionDate);
+                if (!nextActionIso || nextActionIso > todayIso) {
+                  continue;
+                }
+
+                const recipient = String(row.recipientEmail || '')
+                  .trim()
+                  .toLowerCase();
+                tabCandidates.push({
+                  rowIndex: row.rowIndex,
+                  row,
+                  threadId,
+                  recipient,
+                  missingThreadId: false,
+                  thread: null,
+                  messages: null,
                 });
               }
 
-              return {
-                maxSends,
-                preflight,
-                blockedRecipients,
-                suppressionVersion,
-                tabWork,
-              };
+              tabWork.push({
+                tabName,
+                isSpanish: tabName === OUTREACH_TAB_ES,
+                sheet,
+                followUpCols,
+                tabCandidates,
+              });
             }
-          );
+
+            return {
+              maxSends,
+              preflight,
+              blockedRecipients,
+              suppressionVersion,
+              tabWork,
+            };
+          });
+
+        let initOutcome;
+        try {
+          initOutcome = runFollowUpInitialReadLocked(null);
+          if (initOutcome && initOutcome.staleClaims && initOutcome.staleClaims.length > 0) {
+            const verifiedStaleClaims = verifyStaleOutreachClaimsAgainstGmail_(
+              initOutcome.staleClaims,
+              { startTimeMs: startedAt }
+            );
+            initOutcome = runFollowUpInitialReadLocked(verifiedStaleClaims);
+          }
         } catch (lockErr) {
           if (lockErr && lockErr.code === 'locked') {
             return {
@@ -9478,6 +10146,70 @@ function sendDueFollowUps(options) {
               const threadId = candidate.threadId;
               const company = String(row.company || '').trim();
 
+              if (
+                countNonDraftSelfMessages_(candidate.messages, selfAddresses) >= MAX_FOLLOWUP_STAGE
+              ) {
+                try {
+                  withOutreachWriteLock_(
+                    OUTREACH_SEND_LOCK_WAIT_MS,
+                    'follow-up already-sent stage promotion',
+                    () => {
+                      const liveStageRaw = String(
+                        sheet.getRange(rowIndex, followUpCols.followupStageCol).getValue() || ''
+                      ).trim();
+                      const liveStageNum = parseInt(liveStageRaw, 10);
+                      if (
+                        liveStageNum === 1 ||
+                        liveStageRaw.toUpperCase() === FOLLOWUP_CLAIM_STAGE
+                      ) {
+                        const promoNote =
+                          '[' +
+                          new Date().toISOString() +
+                          '] Follow-up already present in Gmail thread (promoted to stage 2)';
+                        const liveNotes = String(
+                          sheet.getRange(rowIndex, 10).getValue() || ''
+                        ).trim();
+                        const mergedNotes = sanitizeCellValue(
+                          liveNotes ? liveNotes + ' | ' + promoNote : promoNote
+                        );
+                        if (followUpCols.nextActionDateCol < followUpCols.followupStageCol - 1) {
+                          writeRowCellsBatched_(sheet, rowIndex, [
+                            { col: 10, value: mergedNotes },
+                            { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                          ]);
+                          writeRowCellsBatched_(sheet, rowIndex, [
+                            { col: followUpCols.nextActionDateCol, value: '' },
+                          ]);
+                        } else {
+                          writeRowCellsBatched_(sheet, rowIndex, [
+                            { col: 10, value: mergedNotes },
+                            { col: followUpCols.followupStageCol, value: MAX_FOLLOWUP_STAGE },
+                            { col: followUpCols.nextActionDateCol, value: '' },
+                          ]);
+                        }
+                        applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                          followupStage: MAX_FOLLOWUP_STAGE,
+                          nextActionDate: '',
+                          notes: mergedNotes,
+                        });
+                      }
+                    }
+                  );
+                } catch (promoErr) {
+                  Logger.log(
+                    'Warning: failed to promote already-followed-up row [' +
+                      tabName +
+                      '] row ' +
+                      rowIndex +
+                      ': ' +
+                      promoErr
+                  );
+                }
+                blockedRecipients.add(recipient);
+                skippedCount++;
+                continue;
+              }
+
               let preSendCheck;
               try {
                 preSendCheck = withOutreachWriteLock_(
@@ -9531,6 +10263,36 @@ function sendDueFollowUps(options) {
                       );
                       return { proceed: false };
                     }
+
+                    const liveStageRaw = String(
+                      sheet.getRange(rowIndex, followUpCols.followupStageCol).getValue() || ''
+                    ).trim();
+                    const liveStageNum = parseInt(liveStageRaw, 10);
+                    if (liveStageNum !== 1 || liveStageRaw.toUpperCase() === FOLLOWUP_CLAIM_STAGE) {
+                      applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                        followupStage: liveStageRaw,
+                      });
+                      Logger.log(
+                        'Skipped 7-day follow-up [' +
+                          tabName +
+                          '] row ' +
+                          rowIndex +
+                          ' (' +
+                          recipient +
+                          '): live Follow-Up Stage is ' +
+                          (liveStageRaw || '(blank)') +
+                          ' (expected 1)'
+                      );
+                      return { proceed: false };
+                    }
+
+                    writeRowCellsBatched_(sheet, rowIndex, [
+                      { col: followUpCols.followupStageCol, value: FOLLOWUP_CLAIM_STAGE },
+                    ]);
+                    safeSpreadsheetFlush();
+                    applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                      followupStage: FOLLOWUP_CLAIM_STAGE,
+                    });
                     return { proceed: true };
                   }
                 );
@@ -9697,10 +10459,12 @@ function sendDueFollowUps(options) {
                         const sanitizedErrNotes = sanitizeCellValue(mergedErrNotes);
                         writeRowCellsBatched_(sheet, rowIndex, [
                           { col: 10, value: sanitizedErrNotes },
+                          { col: followUpCols.followupStageCol, value: 1 },
                           { col: followUpCols.nextActionDateCol, value: backoffDate },
                         ]);
                         hasPendingFlush = true;
                         applyOutreachSnapshotRowMutation_(effectiveSnapshot, tabName, rowIndex, {
+                          followupStage: 1,
                           nextActionDate: backoffDate,
                           notes: sanitizedErrNotes,
                         });
@@ -10608,6 +11372,117 @@ function resetErrorsToReady() {
     Logger.log('resetErrorsToReady complete on ' + tabName + '. Reset: ' + resetCount);
     return { reset: resetCount, cancelled: false };
   });
+}
+
+/**
+ * Operator recovery helper: acquires OUTREACH_SEND_LEASE so no concurrent send run is active,
+ * reconciles any pending sent ledger entries, and runs Gmail-verified recovery for stale
+ * SENDING and FOLLOWUP_SENDING rows across outreach tabs. Never resets SENDING directly to READY.
+ */
+function recoverStaleSendingRows(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const showAlert = opts.showAlert !== false;
+  const startTimeMs = Date.now();
+  const lockedResult = {
+    ledgerReconciled: 0,
+    scanned: 0,
+    resolvedSent: 0,
+    resolvedError: 0,
+    resolvedFollowUpStage2: 0,
+    resolvedFollowUpRestored: 0,
+    unverified: 0,
+    errors: 0,
+    stoppedReason: 'locked',
+  };
+
+  const outcome = withOutreachSendLease_(
+    {
+      runner: 'recoverStaleSendingRows',
+      returnOutcome: true,
+      lockedLogMessage:
+        'recoverStaleSendingRows skipped: another outreach send run is currently active.',
+      showAlert,
+      lockedAlertTitle: 'Recuperación SENDING omitida',
+      lockedAlertBody:
+        'Hay otro envío de outreach activo en este momento. Espera a que termine antes de recuperar filas en SENDING.',
+      lockedResult,
+    },
+    () => {
+      const ss = getTargetSpreadsheet();
+      const pipelineSnapshot = createOutreachPipelineSnapshot_(ss);
+      const tabs =
+        Array.isArray(opts.tabs) && opts.tabs.length > 0
+          ? opts.tabs
+          : [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+
+      const ledgerSummary = withOutreachWriteLock_(
+        OUTREACH_SEND_LOCK_WAIT_MS,
+        'operator stale-SENDING ledger reconciliation',
+        () =>
+          reconcilePendingOutreachSentLedger_(ss, {
+            startTimeMs,
+            pipelineSnapshot,
+          })
+      );
+
+      const staleSummary = reconcileStaleOutreachClaims_(ss, {
+        startTimeMs,
+        pipelineSnapshot,
+        hasSendLease: true,
+        tabs,
+      });
+
+      const result = {
+        ledgerReconciled: ledgerSummary.reconciled || 0,
+        scanned: staleSummary.scanned || 0,
+        resolvedSent: staleSummary.resolvedSent || 0,
+        resolvedError: staleSummary.resolvedError || 0,
+        resolvedFollowUpStage2: staleSummary.resolvedFollowUpStage2 || 0,
+        resolvedFollowUpRestored: staleSummary.resolvedFollowUpRestored || 0,
+        unverified: staleSummary.unverified || 0,
+        errors: (ledgerSummary.errors || 0) + (staleSummary.errors || 0),
+        stoppedReason: 'completed',
+      };
+
+      Logger.log(
+        'recoverStaleSendingRows complete: ledger=' +
+          result.ledgerReconciled +
+          ', sent=' +
+          result.resolvedSent +
+          ', error=' +
+          result.resolvedError +
+          ', followupStage2=' +
+          result.resolvedFollowUpStage2 +
+          ', followupRestored=' +
+          result.resolvedFollowUpRestored +
+          ', unverified=' +
+          result.unverified
+      );
+
+      const alertTitle = showAlert ? 'Recuperación SENDING completada' : null;
+      const alertBody = showAlert
+        ? 'Entradas del ledger reconciliadas: ' +
+          result.ledgerReconciled +
+          '\nFilas SENDING promovidas a SENT (verificadas en Gmail): ' +
+          result.resolvedSent +
+          '\nFilas SENDING marcadas como ERROR (no encontradas en Gmail): ' +
+          result.resolvedError +
+          '\nSeguimientos finalizados a etapa 2: ' +
+          result.resolvedFollowUpStage2 +
+          '\nSeguimientos restaurados a etapa 1 (con backoff): ' +
+          result.resolvedFollowUpRestored +
+          '\nNo verificables / errores: ' +
+          (result.unverified + result.errors)
+        : null;
+
+      return { result, alertTitle, alertBody };
+    }
+  );
+
+  if (outcome && outcome.alertTitle && outcome.alertBody) {
+    showUiAlertIfAvailable(outcome.alertTitle, outcome.alertBody);
+  }
+  return outcome ? outcome.result : lockedResult;
 }
 
 /**
