@@ -11,10 +11,9 @@
   display: none;
 }
 .fa-dropdown-listbox {
-  flex: 1 1 auto;
+  flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden auto;
 }
 .fa-dropdown-feedback {
   flex-shrink: 0;
@@ -31,9 +30,9 @@
   background: var(--fa-dropdown-bg);
   color: var(--fa-dropdown-text);
   transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -44,7 +43,7 @@
   min-width: 0;
 }
 .fa-dropdown-row:last-child {
-  border-bottom: none;
+  border-bottom: 0;
 }
 .fa-dropdown-row:hover {
   background: var(--fa-dropdown-hover-bg);
@@ -55,8 +54,7 @@
   color: var(--fa-text-strong);
 }
 .fa-dropdown-row .fa-row-badge {
-  font-size: 0.625rem;
-  font-family: monospace;
+  font: 0.625rem monospace;
   color: var(--fa-dropdown-badge-text);
   background: var(--fa-dropdown-badge-bg);
   padding: 2px 8px;
@@ -66,7 +64,6 @@
 }
 @media (max-width: 480px) {
   .fa-dropdown-row {
-    min-height: 44px;
     gap: 4px 6px;
     padding: 10px 12px;
   }
@@ -104,14 +101,17 @@
 }
 .fa-dropdown-row .fa-match-highlight {
   color: rgb(var(--fa-accent-rgb, 4, 120, 87));
-  background: transparent;
+  background: 0;
   font-weight: 800;
 }
-.fa-dropdown-loading {
+.fa-dropdown-loading,
+.fa-dropdown-empty {
   padding: 12px 16px;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--fa-text-muted);
+}
+.fa-dropdown-loading {
   letter-spacing: 0.04em;
   display: flex;
   align-items: center;
@@ -133,12 +133,8 @@
   }
 }
 .fa-dropdown-empty {
-  padding: 12px 16px;
   background: var(--fa-dropdown-bg);
-  color: var(--fa-text-muted);
   border-top: 1px solid var(--fa-dropdown-border);
-  font-size: 0.8125rem;
-  font-weight: 600;
   line-height: 1.4;
   text-align: left;
 }
@@ -425,6 +421,15 @@ input.fa-has-clear-btn {
   color: #2a1700;
   box-shadow: 0 6px 18px -4px #ee980066;
 }
+[data-contrast=high] .fa-post-game-next-cta[data-cta-mode=resume] {
+  background:
+    linear-gradient(
+      90deg,
+      var(--fa-cta-start),
+      var(--fa-cta-end));
+  color: var(--fa-cta-text);
+  box-shadow: 0 0 0 2px var(--fa-border-strong);
+}
 .fa-post-game-next-cta-title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -512,7 +517,7 @@ input.fa-has-clear-btn {
   color: var(--fa-rarity-rarest-text);
 }
 .fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-radius: 4px;
 }

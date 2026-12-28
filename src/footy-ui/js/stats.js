@@ -217,7 +217,7 @@ export function computeLobbyStatsData(referenceDate) {
       id: regEntry.id,
       name: statsT(regEntry.nameKey, regEntry.defaultName),
       icon: regEntry.icon || 'sports_soccer',
-      color: regEntry.color || '#00f0ff',
+      color: regEntry.color || '#0ea5e9',
       href: FootyDailyProgress.resolveGameUrl(regEntry, { context: 'hub', lang }),
       status,
       data,

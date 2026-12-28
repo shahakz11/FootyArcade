@@ -540,6 +540,9 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
     overflow-wrap: anywhere;
   }
 }
+.fa-streak-risk-cta-short {
+  display: none;
+}
 @media (max-width: 479px) {
   #fa-streak-risk-banner {
     flex-direction: row;

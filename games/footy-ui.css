@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=144) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=145) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -380,11 +380,11 @@
   --fa-accent-badge-bg-alpha: 0.12;
   --fa-accent-badge-border-alpha: 0.38;
   --fa-accent-hover-border-alpha: 0.4;
-  --fa-accent-cyan: #00f0ff;
+  --fa-accent-cyan: #38bdf8;
   --fa-accent-cyan-rgb:
-    0,
-    240,
-    255;
+    56,
+    189,
+    248;
   --fa-accent-green: #10b981;
   --fa-accent-green-rgb:
     16,
@@ -1335,6 +1335,22 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   border: 1.5px solid currentColor;
   opacity: 0.55;
 }
+[data-contrast=high] .fa-nav-status-dot--won {
+  background: var(--fa-correct-hex);
+  box-shadow: 0 0 0 1px rgba(var(--fa-correct-rgb), 0.55);
+}
+[data-contrast=high] .fa-nav-status-dot--partial {
+  background: var(--fa-partial-text);
+  box-shadow: 0 0 0 1px rgba(var(--fa-partial-rgb), 0.55);
+}
+[data-contrast=high] .fa-nav-status-dot--loss {
+  background: var(--fa-error-hex);
+  box-shadow: 0 0 0 1px rgba(var(--fa-error-rgb), 0.55);
+}
+[data-contrast=high] .fa-nav-status-dot--in_progress {
+  background: var(--fa-in-progress-text);
+  box-shadow: 0 0 0 1px rgba(var(--fa-in-progress-rgb), 0.55);
+}
 #puzzle-badge {
   font-family: monospace;
   font-size: 0.625rem;
@@ -1834,7 +1850,7 @@ input#guess-input:hover {
   border-color: #a3a3a3;
 }
 input#guess-input:focus {
-  border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
 }
 input#guess-input::placeholder {
   color: var(--fa-text-placeholder, #a3a3a3);
@@ -1846,10 +1862,10 @@ select.fa-feedback-input:focus-visible,
 textarea.fa-feedback-input:focus-visible,
 textarea.fa-manual-copy-textarea:focus-visible,
 .fa-feedback-input:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
-  border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
-  box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(0, 240, 255, 0.2));
+  border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
+  box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
 }
 :root[data-theme=light] input#guess-input:focus-visible,
 :root[data-theme=light] input.fa-feedback-input:focus-visible,
@@ -2453,7 +2469,7 @@ footer div:has(> .fa-social-link) {
   line-height: 1.15;
 }
 .fa-scroll-region:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-radius: 6px;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
