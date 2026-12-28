@@ -6314,6 +6314,88 @@ async function runTests() {
     timerPnp.exitToSolo();
   }
 
+  // 26. Async FootyDialogProxy.open preserves in-dialog focus moved before dialog chunk resolves
+  {
+    const { pnp, window: win } = createTestEnv({
+      pathname: '/games/top_transfers.html',
+      search: '?mode=pass-and-play',
+    });
+    const doc = win.document;
+    const modalEls = Object.create(null);
+    const origGetById = doc.getElementById.bind(doc);
+    let resolveDialogLoad = null;
+    let resolvedInitialFocus = null;
+    let pendingOpts = null;
+
+    doc.getElementById = (id) => {
+      const existing = origGetById(id);
+      if (existing) return existing;
+      if (id === 'fa-pnp-p1-input' || id === 'fa-pnp-p2-input') {
+        if (!modalEls[id]) {
+          modalEls[id] = createFakeElement('input');
+          modalEls[id].id = id;
+        }
+        return modalEls[id];
+      }
+      return null;
+    };
+
+    win.FootyUI.FootyDialog = {
+      open: (el, opts) => {
+        el.contains = (node) =>
+          node === el ||
+          node === modalEls['fa-pnp-p1-input'] ||
+          node === modalEls['fa-pnp-p2-input'];
+        pendingOpts = opts;
+        return new Promise((resolve) => {
+          resolveDialogLoad = () => {
+            resolvedInitialFocus = pendingOpts.initialFocus;
+            resolve({ el });
+          };
+        });
+      },
+      close: () => true,
+      isOpen: () => false,
+    };
+
+    const adapter = {
+      gameId: 'top_transfers',
+      initialLives: 5,
+      anchorSelector: '#arena-section',
+      getPuzzleNum: () => 1,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+
+    pnp.openSetup(adapter);
+    const setupModal = origGetById('fa-pnp-setup-modal');
+    assert.ok(setupModal, 'async FootyDialog setup modal must mount');
+    assert.strictEqual(
+      pendingOpts.initialFocus,
+      modalEls['fa-pnp-p1-input'],
+      'initialFocus must start as p1Input before user moves focus'
+    );
+
+    // User moves focus to p2Input while dialog chunk is still loading
+    (setupModal.listeners.focusin || []).forEach((fn) =>
+      fn({ target: modalEls['fa-pnp-p2-input'] })
+    );
+    resolveDialogLoad();
+    await new Promise((r) => setTimeout(r, 0));
+
+    assert.strictEqual(
+      resolvedInitialFocus,
+      modalEls['fa-pnp-p2-input'],
+      'async FootyDialog.open must preserve p2Input focus instead of stealing focus back to p1Input'
+    );
+    assert.strictEqual(
+      (setupModal.listeners.focusin || []).length,
+      0,
+      'pending focusin listener must be cleaned up after dialog chunk resolves'
+    );
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

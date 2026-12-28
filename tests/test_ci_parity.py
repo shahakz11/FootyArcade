@@ -3106,6 +3106,149 @@ jobs:
             "setup-playwright-chromium action must key its Playwright Chromium cache on requirements.txt",
         )
 
+    def test_python_pipeline_sharding_and_agents_parity(self):
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        ci_blocks = _parse_workflow_job_blocks(ci_text)
+
+        pipeline_block = ci_blocks["python-pipeline-tests"]
+        self.assertIn("name: Python Pipeline Tests (${{ matrix.name }})", pipeline_block)
+        self.assertIn("fail-fast: false", pipeline_block)
+        self.assertIn("uses: ./.github/actions/setup-ffmpeg", pipeline_block)
+        self.assertIn("uses: ./.github/actions/setup-python-pipeline", pipeline_block)
+
+        # Split matrix include entries by "- shard:" and verify 2 shards with zero target overlap
+        shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", pipeline_block)
+        shard_ids = shard_sections[1::2]
+        shard_bodies = shard_sections[2::2]
+        self.assertEqual(
+            shard_ids,
+            ["1", "2"],
+            f"Expected 2 Python pipeline shards (1, 2), got {shard_ids}",
+        )
+
+        steps_block = shard_bodies[-1].split("\n    steps:", 1)[1]
+        shard_bodies[-1] = shard_bodies[-1].split("\n    steps:", 1)[0]
+
+        seen_names: list[str] = []
+        seen_targets: dict[tuple[Path, str | None], str] = {}
+        ci_shard_targets: dict[tuple[str, str], list[tuple[Path, str | None]]] = {}
+        overlaps: list[str] = []
+        for shard_id, body in zip(shard_ids, shard_bodies):
+            name_match = re.search(r"(?m)^\s*name:\s*([A-Za-z0-9_-]+)\s*$", body)
+            self.assertIsNotNone(
+                name_match, f"Python pipeline shard {shard_id} must declare a shard name"
+            )
+            shard_name = name_match.group(1)
+            seen_names.append(shard_name)
+
+            targets = _extract_python_test_targets(body)
+            self.assertGreater(
+                len(targets),
+                0,
+                f"Python pipeline shard {shard_id} must declare at least one test target",
+            )
+            ci_shard_targets[(shard_id, shard_name)] = targets
+            for target in targets:
+                if target in seen_targets:
+                    rel = target[0].relative_to(REPO_ROOT)
+                    label = f"{rel}::{target[1]}" if target[1] else str(rel)
+                    overlaps.append(
+                        f"{label} duplicated in shards {seen_targets[target]} and {shard_id}"
+                    )
+                else:
+                    seen_targets[target] = shard_id
+
+        self.assertEqual(
+            seen_names,
+            ["scheduler-suite", "pipeline-suite"],
+            f"Unexpected Python pipeline shard names: {seen_names}",
+        )
+        self.assertEqual(
+            ci_shard_targets[("1", "scheduler-suite")],
+            [(REPO_ROOT / "tests/test_contextual_scheduler.py", None)],
+            "Shard 1 (scheduler-suite) must run tests/test_contextual_scheduler.py",
+        )
+        self.assertEqual(
+            len(ci_shard_targets[("2", "pipeline-suite")]),
+            33,
+            "Shard 2 (pipeline-suite) must run all remaining 33 pipeline test targets",
+        )
+        self.assertEqual(
+            overlaps,
+            [],
+            f"Python pipeline shards have overlapping targets: {overlaps}",
+        )
+
+        # Verify every Pillow test target in python-pipeline-tests is covered across shards
+        all_shard_targets = set(seen_targets)
+        self.assertEqual(
+            all_shard_targets,
+            set(_extract_python_test_targets(pipeline_block)),
+            "All python-pipeline-tests targets must be declared inside the 2-shard matrix",
+        )
+        self.assertIn(
+            (REPO_ROOT / "tests/test_seo_robots_sitemap.py", "TestSocialSharePngHelper"),
+            all_shard_targets,
+            "Pillow social share PNG helper test must remain covered in python-pipeline-tests shards",
+        )
+
+        self.assertIn(
+            "SHARD_UNITTEST_TARGETS: ${{ matrix.unittest_targets }}",
+            steps_block,
+            "python-pipeline-tests must pass matrix.unittest_targets via SHARD_UNITTEST_TARGETS env",
+        )
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip --shard-tests",
+            steps_block,
+            "python-pipeline-tests must invoke scripts/run_unittest.py --fail-on-skip --shard-tests",
+        )
+
+        # Verify ci-gate continues to aggregate python-pipeline-tests
+        ci_gate_block = ci_blocks["ci-gate"]
+        self.assertIn("python-pipeline-tests", ci_gate_block)
+        self.assertIn("needs.python-pipeline-tests.result", ci_gate_block)
+
+        # Verify AGENTS.md Python Pipeline Tests shard commands match ci.yml targets exactly
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        agents_pipeline_block_match = re.search(
+            r"Python Pipeline Tests[\s\S]*?```bash\n(?P<block>[\s\S]*?)```",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            agents_pipeline_block_match,
+            "AGENTS.md must contain a bash code block under Python Pipeline Tests",
+        )
+        assert agents_pipeline_block_match is not None
+        agents_shard_parts = re.split(
+            r"(?m)^\s*#\s*Shard\s+(\d+)\s+\(([A-Za-z0-9_-]+)[^)]*\)\s*$",
+            agents_pipeline_block_match.group("block"),
+        )
+        doc_shard_ids = agents_shard_parts[1::3]
+        doc_shard_names = agents_shard_parts[2::3]
+        doc_shard_bodies = agents_shard_parts[3::3]
+        self.assertEqual(
+            doc_shard_ids,
+            shard_ids,
+            f"AGENTS.md Python Pipeline Tests shard IDs {doc_shard_ids} must match ci.yml {shard_ids}",
+        )
+        self.assertEqual(
+            doc_shard_names,
+            seen_names,
+            f"AGENTS.md Python Pipeline Tests shard names {doc_shard_names} must match ci.yml {seen_names}",
+        )
+        for doc_id, doc_name, doc_body in zip(doc_shard_ids, doc_shard_names, doc_shard_bodies):
+            self.assertIn(
+                "scripts/run_unittest.py --fail-on-skip --shard-tests",
+                doc_body,
+                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip --shard-tests",
+            )
+            doc_targets = _extract_python_test_targets(doc_body)
+            self.assertEqual(
+                doc_targets,
+                ci_shard_targets[(doc_id, doc_name)],
+                f"AGENTS.md Shard {doc_id} ({doc_name}) targets must match .github/workflows/ci.yml",
+            )
+
     def test_playwright_e2e_sharding_aggregator_and_cached_deps_guard(self):
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
         ci_blocks = _parse_workflow_job_blocks(ci_text)

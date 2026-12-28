@@ -193,12 +193,48 @@ Notes:
 4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only, zero-skip enforced:
    Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-shard` (aggregated directly by `ci-gate`) and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
-5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` + `ffmpeg`, zero-skip enforced:
-   Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling, plus the Pillow social share PNG helper suite) via `python3 scripts/run_unittest.py --fail-on-skip`:
+5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` (excluding `playwright`/`greenlet` in CI) + `ffmpeg`, zero-skip enforced. Suites are sharded across 2 parallel matrix runners (`fail-fast: false`) with `--shard-tests` enabled and aggregated directly under `CI Gate (All Tests & Builds)` (`ci-gate`):
    ```bash
-   python3 scripts/run_unittest.py --fail-on-skip tests.test_seo_robots_sitemap.TestSocialSharePngHelper
+   # Shard 1 (scheduler-suite)
+   python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
+     tests/test_contextual_scheduler.py
+
+   # Shard 2 (pipeline-suite)
+   python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
+     tests/test_alias_portal.py \
+     tests/test_arcade_video_pipeline.py \
+     tests/test_avatar_assets.py \
+     tests/test_career_flight_short.py \
+     tests/test_end_to_end_pipeline.py \
+     tests/test_extract_linem_up_video_payload.py \
+     tests/test_h2h_carousel_pipeline.py \
+     tests/test_instagram_deduplication.py \
+     tests/test_optimize_web_images.py \
+     tests/test_played_with_e2e_pipeline.py \
+     tests/test_played_with_short.py \
+     tests/test_player_chain_phases.py \
+     tests/test_player_stats_aggregator.py \
+     tests/test_render_helpers.py \
+     tests/test_render_linemup_short.py \
+     tests/test_render_performance_and_cleanup.py \
+     tests/test_short_form_safe_zone_and_brand.py \
+     tests/test_short_video_timing.py \
+     tests/test_shorts_pipeline_reliability.py \
+     tests/test_shorts_schedule_parity.py \
+     tests/test_teammates_dataset.py \
+     tests/test_teammates_short.py \
+     tests/test_this_and_that_renderer.py \
+     tests/test_top_scorers_integrity.py \
+     tests/test_transfer_destination_filtering.py \
+     tests/test_upload_daily_shorts.py \
+     tests/test_upload_scheduling.py \
+     tests.test_csv_prefix_utils.TestReadExistingCsvPrefixRealPandas \
+     tests.test_seo_robots_sitemap.TestSocialSharePngHelper \
+     tests.test_single_pass_and_broll_gating.TestAudioSfxStreamCopyMux \
+     tests.test_single_pass_and_broll_gating.TestThisAndThatDeduplication \
+     tests.test_single_pass_and_broll_gating.TestPilFallbackAspectPreservation \
+     tests.test_single_pass_and_broll_gating.TestSinglePassRendererContracts
    ```
-   See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
 6. **Playwright E2E Tests (`playwright-e2e-shard`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 4 parallel matrix runners (`fail-fast: false`) and aggregated directly under `CI Gate (All Tests & Builds)` (`ci-gate`, which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Shard 3 (`gameplay-e2e`) includes `tests/test_visual_rubric_and_density.py` and uploads the visual rubric screenshots and report artifact (`retention-days: 2`) only on failure or when a pull request carries the `visual-artifacts` label (to capture screenshots locally on a developer machine, run `VISUAL_RUBRIC_ARTIFACT_DIR=/tmp/visual-rubric python3 scripts/run_unittest.py --fail-on-skip tests/test_visual_rubric_and_density.py`). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the contrast/axe shards (`contrast-a11y-1`, `contrast-a11y-2`, and `focus-layout-e2e`):
    ```bash

@@ -4345,6 +4345,7 @@ export function FootyModal(cfg, facade) {
       modal.classList.remove('hidden');
       FootyDialog.open(modal, {
         labelledBy: cfg.titleId || 'modal-title',
+        behind: isRestore,
         onRequestClose: () => this.hide(),
       });
     }

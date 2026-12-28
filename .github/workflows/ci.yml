@@ -209,9 +209,53 @@ jobs:
           python3 scripts/run_unittest.py --fail-on-skip tests/test_remotion_composition.py
 
   python-pipeline-tests:
-    name: Python Pipeline Tests
+    name: Python Pipeline Tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            name: scheduler-suite
+            unittest_targets: >-
+              tests/test_contextual_scheduler.py
+          - shard: 2
+            name: pipeline-suite
+            unittest_targets: >-
+              tests/test_alias_portal.py
+              tests/test_arcade_video_pipeline.py
+              tests/test_avatar_assets.py
+              tests/test_career_flight_short.py
+              tests/test_end_to_end_pipeline.py
+              tests/test_extract_linem_up_video_payload.py
+              tests/test_h2h_carousel_pipeline.py
+              tests/test_instagram_deduplication.py
+              tests/test_optimize_web_images.py
+              tests/test_played_with_e2e_pipeline.py
+              tests/test_played_with_short.py
+              tests/test_player_chain_phases.py
+              tests/test_player_stats_aggregator.py
+              tests/test_render_helpers.py
+              tests/test_render_linemup_short.py
+              tests/test_render_performance_and_cleanup.py
+              tests/test_short_form_safe_zone_and_brand.py
+              tests/test_short_video_timing.py
+              tests/test_shorts_pipeline_reliability.py
+              tests/test_shorts_schedule_parity.py
+              tests/test_teammates_dataset.py
+              tests/test_teammates_short.py
+              tests/test_this_and_that_renderer.py
+              tests/test_top_scorers_integrity.py
+              tests/test_transfer_destination_filtering.py
+              tests/test_upload_daily_shorts.py
+              tests/test_upload_scheduling.py
+              tests.test_csv_prefix_utils.TestReadExistingCsvPrefixRealPandas
+              tests.test_seo_robots_sitemap.TestSocialSharePngHelper
+              tests.test_single_pass_and_broll_gating.TestAudioSfxStreamCopyMux
+              tests.test_single_pass_and_broll_gating.TestThisAndThatDeduplication
+              tests.test_single_pass_and_broll_gating.TestPilFallbackAspectPreservation
+              tests.test_single_pass_and_broll_gating.TestSinglePassRendererContracts
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -224,44 +268,12 @@ jobs:
       - name: Set up Python and install pipeline dependencies
         uses: ./.github/actions/setup-python-pipeline
 
-      - name: Run Python pipeline test suites
+      - name: Run Python pipeline test shard (${{ matrix.name }})
+        env:
+          SHARD_UNITTEST_TARGETS: ${{ matrix.unittest_targets }}
         run: |
-          python3 scripts/run_unittest.py --fail-on-skip \
-            tests/test_alias_portal.py \
-            tests/test_arcade_video_pipeline.py \
-            tests/test_avatar_assets.py \
-            tests/test_career_flight_short.py \
-            tests/test_contextual_scheduler.py \
-            tests/test_end_to_end_pipeline.py \
-            tests/test_extract_linem_up_video_payload.py \
-            tests/test_h2h_carousel_pipeline.py \
-            tests/test_instagram_deduplication.py \
-            tests/test_optimize_web_images.py \
-            tests/test_played_with_e2e_pipeline.py \
-            tests/test_played_with_short.py \
-            tests/test_player_chain_phases.py \
-            tests/test_player_stats_aggregator.py \
-            tests/test_render_helpers.py \
-            tests/test_render_linemup_short.py \
-            tests/test_render_performance_and_cleanup.py \
-            tests/test_short_form_safe_zone_and_brand.py \
-            tests/test_short_video_timing.py \
-            tests/test_shorts_pipeline_reliability.py \
-            tests/test_shorts_schedule_parity.py \
-            tests/test_teammates_dataset.py \
-            tests/test_teammates_short.py \
-            tests/test_this_and_that_renderer.py \
-            tests/test_top_scorers_integrity.py \
-            tests/test_transfer_destination_filtering.py \
-            tests/test_upload_daily_shorts.py \
-            tests/test_upload_scheduling.py
-          python3 scripts/run_unittest.py --fail-on-skip \
-            tests.test_csv_prefix_utils.TestReadExistingCsvPrefixRealPandas \
-            tests.test_seo_robots_sitemap.TestSocialSharePngHelper \
-            tests.test_single_pass_and_broll_gating.TestAudioSfxStreamCopyMux \
-            tests.test_single_pass_and_broll_gating.TestThisAndThatDeduplication \
-            tests.test_single_pass_and_broll_gating.TestPilFallbackAspectPreservation \
-            tests.test_single_pass_and_broll_gating.TestSinglePassRendererContracts
+          read -r -a target_list <<< "$SHARD_UNITTEST_TARGETS"
+          python3 scripts/run_unittest.py --fail-on-skip --shard-tests "${target_list[@]}"
 
   playwright-e2e-shard:
     name: Playwright E2E (${{ matrix.name }})

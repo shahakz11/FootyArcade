@@ -32,18 +32,15 @@ if (import.meta.url) {
 }
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
+const _g = globalThis;
 const _noop = () => {};
-const _doc = () => (typeof document < 'u' ? document : null);
 const _i18n = () => window?.FootyI18n;
 const _loadI18n = (kind, check) =>
   new Promise((res, rej) => {
-    const d = _doc();
-    if (!d?.head || typeof HTMLScriptElement > 'u') return rej();
+    const d = _g.document;
+    if (!d?.head || !_g.HTMLScriptElement) return rej();
     const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
-    const ex = d.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src');
-    const src = ex
-      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
-      : `${m ? m[1] : '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+    const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
     const s = d.createElement('script');
     let done;
     const end = (ok) => {
@@ -54,21 +51,28 @@ const _loadI18n = (kind, check) =>
       (ok === 1 && (!check || check()) ? res : rej)(_i18n());
     };
     const t = setTimeout(end, 3e3);
-    s.src = src;
+    s.src = ex
+      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
+      : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
     s.async = true;
     s.onload = () => end(1);
     s.onerror = end;
     d.head.appendChild(s);
   });
-const _ensureI18n = _once(() =>
-  (_i18n() ? Promise.resolve() : _loadI18n('shell', _i18n).catch(_noop)).then(
-    () =>
-      _i18n()?.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn ||
-      _loadI18n('modals').catch(_noop)
+const _loadShell = _once(() => _loadI18n('shell', _i18n));
+const _loadModals = _once(() => _loadI18n('modals'));
+const _ensureI18n = async () => {
+  if (!_i18n()) await _loadShell().catch(_noop);
+  const i = _i18n();
+  if (
+    i &&
+    !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn &&
+    _g.navigator?.onLine !== false
   )
-);
-const _open = (load, fn) =>
-  Promise.all([load(), _ensureI18n()]).then(([m]) => fn(m), notifyLoadError);
+    await _loadModals().catch(_noop);
+};
+const _open = (load, fn, err = notifyLoadError) =>
+  Promise.all([load(), _ensureI18n()]).then(([m]) => fn(m), err);
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 const loadFeedback = _once(() => import('./feedback.js'));
@@ -111,7 +115,7 @@ bootstrapFootyRuntime(
     ],
   ],
   () => {
-    const d = _doc();
+    const d = _g.document;
     if (!runtimeState.delegatedTriggers && d) {
       runtimeState.delegatedTriggers = true;
       d.addEventListener?.('click', (e) => {
@@ -120,15 +124,14 @@ bootstrapFootyRuntime(
           '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
         );
         if (!el) return;
-        const id = el.id,
+        const { id, dataset: ds } = el,
           ga = (k) => el.getAttribute?.(k),
           a = ga('data-action'),
           tr = a === 'open-trophy-shelf',
           lb = id === 'lobby-stats-btn';
         if (lb || a === 'open-lobby-stats' || tr) {
           e.preventDefault?.();
-          const ds = el.dataset,
-            view = tr ? 'trophies' : ds?.view,
+          const view = tr ? 'trophies' : ds?.view,
             entrySource =
               ds?.entrySource ||
               ga('data-entry-source') ||
@@ -141,15 +144,14 @@ bootstrapFootyRuntime(
     }
   },
   null,
-  () =>
-    loadFeedback()
-      .then((m) => m.trackOutreachReferralLanding())
-      .catch(_noop),
+  () => _open(loadFeedback, (m) => m.trackOutreachReferralLanding(), _noop),
   null,
   () =>
-    loadFeedback()
-      .then((m) => m.initSupportForms())
-      .catch(_noop),
+    _ensureI18n().then(() =>
+      loadFeedback()
+        .then((m) => m.initSupportForms())
+        .catch(_noop)
+    ),
   () => initPwaBoot(loadPwa),
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {
@@ -158,9 +160,8 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    const start = () =>
-      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    if (typeof requestIdleCallback < 'u') requestIdleCallback(start);
-    else setTimeout(start, 1);
+    (_g.requestIdleCallback || setTimeout)(() =>
+      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]])
+    );
   }
 );

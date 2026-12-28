@@ -3914,10 +3914,17 @@
         };
       }
 
-      stack.push(entry);
+      const openBehind = Boolean(opts.behind && stack.length > 0);
+      if (openBehind) {
+        stack.unshift(entry);
+      } else {
+        stack.push(entry);
+      }
       syncBackgroundInert();
       notifyDialogChange();
-      focusView(el, opts.initialFocus);
+      if (!openBehind) {
+        focusView(el, opts.initialFocus);
+      }
 
       return entry;
     }
@@ -33170,6 +33177,7 @@
         modal.classList.remove('hidden');
         FootyDialog.open(modal, {
           labelledBy: cfg.titleId || 'modal-title',
+          behind: isRestore,
           onRequestClose: () => this.hide(),
         });
       }
