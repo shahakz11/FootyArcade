@@ -20,7 +20,7 @@ import functools
 import os
 import shutil
 import sys
-import urllib.request
+import urllib.request  # noqa: F401
 
 try:
     from scripts.clasp_deploy_utils import (
@@ -28,14 +28,24 @@ try:
         DEFAULT_DEPLOY_WORKFLOW as DEFAULT_DEPLOY_WORKFLOW,
         ZERO_SHA as ZERO_SHA,
         build_clasp_cmd as build_clasp_cmd,
+        cleanup_head_snapshot as cleanup_head_snapshot,
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        restore_clasp_head as restore_clasp_head,
         rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
         validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
+    )
+    from scripts.gas_http_client import (
+        DEFAULT_INITIAL_BACKOFF_SECONDS,
+        DEFAULT_MAX_BACKOFF_SECONDS,
+        DEFAULT_MAX_RETRIES,
+        DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+        GasHttpError,
+        get_gas_health,
     )
 except ImportError:
     from clasp_deploy_utils import (
@@ -43,14 +53,24 @@ except ImportError:
         DEFAULT_DEPLOY_WORKFLOW as DEFAULT_DEPLOY_WORKFLOW,
         ZERO_SHA as ZERO_SHA,
         build_clasp_cmd as build_clasp_cmd,
+        cleanup_head_snapshot as cleanup_head_snapshot,
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        restore_clasp_head as restore_clasp_head,
         rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
         validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
+    )
+    from gas_http_client import (
+        DEFAULT_INITIAL_BACKOFF_SECONDS,
+        DEFAULT_MAX_BACKOFF_SECONDS,
+        DEFAULT_MAX_RETRIES,
+        DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+        GasHttpError,
+        get_gas_health,
     )
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -143,18 +163,31 @@ def validate_appsscript_manifest(appsscript_json_path: str = APPSSCRIPT_JSON) ->
     )
 
 
-def verify_web_app_health(url=WEB_APP_URL, timeout=15):
+def verify_web_app_health(
+    url=WEB_APP_URL,
+    timeout=15,
+    *,
+    max_retries=DEFAULT_MAX_RETRIES,
+    initial_backoff_seconds=DEFAULT_INITIAL_BACKOFF_SECONDS,
+    max_backoff_seconds=DEFAULT_MAX_BACKOFF_SECONDS,
+    max_total_backoff_seconds=DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+):
     """Verify the deployed Apps Script Web App returns HTTP 200 with expected content."""
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "PlaymakerDeployVerifier/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status = resp.status if hasattr(resp, "status") else resp.getcode()
-            body = resp.read().decode("utf-8", errors="ignore")
-            if status == 200 and ("FootyArcade" in body or "functionNames" in body):
-                return True, f"Live Web App health check verified (HTTP {status})!"
-            return False, f"Web App responded with HTTP {status}, body preview: {body[:100]}"
-    except Exception as exc:
-        return False, f"Health check ping error: {exc}"
+        status, _body = get_gas_health(
+            url,
+            expected_markers=("FootyArcade", "functionNames"),
+            timeout=timeout,
+            headers={"User-Agent": "PlaymakerDeployVerifier/1.0"},
+            max_retries=max_retries,
+            initial_backoff_seconds=initial_backoff_seconds,
+            max_backoff_seconds=max_backoff_seconds,
+            max_total_backoff_seconds=max_total_backoff_seconds,
+            context_label="Playmaker Web App health check",
+        )
+        return True, f"Live Web App health check verified (HTTP {status})!"
+    except GasHttpError as exc:
+        return False, f"Health check failed: {exc}"
 
 
 def main(argv=None):
@@ -230,28 +263,43 @@ def main(argv=None):
             os.remove(DEST_JS)
 
     # 4. Health check
-    print(f"🔍 Verifying live Web App health at {WEB_APP_URL}...")
-    healthy, msg = verify_web_app_health(WEB_APP_URL)
-    if healthy:
-        print(f"✅ {msg}")
-    elif args.strict:
-        print(f"❌ Strict health check failed: {msg}")
-        prior_version = deploy_meta.get("prior_version") if isinstance(deploy_meta, dict) else None
-        if prior_version is not None:
-            rollback_clasp_deployment(
-                cwd=GAS_DIR,
-                deployment_id=DEPLOYMENT_ID,
-                prior_version=prior_version,
-                reason="backend strict health check failed",
-                deploy_label="Playmaker deployment",
+    head_snapshot_dir = (
+        deploy_meta.get("head_snapshot_dir") if isinstance(deploy_meta, dict) else None
+    )
+    try:
+        print(f"🔍 Verifying live Web App health at {WEB_APP_URL}...")
+        healthy, msg = verify_web_app_health(WEB_APP_URL)
+        if healthy:
+            print(f"✅ {msg}")
+        elif args.strict:
+            print(f"❌ Strict health check failed: {msg}")
+            prior_version = (
+                deploy_meta.get("prior_version") if isinstance(deploy_meta, dict) else None
             )
+            if prior_version is not None:
+                rollback_clasp_deployment(
+                    cwd=GAS_DIR,
+                    deployment_id=DEPLOYMENT_ID,
+                    prior_version=prior_version,
+                    reason="backend strict health check failed",
+                    deploy_label="Playmaker deployment",
+                    head_snapshot_dir=head_snapshot_dir,
+                )
+            else:
+                if head_snapshot_dir:
+                    restore_clasp_head(
+                        snapshot_dir=head_snapshot_dir,
+                        deploy_label="Playmaker deployment",
+                    )
+                print(
+                    "⚠️ Skipping automatic rollback of pinned deployment: "
+                    "no prior version was recorded for this deployment."
+                )
+            sys.exit(1)
         else:
-            print(
-                "⚠️ Skipping automatic rollback: no prior version was recorded for this deployment."
-            )
-        sys.exit(1)
-    else:
-        print(f"⚠️ {msg} (non-fatal; pass --strict to fail on health check errors)")
+            print(f"⚠️ {msg} (non-fatal; pass --strict to fail on health check errors)")
+    finally:
+        cleanup_head_snapshot(head_snapshot_dir)
 
     print("🎉 Google Apps Script deployed successfully via clasp!\n")
 

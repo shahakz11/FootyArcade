@@ -117,6 +117,206 @@ def _snippet(raw_text: str, max_len: int = 160) -> str:
     return compact
 
 
+def _consume_retry_backoff(
+    attempt: int,
+    *,
+    effective_max_retries: int,
+    effective_initial_backoff: float,
+    effective_max_backoff: float,
+    effective_max_total_backoff: float,
+    budget: dict[str, float],
+) -> bool:
+    """Sleeps for bounded exponential backoff if budget permits; returns True to retry."""
+    if attempt >= effective_max_retries:
+        return False
+    remaining_budget = effective_max_total_backoff - budget["spent"]
+    if remaining_budget > 0:
+        backoff = min(
+            effective_initial_backoff * (2**attempt),
+            effective_max_backoff,
+            remaining_budget,
+        )
+        if backoff > 0:
+            time.sleep(backoff)
+            budget["spent"] += backoff
+        return True
+    return effective_initial_backoff == 0.0
+
+
+def _read_response_status_and_text(resp: Any) -> tuple[int | None, str]:
+    http_status = getattr(resp, "status", None)
+    if http_status is None and hasattr(resp, "getcode"):
+        http_status = resp.getcode()
+    raw_bytes = resp.read()
+    raw_text = (
+        raw_bytes.decode("utf-8", errors="replace")
+        if isinstance(raw_bytes, (bytes, bytearray))
+        else str(raw_bytes)
+    )
+    return http_status if isinstance(http_status, int) else None, raw_text
+
+
+def _is_unauthorized_json_text(raw_text: str) -> bool:
+    stripped = raw_text.lstrip()
+    if not stripped.startswith("{"):
+        return False
+    try:
+        parsed = json.loads(raw_text)
+    except (json.JSONDecodeError, ValueError):
+        return False
+    if not isinstance(parsed, dict):
+        return False
+    status = str(parsed.get("status") or "").strip().lower()
+    code = str(parsed.get("code") or parsed.get("reason") or "").strip().lower()
+    return status == "unauthorized" or code == "unauthorized"
+
+
+def get_gas_health(
+    url: str,
+    *,
+    expected_markers: tuple[str, ...] = (),
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    headers: dict[str, str] | None = None,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    initial_backoff_seconds: float = DEFAULT_INITIAL_BACKOFF_SECONDS,
+    max_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
+    max_total_backoff_seconds: float = DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+    backoff_budget: dict[str, float] | None = None,
+    context_label: str = "GAS health check",
+    secrets: list[str] | None = None,
+) -> tuple[int, str]:
+    """Performs a GET health check against a GAS Web App with bounded exponential backoff.
+
+    Retries transient transport errors, HTTP 429/5xx responses, and unexpected or
+    HTML error pages. Fails fast on non-retryable HTTP 4xx errors (400/401/403/404)
+    and ``unauthorized`` JSON payloads. Always redacts credential query parameters
+    and any provided ``secrets`` from raised errors.
+    """
+    req_headers = dict(headers) if headers else {}
+
+    effective_max_retries = max(0, int(max_retries))
+    effective_initial_backoff = max(0.0, float(initial_backoff_seconds))
+    effective_max_backoff = max(0.0, float(max_backoff_seconds))
+    effective_max_total_backoff = max(0.0, float(max_total_backoff_seconds))
+    budget = backoff_budget if backoff_budget is not None else {"spent": 0.0}
+    budget.setdefault("spent", 0.0)
+
+    last_error: GasHttpError | None = None
+
+    for attempt in range(effective_max_retries + 1):
+        attempt_num = attempt + 1
+        retryable = False
+        try:
+            req = urllib.request.Request(
+                url,
+                headers=req_headers,
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                http_status, raw_text = _read_response_status_and_text(resp)
+        except urllib.error.HTTPError as exc:
+            http_status = getattr(exc, "code", None)
+            retryable = isinstance(http_status, int) and _is_retryable_http_status(http_status)
+            err_msg = redact_secrets(f"{context_label} HTTP {http_status}: {exc.reason}", secrets)
+            last_error = GasHttpError(
+                err_msg,
+                code=f"http_{http_status}" if http_status is not None else "http_error",
+                retryable=retryable,
+                status_code=http_status,
+                attempts=attempt_num,
+            )
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            retryable = True
+            err_msg = redact_secrets(f"{context_label} network error: {exc}", secrets)
+            last_error = GasHttpError(
+                err_msg,
+                code="network_error",
+                retryable=True,
+                attempts=attempt_num,
+            )
+        else:
+            effective_status = http_status if http_status is not None else 200
+            if effective_status != 200:
+                retryable = _is_retryable_http_status(effective_status)
+                preview = redact_secrets(_snippet(raw_text), secrets)
+                last_error = GasHttpError(
+                    f"{context_label} returned HTTP {effective_status}: {preview}",
+                    code=f"http_{effective_status}",
+                    retryable=retryable,
+                    status_code=effective_status,
+                    attempts=attempt_num,
+                )
+            elif expected_markers:
+                if any(marker in raw_text for marker in expected_markers):
+                    return effective_status, raw_text
+                if _is_unauthorized_json_text(raw_text):
+                    preview = redact_secrets(_snippet(raw_text), secrets)
+                    last_error = GasHttpError(
+                        f"{context_label} returned unauthorized payload (HTTP {effective_status}): {preview}",
+                        code="unauthorized",
+                        retryable=False,
+                        status_code=effective_status,
+                        attempts=attempt_num,
+                    )
+                else:
+                    is_html = raw_text.lstrip().startswith("<")
+                    err_code = "html_response" if is_html else "unexpected_body"
+                    preview = redact_secrets(_snippet(raw_text), secrets)
+                    err_msg = (
+                        f"{context_label} returned unexpected HTML error response "
+                        f"(HTTP {effective_status}): {preview}"
+                        if is_html
+                        else f"{context_label} returned unexpected body "
+                        f"(HTTP {effective_status}): {preview}"
+                    )
+                    retryable = True
+                    last_error = GasHttpError(
+                        err_msg,
+                        code=err_code,
+                        retryable=True,
+                        status_code=effective_status,
+                        attempts=attempt_num,
+                    )
+            else:
+                if _is_unauthorized_json_text(raw_text):
+                    preview = redact_secrets(_snippet(raw_text), secrets)
+                    last_error = GasHttpError(
+                        f"{context_label} returned unauthorized payload (HTTP {effective_status}): {preview}",
+                        code="unauthorized",
+                        retryable=False,
+                        status_code=effective_status,
+                        attempts=attempt_num,
+                    )
+                elif raw_text.lstrip().startswith("<"):
+                    preview = redact_secrets(_snippet(raw_text), secrets)
+                    retryable = True
+                    last_error = GasHttpError(
+                        f"{context_label} returned HTML error response (HTTP {effective_status}): {preview}",
+                        code="html_response",
+                        retryable=True,
+                        status_code=effective_status,
+                        attempts=attempt_num,
+                    )
+                else:
+                    return effective_status, raw_text
+
+        if retryable and _consume_retry_backoff(
+            attempt,
+            effective_max_retries=effective_max_retries,
+            effective_initial_backoff=effective_initial_backoff,
+            effective_max_backoff=effective_max_backoff,
+            effective_max_total_backoff=effective_max_total_backoff,
+            budget=budget,
+        ):
+            continue
+
+        assert last_error is not None
+        raise last_error
+
+    assert last_error is not None
+    raise last_error
+
+
 def post_gas_json(
     url: str,
     payload: dict[str, Any],
@@ -164,13 +364,7 @@ def post_gas_json(
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                http_status = getattr(resp, "status", None)
-                raw_bytes = resp.read()
-                raw_text = (
-                    raw_bytes.decode("utf-8", errors="replace")
-                    if isinstance(raw_bytes, (bytes, bytearray))
-                    else str(raw_bytes)
-                )
+                http_status, raw_text = _read_response_status_and_text(resp)
         except urllib.error.HTTPError as exc:
             http_status = getattr(exc, "code", None)
             retryable = isinstance(http_status, int) and _is_retryable_http_status(http_status)
@@ -192,77 +386,84 @@ def post_gas_json(
                 attempts=attempt_num,
             )
         else:
-            try:
-                parsed = json.loads(raw_text)
-            except (json.JSONDecodeError, ValueError) as exc:
-                stripped = raw_text.lstrip()
-                is_html = stripped.startswith("<")
-                err_code = "html_response" if is_html else "invalid_json"
+            effective_status = http_status if http_status is not None else 200
+            if effective_status != 200:
+                retryable = _is_retryable_http_status(effective_status)
                 preview = redact_secrets(_snippet(raw_text), secrets)
-                err_msg = (
-                    f"{context_label} returned non-JSON HTML response "
-                    f"(HTTP {http_status or 200}): {preview}"
-                    if is_html
-                    else f"{context_label} returned invalid JSON (HTTP {http_status or 200}): {exc}"
-                )
-                retryable = True
                 last_error = GasHttpError(
-                    redact_secrets(err_msg, secrets),
-                    code=err_code,
-                    retryable=True,
-                    status_code=http_status if isinstance(http_status, int) else 200,
+                    f"{context_label} returned HTTP {effective_status}: {preview}",
+                    code=f"http_{effective_status}",
+                    retryable=retryable,
+                    status_code=effective_status,
                     attempts=attempt_num,
                 )
             else:
-                if not isinstance(parsed, dict):
+                try:
+                    parsed = json.loads(raw_text)
+                except (json.JSONDecodeError, ValueError) as exc:
+                    stripped = raw_text.lstrip()
+                    is_html = stripped.startswith("<")
+                    err_code = "html_response" if is_html else "invalid_json"
+                    preview = redact_secrets(_snippet(raw_text), secrets)
+                    err_msg = (
+                        f"{context_label} returned non-JSON HTML response "
+                        f"(HTTP {effective_status}): {preview}"
+                        if is_html
+                        else f"{context_label} returned invalid JSON (HTTP {effective_status}): {exc}"
+                    )
                     retryable = True
                     last_error = GasHttpError(
-                        f"{context_label} returned unexpected JSON type: {type(parsed).__name__}",
-                        code="invalid_json",
+                        redact_secrets(err_msg, secrets),
+                        code=err_code,
                         retryable=True,
-                        status_code=http_status if isinstance(http_status, int) else 200,
+                        status_code=effective_status,
                         attempts=attempt_num,
                     )
                 else:
-                    resp_status = str(parsed.get("status") or "").strip()
-                    if resp_status in expected_statuses:
-                        return parsed
+                    if not isinstance(parsed, dict):
+                        retryable = True
+                        last_error = GasHttpError(
+                            f"{context_label} returned unexpected JSON type: {type(parsed).__name__}",
+                            code="invalid_json",
+                            retryable=True,
+                            status_code=effective_status,
+                            attempts=attempt_num,
+                        )
+                    else:
+                        resp_status = str(parsed.get("status") or "").strip()
+                        if resp_status in expected_statuses:
+                            return parsed
 
-                    retryable = is_retryable_gas_payload(parsed)
-                    resp_code = str(
-                        parsed.get("code") or parsed.get("reason") or resp_status or "error"
-                    ).strip()
-                    resp_msg = str(
-                        parsed.get("message")
-                        or parsed.get("error")
-                        or f"unexpected status '{resp_status}'"
-                    ).strip()
-                    last_error = GasHttpError(
-                        redact_secrets(
-                            f"{context_label} returned error ({resp_code}): {resp_msg}",
-                            secrets,
-                        ),
-                        code=resp_code,
-                        retryable=retryable,
-                        status_code=http_status if isinstance(http_status, int) else 200,
-                        response_data=parsed,
-                        attempts=attempt_num,
-                    )
+                        retryable = is_retryable_gas_payload(parsed)
+                        resp_code = str(
+                            parsed.get("code") or parsed.get("reason") or resp_status or "error"
+                        ).strip()
+                        resp_msg = str(
+                            parsed.get("message")
+                            or parsed.get("error")
+                            or f"unexpected status '{resp_status}'"
+                        ).strip()
+                        last_error = GasHttpError(
+                            redact_secrets(
+                                f"{context_label} returned error ({resp_code}): {resp_msg}",
+                                secrets,
+                            ),
+                            code=resp_code,
+                            retryable=retryable,
+                            status_code=effective_status,
+                            response_data=parsed,
+                            attempts=attempt_num,
+                        )
 
-        if retryable and attempt < effective_max_retries:
-            remaining_budget = effective_max_total_backoff - budget["spent"]
-            if remaining_budget > 0:
-                backoff = min(
-                    effective_initial_backoff * (2**attempt),
-                    effective_max_backoff,
-                    remaining_budget,
-                )
-                if backoff > 0:
-                    time.sleep(backoff)
-                    budget["spent"] += backoff
-                continue
-            if effective_initial_backoff == 0.0:
-                continue
+        if retryable and _consume_retry_backoff(
+            attempt,
+            effective_max_retries=effective_max_retries,
+            effective_initial_backoff=effective_initial_backoff,
+            effective_max_backoff=effective_max_backoff,
+            effective_max_total_backoff=effective_max_total_backoff,
+            budget=budget,
+        ):
+            continue
 
         assert last_error is not None
         raise last_error

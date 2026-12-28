@@ -152,6 +152,9 @@ class TestDeployGasScript(unittest.TestCase):
             stdout=f"2 Deployments.\n- AKfycbHEAD @HEAD\n- {deploy_gas.DEPLOYMENT_ID} @10 - prev\n",
             stderr="",
         )
+        pull_ok = subprocess.CompletedProcess(
+            args=["clasp", "pull"], returncode=0, stdout="Pulled", stderr=""
+        )
         push_fail = subprocess.CompletedProcess(
             args=["clasp"], returncode=2, stdout="", stderr="push boom"
         )
@@ -159,7 +162,7 @@ class TestDeployGasScript(unittest.TestCase):
         with (
             mock.patch(
                 "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, push_fail],
+                side_effect=[versions_ok, deployments_ok, pull_ok, push_fail],
             ),
             redirect_stdout(buf_fail),
         ):
@@ -188,31 +191,81 @@ class TestDeployGasScript(unittest.TestCase):
         self.assertIn("200", msg)
 
     def test_verify_web_app_health_unexpected_body(self):
-        with mock.patch(
-            "scripts.deploy_gas.urllib.request.urlopen",
-            return_value=_FakeResponse(200, "<html>Google Sign In</html>"),
+        with (
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, "<html>Google Sign In</html>"),
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
         ):
             ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
         self.assertFalse(ok)
         self.assertIn("200", msg)
+        self.assertEqual(mock_open.call_count, 4)
+        self.assertEqual(mock_sleep.call_count, 3)
 
     def test_verify_web_app_health_non_200(self):
-        with mock.patch(
-            "scripts.deploy_gas.urllib.request.urlopen",
-            return_value=_FakeResponse(503, "FootyArcade unavailable"),
+        with (
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(503, "FootyArcade unavailable"),
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
         ):
             ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
         self.assertFalse(ok)
         self.assertIn("503", msg)
+        self.assertEqual(mock_open.call_count, 4)
+        self.assertEqual(mock_sleep.call_count, 3)
 
     def test_verify_web_app_health_network_error(self):
-        with mock.patch(
-            "scripts.deploy_gas.urllib.request.urlopen",
-            side_effect=urllib.error.URLError("timed out"),
+        with (
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=urllib.error.URLError("timed out"),
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
         ):
             ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
         self.assertFalse(ok)
         self.assertIn("timed out", msg)
+        self.assertEqual(mock_open.call_count, 4)
+        self.assertEqual(mock_sleep.call_count, 3)
+
+    def test_verify_web_app_health_retries_transient_blip_and_fails_fast_on_403(self):
+        transient_sequence = [
+            urllib.error.HTTPError(
+                "https://example.invalid/exec", 429, "Too Many Requests", {}, io.BytesIO(b"")
+            ),
+            _FakeResponse(200, "<html>Temporary Google Error</html>"),
+            _FakeResponse(200, "<h3>FootyArcade Analytics & VAR Webhook is active!</h3>"),
+        ]
+        with (
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen", side_effect=transient_sequence
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
+        ):
+            ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
+        self.assertTrue(ok)
+        self.assertIn("200", msg)
+        self.assertEqual(mock_open.call_count, 3)
+        self.assertEqual(mock_sleep.call_count, 2)
+
+        with (
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=urllib.error.HTTPError(
+                    "https://example.invalid/exec", 403, "Forbidden", {}, io.BytesIO(b"")
+                ),
+            ) as mock_403,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep_403,
+        ):
+            ok_403, msg_403 = deploy_gas.verify_web_app_health("https://example.invalid/exec")
+        self.assertFalse(ok_403)
+        self.assertIn("403", msg_403)
+        self.assertEqual(mock_403.call_count, 1)
+        mock_sleep_403.assert_not_called()
 
     def test_strict_mode_rolls_back_and_exits_nonzero_on_failed_health_check(self):
         versions_ok = subprocess.CompletedProcess(
@@ -228,12 +281,21 @@ class TestDeployGasScript(unittest.TestCase):
         with (
             mock.patch(
                 "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok, fake_ok],
+                side_effect=[
+                    versions_ok,
+                    deployments_ok,
+                    fake_ok,
+                    fake_ok,
+                    fake_ok,
+                    fake_ok,
+                    fake_ok,
+                ],
             ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
                 return_value=_FakeResponse(200, "unexpected body"),
             ),
+            mock.patch("scripts.gas_http_client.time.sleep"),
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -241,11 +303,16 @@ class TestDeployGasScript(unittest.TestCase):
                     deploy_gas.main(["--strict", "--description", "CI deploy abc1234"])
             self.assertEqual(cm.exception.code, 1)
             self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
-            self.assertEqual(mock_run.call_count, 5)
-            deploy_call_cmd = mock_run.call_args_list[3].args[0]
+            self.assertEqual(mock_run.call_count, 7)
+            snapshot_dir = mock_run.call_args_list[2].kwargs["cwd"]
+            self.assertEqual(mock_run.call_args_list[2].args[0][-1:], ["pull"])
+            deploy_call_cmd = mock_run.call_args_list[4].args[0]
             self.assertIn(deploy_gas.DEPLOYMENT_ID, deploy_call_cmd)
             self.assertIn("CI deploy abc1234", deploy_call_cmd)
-            rollback_call_cmd = mock_run.call_args_list[4].args[0]
+            restore_head_call = mock_run.call_args_list[5]
+            self.assertEqual(restore_head_call.args[0][-2:], ["push", "-f"])
+            self.assertEqual(restore_head_call.kwargs["cwd"], snapshot_dir)
+            rollback_call_cmd = mock_run.call_args_list[6].args[0]
             self.assertEqual(
                 rollback_call_cmd[-7:],
                 [
@@ -258,16 +325,21 @@ class TestDeployGasScript(unittest.TestCase):
                     "Rollback: backend strict health check failed",
                 ],
             )
+            self.assertFalse(os.path.exists(snapshot_dir))
+            self.assertIn("Restored @HEAD", buf.getvalue())
             self.assertIn("Rolled back", buf.getvalue())
 
     def test_strict_mode_exits_nonzero_on_network_error(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
         with (
-            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok),
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok
+            ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
                 side_effect=urllib.error.URLError("connection refused"),
             ),
+            mock.patch("scripts.gas_http_client.time.sleep"),
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -275,6 +347,8 @@ class TestDeployGasScript(unittest.TestCase):
                     deploy_gas.main(["--strict"])
             self.assertEqual(cm.exception.code, 1)
             self.assertIn("Skipping automatic rollback", buf.getvalue())
+            snapshot_dir = mock_run.call_args_list[2].kwargs["cwd"]
+            self.assertFalse(os.path.exists(snapshot_dir))
 
     def test_version_cap_blocks_deploy_at_195_without_pushing(self):
         versions_195 = subprocess.CompletedProcess(
@@ -297,17 +371,22 @@ class TestDeployGasScript(unittest.TestCase):
     def test_non_strict_mode_warns_and_succeeds_on_health_check_failure(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
         with (
-            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok),
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok
+            ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
                 side_effect=urllib.error.URLError("temporary outage"),
             ),
+            mock.patch("scripts.gas_http_client.time.sleep"),
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 deploy_gas.main(["--description", "Local test"])
             self.assertIn("non-fatal", buf.getvalue())
             self.assertFalse(os.path.exists(deploy_gas.DEST_JS))
+            snapshot_dir = mock_run.call_args_list[2].kwargs["cwd"]
+            self.assertFalse(os.path.exists(snapshot_dir))
 
 
 class TestDeployWorkflowContract(unittest.TestCase):

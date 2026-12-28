@@ -1654,4 +1654,206 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   );
 }
 
+// ── Test 12: cleanupSyntheticTestSheetRows sets/clears write freeze and clears outreach watermark ──
+{
+  const headers = makeEventsHeader().concat(['URL', 'Visitor ID', 'Extra Details']);
+  const makeExtendedRow = (opts, url, visitorId = 'v1', extra = '') =>
+    makeEventRow(opts).concat([url, visitorId, extra]);
+
+  const initialEvents = [
+    headers,
+    makeExtendedRow(
+      {
+        ts: '2026-12-20T10:00:00.000Z',
+        eventName: 'page_view',
+        urlSource: 'panenka',
+        utmMedium: 'outreach_email',
+        utmCampaign: 'winter',
+        utmContent: 'cta1',
+      },
+      'https://playmaker.best/'
+    ),
+    makeExtendedRow(
+      {
+        ts: '2026-12-20T10:05:00.000Z',
+        eventName: 'open_challenge_sync_failed',
+      },
+      'https://playmaker.best/?oc=oc_err_ci_123',
+      'v_ci'
+    ),
+    makeExtendedRow(
+      {
+        ts: '2026-12-20T10:06:00.000Z',
+        eventName: 'open_challenge_sync_failed',
+      },
+      'http://localhost:8000/games/top_transfers.html',
+      'v_local'
+    ),
+  ];
+
+  const env = createGasEnv({
+    initialSheets: { Events: initialEvents },
+    enableSheetsV4: true,
+  });
+
+  // Establish outreach rollup watermark at row 4
+  const run1 = env.sandbox.runOutreachAttributionRollup();
+  assert.strictEqual(run1.watermark, 4);
+  assert.strictEqual(env.propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK, '4');
+  assert.ok(
+    env.propsStore.OUTREACH_ROLLUP_WATERMARK_V1,
+    'Outreach watermark metadata must be saved'
+  );
+
+  // Observe maintenance write-freeze during cleanupSyntheticTestSheetRowsApply
+  let freezeActiveDuringDelete = false;
+  const evSheet = env.sheetsMap.get('Events');
+  const origDeleteRows = evSheet.deleteRows.bind(evSheet);
+  evSheet.deleteRows = (rowPos, howMany) => {
+    freezeActiveDuringDelete = env.sandbox.isEventsMaintenanceWriteFreezeActive_();
+    return origDeleteRows(rowPos, howMany);
+  };
+
+  const cleanupRes = env.sandbox.cleanupSyntheticTestSheetRowsApply();
+  assert.strictEqual(cleanupRes.status, 'success');
+  assert.strictEqual(cleanupRes.events.deleted, 2);
+  assert.strictEqual(cleanupRes.events.outreachWatermarkCleared, true);
+  assert.strictEqual(
+    freezeActiveDuringDelete,
+    true,
+    'Maintenance write freeze must be active while cleanupSyntheticTestSheetRows deletes rows'
+  );
+  assert.strictEqual(
+    env.sandbox.isEventsMaintenanceWriteFreezeActive_(),
+    false,
+    'Maintenance write freeze must be cleared in finally after cleanup'
+  );
+  assert.strictEqual(
+    env.propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK,
+    undefined,
+    'OUTREACH_ROLLUP_EVENTS_WATERMARK must be cleared when Events rows are deleted'
+  );
+  assert.strictEqual(
+    env.propsStore.OUTREACH_ROLLUP_WATERMARK_V1,
+    undefined,
+    'OUTREACH_ROLLUP_WATERMARK_V1 must be cleared when Events rows are deleted'
+  );
+
+  // Append a new real outreach row at row 3 (which is < old watermark 4!)
+  evSheet.appendRawRow(
+    makeExtendedRow(
+      {
+        ts: '2026-12-21T12:00:00.000Z',
+        eventName: 'game_start',
+        urlSource: 'panenka',
+        utmMedium: 'outreach_email',
+        utmCampaign: 'winter',
+        utmContent: 'cta1',
+      },
+      'https://playmaker.best/games/top_transfers.html'
+    )
+  );
+
+  // Next rollup must full-scan and pick up the new real row at row 3 without skipping it
+  const run2 = env.sandbox.runOutreachAttributionRollup();
+  assert.strictEqual(run2.watermark, 3);
+  assert.strictEqual(run2.totals.consented_visits, 1);
+  assert.strictEqual(
+    run2.totals.game_starts,
+    1,
+    'Newly arrived real Events row at row 3 must not be skipped after synthetic cleanup'
+  );
+
+  console.log(
+    '  ✓ cleanupSyntheticTestSheetRows activates/clears write freeze and resets outreach watermark so new real rows are never skipped'
+  );
+}
+
+// ── Test 13: computeOutreachAttributionRollup falls back to full scan on boundary-row fingerprint mismatch ──
+{
+  const headers = makeEventsHeader();
+  const initialEvents = [
+    headers,
+    makeEventRow({
+      ts: '2026-12-20T10:00:00.000Z',
+      eventName: 'page_view',
+      urlSource: 'panenka',
+      utmMedium: 'outreach_email',
+      utmCampaign: 'winter',
+      utmContent: 'cta1',
+    }),
+    makeEventRow({
+      ts: '2026-12-20T10:05:00.000Z',
+      eventName: 'game_start',
+      urlSource: 'panenka',
+      utmMedium: 'outreach_email',
+      utmCampaign: 'winter',
+      utmContent: 'cta1',
+    }),
+    makeEventRow({
+      ts: '2026-12-20T10:10:00.000Z',
+      eventName: 'page_view',
+      urlSource: 'the_athletic',
+      utmMedium: 'outreach_email',
+      utmCampaign: 'en_push',
+      utmContent: 'hero',
+    }),
+  ];
+
+  const env = createGasEnv({
+    initialSheets: { Events: initialEvents },
+    enableSheetsV4: false,
+  });
+
+  const run1 = env.sandbox.runOutreachAttributionRollup();
+  assert.strictEqual(run1.watermark, 4);
+  const meta1 = JSON.parse(env.propsStore.OUTREACH_ROLLUP_WATERMARK_V1);
+  assert.strictEqual(meta1.lastProcessedRow, 4);
+  assert.strictEqual(meta1.boundaryTimestamp, '2026-12-20T10:10:00.000Z');
+  assert.strictEqual(meta1.boundaryEventName, 'page_view');
+
+  // Simulate out-of-band deletion of row 2 followed by arrival of a new real row at row 4
+  // WITHOUT resetting OUTREACH_ROLLUP_EVENTS_WATERMARK (watermark still says 4, eventsLastRow is still 4!)
+  const evSheet = env.sheetsMap.get('Events');
+  evSheet.deleteRows(2, 1); // deletes row 2 (panenka page_view); rows 3 & 4 shift up to 2 & 3
+  evSheet.appendRawRow(
+    makeEventRow({
+      ts: '2026-12-22T09:00:00.000Z',
+      eventName: 'press_kit_download',
+      urlSource: 'panenka',
+      utmMedium: 'outreach_email',
+      utmCampaign: 'winter',
+      utmContent: 'cta1',
+    })
+  );
+
+  // Row 4 now has timestamp '2026-12-22T09:00:00.000Z' / 'press_kit_download', mismatching meta1!
+  const rollupCheck = env.sandbox.computeOutreachAttributionRollup(env.doc);
+  assert.strictEqual(
+    rollupCheck.incremental,
+    false,
+    'Boundary fingerprint mismatch must force full scan (incremental: false)'
+  );
+  assert.strictEqual(rollupCheck.eventsStartRow, 2);
+  assert.strictEqual(
+    rollupCheck.totals.press_kit_downloads,
+    1,
+    'Full scan fallback must capture the new row at row 4 instead of skipping it'
+  );
+  assert.strictEqual(rollupCheck.totals.consented_visits, 1);
+  assert.strictEqual(rollupCheck.totals.game_starts, 1);
+
+  // Persisting via runOutreachAttributionRollup updates the watermark metadata to the new row 4 fingerprint
+  const run2 = env.sandbox.runOutreachAttributionRollup();
+  assert.strictEqual(run2.totals.press_kit_downloads, 1);
+  const meta2 = JSON.parse(env.propsStore.OUTREACH_ROLLUP_WATERMARK_V1);
+  assert.strictEqual(meta2.lastProcessedRow, 4);
+  assert.strictEqual(meta2.boundaryTimestamp, '2026-12-22T09:00:00.000Z');
+  assert.strictEqual(meta2.boundaryEventName, 'press_kit_download');
+
+  console.log(
+    '  ✓ computeOutreachAttributionRollup falls back to full scan when boundary row fingerprint mismatches'
+  );
+}
+
 console.log('✅ All GAS Retention Compaction, Time Guards & Incremental Rollup Tests passed!');
