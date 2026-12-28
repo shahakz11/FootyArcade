@@ -86,7 +86,7 @@ function loadOutreachCode(scriptProperties = {}) {
   vm.createContext(sandbox);
   vm.runInContext(
     code +
-      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, OUTREACH_PRIVACY_EN, OUTREACH_PRIVACY_ES, OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES, sanitizeUtmSlug, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
+      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, PORTUGUESE_LEADS, OUTREACH_PRIVACY_EN, OUTREACH_PRIVACY_ES, OUTREACH_PRIVACY_PT, OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES, OUTREACH_OPTOUT_PT, sanitizeUtmSlug, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
     sandbox,
     { filename: 'gas_outreach/Code.js' }
   );
@@ -129,7 +129,23 @@ function resolveProductionFile(urlPathname) {
   return path.join(REPO_ROOT, rel);
 }
 
-function auditPitch(label, subject, body, isSpanish, games) {
+function countHubDirectories(relDir) {
+  const fullDir = path.join(REPO_ROOT, relDir);
+  return fs
+    .readdirSync(fullDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(fullDir, d.name, 'index.html')))
+    .length;
+}
+
+function auditPitch(label, subject, body, langOrIsSpanish, games) {
+  const lang =
+    typeof langOrIsSpanish === 'string'
+      ? langOrIsSpanish.toLowerCase()
+      : langOrIsSpanish
+        ? 'es'
+        : 'en';
+  const isSpanish = lang === 'es';
+  const isPortuguese = lang === 'pt';
   const combined = `${subject}\n${body}`;
 
   // 1. Zero turnkey iframe/webview/widget promises
@@ -208,27 +224,34 @@ function auditPitch(label, subject, body, isSpanish, games) {
       `${label}: linked route ${parsed.pathname} does not exist at ${targetFile}`
     );
 
-    if (isSpanish) {
+    if (isPortuguese) {
+      assert.ok(
+        parsed.pathname.startsWith('/pt/'),
+        `${label}: Portuguese pitch should link to /pt/... route, got ${parsed.pathname}`
+      );
+    } else if (isSpanish) {
       assert.ok(
         parsed.pathname.startsWith('/es/'),
         `${label}: Spanish pitch should link to /es/... route, got ${parsed.pathname}`
       );
     } else {
       assert.ok(
-        !parsed.pathname.startsWith('/es/'),
+        !parsed.pathname.startsWith('/es/') && !parsed.pathname.startsWith('/pt/'),
         `${label}: English pitch should link to EN route, got ${parsed.pathname}`
       );
     }
 
-    const gameRouteMatch = parsed.pathname.match(/^\/(?:es\/)?games\/([a-z0-9_]+)\.html$/);
+    const gameRouteMatch = parsed.pathname.match(/^\/(?:(?:es|pt)\/)?games\/([a-z0-9_]+)\.html$/);
     if (gameRouteMatch) {
       const mode = gameById.get(gameRouteMatch[1]);
       assert.ok(mode, `${label}: linked game route ${parsed.pathname} is not in games.json`);
-      const expectedName = isSpanish ? mode.name_es : mode.name;
-      assert.ok(
-        body.includes(expectedName),
-        `${label}: linked game ${parsed.pathname} must reference exact mode name "${expectedName}" from games.json`
-      );
+      if (!isPortuguese) {
+        const expectedName = isSpanish ? mode.name_es : mode.name;
+        assert.ok(
+          body.includes(expectedName),
+          `${label}: linked game ${parsed.pathname} must reference exact mode name "${expectedName}" from games.json`
+        );
+      }
       if (mentionsPassAndPlay) {
         assert.strictEqual(
           mode.supportsPassAndPlay,
@@ -240,11 +263,15 @@ function auditPitch(label, subject, body, isSpanish, games) {
   }
 
   // 4. Every pitch references at least one valid localized mode name from games.json without requiring all 12 inline
-  const matchedModes = games.filter((mode) => body.includes(isSpanish ? mode.name_es : mode.name));
-  assert.ok(
-    matchedModes.length >= 1,
-    `${label}: expected pitch to reference at least one live mode name from games.json`
-  );
+  if (!isPortuguese) {
+    const matchedModes = games.filter((mode) =>
+      body.includes(isSpanish ? mode.name_es : mode.name)
+    );
+    assert.ok(
+      matchedModes.length >= 1,
+      `${label}: expected pitch to reference at least one live mode name from games.json`
+    );
+  }
 }
 
 function run() {
@@ -256,12 +283,24 @@ function run() {
     `Expected at least 11 live modes in games.json, got ${games.length}`
   );
 
+  const enLeagueHubCount = countHubDirectories('leagues');
+  const esLeagueHubCount = countHubDirectories('es/ligas');
+  const enAwardHubCount = countHubDirectories('awards');
+  const esAwardHubCount = countHubDirectories('es/premios');
+  assert.ok(enLeagueHubCount >= 10, `Expected >= 10 EN League Hubs, got ${enLeagueHubCount}`);
+  assert.strictEqual(enLeagueHubCount, esLeagueHubCount, 'EN/ES League Hub count mismatch');
+  assert.ok(enAwardHubCount >= 3, `Expected >= 3 EN Award Hubs, got ${enAwardHubCount}`);
+  assert.strictEqual(enAwardHubCount, esAwardHubCount, 'EN/ES Award Hub count mismatch');
+
   const outreach = loadOutreachCode();
   const enCsvRows = parseCsv(
     fs.readFileSync(path.join(REPO_ROOT, 'outreach_english_leads.csv'), 'utf8')
   );
   const esCsvRows = parseCsv(
     fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
+  );
+  const ptCsvRows = parseCsv(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_portuguese_leads.csv'), 'utf8')
   );
 
   // 1. Verify minimum lead counts & 1:1 sync between CSVs and Code.js
@@ -273,6 +312,10 @@ function run() {
     esCsvRows.length >= 50,
     `Expected at least 50 Spanish leads in CSV, got ${esCsvRows.length}`
   );
+  assert.ok(
+    ptCsvRows.length >= 5,
+    `Expected at least 5 Portuguese leads in CSV, got ${ptCsvRows.length}`
+  );
   assert.strictEqual(
     outreach.ENGLISH_LEADS.length,
     enCsvRows.length,
@@ -282,6 +325,11 @@ function run() {
     outreach.SPANISH_LEADS.length,
     esCsvRows.length,
     'SPANISH_LEADS count must match outreach_spanish_leads.csv'
+  );
+  assert.strictEqual(
+    outreach.PORTUGUESE_LEADS.length,
+    ptCsvRows.length,
+    'PORTUGUESE_LEADS count must match outreach_portuguese_leads.csv'
   );
 
   for (let i = 0; i < enCsvRows.length; i++) {
@@ -323,8 +371,27 @@ function run() {
     assert.strictEqual(csv['Subject'], js.subject, `ES row ${i} subject mismatch`);
     assert.strictEqual(csv['Email Body'], js.body, `ES row ${i} body mismatch`);
   }
+  for (let i = 0; i < ptCsvRows.length; i++) {
+    const csv = ptCsvRows[i];
+    const js = outreach.PORTUGUESE_LEADS[i];
+    assert.strictEqual(csv['Target Company'], js.company, `PT row ${i} company mismatch`);
+    assert.strictEqual(csv['Category'], js.category, `PT row ${i} category mismatch`);
+    assert.strictEqual(csv['Recipient Email'], js.email, `PT row ${i} email mismatch`);
+    assert.strictEqual(
+      csv['Fallback Channel'],
+      js.fallbackChannel,
+      `PT row ${i} fallbackChannel mismatch`
+    );
+    assert.strictEqual(
+      csv['Fallback URL / Handle'],
+      js.fallbackUrl,
+      `PT row ${i} fallbackUrl mismatch`
+    );
+    assert.strictEqual(csv['Subject'], js.subject, `PT row ${i} subject mismatch`);
+    assert.strictEqual(csv['Email Body'], js.body, `PT row ${i} body mismatch`);
+  }
   console.log(
-    `  ✓ Verified 1:1 synchronization across all ${enCsvRows.length + esCsvRows.length} CSV rows and gas_outreach/Code.js`
+    `  ✓ Verified 1:1 synchronization across all ${enCsvRows.length + esCsvRows.length + ptCsvRows.length} CSV rows (EN/ES/PT) and gas_outreach/Code.js`
   );
 
   // 2. Audit all 23 static leads
@@ -353,8 +420,19 @@ function run() {
     'Arseblog (Arsecast)': 'https://playmaker.best/clubs/arsenal/?',
   };
 
+  const staleEnHubRe = /\b(?:8\s+League\s+Hubs|1\s+Award\s+Hub)\b/i;
+  const staleEsHubRe = /\b(?:8\s+Hubs\s+de\s+Liga|1\s+Hub\s+de\s+Premios)\b/i;
+  let enAwardsHubLeads = 0;
   for (const lead of outreach.ENGLISH_LEADS) {
     auditPitch(`EN:${lead.company}`, lead.subject, lead.body, false, games);
+    assert.strictEqual(
+      staleEnHubRe.test(lead.body),
+      false,
+      `EN:${lead.company} must not contain stale 8 League Hubs / 1 Award Hub copy`
+    );
+    if (lead.body.includes('https://playmaker.best/awards/?')) {
+      enAwardsHubLeads++;
+    }
     assert.ok(
       lead.body.includes('https://playmaker.best/marketing.html?'),
       `EN:${lead.company} must include English press kit UTM link`
@@ -385,8 +463,27 @@ function run() {
     );
   }
 
+  assert.ok(enAwardsHubLeads >= 1, 'Expected at least 1 English lead routed to /awards/');
+
+  let esAwardsHubLeads = 0;
+  let esLibertadoresLeads = 0;
+  let liberoLead = null;
   for (const lead of outreach.SPANISH_LEADS) {
     auditPitch(`ES:${lead.company}`, lead.subject, lead.body, true, games);
+    assert.strictEqual(
+      staleEsHubRe.test(lead.body),
+      false,
+      `ES:${lead.company} must not contain stale 8 Hubs de Liga / 1 Hub de Premios copy`
+    );
+    if (lead.body.includes('https://playmaker.best/es/premios/?')) {
+      esAwardsHubLeads++;
+    }
+    if (lead.body.includes('https://playmaker.best/es/ligas/copa-libertadores/?')) {
+      esLibertadoresLeads++;
+    }
+    if (lead.company === 'Diario Líbero (Perú)') {
+      liberoLead = lead;
+    }
     assert.ok(
       lead.body.includes('https://playmaker.best/es/marketing.html?'),
       `ES:${lead.company} must include Spanish press kit UTM link`
@@ -412,8 +509,34 @@ function run() {
       `ES:${lead.company} opt-in pilot note scoping mismatch`
     );
   }
+  assert.ok(esAwardsHubLeads >= 1, 'Expected at least 1 Spanish lead routed to /es/premios/');
+  assert.ok(
+    esLibertadoresLeads >= 1,
+    'Expected at least 1 Spanish LatAm lead routed to /es/ligas/copa-libertadores/'
+  );
+  assert.ok(liberoLead, 'Expected Diario Líbero (Perú) in SPANISH_LEADS');
+  assert.ok(
+    liberoLead.body.includes('https://playmaker.best/es/ligas/copa-libertadores/?'),
+    'Diario Líbero (Perú) must route to /es/ligas/copa-libertadores/'
+  );
+
+  for (const lead of outreach.PORTUGUESE_LEADS) {
+    auditPitch(`PT:${lead.company}`, lead.subject, lead.body, 'pt', games);
+    assert.ok(
+      lead.body.includes('https://playmaker.best/pt/about.html?'),
+      `PT:${lead.company} must include Portuguese /pt/about.html UTM link`
+    );
+    assert.ok(
+      lead.body.includes(outreach.OUTREACH_PRIVACY_PT),
+      `PT:${lead.company} must include PT-BR LGPD/GDPR privacy notice`
+    );
+    assert.ok(
+      lead.body.includes(outreach.OUTREACH_OPTOUT_PT),
+      `PT:${lead.company} must include PT-BR opt-out instruction`
+    );
+  }
   console.log(
-    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length} static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, 2026 hooks, Club Hub routing, privacy/opt-out footers, scoped opt-in pilot notes`
+    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length + ptCsvRows.length} static leads (EN/ES/PT): zero embed promises, valid UTMs, live routes, all ${games.length} modes, 2026 hooks, Club/LatAm/Awards Hub routing, privacy/opt-out footers, scoped opt-in pilot notes`
   );
 
   // 3. Audit dynamic pitch builders across all 4 archetypes in EN & ES
@@ -464,8 +587,16 @@ function run() {
       );
       if (categoryKey === 'enterprise_scores') {
         assert.ok(
-          pitch.body.includes(isSpanish ? '8 Hubs de Liga' : '8 League Hubs'),
-          `${tag}: enterprise_scores pitch must highlight ${isSpanish ? '8 Hubs de Liga' : '8 League Hubs'}`
+          pitch.body.includes(
+            isSpanish ? `${esLeagueHubCount} Hubs de Liga` : `${enLeagueHubCount} League Hubs`
+          ),
+          `${tag}: enterprise_scores pitch must highlight ${isSpanish ? `${esLeagueHubCount} Hubs de Liga` : `${enLeagueHubCount} League Hubs`}`
+        );
+        assert.ok(
+          pitch.body.includes(
+            isSpanish ? `${esAwardHubCount} Hubs de Premios` : `${enAwardHubCount} Award Hubs`
+          ),
+          `${tag}: enterprise_scores pitch must highlight ${isSpanish ? `${esAwardHubCount} Hubs de Premios` : `${enAwardHubCount} Award Hubs`}`
         );
         assert.ok(
           isSpanish
@@ -506,8 +637,38 @@ function run() {
       );
     }
   }
+  for (const categoryKey of archetypes) {
+    const ptPitch = outreach.buildDynamicOutreachPitch({
+      company: 'Futebol BR Media',
+      domain: 'futebolbr.com.br',
+      categoryKey,
+      language: 'pt',
+    });
+    const tag = `DYNAMIC:PT:${categoryKey}`;
+    auditPitch(tag, ptPitch.subject, ptPitch.body, 'pt', games);
+    assert.ok(
+      ptPitch.body.includes(expectedSenderName),
+      `${tag}: must include configured human sender name`
+    );
+    assert.ok(
+      ptPitch.body.includes(expectedPostalAddress),
+      `${tag}: must include configured physical postal address`
+    );
+    assert.ok(
+      ptPitch.body.includes(outreach.OUTREACH_PRIVACY_PT),
+      `${tag}: must include PT-BR LGPD/GDPR privacy notice`
+    );
+    assert.ok(
+      ptPitch.body.includes(outreach.OUTREACH_OPTOUT_PT),
+      `${tag}: must include PT-BR opt-out instruction`
+    );
+    assert.ok(
+      ptPitch.body.includes('partner_outreach_pt'),
+      `${tag}: must use partner_outreach_pt campaign`
+    );
+  }
   console.log(
-    '  ✓ Audited all 8 dynamic pitch combinations (4 archetypes × EN/ES) with postal address, privacy notice, and opt-out footer'
+    '  ✓ Audited all 12 dynamic pitch combinations (4 archetypes × EN/ES/PT) with postal address, privacy notice, and opt-out footer'
   );
 
   // 3b. Verify dynamic pitches cleanly omit postal address line when OUTREACH_POSTAL_ADDRESS is empty

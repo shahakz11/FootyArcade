@@ -32,6 +32,7 @@ from gas_http_client import (  # noqa: E402
     post_gas_json,
 )
 from outreach_discovery import (  # noqa: E402
+    _normalize_discovery_language,
     discover_candidate_domains,
     is_blocked_email_prefix,
     is_excluded_discovery_domain,
@@ -62,6 +63,7 @@ from outreach_domain_checks import (  # noqa: E402
 from verify_outreach_leads import (  # noqa: E402
     DEFAULT_EN_CSV,
     DEFAULT_ES_CSV,
+    DEFAULT_PT_CSV,
     KNOWN_PARKED_OR_MISMATCHED_DOMAINS,
 )
 
@@ -299,8 +301,10 @@ def verify_email_domain(email: str) -> bool:
 _is_blocked_email_domain = is_blocked_email_domain
 
 
-PRIMARY_CONTACT_PATH_TOKENS = frozenset({"contact", "contacto", "advertise", "publicidad"})
-SUPPORT_CONTACT_PATH_TOKENS = frozenset({"support", "help", "soporte"})
+PRIMARY_CONTACT_PATH_TOKENS = frozenset(
+    {"contact", "contacto", "contato", "advertise", "publicidad", "anuncie"}
+)
+SUPPORT_CONTACT_PATH_TOKENS = frozenset({"support", "help", "soporte", "ajuda"})
 ALL_CONTACT_PATH_TOKENS = PRIMARY_CONTACT_PATH_TOKENS | SUPPORT_CONTACT_PATH_TOKENS
 _DATED_PATH_SEGMENT_RE = re.compile(r"^(?:19|20)\d{2}(?:[-_](?:0[1-9]|1[0-2])(?:[-_]\d{2})?)?$")
 _PATH_TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -485,19 +489,19 @@ _CREATOR_HOST_DOMAIN_RE = re.compile(
     re.IGNORECASE,
 )
 _CREATOR_TIER1_CATEGORY_RE = re.compile(
-    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador)\b",
+    r"\b(youtube|podcast|newsletter|substack|patreon|twitch|tiktok|creator|creador|criador)\b",
     re.IGNORECASE,
 )
 _CREATOR_TIER2_CATEGORY_RE = re.compile(
-    r"\b(podcast|substack|patreon|creator|creador)\b",
+    r"\b(podcast|substack|patreon|creator|creador|criador)\b",
     re.IGNORECASE,
 )
 _FANTASY_CATEGORY_RE = re.compile(
-    r"\b(fantasy|fpl|biwenger|comunio|alineaciones|draft|mister)\b",
+    r"\b(fantasy|fpl|biwenger|comunio|alineaciones|draft|mister|cartola)\b",
     re.IGNORECASE,
 )
 _SCORES_CATEGORY_RE = re.compile(
-    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estad[ií]sticas|stats)\b",
+    r"\b(livescore|scores|resultados|standings|tablas|fixtures|marcadores|ratings|estad[ií]sticas|estat[ií]sticas|stats|placar|classifica[cç][aã]o)\b",
     re.IGNORECASE,
 )
 
@@ -766,11 +770,14 @@ def scan_prospect_domain(
         for sub in [
             "contact",
             "contacto",
+            "contato",
             "contact-us",
             "about",
             "acerca",
+            "sobre",
             "advertise",
             "publicidad",
+            "anuncie",
         ]:
             _add_candidate(urllib.parse.urljoin(effective_base_url, f"/{sub}"))
 
@@ -864,6 +871,8 @@ def push_to_google_sheet(
     is_spanish: bool = True,
     webapp_url: str | None = None,
     api_token: str | None = None,
+    *,
+    language: str | None = None,
 ) -> bool:
     """Sends a prospect domain directly into the bound Google Sheet via deployed Web App."""
     target_url = (
@@ -881,9 +890,13 @@ def push_to_google_sheet(
     payload = {
         "action": "prospect_domain",
         "domain": domain,
-        "isSpanish": is_spanish,
+        "isSpanish": is_spanish
+        if language is None
+        else (_normalize_discovery_language(language) == "es"),
         "token": token,
     }
+    if language is not None:
+        payload["language"] = _normalize_discovery_language(language)
     try:
         post_gas_json(
             target_url,
@@ -979,6 +992,7 @@ def build_verified_prospect_payload(
             domain=str(result.get("domain") or ""),
             company=str(result.get("company") or ""),
         )
+    lang_code = _normalize_discovery_language(result.get("language", "es"))
     return {
         "domain": result.get("domain", ""),
         "company": result.get("company", ""),
@@ -986,7 +1000,8 @@ def build_verified_prospect_payload(
         "mxVerified": bool(result.get("mx_verified", False)),
         "parked": bool(result.get("parked", False)),
         "relevanceScore": int(result.get("relevance_score", 0)),
-        "isSpanish": result.get("language", "es") == "es",
+        "isSpanish": lang_code == "es",
+        "language": lang_code,
         "contactForm": contact_forms[0] if contact_forms else "",
         "socials": socials,
         "source": source,
@@ -1215,6 +1230,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         dest="is_spanish",
         help="Use Spanish outreach tab/language (default).",
     )
+    parser.add_argument(
+        "--pt",
+        action="store_true",
+        dest="is_portuguese",
+        default=False,
+        help="Use Brazilian Portuguese outreach tab/language.",
+    )
     parser.set_defaults(is_spanish=True)
     parser.add_argument(
         "--push",
@@ -1248,9 +1270,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lang",
-        choices=("en", "es", "both"),
+        choices=("en", "es", "pt", "both", "all"),
         default=None,
-        help="Language(s) to target in --discover mode (defaults to --es/--en selection).",
+        help="Language(s) to target in --discover mode: en, es, pt, both (en+es), or all (en+es+pt).",
     )
     parser.add_argument(
         "--max-prospects",
@@ -1296,7 +1318,7 @@ def run_discovery_pipeline(
 ) -> dict[str, any]:
     """Runs free-source discovery, hygiene/MX filtering, CSV+Sheet dedup, and optional batch push."""
     csv_paths: list[str] = list(dedupe_csv_paths or [])
-    for default_csv in (DEFAULT_EN_CSV, DEFAULT_ES_CSV):
+    for default_csv in (DEFAULT_EN_CSV, DEFAULT_ES_CSV, DEFAULT_PT_CSV):
         if default_csv.exists() and str(default_csv) not in csv_paths:
             csv_paths.append(str(default_csv))
 
@@ -1308,14 +1330,24 @@ def run_discovery_pipeline(
         "es": _load_dedupe_domains_from_csv([str(DEFAULT_ES_CSV)])
         if DEFAULT_ES_CSV.exists()
         else set(),
+        "pt": _load_dedupe_domains_from_csv([str(DEFAULT_PT_CSV)])
+        if DEFAULT_PT_CSV.exists()
+        else set(),
+    }
+    default_resolved_paths = {
+        DEFAULT_EN_CSV.resolve(),
+        DEFAULT_ES_CSV.resolve(),
+        DEFAULT_PT_CSV.resolve(),
     }
     for extra_csv in dedupe_csv_paths or []:
         extra_resolved = pathlib.Path(extra_csv).resolve()
-        if extra_resolved == DEFAULT_EN_CSV.resolve() or extra_resolved == DEFAULT_ES_CSV.resolve():
+        if extra_resolved in default_resolved_paths:
             continue
         extra_name = extra_resolved.name.lower()
         extra_domains = _load_dedupe_domains_from_csv([extra_csv])
-        if "spanish" in extra_name or "_es" in extra_name or "-es" in extra_name:
+        if "portuguese" in extra_name or "_pt" in extra_name or "-pt" in extra_name:
+            seeds_by_lang["pt"].update(extra_domains)
+        elif "spanish" in extra_name or "_es" in extra_name or "-es" in extra_name:
             seeds_by_lang["es"].update(extra_domains)
         elif "english" in extra_name or "_en" in extra_name or "-en" in extra_name:
             seeds_by_lang["en"].update(extra_domains)
@@ -1476,10 +1508,12 @@ def run_discovery_pipeline(
             def _is_lang_budget_exceeded(_deadline: float | None = lang_deadline) -> bool:
                 return _deadline is not None and time.monotonic() >= _deadline
 
-            lang_key = "es" if lang == "es" else "en"
+            lang_key = _normalize_discovery_language(lang)
             lang_seed_pool = seeds_by_lang.get(lang_key) or dedupe_domains
             verified_seed_list = sorted(
-                dom for dom in lang_seed_pool if not is_excluded_discovery_domain(dom)
+                dom
+                for dom in lang_seed_pool
+                if not is_excluded_discovery_domain(dom, language=lang_key)
             )
             lang_quota_summary: dict[str, any] = {}
             discover_kwargs: dict[str, any] = {
@@ -1640,10 +1674,14 @@ def main(argv: list[str] | None = None) -> int:
     delay = max(0.0, float(parsed.delay))
 
     if parsed.discover:
-        if parsed.lang == "both":
-            languages: tuple[str, ...] = ("en", "es")
-        elif parsed.lang in ("en", "es"):
+        if parsed.lang == "all":
+            languages: tuple[str, ...] = ("en", "es", "pt")
+        elif parsed.lang == "both":
+            languages = ("en", "es")
+        elif parsed.lang in ("en", "es", "pt"):
             languages = (parsed.lang,)
+        elif parsed.is_portuguese:
+            languages = ("pt",)
         else:
             languages = ("es",) if parsed.is_spanish else ("en",)
 
@@ -1684,10 +1722,8 @@ def main(argv: list[str] | None = None) -> int:
         _load_dedupe_domains_from_csv(parsed.dedupe_csv) if parsed.dedupe_csv else set()
     )
 
-    manual_language = "es" if parsed.is_spanish else "en"
-    print(
-        f"🚀 Scanning {len(raw_domains)} domains (Language: {'ES' if parsed.is_spanish else 'EN'})..."
-    )
+    manual_language = "pt" if parsed.is_portuguese else ("es" if parsed.is_spanish else "en")
+    print(f"🚀 Scanning {len(raw_domains)} domains (Language: {manual_language.upper()})...")
     results: list[dict[str, any]] = []
     seen_run_domains: set[str] = set()
     scanned_count = 0
@@ -1724,7 +1760,14 @@ def main(argv: list[str] | None = None) -> int:
 
         if parsed.push and not parsed.dry_run:
             print(f"Pushing {result['domain']} to Google Sheet...")
-            ok = push_to_google_sheet(result["domain"], is_spanish=parsed.is_spanish)
+            if manual_language == "pt":
+                ok = push_to_google_sheet(
+                    result["domain"],
+                    is_spanish=False,
+                    language="pt",
+                )
+            else:
+                ok = push_to_google_sheet(result["domain"], is_spanish=parsed.is_spanish)
             print(f"-> Result: {'SUCCESS' if ok else 'FAILED'}")
             if not ok:
                 push_failures += 1

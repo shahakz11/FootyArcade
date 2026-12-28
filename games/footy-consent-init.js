@@ -59,7 +59,7 @@ window.gtag = gtag;
     const u = new URL(w.location.href);
     u.pathname = u.pathname.replace(/\/index\.html$/i, '/');
     const pub =
-      /^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial)$/i;
+      /^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-libertadores|brasileirao)$/i;
     const scrub = (q, h) => {
       if (!q.includes('=')) return q;
       const sp = new URLSearchParams(q);

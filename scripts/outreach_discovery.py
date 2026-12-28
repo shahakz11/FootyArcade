@@ -212,6 +212,7 @@ EXCLUDED_DISCOVERY_DOMAINS = (
 ITUNES_COUNTRY_STOREFRONTS: dict[str, tuple[str, ...]] = {
     "en": ("US", "CA", "GB"),
     "es": ("AR", "MX", "CO", "PE", "CL", "ES"),
+    "pt": ("BR",),
 }
 
 ITUNES_SEARCH_TERMS: dict[str, tuple[str, ...]] = {
@@ -239,6 +240,17 @@ ITUNES_SEARCH_TERMS: dict[str, tuple[str, ...]] = {
         "fantasy futbol",
         "historia del futbol",
         "futbol liga espanola",
+    ),
+    "pt": (
+        "futebol brasileiro podcast",
+        "brasileirao podcast",
+        "copa libertadores podcast",
+        "cartola fc podcast",
+        "trivia futebol",
+        "historia do futebol",
+        "flamengo podcast",
+        "palmeiras podcast",
+        "futebol internacional podcast",
     ),
 }
 
@@ -323,6 +335,25 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "vavel.com",
         "resultados-futbol.com",
     ),
+    "pt": (
+        # Brazilian football journalism, clubs, stats, fantasy & podcasts
+        "trivela.com.br",
+        "lance.com.br",
+        "gazetaesportiva.com",
+        "colunadofla.com",
+        "nossopalestra.com.br",
+        "ogol.com.br",
+        "cartolafcdicas.com",
+        "placar.com.br",
+        "uol.com.br",
+        "meutimao.com.br",
+        "netflu.com.br",
+        "fogao.net",
+        "diariodopeixe.com.br",
+        "esportenewsmundo.com.br",
+        "bolavip.com",
+        "futebolinterior.com.br",
+    ),
 }
 
 # Region & category bucket metadata for curated directory seeds.
@@ -394,10 +425,37 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "grada3.com": ("ES", "football_media"),
     "vavel.com": ("ES", "football_media"),
     "resultados-futbol.com": ("ES", "football_media"),
+    # PT-BR Brazil media, club portals, stats & fantasy
+    "trivela.com.br": ("BR", "br_media"),
+    "lance.com.br": ("BR", "br_media"),
+    "gazetaesportiva.com": ("BR", "br_media"),
+    "colunadofla.com": ("BR", "br_media"),
+    "nossopalestra.com.br": ("BR", "br_media"),
+    "ogol.com.br": ("BR", "br_media"),
+    "cartolafcdicas.com": ("BR", "br_media"),
+    "placar.com.br": ("BR", "br_media"),
+    "meutimao.com.br": ("BR", "br_media"),
+    "netflu.com.br": ("BR", "br_media"),
+    "fogao.net": ("BR", "br_media"),
+    "diariodopeixe.com.br": ("BR", "br_media"),
+    "esportenewsmundo.com.br": ("BR", "br_media"),
+    "futebolinterior.com.br": ("BR", "br_media"),
 }
 
 LATAM_REGIONS = frozenset({"AR", "MX", "CO", "PE", "CL", "UY", "EC", "LATAM"})
 US_NA_REGIONS = frozenset({"US", "CA"})
+BR_PT_REGIONS = frozenset({"BR", "PT"})
+
+
+def _normalize_discovery_language(language: str | None) -> str:
+    """Normalizes a discovery language token into 'en', 'es', or 'pt'."""
+    norm = str(language or "").strip().lower()
+    if norm in ("pt", "pt-br", "pt_br", "portuguese"):
+        return "pt"
+    if norm in ("es", "spanish"):
+        return "es"
+    return "en"
+
 
 # Default discovery quota proportions per language so no single country consumes the budget.
 DEFAULT_DISCOVERY_QUOTAS: dict[str, dict[str, Any]] = {
@@ -426,6 +484,17 @@ DEFAULT_DISCOVERY_QUOTAS: dict[str, dict[str, Any]] = {
             "CL": 0.10,
         },
         "max_region_share": 0.35,
+    },
+    "pt": {
+        "category_shares": {
+            "football_trivia": 0.15,
+            "br_podcast": 0.25,
+            "br_media": 0.45,
+        },
+        "region_shares": {
+            "BR": 0.80,
+        },
+        "max_region_share": 1.0,
     },
 }
 
@@ -506,7 +575,7 @@ def classify_candidate_region_and_bucket(
 ) -> tuple[str, str]:
     """Classifies a discovered candidate domain into (region, category_bucket)."""
     dom = str(domain or "").strip().lower()
-    lang_key = "es" if language == "es" else "en"
+    lang_key = _normalize_discovery_language(language)
     if dom in CURATED_DIRECTORY_SEED_META:
         return CURATED_DIRECTORY_SEED_META[dom]
 
@@ -529,8 +598,13 @@ def classify_candidate_region_and_bucket(
             return (region if region in US_NA_REGIONS else "US"), "us_na_media"
         return region, "football_media"
 
-    # Spanish language classification
     is_podcast = "itunes_podcasts" in str(source or "").lower() or "podcast" in combined
+    if lang_key == "pt":
+        if region in BR_PT_REGIONS:
+            return region, ("br_podcast" if is_podcast else "br_media")
+        return region, ("football_podcast" if is_podcast else "football_media")
+
+    # Spanish language classification
     if region in LATAM_REGIONS:
         return region, ("latam_podcast" if is_podcast else "latam_media")
     return region, ("football_podcast" if is_podcast else "football_media")
@@ -615,34 +689,90 @@ FOOTBALL_AMBIGUOUS_KEYWORDS_ES = (
 
 FOOTBALL_KEYWORDS_ES = FOOTBALL_CORE_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_ES
 
+FOOTBALL_CORE_KEYWORDS_PT = (
+    "futebol",
+    "brasileirao",
+    "brasileirão",
+    "campeonato brasileiro",
+    "copa libertadores",
+    "libertadores",
+    "copa do brasil",
+    "cartola",
+    "cartola fc",
+    "selecao brasileira",
+    "seleção brasileira",
+    "artilheiros",
+    "artilheiro",
+    "escalacao",
+    "escalação",
+    "escalacoes",
+    "escalações",
+    "transferencias",
+    "transferências",
+    "mercado da bola",
+    "goleiro",
+    "atacante",
+    "meio-campista",
+    "zagueiro",
+    "rodada",
+    "classificacao",
+    "classificação",
+    "estadio",
+    "estádio",
+    "flamengo",
+    "palmeiras",
+    "corinthians",
+    "sao paulo",
+    "são paulo",
+)
+
+FOOTBALL_AMBIGUOUS_KEYWORDS_PT = (
+    "fantasy",
+    "trivia",
+    "quiz",
+    "champions",
+    "clube",
+)
+
+FOOTBALL_KEYWORDS_PT = FOOTBALL_CORE_KEYWORDS_PT + FOOTBALL_AMBIGUOUS_KEYWORDS_PT
+
 AMBIGUOUS_FOOTBALL_TERMS = frozenset(
-    FOOTBALL_AMBIGUOUS_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_ES
+    FOOTBALL_AMBIGUOUS_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_PT
 )
 
 PREFERRED_EMAIL_LOCAL_PREFIXES = (
     "partners",
     "partner",
     "partnerships",
+    "parcerias",
     "editorial",
     "redaccion",
     "redacción",
+    "redacao",
+    "redação",
     "contact",
     "contacto",
+    "contato",
     "press",
     "prensa",
+    "imprensa",
     "media",
     "collab",
     "colaboraciones",
     "publicidad",
+    "publicidade",
     "advertise",
     "sales",
     "commercial",
+    "comercial",
     "business",
     "hello",
     "hola",
+    "ola",
     "info",
     "team",
     "equipo",
+    "equipe",
 )
 
 SCRIPT_STYLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
@@ -653,14 +783,21 @@ META_DESC_RE = re.compile(
 )
 
 
-def is_excluded_discovery_domain(domain: str) -> bool:
+PT_ALLOWED_CCTLDS = frozenset({".br", ".pt"})
+
+
+def is_excluded_discovery_domain(domain: str, language: str | None = None) -> bool:
     """Returns True if domain is a generic hosting, social, CDN, webmail, non-target ccTLD, or known parked domain."""
     normalized = str(domain or "").strip().lower().rstrip(".")
     if not normalized:
         return True
     if normalized in KNOWN_PARKED_OR_MISMATCHED_DOMAINS:
         return True
+    lang_norm = str(language or "").strip().lower()
+    allow_pt_cctlds = lang_norm in ("pt", "pt-br", "pt_br", "portuguese")
     for cctld in EXCLUDED_NON_TARGET_CCTLDS:
+        if allow_pt_cctlds and cctld in PT_ALLOWED_CCTLDS:
+            continue
         if normalized.endswith(cctld):
             return True
     for excluded in EXCLUDED_DISCOVERY_DOMAINS:
@@ -773,16 +910,30 @@ def score_football_relevance(
     title_lower = str(title or "").lower()
     content_lower = f"{meta_text} {body_text}".lower()
 
-    core_keywords = (
-        tuple(dict.fromkeys(FOOTBALL_CORE_KEYWORDS_ES + FOOTBALL_CORE_KEYWORDS_EN))
-        if language == "es"
-        else tuple(dict.fromkeys(FOOTBALL_CORE_KEYWORDS_EN + FOOTBALL_CORE_KEYWORDS_ES))
-    )
-    ambiguous_keywords = (
-        tuple(dict.fromkeys(FOOTBALL_AMBIGUOUS_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_EN))
-        if language == "es"
-        else tuple(dict.fromkeys(FOOTBALL_AMBIGUOUS_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_ES))
-    )
+    lang_key = _normalize_discovery_language(language)
+    if lang_key == "pt":
+        core_keywords = tuple(
+            dict.fromkeys(
+                FOOTBALL_CORE_KEYWORDS_PT + FOOTBALL_CORE_KEYWORDS_EN + FOOTBALL_CORE_KEYWORDS_ES
+            )
+        )
+        ambiguous_keywords = tuple(
+            dict.fromkeys(
+                FOOTBALL_AMBIGUOUS_KEYWORDS_PT
+                + FOOTBALL_AMBIGUOUS_KEYWORDS_EN
+                + FOOTBALL_AMBIGUOUS_KEYWORDS_ES
+            )
+        )
+    elif lang_key == "es":
+        core_keywords = tuple(dict.fromkeys(FOOTBALL_CORE_KEYWORDS_ES + FOOTBALL_CORE_KEYWORDS_EN))
+        ambiguous_keywords = tuple(
+            dict.fromkeys(FOOTBALL_AMBIGUOUS_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_EN)
+        )
+    else:
+        core_keywords = tuple(dict.fromkeys(FOOTBALL_CORE_KEYWORDS_EN + FOOTBALL_CORE_KEYWORDS_ES))
+        ambiguous_keywords = tuple(
+            dict.fromkeys(FOOTBALL_AMBIGUOUS_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_ES)
+        )
     keywords = tuple(dict.fromkeys(core_keywords + ambiguous_keywords))
 
     score = 0
@@ -831,6 +982,8 @@ def score_football_relevance(
 def _extract_domain_from_url(
     url: str,
     normalize_domain: Callable[[str], str],
+    *,
+    language: str | None = None,
 ) -> str | None:
     """Extracts and validates a public apex/subdomain from an http(s) URL."""
     if not isinstance(url, str) or not url.strip():
@@ -843,7 +996,7 @@ def _extract_domain_from_url(
         domain = normalize_domain(host)
     except ValueError:
         return None
-    if is_excluded_discovery_domain(domain):
+    if is_excluded_discovery_domain(domain, language=language):
         return None
     return domain
 
@@ -937,6 +1090,7 @@ def parse_itunes_podcast_payload(
     max_rss_fetches: int = 8,
     dedupe_domains: Iterable[str] | None = None,
     fetched_feed_urls: dict[str, str | None] | set[str] | None = None,
+    language: str | None = None,
 ) -> list[dict[str, str]]:
     """Extracts candidate football domains from an Apple iTunes Search API JSON response."""
     results = payload.get("results") if isinstance(payload, dict) else None
@@ -963,7 +1117,7 @@ def parse_itunes_podcast_payload(
 
         domain: str | None = None
         for url in website_candidates:
-            domain = _extract_domain_from_url(url, normalize_domain)
+            domain = _extract_domain_from_url(url, normalize_domain, language=language)
             if domain:
                 break
 
@@ -979,7 +1133,9 @@ def parse_itunes_podcast_payload(
                 rss_fetches_done += 1
                 rss_xml = rss_fetcher(feed_url)
                 if rss_xml:
-                    domain = extract_website_domain_from_rss(rss_xml, normalize_domain)
+                    domain = extract_website_domain_from_rss(
+                        rss_xml, normalize_domain, language=language
+                    )
                 if isinstance(feed_cache, dict):
                     feed_cache[feed_url] = domain
                 else:
@@ -1022,6 +1178,7 @@ def select_rotated_seeds(
     max_seeds: int | None = None,
     step: int = 4,
     rotation_week: int | None = None,
+    language: str | None = None,
 ) -> list[str]:
     """Normalizes, deduplicates, filters excluded seeds, and rotates selection by week."""
     eligible: list[str] = []
@@ -1031,7 +1188,7 @@ def select_rotated_seeds(
             seed = normalize_domain(str(raw_seed))
         except ValueError:
             continue
-        if not seed or seed in seen or is_excluded_discovery_domain(seed):
+        if not seed or seed in seen or is_excluded_discovery_domain(seed, language=language):
             continue
         seen.add(seed)
         eligible.append(seed)
@@ -1050,6 +1207,8 @@ def select_rotated_seeds(
 def extract_website_domain_from_rss(
     rss_xml: str,
     normalize_domain: Callable[[str], str],
+    *,
+    language: str | None = None,
 ) -> str | None:
     """Extracts the publisher domain from an RSS <channel><link> or Atom <feed><link> header."""
     if not rss_xml:
@@ -1078,14 +1237,18 @@ def extract_website_domain_from_rss(
                 if len(stack) >= 2 and stack[-1] == "link":
                     parent = stack[-2]
                     if parent == "channel" and elem.text and elem.text.strip():
-                        domain = _extract_domain_from_url(elem.text.strip(), normalize_domain)
+                        domain = _extract_domain_from_url(
+                            elem.text.strip(), normalize_domain, language=language
+                        )
                         if domain:
                             return domain
                     elif parent == "feed":
                         href = (elem.attrib.get("href") or "").strip()
                         rel = (elem.attrib.get("rel") or "").strip().lower()
                         if href and rel != "self":
-                            domain = _extract_domain_from_url(href, normalize_domain)
+                            domain = _extract_domain_from_url(
+                                href, normalize_domain, language=language
+                            )
                             if domain:
                                 if rel == "alternate" and atom_alternate_domain is None:
                                     atom_alternate_domain = domain
@@ -1110,7 +1273,7 @@ def extract_website_domain_from_rss(
             cleaned = cdata_match.group(1) if cdata_match else html_module.unescape(raw_link)
             cleaned = cleaned.strip()
             if cleaned:
-                domain = _extract_domain_from_url(cleaned, normalize_domain)
+                domain = _extract_domain_from_url(cleaned, normalize_domain, language=language)
                 if domain:
                     return domain
 
@@ -1129,7 +1292,7 @@ def extract_website_domain_from_rss(
             rel = attrs.get("rel", "").lower()
             if not href or rel == "self":
                 continue
-            domain = _extract_domain_from_url(href, normalize_domain)
+            domain = _extract_domain_from_url(href, normalize_domain, language=language)
             if not domain:
                 continue
             if rel == "alternate" and fallback_alt is None:
@@ -1181,11 +1344,11 @@ def discover_itunes_podcast_domains(
     backoff_base_seconds: float = 1.0,
     max_backoff_seconds: float = 8.0,
 ) -> list[dict[str, str]]:
-    """Queries the free Apple iTunes Podcast Search API across multi-country EN/ES storefronts."""
+    """Queries the free Apple iTunes Podcast Search API across multi-country EN/ES/PT storefronts."""
     if limit <= 0:
         return []
 
-    lang_key = "es" if language == "es" else "en"
+    lang_key = _normalize_discovery_language(language)
     base_storefronts = tuple(countries) if countries else ITUNES_COUNTRY_STOREFRONTS[lang_key]
     if not base_storefronts:
         base_storefronts = ITUNES_COUNTRY_STOREFRONTS[lang_key]
@@ -1349,6 +1512,7 @@ def discover_itunes_podcast_domains(
                 max_rss_fetches=5,
                 dedupe_domains=known | seen,
                 fetched_feed_urls=fetched_feed_urls,
+                language=lang_key,
             )
             for item in parsed:
                 if item["domain"] not in seen and item["domain"] not in known:
@@ -1375,6 +1539,8 @@ def discover_itunes_podcast_domains(
 def parse_wikidata_sparql_payload(
     payload: dict[str, Any],
     normalize_domain: Callable[[str], str],
+    *,
+    language: str | None = None,
 ) -> list[dict[str, str]]:
     """Extracts candidate football domains from a Wikidata SPARQL JSON result."""
     bindings = (
@@ -1392,7 +1558,7 @@ def parse_wikidata_sparql_payload(
             continue
         website_val = (row.get("website") or {}).get("value", "")
         label_val = (row.get("itemLabel") or {}).get("value", "")
-        domain = _extract_domain_from_url(website_val, normalize_domain)
+        domain = _extract_domain_from_url(website_val, normalize_domain, language=language)
         if domain and domain not in seen:
             seen.add(domain)
             candidates.append(
@@ -1416,12 +1582,12 @@ def discover_wikidata_football_domains(
     rotation_week: int | None = None,
     time_budget_seconds: float | None = None,
 ) -> list[dict[str, str]]:
-    """Queries Wikidata SPARQL for association football websites/publications in EN or ES."""
+    """Queries Wikidata SPARQL for association football websites/publications in EN, ES, or PT."""
     if limit <= 0:
         return []
 
-    lang_key = "es" if language == "es" else "en"
-    lang_qid = "Q1321" if lang_key == "es" else "Q1860"  # Spanish vs English
+    lang_key = _normalize_discovery_language(language)
+    lang_qid = {"es": "Q1321", "pt": "Q5146"}.get(lang_key, "Q1860")  # Spanish, Portuguese, English
     page_size = max(1, min(100, int(limit) * 2))
     week = _current_rotation_week() if rotation_week is None else int(rotation_week)
     offset = (week % WIKIDATA_MAX_ROTATION_PAGES) * page_size
@@ -1482,7 +1648,7 @@ def discover_wikidata_football_domains(
 
     parsed = [
         item
-        for item in parse_wikidata_sparql_payload(payload, normalize_domain)
+        for item in parse_wikidata_sparql_payload(payload, normalize_domain, language=lang_key)
         if item["domain"] not in known
     ]
     out: list[dict[str, str]] = []
@@ -1504,8 +1670,8 @@ def get_curated_directory_seeds(
     language: str,
     normalize_domain: Callable[[str], str],
 ) -> list[dict[str, str]]:
-    """Returns curated football trivia/fantasy/media seed domains for EN or ES."""
-    lang_key = "es" if language == "es" else "en"
+    """Returns curated football trivia/fantasy/media seed domains for EN, ES, or PT."""
+    lang_key = _normalize_discovery_language(language)
     seeds: list[dict[str, str]] = []
     seen: set[str] = set()
     for raw_domain in CURATED_DIRECTORY_SEEDS[lang_key]:
@@ -1513,7 +1679,7 @@ def get_curated_directory_seeds(
             domain = normalize_domain(raw_domain)
         except ValueError:
             continue
-        if is_excluded_discovery_domain(domain) or domain in seen:
+        if is_excluded_discovery_domain(domain, language=lang_key) or domain in seen:
             continue
         seen.add(domain)
         region, bucket = classify_candidate_region_and_bucket(
@@ -1574,6 +1740,7 @@ def extract_outbound_domains_from_html(
     *,
     max_links: int = 8,
     dedupe_domains: Iterable[str] | None = None,
+    language: str | None = None,
 ) -> list[str]:
     """Extracts bounded outbound public domains from <a> href attributes outside head/script/style."""
     if not html or max_links <= 0:
@@ -1587,7 +1754,7 @@ def extract_outbound_domains_from_html(
     for href in parser.hrefs:
         if not href or not href.lower().startswith(("http://", "https://")):
             continue
-        domain = _extract_domain_from_url(href, normalize_domain)
+        domain = _extract_domain_from_url(href, normalize_domain, language=language)
         if not domain or domain in seen:
             continue
         seen.add(domain)
@@ -1614,7 +1781,7 @@ def discover_outbound_links(
     if limit <= 0:
         return []
 
-    lang_key = "es" if language == "es" else "en"
+    lang_key = _normalize_discovery_language(language)
     known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -1630,6 +1797,7 @@ def discover_outbound_links(
         max_seeds=max_seeds,
         step=max_seeds,
         rotation_week=rotation_week,
+        language=lang_key,
     )
 
     for seed in selected_seeds:
@@ -1646,6 +1814,7 @@ def discover_outbound_links(
             normalize_domain,
             max_links=max_per_seed,
             dedupe_domains=known | seen,
+            language=lang_key,
         )
         for dom in outbound:
             if dom not in seen and dom not in known:
@@ -1677,7 +1846,7 @@ def _compute_quota_plan(
     quota_targets: dict[str, Any] | None = None,
 ) -> tuple[dict[str, int], dict[str, int], int]:
     """Computes integer category targets, regional targets, and per-region cap."""
-    lang_key = "es" if language == "es" else "en"
+    lang_key = _normalize_discovery_language(language)
     cfg = quota_targets if quota_targets is not None else DEFAULT_DISCOVERY_QUOTAS[lang_key]
 
     category_targets: dict[str, int] = {}
@@ -1792,7 +1961,7 @@ def _select_candidates_with_quotas(
             _take(item)
 
     summary = {
-        "language": "es" if language == "es" else "en",
+        "language": _normalize_discovery_language(language),
         "max_candidates": max_candidates,
         "pool_size": len(pool),
         "selected_count": len(selected),
@@ -1822,12 +1991,13 @@ def discover_candidate_domains(
     deadline: float | None = None,
 ) -> list[dict[str, str]]:
     """Aggregates, tags, deduplicates, and quota-allocates candidate domains from free sources."""
+    lang_key = _normalize_discovery_language(language)
     if max_candidates <= 0:
         if quota_summary_out is not None:
             quota_summary_out.clear()
             quota_summary_out.update(
                 {
-                    "language": "es" if language == "es" else "en",
+                    "language": lang_key,
                     "max_candidates": 0,
                     "pool_size": 0,
                     "selected_count": 0,
@@ -1837,7 +2007,6 @@ def discover_candidate_domains(
             )
         return []
 
-    lang_key = "es" if language == "es" else "en"
     pool: list[dict[str, str]] = []
     seen: set[str] = set()
     known_domains = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
@@ -1859,7 +2028,12 @@ def discover_candidate_domains(
     def _extend_pool(items: list[dict[str, str]]) -> None:
         for item in items:
             dom = item.get("domain", "")
-            if not dom or dom in seen or dom in known_domains or is_excluded_discovery_domain(dom):
+            if (
+                not dom
+                or dom in seen
+                or dom in known_domains
+                or is_excluded_discovery_domain(dom, language=lang_key)
+            ):
                 continue
             seen.add(dom)
             if "region" not in item or "category_bucket" not in item:

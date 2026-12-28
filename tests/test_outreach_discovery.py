@@ -2196,5 +2196,33 @@ class TestSelectPrimaryEmailDomainAffinity(unittest.TestCase):
         self.assertEqual(rejected, ["noreply@footyblog.com"])
 
 
+class TestPortugueseOutreachDiscovery(unittest.TestCase):
+    def test_pt_allows_br_and_pt_domains_while_default_en_es_still_exclude_them(self):
+        self.assertTrue(outreach_discovery.is_excluded_discovery_domain("trivela.com.br"))
+        self.assertTrue(outreach_discovery.is_excluded_discovery_domain("trivela.com.br", "en"))
+        self.assertTrue(outreach_discovery.is_excluded_discovery_domain("trivela.com.br", "es"))
+        self.assertFalse(outreach_discovery.is_excluded_discovery_domain("trivela.com.br", "pt"))
+        self.assertFalse(outreach_discovery.is_excluded_discovery_domain("abola.pt", "pt-BR"))
+        # Non-PT ccTLDs remain excluded even for PT
+        self.assertTrue(outreach_discovery.is_excluded_discovery_domain("kicker.de", "pt"))
+
+    def test_pt_relevance_and_curated_seeds_and_storefronts(self):
+        self.assertIn("BR", outreach_discovery.ITUNES_COUNTRY_STOREFRONTS["pt"])
+        pt_seeds = outreach_discovery.get_curated_directory_seeds(
+            "pt", outreach_prospector.validate_and_normalize_domain
+        )
+        self.assertGreaterEqual(len(pt_seeds), 4)
+        self.assertTrue(any(d["domain"].endswith(".com.br") for d in pt_seeds))
+
+        rel = outreach_discovery.score_football_relevance(
+            "futebolbr.com.br",
+            "Brasileirão e Copa Libertadores — Futebol ao Vivo",
+            "<html><body>Cobertura diária do Brasileirão, Cartola FC e escalação dos clubes.</body></html>",
+            language="pt",
+        )
+        self.assertTrue(rel["is_relevant"])
+        self.assertGreaterEqual(rel["score"], outreach_discovery.MIN_FOOTBALL_RELEVANCE_SCORE)
+
+
 if __name__ == "__main__":
     unittest.main()
