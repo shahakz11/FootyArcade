@@ -691,13 +691,3 @@ body.fa-consent-open {
 .fa-accent-hover-rose {
   --_fa-h: var(--fa-accent-rose-rgb);
 }
-
-/* Lobby card icon uses semantic tinted badge in Light Mode and dark translucent plate in Dark Mode */
-.fa-lobby-card-icon {
-  border-width: 1px;
-  border-style: solid;
-}
-:root[data-theme='dark'] .fa-lobby-card-icon {
-  background-color: rgba(0, 0, 0, 0.3);
-  border-color: transparent;
-}

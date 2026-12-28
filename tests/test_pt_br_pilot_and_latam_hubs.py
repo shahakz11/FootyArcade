@@ -90,10 +90,10 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
         for en_path, es_path, pt_path in build_entity_hubs.PT_PILOT_ENTITY_ROUTES:
             trilingual_groups.append((en_path, es_path, pt_path))
-        for slug in ("about", "contact", "privacy", "terms", "report-bug"):
+        for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 27)
+        self.assertEqual(len(trilingual_groups), 28)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -647,6 +647,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
 
         # Interactive FootyLobby mount points & runtime assets
         for marker in (
+            "footy-lobby-critical.min.css",
             "footy-lobby-deferred.min.css",
             'id="fa-daily-progress-strip"',
             'id="fa-lobby-filters"',

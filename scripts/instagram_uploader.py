@@ -111,10 +111,25 @@ def check_connection(silent=False):
 
 def _detect_instagram_post_lang(caption=""):
     lower = (caption or "").lower()
+    if "/pt/" in lower or "utm_content=pt" in lower:
+        return "pt"
     if "/es/" in lower or "utm_content=es" in lower:
         return "es"
     if "playmaker.best/" in lower:
         return "en"
+    pt_markers = (
+        "link na bio",
+        "quem sou eu",
+        "você consegue",
+        "voce consegue",
+        "adivinhe ",
+        "#futebol",
+        "#quizdefutebol",
+        "#triviafutebol",
+        "#brasileirao",
+    )
+    if any(marker in lower for marker in pt_markers):
+        return "pt"
     es_markers = (
         "enlace en la bio",
         "¿quién",
@@ -191,6 +206,45 @@ def build_instagram_caption(
             f"🎮 Respuesta completa y {mode_count} juegos diarios gratis en: {play_url} (enlace en la bio)\n\n"
             f"{matchday_tags_str}#reels #futbol #fútbol #quizdefutbol #triviafutbol #laliga #realmadrid "
             f"#championsleague #playmaker #futbolistas"
+        )
+
+    if norm_lang == "pt":
+        game_hooks_pt = {
+            "top_transfers": f"Consegue adivinhar a maior contratação de {target_name or 'este clube'}? Só 1% acerta! ⚽",
+            "transfer_destination": f"Adivinhe a carreira de {target_name or 'este craque'} ao contrário! Qual foi o clube da base? ⚽",
+            "career_flight": f"Seguindo toda a rota de voos da carreira de {target_name or 'este craque'} pelo mundo! ✈️🌍",
+            "player_chain": "Consegue completar esta corrente de companheiros? ⚽",
+            "club_connect": "Para qual clube todos esses jogadores foram? ⚽",
+            "top_scorers": f"Quem fez mais gols em {target_name or 'esta temporada'}? ⚽",
+            "passport_fc": f"Consegue completar o passaporte de clubes de {target_name or 'hoje'}? ✈️",
+            "linem_up": f"⚔️ {target_name or 'Jogo Icônico'} — Quem foi MELHOR no auge? 8 duelos titulares!",
+            "played_with": "Quem sou eu? Adivinhe o jogador com 5 companheiros ⚽",
+            "this_and_that": "Adivinhe qual jogador jogou nos DOIS clubes! ⚽",
+        }
+        base_hook = game_hooks_pt.get(game_id, "Quiz diário de futebol! Quantos você acerta? ⚽")
+
+        hook_line = base_hook
+        matchday_tags_str = ""
+        if is_matched and matchday_context:
+            hook_badge = resolve_matchday_hook(matchday_context, lang=norm_lang)
+            hook_line = f"{hook_badge}\n{base_hook}"
+            raw_tags = matchday_context.get("hashtags", [])
+            if raw_tags:
+                matchday_tags_str = " ".join(raw_tags) + " "
+
+        comment_cta_pt = {
+            "top_transfers": "👇 DEIXE SEU PALPITE PARA O NÚMERO UM NOS COMENTÁRIOS! (Sem Google 😉)",
+            "transfer_destination": "👇 COMENTE O CLUBE MISTERIOSO ANTES QUE O VÍDEO RECOMECE!",
+            "career_flight": "👇 DÊ UMA NOTA DE 1 A 10 PARA A CARREIRA DELE NOS COMENTÁRIOS!",
+            "linem_up": "👇 DISCORDA DE ALGUMA ESCOLHA? COMENTE ABAIXO!",
+        }.get(game_id, "👇 DEIXE SUA RESPOSTA NOS COMENTÁRIOS ANTES QUE RECOMECE!")
+
+        return (
+            f"{hook_line}\n\n"
+            f"{comment_cta_pt}\n\n"
+            f"🎮 Resposta completa e {mode_count} jogos diários grátis em: {play_url} (link na bio)\n\n"
+            f"{matchday_tags_str}#reels #futebol #quizdefutebol #triviafutebol #brasileirao #premierleague "
+            f"#championsleague #playmaker #futebolbrasileiro"
         )
 
     game_hooks = {

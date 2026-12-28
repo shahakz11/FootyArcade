@@ -1,0 +1,737 @@
+/*
+ * footy-lobby-critical.css — Playmaker Lobby Hub Render-Blocking Critical Stylesheet
+ *
+ * Loaded render-blocking immediately after games/footy-ui.min.css ONLY on lobby hub
+ * routes (index.html and es/index.html) to preserve zero CLS without bloating global
+ * critical CSS on 200+ non-lobby gameplay, hub, and archive routes.
+ * Bundled into games/footy-lobby-critical.css and games/footy-lobby-critical.min.css
+ * by `npm run build:runtime`.
+ */
+
+/* ── Lobby Card Icon ──────────────────────────────────────── */
+.fa-lobby-card-icon {
+  border-width: 1px;
+  border-style: solid;
+}
+:root[data-theme='dark'] .fa-lobby-card-icon {
+  background-color: rgba(0, 0, 0, 0.3);
+  border-color: transparent;
+}
+
+/* ── Lobby Card Primary + Archive Sibling Layout ─────────── */
+#games-grid > [hidden] {
+  display: none;
+}
+.fa-lobby-game-card {
+  padding: 0;
+  overflow: hidden;
+}
+.fa-lobby-game-card[hidden],
+.fa-card-primary-link[hidden] {
+  display: none;
+}
+.fa-card-primary-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  padding: 24px 24px 16px;
+  text-decoration: none;
+  color: inherit;
+}
+.fa-card-archive-row {
+  border-top: 1px solid var(--fa-border-subtle);
+  padding: 4px 16px;
+}
+.fa-card-archive-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--fa-text-muted);
+  text-decoration: none;
+  font-family: var(--fa-font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.fa-card-archive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fa-card-archive-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+.fa-card-archive-progress {
+  padding: 2px 7px;
+  border: 1px solid var(--fa-border-default);
+  border-radius: 9999px;
+  background: var(--fa-surface-subtle-bg);
+  color: var(--fa-text-secondary);
+  font-size: 0.65rem;
+}
+
+/* ── Lobby Filter Bar & Card Format Cues ──────────────────── */
+.fa-lobby-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.fa-lobby-filters:empty,
+.fa-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+.fa-filter-pills-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.fa-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px;
+  scrollbar-width: none;
+}
+.fa-filter-pills-cue {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  color: var(--fa-text-muted);
+  background: linear-gradient(
+    90deg,
+    rgba(var(--fa-bg-rgb, 248, 250, 252), 0) 0%,
+    rgb(var(--fa-bg-rgb, 248, 250, 252)) 52%,
+    rgb(var(--fa-bg-rgb, 248, 250, 252)) 100%
+  );
+}
+.fa-filter-pills-wrap.has-overflow-right .fa-filter-pills-cue {
+  opacity: 1;
+}
+.fa-filter-pills-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.fa-filter-chip,
+.fa-filter-toggle {
+  border-radius: 9999px;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-elevated-bg);
+  color: var(--fa-text-muted);
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.fa-filter-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 14px;
+  font-size: 0.78rem;
+}
+.fa-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 12px;
+  font-size: 0.74rem;
+  box-sizing: border-box;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .fa-filter-chip,
+  .fa-filter-toggle {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+.fa-filter-chip:hover,
+.fa-filter-toggle:hover {
+  color: var(--fa-text-strong);
+  border-color: var(--fa-border-strong);
+}
+.fa-filter-chip.is-active,
+.fa-filter-toggle.is-active {
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
+.fa-filter-chip.is-active {
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(var(--fa-correct-rgb), 0.18);
+}
+.fa-filter-chip-2p {
+  gap: 6px;
+}
+.fa-filter-chip-2p-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.fa-2p-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(168, 85, 247, 0.6);
+  background: rgba(168, 85, 247, 0.12);
+  color: #d8b4fe;
+}
+html[data-theme='light'] .fa-2p-badge {
+  border-color: rgba(126, 34, 206, 0.45);
+  background: rgba(147, 51, 234, 0.1);
+  color: #6b21a8;
+}
+html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
+  border-color: #581c87;
+  color: #581c87;
+  background: rgba(126, 34, 206, 0.14);
+}
+.fa-filter-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.fa-lobby-heading {
+  margin: 0;
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fa-text-muted);
+  white-space: nowrap;
+}
+.fa-filter-meta-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .fa-lobby-filters {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .fa-filter-meta {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .fa-lobby-heading {
+    font-size: 0.625rem;
+    letter-spacing: 0.04em;
+    min-width: 0;
+  }
+  .fa-filter-meta-controls {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .fa-filter-toggle {
+    padding: 4px 8px;
+    gap: 3px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+  }
+  .fa-filter-count {
+    font-size: 0.62rem;
+    white-space: nowrap;
+  }
+  .fa-filter-count[data-compact-count] {
+    font-size: 0;
+  }
+  .fa-filter-count[data-compact-count]::after {
+    content: attr(data-compact-count);
+    font-size: 0.64rem;
+  }
+}
+@media (max-width: 360px) {
+  .fa-lobby-filters {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .fa-lobby-heading {
+    font-size: 0.575rem;
+    letter-spacing: 0.02em;
+  }
+  .fa-filter-meta-controls {
+    gap: 4px;
+  }
+  .fa-filter-toggle {
+    padding: 4px 6px;
+    font-size: 0.64rem;
+  }
+  .fa-filter-count[data-compact-count]::after {
+    font-size: 0.58rem;
+  }
+  .fa-card-primary-link {
+    padding: 12px 14px 10px;
+  }
+  .fa-card-primary-link > .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.45rem;
+  }
+  .fa-lobby-card-icon {
+    font-size: 1.5rem;
+    padding: 6px;
+  }
+  .fa-card-primary-link p.fa-wrap-card-copy {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+  .fa-card-format-cue {
+    margin-top: 4px;
+    font-size: 0.65rem;
+  }
+  .fa-card-primary-link > div:last-child {
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+}
+.fa-filter-check {
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.55;
+}
+.fa-filter-toggle.is-active .fa-filter-check {
+  opacity: 1;
+}
+.fa-filter-count,
+.fa-card-format-cue {
+  font-family: var(--fa-font-mono);
+  font-size: 0.7rem;
+  color: var(--fa-text-muted);
+}
+.fa-card-format-cue {
+  margin-top: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fa-filter-chip:focus-visible,
+.fa-filter-toggle:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+
+/* ── Lobby Daily Progress Strip & Dimension Reservations (CLS Guard) ── */
+#fa-daily-progress-strip {
+  min-height: 99px;
+}
+
+.fa-daily-strip {
+  background: var(--fa-strip-bg);
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.26);
+  border-radius: 1rem;
+  padding: 0.6rem 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 1rem;
+  box-shadow: var(--fa-strip-shadow);
+}
+
+.fa-daily-strip.hidden {
+  display: none;
+}
+
+.fa-daily-strip-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fa-daily-strip-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.45rem;
+  font-family: var(--fa-font-mono);
+  font-size: 0.72rem;
+}
+
+.fa-daily-strip-count-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.fa-daily-strip-count {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fa-text-strong);
+}
+
+.fa-daily-strip-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fa-text-muted);
+}
+
+.fa-daily-strip-clock,
+.fa-daily-strip-cta-arrow {
+  font-size: 14px !important;
+  line-height: 1 !important;
+}
+
+.fa-daily-strip-clock {
+  color: var(--fa-cta-start);
+}
+
+.fa-daily-strip-timer {
+  font-weight: 700;
+  color: var(--fa-text-primary);
+}
+
+.fa-daily-strip-segments {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 6px;
+}
+
+.fa-daily-strip-seg {
+  flex: 1 1 0;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--fa-border-subtle);
+}
+
+.fa-daily-strip-action {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.fa-daily-strip-share-btn,
+.fa-daily-strip-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.fa-daily-strip-share-btn {
+  justify-content: center;
+  padding: 0.55rem 0.85rem;
+  gap: 0.4rem;
+  border: 1px solid var(--fa-border-default);
+  border-radius: 0.75rem;
+  background: var(--fa-surface-subtle-bg);
+  color: var(--fa-text-primary);
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    filter 0.15s;
+}
+
+.fa-daily-strip-share-btn .material-symbols-outlined {
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+
+.fa-daily-strip-cta {
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.75rem;
+  background-color: var(--fa-cta-start);
+  background-image: linear-gradient(90deg, var(--fa-cta-start), var(--fa-cta-end));
+  color: var(--fa-cta-text);
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--fa-cta-shadow);
+  transition:
+    filter 0.15s,
+    box-shadow 0.15s;
+}
+
+.fa-daily-strip-cta-title {
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  font-size: 0.8125rem;
+}
+
+.fa-daily-strip-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  white-space: nowrap;
+  gap: 0.2rem;
+  padding: 0.2rem 0.55rem;
+  letter-spacing: 0.04em;
+  background: var(--fa-cta-pill-bg);
+  color: var(--fa-cta-text);
+  border-radius: 9999px;
+}
+
+.fa-daily-strip-badges-chip,
+.fa-daily-strip-reminder-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid transparent;
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.fa-daily-strip-badges-chip {
+  gap: 0.3rem;
+  padding: 0.125rem 0.55rem;
+  border-radius: 9999px;
+  border-color: rgba(var(--fa-correct-rgb), 0.45);
+  background: rgba(var(--fa-correct-rgb), 0.1);
+  color: var(--fa-correct-hex);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.fa-daily-strip-reminder-chip {
+  gap: 0.25rem;
+  padding: 0.125rem 0.6rem;
+  border-radius: 9999px;
+  border-color: var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  color: var(--fa-text-primary);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+#fa-lobby-filters {
+  min-height: 94px;
+}
+
+#games-grid {
+  min-height: 2160px;
+}
+
+@media (max-width: 639px) {
+  #fa-daily-progress-strip {
+    min-height: 173px;
+  }
+
+  .fa-daily-strip {
+    padding: 0.5rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .fa-daily-strip-main {
+    gap: 0.35rem;
+  }
+
+  .fa-daily-strip-meta {
+    font-size: 0.625rem;
+    gap: 0.2rem 0.3rem;
+  }
+
+  .fa-daily-strip-count {
+    letter-spacing: 0.02em;
+  }
+
+  .fa-daily-strip-reset {
+    gap: 0.15rem;
+    letter-spacing: 0.01em;
+  }
+
+  .fa-daily-strip-reset-label {
+    display: none;
+  }
+
+  .fa-daily-strip-action {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fa-daily-strip-cta,
+  .fa-daily-strip-done-badge,
+  .fa-daily-strip-share-btn {
+    width: 100%;
+  }
+
+  html[lang='es'] #fa-daily-progress-strip {
+    min-height: 174px;
+  }
+
+  #fa-lobby-filters {
+    min-height: 102px;
+  }
+
+  html[lang='es'] #fa-lobby-filters {
+    min-height: 102px;
+  }
+}
+
+@media (max-width: 479px) {
+  #fa-streak-risk-banner + #fa-daily-progress-strip {
+    margin-top: 6px;
+    min-height: 0;
+    padding: 0.375rem 0.65rem;
+    gap: 0.35rem;
+  }
+
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-main {
+    gap: 0.25rem;
+  }
+
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-meta {
+    flex-wrap: nowrap;
+  }
+
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-streak,
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-offline-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  #fa-daily-progress-strip,
+  html[lang='es'] #fa-daily-progress-strip {
+    min-height: 90px;
+  }
+
+  .fa-daily-strip {
+    padding: 0.375rem 0.6rem;
+    gap: 0.35rem;
+  }
+
+  .fa-daily-strip-main {
+    gap: 0.25rem;
+  }
+
+  .fa-daily-strip-meta {
+    font-size: 0.6rem;
+    gap: 0.15rem 0.25rem;
+    flex-wrap: nowrap;
+  }
+
+  .fa-daily-strip-count-group {
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  #fa-daily-progress-strip .fa-daily-strip-badges-chip,
+  #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
+  #fa-daily-progress-strip .fa-offline-pill {
+    display: none;
+  }
+
+  .fa-daily-strip-cta {
+    padding: 0.35rem 0.65rem;
+    gap: 0.4rem;
+  }
+
+  .fa-daily-strip-cta-title {
+    font-size: 0.72rem;
+  }
+
+  .fa-daily-strip-cta-pill {
+    font-size: 0.62rem;
+    padding: 0.15rem 0.45rem;
+  }
+
+  #fa-lobby-filters,
+  html[lang='es'] #fa-lobby-filters {
+    min-height: 98px;
+  }
+}
+
+/* ── Semantic Lobby Status Badges (Theme & High-Contrast Aware) ── */
+.fa-status-badge-won {
+  background-color: rgba(var(--fa-correct-rgb), 0.15) !important;
+  border-color: rgba(var(--fa-correct-rgb), 0.38) !important;
+  color: var(--fa-correct-hex) !important;
+}
+.fa-status-badge-partial {
+  background-color: rgba(var(--fa-partial-rgb), 0.16) !important;
+  border-color: rgba(var(--fa-partial-rgb), 0.38) !important;
+  color: var(--fa-partial-text) !important;
+}
+.fa-status-badge-loss {
+  background-color: rgba(var(--fa-error-rgb), 0.15) !important;
+  border-color: rgba(var(--fa-error-rgb), 0.38) !important;
+  color: var(--fa-error-hex) !important;
+}
+.fa-status-badge-in-progress {
+  background-color: rgba(var(--fa-in-progress-rgb), 0.16) !important;
+  border-color: rgba(var(--fa-in-progress-rgb), 0.4) !important;
+  color: var(--fa-in-progress-text) !important;
+}
+:is(
+    .fa-status-badge-won,
+    .fa-status-badge-partial,
+    .fa-status-badge-loss,
+    .fa-status-badge-in-progress
+  )
+  .material-symbols-outlined {
+  color: inherit !important;
+}

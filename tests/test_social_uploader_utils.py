@@ -701,6 +701,33 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         self.assertEqual(len(saved_queues), 1)
         self.assertEqual([item["game_id"] for item in saved_queues[0]], ["top_scorers"])
 
+    def test_portuguese_lang_normalization_ledger_keys_and_dedup_patterns(self):
+        self.assertEqual(normalize_lang("pt"), "pt")
+        self.assertEqual(normalize_lang("pt-BR"), "pt")
+        self.assertEqual(normalize_lang("pt_br"), "pt")
+        self.assertEqual(normalize_lang("PT-PT"), "pt")
+        self.assertEqual(normalize_lang("es"), "es")
+        self.assertEqual(normalize_lang("en"), "en")
+        self.assertEqual(normalize_lang("fr"), "en")
+
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="en"), "2026-12-28_played_with"
+        )
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="es"), "2026-12-28_played_with_es"
+        )
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="pt"), "2026-12-28_played_with_pt"
+        )
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="pt-BR"), "2026-12-28_played_with_pt"
+        )
+
+        self.assertIn("quem sou eu?", GAME_DEDUP_PATTERNS["played_with"])
+        self.assertIn("rota de voos", GAME_DEDUP_PATTERNS["career_flight"])
+        self.assertIn("isso e aquilo", GAME_DEDUP_PATTERNS["this_and_that"])
+        self.assertIn("contratação #1", GAME_DEDUP_PATTERNS["top_transfers"])
+
 
 if __name__ == "__main__":
     unittest.main()
