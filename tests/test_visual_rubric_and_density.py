@@ -85,16 +85,28 @@ def baseline_route_key(route: str) -> str:
     return route
 
 
-LOBBY_ROUTES: tuple[str, ...] = ("/", "/es/")
+LOBBY_ROUTES: tuple[str, ...] = ("/", "/es/", "/pt/")
 GAME_ROUTES: tuple[str, ...] = tuple(
     [f"/games/{mode}.html" for mode in GAME_MODES]
     + [f"/es/games/{mode}.html" for mode in GAME_MODES]
 )
-CORE_ROUTES: tuple[str, ...] = LOBBY_ROUTES + GAME_ROUTES
+CORE_ROUTES: tuple[str, ...] = ("/", "/es/") + GAME_ROUTES
+
+PT_LOBBY_ROUTES: tuple[str, ...] = ("/pt/",)
+PT_GAME_ROUTES: tuple[str, ...] = (
+    "/pt/games/top_transfers.html",
+    "/pt/games/more_or_less.html",
+    "/pt/games/passport_fc.html",
+    "/pt/games/played_with.html",
+)
 
 LEAGUE_HUB_ROUTES: tuple[str, ...] = (
     "/leagues/europa-league/",
     "/es/ligas/europa-league/",
+    "/leagues/brasileirao/",
+    "/leagues/copa-libertadores/",
+    "/pt/ligas/brasileirao/",
+    "/pt/ligas/copa-libertadores/",
 )
 LEAGUE_MODE_ROUTES: tuple[str, ...] = (
     "/leagues/europa-league/top-transfers/",
@@ -115,25 +127,48 @@ TRIVIA_HUB_ROUTES: tuple[str, ...] = (
 GUIDE_ROUTES: tuple[str, ...] = (
     "/guides/how-to-play/",
     "/es/guias/como-jugar/",
+    "/guides/transfer-trivia-fact-check/",
 )
 ENTITY_HUB_ROUTES: tuple[str, ...] = (
     "/clubs/barcelona/",
     "/es/clubes/barcelona/",
+    "/pt/clubes/flamengo/",
+    "/pt/selecoes/brasil/",
+    "/awards/ballon-dor/",
+    "/nations/brazil/",
+)
+INDEX_HUB_ROUTES: tuple[str, ...] = (
+    "/leagues/",
+    "/clubs/",
+    "/guides/",
 )
 LEGAL_ROUTES: tuple[str, ...] = (
     "/privacy.html",
     "/es/privacy.html",
+    "/pt/privacy.html",
+    "/about.html",
+    "/terms.html",
+    "/contact.html",
+    "/report-bug.html",
 )
-UTILITY_ROUTES: tuple[str, ...] = ("/404.html",)
+UTILITY_ROUTES: tuple[str, ...] = (
+    "/404.html",
+    "/offline.html",
+    "/es/offline.html",
+    "/pt/offline.html",
+)
 
 NON_CORE_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
-    LEAGUE_HUB_ROUTES
+    PT_LOBBY_ROUTES
+    + PT_GAME_ROUTES
+    + LEAGUE_HUB_ROUTES
     + LEAGUE_MODE_ROUTES
     + ANSWERS_HUB_ROUTES
     + LATEST_ANSWERS_ROUTES
     + TRIVIA_HUB_ROUTES
     + GUIDE_ROUTES
     + ENTITY_HUB_ROUTES
+    + INDEX_HUB_ROUTES
     + LEGAL_ROUTES
     + UTILITY_ROUTES
 )
@@ -145,7 +180,7 @@ def route_fold_kind(route: str) -> str:
     """Return the fold classification for *route*: lobby, game, league_hub, or content."""
     if route in LOBBY_ROUTES:
         return "lobby"
-    if route in GAME_ROUTES or route in LEAGUE_MODE_ROUTES:
+    if route in GAME_ROUTES or route in PT_GAME_ROUTES or route in LEAGUE_MODE_ROUTES:
         return "game"
     if route in LEAGUE_HUB_ROUTES:
         return "league_hub"
@@ -155,9 +190,12 @@ def route_fold_kind(route: str) -> str:
 EDITORIAL_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     "/",
     "/es/",
+    "/pt/",
     "/games/top_transfers.html",
     "/games/more_or_less.html",
     "/games/passport_fc.html",
+    "/leagues/brasileirao/",
+    "/offline.html",
 )
 
 _DISMISS_HTP_JS = """() => {
@@ -237,6 +275,21 @@ _INSTALL_FETCH_TRACKER_JS = """() => {
     };
 }"""
 
+_WAIT_DEFERRED_STYLES_JS = """() => new Promise((resolve) => {
+    const deadline = performance.now() + 3000;
+    const step = () => {
+        const pending = Array.from(
+            document.querySelectorAll('link[rel="stylesheet"][onload]')
+        ).some((link) => link.media === 'print');
+        if (!pending || performance.now() >= deadline) {
+            requestAnimationFrame(() => resolve(true));
+            return;
+        }
+        requestAnimationFrame(step);
+    };
+    step();
+})"""
+
 _WAIT_FETCHES_SETTLED_JS = """() => new Promise((resolve) => {
     const deadline = performance.now() + 10000;
     let idleFrames = 0;
@@ -288,6 +341,7 @@ _MEASURE_MOBILE_JS = """(params) => {
         const cardSelectors = [
             'main[data-league-hub="true"] a[data-game-id]',
             'a[data-league-slug][data-game-id]',
+            'main a[href*="/games/"]',
         ];
         let firstCard = null;
         for (const selector of cardSelectors) {
@@ -594,7 +648,46 @@ _MEASURE_OVERLAY_JS = """(params) => {
         if (r.width <= 0 || r.height <= 0) continue;
 
         const selector = describeEl(targetEl);
-        visibleControls.push({ el: targetEl, selector, rect: r });
+
+        // Intersect control rect with ancestor scroll/clip containers so controls
+        // scrolled out of view inside overflow-y: auto/scroll/hidden regions do not
+        // produce false-positive overlaps against sibling sticky headers/footers.
+        let clipLeft = r.left;
+        let clipRight = r.right;
+        let clipTop = r.top;
+        let clipBottom = r.bottom;
+        let anc = targetEl.parentElement;
+        while (anc && anc !== document.body && anc !== document.documentElement) {
+            const ast = getComputedStyle(anc);
+            const clipY =
+                ast.overflowY === 'auto' ||
+                ast.overflowY === 'scroll' ||
+                ast.overflowY === 'hidden' ||
+                ast.overflowY === 'clip';
+            const clipX =
+                ast.overflowX === 'auto' ||
+                ast.overflowX === 'scroll' ||
+                ast.overflowX === 'hidden' ||
+                ast.overflowX === 'clip';
+            if (clipY || clipX) {
+                const ar = anc.getBoundingClientRect();
+                if (clipY) {
+                    clipTop = Math.max(clipTop, ar.top);
+                    clipBottom = Math.min(clipBottom, ar.bottom);
+                }
+                if (clipX) {
+                    clipLeft = Math.max(clipLeft, ar.left);
+                    clipRight = Math.min(clipRight, ar.right);
+                }
+            }
+            anc = anc.parentElement;
+        }
+        const overlapRect =
+            clipRight > clipLeft + 0.5 && clipBottom > clipTop + 0.5
+                ? { left: clipLeft, right: clipRight, top: clipTop, bottom: clipBottom }
+                : null;
+
+        visibleControls.push({ el: targetEl, selector, rect: r, overlapRect });
 
         if (r.width < minTouchPx - 0.5 || r.height < minTouchPx - 0.5) {
             undersizedTargets.push({
@@ -617,11 +710,17 @@ _MEASURE_OVERLAY_JS = """(params) => {
     const hitboxOverlaps = [];
     for (let i = 0; i < visibleControls.length; i++) {
         const a = visibleControls[i];
+        if (!a.overlapRect) continue;
         for (let j = i + 1; j < visibleControls.length; j++) {
             const b = visibleControls[j];
+            if (!b.overlapRect) continue;
             if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
-            const overlapX = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
-            const overlapY = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+            const overlapX =
+                Math.min(a.overlapRect.right, b.overlapRect.right) -
+                Math.max(a.overlapRect.left, b.overlapRect.left);
+            const overlapY =
+                Math.min(a.overlapRect.bottom, b.overlapRect.bottom) -
+                Math.max(a.overlapRect.top, b.overlapRect.top);
             if (overlapX > 1 && overlapY > 1) {
                 hitboxOverlaps.push({
                     first: a.selector,
@@ -718,25 +817,27 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
         }
     }
 
-    const neonSubstrings = [
+    const neonSubstringsCompact = [
         '#39ff14',
         '#00ff87',
         '#00f0ff',
-        'rgb(57, 255, 20)',
-        'rgb(0, 255, 135)',
-        'rgb(0, 240, 255)',
-        '0, 240, 255',
+        '57,255,20',
+        '0,255,135',
+        '0,240,255',
     ];
-    const neonComputedTokens = [
-        'rgb(57, 255, 20)',
-        'rgb(0, 255, 135)',
-        'rgb(0, 240, 255)',
+    const neonComputedTokensCompact = [
+        'rgb(57,255,20)',
+        'rgba(57,255,20,',
+        'rgb(0,255,135)',
+        'rgba(0,255,135,',
+        'rgb(0,240,255)',
+        'rgba(0,240,255,',
     ];
     const neonRootVars = [];
     const neonElements = [];
     for (const [prop, val] of Object.entries(rootVars)) {
-        const lowered = val.toLowerCase();
-        if (neonSubstrings.some((tok) => lowered.includes(tok))) {
+        const compact = val.toLowerCase().replace(/\\s+/g, '');
+        if (neonSubstringsCompact.some((tok) => compact.includes(tok))) {
             neonRootVars.push(`${prop}: ${val}`);
         }
     }
@@ -758,7 +859,8 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
         if (st.display === 'none' || st.visibility === 'hidden') continue;
         for (const prop of styleProps) {
             const val = String(st[prop] || '').toLowerCase();
-            if (neonComputedTokens.some((tok) => val.includes(tok))) {
+            const compactVal = val.replace(/\\s+/g, '');
+            if (neonComputedTokensCompact.some((tok) => compactVal.includes(tok))) {
                 const selector = el.id
                     ? '#' + el.id
                     : el.tagName.toLowerCase() +
@@ -825,6 +927,7 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
                   allVarValues.some((v) => v.includes('255, 77, 77')),
               h1_barlow_condensed: h1FontOk,
               body_plus_jakarta_sans: bodyFontOk,
+              zero_neon_leaks: neonRootVars.length === 0 && neonElements.length === 0,
               zero_horizontal_overflow: overflowPx === 0,
           }
         : {
@@ -901,6 +1004,7 @@ _MEASURE_HIGH_CONTRAST_JS = """() => {
         return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
     };
 
+    const dataTheme = root.getAttribute('data-theme');
     const dataContrast = root.getAttribute('data-contrast');
     const accentRgb = rootStyle.getPropertyValue('--fa-accent-rgb').trim();
     const ctaStart = rootStyle.getPropertyValue('--fa-cta-start').trim();
@@ -916,6 +1020,7 @@ _MEASURE_HIGH_CONTRAST_JS = """() => {
     const ctaContrastRatio = contrastRatio(parseColor(ctaStart), parseColor(ctaText));
 
     return {
+        dataTheme,
         dataContrast,
         accentRgb,
         ctaStart,
@@ -935,8 +1040,10 @@ def route_to_slug(route: str) -> str:
         return "en_lobby"
     if route == "/es/":
         return "es_lobby"
+    if route == "/pt/":
+        return "pt_lobby"
     cleaned = route.strip("/").removesuffix(".html").replace("/", "_")
-    return cleaned if cleaned.startswith("es_") else f"en_{cleaned}"
+    return cleaned if cleaned.startswith(("es_", "pt_")) else f"en_{cleaned}"
 
 
 def load_baseline(path: Path = BASELINE_PATH) -> dict[str, Any]:
@@ -1102,6 +1209,7 @@ def evaluate_above_the_fold(
     fold_height = float(cfg["fold_height_px"])
     lobby_max_grid_top = float(cfg["lobby_max_grid_top_px"])
     allowed_below = cfg.get("allowed_below_fold_routes", {})
+    allowed_missing_grid = set(cfg.get("allowed_missing_grid_routes", []))
     max_below_routes = int(cfg["max_below_fold_routes"])
 
     failures: list[str] = []
@@ -1116,8 +1224,10 @@ def evaluate_above_the_fold(
             full_cards = int(fold.get("fullCardsAbove", 0))
             headers_above = int(fold.get("cardHeadersAbove", 0))
             if grid_top is None:
-                failures.append(f"{route}: missing #games-grid on lobby route")
-            elif float(grid_top) > lobby_max_grid_top:
+                if bkey not in allowed_missing_grid:
+                    failures.append(f"{route}: missing #games-grid on lobby route")
+                continue
+            if float(grid_top) > lobby_max_grid_top:
                 failures.append(
                     f"{route}: #games-grid starts too low at y={grid_top}px "
                     f"(max allowed {lobby_max_grid_top}px)"
@@ -1286,17 +1396,22 @@ def evaluate_editorial_design(
     """Return failure messages for Editorial token, font, or neon-leak regressions in light and dark modes."""
     cfg = baseline["editorial_design"]
     min_scores: dict[str, int] = cfg["min_compliance_score"]
+    per_route_min_scores: dict[str, dict[str, int]] = cfg.get("per_route_min_compliance_score", {})
     max_neon_vars: dict[str, int] = cfg["max_neon_root_vars"]
+    per_route_max_neon_vars: dict[str, dict[str, int]] = cfg.get("per_route_max_neon_root_vars", {})
     max_neon_elements: dict[str, dict[str, int]] = cfg["max_neon_elements_per_route"]
 
     failures: list[str] = []
     for theme_mode, routes_map in editorial_data.items():
-        min_score = int(min_scores.get(theme_mode, 10))
-        max_vars = int(max_neon_vars.get(theme_mode, 0))
+        default_min_score = int(min_scores.get(theme_mode, 10))
+        route_min_scores = per_route_min_scores.get(theme_mode, {})
+        default_max_vars = int(max_neon_vars.get(theme_mode, 0))
+        route_var_caps = per_route_max_neon_vars.get(theme_mode, {})
         route_neon_caps = max_neon_elements.get(theme_mode, {})
 
         for route, info in routes_map.items():
             score = int(info["score"])
+            min_score = int(route_min_scores.get(route, default_min_score))
             if score < min_score:
                 failing_checks = [k for k, ok in info["checks"].items() if not ok]
                 failures.append(
@@ -1305,6 +1420,7 @@ def evaluate_editorial_design(
                 )
 
             neon_vars = info.get("neonRootVars", [])
+            max_vars = int(route_var_caps.get(route, default_max_vars))
             if len(neon_vars) > max_vars:
                 failures.append(
                     f"[{theme_mode}] {route}: legacy neon :root custom properties regressed to "
@@ -1325,47 +1441,344 @@ def evaluate_editorial_design(
     return failures
 
 
+def _high_contrast_route_failures(
+    theme_mode: str,
+    route: str,
+    info: dict[str, Any],
+    cfg: dict[str, Any],
+) -> dict[str, str]:
+    """Return a mapping of check_key -> failure message for one high-contrast route measurement."""
+    min_body_contrast = float(cfg.get("min_body_contrast_ratio", 7.0))
+    min_cta_contrast = float(cfg.get("min_cta_contrast_ratio", 4.5))
+    raw_expected_accent = cfg.get("expected_accent_rgb", "140, 45, 11")
+    if isinstance(raw_expected_accent, dict):
+        expected_accent_rgb = str(raw_expected_accent.get(theme_mode, ""))
+    else:
+        expected_accent_rgb = str(raw_expected_accent)
+
+    label = f"[high-contrast:{theme_mode}]"
+    check_failures: dict[str, str] = {}
+    if theme_mode == "dark" and info.get("dataTheme") != "dark":
+        check_failures["data_theme"] = (
+            f"{label} {route}: expected data-theme='dark', got {info.get('dataTheme')!r}"
+        )
+    if info.get("dataContrast") != "high":
+        check_failures["data_contrast"] = (
+            f"{label} {route}: expected data-contrast='high', got {info.get('dataContrast')!r}"
+        )
+    ov = int(info.get("overflowPx", 0))
+    if ov > 0:
+        check_failures["overflow"] = f"{label} {route}: horizontal overflow detected ({ov}px)"
+    body_ratio = float(info.get("bodyContrastRatio", 0.0))
+    if body_ratio < min_body_contrast:
+        check_failures["body_contrast"] = (
+            f"{label} {route}: body contrast ratio {body_ratio:.2f}:1 < {min_body_contrast:.2f}:1 "
+            f"(bg={info.get('bodyBg')}, fg={info.get('bodyColor')})"
+        )
+    cta_ratio = float(info.get("ctaContrastRatio", 0.0))
+    if cta_ratio < min_cta_contrast:
+        check_failures["cta_contrast"] = (
+            f"{label} {route}: CTA token contrast ratio {cta_ratio:.2f}:1 < {min_cta_contrast:.2f}:1 "
+            f"(ctaStart={info.get('ctaStart')}, ctaText={info.get('ctaText')})"
+        )
+    if expected_accent_rgb and re.sub(r"\s+", "", str(info.get("accentRgb", ""))) != re.sub(
+        r"\s+", "", expected_accent_rgb
+    ):
+        check_failures["accent_rgb"] = (
+            f"{label} {route}: expected --fa-accent-rgb={expected_accent_rgb!r}, "
+            f"got {info.get('accentRgb')!r}"
+        )
+    return check_failures
+
+
 def evaluate_high_contrast(
     high_contrast_data: dict[str, dict[str, Any]],
     baseline: dict[str, Any],
 ) -> list[str]:
-    """Return failure messages for data-contrast='high' attribute, overflow, or contrast regressions."""
+    """Return failure messages for light and dark high-contrast attribute, overflow, or contrast regressions."""
     cfg = baseline.get("high_contrast", {})
-    min_body_contrast = float(cfg.get("min_body_contrast_ratio", 7.0))
-    min_cta_contrast = float(cfg.get("min_cta_contrast_ratio", 4.5))
-    expected_accent_rgb = str(cfg.get("expected_accent_rgb", "140, 45, 11"))
+    allowed_map: dict[str, dict[str, list[str]]] = cfg.get("per_route_allowed_failures", {})
     failures: list[str] = []
 
     if not high_contrast_data:
         return ["high_contrast: no representative routes audited"]
 
-    for route, info in high_contrast_data.items():
-        if info.get("dataContrast") != "high":
+    # Normalize either {"light": {route: ...}, "dark": {route: ...}} or legacy flat {route: ...}
+    if all(isinstance(v, dict) and "dataContrast" in v for v in high_contrast_data.values()):
+        mode_maps: dict[str, dict[str, dict[str, Any]]] = {"light": high_contrast_data}  # type: ignore[dict-item]
+    else:
+        mode_maps = high_contrast_data  # type: ignore[assignment]
+
+    for theme_mode in ("light", "dark"):
+        if theme_mode not in mode_maps or not mode_maps[theme_mode]:
+            if len(mode_maps) > 1 or theme_mode == "light":
+                failures.append(f"high_contrast[{theme_mode}]: no representative routes audited")
+            continue
+        mode_allowed = allowed_map.get(theme_mode, {})
+        for route, info in mode_maps[theme_mode].items():
+            allowed_checks = set(mode_allowed.get(route, []))
+            check_failures = _high_contrast_route_failures(theme_mode, route, info, cfg)
+            for check_key, msg in check_failures.items():
+                if check_key not in allowed_checks:
+                    failures.append(msg)
+    return failures
+
+
+def evaluate_baseline_drift(
+    audit_report: dict[str, Any],
+    baseline: dict[str, Any],
+    *,
+    cls_margin: float = 0.03,
+) -> list[str]:
+    """Return failure messages whenever baseline caps contain stale slack above measured values.
+
+    Integer caps must match measured counts exactly (zero dead slack).
+    Float CLS caps in ``cls.per_route_max_cls`` must stay within ``cls_margin`` (default 0.03)
+    of the measured CLS value.
+    """
+    failures: list[str] = []
+    routes_data: dict[str, dict[str, Any]] = audit_report.get("routes", {})
+    routes_by_bkey: dict[str, list[dict[str, Any]]] = {}
+    for route, metrics in routes_data.items():
+        routes_by_bkey.setdefault(baseline_route_key(route), []).append(metrics)
+
+    # 1. horizontal_overflow
+    ov_cfg = baseline.get("horizontal_overflow", {})
+    measured_ov_routes = sum(
+        1
+        for m in routes_data.values()
+        if int(m.get("overflow_390_px", 0)) > 0 or int(m.get("overflow_320_px", 0)) > 0
+    )
+    max_ov_routes = int(ov_cfg.get("max_overflow_routes", 0))
+    if max_ov_routes > measured_ov_routes:
+        failures.append(
+            f"baseline drift [horizontal_overflow.max_overflow_routes]: "
+            f"cap={max_ov_routes} > measured={measured_ov_routes}"
+        )
+    for bkey, cap in ov_cfg.get("per_route_max_clipped_320", {}).items():
+        if bkey not in routes_by_bkey:
+            continue
+        measured = max(len(m.get("clipped_320_controls", [])) for m in routes_by_bkey[bkey])
+        if int(cap) > measured:
             failures.append(
-                f"[high-contrast] {route}: expected data-contrast='high', got {info.get('dataContrast')!r}"
+                f"baseline drift [horizontal_overflow.per_route_max_clipped_320:{bkey}]: "
+                f"cap={int(cap)} > measured={measured}"
             )
-        ov = int(info.get("overflowPx", 0))
-        if ov > 0:
-            failures.append(f"[high-contrast] {route}: horizontal overflow detected ({ov}px)")
-        body_ratio = float(info.get("bodyContrastRatio", 0.0))
-        if body_ratio < min_body_contrast:
+
+    # 2. above_the_fold
+    fold_cfg = baseline.get("above_the_fold", {})
+    fold_height = float(fold_cfg.get("fold_height_px", 844))
+    measured_below_fold = 0
+    below_fold_by_bkey: dict[str, float] = {}
+    for route, metrics in routes_data.items():
+        bkey = baseline_route_key(route)
+        fold = metrics.get("fold", {})
+        kind = fold.get("kind")
+        bottom: float | None = None
+        if kind == "league_hub" and fold.get("firstCard"):
+            bottom = float(fold["firstCard"]["bottom"])
+        elif kind == "content" and fold.get("heading"):
+            bottom = float(fold["heading"]["bottom"])
+        elif kind == "game" and fold.get("primaryControl"):
+            bottom = float(fold["primaryControl"]["bottom"])
+        if bottom is not None and bottom > fold_height:
+            measured_below_fold += 1
+            below_fold_by_bkey[bkey] = max(below_fold_by_bkey.get(bkey, 0.0), bottom)
+    max_below = int(fold_cfg.get("max_below_fold_routes", 0))
+    if max_below > measured_below_fold:
+        failures.append(
+            f"baseline drift [above_the_fold.max_below_fold_routes]: "
+            f"cap={max_below} > measured={measured_below_fold}"
+        )
+    for bkey in fold_cfg.get("allowed_below_fold_routes", {}):
+        if bkey in routes_by_bkey and bkey not in below_fold_by_bkey:
             failures.append(
-                f"[high-contrast] {route}: body contrast ratio {body_ratio:.2f}:1 < {min_body_contrast:.2f}:1 "
-                f"(bg={info.get('bodyBg')}, fg={info.get('bodyColor')})"
+                f"baseline drift [above_the_fold.allowed_below_fold_routes:{bkey}]: "
+                f"route is no longer below the fold; remove stale exemption"
             )
-        cta_ratio = float(info.get("ctaContrastRatio", 0.0))
-        if cta_ratio < min_cta_contrast:
+    for bkey in fold_cfg.get("allowed_missing_grid_routes", []):
+        if bkey not in routes_by_bkey:
+            continue
+        if all(m.get("fold", {}).get("gridTop") is not None for m in routes_by_bkey[bkey]):
             failures.append(
-                f"[high-contrast] {route}: CTA token contrast ratio {cta_ratio:.2f}:1 < {min_cta_contrast:.2f}:1 "
-                f"(ctaStart={info.get('ctaStart')}, ctaText={info.get('ctaText')})"
+                f"baseline drift [above_the_fold.allowed_missing_grid_routes:{bkey}]: "
+                f"#games-grid is now present; remove stale exemption"
             )
-        if expected_accent_rgb and re.sub(r"\s+", "", str(info.get("accentRgb", ""))) != re.sub(
-            r"\s+", "", expected_accent_rgb
-        ):
+
+    # 3. touch_targets (above the fold)
+    tt_cfg = baseline.get("touch_targets", {})
+    measured_tt_total = sum(int(m.get("undersized_count", 0)) for m in routes_data.values())
+    max_tt_total = int(tt_cfg.get("max_total_undersized", 0))
+    if max_tt_total > measured_tt_total:
+        failures.append(
+            f"baseline drift [touch_targets.max_total_undersized]: "
+            f"cap={max_tt_total} > measured={measured_tt_total}"
+        )
+    measured_max_overlaps = max(
+        (
+            max(len(m.get("hitbox_overlaps_390", [])), len(m.get("hitbox_overlaps_320", [])))
+            for m in routes_data.values()
+        ),
+        default=0,
+    )
+    max_hitbox_overlaps = int(tt_cfg.get("max_hitbox_overlaps", 0))
+    if max_hitbox_overlaps > measured_max_overlaps:
+        failures.append(
+            f"baseline drift [touch_targets.max_hitbox_overlaps]: "
+            f"cap={max_hitbox_overlaps} > measured={measured_max_overlaps}"
+        )
+    for bkey, cap in tt_cfg.get("per_route_max_undersized", {}).items():
+        if bkey not in routes_by_bkey:
+            continue
+        measured = max(int(m.get("undersized_count", 0)) for m in routes_by_bkey[bkey])
+        if int(cap) > measured:
             failures.append(
-                f"[high-contrast] {route}: expected --fa-accent-rgb={expected_accent_rgb!r}, "
-                f"got {info.get('accentRgb')!r}"
+                f"baseline drift [touch_targets.per_route_max_undersized:{bkey}]: "
+                f"cap={int(cap)} > measured={measured}"
             )
+
+    # 4. below_fold_controls
+    bf_cfg = baseline.get("below_fold_controls", {})
+    measured_bf_total = sum(
+        int(m.get("below_fold_undersized_count", 0)) for m in routes_data.values()
+    )
+    max_bf_total = int(bf_cfg.get("max_total_undersized", 0))
+    if max_bf_total > measured_bf_total:
+        failures.append(
+            f"baseline drift [below_fold_controls.max_total_undersized]: "
+            f"cap={max_bf_total} > measured={measured_bf_total}"
+        )
+    for bkey, cap in bf_cfg.get("per_route_max_undersized", {}).items():
+        if bkey not in routes_by_bkey:
+            continue
+        measured = max(int(m.get("below_fold_undersized_count", 0)) for m in routes_by_bkey[bkey])
+        if int(cap) > measured:
+            failures.append(
+                f"baseline drift [below_fold_controls.per_route_max_undersized:{bkey}]: "
+                f"cap={int(cap)} > measured={measured}"
+            )
+    for bkey, cap in bf_cfg.get("per_route_max_clipped_320", {}).items():
+        if bkey not in routes_by_bkey:
+            continue
+        measured = max(
+            len(m.get("below_fold_clipped_320_controls", [])) for m in routes_by_bkey[bkey]
+        )
+        if int(cap) > measured:
+            failures.append(
+                f"baseline drift [below_fold_controls.per_route_max_clipped_320:{bkey}]: "
+                f"cap={int(cap)} > measured={measured}"
+            )
+
+    # 5. interactive_overlays
+    ovl_cfg = baseline.get("interactive_overlays", {})
+    overlays_data: dict[str, dict[str, dict[str, Any]]] = audit_report.get("overlays", {})
+    for overlay_name, vp_caps_map in ovl_cfg.get("per_overlay_caps", {}).items():
+        if overlay_name not in overlays_data:
+            continue
+        for vp_label, vp_caps in vp_caps_map.items():
+            metrics = overlays_data[overlay_name].get(vp_label)
+            if not metrics:
+                continue
+            for cap_key, measured in (
+                ("max_undersized", len(metrics.get("undersizedTargets", []))),
+                ("max_overlaps", len(metrics.get("hitboxOverlaps", []))),
+                ("max_clipped", len(metrics.get("clippedControls", []))),
+            ):
+                if cap_key in vp_caps and int(vp_caps[cap_key]) > measured:
+                    failures.append(
+                        f"baseline drift [interactive_overlays.{overlay_name}[{vp_label}].{cap_key}]: "
+                        f"cap={int(vp_caps[cap_key])} > measured={measured}"
+                    )
+
+    # 6. editorial_design
+    ed_cfg = baseline.get("editorial_design", {})
+    editorial_data: dict[str, dict[str, dict[str, Any]]] = audit_report.get("editorial", {})
+    per_route_var_caps = ed_cfg.get("per_route_max_neon_root_vars", {})
+    for theme_mode, cap in ed_cfg.get("max_neon_root_vars", {}).items():
+        routes_map = editorial_data.get(theme_mode, {})
+        if not routes_map:
+            continue
+        route_overrides = per_route_var_caps.get(theme_mode, {})
+        non_override_counts = [
+            len(info.get("neonRootVars", []))
+            for r, info in routes_map.items()
+            if r not in route_overrides
+        ]
+        if non_override_counts:
+            measured_max = max(non_override_counts)
+            if int(cap) > measured_max:
+                failures.append(
+                    f"baseline drift [editorial_design.max_neon_root_vars.{theme_mode}]: "
+                    f"cap={int(cap)} > measured={measured_max}"
+                )
+    for theme_mode, route_map in per_route_var_caps.items():
+        routes_map = editorial_data.get(theme_mode, {})
+        for route, cap in route_map.items():
+            if route not in routes_map:
+                continue
+            measured = len(routes_map[route].get("neonRootVars", []))
+            if int(cap) > measured:
+                failures.append(
+                    f"baseline drift [editorial_design.per_route_max_neon_root_vars.{theme_mode}:{route}]: "
+                    f"cap={int(cap)} > measured={measured}"
+                )
+    for theme_mode, route_map in ed_cfg.get("max_neon_elements_per_route", {}).items():
+        routes_map = editorial_data.get(theme_mode, {})
+        for route, cap in route_map.items():
+            if route not in routes_map:
+                continue
+            measured = int(routes_map[route].get("neonElementCount", 0))
+            if int(cap) > measured:
+                failures.append(
+                    f"baseline drift [editorial_design.max_neon_elements_per_route.{theme_mode}:{route}]: "
+                    f"cap={int(cap)} > measured={measured}"
+                )
+    for theme_mode, route_map in ed_cfg.get("per_route_min_compliance_score", {}).items():
+        routes_map = editorial_data.get(theme_mode, {})
+        for route, min_score in route_map.items():
+            if route not in routes_map:
+                continue
+            measured = int(routes_map[route].get("score", 0))
+            if measured > int(min_score):
+                failures.append(
+                    f"baseline drift [editorial_design.per_route_min_compliance_score.{theme_mode}:{route}]: "
+                    f"min_score={int(min_score)} < measured={measured}"
+                )
+
+    # 7. high_contrast exemptions
+    hc_cfg = baseline.get("high_contrast", {})
+    hc_data = audit_report.get("high_contrast", {})
+    for theme_mode, route_map in hc_cfg.get("per_route_allowed_failures", {}).items():
+        mode_data = hc_data.get(theme_mode, {}) if isinstance(hc_data, dict) else {}
+        for route, allowed_checks in route_map.items():
+            if route not in mode_data:
+                continue
+            observed = _high_contrast_route_failures(theme_mode, route, mode_data[route], hc_cfg)
+            for check_key in allowed_checks:
+                if check_key not in observed:
+                    failures.append(
+                        f"baseline drift [high_contrast.per_route_allowed_failures.{theme_mode}:{route}]: "
+                        f"check '{check_key}' now passes; remove stale exemption"
+                    )
+
+    # 8. cls float caps
+    cls_cfg = baseline.get("cls", {})
+    effective_margin = float(cls_cfg.get("drift_margin", cls_margin))
+    for bkey, vp_caps in cls_cfg.get("per_route_max_cls", {}).items():
+        if bkey not in routes_by_bkey or not isinstance(vp_caps, dict):
+            continue
+        for vp_label, metric_key in (("390x844", "cls_mobile"), ("1280x800", "cls_desktop")):
+            if vp_label not in vp_caps:
+                continue
+            cap_val = float(vp_caps[vp_label])
+            measured_val = max(float(m.get(metric_key, 0.0)) for m in routes_by_bkey[bkey])
+            if cap_val - measured_val > effective_margin + 1e-9:
+                failures.append(
+                    f"baseline drift [cls.per_route_max_cls:{bkey}[{vp_label}]]: "
+                    f"cap={cap_val:.4f} exceeds measured={measured_val:.4f} by "
+                    f"{cap_val - measured_val:.4f} (margin {effective_margin:.4f})"
+                )
+
     return failures
 
 
@@ -1573,8 +1986,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         started = time.monotonic()
         routes_data: dict[str, dict[str, Any]] = {}
         editorial_data: dict[str, dict[str, dict[str, Any]]] = {"default": {}, "dark": {}}
-        high_contrast_data: dict[str, dict[str, Any]] = {}
+        high_contrast_data: dict[str, dict[str, dict[str, Any]]] = {"light": {}, "dark": {}}
         default_motion_celebration: dict[str, Any] = {}
+        synthetic_dom_checks: dict[str, Any] = {}
         overlays_data: dict[str, dict[str, dict[str, Any]]] = {
             "settings_modal:/": {},
             "club_connect_dropdown:/games/club_connect.html": {},
@@ -1582,6 +1996,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             "stats_modal:/": {},
             "result_modal:/games/played_with.html": {},
             "pnp_result_modal:/games/top_transfers.html": {},
+            "daily_leaderboard_modal:/": {},
+            "pnp_setup_modal:/games/top_transfers.html": {},
+            "header_overflow_menu:/games/top_transfers.html": {},
         }
         screenshot_manifest: dict[str, dict[str, str]] = {}
 
@@ -1622,6 +2039,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         rkind = route_fold_kind(route)
                         page.set_viewport_size(MOBILE_VIEWPORT)
                         page.goto(f"{server.base_url}{route}", wait_until="load")
+                        page.evaluate(_WAIT_DEFERRED_STYLES_JS)
                         if rkind != "content":
                             page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                         mobile_cls = page.evaluate(_READ_CLS_JS)
@@ -1786,6 +2204,52 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         page.evaluate(_DISMISS_HTP_JS)
                         guard.assert_no_errors(f"overlay:how_to_play:{vp_label}")
 
+                        # 7. Daily Leaderboard modal (#fa-daily-leaderboard-modal) on /
+                        guard.clear()
+                        page.goto(f"{server.base_url}/", wait_until="domcontentloaded")
+                        page.wait_for_load_state("networkidle")
+                        page.wait_for_function(
+                            "() => Boolean(window.FootyUI && typeof window.FootyUI.openDailyLeaderboardModal === 'function')",
+                            timeout=5000,
+                        )
+                        page.evaluate("() => window.FootyUI.openDailyLeaderboardModal()")
+                        page.wait_for_selector(
+                            "#fa-daily-leaderboard-modal:not(.hidden)", timeout=5000
+                        )
+                        overlays_data["daily_leaderboard_modal:/"][vp_label] = page.evaluate(
+                            _MEASURE_OVERLAY_JS,
+                            {
+                                "containerSelector": "#fa-daily-leaderboard-modal",
+                                "extraSelectors": [],
+                                "minTouchPx": overlay_min_px,
+                            },
+                        )
+                        guard.assert_no_errors(f"overlay:daily_leaderboard:{vp_label}")
+
+                        # 8. Header overflow menu (#fa-header-overflow-menu) on /games/top_transfers.html
+                        guard.clear()
+                        page.goto(
+                            f"{server.base_url}/games/top_transfers.html",
+                            wait_until="domcontentloaded",
+                        )
+                        page.wait_for_load_state("networkidle")
+                        page.evaluate(_DISMISS_HTP_JS)
+                        page.locator("#fa-header-more-btn").click()
+                        page.wait_for_selector(
+                            "#fa-header-overflow-menu:not(.hidden)", timeout=3000
+                        )
+                        overlays_data["header_overflow_menu:/games/top_transfers.html"][
+                            vp_label
+                        ] = page.evaluate(
+                            _MEASURE_OVERLAY_JS,
+                            {
+                                "containerSelector": "#fa-header-overflow-menu",
+                                "extraSelectors": [],
+                                "minTouchPx": overlay_min_px,
+                            },
+                        )
+                        guard.assert_no_errors(f"overlay:header_overflow_menu:{vp_label}")
+
                     # 5. Result modal (#result-modal) with milestone banner + all-done CTA
                     played_with_puzzle_date = _get_embedded_puzzle_utc_date(
                         "played_with", "games/played_with.html"
@@ -1847,7 +2311,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     finally:
                         result_page.close()
 
-                    # 6. Pass & Play result modal (#fa-pnp-result-modal)
+                    # 6 & 9. Pass & Play setup modal (#fa-pnp-setup-modal) and result modal (#fa-pnp-result-modal)
                     guard.clear()
                     page.set_viewport_size(MOBILE_VIEWPORT)
                     page.goto(
@@ -1855,7 +2319,26 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         wait_until="domcontentloaded",
                     )
                     page.wait_for_load_state("networkidle")
+                    page.wait_for_selector("#fa-pnp-setup-modal", state="visible", timeout=5000)
                     page.wait_for_selector("#fa-pnp-p1-input", timeout=5000)
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        page.set_viewport_size(vp)
+                        _flush_layout_after_resize(page)
+                        overlays_data["pnp_setup_modal:/games/top_transfers.html"][vp_label] = (
+                            page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#fa-pnp-setup-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                        )
+                    page.set_viewport_size(MOBILE_VIEWPORT)
+                    _flush_layout_after_resize(page)
                     page.locator("#fa-pnp-p1-input").fill("Alex")
                     page.locator("#fa-pnp-p2-input").fill("Sam")
                     page.locator("#fa-pnp-pack-select").select_option("champions-league")
@@ -1878,7 +2361,48 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 },
                             )
                         )
-                    guard.assert_no_errors("overlay:pnp_result_modal")
+                    guard.assert_no_errors("overlay:pnp_modals")
+
+                    # Synthetic DOM verification for _MEASURE_OVERLAY_JS (scroll-clipped vs true overlap)
+                    # and _MEASURE_EDITORIAL_JS (compact 57,255,20 neon detection + dark zero_neon_leaks)
+                    page.set_viewport_size(MOBILE_VIEWPORT)
+                    page.set_content(
+                        """<!doctype html>
+                        <html><head><style>
+                          :root { --fa-accent-rgb: 57,255,20; }
+                          body { margin: 0; background: #0f172a; color: #f8fafc; }
+                          #ov { position: relative; width: 320px; height: 220px; }
+                          #scroll-box { height: 100px; overflow-y: auto; position: relative; }
+                          #scroll-spacer { height: 120px; }
+                          #clipped-btn { width: 120px; height: 48px; }
+                          #footer-btn { position: absolute; top: 120px; left: 0; width: 120px; height: 48px; }
+                          #overlap-a { position: absolute; top: 10px; left: 10px; width: 80px; height: 48px; }
+                          #overlap-b { position: absolute; top: 20px; left: 30px; width: 80px; height: 48px; }
+                        </style></head>
+                        <body>
+                          <div id="ov">
+                            <div id="scroll-box">
+                              <div id="scroll-spacer"></div>
+                              <button id="clipped-btn">Clipped</button>
+                            </div>
+                            <button id="footer-btn">Footer</button>
+                            <button id="overlap-a">A</button>
+                            <button id="overlap-b">B</button>
+                          </div>
+                        </body></html>""",
+                        wait_until="domcontentloaded",
+                    )
+                    synthetic_dom_checks["overlay_scroll_clip"] = page.evaluate(
+                        _MEASURE_OVERLAY_JS,
+                        {
+                            "containerSelector": "#ov",
+                            "extraSelectors": [],
+                            "minTouchPx": overlay_min_px,
+                        },
+                    )
+                    synthetic_dom_checks["editorial_compact_neon_dark"] = page.evaluate(
+                        _MEASURE_EDITORIAL_JS, "dark"
+                    )
                 finally:
                     ctx.close()
 
@@ -1948,34 +2472,37 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 finally:
                     dark_ctx.close()
 
-                # Pass 5: High-contrast (data-contrast="high") audit on representative routes
-                hc_ctx = browser.new_context(
-                    viewport=MOBILE_VIEWPORT,
-                    service_workers="block",
-                    reduced_motion="reduce",
-                )
-                try:
-                    install_external_route_blocker(hc_ctx)
-                    hc_ctx.add_init_script(
-                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                        "localStorage.setItem('footy_consent', 'accepted');"
-                        "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
-                        "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
-                        "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
-                        "localStorage.setItem('footy_v2_display_prefs', "
-                        "JSON.stringify({ theme: 'light', contrast: 'high' }));"
+                # Pass 5: High-contrast (data-contrast="high") audit in both light & dark themes
+                for hc_theme in ("light", "dark"):
+                    hc_ctx = browser.new_context(
+                        viewport=MOBILE_VIEWPORT,
+                        service_workers="block",
+                        reduced_motion="reduce",
                     )
-                    hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
-                    hc_page, hc_guard = open_guarded_page(hc_ctx)
-                    for route in EDITORIAL_REPRESENTATIVE_ROUTES:
-                        hc_guard.clear()
-                        hc_page.goto(f"{server.base_url}{route}", wait_until="load")
-                        hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        hc_page.evaluate(_DISMISS_HTP_JS)
-                        high_contrast_data[route] = hc_page.evaluate(_MEASURE_HIGH_CONTRAST_JS)
-                        hc_guard.assert_no_errors(f"high_contrast:{route}")
-                finally:
-                    hc_ctx.close()
+                    try:
+                        install_external_route_blocker(hc_ctx)
+                        hc_ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                            "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                            "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
+                            "localStorage.setItem('footy_v2_display_prefs', "
+                            f"JSON.stringify({{ theme: '{hc_theme}', contrast: 'high' }}));"
+                        )
+                        hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                        hc_page, hc_guard = open_guarded_page(hc_ctx)
+                        for route in EDITORIAL_REPRESENTATIVE_ROUTES:
+                            hc_guard.clear()
+                            hc_page.goto(f"{server.base_url}{route}", wait_until="load")
+                            hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            hc_page.evaluate(_DISMISS_HTP_JS)
+                            high_contrast_data[hc_theme][route] = hc_page.evaluate(
+                                _MEASURE_HIGH_CONTRAST_JS
+                            )
+                            hc_guard.assert_no_errors(f"high_contrast:{hc_theme}:{route}")
+                    finally:
+                        hc_ctx.close()
 
                 # Pass 6: Default-motion celebration check (NO reduced_motion="reduce")
                 motion_ctx = browser.new_context(
@@ -2048,6 +2575,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             "high_contrast": high_contrast_data,
             "default_motion_celebration": default_motion_celebration,
             "overlays": overlays_data,
+            "synthetic_dom_checks": synthetic_dom_checks,
             "screenshots": screenshot_manifest,
             "totals": {
                 "overflow_routes": sum(
@@ -2126,7 +2654,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_interactive_overlays_touch_targets_and_overlaps(self) -> None:
-        self.assertEqual(len(self.audit_report["overlays"]), 6)
+        self.assertEqual(len(self.audit_report["overlays"]), 9)
         result_modal_390 = self.audit_report["overlays"]["result_modal:/games/played_with.html"][
             "390x844"
         ]
@@ -2159,7 +2687,49 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         failures = evaluate_cls_budget(self.audit_report["routes"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
+    def test_baseline_drift_guard(self) -> None:
+        failures = evaluate_baseline_drift(self.audit_report, self.baseline)
+        self.assertEqual(
+            failures,
+            [],
+            "Stale baseline slack detected; tighten tests/visual_rubric_baseline.json:\n"
+            + "\n".join(failures),
+        )
+
     def test_visual_rubric_artifacts_and_ratchet_failure_guards(self) -> None:
+        # 0. Verify route_to_slug emits collision-free slugs including pt_lobby and pt_*
+        self.assertEqual(route_to_slug("/"), "en_lobby")
+        self.assertEqual(route_to_slug("/es/"), "es_lobby")
+        self.assertEqual(route_to_slug("/pt/"), "pt_lobby")
+        self.assertEqual(route_to_slug("/pt/ligas/brasileirao/"), "pt_ligas_brasileirao")
+        self.assertEqual(route_to_slug("/pt/offline.html"), "pt_offline")
+        all_slugs = [route_to_slug(r) for r in ALL_ROUTES]
+        self.assertEqual(
+            len(set(all_slugs)), len(ALL_ROUTES), "Duplicate screenshot slugs detected"
+        )
+
+        # 0b. Verify live synthetic DOM checks for scroll-clipped overlays & compact 57,255,20 neon
+        syn_dom = self.audit_report.get("synthetic_dom_checks", {})
+        scroll_clip_res = syn_dom.get("overlay_scroll_clip", {})
+        overlaps = scroll_clip_res.get("hitboxOverlaps", [])
+        self.assertEqual(
+            len(overlaps),
+            1,
+            f"Expected exactly 1 true overlap (#overlap-a <-> #overlap-b) and 0 scroll-clipped overlaps, got: {overlaps}",
+        )
+        self.assertEqual(
+            {overlaps[0]["first"], overlaps[0]["second"]}, {"#overlap-a", "#overlap-b"}
+        )
+        compact_neon_res = syn_dom.get("editorial_compact_neon_dark", {})
+        self.assertTrue(
+            any(
+                "57,255,20" in v.replace(" ", "") for v in compact_neon_res.get("neonRootVars", [])
+            ),
+            f"Expected compact 57,255,20 neon root var detection, got: {compact_neon_res.get('neonRootVars')}",
+        )
+        self.assertIn("zero_neon_leaks", compact_neon_res.get("checks", {}))
+        self.assertFalse(compact_neon_res["checks"]["zero_neon_leaks"])
+
         # 1. Verify summary.json and viewport-clipped PNGs when artifact dir is configured,
         #    or verify JSON serialization cleanly when running locally without artifact dir.
         if self.artifact_dir is not None:
@@ -2167,10 +2737,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             self.assertTrue(summary_path.is_file(), "Missing summary.json in artifact dir")
             loaded = json.loads(summary_path.read_text(encoding="utf-8"))
             self.assertEqual(loaded["route_count"], len(ALL_ROUTES))
-            self.assertEqual(len(loaded["overlays"]), 6)
-            self.assertEqual(
-                set(loaded["high_contrast"].keys()), set(EDITORIAL_REPRESENTATIVE_ROUTES)
-            )
+            self.assertEqual(len(loaded["overlays"]), 9)
+            for hc_mode in ("light", "dark"):
+                self.assertEqual(
+                    set(loaded["high_contrast"][hc_mode].keys()),
+                    set(EDITORIAL_REPRESENTATIVE_ROUTES),
+                )
             self.assertTrue(loaded["default_motion_celebration"]["celebration_observed"])
             for route in ALL_ROUTES:
                 entry = loaded["screenshots"][route]
@@ -2197,10 +2769,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 )
                 loaded = json.loads(summary_path.read_text(encoding="utf-8"))
                 self.assertEqual(loaded["route_count"], len(ALL_ROUTES))
-                self.assertEqual(len(loaded["overlays"]), 6)
-                self.assertEqual(
-                    set(loaded["high_contrast"].keys()), set(EDITORIAL_REPRESENTATIVE_ROUTES)
-                )
+                self.assertEqual(len(loaded["overlays"]), 9)
+                for hc_mode in ("light", "dark"):
+                    self.assertEqual(
+                        set(loaded["high_contrast"][hc_mode].keys()),
+                        set(EDITORIAL_REPRESENTATIVE_ROUTES),
+                    )
                 self.assertTrue(loaded["default_motion_celebration"]["celebration_observed"])
 
         # 2. Verify regression evaluators fail loudly with route + selector on synthetic regressions
@@ -2523,23 +3097,135 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         )
         hc_failures = evaluate_high_contrast(
             {
-                "/": {
-                    "dataContrast": "default",
-                    "accentRgb": "6, 95, 70",
-                    "ctaStart": "#047857",
-                    "ctaText": "#ffffff",
-                    "bodyBg": "rgb(248, 250, 252)",
-                    "bodyColor": "rgb(148, 163, 184)",
-                    "bodyContrastRatio": 2.4,
-                    "ctaContrastRatio": 3.1,
-                    "overflowPx": 12,
-                }
+                "light": {
+                    "/": {
+                        "dataTheme": "light",
+                        "dataContrast": "default",
+                        "accentRgb": "6, 95, 70",
+                        "ctaStart": "#047857",
+                        "ctaText": "#ffffff",
+                        "bodyBg": "rgb(248, 250, 252)",
+                        "bodyColor": "rgb(148, 163, 184)",
+                        "bodyContrastRatio": 2.4,
+                        "ctaContrastRatio": 3.1,
+                        "overflowPx": 12,
+                    }
+                },
+                "dark": {
+                    "/": {
+                        "dataTheme": "light",
+                        "dataContrast": "default",
+                        "accentRgb": "140, 45, 11",
+                        "ctaStart": "#f5793a",
+                        "ctaText": "#ffffff",
+                        "bodyBg": "rgb(15, 23, 42)",
+                        "bodyColor": "rgb(51, 65, 85)",
+                        "bodyContrastRatio": 1.8,
+                        "ctaContrastRatio": 2.9,
+                        "overflowPx": 8,
+                    }
+                },
             },
             self.baseline,
         )
-        self.assertTrue(any("data-contrast='high'" in msg for msg in hc_failures))
-        self.assertTrue(any("overflow" in msg for msg in hc_failures))
-        self.assertTrue(any("body contrast ratio" in msg for msg in hc_failures))
+        self.assertTrue(
+            any(
+                "[high-contrast:light]" in msg and "data-contrast='high'" in msg
+                for msg in hc_failures
+            )
+        )
+        self.assertTrue(
+            any("[high-contrast:light]" in msg and "overflow" in msg for msg in hc_failures)
+        )
+        self.assertTrue(
+            any(
+                "[high-contrast:light]" in msg and "body contrast ratio" in msg
+                for msg in hc_failures
+            )
+        )
+        self.assertTrue(
+            any("[high-contrast:dark]" in msg and "data-theme='dark'" in msg for msg in hc_failures)
+        )
+        self.assertTrue(
+            any(
+                "[high-contrast:dark]" in msg and "body contrast ratio" in msg
+                for msg in hc_failures
+            )
+        )
+
+        # 3. Verify baseline drift guard fails on stale integer slack (>0) and CLS slack (>0.03)
+        drift_failures = evaluate_baseline_drift(
+            {
+                "routes": {
+                    "/": {
+                        "overflow_390_px": 0,
+                        "overflow_320_px": 0,
+                        "fold": {"kind": "lobby", "gridTop": 220.0},
+                        "undersized_count": 0,
+                        "hitbox_overlaps_390": [],
+                        "hitbox_overlaps_320": [],
+                        "clipped_320_controls": [],
+                        "below_fold_undersized_count": 0,
+                        "below_fold_clipped_320_controls": [],
+                        "cls_mobile": 0.10,
+                        "cls_desktop": 0.0,
+                    }
+                },
+                "overlays": {
+                    "stats_modal:/": {
+                        "390x844": {
+                            "undersizedTargets": [],
+                            "hitboxOverlaps": [],
+                            "clippedControls": [],
+                        }
+                    }
+                },
+                "editorial": {
+                    "dark": {
+                        "/": {
+                            "score": 11,
+                            "neonRootVars": [],
+                            "neonElementCount": 0,
+                        }
+                    }
+                },
+                "high_contrast": {"light": {}, "dark": {}},
+            },
+            {
+                "horizontal_overflow": {"max_overflow_routes": 1, "per_route_max_clipped_320": {}},
+                "above_the_fold": {
+                    "fold_height_px": 844,
+                    "max_below_fold_routes": 0,
+                    "allowed_missing_grid_routes": ["/"],
+                },
+                "touch_targets": {
+                    "max_total_undersized": 2,
+                    "max_hitbox_overlaps": 0,
+                    "per_route_max_undersized": {"/": 1},
+                },
+                "below_fold_controls": {"max_total_undersized": 0, "per_route_max_undersized": {}},
+                "interactive_overlays": {
+                    "per_overlay_caps": {"stats_modal:/": {"390x844": {"max_overlaps": 3}}}
+                },
+                "editorial_design": {
+                    "max_neon_root_vars": {"dark": 1},
+                    "max_neon_elements_per_route": {"dark": {"/": 5}},
+                },
+                "high_contrast": {},
+                "cls": {"per_route_max_cls": {"/": {"390x844": 0.25}}},
+            },
+        )
+        self.assertTrue(any("max_overflow_routes" in msg for msg in drift_failures))
+        self.assertTrue(any("allowed_missing_grid_routes" in msg for msg in drift_failures))
+        self.assertTrue(
+            any("touch_targets.per_route_max_undersized" in msg for msg in drift_failures)
+        )
+        self.assertTrue(
+            any("stats_modal:/" in msg and "max_overlaps" in msg for msg in drift_failures)
+        )
+        self.assertTrue(any("max_neon_elements_per_route" in msg for msg in drift_failures))
+        self.assertTrue(any("cls.per_route_max_cls" in msg for msg in drift_failures))
+
         motion_failures = evaluate_default_motion_celebration(
             {
                 "result_modal_visible": False,
