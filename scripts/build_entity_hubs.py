@@ -255,7 +255,7 @@ CLUB_HUB_CONFIGS = [
         "country_en": "England",
         "country_es": "Inglaterra",
         "wikidata_url": "https://www.wikidata.org/entity/Q1130849",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "emoji_events",
         "blurb_en": (
             "Master Liverpool's Transfermarkt record signings updated to June 2026, Passport FC "
@@ -341,7 +341,7 @@ CLUB_HUB_CONFIGS = [
         "country_en": "Italy",
         "country_es": "Italia",
         "wikidata_url": "https://www.wikidata.org/entity/Q1543",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "workspace_premium",
         "blurb_en": (
             "Study AC Milan's Transfermarkt record fees across Serie A eras, Passport FC stamps, "
@@ -384,7 +384,7 @@ CLUB_HUB_CONFIGS = [
         "country_en": "Italy",
         "country_es": "Italia",
         "wikidata_url": "https://www.wikidata.org/entity/Q1422",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "stars",
         "blurb_en": (
             "Explore Juventus's Serie A record transfers (Cristiano Ronaldo, Gonzalo Higuaín, "
@@ -427,7 +427,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "shield",
         "blurb_en": (
             "Master Chelsea's Transfermarkt record signings (Enzo Fernández, Moisés Caicedo, "
@@ -555,7 +555,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/serie-a/",
         "country_en": "Italy",
         "country_es": "Italia",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "stadium",
         "blurb_en": (
             "Explore Inter Milan's verified Transfermarkt signings (Romelu Lukaku, Christian "
@@ -682,7 +682,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "sports_soccer",
         "blurb_en": (
             "Check Tottenham Hotspur's Transfermarkt record fees (Dominic Solanke, Tanguy Ndombele, "
@@ -811,7 +811,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/serie-a/",
         "country_en": "Italy",
         "country_es": "Italia",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "shield",
         "blurb_en": (
             "Explore Napoli's verified Transfermarkt signings, Passport FC stamps, 14 Lin'em Up "
@@ -897,7 +897,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/champions-league/",
         "country_en": "Portugal",
         "country_es": "Portugal",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "emoji_events",
         "blurb_en": (
             "Explore two-time European champions FC Porto: verified Transfermarkt signings, "
@@ -940,7 +940,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/champions-league/",
         "country_en": "Portugal",
         "country_es": "Portugal",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "shield",
         "blurb_en": (
             "Explore Sporting CP's verified Transfermarkt signings, Passport FC nationality "
@@ -1155,7 +1155,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/ligue-1/",
         "country_en": "France",
         "country_es": "Francia",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "shield",
         "blurb_en": (
             "Explore Olympique Lyonnais's verified Transfermarkt signings, Passport FC stamps, "
@@ -1198,7 +1198,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "shield",
         "blurb_en": (
             "Explore Newcastle United's verified Transfermarkt signings, Passport FC stamps, "
@@ -1284,7 +1284,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/champions-league/",
         "country_en": "Scotland",
         "country_es": "Escocia",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "emoji_events",
         "blurb_en": (
             "Explore 1967 European Cup winners Celtic FC: verified Transfermarkt signings, "
@@ -1456,7 +1456,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/ligue-1/",
         "country_en": "France",
         "country_es": "Francia",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "emoji_events",
         "blurb_en": (
             "Explore 1993 Champions League winners Olympique de Marseille: Transfermarkt signings, "
@@ -1542,7 +1542,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/serie-a/",
         "country_en": "Italy",
         "country_es": "Italia",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "shield",
         "blurb_en": (
             "Explore SS Lazio's verified Transfermarkt signings, Passport FC nationality stamps, "
@@ -1628,7 +1628,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "shield",
         "blurb_en": (
             "Explore Everton FC's verified Transfermarkt record signings, Passport FC stamps, "
@@ -1672,7 +1672,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/mundial/",
         "country_en": "Brazil",
         "country_es": "Brasil",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "emoji_events",
         "blurb_en": (
             "Explore three-time Copa Libertadores champions Palmeiras: verified Transfermarkt "
@@ -1800,7 +1800,7 @@ NATION_HUB_CONFIGS = [
         "team_wikidata_url": "https://www.wikidata.org/entity/Q83459",
         "titles_count": 5,
         "title_years": "1958, 1962, 1970, 1994, 2002",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "public",
         "blurb_en": (
             "Five-time World Cup champions Brazil: verified Transfermarkt transfer fee records, "
@@ -1836,7 +1836,7 @@ NATION_HUB_CONFIGS = [
         "team_wikidata_url": "https://www.wikidata.org/entity/Q47774",
         "titles_count": 2,
         "title_years": "1998, 2018",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "public",
         "blurb_en": (
             "Two-time World Cup champions France: verified Transfermarkt transfer records, "
@@ -1944,7 +1944,7 @@ NATION_HUB_CONFIGS = [
         "team_wikidata_url": "https://www.wikidata.org/entity/Q79800",
         "titles_count": 3,
         "title_years": "1978, 1986, 2022",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "public",
         "blurb_en": (
             "Three-time World Cup champions Argentina: verified Transfermarkt fee records, "
@@ -2090,7 +2090,7 @@ NATION_HUB_CONFIGS = [
         "title_years": "",
         "best_finish_en": "Quarter-finals (1970, 1986) · 2026 Co-Host",
         "best_finish_es": "Cuartos (1970, 1986) · Anfitriona 2026",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "public",
         "blurb_en": (
             "2026 World Cup co-hosts Mexico: verified Transfermarkt transfer fee records, "
@@ -2166,7 +2166,7 @@ NATION_HUB_CONFIGS = [
         "title_years": "",
         "best_finish_en": "3rd Place (1930) · 2026 Co-Host",
         "best_finish_es": "3.º lugar (1930) · Anfitriona 2026",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "public",
         "blurb_en": (
             "2026 World Cup co-hosts USA (USMNT): verified Transfermarkt transfer records "
@@ -2354,7 +2354,7 @@ NATION_HUB_CONFIGS = [
         "title_years": "",
         "best_finish_en": "Semi-finals (2022) · First African Semi-Finalist",
         "best_finish_es": "Semifinales (2022) · Histórico de África",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "public",
         "blurb_en": (
             "2022 World Cup semi-finalists Morocco: verified Transfermarkt transfer records "
@@ -2427,7 +2427,7 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
         "name_en": "UEFA Champions League Winners",
         "name_es": "Ganadores de la Champions League",
         "wikidata_url": "https://www.wikidata.org/entity/Q18756",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "emoji_events",
         "og_image_slug": "award-champions-league-winners",
         "blurb_en": (
@@ -2447,7 +2447,7 @@ SPECIAL_ENTITY_HUB_CONFIGS = [
         "name_en": "FIFA World Cup Winners",
         "name_es": "Campeones del Mundial",
         "wikidata_url": "https://www.wikidata.org/entity/Q19317",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "public",
         "og_image_slug": "award-world-cup-winners",
         "blurb_en": (
@@ -3853,8 +3853,8 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         explore_h2 = "EXPLORE MAIS CLUBES, SELEÇÕES E LIGAS EM PORTUGUÊS"
         var_href, var_lbl = "/pt/ligas/brasileirao/", "Hub do Brasileirão Série A"
         featured_links = [
-            (f"{game_prefix}top_transfers.html", "Top Transferências Diário", "#39ff14"),
-            (f"{game_prefix}transfer_destination.html", "Destino da Transferência", "#00f0ff"),
+            (f"{game_prefix}top_transfers.html", "Top Transferências Diário", "#10b981"),
+            (f"{game_prefix}transfer_destination.html", "Destino da Transferência", "#0ea5e9"),
             (f"{game_prefix}top_scorers.html", "Artilheiros Diário", "#a855f7"),
             (f"{game_prefix}linem_up.html", "Escalação Diário", "#f59e0b"),
             (f"{game_prefix}passport_fc.html", "Passaporte FC Diário", "#fb7185"),
@@ -3898,8 +3898,8 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         explore_h2 = "EXPLORA MÁS CLUBES, SELECCIONES Y GUÍAS"
         var_href, var_lbl = "/es/guias/errores-trivia-futbol/", "Guía de Errores y Trampas VAR"
         featured_links = [
-            (f"/es/ligas/{lslug_es}/top-fichajes/", f"Top Fichajes · {league_name}", "#39ff14"),
-            (f"/es/ligas/{lslug_es}/esto-y-aquello/", f"Esto y Aquello · {league_name}", "#00f0ff"),
+            (f"/es/ligas/{lslug_es}/top-fichajes/", f"Top Fichajes · {league_name}", "#10b981"),
+            (f"/es/ligas/{lslug_es}/esto-y-aquello/", f"Esto y Aquello · {league_name}", "#0ea5e9"),
             (
                 f"/es/ligas/{lslug_es}/cadena-de-jugadores/",
                 f"Cadena de Jugadores · {league_name}",
@@ -3950,8 +3950,8 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         )
         lslug = cfg["league_slug"]
         featured_links = [
-            (f"/leagues/{lslug}/top-transfers/", f"{league_name} Top Transfers", "#39ff14"),
-            (f"/leagues/{lslug}/this-and-that/", f"{league_name} This & That", "#00f0ff"),
+            (f"/leagues/{lslug}/top-transfers/", f"{league_name} Top Transfers", "#10b981"),
+            (f"/leagues/{lslug}/this-and-that/", f"{league_name} This & That", "#0ea5e9"),
             (f"/leagues/{lslug}/player-chain/", f"{league_name} Player Chain", "#a855f7"),
             (f"/leagues/{lslug}/linem-up/", f"{league_name} Lin'em Up", "#f59e0b"),
             (f"{game_prefix}passport_fc.html", "Daily Passport FC", "#fb7185"),
@@ -4328,8 +4328,8 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         explore_h2 = "EXPLORE CLUBES, SELEÇÕES E LIGAS EM PORTUGUÊS"
         var_href, var_lbl = "/pt/ligas/brasileirao/", "Hub do Brasileirão Série A"
         featured_links = [
-            (f"{game_prefix}top_transfers.html", "Top Transferências Diário", "#39ff14"),
-            (f"{game_prefix}transfer_destination.html", "Destino da Transferência", "#00f0ff"),
+            (f"{game_prefix}top_transfers.html", "Top Transferências Diário", "#10b981"),
+            (f"{game_prefix}transfer_destination.html", "Destino da Transferência", "#0ea5e9"),
             (f"{game_prefix}top_scorers.html", "Artilheiros Diário", "#a855f7"),
             (f"{game_prefix}linem_up.html", "Escalação Diário", "#f59e0b"),
             (f"{game_prefix}passport_fc.html", "Passaporte FC Diário", "#fb7185"),
@@ -4374,8 +4374,8 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         explore_h2 = "EXPLORA LAS 16 SELECCIONES, CLUBES Y GUÍAS"
         var_href, var_lbl = "/es/guias/errores-trivia-futbol/", "Guía de Errores y Trampas VAR"
         featured_links = [
-            ("/es/ligas/mundial/top-fichajes/", "Top Fichajes · Mundial", "#39ff14"),
-            ("/es/ligas/mundial/maximos-goleadores/", "Máximos Goleadores · Mundial", "#00f0ff"),
+            ("/es/ligas/mundial/top-fichajes/", "Top Fichajes · Mundial", "#10b981"),
+            ("/es/ligas/mundial/maximos-goleadores/", "Máximos Goleadores · Mundial", "#0ea5e9"),
             ("/es/ligas/mundial/once-inicial/", "Once Inicial · Mundial", "#f59e0b"),
             ("/es/ligas/mundial/esto-y-aquello/", "Esto y Aquello · Mundial", "#a855f7"),
             (
@@ -4422,8 +4422,8 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             "Football Trivia Mistakes & VAR Traps",
         )
         featured_links = [
-            ("/leagues/world-cup/top-transfers/", "World Cup Top Transfers", "#39ff14"),
-            ("/leagues/world-cup/top-scorers/", "World Cup Top Scorers", "#00f0ff"),
+            ("/leagues/world-cup/top-transfers/", "World Cup Top Transfers", "#10b981"),
+            ("/leagues/world-cup/top-scorers/", "World Cup Top Scorers", "#0ea5e9"),
             ("/leagues/world-cup/linem-up/", "World Cup Lin'em Up", "#f59e0b"),
             ("/leagues/world-cup/this-and-that/", "World Cup This & That", "#a855f7"),
             ("/leagues/world-cup/player-chain/", "World Cup Player Chain", "#fb7185"),
@@ -4864,8 +4864,8 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             f"{triple_crown_prose} resuelve las casillas más difíciles."
         )
         featured_links = [
-            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#39ff14"),
-            (f"{game_prefix}anyone_but.html", "Cualquiera Menos Diario", "#00f0ff"),
+            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#10b981"),
+            (f"{game_prefix}anyone_but.html", "Cualquiera Menos Diario", "#0ea5e9"),
             (f"{game_prefix}player_chain.html", "Cadena de Jugadores Diario", "#a855f7"),
             (f"{game_prefix}played_with.html", "Jugó Con Diario", "#f59e0b"),
             ("/es/clubes/real-madrid/", "Hub del Real Madrid", "#fb7185"),
@@ -4925,8 +4925,8 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             "—unlocks elite answers on every board."
         )
         featured_links = [
-            (f"{game_prefix}this_and_that.html", "Daily This & That", "#39ff14"),
-            (f"{game_prefix}anyone_but.html", "Daily Anyone But", "#00f0ff"),
+            (f"{game_prefix}this_and_that.html", "Daily This & That", "#10b981"),
+            (f"{game_prefix}anyone_but.html", "Daily Anyone But", "#0ea5e9"),
             (f"{game_prefix}player_chain.html", "Daily Player Chain", "#a855f7"),
             (f"{game_prefix}played_with.html", "Daily Played With", "#f59e0b"),
             ("/clubs/real-madrid/", "Real Madrid Club Hub", "#fb7185"),
@@ -5279,8 +5279,8 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
             "y Xabi Alonso desbloquea las intersecciones más difíciles."
         )
         featured_links = [
-            ("/es/ligas/champions-league/", "Hub de Champions League", "#00f0ff"),
-            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#39ff14"),
+            ("/es/ligas/champions-league/", "Hub de Champions League", "#0ea5e9"),
+            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#10b981"),
             (f"{game_prefix}anyone_but.html", "Cualquiera Menos Diario", "#a855f7"),
             (f"{game_prefix}player_chain.html", "Cadena de Jugadores Diario", "#f59e0b"),
             ("/es/clubes/real-madrid/", "Hub del Real Madrid", "#fb7185"),
@@ -5336,8 +5336,8 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
             "Xabi Alonso unlock high-value club-plus-honour intersections."
         )
         featured_links = [
-            ("/leagues/champions-league/", "Champions League Hub", "#00f0ff"),
-            (f"{game_prefix}this_and_that.html", "Daily This & That", "#39ff14"),
+            ("/leagues/champions-league/", "Champions League Hub", "#0ea5e9"),
+            (f"{game_prefix}this_and_that.html", "Daily This & That", "#10b981"),
             (f"{game_prefix}anyone_but.html", "Daily Anyone But", "#a855f7"),
             (f"{game_prefix}player_chain.html", "Daily Player Chain", "#f59e0b"),
             ("/clubs/real-madrid/", "Real Madrid Club Hub", "#fb7185"),
@@ -5549,8 +5549,8 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
             "Francia, España, Inglaterra y Uruguay resuelve las casillas más exigentes en Esto y Aquello."
         )
         featured_links = [
-            ("/es/ligas/mundial/", "Hub del Mundial 2026", "#39ff14"),
-            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#00f0ff"),
+            ("/es/ligas/mundial/", "Hub del Mundial 2026", "#10b981"),
+            (f"{game_prefix}this_and_that.html", "Esto y Aquello Diario", "#0ea5e9"),
             (f"{game_prefix}anyone_but.html", "Cualquiera Menos Diario", "#a855f7"),
             (f"{game_prefix}passport_fc.html", "Pasaporte FC Diario", "#f59e0b"),
             ("/es/selecciones/brasil/", "Selección de Brasil", "#fb7185"),
@@ -5607,8 +5607,8 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
             "France, Spain, England, and Uruguay unlocks tricky intersections in This & That and Anyone But."
         )
         featured_links = [
-            ("/leagues/world-cup/", "World Cup 2026 Hub", "#39ff14"),
-            (f"{game_prefix}this_and_that.html", "Daily This & That", "#00f0ff"),
+            ("/leagues/world-cup/", "World Cup 2026 Hub", "#10b981"),
+            (f"{game_prefix}this_and_that.html", "Daily This & That", "#0ea5e9"),
             (f"{game_prefix}anyone_but.html", "Daily Anyone But", "#a855f7"),
             (f"{game_prefix}passport_fc.html", "Daily Passport FC", "#f59e0b"),
             ("/nations/brazil/", "Brazil World Cup Hub", "#fb7185"),
@@ -5889,7 +5889,7 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
                 if is_es
                 else f"{ucl_count} verified winners · Nation filter + inline quiz"
             ),
-            "accent": "#00f0ff",
+            "accent": "#0ea5e9",
             "icon": "emoji_events",
         },
         {
@@ -5907,7 +5907,7 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
                 if is_es
                 else f"{wc_count} verified winners · Nation filter + inline quiz"
             ),
-            "accent": "#39ff14",
+            "accent": "#10b981",
             "icon": "public",
         },
     ]

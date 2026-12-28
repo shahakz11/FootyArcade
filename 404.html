@@ -24,17 +24,17 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="/games/tailwind.min.css?v=144"/>
-    <link rel="stylesheet" href="/games/footy-ui.min.css?v=144"/>
-    <link rel="modulepreload" href="/games/chunks/chunk-DKP6EIYH.js"/>
-    <link rel="modulepreload" href="/games/chunks/chunk-F63JFBZP.js"/>
-    <link rel="modulepreload" href="/games/chunks/chunk-ZBD6RP5W.js"/>
-    <link rel="stylesheet" href="/games/footy-ui-deferred.min.css?v=144" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="/games/tailwind.min.css?v=146"/>
+    <link rel="stylesheet" href="/games/footy-ui.min.css?v=146"/>
+    <link rel="modulepreload" href="/games/chunks/chunk-4GEF2JNF.js"/>
+    <link rel="modulepreload" href="/games/chunks/chunk-7T7XIJAR.js"/>
+    <link rel="modulepreload" href="/games/chunks/chunk-K6YNF5D3.js"/>
+    <link rel="stylesheet" href="/games/footy-ui-deferred.min.css?v=146" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="/games/footy-ui-deferred.min.css?v=144"/>
+        <link rel="stylesheet" href="/games/footy-ui-deferred.min.css?v=146"/>
     </noscript>
     <style>
-        :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 57,255,20; --fa-text-glow-color: rgba(57,255,20,0.4); }
+        :root { --fa-accent-rgb: 5,150,105; } :root[data-theme="dark"] { --fa-accent-rgb: 16,185,129; --fa-text-glow-color: rgba(16,185,129,0.4); }
     </style>
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen flex flex-col justify-between">
@@ -160,13 +160,13 @@
             var isEs = p === '/es' || p.indexOf('/es/') === 0;
             var isPt = p === '/pt' || p.indexOf('/pt/') === 0;
             var src = isEs
-                ? '/games/footy-i18n-shell.es.min.js?v=144'
+                ? '/games/footy-i18n-shell.es.min.js?v=146'
                 : isPt
-                    ? '/games/footy-i18n-shell.pt.min.js?v=144'
-                    : '/games/footy-i18n-shell.en.min.js?v=144';
+                    ? '/games/footy-i18n-shell.pt.min.js?v=146'
+                    : '/games/footy-i18n-shell.en.min.js?v=146';
             document.write('<script defer src="' + src + '"><\/script>');
         })();
     </script>
-    <script type="module" src="/games/footy-shell.min.js?v=144"></script>
+    <script type="module" src="/games/footy-shell.min.js?v=146"></script>
 </body>
 </html>

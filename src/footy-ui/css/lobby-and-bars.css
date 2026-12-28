@@ -345,6 +345,22 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   border: 1.5px solid currentColor;
   opacity: 0.55;
 }
+[data-contrast='high'] .fa-nav-status-dot--won {
+  background: var(--fa-correct-hex);
+  box-shadow: 0 0 0 1px rgba(var(--fa-correct-rgb), 0.55);
+}
+[data-contrast='high'] .fa-nav-status-dot--partial {
+  background: var(--fa-partial-text);
+  box-shadow: 0 0 0 1px rgba(var(--fa-partial-rgb), 0.55);
+}
+[data-contrast='high'] .fa-nav-status-dot--loss {
+  background: var(--fa-error-hex);
+  box-shadow: 0 0 0 1px rgba(var(--fa-error-rgb), 0.55);
+}
+[data-contrast='high'] .fa-nav-status-dot--in_progress {
+  background: var(--fa-in-progress-text);
+  box-shadow: 0 0 0 1px rgba(var(--fa-in-progress-rgb), 0.55);
+}
 
 /* ── Puzzle badge in header ───────────────────────────────── */
 #puzzle-badge {
