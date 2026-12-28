@@ -3553,13 +3553,12 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     page.wait_for_timeout(80)
 
                 page.click("#give-up-btn")
-                page.wait_for_timeout(120)
-                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
-                    confirm_btn = page.locator(conf_sel)
-                    if confirm_btn.count() > 0 and confirm_btn.is_visible():
-                        confirm_btn.click()
-                        page.wait_for_timeout(250)
-                        break
+                confirm_btn = page.locator(
+                    "#fa-confirm-ok, #fa-confirm-yes, #confirm-modal-ok"
+                ).first
+                confirm_btn.wait_for(state="visible", timeout=5000)
+                confirm_btn.click()
+                page.wait_for_timeout(250)
 
                 # Also ensure a missed breakdown row is present to verify --missed badge contrast
                 page.evaluate(
@@ -3968,12 +3967,11 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     }}"""
                 )
                 page.click("#give-up-btn")
-                page.wait_for_timeout(120)
-                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
-                    btn = page.locator(conf_sel)
-                    if btn.count() > 0 and btn.is_visible():
-                        btn.click()
-                        break
+                confirm_btn = page.locator(
+                    "#fa-confirm-ok, #fa-confirm-yes, #confirm-modal-ok"
+                ).first
+                confirm_btn.wait_for(state="visible", timeout=5000)
+                confirm_btn.click()
                 page.locator("#modal-share-btn").wait_for(state="visible", timeout=10000)
 
                 page.evaluate(
@@ -4419,12 +4417,11 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     }}"""
                 )
                 page.click("#give-up-btn")
-                page.wait_for_timeout(120)
-                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
-                    btn = page.locator(conf_sel)
-                    if btn.count() > 0 and btn.is_visible():
-                        btn.click()
-                        break
+                confirm_btn = page.locator(
+                    "#fa-confirm-ok, #fa-confirm-yes, #confirm-modal-ok"
+                ).first
+                confirm_btn.wait_for(state="visible", timeout=5000)
+                confirm_btn.click()
                 page.locator("#fa-challenge-name-input").wait_for(state="visible", timeout=10000)
                 page.wait_for_timeout(120)
                 assert_modal_input(
