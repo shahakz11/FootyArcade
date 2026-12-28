@@ -314,9 +314,14 @@ export function recordArcadeDailyPlay(referenceDate) {
       state.lastEarnedAtStreak = 0;
     }
   } else if (diff === 2 && state.freezes > 0 && yesterday) {
+    const { recoverableStreak } = computeArcadeStreakMetrics(
+      readAllDailyGameRecords(),
+      today,
+      state
+    );
     state.freezes = Math.max(0, state.freezes - 1);
     state.frozenDates = _dates([...state.frozenDates, yesterday]);
-    state.current = Math.max(1, state.current + 1);
+    state.current = Math.max(1, Math.max(state.current, recoverableStreak) + 1);
     freezeUsed = true;
   } else {
     state.current = 1;
