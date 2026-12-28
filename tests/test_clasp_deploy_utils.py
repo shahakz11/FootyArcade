@@ -1564,6 +1564,9 @@ class TestClaspDeployUtils(unittest.TestCase):
             stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_123 @10 - prev\n",
             stderr="",
         )
+        pull_ok = subprocess.CompletedProcess(
+            args=["clasp", "pull"], returncode=0, stdout="Cloned 2 files.\n", stderr=""
+        )
         push_fail = subprocess.CompletedProcess(
             args=["clasp", "push", "-f"],
             returncode=2,
@@ -1571,25 +1574,31 @@ class TestClaspDeployUtils(unittest.TestCase):
             stderr="stderr push detail",
         )
         buf = io.StringIO()
-        with (
-            mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, push_fail],
-            ) as mock_run,
-            redirect_stdout(buf),
-        ):
-            with self.assertRaises(SystemExit) as cm:
-                clasp_deploy_utils.run_clasp_push_and_deploy(
-                    cwd="/tmp/gas",
-                    deployment_id="DEP_123",
-                )
-        self.assertEqual(cm.exception.code, 2)
-        self.assertEqual(mock_run.call_count, 3)
-        self.assertEqual(mock_run.call_args_list[2].kwargs["cwd"], "/tmp/gas")
-        self.assertIn("clasp push failed:", buf.getvalue())
-        self.assertIn("stderr push detail", buf.getvalue())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "SCRIPT_123", "rootDir": "."}, fh)
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[versions_ok, deployments_ok, pull_ok, push_fail],
+                ) as mock_run,
+                redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    clasp_deploy_utils.run_clasp_push_and_deploy(
+                        cwd=tmpdir,
+                        deployment_id="DEP_123",
+                    )
+            self.assertEqual(cm.exception.code, 2)
+            self.assertEqual(mock_run.call_count, 4)
+            snapshot_dir = mock_run.call_args_list[2].kwargs["cwd"]
+            self.assertEqual(mock_run.call_args_list[2].args[0][-1:], ["pull"])
+            self.assertEqual(mock_run.call_args_list[3].kwargs["cwd"], tmpdir)
+            self.assertFalse(os.path.exists(snapshot_dir))
+            self.assertIn("clasp push failed:", buf.getvalue())
+            self.assertIn("stderr push detail", buf.getvalue())
 
-    def test_run_clasp_push_and_deploy_deploy_failure_falls_back_to_stdout(self):
+    def test_run_clasp_push_and_deploy_deploy_failure_restores_head_and_falls_back_to_stdout(self):
         versions_ok = subprocess.CompletedProcess(
             args=["clasp", "versions"],
             returncode=0,
@@ -1602,71 +1611,102 @@ class TestClaspDeployUtils(unittest.TestCase):
             stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_123 @10 - prev\n",
             stderr="",
         )
+        pull_ok = subprocess.CompletedProcess(
+            args=["clasp", "pull"], returncode=0, stdout="Pulled @HEAD.\n", stderr=""
+        )
         push_ok = subprocess.CompletedProcess(
             args=["clasp", "push", "-f"], returncode=0, stdout="Pushed 2 files.\n", stderr=""
         )
         deploy_fail = subprocess.CompletedProcess(
             args=["clasp", "deploy"], returncode=3, stdout="stdout deploy error", stderr=""
         )
+        restore_ok = subprocess.CompletedProcess(
+            args=["clasp", "push", "-f"], returncode=0, stdout="Restored 2 files.\n", stderr=""
+        )
         buf = io.StringIO()
-        with (
-            mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, push_ok, deploy_fail],
-            ) as mock_run,
-            redirect_stdout(buf),
-        ):
-            with self.assertRaises(SystemExit) as cm:
-                clasp_deploy_utils.run_clasp_push_and_deploy(
-                    cwd="/tmp/gas",
-                    deployment_id="DEP_123",
-                    description="Custom release",
-                )
-        self.assertEqual(cm.exception.code, 3)
-        self.assertEqual(mock_run.call_count, 4)
-        self.assertIn("Pushed 2 files.", buf.getvalue())
-        self.assertIn("clasp deploy failed:", buf.getvalue())
-        self.assertIn("stdout deploy error", buf.getvalue())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "SCRIPT_123", "rootDir": "."}, fh)
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[
+                        versions_ok,
+                        deployments_ok,
+                        pull_ok,
+                        push_ok,
+                        deploy_fail,
+                        restore_ok,
+                    ],
+                ) as mock_run,
+                redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    clasp_deploy_utils.run_clasp_push_and_deploy(
+                        cwd=tmpdir,
+                        deployment_id="DEP_123",
+                        description="Custom release",
+                    )
+            self.assertEqual(cm.exception.code, 3)
+            self.assertEqual(mock_run.call_count, 6)
+            snapshot_dir = mock_run.call_args_list[2].kwargs["cwd"]
+            self.assertEqual(mock_run.call_args_list[5].args[0][-2:], ["push", "-f"])
+            self.assertEqual(mock_run.call_args_list[5].kwargs["cwd"], snapshot_dir)
+            self.assertFalse(os.path.exists(snapshot_dir))
+            self.assertIn("Pushed 2 files.", buf.getvalue())
+            self.assertIn("clasp deploy failed:", buf.getvalue())
+            self.assertIn("stdout deploy error", buf.getvalue())
+            self.assertIn("Restored @HEAD", buf.getvalue())
 
     def test_run_clasp_push_and_deploy_default_utc_description_and_empty_stdout_skipping(self):
         empty_ok = subprocess.CompletedProcess(
             args=["clasp"], returncode=0, stdout="   \n", stderr=""
         )
         buf = io.StringIO()
-        with (
-            mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[empty_ok, empty_ok, empty_ok, empty_ok],
-            ) as mock_run,
-            redirect_stdout(buf),
-        ):
-            meta = clasp_deploy_utils.run_clasp_push_and_deploy(
-                cwd="/tmp/root",
-                deployment_id="DEP_UTC",
-                description="   ",
-                default_description_prefix="Automated outreach deployment",
-                push_label="Running clasp push -f from repository root...",
-                deploy_label="outreach deployment",
-            )
-        desc = meta["description"]
-        self.assertRegex(
-            desc, r"^Automated outreach deployment: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$"
-        )
-        self.assertIsNone(meta["prior_version"])
-        self.assertEqual(meta["version_count"], 0)
-        self.assertEqual(mock_run.call_count, 4)
-        _, _, push_call, deploy_call = mock_run.call_args_list
-        self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
-        self.assertEqual(deploy_call.args[0][-5:], ["deploy", "-i", "DEP_UTC", "-d", desc])
-        self.assertEqual(deploy_call.kwargs["cwd"], "/tmp/root")
-        lines = buf.getvalue().splitlines()
-        self.assertEqual(
-            lines,
-            [
-                "📤 Running clasp push -f from repository root...",
-                f"📦 Redeploying outreach deployment DEP_UTC with description: '{desc}'...",
-            ],
-        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "SCRIPT_OUTREACH", "rootDir": "gas_outreach"}, fh)
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[empty_ok, empty_ok, empty_ok, empty_ok, empty_ok],
+                ) as mock_run,
+                redirect_stdout(buf),
+            ):
+                meta = clasp_deploy_utils.run_clasp_push_and_deploy(
+                    cwd=tmpdir,
+                    deployment_id="DEP_UTC",
+                    description="   ",
+                    default_description_prefix="Automated outreach deployment",
+                    push_label="Running clasp push -f from repository root...",
+                    deploy_label="outreach deployment",
+                )
+            try:
+                desc = meta["description"]
+                self.assertRegex(
+                    desc, r"^Automated outreach deployment: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$"
+                )
+                self.assertIsNone(meta["prior_version"])
+                self.assertEqual(meta["version_count"], 0)
+                self.assertTrue(os.path.isdir(meta["head_snapshot_dir"]))
+                self.assertEqual(mock_run.call_count, 5)
+                _, _, pull_call, push_call, deploy_call = mock_run.call_args_list
+                self.assertEqual(pull_call.args[0][-1:], ["pull"])
+                self.assertEqual(pull_call.kwargs["cwd"], meta["head_snapshot_dir"])
+                self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
+                self.assertEqual(deploy_call.args[0][-5:], ["deploy", "-i", "DEP_UTC", "-d", desc])
+                self.assertEqual(deploy_call.kwargs["cwd"], tmpdir)
+                lines = buf.getvalue().splitlines()
+                self.assertEqual(
+                    lines,
+                    [
+                        "📸 Snapshotting remote @HEAD for outreach deployment before push...",
+                        "📤 Running clasp push -f from repository root...",
+                        f"📦 Redeploying outreach deployment DEP_UTC with description: '{desc}'...",
+                    ],
+                )
+            finally:
+                clasp_deploy_utils.cleanup_head_snapshot(meta.get("head_snapshot_dir"))
 
     def test_run_clasp_push_and_deploy_custom_description_and_stdout_printing(self):
         versions_ok = subprocess.CompletedProcess(
@@ -1678,6 +1718,9 @@ class TestClaspDeployUtils(unittest.TestCase):
             stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_CUSTOM @41 - Previous\n",
             stderr="",
         )
+        pull_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="Pulled files.\n", stderr=""
+        )
         push_ok = subprocess.CompletedProcess(
             args=["clasp"], returncode=0, stdout="  Pushed files.  \n", stderr=""
         )
@@ -1685,35 +1728,43 @@ class TestClaspDeployUtils(unittest.TestCase):
             args=["clasp"], returncode=0, stdout="  Deployed @42.  \n", stderr=""
         )
         buf = io.StringIO()
-        with (
-            mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, push_ok, deploy_ok],
-            ) as mock_run,
-            redirect_stdout(buf),
-        ):
-            meta = clasp_deploy_utils.run_clasp_push_and_deploy(
-                cwd="/tmp/gas",
-                deployment_id="DEP_CUSTOM",
-                description="  CI deploy abc1234  ",
-            )
-        self.assertEqual(meta["description"], "CI deploy abc1234")
-        self.assertEqual(meta["prior_version"], 41)
-        self.assertEqual(meta["version_count"], 41)
-        self.assertEqual(mock_run.call_count, 4)
-        deploy_call = mock_run.call_args_list[3]
-        self.assertEqual(
-            deploy_call.args[0][-5:], ["deploy", "-i", "DEP_CUSTOM", "-d", "CI deploy abc1234"]
-        )
-        self.assertEqual(
-            buf.getvalue().splitlines(),
-            [
-                "📤 Running clasp push...",
-                "Pushed files.",
-                "📦 Redeploying deployment DEP_CUSTOM with description: 'CI deploy abc1234'...",
-                "Deployed @42.",
-            ],
-        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "SCRIPT_BACKEND", "rootDir": "."}, fh)
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[versions_ok, deployments_ok, pull_ok, push_ok, deploy_ok],
+                ) as mock_run,
+                redirect_stdout(buf),
+            ):
+                meta = clasp_deploy_utils.run_clasp_push_and_deploy(
+                    cwd=tmpdir,
+                    deployment_id="DEP_CUSTOM",
+                    description="  CI deploy abc1234  ",
+                )
+            try:
+                self.assertEqual(meta["description"], "CI deploy abc1234")
+                self.assertEqual(meta["prior_version"], 41)
+                self.assertEqual(meta["version_count"], 41)
+                self.assertEqual(mock_run.call_count, 5)
+                deploy_call = mock_run.call_args_list[4]
+                self.assertEqual(
+                    deploy_call.args[0][-5:],
+                    ["deploy", "-i", "DEP_CUSTOM", "-d", "CI deploy abc1234"],
+                )
+                self.assertEqual(
+                    buf.getvalue().splitlines(),
+                    [
+                        "📸 Snapshotting remote @HEAD for deployment before push...",
+                        "📤 Running clasp push...",
+                        "Pushed files.",
+                        "📦 Redeploying deployment DEP_CUSTOM with description: 'CI deploy abc1234'...",
+                        "Deployed @42.",
+                    ],
+                )
+            finally:
+                clasp_deploy_utils.cleanup_head_snapshot(meta.get("head_snapshot_dir"))
 
     def test_run_clasp_push_and_deploy_auto_prunes_stale_deployments_at_warn_threshold(self):
         versions_180 = subprocess.CompletedProcess(
@@ -1732,23 +1783,191 @@ class TestClaspDeployUtils(unittest.TestCase):
         )
         ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="OK", stderr="")
         buf = io.StringIO()
-        with (
-            mock.patch(
-                "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_180, deployments_with_stale, ok, ok, ok],
-            ) as mock_run,
-            redirect_stdout(buf),
-        ):
-            meta = clasp_deploy_utils.run_clasp_push_and_deploy(
-                cwd="/tmp/gas",
-                deployment_id="DEP_PINNED",
-                description="Release 181",
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "SCRIPT_BACKEND", "rootDir": "."}, fh)
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[versions_180, deployments_with_stale, ok, ok, ok, ok],
+                ) as mock_run,
+                redirect_stdout(buf),
+            ):
+                meta = clasp_deploy_utils.run_clasp_push_and_deploy(
+                    cwd=tmpdir,
+                    deployment_id="DEP_PINNED",
+                    description="Release 181",
+                )
+            try:
+                self.assertEqual(meta["prior_version"], 180)
+                self.assertEqual(meta["pruned_deployments"], ["DEP_STALE"])
+                self.assertEqual(mock_run.call_count, 6)
+                self.assertEqual(mock_run.call_args_list[2].args[0][-2:], ["undeploy", "DEP_STALE"])
+                self.assertEqual(mock_run.call_args_list[3].args[0][-1:], ["pull"])
+                self.assertIn("::warning::", buf.getvalue())
+            finally:
+                clasp_deploy_utils.cleanup_head_snapshot(meta.get("head_snapshot_dir"))
+
+    def test_snapshot_clasp_head_normalizes_root_dir_copies_claspignore_and_aborts_on_pull_failure(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "scriptId": "SCRIPT_OUTREACH",
+                        "rootDir": "gas_outreach",
+                        "parentId": "SHEET_123",
+                    },
+                    fh,
+                )
+            with open(os.path.join(tmpdir, ".claspignore"), "w", encoding="utf-8") as fh:
+                fh.write("**/*.md\n")
+
+            def fake_pull_ok(cmd, cwd=None, capture_output=True, text=True):
+                with open(os.path.join(cwd, "Code.js"), "w", encoding="utf-8") as fh:
+                    fh.write("// live @HEAD\n")
+                return subprocess.CompletedProcess(
+                    args=cmd, returncode=0, stdout="Pulled", stderr=""
+                )
+
+            with mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", side_effect=fake_pull_ok
+            ) as mock_run:
+                snap_dir = clasp_deploy_utils.snapshot_clasp_head(cwd=tmpdir)
+            try:
+                self.assertEqual(mock_run.call_args.args[0][-1:], ["pull"])
+                self.assertEqual(mock_run.call_args.kwargs["cwd"], snap_dir)
+                with open(os.path.join(snap_dir, ".clasp.json"), encoding="utf-8") as fh:
+                    snap_cfg = json.load(fh)
+                self.assertEqual(snap_cfg["scriptId"], "SCRIPT_OUTREACH")
+                self.assertEqual(snap_cfg["rootDir"], ".")
+                self.assertTrue(os.path.isfile(os.path.join(snap_dir, ".claspignore")))
+                self.assertTrue(os.path.isfile(os.path.join(snap_dir, "Code.js")))
+            finally:
+                clasp_deploy_utils.cleanup_head_snapshot(snap_dir)
+            self.assertFalse(os.path.exists(snap_dir))
+
+            # Pull failure cleans up temp snapshot dir and aborts before clasp push -f
+            versions_ok = subprocess.CompletedProcess(
+                args=["clasp"], returncode=0, stdout="~ 10 Versions ~\n10 - prev\n", stderr=""
             )
-        self.assertEqual(meta["prior_version"], 180)
-        self.assertEqual(meta["pruned_deployments"], ["DEP_STALE"])
-        self.assertEqual(mock_run.call_count, 5)
-        self.assertEqual(mock_run.call_args_list[2].args[0][-2:], ["undeploy", "DEP_STALE"])
-        self.assertIn("::warning::", buf.getvalue())
+            deployments_ok = subprocess.CompletedProcess(
+                args=["clasp"],
+                returncode=0,
+                stdout="2 Deployments.\n- AKfycbHEAD @HEAD\n- DEP_123 @10 - prev\n",
+                stderr="",
+            )
+            pull_fail = subprocess.CompletedProcess(
+                args=["clasp", "pull"], returncode=1, stdout="", stderr="network error on pull"
+            )
+            buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[versions_ok, deployments_ok, pull_fail],
+                ) as mock_run_fail,
+                redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    clasp_deploy_utils.run_clasp_push_and_deploy(
+                        cwd=tmpdir,
+                        deployment_id="DEP_123",
+                    )
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(mock_run_fail.call_count, 3)
+            failed_snap_dir = mock_run_fail.call_args_list[2].kwargs["cwd"]
+            self.assertFalse(os.path.exists(failed_snap_dir))
+            self.assertIn("aborting before clasp push", buf.getvalue())
+
+    def test_rollback_clasp_deployment_restores_head_and_reports_partial_failures(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            snap_dir = os.path.join(tmpdir, "snap")
+            os.makedirs(snap_dir)
+            with open(os.path.join(snap_dir, ".clasp.json"), "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "SCRIPT_1", "rootDir": "."}, fh)
+
+            ok_push = subprocess.CompletedProcess(
+                args=["clasp", "push", "-f"], returncode=0, stdout="Pushed @HEAD", stderr=""
+            )
+            ok_deploy = subprocess.CompletedProcess(
+                args=["clasp", "deploy"], returncode=0, stdout="Deployed @41", stderr=""
+            )
+            fail_push = subprocess.CompletedProcess(
+                args=["clasp", "push", "-f"], returncode=1, stdout="", stderr="head push error"
+            )
+            fail_deploy = subprocess.CompletedProcess(
+                args=["clasp", "deploy"], returncode=1, stdout="", stderr="deploy rollback error"
+            )
+
+            # Both @HEAD and pinned deployment succeed
+            buf_ok = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[ok_push, ok_deploy],
+                ) as mock_both,
+                redirect_stdout(buf_ok),
+            ):
+                ok, msg = clasp_deploy_utils.rollback_clasp_deployment(
+                    cwd=tmpdir,
+                    deployment_id="DEP_PINNED",
+                    prior_version=41,
+                    reason="health check failed",
+                    head_snapshot_dir=snap_dir,
+                )
+            self.assertTrue(ok)
+            self.assertEqual(mock_both.call_count, 2)
+            self.assertEqual(mock_both.call_args_list[0].args[0][-2:], ["push", "-f"])
+            self.assertEqual(mock_both.call_args_list[0].kwargs["cwd"], snap_dir)
+            self.assertEqual(
+                mock_both.call_args_list[1].args[0][-7:],
+                ["deploy", "-i", "DEP_PINNED", "-V", "41", "-d", "Rollback: health check failed"],
+            )
+            self.assertIn("Restored @HEAD", msg)
+            self.assertIn("@41", msg)
+
+            # @HEAD restore fails, pinned deploy still executes -> partial failure with CRITICAL log
+            buf_head_fail = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[fail_push, ok_deploy],
+                ) as mock_partial1,
+                redirect_stdout(buf_head_fail),
+            ):
+                ok_p1, msg_p1 = clasp_deploy_utils.rollback_clasp_deployment(
+                    cwd=tmpdir,
+                    deployment_id="DEP_PINNED",
+                    prior_version=41,
+                    head_snapshot_dir=snap_dir,
+                )
+            self.assertFalse(ok_p1)
+            self.assertEqual(mock_partial1.call_count, 2)
+            self.assertIn("CRITICAL", msg_p1)
+            self.assertIn("head push error", msg_p1)
+            self.assertIn("::error::", buf_head_fail.getvalue())
+
+            # @HEAD restore succeeds, pinned deploy fails -> partial failure with CRITICAL log
+            buf_dep_fail = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.subprocess.run",
+                    side_effect=[ok_push, fail_deploy],
+                ) as mock_partial2,
+                redirect_stdout(buf_dep_fail),
+            ):
+                ok_p2, msg_p2 = clasp_deploy_utils.rollback_clasp_deployment(
+                    cwd=tmpdir,
+                    deployment_id="DEP_PINNED",
+                    prior_version=41,
+                    head_snapshot_dir=snap_dir,
+                )
+            self.assertFalse(ok_p2)
+            self.assertEqual(mock_partial2.call_count, 2)
+            self.assertIn("CRITICAL", msg_p2)
+            self.assertIn("deploy rollback error", msg_p2)
+            self.assertIn("::error::", buf_dep_fail.getvalue())
 
     def test_expanded_watched_paths_trigger_change_detection_for_both_targets(self):
         with tempfile.TemporaryDirectory() as tmpdir:
