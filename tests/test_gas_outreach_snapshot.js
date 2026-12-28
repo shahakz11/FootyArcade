@@ -387,14 +387,14 @@ function runTests() {
       makeFullRow({
         status: 'READY',
         company: 'Fresh EN 1',
-        email: 'fresh1@en.com',
+        email: 'fresh1@freshen1.com',
         subject: 'Fresh EN Subject 1',
         body: 'Fresh EN Body 1',
       }),
       makeFullRow({
         status: 'READY',
         company: 'Fresh EN 2 (Beyond Cap)',
-        email: 'fresh2@en.com',
+        email: 'fresh2@freshen2.com',
         subject: 'Fresh EN Subject 2',
         body: 'SHOULD NOT BE READ BEYOND CAP',
       }),
@@ -426,7 +426,7 @@ function runTests() {
       makeFullRow({
         status: 'READY',
         company: 'Fresh ES 1',
-        email: 'fresh1@es.com',
+        email: 'fresh1@freshes1.com',
         subject: 'Asunto ES 1',
         body: 'Cuerpo ES 1',
       }),
@@ -694,7 +694,7 @@ function runTests() {
       makeFullRow({
         status: 'READY',
         company: 'Ready EN',
-        email: 'ready@en.com',
+        email: 'ready@readyen.com',
         subject: 'Subj EN',
         body: 'Body EN',
       }),
@@ -713,7 +713,7 @@ function runTests() {
       makeFullRow({
         status: 'READY',
         company: 'Ready ES',
-        email: 'ready@es.com',
+        email: 'ready@readyes.com',
         subject: 'Subj ES',
         body: 'Body ES',
       }),
