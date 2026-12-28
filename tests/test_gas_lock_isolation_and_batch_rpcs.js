@@ -2936,6 +2936,117 @@ function runTests() {
     );
   }
 
+  // ── Test 17: releaseSheetWriteLock_ flushes on outermost lock release and survives flush errors ──
+  {
+    const env = createInstrumentedEnv();
+    const callOrder = [];
+    const warnings = [];
+    let shouldThrowOnFlush = false;
+
+    env.sandbox.console.warn = (...args) => {
+      warnings.push(args.join(' '));
+    };
+    env.sandbox.SpreadsheetApp.flush = () => {
+      callOrder.push('flush');
+      if (shouldThrowOnFlush) {
+        throw new Error('Simulated SpreadsheetApp.flush outage');
+      }
+    };
+
+    const origGetDocLock = env.sandbox.LockService.getDocumentLock;
+    env.sandbox.LockService.getDocumentLock = () => {
+      const inner = origGetDocLock();
+      return {
+        tryLock(ms) {
+          callOrder.push('tryLock');
+          return inner.tryLock(ms);
+        },
+        releaseLock() {
+          callOrder.push('releaseLock');
+          return inner.releaseLock();
+        },
+      };
+    };
+
+    // 17a. Single outermost lock flushes BEFORE releaseLock()
+    const handle1 = env.sandbox.acquireSheetWriteLock_(5000);
+    assert.strictEqual(handle1.acquired, true);
+    env.sandbox.releaseSheetWriteLock_(handle1, 'Test single write');
+    assert.deepStrictEqual(
+      callOrder,
+      ['tryLock', 'flush', 'releaseLock'],
+      'Outermost releaseSheetWriteLock_ must flush before calling releaseLock()'
+    );
+
+    // 17b. Nested locks only flush when outermost lock (depth === 1) releases
+    callOrder.length = 0;
+    const outerHandle = env.sandbox.acquireSheetWriteLock_(5000);
+    // Simulate re-entrant inner lock handle (LockService in GAS is re-entrant per execution)
+    const innerLock = {
+      tryLock() {
+        callOrder.push('inner.tryLock');
+        return true;
+      },
+      releaseLock() {
+        callOrder.push('inner.releaseLock');
+      },
+    };
+    const origGetDocLock2 = env.sandbox.LockService.getDocumentLock;
+    env.sandbox.LockService.getDocumentLock = () => innerLock;
+    const innerHandle = env.sandbox.acquireSheetWriteLock_(5000);
+    env.sandbox.LockService.getDocumentLock = origGetDocLock2;
+
+    assert.strictEqual(outerHandle.acquired, true);
+    assert.strictEqual(innerHandle.acquired, true);
+
+    env.sandbox.releaseSheetWriteLock_(innerHandle, 'Inner write');
+    assert.deepStrictEqual(
+      callOrder,
+      ['tryLock', 'inner.tryLock', 'inner.releaseLock'],
+      'Nested inner lock release (depth > 1) must not flush prematurely'
+    );
+
+    env.sandbox.releaseSheetWriteLock_(outerHandle, 'Outer write');
+    assert.deepStrictEqual(
+      callOrder,
+      ['tryLock', 'inner.tryLock', 'inner.releaseLock', 'flush', 'releaseLock'],
+      'Outermost lock release (depth === 1) must flush before releaseLock()'
+    );
+
+    // 17c. Throwing SpreadsheetApp.flush() still calls releaseLock() and resets activeSheetWriteLockDepth_ to 0
+    callOrder.length = 0;
+    warnings.length = 0;
+    shouldThrowOnFlush = true;
+    const handleThrow = env.sandbox.acquireSheetWriteLock_(5000);
+    assert.strictEqual(handleThrow.acquired, true);
+    env.sandbox.releaseSheetWriteLock_(handleThrow, 'Throwing flush write');
+    assert.deepStrictEqual(
+      callOrder,
+      ['tryLock', 'flush', 'releaseLock'],
+      'releaseLock() must still execute even when SpreadsheetApp.flush() throws'
+    );
+    assert.ok(
+      warnings.some((w) => w.includes('Simulated SpreadsheetApp.flush outage')),
+      'Flush error must be logged via console.warn'
+    );
+
+    // Verify depth was decremented back to 0 so the next outermost lock still flushes
+    callOrder.length = 0;
+    shouldThrowOnFlush = false;
+    const handleAfter = env.sandbox.acquireSheetWriteLock_(5000);
+    assert.strictEqual(handleAfter.acquired, true);
+    env.sandbox.releaseSheetWriteLock_(handleAfter, 'Post-error write');
+    assert.deepStrictEqual(
+      callOrder,
+      ['tryLock', 'flush', 'releaseLock'],
+      'activeSheetWriteLockDepth_ must not leak after a flush error'
+    );
+
+    console.log(
+      '  ✓ releaseSheetWriteLock_ flushes before releaseLock() on outermost lock, skips inner nested flush, and always releases lock if flush() throws'
+    );
+  }
+
   console.log('\n✅ All GAS lock isolation & batched rate-limit RPC tests passed!');
 }
 
