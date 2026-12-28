@@ -349,12 +349,37 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         firebase_cfg = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
         hosting = firebase_cfg["hosting"]
 
+        from tests.test_firebase_security_headers import _resolve_effective_headers
+
+        header_rules = hosting.get("headers", [])
         headers_by_src = {
             h["source"]: {hdr["key"]: hdr["value"] for hdr in h.get("headers", [])}
-            for h in hosting.get("headers", [])
+            for h in header_rules
         }
         self.assertIn("/pt/manifest.json", headers_by_src)
-        self.assertIn("/pt/**", headers_by_src)
+        self.assertNotIn("/pt/**", headers_by_src)
+        for hub_source in ("/pt/", "/pt/ligas/**", "/pt/clubes/**", "/pt/selecoes/**"):
+            self.assertEqual(
+                headers_by_src.get(hub_source, {}).get("Cache-Control"),
+                "public, max-age=0, must-revalidate",
+                f"Expected must-revalidate Cache-Control rule for {hub_source}",
+            )
+        self.assertEqual(
+            _resolve_effective_headers(header_rules, "/pt/manifest.json").get("Cache-Control"),
+            "public, max-age=300, stale-while-revalidate=86400",
+        )
+        for pt_route in (
+            "/pt/",
+            "/pt/index.html",
+            "/pt/ligas/brasileirao/",
+            "/pt/clubes/flamengo/",
+            "/pt/selecoes/brasil/",
+        ):
+            self.assertEqual(
+                _resolve_effective_headers(header_rules, pt_route).get("Cache-Control"),
+                "public, max-age=0, must-revalidate",
+                f"Expected must-revalidate effective Cache-Control for {pt_route}",
+            )
         self.assertEqual(
             headers_by_src.get("/pt/games/*_d[1-7].html", {}).get("X-Robots-Tag"),
             "noindex, follow",

@@ -17,11 +17,12 @@ import json
 import os
 import re
 import shutil
+import struct
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from collections.abc import Iterable
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -92,9 +93,10 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (104 MiB, accounting for
-# rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs, 116 entity hubs, and 154 OG cards).
-MAX_DIST_BYTES: int = 104 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (112 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs,
+# 116 entity hubs, 154 OG cards, PT-BR localized pages, and EN/ES/PT PWA screenshots).
+MAX_DIST_BYTES: int = 112 * 1024 * 1024
 # Non-blocking early warning thresholds for staged dist/ utilization against MAX_DIST_BYTES.
 WARN_DIST_RATIO: float = 0.85
 HIGH_DIST_RATIO: float = 0.90
@@ -1014,6 +1016,28 @@ def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
     if expected_theme_color is None:
         errors.append("Staged manifest.json missing valid theme_color")
 
+    for locale_rel, locale_path in (
+        ("es/manifest.json", dist_dir / "es" / "manifest.json"),
+        ("pt/manifest.json", dist_dir / "pt" / "manifest.json"),
+    ):
+        if not locale_path.is_file():
+            continue
+        locale_tc: str | None = None
+        try:
+            locale_data = json.loads(locale_path.read_text(encoding="utf-8"))
+            if isinstance(locale_data, dict):
+                raw_locale_tc = locale_data.get("theme_color")
+                if isinstance(raw_locale_tc, str) and raw_locale_tc.strip():
+                    locale_tc = raw_locale_tc.strip().lower()
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
+        if locale_tc is None:
+            errors.append(f"Staged {locale_rel} missing valid theme_color")
+        elif expected_theme_color is not None and locale_tc != expected_theme_color:
+            errors.append(
+                f'Staged {locale_rel} theme_color "{locale_tc}" does not match manifest.json theme_color "{expected_theme_color}"'
+            )
+
     for html_path in sorted(dist_dir.rglob("*.html")):
         checked += 1
         rel_path = html_path.relative_to(dist_dir).as_posix()
@@ -1570,14 +1594,166 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
 
     errors: list[str] = []
 
+    def _read_staged_png_dims(png_path: Path) -> tuple[int, int] | None:
+        try:
+            header = png_path.read_bytes()[:24]
+        except OSError:
+            return None
+        if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+            return None
+        return struct.unpack(">II", header[16:24])
+
+    def _resolve_staged_pt_asset(src: str) -> Path:
+        resolved_path = urlparse(urljoin(f"{SITE_URL}/pt/manifest.json", src)).path.lstrip("/")
+        return dist_dir / resolved_path
+
     pt_manifest_path = dist_dir / "pt" / "manifest.json"
     if not pt_manifest_path.is_file():
         errors.append("Missing PT-BR manifest in dist/: pt/manifest.json")
     else:
         try:
             pt_manifest = json.loads(pt_manifest_path.read_text(encoding="utf-8"))
-            if not isinstance(pt_manifest, dict) or pt_manifest.get("lang") != "pt-BR":
-                errors.append("dist/pt/manifest.json must declare lang='pt-BR'")
+            if not isinstance(pt_manifest, dict):
+                errors.append("dist/pt/manifest.json must be a JSON object")
+            else:
+                if pt_manifest.get("lang") != "pt-BR":
+                    errors.append("dist/pt/manifest.json must declare lang='pt-BR'")
+                if pt_manifest.get("id") != "/pt/":
+                    errors.append("dist/pt/manifest.json must declare id='/pt/'")
+                if pt_manifest.get("scope") != "/pt/":
+                    errors.append("dist/pt/manifest.json must declare scope='/pt/'")
+                if pt_manifest.get("start_url") != "/pt/?utm_source=pwa&utm_medium=homescreen":
+                    errors.append(
+                        "dist/pt/manifest.json must declare start_url='/pt/?utm_source=pwa&utm_medium=homescreen'"
+                    )
+
+                root_manifest_path = dist_dir / "manifest.json"
+                if root_manifest_path.is_file():
+                    try:
+                        root_manifest = json.loads(root_manifest_path.read_text(encoding="utf-8"))
+                        root_tc = str(root_manifest.get("theme_color", "")).strip().lower()
+                        pt_tc = str(pt_manifest.get("theme_color", "")).strip().lower()
+                        if root_tc and pt_tc != root_tc:
+                            errors.append(
+                                f"dist/pt/manifest.json theme_color '{pt_tc}' does not match manifest.json '{root_tc}'"
+                            )
+                    except (OSError, ValueError, json.JSONDecodeError):
+                        pass
+
+                icons = pt_manifest.get("icons")
+                if not isinstance(icons, list) or len(icons) < 5:
+                    errors.append(
+                        "dist/pt/manifest.json must declare at least 5 icons (including 1024x1024 logo)"
+                    )
+                else:
+                    any_sizes: set[str] = set()
+                    maskable_sizes: set[str] = set()
+                    for icon in icons:
+                        if not isinstance(icon, dict):
+                            errors.append("dist/pt/manifest.json contains non-object icon entry")
+                            continue
+                        src = str(icon.get("src", ""))
+                        sizes = str(icon.get("sizes", ""))
+                        purpose = str(icon.get("purpose", ""))
+                        if not src:
+                            errors.append("dist/pt/manifest.json icon missing src")
+                            continue
+                        asset_path = _resolve_staged_pt_asset(src)
+                        if not asset_path.is_file():
+                            errors.append(f"dist/pt/manifest.json icon missing in dist/: {src}")
+                            continue
+                        dims = _read_staged_png_dims(asset_path)
+                        if dims is None or f"{dims[0]}x{dims[1]}" != sizes:
+                            errors.append(
+                                f"dist/pt/manifest.json icon {src} PNG dimensions {dims} do not match sizes='{sizes}'"
+                            )
+                        if purpose == "any":
+                            any_sizes.add(sizes)
+                        elif purpose == "maskable":
+                            maskable_sizes.add(sizes)
+                    for req_size in ("192x192", "512x512", "1024x1024"):
+                        if req_size not in any_sizes:
+                            errors.append(f"dist/pt/manifest.json missing {req_size} 'any' icon")
+                    for req_size in ("192x192", "512x512"):
+                        if req_size not in maskable_sizes:
+                            errors.append(
+                                f"dist/pt/manifest.json missing {req_size} 'maskable' icon"
+                            )
+
+                screenshots = pt_manifest.get("screenshots")
+                if not isinstance(screenshots, list) or len(screenshots) < 2:
+                    errors.append(
+                        "dist/pt/manifest.json must declare narrow and wide screenshots under assets/pwa/"
+                    )
+                else:
+                    form_factors: set[str] = set()
+                    for shot in screenshots:
+                        if not isinstance(shot, dict):
+                            errors.append(
+                                "dist/pt/manifest.json contains non-object screenshot entry"
+                            )
+                            continue
+                        src = str(shot.get("src", ""))
+                        sizes = str(shot.get("sizes", ""))
+                        ff = str(shot.get("form_factor", ""))
+                        if ff in ("narrow", "wide"):
+                            form_factors.add(ff)
+                        asset_path = _resolve_staged_pt_asset(src)
+                        rel_asset = (
+                            asset_path.relative_to(dist_dir).as_posix()
+                            if asset_path.is_relative_to(dist_dir)
+                            else ""
+                        )
+                        if not rel_asset.startswith("assets/pwa/"):
+                            errors.append(
+                                f"dist/pt/manifest.json screenshot must live under assets/pwa/: {src}"
+                            )
+                        if not asset_path.is_file():
+                            errors.append(
+                                f"dist/pt/manifest.json screenshot missing in dist/: {src}"
+                            )
+                            continue
+                        dims = _read_staged_png_dims(asset_path)
+                        if dims is None or f"{dims[0]}x{dims[1]}" != sizes:
+                            errors.append(
+                                f"dist/pt/manifest.json screenshot {src} PNG dimensions {dims} do not match sizes='{sizes}'"
+                            )
+                    if form_factors != {"narrow", "wide"}:
+                        errors.append(
+                            f"dist/pt/manifest.json screenshots must include both narrow and wide form factors, got {sorted(form_factors)}"
+                        )
+
+                shortcuts = pt_manifest.get("shortcuts")
+                if not isinstance(shortcuts, list) or len(shortcuts) < 3:
+                    errors.append("dist/pt/manifest.json must declare at least 3 shortcuts")
+                else:
+                    for sc in shortcuts:
+                        if not isinstance(sc, dict):
+                            errors.append(
+                                "dist/pt/manifest.json contains non-object shortcut entry"
+                            )
+                            continue
+                        sc_url = str(sc.get("url", ""))
+                        if not sc_url.startswith("/pt/games/"):
+                            errors.append(
+                                f"dist/pt/manifest.json shortcut url must start with /pt/games/: {sc_url}"
+                            )
+                            continue
+                        sc_target = _resolve_staged_pt_asset(sc_url)
+                        if not sc_target.is_file():
+                            errors.append(
+                                f"dist/pt/manifest.json shortcut target missing in dist/: {sc_url}"
+                            )
+                        sc_icons = sc.get("icons")
+                        if not isinstance(sc_icons, list) or not sc_icons:
+                            errors.append(f"dist/pt/manifest.json shortcut missing icons: {sc_url}")
+                        else:
+                            for sc_icon in sc_icons:
+                                sc_icon_src = str(sc_icon.get("src", ""))
+                                if not _resolve_staged_pt_asset(sc_icon_src).is_file():
+                                    errors.append(
+                                        f"dist/pt/manifest.json shortcut icon missing in dist/: {sc_icon_src}"
+                                    )
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Invalid dist/pt/manifest.json: {exc}")
 
