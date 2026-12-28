@@ -1705,5 +1705,35 @@ console.log(
   }
 }
 
-console.log('\n🎉 ALL 16 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+// Test 17: FootyConsent.setConsent stamps playmaker_pwa_first_visit_utc on Day 1 without pre-consent writes
+{
+  localStorage.clear();
+  assert.strictEqual(
+    localStorage.getItem('playmaker_pwa_first_visit_utc'),
+    null,
+    'Fresh session must NOT stamp playmaker_pwa_first_visit_utc before consent'
+  );
+
+  const expectedUtcToday = new Date().toISOString().slice(0, 10);
+  FootyUI.FootyConsent.setConsent('granted');
+  assert.strictEqual(
+    localStorage.getItem('playmaker_pwa_first_visit_utc'),
+    expectedUtcToday,
+    'FootyConsent.setConsent("granted") must stamp playmaker_pwa_first_visit_utc with today UTC date (YYYY-MM-DD)'
+  );
+
+  // Changing stored date to yesterday preserves it across subsequent setConsent calls
+  localStorage.setItem('playmaker_pwa_first_visit_utc', '2020-01-01');
+  FootyUI.FootyConsent.setConsent('granted');
+  assert.strictEqual(
+    localStorage.getItem('playmaker_pwa_first_visit_utc'),
+    '2020-01-01',
+    'Existing playmaker_pwa_first_visit_utc must not be overwritten on subsequent consent updates'
+  );
+  console.log(
+    '✓ Test 17 Passed: FootyConsent.setConsent stamps playmaker_pwa_first_visit_utc immediately on consent and preserves earlier UTC dates'
+  );
+}
+
+console.log('\n🎉 ALL 17 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

@@ -458,8 +458,10 @@ async function withBundle(relPath, options, fn) {
     return await fn(ctx);
   } finally {
     const openModal = ctx.doc.getElementById('fa-pwa-ios-modal');
-    if (openModal && ctx.sandbox.FootyUI?.dialog?.close) {
-      ctx.sandbox.FootyUI.dialog.close(openModal);
+    const dialogClose =
+      ctx.sandbox.FootyUI?.FootyDialog?.close || ctx.sandbox.FootyUI?.dialog?.close;
+    if (openModal && dialogClose) {
+      dialogClose(openModal);
     }
     for (const [k, desc] of saved.entries()) {
       if (desc) {
@@ -541,7 +543,10 @@ async function runTests() {
       userAgent: ipadOSUa,
       maxTouchPoints: 5,
       readyState: 'complete',
-      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      initialStorage: {
+        playmaker_cookie_consent: 'granted',
+        playmaker_pwa_first_visit_utc: '2020-01-01',
+      },
     });
     const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
     assert.ok(
@@ -599,7 +604,10 @@ async function runTests() {
         userAgent: ua,
         maxTouchPoints: 5,
         readyState: 'complete',
-        initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+        initialStorage: {
+          playmaker_cookie_consent: 'granted',
+          playmaker_pwa_first_visit_utc: '2020-01-01',
+        },
       });
       const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
       assert.ok(bannerTimer, `${browserToken} should schedule iOS install banner once eligible`);
@@ -619,23 +627,27 @@ async function runTests() {
 
   // 4. Banner uses precached /assets/favicon-192.png without inline onerror
   for (const bundle of ['games/footy-ui.js', 'games/footy-shell.min.js']) {
-    await withBundle(bundle, { readyState: 'complete' }, async (ctx) => {
-      await ctx.sandbox.FootyUI.renderPWABanner();
-      const wrap = ctx.doc.getElementById('fa-pwa-banner-wrap');
-      assert.ok(wrap, `${bundle}: banner should render`);
-      assert.ok(
-        wrap.innerHTML.includes('src="/assets/favicon-192.png"'),
-        `${bundle}: banner icon must use precached /assets/favicon-192.png`
-      );
-      assert.ok(
-        !wrap.innerHTML.includes('/assets/favicon.png'),
-        `${bundle}: banner must not reference unprecached /assets/favicon.png`
-      );
-      assert.ok(
-        !wrap.innerHTML.includes('onerror='),
-        `${bundle}: banner img must not have inline onerror handler`
-      );
-    });
+    await withBundle(
+      bundle,
+      { readyState: 'complete', initialStorage: { playmaker_cookie_consent: 'granted' } },
+      async (ctx) => {
+        await ctx.sandbox.FootyUI.renderPWABanner();
+        const wrap = ctx.doc.getElementById('fa-pwa-banner-wrap');
+        assert.ok(wrap, `${bundle}: banner should render`);
+        assert.ok(
+          wrap.innerHTML.includes('src="/assets/favicon-192.png"'),
+          `${bundle}: banner icon must use precached /assets/favicon-192.png`
+        );
+        assert.ok(
+          !wrap.innerHTML.includes('/assets/favicon.png'),
+          `${bundle}: banner must not reference unprecached /assets/favicon.png`
+        );
+        assert.ok(
+          !wrap.innerHTML.includes('onerror='),
+          `${bundle}: banner img must not have inline onerror handler`
+        );
+      }
+    );
   }
   console.log('PASS: Banner icon uses precached /assets/favicon-192.png without inline onerror');
 
@@ -643,7 +655,10 @@ async function runTests() {
   {
     const ctx = runBundle('games/footy-ui.js', {
       readyState: 'complete',
-      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      initialStorage: {
+        playmaker_cookie_consent: 'granted',
+        playmaker_pwa_first_visit_utc: '2020-01-01',
+      },
     });
     let resolveChoice;
     let promptCalls = 0;
@@ -698,7 +713,10 @@ async function runTests() {
     // Accepted prompt removes banner without setting dismissal cooldown
     const ctx = runBundle('games/footy-ui.js', {
       readyState: 'complete',
-      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      initialStorage: {
+        playmaker_cookie_consent: 'granted',
+        playmaker_pwa_first_visit_utc: '2020-01-01',
+      },
     });
     const fakePromptEvent = {
       preventDefault() {},
@@ -769,7 +787,10 @@ async function runTests() {
       for (const tc of bundleRejectionCases) {
         const ctx = runBundle('games/footy-ui.js', {
           readyState: 'complete',
-          initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+          initialStorage: {
+            playmaker_cookie_consent: 'granted',
+            playmaker_pwa_first_visit_utc: '2020-01-01',
+          },
         });
         ctx.sandbox.dispatchWindowEvent('beforeinstallprompt', tc.makeEvent());
         const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
@@ -939,69 +960,81 @@ async function runTests() {
     for (const includeGuessInput of [true, false]) {
       const pageLabel = includeGuessInput ? 'game page' : 'hub page';
       for (const closeAction of ['escape', 'close-btn', 'done-btn', 'banner-close']) {
-        await withBundle(bundle, { userAgent: iosUa, readyState: 'complete' }, async (ctx) => {
-          const { expectedFallbackId } = mountPageLandmarks(ctx, { includeGuessInput });
+        await withBundle(
+          bundle,
+          {
+            userAgent: iosUa,
+            readyState: 'complete',
+            initialStorage: { playmaker_cookie_consent: 'granted' },
+          },
+          async (ctx) => {
+            const { expectedFallbackId } = mountPageLandmarks(ctx, { includeGuessInput });
 
-          await ctx.sandbox.FootyUI.renderPWABanner();
-          assert.ok(
-            ctx.doc.getElementById('fa-pwa-banner-wrap'),
-            `${bundle}: banner should render`
-          );
-
-          if (closeAction === 'banner-close') {
-            const closeBtn = ctx.doc.getElementById('fa-pwa-btn-close');
-            closeBtn.focus();
-            await closeBtn.click();
-          } else {
-            const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
-            installBtn.focus();
-            await installBtn.click();
+            await ctx.sandbox.FootyUI.renderPWABanner();
             assert.ok(
-              ctx.doc.getElementById('fa-pwa-ios-modal'),
-              `${bundle} (${pageLabel}): iOS modal should open`
+              ctx.doc.getElementById('fa-pwa-banner-wrap'),
+              `${bundle}: banner should render`
             );
 
-            if (closeAction === 'escape') {
-              ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
-            } else if (closeAction === 'close-btn') {
-              const modalClose = ctx.doc.getElementById('fa-pwa-ios-close');
-              modalClose.focus();
-              await modalClose.click();
-            } else if (closeAction === 'done-btn') {
-              const modalDone = ctx.doc.getElementById('fa-pwa-ios-done');
-              modalDone.focus();
-              await modalDone.click();
-            }
-          }
+            if (closeAction === 'banner-close') {
+              const closeBtn = ctx.doc.getElementById('fa-pwa-btn-close');
+              closeBtn.focus();
+              await closeBtn.click();
+            } else {
+              const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
+              installBtn.focus();
+              await installBtn.click();
+              assert.ok(
+                ctx.doc.getElementById('fa-pwa-ios-modal'),
+                `${bundle} (${pageLabel}): iOS modal should open`
+              );
 
-          assert.strictEqual(
-            ctx.doc.getElementById('fa-pwa-banner-wrap'),
-            null,
-            `${bundle} (${pageLabel}, ${closeAction}): banner should be removed`
-          );
-          assert.strictEqual(
-            ctx.doc.getElementById('fa-pwa-ios-modal'),
-            null,
-            `${bundle} (${pageLabel}, ${closeAction}): iOS modal should be removed`
-          );
-          assert.notStrictEqual(
-            ctx.doc.activeElement,
-            ctx.doc.body,
-            `${bundle} (${pageLabel}, ${closeAction}): focus must never drop to document.body`
-          );
-          assert.strictEqual(
-            ctx.doc.activeElement && ctx.doc.activeElement.id,
-            expectedFallbackId,
-            `${bundle} (${pageLabel}, ${closeAction}): focus should move to #${expectedFallbackId}`
-          );
-        });
+              if (closeAction === 'escape') {
+                ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
+              } else if (closeAction === 'close-btn') {
+                const modalClose = ctx.doc.getElementById('fa-pwa-ios-close');
+                modalClose.focus();
+                await modalClose.click();
+              } else if (closeAction === 'done-btn') {
+                const modalDone = ctx.doc.getElementById('fa-pwa-ios-done');
+                modalDone.focus();
+                await modalDone.click();
+              }
+            }
+
+            assert.strictEqual(
+              ctx.doc.getElementById('fa-pwa-banner-wrap'),
+              null,
+              `${bundle} (${pageLabel}, ${closeAction}): banner should be removed`
+            );
+            assert.strictEqual(
+              ctx.doc.getElementById('fa-pwa-ios-modal'),
+              null,
+              `${bundle} (${pageLabel}, ${closeAction}): iOS modal should be removed`
+            );
+            assert.notStrictEqual(
+              ctx.doc.activeElement,
+              ctx.doc.body,
+              `${bundle} (${pageLabel}, ${closeAction}): focus must never drop to document.body`
+            );
+            assert.strictEqual(
+              ctx.doc.activeElement && ctx.doc.activeElement.id,
+              expectedFallbackId,
+              `${bundle} (${pageLabel}, ${closeAction}): focus should move to #${expectedFallbackId}`
+            );
+          }
+        );
       }
     }
   }
 
   // Edge case: showIOSInstallSheet opened from a surviving external trigger restores focus to it
   {
-    const ctx = runBundle('games/footy-ui.js', { userAgent: iosUa, readyState: 'complete' });
+    const ctx = runBundle('games/footy-ui.js', {
+      userAgent: iosUa,
+      readyState: 'complete',
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+    });
     mountPageLandmarks(ctx, { includeGuessInput: true });
     const externalTrigger = ctx.doc.createElement('button');
     externalTrigger.id = 'external-install-trigger';
@@ -1048,7 +1081,10 @@ async function runTests() {
   {
     const ctx = runBundle('games/footy-ui.js', {
       readyState: 'complete',
-      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      initialStorage: {
+        playmaker_cookie_consent: 'granted',
+        playmaker_pwa_first_visit_utc: '2020-01-01',
+      },
     });
     mountPageLandmarks(ctx, { includeGuessInput: true });
     const fakePromptEvent = {
@@ -1069,7 +1105,10 @@ async function runTests() {
 
   // Edge case: appinstalled does not steal focus when focus is elsewhere on the page
   {
-    const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+    const ctx = runBundle('games/footy-ui.js', {
+      readyState: 'complete',
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+    });
     mountPageLandmarks(ctx, { includeGuessInput: true });
     const headerLink = ctx.doc.getElementById('header-brand-link');
     ctx.sandbox.FootyUI.renderPWABanner();
@@ -1437,7 +1476,10 @@ async function runTests() {
       // (c) Eligible beforeinstallprompt calls preventDefault() synchronously, loads pwa.js, renders banner, and completes accepted/dismissed userChoice
       for (const outcome of ['accepted', 'dismissed']) {
         const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
-          storage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+          storage: {
+            playmaker_cookie_consent: 'granted',
+            playmaker_pwa_first_visit_utc: '2020-01-01',
+          },
           action: `beforeinstallprompt-${outcome}`,
         });
         assert.strictEqual(
@@ -1480,14 +1522,23 @@ async function runTests() {
       for (const [label, opts] of [
         [
           'iOS Safari',
-          { userAgent: iosUa, storage: { playmaker_pwa_first_visit_utc: '2020-01-01' } },
+          {
+            userAgent: iosUa,
+            storage: {
+              playmaker_cookie_consent: 'granted',
+              playmaker_pwa_first_visit_utc: '2020-01-01',
+            },
+          },
         ],
         [
           'iPadOS touch Mac',
           {
             userAgent: ipadOSUa,
             maxTouchPoints: 5,
-            storage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+            storage: {
+              playmaker_cookie_consent: 'granted',
+              playmaker_pwa_first_visit_utc: '2020-01-01',
+            },
           },
         ],
       ]) {
@@ -1519,7 +1570,10 @@ async function runTests() {
       // (e) 3-stage handoff: pre-populated window.__faPwaBuffer with buffered beforeinstallprompt -> initPwaBoot() -> lazy pwa-*.js
       for (const outcome of ['accepted', 'dismissed']) {
         const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
-          storage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+          storage: {
+            playmaker_cookie_consent: 'granted',
+            playmaker_pwa_first_visit_utc: '2020-01-01',
+          },
           headBuffer: { type: 'beforeinstallprompt', outcome },
           action: 'click-install-buffered',
         });
@@ -1624,6 +1678,78 @@ async function runTests() {
 
     console.log(
       'PASS: Cold boot defers pwa-*.js across desktop/standalone/dismissed/iOS, lazily loads on eligible beforeinstallprompt/2500ms iOS timer, and drains 3-stage __faPwaBuffer handoff'
+    );
+  }
+
+  // 9. iOS boot calls initPWAInstall(true), respects open #result-modal & #fa-cookie-consent-banner, and mounts after footy:dialog-change
+  {
+    const pwaBufSrc = fs.readFileSync(
+      path.join(ROOT, 'src/footy-ui/js/pwa-prompt-buffer.js'),
+      'utf8'
+    );
+    assert.ok(
+      pwaBufSrc.includes("_pwaCall('initPWAInstall', true)"),
+      'pwa-prompt-buffer.js _schedulePwaBoot must call initPWAInstall on iOS boot'
+    );
+    assert.strictEqual(
+      pwaBufSrc.includes("_pwaCall('renderPWABanner')"),
+      false,
+      'pwa-prompt-buffer.js must not bypass initPWAInstall with renderPWABanner on iOS boot'
+    );
+
+    // On iOS with #result-modal open, 2500ms boot timer defers banner until modal closes + footy:dialog-change
+    const ctx = runBundle('games/footy-ui.js', {
+      userAgent: iosUa,
+      readyState: 'complete',
+      initialStorage: {
+        playmaker_cookie_consent: 'granted',
+        playmaker_pwa_first_visit_utc: '2020-01-01',
+      },
+    });
+    const resultModal = ctx.doc.createElement('div');
+    resultModal.id = 'result-modal';
+    ctx.doc.body.appendChild(resultModal);
+
+    const bannerTimer = ctx.timeouts.find((t) => t.delay === 2500);
+    assert.ok(bannerTimer, 'iOS boot should schedule 2500ms timer');
+    bannerTimer.fn();
+    assert.strictEqual(
+      ctx.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'iOS boot must NOT mount #fa-pwa-banner-wrap while #result-modal is open'
+    );
+
+    // Close #result-modal and dispatch footy:dialog-change -> settle timer mounts banner
+    resultModal.classList.add('hidden');
+    ctx.sandbox.dispatchWindowEvent('footy:dialog-change');
+    const settleTimer = ctx.timeouts.find((t) => t.delay === 300);
+    assert.ok(settleTimer, 'footy:dialog-change should schedule settle timer for queued banner');
+    settleTimer.fn();
+    assert.ok(
+      ctx.doc.getElementById('fa-pwa-banner-wrap'),
+      'Queued PWA banner must mount cleanly after #result-modal closes'
+    );
+
+    // Cookie consent banner open also suppresses #fa-pwa-banner-wrap
+    const ctxConsent = runBundle('games/footy-ui.js', {
+      userAgent: iosUa,
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
+    assert.ok(
+      ctxConsent.doc.getElementById('fa-cookie-consent-banner'),
+      'Fresh consent state should render #fa-cookie-consent-banner'
+    );
+    const consentTimer = ctxConsent.timeouts.find((t) => t.delay === 2500);
+    assert.ok(consentTimer, 'iOS boot timer should be scheduled');
+    consentTimer.fn();
+    assert.strictEqual(
+      ctxConsent.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      '#fa-pwa-banner-wrap must not mount while #fa-cookie-consent-banner is open'
+    );
+    console.log(
+      'PASS: iOS boot routes through initPWAInstall(true), defers over open modals/consent banner, and mounts after footy:dialog-change'
     );
   }
 
