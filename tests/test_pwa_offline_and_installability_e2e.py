@@ -2037,6 +2037,121 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 finally:
                     context.close()
 
+    def test_pt_br_hub_offline_pack_pill_caches_and_replays_offline(self) -> None:
+        """Clicking #fa-hub-offline-pill on /pt/index.html caches /pt/ and all PT-BR daily games, transitions to Pronto Offline, and replays /pt/ and PT-BR games offline with HTTP 200."""
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(context)
+            self._wait_for_sw_controller(page, path="/pt/index.html")
+
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'save');
+                }""",
+                timeout=10000,
+            )
+            idle_text = (page.locator("#fa-hub-offline-pill").inner_text() or "").strip().upper()
+            self.assertIn("SALVAR OFFLINE", idle_text)
+
+            page.locator("#fa-hub-offline-pill").click()
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                }""",
+                timeout=20000,
+            )
+            ready_text = (page.locator("#fa-hub-offline-pill").inner_text() or "").strip().upper()
+            self.assertIn("PRONTO OFFLINE", ready_text)
+
+            cache_and_stamp = page.evaluate(
+                r"""async ({ cacheName, origin }) => {
+                    const cache = await caches.open(cacheName);
+                    const urls = (await cache.keys()).map((r) => r.url);
+                    const keySet = new Set(urls);
+                    const stamp = JSON.parse(localStorage.getItem('footy_offline_pack_v1') || '{}');
+                    return {
+                        stamp,
+                        hasPtLobby: keySet.has(`${origin}/pt/`),
+                        hasEnLobby: keySet.has(`${origin}/`),
+                        hasEsLobby: keySet.has(`${origin}/es/`),
+                        hasPtI18n: urls.some((u) => u.includes('/games/footy-i18n.pt.min.js?v=')),
+                        hasTopTransfers: keySet.has(`${origin}/pt/games/top_transfers.html`),
+                        hasMoreOrLess: keySet.has(`${origin}/pt/games/more_or_less.html`),
+                        ptGameCount: urls.filter((u) => /\/pt\/games\/[a-z0-9_]+\.html$/.test(u)).length,
+                    };
+                }""",
+                {"cacheName": self.cache_name, "origin": self.base_url},
+            )
+            self.assertIn("pt", cache_and_stamp["stamp"])
+            self.assertNotIn("en", cache_and_stamp["stamp"])
+            self.assertNotIn("es", cache_and_stamp["stamp"])
+            self.assertTrue(cache_and_stamp["hasPtLobby"])
+            self.assertFalse(cache_and_stamp["hasEnLobby"])
+            self.assertFalse(cache_and_stamp["hasEsLobby"])
+            self.assertTrue(cache_and_stamp["hasPtI18n"])
+            self.assertTrue(cache_and_stamp["hasTopTransfers"])
+            self.assertTrue(cache_and_stamp["hasMoreOrLess"])
+            self.assertEqual(cache_and_stamp["ptGameCount"], 12)
+
+            status_503_urls: list[str] = []
+            page.on(
+                "response",
+                lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
+            )
+
+            # Go offline and verify /pt/ manifest start_url and cached PT-BR daily games replay cleanly
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+
+            page.goto(
+                f"{self.base_url}/pt/?utm_source=pwa&utm_medium=homescreen",
+                wait_until="domcontentloaded",
+            )
+            page.wait_for_function(
+                "() => Boolean(document.getElementById('fa-hub-offline-pill')) && !document.getElementById('offline-heading')",
+                timeout=10000,
+            )
+            pt_hub_state = page.evaluate(
+                """() => ({
+                    pathname: window.location.pathname,
+                    lang: document.documentElement.lang,
+                    hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                    pillState: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                })"""
+            )
+            self.assertEqual(pt_hub_state["pathname"], "/pt/")
+            self.assertEqual(pt_hub_state["lang"], "pt-BR")
+            self.assertFalse(pt_hub_state["hasOfflineHeading"])
+            self.assertEqual(pt_hub_state["pillState"], "ready")
+
+            for game_path in ("/pt/games/top_transfers.html", "/pt/games/more_or_less.html"):
+                page.goto(f"{self.base_url}{game_path}", wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading')",
+                    timeout=10000,
+                )
+                game_state = page.evaluate(
+                    """() => ({
+                        pathname: window.location.pathname,
+                        lang: document.documentElement.lang,
+                        hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                    })"""
+                )
+                self.assertEqual(game_state["pathname"], game_path)
+                self.assertEqual(game_state["lang"], "pt-BR")
+                self.assertFalse(game_state["hasOfflineHeading"])
+
+            self.assertEqual(
+                status_503_urls,
+                [],
+                f"Expected zero HTTP 503 responses during PT-BR offline replay, got: {status_503_urls}",
+            )
+            guard.assert_no_errors("pt-br hub offline pack pill caches and replays offline")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
