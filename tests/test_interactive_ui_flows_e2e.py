@@ -2245,6 +2245,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         test_endpoint = "https://fcm.googleapis.com/fcm/send/e2e-test-sub-001"
         test_p256dh = "BTestP256dhKeyValue1234567890"
         test_auth = "TestAuthSecret1234"
+        test_vapid_public_key = "BCoqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKio"
         push_stub_script = f"""
         (() => {{
             let currentPermission = 'default';
@@ -2327,6 +2328,13 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 subscribe_requests: list[dict] = []
                 unsubscribe_requests: list[dict] = []
 
+                def _handle_config(route_obj):
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True, "vapidPublicKey": test_vapid_public_key}),
+                    )
+
                 def _handle_subscribe(route_obj):
                     subscribe_requests.append(
                         {
@@ -2355,6 +2363,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                         body=json.dumps({"ok": True}),
                     )
 
+                page.route("**/api/push/config", _handle_config)
                 page.route("**/api/push/subscribe", _handle_subscribe)
                 page.route("**/api/push/unsubscribe", _handle_unsubscribe)
                 page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
