@@ -50,7 +50,7 @@ import { FootyDailyProgress } from './daily-progress.js';
 // ────────────────────────────────────────────────────────
 const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
 const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-let statsCountdownInterval = null;
+let stopStatsCountdownFn = null;
 let statsBenchmarkSeq = 0;
 let activeStatsGameId = null;
 let lobbyModalState = null;
@@ -280,9 +280,11 @@ const formatTimeUntilNextUtcDay = () => FootyDailyProgress.formatUtcCountdown();
 const statsSvg = (sz, sw, d) => faIconSvg(d, sz, '', '', sw);
 
 function stopStatsCountdown() {
-  if (statsCountdownInterval !== null) {
-    clearInterval(statsCountdownInterval);
-    statsCountdownInterval = null;
+  if (typeof stopStatsCountdownFn === 'function') {
+    try {
+      stopStatsCountdownFn();
+    } catch (_) {}
+    stopStatsCountdownFn = null;
   }
 }
 
@@ -1046,37 +1048,52 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   modal._faLobbySetView = setLobbyView;
 
   stopStatsCountdown();
-  statsCountdownInterval = setInterval(() => {
-    const timerEl = $id('stats-countdown-timer');
-    if (timerEl) {
-      timerEl.textContent = formatTimeUntilNextUtcDay();
-    } else {
-      stopStatsCountdown();
+  stopStatsCountdownFn = FootyDailyProgress.startUtcCountdown(
+    (formatted) => {
+      const timerEl =
+        $id('stats-countdown-timer') || modal.querySelector?.('#stats-countdown-timer');
+      if (timerEl) {
+        timerEl.textContent = formatted;
+      } else {
+        stopStatsCountdown();
+      }
+    },
+    1000,
+    () => {
+      if (!modal.classList?.contains?.('hidden') && activeStatsGameId === 'lobby') {
+        const currentView = lobbyModalState?.activeView || initialView;
+        const selectedGameId = lobbyModalState?.isDrillDown ? lobbyModalState.selectedGameId : null;
+        openLobbyStatsModal(triggerEl, { ...opts, view: currentView, _isRolloverRefresh: true });
+        if (selectedGameId) {
+          modal._faLobbySelectGame?.(selectedGameId);
+        }
+      } else {
+        stopStatsCountdown();
+      }
     }
-  }, 1000);
-  if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
-    statsCountdownInterval.unref();
-  }
+  );
 
   modal.classList.remove('hidden');
-  FootyDialog.open(modal, {
-    triggerEl: triggerEl || $id('stats-btn') || $id('lobby-stats-btn'),
-    labelledBy: 'stats-modal-title',
-    onRequestClose: closeStatsModal,
-  });
-  const entrySource =
-    opts?.entrySource ||
-    opts?.entry_source ||
-    triggerEl?._faEntrySourceOverride ||
-    triggerEl?.dataset?.entrySource ||
-    triggerEl?.getAttribute?.('data-entry-source') ||
-    (triggerEl?.id && triggerEl.id !== 'stats-btn' ? triggerEl.id : '') ||
-    '';
-  trackEvent('stats_modal_open', {
-    game_id: 'lobby',
-    target: initialView,
-    ...(entrySource ? { entry_source: entrySource } : {}),
-  });
+  if (!opts?._isRolloverRefresh) {
+    FootyDialog.open(modal, {
+      triggerEl: triggerEl || $id('stats-btn') || $id('lobby-stats-btn'),
+      labelledBy: 'stats-modal-title',
+      onRequestClose: closeStatsModal,
+    });
+    const entrySource =
+      opts?.entrySource ||
+      opts?.entry_source ||
+      triggerEl?._faEntrySourceOverride ||
+      triggerEl?.dataset?.entrySource ||
+      triggerEl?.getAttribute?.('data-entry-source') ||
+      (triggerEl?.id && triggerEl.id !== 'stats-btn' ? triggerEl.id : '') ||
+      '';
+    trackEvent('stats_modal_open', {
+      game_id: 'lobby',
+      target: initialView,
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
+  }
 }
 
 export function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -1188,31 +1205,41 @@ export function openStatsModal(explicitGameId, triggerEl, opts) {
 
   stopStatsCountdown();
   if (showDailyFooter) {
-    statsCountdownInterval = setInterval(() => {
-      const timerEl = $id('stats-countdown-timer');
-      if (timerEl) {
-        timerEl.textContent = formatTimeUntilNextUtcDay();
-      } else {
-        stopStatsCountdown();
+    stopStatsCountdownFn = FootyDailyProgress.startUtcCountdown(
+      (formatted) => {
+        const timerEl =
+          $id('stats-countdown-timer') || modal.querySelector?.('#stats-countdown-timer');
+        if (timerEl) {
+          timerEl.textContent = formatted;
+        } else {
+          stopStatsCountdown();
+        }
+      },
+      1000,
+      () => {
+        if (!modal.classList?.contains?.('hidden') && activeStatsGameId === gameId) {
+          openStatsModal(gameId, triggerEl, { ...opts, _isRolloverRefresh: true });
+        } else {
+          stopStatsCountdown();
+        }
       }
-    }, 1000);
-    if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
-      statsCountdownInterval.unref();
-    }
+    );
   }
 
   modal.classList.remove('hidden');
-  FootyDialog.open(modal, {
-    triggerEl: triggerEl || $id('stats-btn'),
-    labelledBy: 'stats-modal-title',
-    onRequestClose: closeStatsModal,
-  });
-  const entrySource =
-    opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
-  trackEvent('stats_modal_open', {
-    game_id: gameId,
-    ...(entrySource ? { entry_source: entrySource } : {}),
-  });
+  if (!opts?._isRolloverRefresh) {
+    FootyDialog.open(modal, {
+      triggerEl: triggerEl || $id('stats-btn'),
+      labelledBy: 'stats-modal-title',
+      onRequestClose: closeStatsModal,
+    });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: gameId,
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
+  }
 
   const benchReqSeq = ++statsBenchmarkSeq;
   const isArchivePath = /_(?:p|d)\d+\.html$/i.test(

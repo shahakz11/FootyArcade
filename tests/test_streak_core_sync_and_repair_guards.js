@@ -412,6 +412,148 @@ async function run() {
     assert.strictEqual(repairRes.arcadeStreakUpdate.lastEarnedAtStreak, 5);
   });
 
+  // Out-of-order stale-tab live completion recomputes full continuous streak (12 instead of 1)
+  test('Out-of-order stale-tab completion recomputes continuous streak to 12 and awards 5-day freeze + milestone', () => {
+    const history = {};
+    for (let i = 2; i <= 11; i++) {
+      history[20 - i] = {
+        won: true,
+        outcome: 'win',
+        score: 5,
+        maxScore: 5,
+        date: shiftUtc(today, -i),
+      };
+    }
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 10,
+        won: 10,
+        streak: 10,
+        bestStreak: 10,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 18,
+        history,
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 10,
+        best: 10,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    // Step 1: Complete today's puzzle first (resets current to 1 because d1 is missing and freezes=0)
+    const todayRes = new FootyStorage('top_transfers').recordResult(20, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    assert.strictEqual(todayRes.arcadeStreakUpdate.current, 1);
+
+    // Step 2: Finish yesterday's open tab (live play anchored to d1 -> diff = -1)
+    const staleRes = new FootyStorage('club_connect').recordResult(19, true, 5, 5, false, 'win', {
+      puzzleDate: d1,
+    });
+    assert.ok(staleRes.arcadeStreakUpdate, 'Stale-tab completion must return arcadeStreakUpdate');
+    assert.strictEqual(
+      staleRes.arcadeStreakUpdate.current,
+      12,
+      'Continuous 12-day history must recompute current to 12 instead of 1'
+    );
+    assert.strictEqual(staleRes.arcadeStreakUpdate.best, 12);
+    assert.strictEqual(staleRes.arcadeStreakUpdate.alreadyCounted, false);
+    assert.strictEqual(getArcadeStreakState().current, 12);
+    assert.strictEqual(getArcadeStreakState().best, 12);
+  });
+
+  // Out-of-order stale-tab completion crossing a 5-day freeze threshold and 14-day milestone
+  test('Out-of-order stale-tab completion crossing 14-day milestone and 15-day freeze threshold awards both', () => {
+    const history14 = {};
+    for (let i = 2; i <= 13; i++) {
+      history14[30 - i] = {
+        won: true,
+        outcome: 'win',
+        score: 5,
+        maxScore: 5,
+        date: shiftUtc(today, -i),
+      };
+    }
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 12,
+        won: 12,
+        streak: 12,
+        bestStreak: 12,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 28,
+        history: history14,
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 12,
+        best: 12,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+    new FootyStorage('top_transfers').recordResult(30, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    const res14 = new FootyStorage('club_connect').recordResult(29, true, 5, 5, false, 'win', {
+      puzzleDate: d1,
+    });
+    assert.strictEqual(res14.arcadeStreakUpdate.current, 14);
+    assert.strictEqual(res14.arcadeStreakUpdate.milestone, 14);
+
+    // Now test crossing 15-day freeze threshold
+    const history15 = {};
+    for (let i = 2; i <= 14; i++) {
+      history15[40 - i] = {
+        won: true,
+        outcome: 'win',
+        score: 5,
+        maxScore: 5,
+        date: shiftUtc(today, -i),
+      };
+    }
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 13,
+        won: 13,
+        streak: 13,
+        bestStreak: 13,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 38,
+        history: history15,
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 13,
+        best: 13,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+    new FootyStorage('top_transfers').recordResult(40, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    const res15 = new FootyStorage('club_connect').recordResult(39, true, 5, 5, false, 'win', {
+      puzzleDate: d1,
+    });
+    assert.strictEqual(res15.arcadeStreakUpdate.current, 15);
+    assert.strictEqual(res15.arcadeStreakUpdate.freezeEarned, true);
+    assert.strictEqual(res15.arcadeStreakUpdate.freezes, 1);
+    assert.strictEqual(res15.arcadeStreakUpdate.lastEarnedAtStreak, 15);
+  });
+
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');
   console.log(`\nAll ${passed} synchronous streak-core and repair guard tests passed!`);
 }
