@@ -225,6 +225,7 @@
   const DARK_ACCESSIBLE_ACCENT_HEX = {
     '#059669': '#34d399',
     '#10b981': '#34d399',
+    '#0ea5e9': '#38bdf8',
     '#ff6699': '#ff94b8',
     '#f97316': '#fb923c',
     '#c084fc': '#d8b4fe',
@@ -1522,7 +1523,7 @@
     {
       id: 'top_transfers',
       icon: 'payments',
-      color: '#00f0ff',
+      color: '#0ea5e9',
       defaultName: 'Top Transfers',
       defaultTagline: 'Guess the record signings',
       launchDate: '2026-07-27',
@@ -12650,7 +12651,7 @@
         id: regEntry.id,
         name: statsT(regEntry.nameKey, regEntry.defaultName),
         icon: regEntry.icon || 'sports_soccer',
-        color: regEntry.color || '#00f0ff',
+        color: regEntry.color || '#0ea5e9',
         href: FootyDailyProgress.resolveGameUrl(regEntry, { context: 'hub', lang }),
         status,
         data,

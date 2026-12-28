@@ -20,7 +20,7 @@
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 38,
+    "max_total_undersized": 34,
     "max_hitbox_overlaps": 0,
     "per_route_max_undersized": {
       "/": 0,
@@ -66,8 +66,8 @@
       "/es/respuestas/": 0,
       "/answers/<latest>/": 0,
       "/es/respuestas/<latest>/": 0,
-      "/trivia/": 4,
-      "/es/trivia/": 4,
+      "/trivia/": 2,
+      "/es/trivia/": 2,
       "/guides/how-to-play/": 0,
       "/es/guias/como-jugar/": 0,
       "/guides/transfer-trivia-fact-check/": 0,
@@ -216,34 +216,23 @@
   "editorial_design": {
     "min_compliance_score": {
       "default": 10,
-      "dark": 10
+      "dark": 11
     },
     "per_route_min_compliance_score": {
       "default": {
-        "/pt/": 9,
-        "/leagues/brasileirao/": 7,
+        "/leagues/brasileirao/": 8,
         "/offline.html": 6
       },
       "dark": {
-        "/leagues/brasileirao/": 8,
+        "/leagues/brasileirao/": 9,
         "/offline.html": 8
       }
     },
     "max_neon_root_vars": {
       "default": 0,
-      "dark": 2
+      "dark": 0
     },
-    "per_route_max_neon_root_vars": {
-      "default": {
-        "/pt/": 1,
-        "/leagues/brasileirao/": 1
-      },
-      "dark": {
-        "/pt/": 3,
-        "/games/top_transfers.html": 10,
-        "/leagues/brasileirao/": 3
-      }
-    },
+    "per_route_max_neon_root_vars": {},
     "max_neon_elements_per_route": {
       "default": {
         "/": 0,
@@ -252,17 +241,19 @@
         "/games/top_transfers.html": 0,
         "/games/more_or_less.html": 0,
         "/games/passport_fc.html": 0,
+        "/leagues/europa-league/": 0,
         "/leagues/brasileirao/": 0,
         "/offline.html": 0
       },
       "dark": {
-        "/": 15,
-        "/es/": 15,
-        "/pt/": 8,
-        "/games/top_transfers.html": 56,
-        "/games/more_or_less.html": 2,
-        "/games/passport_fc.html": 2,
-        "/leagues/brasileirao/": 1,
+        "/": 0,
+        "/es/": 0,
+        "/pt/": 0,
+        "/games/top_transfers.html": 0,
+        "/games/more_or_less.html": 0,
+        "/games/passport_fc.html": 0,
+        "/leagues/europa-league/": 0,
+        "/leagues/brasileirao/": 0,
         "/offline.html": 0
       }
     }

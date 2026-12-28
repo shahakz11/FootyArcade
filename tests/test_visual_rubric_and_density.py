@@ -194,6 +194,7 @@ EDITORIAL_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     "/games/top_transfers.html",
     "/games/more_or_less.html",
     "/games/passport_fc.html",
+    "/leagues/europa-league/",
     "/leagues/brasileirao/",
     "/offline.html",
 )
@@ -820,9 +821,11 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
     const neonSubstringsCompact = [
         '#39ff14',
         '#00ff87',
+        '#00e676',
         '#00f0ff',
         '57,255,20',
         '0,255,135',
+        '0,230,118',
         '0,240,255',
     ];
     const neonComputedTokensCompact = [
@@ -830,6 +833,8 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
         'rgba(57,255,20,',
         'rgb(0,255,135)',
         'rgba(0,255,135,',
+        'rgb(0,230,118)',
+        'rgba(0,230,118,',
         'rgb(0,240,255)',
         'rgba(0,240,255,',
     ];

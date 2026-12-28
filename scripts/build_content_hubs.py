@@ -2402,14 +2402,14 @@ def render_head(
     </noscript>{extra_css_links}
     <style>
         :root {{
-            --fa-accent-rgb: 57,255,20;
+            --fa-accent-rgb: 16,185,129;
             --fa-text-glow-blur: 18px;
-            --fa-text-glow-color: rgba(57,255,20,0.45);
+            --fa-text-glow-color: rgba(16,185,129,0.45);
         }}
         .hub-hero-glow {{
             background-image:
-                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),
-                radial-gradient(circle, rgba(57, 255, 20, 0.018) 1px, transparent 1px);
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16,185,129,0.09), transparent),
+                radial-gradient(circle, rgba(16, 185, 129, 0.018) 1px, transparent 1px);
             background-size: 100% 100%, 24px 24px;
         }}
     </style>
@@ -2655,10 +2655,10 @@ def render_mode_pills_html(
     return "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html{query_suffix}"{rel_attr} class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#10b981"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}{label_suffix}</span>
                     </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#10b981"))}" aria-hidden="true">arrow_forward</span>
                 </a>"""
         for g in games
     )
@@ -2892,7 +2892,7 @@ def _build_league_hub_challenges(
             game_meta.get("name_es") if is_es else game_meta.get("name")
         ) or game_id.replace("_", " ").title()
         icon = game_meta.get("icon") or "sports_soccer"
-        color = game_meta.get("accentHex") or "#39ff14"
+        color = game_meta.get("accentHex") or "#10b981"
         badge = _format_league_pack_badge(game_id, pack_total, is_es=is_es, is_intl=is_intl)
         desc = _build_league_challenge_desc(
             game_id,
@@ -3957,7 +3957,7 @@ def render_wordle_guide(games, lang, date_modified=None):
         name = g["name_es"] if is_es else g["name"]
         obj = g["geoSummary_es"] if is_es else g["geoSummary"]
         fmt = g["difficultyFormat_es"] if is_es else g["difficultyFormat"]
-        hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
+        hue = accent_hue_from_hex(g.get("accentHex", "#10b981"))
         lives_txt = esc(format_lives_label(g, lang=lang))
         play_txt = "Jugar" if is_es else "Play"
         rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -4279,7 +4279,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
         name = g["name_es"] if is_es else g["name"]
         summary = g["geoSummary_es"] if is_es else g["geoSummary"]
         steps = g["howToSteps_es"] if is_es else g["howToSteps"]
-        accent = g.get("accentHex", "#39ff14")
+        accent = g.get("accentHex", "#10b981")
         icon = g.get("icon", "sports_soccer")
         tip = MODE_STRATEGY_TIPS.get(gid, {}).get(lang, "")
         lives_txt = esc(format_lives_label(g, lang=lang, uppercase=True))
@@ -4528,7 +4528,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             {
                 "num": "01",
                 "badge": "TOP FICHAJES Y CONEXIÓN DE CLUBES",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "title": "Por qué las cesiones se excluyen en Top Fichajes (y cómo cuentan las compras diferidas)",
                 "myth": "Mito habitual: «Un jugador cedido con tarifa de préstamo u opción de compra debería figurar entre los 10 fichajes más caros del club en el año de la cesión».",
                 "verdict": (
@@ -4552,7 +4552,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             {
                 "num": "02",
                 "badge": "CONVERSIÓN A EUROS (€) VS. LIBRAS (£)",
-                "accent": "#39ff14",
+                "accent": "#10b981",
                 "title": "Por qué las cifras en euros de Transfermarkt difieren de los titulares en libras esterlinas",
                 "myth": "Mito habitual: «Moisés Caicedo costó £115M y Declan Rice £105M, así que el orden del ranking está mal».",
                 "verdict": (
@@ -4736,7 +4736,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 f"Cómo Jugar los {mode_count} Modos",
                 "#f59e0b",
             ),
-            (GUIDE_ROUTES["football_wordle"]["es_path"], "Juegos Wordle de Fútbol", "#00f0ff"),
+            (GUIDE_ROUTES["football_wordle"]["es_path"], "Juegos Wordle de Fútbol", "#0ea5e9"),
             ("/es/respuestas/", "Respuestas de Ayer y 7 Días", "#10b981"),
         ]
     else:
@@ -4848,7 +4848,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             {
                 "num": "01",
                 "badge": "TOP TRANSFERS & CLUB CONNECT",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "title": "Why Loan Moves Are Excluded in Top Transfers (and How Loan-to-Permanent Deals Count)",
                 "myth": "Common misconception: 'A star who arrived on a paid loan with an obligation to buy should rank in that club's Top Transfers under the loan year.'",
                 "verdict": (
@@ -4870,7 +4870,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             {
                 "num": "02",
                 "badge": "EURO (€) CONVERSIONS VS. GBP (£) HEADLINES",
-                "accent": "#39ff14",
+                "accent": "#10b981",
                 "title": "Why Transfermarkt Euro (€) Fees Differ From British Pound (£) Press Headlines",
                 "myth": "Common misconception: 'Moisés Caicedo cost £115M and Declan Rice cost £105M, so their ranking order must be reversed.'",
                 "verdict": (
@@ -5050,7 +5050,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 f"How to Play All {mode_count} Modes",
                 "#f59e0b",
             ),
-            (GUIDE_ROUTES["football_wordle"]["en_path"], "Football Wordle Guide", "#00f0ff"),
+            (GUIDE_ROUTES["football_wordle"]["en_path"], "Football Wordle Guide", "#0ea5e9"),
             ("/answers/", "Yesterday's & 7-Day Answers", "#10b981"),
         ]
 
@@ -5483,7 +5483,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 "loan-vs-permanent",
                 "TRAMPA VAR #1 · MERCADO DE FICHAJES",
                 "Cesiones frente a traspasos permanentes en Top Fichajes y Destino de Fichaje",
-                "#39ff14",
+                "#10b981",
                 (
                     "Una de las apelaciones más repetidas en el motor VAR de Playmaker surge cuando un "
                     "jugador introduce una cesión célebre en Top Fichajes, Conexión de Clubes o Destino "
@@ -5517,7 +5517,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 "euro-vs-pound",
                 "TRAMPA VAR #2 · TIPO DE CAMBIO",
                 "Conversiones de euros (€) frente a libras esterlinas (£) en la Premier League",
-                "#00f0ff",
+                "#0ea5e9",
                 (
                     "Los titulares de la prensa británica expresan habitualmente los grandes fichajes "
                     "en libras esterlinas (£) e incluyen bonus futuros que rara vez se cumplen por "
@@ -6040,7 +6040,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
             (
                 "/es/clubes/",
                 f"Los {len(build_entity_hubs.CLUB_HUB_CONFIGS)} Hubs de Clubes",
-                "#00f0ff",
+                "#0ea5e9",
             ),
             (GUIDE_ROUTES["transfer_fact_check"]["es_path"], "Verificación de Fichajes", "#10b981"),
             (
@@ -6176,7 +6176,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 "loan-vs-permanent",
                 "VAR TRAP #1 · TRANSFER LEDGERS",
                 "Loan moves vs. permanent transfer fees in Top Transfers & Transfer Destination",
-                "#39ff14",
+                "#10b981",
                 (
                     "The single most common appeal sent to Playmaker's VAR engine happens when a "
                     "player enters a high-profile loan spell inside Top Transfers, Club Connect, or "
@@ -6210,7 +6210,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 "euro-vs-pound",
                 "VAR TRAP #2 · CURRENCY NORMALIZATION",
                 "Euro (€) vs. British Pound (£) fee conversions in Premier League trivia",
-                "#00f0ff",
+                "#0ea5e9",
                 (
                     "British media headlines routinely quote Premier League transfers in Pounds "
                     "Sterling (£) and bundle hypothetical performance add-ons into the headline "
@@ -6740,7 +6740,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
         companion_links = [
             ("/leagues/europa-league/", "UEFA Europa League Hub", "#f97316"),
             ("/awards/ballon-dor/", "Ballon d'Or Winners Hub", "#eab308"),
-            ("/clubs/", f"All {len(build_entity_hubs.CLUB_HUB_CONFIGS)} Club Hubs", "#00f0ff"),
+            ("/clubs/", f"All {len(build_entity_hubs.CLUB_HUB_CONFIGS)} Club Hubs", "#0ea5e9"),
             (
                 GUIDE_ROUTES["transfer_fact_check"]["en_path"],
                 "Transfer Trivia Fact-Check",
@@ -7154,10 +7154,10 @@ def _render_structured_guide_page(
         )
         explore_h2 = "EXPLORA MÁS GUÍAS Y HUBS DE PLAYMAKER"
         companion_links = [
-            ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2 Jugadores)", "#39ff14"),
-            ("/es/jugar/reto-online/", "Reto Online (1v1)", "#00f0ff"),
+            ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2 Jugadores)", "#10b981"),
+            ("/es/jugar/reto-online/", "Reto Online (1v1)", "#0ea5e9"),
             ("/es/jugar/practica/", f"Práctica Ilimitada ({total_league_packs} Packs)", "#f59e0b"),
-            (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#00f0ff"),
+            (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#0ea5e9"),
             (
                 GUIDE_ROUTES["how_to_play"]["es_path"],
                 f"Cómo Jugar los {mode_count} Modos",
@@ -7166,7 +7166,7 @@ def _render_structured_guide_page(
             (GUIDE_ROUTES["transfer_fact_check"]["es_path"], "Verificación de Fichajes", "#10b981"),
             (GUIDE_ROUTES["daily_alternatives"]["es_path"], "Alternativas de Trivia", "#a855f7"),
             (GUIDE_ROUTES["two_player_trivia"]["es_path"], "Trivia para 2 Jugadores", "#b76dff"),
-            ("/es/respuestas/", "Respuestas de Ayer", "#39ff14"),
+            ("/es/respuestas/", "Respuestas de Ayer", "#10b981"),
         ]
     else:
         modes_h2 = (
@@ -7176,10 +7176,10 @@ def _render_structured_guide_page(
         )
         explore_h2 = "EXPLORE MORE PLAYMAKER GUIDES & HUBS"
         companion_links = [
-            ("/play/pass-and-play/", "Pass & Play (2-Player)", "#39ff14"),
-            ("/play/online-challenge/", "Online Challenge (1v1)", "#00f0ff"),
+            ("/play/pass-and-play/", "Pass & Play (2-Player)", "#10b981"),
+            ("/play/online-challenge/", "Online Challenge (1v1)", "#0ea5e9"),
             ("/play/practice/", f"Unlimited Practice ({total_league_packs} Packs)", "#f59e0b"),
-            (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#00f0ff"),
+            (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#0ea5e9"),
             (
                 GUIDE_ROUTES["how_to_play"]["en_path"],
                 f"How to Play All {mode_count} Modes",
@@ -7188,7 +7188,7 @@ def _render_structured_guide_page(
             (GUIDE_ROUTES["transfer_fact_check"]["en_path"], "Transfer Fact-Check", "#10b981"),
             (GUIDE_ROUTES["daily_alternatives"]["en_path"], "Trivia Alternatives", "#a855f7"),
             (GUIDE_ROUTES["two_player_trivia"]["en_path"], "2-Player Football Trivia", "#b76dff"),
-            ("/answers/", "Yesterday's Answers", "#39ff14"),
+            ("/answers/", "Yesterday's Answers", "#10b981"),
         ]
     companion_links = [c for c in companion_links if c[0] != canonical_path]
     companion_html = "".join(
@@ -7430,7 +7430,7 @@ def render_guides_index(games, lang, date_modified=None):
                     f"y tabla completa de los {mode_count} modos gratuitos de Playmaker."
                 ),
                 "cta": "Leer Guía",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "icon": "auto_awesome",
             },
             {
@@ -7495,7 +7495,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "importes en euros (€) y clubes puente verificados."
                 ),
                 "cta": "Leer Estrategia",
-                "accent": "#39ff14",
+                "accent": "#10b981",
                 "icon": "alt_route",
             },
             {
@@ -7521,7 +7521,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "exclusión de cesiones, pistas de año y Revisar VAR."
                 ),
                 "cta": "Leer Estrategia",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "icon": "payments",
             },
             {
@@ -7573,7 +7573,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "pistas de nacionalidad y apelaciones Revisar VAR."
                 ),
                 "cta": "Leer Estrategia",
-                "accent": "#39ff14",
+                "accent": "#10b981",
                 "icon": "sports_soccer",
             },
             {
@@ -7599,7 +7599,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "(del 20.º al 1.º) cruzando épocas, clubes y selecciones con 5 vidas."
                 ),
                 "cta": "Leer Estrategia",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "icon": "group",
             },
             {
@@ -7685,7 +7685,7 @@ def render_guides_index(games, lang, date_modified=None):
                     f"rules breakdown of all {mode_count} free Playmaker modes."
                 ),
                 "cta": "Read Guide",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "icon": "auto_awesome",
             },
             {
@@ -7750,7 +7750,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "fee clues, signing years, and stepping-stone club patterns."
                 ),
                 "cta": "Read Strategy",
-                "accent": "#39ff14",
+                "accent": "#10b981",
                 "icon": "alt_route",
             },
             {
@@ -7776,7 +7776,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "rules, signing-year hints, Americas records, and Check VAR appeals."
                 ),
                 "cta": "Read Strategy",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "icon": "payments",
             },
             {
@@ -7828,7 +7828,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "6 lives, nationality hints, and live Check VAR appeals."
                 ),
                 "cta": "Read Strategy",
-                "accent": "#39ff14",
+                "accent": "#10b981",
                 "icon": "sports_soccer",
             },
             {
@@ -7854,7 +7854,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "by cross-referencing shared club eras and international squads."
                 ),
                 "cta": "Read Strategy",
-                "accent": "#00f0ff",
+                "accent": "#0ea5e9",
                 "icon": "group",
             },
             {
@@ -8047,11 +8047,11 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
     game_prefix = "/es/games/" if is_es else "/games/"
 
     league_visuals = {
-        "premier-league": ("#00f0ff", "emoji_events"),
+        "premier-league": ("#0ea5e9", "emoji_events"),
         "la-liga": ("#f59e0b", "sports_soccer"),
         "champions-league": ("#a855f7", "military_tech"),
         "europa-league": ("#f97316", "emoji_events"),
-        "serie-a": ("#39ff14", "shield"),
+        "serie-a": ("#10b981", "shield"),
         "bundesliga": ("#fb7185", "bolt"),
         "ligue-1": ("#06b6d4", "star"),
         "world-cup": ("#10b981", "public"),
@@ -8106,7 +8106,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         rec = records_by_league.get(slug, {})
         href = cfg["es_path"] if is_es else cfg["en_path"]
         name = cfg["name_es"] if is_es else cfg["name_en"]
-        accent, icon = league_visuals.get(slug, ("#39ff14", "sports_soccer"))
+        accent, icon = league_visuals.get(slug, ("#10b981", "sports_soccer"))
         is_intl = bool(rec.get("is_international"))
         if is_intl:
             nat_rows = rec.get("nationality_transfer_rows_count", 0)
@@ -8825,7 +8825,7 @@ def render_latam_competition_hub(
                 if is_es
                 else "Guess the top 10 record signings for clubs like Flamengo, Palmeiras & River Plate."
             ),
-            "#00f0ff",
+            "#0ea5e9",
         ),
         (
             "transfer_destination",
