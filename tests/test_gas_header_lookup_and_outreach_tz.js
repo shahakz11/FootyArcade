@@ -88,6 +88,14 @@ function createMockSheet(name, initialRows = []) {
     deleteRows: (startRow, howMany) => {
       rows.splice(startRow - 1, howMany);
     },
+    deleteColumn: (colPosition) => {
+      const idx = colPosition - 1;
+      for (let r = 0; r < rows.length; r++) {
+        if (idx < rows[r].length) {
+          rows[r].splice(idx, 1);
+        }
+      }
+    },
     setFrozenRows: () => {},
     autoResizeColumn: () => {},
     setColumnWidth: () => {},
@@ -156,6 +164,8 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
     sheets.set(name, createMockSheet(name, rows));
   }
   const cacheStore = new Map();
+  const cacheTtls = new Map();
+  const loggerMessages = [];
   const propStore = new Map([['SPREADSHEET_ID', 'ss_header_test_1']]);
   const v4Log = { get: [], batchGet: [], batchUpdate: [], append: [] };
 
@@ -241,12 +251,25 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
-        put: (k, v) => cacheStore.set(k, String(v)),
-        putAll: (map) => {
-          for (const [k, v] of Object.entries(map || {})) cacheStore.set(k, String(v));
+        put: (k, v, ttl) => {
+          cacheStore.set(k, String(v));
+          cacheTtls.set(k, ttl);
         },
-        remove: (k) => cacheStore.delete(k),
-        removeAll: (ks) => (ks || []).forEach((k) => cacheStore.delete(k)),
+        putAll: (map, ttl) => {
+          for (const [k, v] of Object.entries(map || {})) {
+            cacheStore.set(k, String(v));
+            cacheTtls.set(k, ttl);
+          }
+        },
+        remove: (k) => {
+          cacheStore.delete(k);
+          cacheTtls.delete(k);
+        },
+        removeAll: (ks) =>
+          (ks || []).forEach((k) => {
+            cacheStore.delete(k);
+            cacheTtls.delete(k);
+          }),
       }),
     },
     PropertiesService: {
@@ -286,6 +309,11 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
           return this._text;
         },
       }),
+    },
+    Logger: {
+      log: (msg) => {
+        loggerMessages.push(String(msg));
+      },
     },
   };
 
@@ -337,7 +365,18 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
     return JSON.parse(out.getContent());
   };
 
-  return { sandbox, doc, sheets, cacheStore, propStore, v4Log, post, get };
+  return {
+    sandbox,
+    doc,
+    sheets,
+    cacheStore,
+    cacheTtls,
+    propStore,
+    v4Log,
+    loggerMessages,
+    post,
+    get,
+  };
 }
 
 function createOutreachGasSandbox({ initialSheets = {}, timeZone = 'Asia/Jerusalem' } = {}) {
@@ -1234,6 +1273,172 @@ test('GAS Outreach: normalizeIsoDateOnly & computeNextActionDateIso handle Asia/
   );
   assert.strictEqual(sandbox.computeNextActionDateIso(fallBackEarlyMorningMs, 4), '2026-10-29');
   assert.strictEqual(sandbox.computeNextActionDateIso(fallBackEarlyMorningMs, 7), '2026-11-01');
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// 7. Sheets v4 header cache guards & Open Challenges blank col J safety
+// ──────────────────────────────────────────────────────────────────────────
+test('GAS Main: getCachedSheetHeadersForV4_ rejects expired/invalid header cache even when init key is warm and preserves live blank col J headers', () => {
+  const { sandbox, cacheStore, cacheTtls } = createMainGasSandbox({ enableSheetsV4: true });
+  const config = sandbox.getOpenChallengeSheetHeaderConfig_('Open_Challenges');
+  const initKey = sandbox.getOpenChallengeSheetInitCacheKey_('Open_Challenges');
+
+  // Warm init key without header cache -> must return null (no defaultHeaders fallback)
+  cacheStore.set(initKey, 'true');
+  assert.strictEqual(
+    sandbox.getCachedSheetHeadersForV4_(config, initKey),
+    null,
+    'Missing header cache with warm init key must return null'
+  );
+
+  // Invalid / unmigrated header cache (missing Max Score) -> must return null
+  cacheStore.set(
+    config.cacheKey,
+    JSON.stringify([
+      'Challenge ID',
+      'Created At',
+      'Game ID',
+      'Puzzle Number',
+      'League Slug',
+      'Creator Name',
+      'Creator Participant ID',
+      'Puzzle URL',
+      'Lang',
+      '',
+      'Match ID',
+      'Next Challenge ID',
+    ])
+  );
+  assert.strictEqual(
+    sandbox.getCachedSheetHeadersForV4_(config, initKey),
+    null,
+    'Cached headers missing required Max Score column must return null'
+  );
+
+  // Valid live headers including blank column J -> returned intact
+  const liveBlankColJHeaders = [
+    'Challenge ID',
+    'Created At',
+    'Game ID',
+    'Puzzle Number',
+    'League Slug',
+    'Creator Name',
+    'Creator Participant ID',
+    'Puzzle URL',
+    'Lang',
+    '',
+    'Match ID',
+    'Next Challenge ID',
+    'Max Score',
+  ];
+  cacheStore.set(config.cacheKey, JSON.stringify(liveBlankColJHeaders));
+  assert.deepStrictEqual(
+    sandbox.getCachedSheetHeadersForV4_(config, initKey),
+    liveBlankColJHeaders,
+    'Valid live headers with blank column J must be preserved verbatim'
+  );
+
+  // markOpenChallengeSheetInitialized_ refreshes both init and header cache TTLs when valid headers are passed
+  cacheTtls.clear();
+  sandbox.markOpenChallengeSheetInitialized_('Open_Challenges', liveBlankColJHeaders);
+  assert.strictEqual(cacheTtls.get(initKey), 21600);
+  assert.strictEqual(cacheTtls.get(config.cacheKey), 21600);
+  assert.deepStrictEqual(JSON.parse(cacheStore.get(config.cacheKey)), liveBlankColJHeaders);
+});
+
+test('GAS Main: parseOpenChallengeMetaRow_ uses missing-column sentinel for Max Score and repairOpenChallengesBlankHeaderColumn_ handles safe repair & abort', () => {
+  const unmigratedBlankJ = [
+    'Challenge ID',
+    'Created At',
+    'Game ID',
+    'Puzzle Number',
+    'League Slug',
+    'Creator Name',
+    'Creator Participant ID',
+    'Puzzle URL',
+    'Lang',
+    '',
+    'Match ID',
+    'Next Challenge ID',
+  ];
+  const { sandbox, sheets, cacheStore, loggerMessages } = createMainGasSandbox({
+    initialSheets: {
+      Open_Challenges: [
+        unmigratedBlankJ,
+        [
+          'oc_meta01',
+          '2026-12-23T00:00:00Z',
+          'top_transfers',
+          97,
+          '',
+          'Alex',
+          'p_alex_01',
+          'https://playmaker.best/games/top_transfers_p97.html',
+          'en',
+          '',
+          'match_m1',
+          '99',
+        ],
+      ],
+    },
+  });
+
+  const headerMap = sandbox.buildHeaderIndexMap_(unmigratedBlankJ);
+  const parsed = sandbox.parseOpenChallengeMetaRow_(
+    sheets.get('Open_Challenges')._rows[1],
+    'oc_meta01',
+    headerMap
+  );
+  assert.strictEqual(parsed.matchId, 'match_m1');
+  assert.strictEqual(
+    parsed.maxScore,
+    null,
+    'Unmigrated headerMap without max score must not read numeric column L as maxScore'
+  );
+  const parsedWithNextId = sandbox.parseOpenChallengeMetaRow_(
+    [
+      'oc_meta02',
+      '2026-12-23T00:00:00Z',
+      'top_transfers',
+      97,
+      '',
+      'Alex',
+      'p_alex_01',
+      'https://playmaker.best/games/top_transfers_p97.html',
+      'en',
+      '',
+      'match_m2',
+      'oc_next0002',
+    ],
+    'oc_meta02',
+    headerMap
+  );
+  assert.strictEqual(parsedWithNextId.nextChallengeId, 'oc_next0002');
+  assert.strictEqual(parsedWithNextId.maxScore, null);
+
+  // Safe repair deletes empty blank column J, appends Max Score, and clears caches
+  cacheStore.set('sheet_init_v1_open_challenges', 'true');
+  cacheStore.set('sheet_headers_v1_open_challenges', JSON.stringify(unmigratedBlankJ));
+  const repairRes = sandbox.repairOpenChallengesBlankHeaderColumn_();
+  assert.strictEqual(repairRes.status, 'repaired');
+  assert.strictEqual(repairRes.deleted, true);
+  assert.strictEqual(sheets.get('Open_Challenges')._rows[0][9], 'Match ID');
+  assert.strictEqual(sheets.get('Open_Challenges')._rows[0][10], 'Next Challenge ID');
+  assert.strictEqual(sheets.get('Open_Challenges')._rows[0][11], 'Max Score');
+  assert.strictEqual(cacheStore.has('sheet_init_v1_open_challenges'), false);
+  assert.strictEqual(cacheStore.has('sheet_headers_v1_open_challenges'), false);
+
+  // Re-insert blank col J with non-empty data -> repair aborts and logs affected row
+  const sheet = sheets.get('Open_Challenges');
+  sheet.insertColumnsBefore(10, 1);
+  sheet._rows[1][9] = 'corrupted_val';
+  const abortRes = sandbox.repairOpenChallengesBlankHeaderColumn_();
+  assert.strictEqual(abortRes.status, 'aborted');
+  assert.strictEqual(abortRes.deleted, false);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(abortRes.affectedRows)), [
+    { row: 2, value: 'corrupted_val' },
+  ]);
+  assert.ok(loggerMessages.some((m) => m.includes('corrupted_val')));
 });
 
 console.log(

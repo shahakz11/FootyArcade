@@ -1667,8 +1667,21 @@ function runTests() {
       sheetsApi,
       extraProps: { SHEET_SPREADSHEET_ID: 'sheet-id-123' },
     });
-    // Warm the sheet-init cache key as after first initialization
+    // Warm the sheet-init and sheet-headers cache keys as after first initialization
     v4Env.cacheStore.set('sheet_init_v1_daily_leaderboard', 'true');
+    v4Env.cacheStore.set(
+      'sheet_headers_v1_daily_leaderboard',
+      JSON.stringify([
+        'UTC Date',
+        'Participant ID',
+        'Player Name',
+        'Game ID',
+        'Raw Score',
+        'Max Score',
+        'Normalized Points',
+        'Updated At',
+      ])
+    );
 
     const v4Submit = JSON.parse(
       v4Env.sandbox
