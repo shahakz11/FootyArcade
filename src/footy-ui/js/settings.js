@@ -468,13 +468,23 @@ export function openSettingsModal(triggerEl, opts = {}) {
   };
 
   installBtnEl?.addEventListener('click', () => {
-    Promise.resolve(
-      window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
-    ).then((res) => {
-      if (res?.status === 'installed') {
-        syncInstallRowToInstalled(false);
-      }
-    });
+    Promise.resolve()
+      .then(() =>
+        window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
+      )
+      .then((res) => {
+        if (res?.status === 'installed') {
+          syncInstallRowToInstalled(false);
+        }
+      })
+      .catch(() => {
+        const guidance = _tKey(
+          'pwa_fallback_guidance',
+          'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
+        );
+        window.FootyUI?.toast?.(guidance);
+        FootyAnnouncer.announce(guidance, 'polite');
+      });
   });
 
   if (typeof _cleanupSettingsListeners === 'function') {

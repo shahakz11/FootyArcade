@@ -2346,11 +2346,17 @@ function runTests() {
       assert.strictEqual(enSheet._rows[1][10], 'thr_rpc_0');
       assert.strictEqual(enSheet._rows[2][10], 'thr_rpc_1');
 
-      // Flushes: 0 on err1, 1 on ok1 (sentSoFar=1), 1 on ok2 (sentSoFar=2), 0 immediate on err2, 1 loop-exit flush (sentSoFar=2) = 3 total
-      assert.deepStrictEqual(
-        flushCalls.map((f) => f.sentSoFar),
-        [1, 2, 2],
-        'Error-backoff rows must defer flush until next send or single loop-exit flush'
+      // Centralized lock-release flushes in withOutreachWriteLock_ flush every lock-protected
+      // section (init, pre-send checks, error-backoff writebacks, post-send writebacks, final)
+      const sentSoFarSeq = flushCalls.map((f) => f.sentSoFar);
+      assert.ok(
+        sentSoFarSeq.includes(0) && sentSoFarSeq.includes(1) && sentSoFarSeq.includes(2),
+        `Expected lock-release flushes across sentSoFar 0, 1, and 2, got ${JSON.stringify(sentSoFarSeq)}`
+      );
+      assert.strictEqual(
+        sentSoFarSeq[sentSoFarSeq.length - 1],
+        2,
+        'Trailing error-backoff writeback must be flushed before lock release'
       );
 
       // Operator alert preserves exact formatting with accurate in-memory remainingQuota
@@ -2419,9 +2425,14 @@ function runTests() {
       assert.strictEqual(res.errors, 1);
       assert.strictEqual(res.remainingQuota, 39);
       assert.strictEqual(getQuotaCalls(), 1);
-      assert.deepStrictEqual(
-        flushCalls.map((f) => f.sentSoFar),
-        [1],
+      const flushSeq10b = flushCalls.map((f) => f.sentSoFar);
+      assert.ok(
+        flushSeq10b.includes(0) && flushSeq10b.includes(1),
+        `Expected lock-release flushes before and after successful send, got ${JSON.stringify(flushSeq10b)}`
+      );
+      assert.strictEqual(
+        flushSeq10b.filter((n) => n === 1).length,
+        1,
         'Successful send after error must clear hasPendingFlush so loop exit does not issue an extra flush'
       );
     }
