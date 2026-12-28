@@ -2,6 +2,7 @@
 import { getLocale, getLocalePrefix, getDisplayMode } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { trackEvent } from './analytics.js';
+import { FootyDailyProgress } from './daily-progress.js';
 import { runtimeState } from './state.js';
 
 export const REMINDER_PREFS_STORAGE_KEY = 'footy_v2_reminder_prefs';
@@ -9,8 +10,15 @@ export const DEFAULT_REMINDER_TIME = '09:00';
 export const PUSH_API_ORIGIN = 'https://push.playmaker.best';
 export const PUSH_FETCH_TIMEOUT_MS = 8000;
 // Public VAPID applicationServerKey (base64url-encoded 65-byte uncompressed P-256 point).
-// Supplied at runtime via window.__FA_VAPID_PUBLIC_KEY__ or fetched from GET /api/push/config.
+// Must be injected at build time (PLAYMAKER_VAPID_PUBLIC_KEY), runtime (window.__FA_VAPID_PUBLIC_KEY__),
+// or fetched from GET /api/push/config.
 export const PUSH_VAPID_PUBLIC_KEY = '';
+// Known public Google Web Push Codelab key — rejected fail-closed so unconfigured builds never ship it.
+const DUMMY_CODELAB_VAPID_KEY = [
+  'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LF',
+  'gDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+].join('');
+const VAPID_BASE64URL_RE = /^[A-Za-z0-9_-]{20,}$/;
 let _cachedVapidPublicKey = '';
 const REMINDER_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const REMINDER_DURATION_MINUTES = 15;
@@ -419,7 +427,7 @@ async function _fetchWithTimeout(fetchFn, url, init = {}, timeoutMs = PUSH_FETCH
   }
 }
 
-async function _resolveVapidPublicKey(explicitKey, opts = {}) {
+function _resolveLocalVapidPublicKey(explicitKey) {
   if (typeof explicitKey === 'string' && explicitKey.trim()) return explicitKey.trim();
   if (
     typeof window !== 'undefined' &&
@@ -430,6 +438,12 @@ async function _resolveVapidPublicKey(explicitKey, opts = {}) {
   }
   if (_cachedVapidPublicKey) return _cachedVapidPublicKey;
   if (PUSH_VAPID_PUBLIC_KEY) return PUSH_VAPID_PUBLIC_KEY;
+  return '';
+}
+
+async function _resolveVapidPublicKey(explicitKey, opts = {}) {
+  const localKey = _resolveLocalVapidPublicKey(explicitKey);
+  if (localKey) return localKey;
 
   const fetchFn = opts.fetchFn;
   const apiOrigin = opts.apiOrigin || _resolvePushApiOrigin(opts.explicitApiOrigin);
@@ -443,7 +457,7 @@ async function _resolveVapidPublicKey(explicitKey, opts = {}) {
     if (res && res.ok && typeof res.json === 'function') {
       const data = await res.json();
       const key = typeof data?.vapidPublicKey === 'string' ? data.vapidPublicKey.trim() : '';
-      if (key) {
+      if (key && isValidVapidPublicKey(key)) {
         _cachedVapidPublicKey = key;
         return key;
       }
@@ -452,7 +466,44 @@ async function _resolveVapidPublicKey(explicitKey, opts = {}) {
   return '';
 }
 
-export function getPushSupportState() {
+export function isValidVapidPublicKey(key) {
+  if (typeof key !== 'string') return false;
+  const trimmed = key.trim();
+  if (!trimmed || trimmed === DUMMY_CODELAB_VAPID_KEY) return false;
+  if (/^REPLACE_WITH_/i.test(trimmed)) return false;
+  return VAPID_BASE64URL_RE.test(trimmed);
+}
+
+export function isValidPushApiOrigin(origin) {
+  if (typeof origin !== 'string' || !origin.trim()) return false;
+  try {
+    const parsed = new URL(origin.trim());
+    if (parsed.protocol === 'https:') return Boolean(parsed.hostname);
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function getPushSupportState(opts = {}) {
+  const hasNotif = typeof Notification !== 'undefined';
+  const currentPermission = hasNotif ? Notification.permission || 'default' : 'unsupported';
+  const vapidKey = _resolveLocalVapidPublicKey(opts?.vapidPublicKey);
+  const apiOrigin = _resolvePushApiOrigin(opts?.apiOrigin);
+  if (!isValidVapidPublicKey(vapidKey) || !isValidPushApiOrigin(apiOrigin)) {
+    return {
+      supported: false,
+      permission: currentPermission,
+      isIOSNonStandalone: false,
+      reason: 'unconfigured',
+    };
+  }
   if (isIOSNonStandalone()) {
     return {
       supported: false,
@@ -461,7 +512,6 @@ export function getPushSupportState() {
       reason: 'ios_not_standalone',
     };
   }
-  const hasNotif = typeof Notification !== 'undefined';
   const hasSw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
   const hasPush =
     typeof PushManager !== 'undefined' ||
@@ -469,7 +519,7 @@ export function getPushSupportState() {
   if (!hasNotif || !hasSw || !hasPush) {
     return {
       supported: false,
-      permission: hasNotif ? Notification.permission || 'default' : 'unsupported',
+      permission: currentPermission,
       isIOSNonStandalone: false,
       reason: 'unsupported',
     };
@@ -508,7 +558,14 @@ export function enablePushReminders(opts = {}) {
     const lang = _remLang(opts);
     const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
     const entrySource = _resolveEntrySource(opts);
-    const support = getPushSupportState();
+    const support = getPushSupportState({
+      vapidPublicKey: opts.vapidPublicKey,
+      apiOrigin: opts.apiOrigin,
+    });
+
+    if (support.reason === 'unconfigured') {
+      return { ok: false, reason: 'unconfigured' };
+    }
 
     if (support.isIOSNonStandalone) {
       const evParams = { method: 'web_push', reason: 'ios_not_standalone' };
@@ -645,6 +702,14 @@ export function updatePushReminderSchedule(opts = {}) {
   return (async () => {
     const current = getReminderPrefs();
     if (!current.pushEnabled) return { ok: false, reason: 'not_enabled' };
+
+    const support = getPushSupportState({
+      vapidPublicKey: opts.vapidPublicKey,
+      apiOrigin: opts.apiOrigin,
+    });
+    if (support.reason === 'unconfigured') {
+      return { ok: false, reason: 'unconfigured' };
+    }
 
     const lang = _remLang(opts);
     const time = normalizeReminderTime(opts.time ?? current.time);
@@ -822,6 +887,42 @@ export function trackPushLanding(global = typeof window !== 'undefined' ? window
         method: 'web_push',
         entry_source: 'push_notification',
       });
+    }
+
+    if (sp.get('next_unplayed') === '1') {
+      const pathname = String(global?.location?.pathname || '/');
+      const isLobbyPath = /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(pathname);
+      const progressApi =
+        typeof FootyDailyProgress !== 'undefined'
+          ? FootyDailyProgress
+          : global?.FootyUI?.FootyDailyProgress;
+      if (isLobbyPath && progressApi && typeof progressApi.getSnapshot === 'function') {
+        const snapshot = progressApi.getSnapshot({ lang: getLocale(), context: 'hub' });
+        const nextUrl = !snapshot?.allCompleted && snapshot?.nextGame?.url;
+        if (nextUrl && global?.location) {
+          const target = new URL(nextUrl, global.location.origin || 'https://playmaker.best');
+          for (const utmKey of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+            const val = sp.get(utmKey);
+            if (val && !target.searchParams.has(utmKey)) {
+              target.searchParams.set(utmKey, val);
+            }
+          }
+          const resolved = `${target.pathname}${target.search}${target.hash}`;
+          if (typeof global.location.replace === 'function') {
+            global.location.replace(resolved);
+          } else {
+            global.location.href = resolved;
+          }
+        } else if (typeof global?.history?.replaceState === 'function') {
+          sp.delete('next_unplayed');
+          const cleanQs = sp.toString();
+          global.history.replaceState(
+            null,
+            '',
+            `${pathname}${cleanQs ? `?${cleanQs}` : ''}${global.location?.hash || ''}`
+          );
+        }
+      }
     }
   } catch (_) {}
 }

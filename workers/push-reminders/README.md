@@ -32,12 +32,14 @@ Automated deployment runs via `.github/workflows/deploy_push_worker.yml` using r
    ```bash
    npx wrangler d1 migrations apply playmaker-push-reminders --remote
    ```
-3. Configure secrets:
+3. Configure secrets (never commit private keys or API tokens):
    ```bash
    npx wrangler secret put VAPID_PUBLIC_KEY
    npx wrangler secret put VAPID_PRIVATE_KEY
    ```
-4. Deploy and bind custom domain `push.playmaker.best` (allowlisted in `firebase.json` CSP `connect-src`):
+4. Validate config and deploy with custom domain `push.playmaker.best` (allowlisted in `firebase.json` CSP `connect-src`):
    ```bash
-   npx wrangler deploy
+   npm run deploy
    ```
+   `npm run check:deploy` fails fast if `wrangler.toml` contains an unprovisioned placeholder or if production client bundles ship the dummy codelab VAPID key.
+5. Inject the production public VAPID key into the client build via `PLAYMAKER_VAPID_PUBLIC_KEY` (when running `npm run build:runtime`) or at runtime via `window.__FA_VAPID_PUBLIC_KEY__`. Unconfigured builds automatically hide the push toggle and fall back to `.ics` and Google Calendar controls.

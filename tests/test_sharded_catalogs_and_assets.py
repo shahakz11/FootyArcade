@@ -854,7 +854,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # live in games/footy-gameplay-deferred.min.css; shared .fa-streak-risk-* rules are
         # consolidated in src/footy-ui/css/streak-risk-banner.css inside
         # games/footy-ui-deferred.min.css; cap raised from 12,500 B raw / 3,100 B gz9 to
-        # 13,500 B raw / 3,300 B gz9 for Editorial Sports high-contrast overrides in PR #1167)
+        # 13,500 B raw / 3,300 B gz9 for [data-contrast='high'] Editorial Sports streak-risk
+        # banner overrides added in PR #1167)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
@@ -872,7 +873,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             gzip.compress(gameplay_deferred_min_css.encode("utf-8"), compresslevel=9)
         )
         # Gameplay deferred CSS budget (raw cap raised from 12,500 B to 13,000 B for
-        # high-contrast .fa-post-game-next-cta[data-cta-mode='resume'] styles in PR #1167)
+        # high-contrast Editorial Sports gameplay.css overrides added in PR #1167)
         self.assertLessEqual(
             gameplay_deferred_raw_bytes,
             13000,
