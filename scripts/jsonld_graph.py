@@ -307,7 +307,7 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     # 2 Trivia Hubs (EN + ES)
     "trivia/index.html",
     "es/trivia/index.html",
-    # 17 Trust, Press & Legal Pages (6 EN + 6 ES + 5 PT)
+    # 18 Trust, Press & Legal Pages (6 EN + 6 ES + 6 PT)
     "about.html",
     "es/about.html",
     "pt/about.html",
@@ -316,6 +316,7 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "pt/contact.html",
     "marketing.html",
     "es/marketing.html",
+    "pt/marketing.html",
     "report-bug.html",
     "es/report-bug.html",
     "pt/report-bug.html",
