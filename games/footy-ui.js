@@ -8995,6 +8995,8 @@
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
   const OFFLINE_Q_KEY = 'playmaker_offline_telemetry_queue';
+  const OFFLINE_Q_LOCK_KEY = 'playmaker_offline_telemetry_replay_lock';
+  const OFFLINE_Q_LOCK_TTL_MS = 15000;
   const OFFLINE_Q_MAX = 100;
   const n0 = (v) => (typeof v === 'number' ? v : 0);
   const isOffLine = () => typeof navigator < 'u' && navigator?.onLine === false;
@@ -9080,8 +9082,20 @@
     );
   }
 
+  const stripOfflineMeta = (e) => {
+    if (!isAObj(e) || (!('_oqId' in e) && !('_oqRaw' in e))) return e;
+    const clean = { ...e };
+    delete clean._oqId;
+    delete clean._oqRaw;
+    return clean;
+  };
+
   const serializeBatchEnvelope = (events) =>
-    JSON.stringify({ type: 'analytics_batch', action: 'analytics_batch', events });
+    JSON.stringify({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: events.map(stripOfflineMeta),
+    });
 
   const overBatchCap = (arr) =>
     arr.length > BATCH_SERVER_MAX_EVENTS || batchBytes(arr) > BATCH_MAX_BYTES;
@@ -9090,29 +9104,158 @@
     batchFlushTimer !== null &&
     (safeTry(() => clearTimeout(batchFlushTimer)), (batchFlushTimer = null));
 
-  let activeReplayPromises = null;
+  let activeReplayItemMeta = null;
+  let activeReplayLockToken = null;
+  let activeReplayDeliveries = null;
+  let offlineQSeq = 0;
+
+  const nextOfflineQId = () =>
+    `oq_${Date.now().toString(36)}_${(++offlineQSeq).toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+  const hasOfflineQId = (e) => isAStr(e?._oqId) && !!e._oqId;
+
+  const readOfflineReplayLock = () =>
+    safeTry(() => JSON.parse(LS()?.getItem(OFFLINE_Q_LOCK_KEY) || 'null'), null);
+
+  const acquireOfflineReplayLock = () => {
+    if (activeReplayLockToken) return null;
+    const now = Date.now(),
+      existing = readOfflineReplayLock();
+    if (isAObj(existing) && typeof existing.exp === 'number' && existing.exp > now) return null;
+    const token = nextOfflineQId();
+    safeTry(() =>
+      LS()?.setItem(OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }))
+    );
+    const stored = readOfflineReplayLock();
+    if (isAObj(stored) && isAStr(stored.token) && stored.token !== token) return null;
+    activeReplayLockToken = token;
+    return token;
+  };
+
+  const releaseOfflineReplayLock = (token) => {
+    if (!token || activeReplayLockToken !== token) return;
+    activeReplayLockToken = null;
+    activeReplayDeliveries = null;
+    const stored = readOfflineReplayLock();
+    if (!isAObj(stored) || stored.token === token) {
+      safeTry(() => LS()?.removeItem(OFFLINE_Q_LOCK_KEY));
+    }
+  };
+
+  const finalizeOfflineReplayLock = () => {
+    if (!activeReplayDeliveries) return;
+    const token = activeReplayLockToken,
+      deliveries = activeReplayDeliveries;
+    activeReplayDeliveries = null;
+    if (!token) return;
+    if (deliveries.length) {
+      Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
+    } else {
+      releaseOfflineReplayLock(token);
+    }
+  };
 
   const persistOfflineQ = (events) => {
     if (!events?.length || FootyConsent.getConsent() !== 'granted') return;
     const q = readOfflineQ() || [];
-    for (const e of events) if (isEv(e)) q.push(e);
+    for (const e of events) {
+      if (isEv(e)) q.push({ ...stripOfflineMeta(e), _oqId: nextOfflineQId() });
+    }
     safeTry(() => LS()?.setItem(OFFLINE_Q_KEY, JSON.stringify(q.slice(-OFFLINE_Q_MAX))));
   };
 
+  const pruneOfflineQItems = (confirmedItems) => {
+    if (!confirmedItems?.length) return;
+    if (FootyConsent.getConsent() !== 'granted') return rmOfflineQ();
+    const raw = safeTry(() => LS()?.getItem(OFFLINE_Q_KEY));
+    if (!raw) return;
+    const stored = safeTry(() => JSON.parse(raw), null);
+    if (!isAArr(stored)) return rmOfflineQ();
+    const confirmedIds = new Set(),
+      confirmedLegacy = new Map();
+    for (const item of confirmedItems) {
+      if (isAStr(item._oqRaw) && item._oqRaw) {
+        confirmedLegacy.set(item._oqRaw, (confirmedLegacy.get(item._oqRaw) || 0) + 1);
+      } else if (hasOfflineQId(item)) {
+        confirmedIds.add(item._oqId);
+      }
+    }
+    const now = Date.now(),
+      remaining = [];
+    for (const it of stored) {
+      if (!isEv(it) || now - Date.parse(it.timestamp) > 6048e5) continue;
+      if (hasOfflineQId(it) && confirmedIds.has(it._oqId)) {
+        confirmedIds.delete(it._oqId);
+        continue;
+      }
+      if (!hasOfflineQId(it) && confirmedLegacy.size) {
+        const key = safeTry(() => JSON.stringify(it), ''),
+          cnt = confirmedLegacy.get(key) || 0;
+        if (cnt > 0) {
+          if (cnt === 1) confirmedLegacy.delete(key);
+          else confirmedLegacy.set(key, cnt - 1);
+          continue;
+        }
+      }
+      remaining.push(it);
+    }
+    if (!remaining.length) {
+      rmOfflineQ();
+    } else if (FootyConsent.getConsent() === 'granted') {
+      safeTry(() => LS()?.setItem(OFFLINE_Q_KEY, JSON.stringify(remaining.slice(-OFFLINE_Q_MAX))));
+    }
+  };
+
+  async function validateBatchResponse(res) {
+    if (
+      !res ||
+      res.ok === false ||
+      (typeof res.status === 'number' && (res.status < 200 || res.status >= 300))
+    ) {
+      return false;
+    }
+    let data;
+    if (typeof res.text === 'function') {
+      const raw = await res.text();
+      if (!isAStr(raw) || !raw.trim()) return true;
+      data = safeTry(() => JSON.parse(raw), null);
+      if (!isAObj(data)) return false;
+    } else if (typeof res.json === 'function') {
+      data = await res.json();
+      if (data == null) return true;
+      if (!isAObj(data)) return false;
+    } else {
+      return true;
+    }
+    if (data.status === 'error' || data.code === 'lock_timeout' || data.retryable === true) {
+      return false;
+    }
+    return data.status === 'success' || data.status === 'ignored' || data.status === undefined;
+  }
+
   function dispatchBatchPayload(chunkEvents, useBeacon) {
     const serializedPayload = serializeBatchEnvelope(chunkEvents);
-    const isReplay = !!activeReplayPromises;
-    const onErr = (err) => (
-      console.error('Track:', err),
-      !isReplay && persistOfflineQ(chunkEvents),
-      false
-    );
+    const replayItems = [],
+      liveEvents = [];
+    for (const ev of chunkEvents) {
+      if (hasOfflineQId(ev)) replayItems.push(ev);
+      else liveEvents.push(ev);
+    }
+    const onResult = (delivered) => {
+      if (delivered) {
+        if (replayItems.length) pruneOfflineQItems(replayItems);
+      } else if (liveEvents.length) {
+        persistOfflineQ(liveEvents);
+      }
+      return delivered;
+    };
+    const onErr = (err) => (console.error('Track:', err), onResult(false));
     let p;
     if (
       useBeacon &&
       safeTry(() => navigator?.sendBeacon?.(FEEDBACK_WEBHOOK_URL, serializedPayload))
     ) {
-      p = Promise.resolve(true);
+      p = Promise.resolve(onResult(true));
     } else if (typeof fetch !== 'function') {
       p = Promise.resolve(false);
     } else {
@@ -9122,20 +9265,21 @@
       try {
         p = fetch(FEEDBACK_WEBHOOK_URL, {
           method: 'POST',
-          mode: 'no-cors',
+          mode: 'cors',
           keepalive: true,
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serializedPayload,
           ...(ac && { signal: ac.signal }),
         })
-          .then(() => true, onErr)
+          .then(validateBatchResponse)
+          .then(onResult, onErr)
           .finally(() => t && clearTimeout(t));
       } catch (err) {
         if (t) clearTimeout(t);
         p = Promise.resolve(onErr(err));
       }
     }
-    activeReplayPromises?.push(p);
+    if (replayItems.length && activeReplayDeliveries) activeReplayDeliveries.push(p);
     return p;
   }
 
@@ -9158,7 +9302,11 @@
     }
 
     const pending = outboundBatchQueue.splice(0);
-    if (isOffLine()) return (!activeReplayPromises && persistOfflineQ(pending), 0);
+    if (isOffLine()) {
+      const livePending = pending.filter((e) => !hasOfflineQId(e));
+      if (livePending.length) persistOfflineQ(livePending);
+      return 0;
+    }
     let sentChunks = 0,
       chunk = [];
     const send = (c) => (dispatchBatchPayload(c, useBeacon), sentChunks++);
@@ -9180,8 +9328,11 @@
     try {
       return fn();
     } finally {
-      if (!--batchHoldDepth && flushOnExit && outboundBatchQueue.length) {
-        flushWithBeacon(pendingBatchUseBeacon);
+      if (!--batchHoldDepth) {
+        if (flushOnExit && outboundBatchQueue.length) {
+          flushWithBeacon(pendingBatchUseBeacon);
+        }
+        finalizeOfflineReplayLock();
       }
     }
   }
@@ -9235,13 +9386,25 @@
     const c = FootyConsent.getConsent();
     if (c === 'denied') return (rmOfflineQ(), 0);
     if (c !== 'granted' || isOffLine()) return 0;
+    if (!safeTry(() => LS()?.getItem(OFFLINE_Q_KEY))) return 0;
+    const token = acquireOfflineReplayLock();
+    if (!token) return 0;
     const valid = readOfflineQ();
-    if (!valid?.length) return (valid && rmOfflineQ(), 0);
-    const deliveries = (activeReplayPromises = []);
+    if (!valid?.length) {
+      if (valid) rmOfflineQ();
+      releaseOfflineReplayLock(token);
+      return 0;
+    }
+    activeReplayDeliveries = [];
     try {
       withBatchHold(() => {
         const origin = W()?.location?.origin || '';
         for (const it of valid) {
+          const hasId = hasOfflineQId(it);
+          activeReplayItemMeta = {
+            _oqId: hasId ? it._oqId : nextOfflineQId(),
+            ...(!hasId && { _oqRaw: safeTry(() => JSON.stringify(it), '') }),
+          };
           trackEvent(
             it.eventName,
             {
@@ -9261,10 +9424,8 @@
         }
       });
     } finally {
-      activeReplayPromises = null;
-    }
-    if (deliveries.length) {
-      Promise.all(deliveries).then((rs) => rs.every(Boolean) && rmOfflineQ());
+      activeReplayItemMeta = null;
+      if (!batchHoldDepth) finalizeOfflineReplayLock();
     }
     return valid.length;
   }
@@ -9308,7 +9469,7 @@
   const detachGameStartListeners = () => toggleStartListeners('removeEventListener');
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
-    const isOff = !!activeReplayPromises;
+    const isOff = !!activeReplayItemMeta;
     if (SOLO_GAMEPLAY_EVENTS.has(eventName) && !isOff && isPassAndPlayActive()) {
       return;
     }
@@ -9463,6 +9624,10 @@
     }
     if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
       payload.is_replay = true;
+    }
+    if (isOff) {
+      payload._oqId = activeReplayItemMeta._oqId;
+      if (activeReplayItemMeta._oqRaw) payload._oqRaw = activeReplayItemMeta._oqRaw;
     }
 
     const isEnd = eventName === 'game_end';

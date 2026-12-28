@@ -4,9 +4,7 @@
   flex-direction: column;
   overflow: hidden;
 }
-.fa-dropdown-shell.hidden,
-.fa-dropdown-listbox.hidden,
-.fa-dropdown-feedback.hidden {
+:is(.fa-dropdown-shell, .fa-dropdown-listbox, .fa-dropdown-feedback).hidden {
   display: none;
 }
 .fa-dropdown-listbox {
