@@ -2,6 +2,7 @@
 import { _tKey, isLeagueLoadInFlight } from './core.js';
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
+import { hasPwaAutoPromptEligibility } from './pwa-prompt-buffer.js';
 import {
   bindAnalyticsFlushListeners,
   clearAnalyticsBatchQueue,
@@ -58,6 +59,7 @@ export const FootyConsent = {
       s.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
       if (!isGranted) s.removeItem('footy_visitor_id');
     } catch {}
+    hasPwaAutoPromptEligibility();
 
     if (!isGranted) {
       try {
