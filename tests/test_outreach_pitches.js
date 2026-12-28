@@ -86,7 +86,7 @@ function loadOutreachCode(scriptProperties = {}) {
   vm.createContext(sandbox);
   vm.runInContext(
     code +
-      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, OUTREACH_PRIVACY_EN, OUTREACH_PRIVACY_ES, OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES, sanitizeUtmSlug, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
+      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, OUTREACH_PRIVACY_EN, OUTREACH_PRIVACY_ES, OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES, sanitizeUtmSlug, normalizeProspectSlug, sanitizeProspectCompanyName, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
     sandbox,
     { filename: 'gas_outreach/Code.js' }
   );
@@ -660,6 +660,54 @@ function run() {
   );
   console.log(
     '  ✓ Verified auditPitch enforces supportsPassAndPlay === true when Pass & Play / Pasar y Jugar is mentioned'
+  );
+
+  // Verify buildDynamicOutreachPitch sanitizes multiline, em-dash, and >40-char company names
+  const dirtyPitchCases = [
+    {
+      company:
+        '  \n  Fantasy Premier League, Official Fantasy Football Game of the Premier League\n',
+      domain: 'fantasy.premierleague.com',
+      expectedCompany: 'Fantasy Premier League',
+      expectedSlug: 'fantasy_premier_league',
+    },
+    {
+      company: 'One Seventy Nine — AI Football Analytics for Modern Clubs',
+      domain: 'oneseventynine.ai',
+      expectedCompany: 'One Seventy Nine',
+      expectedSlug: 'one_seventy_nine',
+    },
+    {
+      company: 'Home of Live Sport, Breaking Football News, Transfers & Opinion',
+      domain: 'talksport.com',
+      expectedCompany: 'Talksport',
+      expectedSlug: 'talksport',
+    },
+  ];
+  for (const tc of dirtyPitchCases) {
+    const pitch = outreach.buildDynamicOutreachPitch({
+      company: tc.company,
+      domain: tc.domain,
+      categoryKey: 'editorial',
+      isSpanish: false,
+    });
+    assert.ok(!/[\r\n]/.test(pitch.subject), `Subject must be single-line for ${tc.domain}`);
+    assert.ok(!pitch.subject.includes('—'), `Subject must not include em-dash for ${tc.domain}`);
+    assert.ok(
+      pitch.subject.includes(tc.expectedCompany),
+      `Subject must include clean brand "${tc.expectedCompany}", got "${pitch.subject}"`
+    );
+    assert.ok(
+      pitch.body.startsWith(`Hi ${tc.expectedCompany} Editorial Team,`),
+      `Greeting must use clean brand "${tc.expectedCompany}"`
+    );
+    assert.ok(
+      pitch.body.includes(`utm_source=${tc.expectedSlug}`),
+      `UTM must include clean utm_source=${tc.expectedSlug}`
+    );
+  }
+  console.log(
+    '  ✓ Verified buildDynamicOutreachPitch sanitizes multiline, em-dash, and tagline company names in subjects, greetings, and UTMs'
   );
 
   console.log('\n🎉 ALL OUTREACH PITCHES AUDIT & SYNC TESTS PASSED!');
