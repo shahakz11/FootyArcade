@@ -3751,17 +3751,18 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "' during the " +
       yearRange +
       ' span (official club aliases/name variants are accepted).\n' +
-      "   * The 'goals' field MUST be the player's senior goals scored specifically for '" +
+      '   * Qualifying competitions ONLY: Big-5 top-flight leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1) plus UEFA Champions League and UEFA Europa League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n' +
+      "   * The 'goals' field MUST be the player's qualifying goals scored specifically for '" +
       parsedTopScorers.club +
       "' within " +
       yearRange +
-      " (do NOT include goals scored for other clubs or outside that year range). If the player joined '" +
+      " in those qualifying competitions ONLY (do NOT include goals scored in excluded competitions, for other clubs, or outside that year range). In 'reason', you MUST list the qualifying competitions counted. If the player joined '" +
       parsedTopScorers.club +
       "' before " +
       parsedTopScorers.startYear +
       ', you MUST subtract all pre-' +
       parsedTopScorers.startYear +
-      ' seasons and NEVER use their full club career total; if exact per-season splits cannot be verified, you MUST return accepted=false.\n' +
+      ' seasons with explicit per-season or subtraction figures and NEVER use their full club career total; if exact per-season splits cannot be verified, you MUST return accepted=false.\n' +
       "   * You MUST return 'club' matching '" +
       parsedTopScorers.club +
       "' and 'year' within " +
@@ -4286,6 +4287,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
           success: true,
           parsed: evaluated.parsed,
           modelUsed: evaluated.modelUsed,
+          usedSearch: useSearch,
           rawResponse: evaluated.rawResponse,
           errorDetails: batchErrors.join(' | '),
           attemptIndex: attemptCount,
@@ -4629,6 +4631,7 @@ function handleVarCheck(payload) {
       }
 
       let success = false;
+      let usedSearchGrounding = false;
       const tierOutcome = runVarModelTierBatch_(waterfallSteps, prompt, geminiApiKey, llmStartMs);
       if (tierOutcome.rawResponse) {
         rawResponse = tierOutcome.rawResponse;
@@ -4641,6 +4644,7 @@ function handleVarCheck(payload) {
         const parsed = tierOutcome.parsed;
         tierUsed = tierOutcome.attemptIndex || 1;
         modelUsed = tierOutcome.modelUsed;
+        usedSearchGrounding = tierOutcome.usedSearch === true;
         varResult.accepted = parsed.accepted === true;
         rawParsedReason = sanitizeVarText(parsed.reason || '', 400);
         varResult.reason = sanitizeVarText(
@@ -4837,23 +4841,36 @@ function handleVarCheck(payload) {
               parsedTheme.club +
               '.';
           } else if (parsedTheme.mode === 'club_span') {
-            const spanCheck = validateClubSpanYearWindow_(
-              varResult.year,
-              rawParsedReason,
-              parsedTheme.startYear,
-              parsedTheme.endYear
+            const compScopeCheck = validateClubSpanCompetitionScope_(
+              varResult.stat,
+              rawParsedReason
             );
-            if (!spanCheck.valid) {
+            if (!compScopeCheck.valid) {
               varResult.accepted = false;
-              varResult.reason =
-                spanCheck.reason ||
-                'VAR could not verify that ' +
-                  guess +
-                  ' scored those goals within ' +
-                  parsedTheme.startYear +
-                  '–' +
-                  parsedTheme.endYear +
-                  '.';
+              varResult.reason = compScopeCheck.reason;
+            } else {
+              const spanCheck = validateClubSpanYearWindow_(
+                varResult.year,
+                rawParsedReason,
+                parsedTheme.startYear,
+                parsedTheme.endYear,
+                {
+                  isUngrounded: !usedSearchGrounding,
+                  stat: varResult.stat,
+                }
+              );
+              if (!spanCheck.valid) {
+                varResult.accepted = false;
+                varResult.reason =
+                  spanCheck.reason ||
+                  'VAR could not verify that ' +
+                    guess +
+                    ' scored those goals within ' +
+                    parsedTheme.startYear +
+                    '–' +
+                    parsedTheme.endYear +
+                    '.';
+              }
             }
           }
         } else if (gameId === 'anyone_but') {
@@ -8811,16 +8828,77 @@ function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
 }
 
 /**
- * Validates varResult.year and any year spans in rawParsedReason against [startYear, endYear]
- * for top_scorers club_span puzzles. Rejects missing/out-of-window years and pre-startYear
- * career spans that lack an explicit in-window subtraction/subtotal.
+ * Deterministically rejects club_span Top Scorers approvals whose stat or reason
+ * cites excluded second-tier/lower-division leagues, domestic cups, Conference League,
+ * or unfiltered all-competitions totals as the basis for the goal tally.
  */
-function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearStr) {
+function validateClubSpanCompetitionScope_(statStr, reasonStr) {
+  const foldDiacritics = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  const statText = foldDiacritics(statStr);
+  // Strip explicit exclusion clauses in reason (e.g. "excluding FA Cup and Championship goals")
+  // so valid responses echoing the exclusion rule are not falsely rejected.
+  const reasonText = foldDiacritics(reasonStr).replace(
+    /\b(?:exclud(?:ing|ed|es)|not\s+(?:counting|including)|without|minus)\s+[^.;,)]+/gi,
+    ' '
+  );
+
+  const excludedCompRe =
+    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?|(?:uefa\s+)?(?:europa\s+)?conference\s+league)\b/i;
+
+  const statExcludedMatch = statText.match(excludedCompRe);
+  if (statExcludedMatch) {
+    return {
+      valid: false,
+      reason:
+        statExcludedMatch[0] +
+        ' goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+    };
+  }
+
+  const reasonExcludedMatch = reasonText.match(excludedCompRe);
+  if (reasonExcludedMatch) {
+    return {
+      valid: false,
+      reason:
+        reasonExcludedMatch[0] +
+        ' goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+    };
+  }
+
+  const allCompRe =
+    /\b(?:across\s+all\s+competitions|in\s+all\s+competitions|all[\s-]+competitions?\s+(?:totals?|goals?))\b/i;
+  if (allCompRe.test(statText) || allCompRe.test(reasonText)) {
+    return {
+      valid: false,
+      reason:
+        'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
+    };
+  }
+
+  return { valid: true, reason: '' };
+}
+
+/**
+ * Validates varResult.year and any year spans/seasons in rawParsedReason against
+ * [startYear, endYear] for top_scorers club_span puzzles. Rejects missing/out-of-window
+ * years, pre-startYear career spans or standalone years that lack an explicit in-window
+ * subtraction/subtotal, full-career totals without subtraction, and ungrounded fallback
+ * responses that omit explicit qualifying competition and in-window season evidence.
+ */
+function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearStr, options) {
   const startY = parseInt(startYearStr, 10);
   const endY = parseInt(endYearStr, 10);
   if (!Number.isFinite(startY) || !Number.isFinite(endY) || startY > endY) {
     return { valid: false, reason: 'Unable to verify valid puzzle year window.' };
   }
+
+  const opts = options && typeof options === 'object' ? options : {};
+  const isUngrounded = opts.isUngrounded === true;
+  const statText = String(opts.stat || '');
 
   const yearMatches = String(yearStr || '').match(/\b(?:19|20)\d{2}\b/g);
   if (!yearMatches || yearMatches.length === 0) {
@@ -8847,8 +8925,21 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     }
   }
 
-  const reason = String(reasonStr || '');
-  if (!reason) return { valid: true, reason: '' };
+  const reason = String(reasonStr || '').trim();
+  if (!reason) {
+    if (isUngrounded) {
+      return {
+        valid: false,
+        reason:
+          'Ungrounded VAR response is missing qualifying competition and in-window season evidence for ' +
+          startY +
+          '–' +
+          endY +
+          '.',
+      };
+    }
+    return { valid: true, reason: '' };
+  }
 
   const spans = [];
   const dashOrToRe =
@@ -8863,16 +8954,49 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     spans.push({ start: parseInt(sm[1], 10), end: parseInt(sm[2], 10) });
   }
 
-  if (spans.length === 0) return { valid: true, reason: '' };
+  const seasonTokens = [];
+  const seasonRe = /\b((?:19|20)\d{2})\s*[/–-]\s*(\d{2})\b/g;
+  let ssm;
+  while ((ssm = seasonRe.exec(reason)) !== null) {
+    const sy = parseInt(ssm[1], 10);
+    if (Number.isFinite(sy)) {
+      seasonTokens.push(sy);
+    }
+  }
 
-  const hasExplicitInWindowSpan = spans.some((sp) => {
-    return sp.start >= startY && sp.end <= endY && sp.start <= sp.end;
-  });
+  const hasExplicitInWindowSpan =
+    spans.some((sp) => {
+      return sp.start >= startY && sp.end <= endY && sp.start <= sp.end;
+    }) ||
+    seasonTokens.some((sy) => {
+      return sy >= startY && sy <= endY;
+    });
+
   const hasExplicitSubtractionLanguage =
-    /\b(?:subtract(?:ed|ing)?|exclud(?:ed|ing)?|pre-(?:19|20)\d{2}|in-window|after\s+(?:19|20)\d{2}|from\s+(?:19|20)\d{2}\s+onward|since\s+(?:19|20)\d{2})\b/i.test(
+    /\b(?:subtract(?:ed|ing)?|exclud(?:ed|ing)?|pre-(?:19|20)\d{2}|in-window|after\s+(?:19|20)\d{2}|from\s+(?:19|20)\d{2}\s+onward|since\s+(?:19|20)\d{2}|post-(?:19|20)\d{2})\b/i.test(
       reason
     );
   const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
+
+  const hasQualifyingCompetitionEvidence =
+    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|big[\s-]*5|top[\s-]*flight)\b/i.test(
+      statText + ' ' + reason
+    );
+
+  const hasFullCareerLanguage =
+    /\b(?:full\s+(?:club\s+)?career|career\s+totals?|career\s+goals?|all[\s-]*time|in\s+his\s+(?:club\s+)?career|overall\s+(?:club\s+)?totals?|total\s+goals?\s+for\s+the\s+club)\b/i.test(
+      statText + ' ' + reason
+    );
+
+  if (hasFullCareerLanguage && !hasExplicitInWindowSubtotal) {
+    return {
+      valid: false,
+      reason:
+        'Cited full-career total lacks an explicit post-' +
+        startY +
+        ' subtotal in qualifying competitions.',
+    };
+  }
 
   for (let i = 0; i < spans.length; i++) {
     const sp = spans[i];
@@ -8908,6 +9032,54 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
       return {
         valid: false,
         reason: 'Cited scoring span (' + sp.start + '–' + sp.end + ') extends beyond ' + endY + '.',
+      };
+    }
+  }
+
+  // Catch standalone pre-startYear years (e.g. "joined in 2010", "2010/11") that did not form a YYYY-YYYY span
+  const allReasonYears = reason.match(/\b(?:19|20)\d{2}\b/g) || [];
+  let earliestPreStartYear = null;
+  for (let i = 0; i < allReasonYears.length; i++) {
+    const ry = parseInt(allReasonYears[i], 10);
+    if (Number.isFinite(ry) && ry < startY) {
+      if (earliestPreStartYear === null || ry < earliestPreStartYear) {
+        earliestPreStartYear = ry;
+      }
+    }
+  }
+  if (earliestPreStartYear !== null && !hasExplicitInWindowSubtotal) {
+    return {
+      valid: false,
+      reason:
+        'Cited pre-' +
+        startY +
+        ' tenure (' +
+        earliestPreStartYear +
+        ') without an explicit post-' +
+        startY +
+        ' subtotal or per-season split.',
+    };
+  }
+
+  if (isUngrounded) {
+    if (!hasQualifyingCompetitionEvidence) {
+      return {
+        valid: false,
+        reason:
+          'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
+      };
+    }
+    if (!hasExplicitInWindowSpan) {
+      return {
+        valid: false,
+        reason:
+          'Ungrounded VAR response must include an explicit post-' +
+          startY +
+          ' span or per-season split within ' +
+          startY +
+          '–' +
+          endY +
+          '.',
       };
     }
   }
