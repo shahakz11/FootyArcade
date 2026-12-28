@@ -551,7 +551,29 @@ function acquireSheetWriteLock_(timeoutMs) {
 }
 
 /**
- * Safely releases a lock handle acquired via acquireSheetWriteLock_(), swallowing
+ * Flushes pending SpreadsheetApp mutations immediately when available, swallowing
+ * transient flush errors with a warning so lock release never fails or leaks depth.
+ */
+function safeSpreadsheetFlush_(contextLabel) {
+  if (
+    typeof SpreadsheetApp !== 'undefined' &&
+    SpreadsheetApp &&
+    typeof SpreadsheetApp.flush === 'function'
+  ) {
+    try {
+      SpreadsheetApp.flush();
+      return true;
+    } catch (flushErr) {
+      console.warn((contextLabel || 'Sheet write') + ' SpreadsheetApp.flush() failed:', flushErr);
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Safely releases a lock handle acquired via acquireSheetWriteLock_(), flushing
+ * pending SpreadsheetApp writes on the outermost lock release and swallowing
  * release errors with a warning so handler responses never fail after a write.
  */
 function releaseSheetWriteLock_(lockHandle, contextLabel) {
@@ -561,6 +583,13 @@ function releaseSheetWriteLock_(lockHandle, contextLabel) {
     lockHandle.lock &&
     typeof lockHandle.lock.releaseLock === 'function'
   ) {
+    try {
+      if (activeSheetWriteLockDepth_ === 1) {
+        safeSpreadsheetFlush_(contextLabel);
+      }
+    } catch (flushErr) {
+      console.warn((contextLabel || 'Sheet write') + ' flush failed:', flushErr);
+    }
     try {
       lockHandle.lock.releaseLock();
     } catch (releaseErr) {
@@ -3448,20 +3477,20 @@ function colIndexToLetter_(colIndex) {
 }
 
 /**
- * Returns the cached header array for a Sheets v4 fast path when the sheet's init key is warm.
- * Falls back to config.defaultHeaders only when initCacheKey is warm without a cached header array,
- * and returns null on cold start so callers fall back to SpreadsheetApp header ensures.
+ * Returns the cached header array for a Sheets v4 fast path when the sheet's init key (if any)
+ * is warm and the cached Row 1 headers pass validation. Returns null on cold start, expiry, or
+ * invalid cached headers so callers fall back to SpreadsheetApp header ensures.
  */
 function getCachedSheetHeadersForV4_(config, initCacheKey) {
+  if (!config || !config.cacheKey) {
+    return null;
+  }
   if (initCacheKey && !safeCacheGetJson_(initCacheKey)) {
     return null;
   }
   const cachedHeaders = safeCacheGetJson_(config.cacheKey);
   if (hasValidSheetHeaders_(cachedHeaders, config)) {
     return cachedHeaders.slice();
-  }
-  if (initCacheKey) {
-    return config.defaultHeaders.slice();
   }
   return null;
 }
@@ -3722,17 +3751,18 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "' during the " +
       yearRange +
       ' span (official club aliases/name variants are accepted).\n' +
-      "   * The 'goals' field MUST be the player's senior goals scored specifically for '" +
+      '   * Qualifying competitions ONLY: Big-5 top-flight leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1) plus UEFA Champions League and UEFA Europa League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n' +
+      "   * The 'goals' field MUST be the player's qualifying goals scored specifically for '" +
       parsedTopScorers.club +
       "' within " +
       yearRange +
-      " (do NOT include goals scored for other clubs or outside that year range). If the player joined '" +
+      " in those qualifying competitions ONLY (do NOT include goals scored in excluded competitions, for other clubs, or outside that year range). In 'reason', you MUST list the qualifying competitions counted. If the player joined '" +
       parsedTopScorers.club +
       "' before " +
       parsedTopScorers.startYear +
       ', you MUST subtract all pre-' +
       parsedTopScorers.startYear +
-      ' seasons and NEVER use their full club career total; if exact per-season splits cannot be verified, you MUST return accepted=false.\n' +
+      ' seasons with explicit per-season or subtraction figures and NEVER use their full club career total; if exact per-season splits cannot be verified, you MUST return accepted=false.\n' +
       "   * You MUST return 'club' matching '" +
       parsedTopScorers.club +
       "' and 'year' within " +
@@ -4148,10 +4178,11 @@ function buildVarUngroundedCooldownCacheKey_(geminiApiKey, modelName) {
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
- * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
- * (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota errors / HTTP 403 / tool 400,
- * and a short 5-minute per-model cooldown for repeated transient HTTP 429 bursts),
- * caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
+ * search-grounded steps to ungrounded fallback only when Search Grounding is explicitly unavailable
+ * on the key (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota
+ * errors / HTTP 403 / tool 400). For per-model grounded HTTP 429 quota errors (including plan/billing
+ * 429s), caches a 5-minute per-model cooldown and continues trying remaining grounded models.
+ * Also caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -4256,6 +4287,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
           success: true,
           parsed: evaluated.parsed,
           modelUsed: evaluated.modelUsed,
+          usedSearch: useSearch,
           rawResponse: evaluated.rawResponse,
           errorDetails: batchErrors.join(' | '),
           attemptIndex: attemptCount,
@@ -4269,6 +4301,14 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     let shortCircuitedGrounded = false;
+    const raw429ErrBody =
+      evaluated && evaluated.statusCode === 429
+        ? (evaluated.rawResponse || '') + ' ' + (evaluated.error || '')
+        : '';
+    const isPlanBilling429 =
+      evaluated &&
+      evaluated.statusCode === 429 &&
+      /plan\s+and\s+billing\s+details/i.test(raw429ErrBody);
     if (useSearch) {
       if (isSearchGroundingUnavailableError_(step, evaluated)) {
         skipRemainingGrounded = true;
@@ -4285,32 +4325,21 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         if (step && step.model) {
           transient429GroundedModels.push(step.model);
         }
-        const rawErrBody = (evaluated.rawResponse || '') + ' ' + (evaluated.error || '');
-        const isPlanBilling429 = /plan\s+and\s+billing\s+details/i.test(rawErrBody);
         if (consecutiveGrounded429 >= VAR_MAX_CONSECUTIVE_GROUNDED_429) {
-          skipRemainingGrounded = true;
-          shortCircuitedGrounded = true;
-          if (isPlanBilling429 && groundingCooldownKey) {
-            safeCachePutJson_(
-              groundingCooldownKey,
-              { unavailable: true },
-              VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          for (let m = 0; m < transient429GroundedModels.length; m++) {
+            const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
+              geminiApiKey,
+              transient429GroundedModels[m]
             );
-          } else {
-            for (let m = 0; m < transient429GroundedModels.length; m++) {
-              const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
-                geminiApiKey,
-                transient429GroundedModels[m]
+            if (modelCooldownKey) {
+              safeCachePutJson_(
+                modelCooldownKey,
+                { unavailable: true, transient: true },
+                VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
               );
-              if (modelCooldownKey) {
-                safeCachePutJson_(
-                  modelCooldownKey,
-                  { unavailable: true, transient: true },
-                  VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
-                );
-              }
             }
           }
+          transient429GroundedModels = [];
         }
       } else {
         consecutiveGrounded429 = 0;
@@ -4328,9 +4357,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     const isZeroLimitQuota =
-      evaluated &&
-      evaluated.statusCode === 429 &&
-      VAR_ZERO_LIMIT_QUOTA_RE.test((evaluated.rawResponse || '') + ' ' + (evaluated.error || ''));
+      evaluated && evaluated.statusCode === 429 && VAR_ZERO_LIMIT_QUOTA_RE.test(raw429ErrBody);
 
     // Check if there is at least one runnable step remaining after this one
     let hasNextRunnableStep = false;
@@ -4346,6 +4373,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       hasNextRunnableStep &&
       !shortCircuitedGrounded &&
       !isZeroLimitQuota &&
+      !isPlanBilling429 &&
       evaluated &&
       (evaluated.statusCode === 429 || evaluated.statusCode === 503)
     ) {
@@ -4569,6 +4597,8 @@ function handleVarCheck(payload) {
         'gemini-helium',
         'gemini-4-hydrogen',
         'gemini-3-flash-preview',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
       if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
@@ -4601,6 +4631,7 @@ function handleVarCheck(payload) {
       }
 
       let success = false;
+      let usedSearchGrounding = false;
       const tierOutcome = runVarModelTierBatch_(waterfallSteps, prompt, geminiApiKey, llmStartMs);
       if (tierOutcome.rawResponse) {
         rawResponse = tierOutcome.rawResponse;
@@ -4613,6 +4644,7 @@ function handleVarCheck(payload) {
         const parsed = tierOutcome.parsed;
         tierUsed = tierOutcome.attemptIndex || 1;
         modelUsed = tierOutcome.modelUsed;
+        usedSearchGrounding = tierOutcome.usedSearch === true;
         varResult.accepted = parsed.accepted === true;
         rawParsedReason = sanitizeVarText(parsed.reason || '', 400);
         varResult.reason = sanitizeVarText(
@@ -4809,23 +4841,36 @@ function handleVarCheck(payload) {
               parsedTheme.club +
               '.';
           } else if (parsedTheme.mode === 'club_span') {
-            const spanCheck = validateClubSpanYearWindow_(
-              varResult.year,
-              rawParsedReason,
-              parsedTheme.startYear,
-              parsedTheme.endYear
+            const compScopeCheck = validateClubSpanCompetitionScope_(
+              varResult.stat,
+              rawParsedReason
             );
-            if (!spanCheck.valid) {
+            if (!compScopeCheck.valid) {
               varResult.accepted = false;
-              varResult.reason =
-                spanCheck.reason ||
-                'VAR could not verify that ' +
-                  guess +
-                  ' scored those goals within ' +
-                  parsedTheme.startYear +
-                  '–' +
-                  parsedTheme.endYear +
-                  '.';
+              varResult.reason = compScopeCheck.reason;
+            } else {
+              const spanCheck = validateClubSpanYearWindow_(
+                varResult.year,
+                rawParsedReason,
+                parsedTheme.startYear,
+                parsedTheme.endYear,
+                {
+                  isUngrounded: !usedSearchGrounding,
+                  stat: varResult.stat,
+                }
+              );
+              if (!spanCheck.valid) {
+                varResult.accepted = false;
+                varResult.reason =
+                  spanCheck.reason ||
+                  'VAR could not verify that ' +
+                    guess +
+                    ' scored those goals within ' +
+                    parsedTheme.startYear +
+                    '–' +
+                    parsedTheme.endYear +
+                    '.';
+              }
             }
           }
         } else if (gameId === 'anyone_but') {
@@ -5598,7 +5643,8 @@ function handleVarCheck(payload) {
     isError: varResult.isError === true,
   };
 
-  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk) {
+  const isUngroundedRuling = /\(Ungrounded\)/i.test(String(modelUsed || ''));
+  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk && !isUngroundedRuling) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
@@ -8782,16 +8828,77 @@ function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
 }
 
 /**
- * Validates varResult.year and any year spans in rawParsedReason against [startYear, endYear]
- * for top_scorers club_span puzzles. Rejects missing/out-of-window years and pre-startYear
- * career spans that lack an explicit in-window subtraction/subtotal.
+ * Deterministically rejects club_span Top Scorers approvals whose stat or reason
+ * cites excluded second-tier/lower-division leagues, domestic cups, Conference League,
+ * or unfiltered all-competitions totals as the basis for the goal tally.
  */
-function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearStr) {
+function validateClubSpanCompetitionScope_(statStr, reasonStr) {
+  const foldDiacritics = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  const statText = foldDiacritics(statStr);
+  // Strip explicit exclusion clauses in reason (e.g. "excluding FA Cup and Championship goals")
+  // so valid responses echoing the exclusion rule are not falsely rejected.
+  const reasonText = foldDiacritics(reasonStr).replace(
+    /\b(?:exclud(?:ing|ed|es)|not\s+(?:counting|including)|without|minus)\s+[^.;,)]+/gi,
+    ' '
+  );
+
+  const excludedCompRe =
+    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?|(?:uefa\s+)?(?:europa\s+)?conference\s+league)\b/i;
+
+  const statExcludedMatch = statText.match(excludedCompRe);
+  if (statExcludedMatch) {
+    return {
+      valid: false,
+      reason:
+        statExcludedMatch[0] +
+        ' goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+    };
+  }
+
+  const reasonExcludedMatch = reasonText.match(excludedCompRe);
+  if (reasonExcludedMatch) {
+    return {
+      valid: false,
+      reason:
+        reasonExcludedMatch[0] +
+        ' goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+    };
+  }
+
+  const allCompRe =
+    /\b(?:across\s+all\s+competitions|in\s+all\s+competitions|all[\s-]+competitions?\s+(?:totals?|goals?))\b/i;
+  if (allCompRe.test(statText) || allCompRe.test(reasonText)) {
+    return {
+      valid: false,
+      reason:
+        'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
+    };
+  }
+
+  return { valid: true, reason: '' };
+}
+
+/**
+ * Validates varResult.year and any year spans/seasons in rawParsedReason against
+ * [startYear, endYear] for top_scorers club_span puzzles. Rejects missing/out-of-window
+ * years, pre-startYear career spans or standalone years that lack an explicit in-window
+ * subtraction/subtotal, full-career totals without subtraction, and ungrounded fallback
+ * responses that omit explicit qualifying competition and in-window season evidence.
+ */
+function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearStr, options) {
   const startY = parseInt(startYearStr, 10);
   const endY = parseInt(endYearStr, 10);
   if (!Number.isFinite(startY) || !Number.isFinite(endY) || startY > endY) {
     return { valid: false, reason: 'Unable to verify valid puzzle year window.' };
   }
+
+  const opts = options && typeof options === 'object' ? options : {};
+  const isUngrounded = opts.isUngrounded === true;
+  const statText = String(opts.stat || '');
 
   const yearMatches = String(yearStr || '').match(/\b(?:19|20)\d{2}\b/g);
   if (!yearMatches || yearMatches.length === 0) {
@@ -8818,8 +8925,21 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     }
   }
 
-  const reason = String(reasonStr || '');
-  if (!reason) return { valid: true, reason: '' };
+  const reason = String(reasonStr || '').trim();
+  if (!reason) {
+    if (isUngrounded) {
+      return {
+        valid: false,
+        reason:
+          'Ungrounded VAR response is missing qualifying competition and in-window season evidence for ' +
+          startY +
+          '–' +
+          endY +
+          '.',
+      };
+    }
+    return { valid: true, reason: '' };
+  }
 
   const spans = [];
   const dashOrToRe =
@@ -8834,16 +8954,49 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     spans.push({ start: parseInt(sm[1], 10), end: parseInt(sm[2], 10) });
   }
 
-  if (spans.length === 0) return { valid: true, reason: '' };
+  const seasonTokens = [];
+  const seasonRe = /\b((?:19|20)\d{2})\s*[/–-]\s*(\d{2})\b/g;
+  let ssm;
+  while ((ssm = seasonRe.exec(reason)) !== null) {
+    const sy = parseInt(ssm[1], 10);
+    if (Number.isFinite(sy)) {
+      seasonTokens.push(sy);
+    }
+  }
 
-  const hasExplicitInWindowSpan = spans.some((sp) => {
-    return sp.start >= startY && sp.end <= endY && sp.start <= sp.end;
-  });
+  const hasExplicitInWindowSpan =
+    spans.some((sp) => {
+      return sp.start >= startY && sp.end <= endY && sp.start <= sp.end;
+    }) ||
+    seasonTokens.some((sy) => {
+      return sy >= startY && sy <= endY;
+    });
+
   const hasExplicitSubtractionLanguage =
-    /\b(?:subtract(?:ed|ing)?|exclud(?:ed|ing)?|pre-(?:19|20)\d{2}|in-window|after\s+(?:19|20)\d{2}|from\s+(?:19|20)\d{2}\s+onward|since\s+(?:19|20)\d{2})\b/i.test(
+    /\b(?:subtract(?:ed|ing)?|exclud(?:ed|ing)?|pre-(?:19|20)\d{2}|in-window|after\s+(?:19|20)\d{2}|from\s+(?:19|20)\d{2}\s+onward|since\s+(?:19|20)\d{2}|post-(?:19|20)\d{2})\b/i.test(
       reason
     );
   const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
+
+  const hasQualifyingCompetitionEvidence =
+    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|big[\s-]*5|top[\s-]*flight)\b/i.test(
+      statText + ' ' + reason
+    );
+
+  const hasFullCareerLanguage =
+    /\b(?:full\s+(?:club\s+)?career|career\s+totals?|career\s+goals?|all[\s-]*time|in\s+his\s+(?:club\s+)?career|overall\s+(?:club\s+)?totals?|total\s+goals?\s+for\s+the\s+club)\b/i.test(
+      statText + ' ' + reason
+    );
+
+  if (hasFullCareerLanguage && !hasExplicitInWindowSubtotal) {
+    return {
+      valid: false,
+      reason:
+        'Cited full-career total lacks an explicit post-' +
+        startY +
+        ' subtotal in qualifying competitions.',
+    };
+  }
 
   for (let i = 0; i < spans.length; i++) {
     const sp = spans[i];
@@ -8879,6 +9032,54 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
       return {
         valid: false,
         reason: 'Cited scoring span (' + sp.start + '–' + sp.end + ') extends beyond ' + endY + '.',
+      };
+    }
+  }
+
+  // Catch standalone pre-startYear years (e.g. "joined in 2010", "2010/11") that did not form a YYYY-YYYY span
+  const allReasonYears = reason.match(/\b(?:19|20)\d{2}\b/g) || [];
+  let earliestPreStartYear = null;
+  for (let i = 0; i < allReasonYears.length; i++) {
+    const ry = parseInt(allReasonYears[i], 10);
+    if (Number.isFinite(ry) && ry < startY) {
+      if (earliestPreStartYear === null || ry < earliestPreStartYear) {
+        earliestPreStartYear = ry;
+      }
+    }
+  }
+  if (earliestPreStartYear !== null && !hasExplicitInWindowSubtotal) {
+    return {
+      valid: false,
+      reason:
+        'Cited pre-' +
+        startY +
+        ' tenure (' +
+        earliestPreStartYear +
+        ') without an explicit post-' +
+        startY +
+        ' subtotal or per-season split.',
+    };
+  }
+
+  if (isUngrounded) {
+    if (!hasQualifyingCompetitionEvidence) {
+      return {
+        valid: false,
+        reason:
+          'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
+      };
+    }
+    if (!hasExplicitInWindowSpan) {
+      return {
+        valid: false,
+        reason:
+          'Ungrounded VAR response must include an explicit post-' +
+          startY +
+          ' span or per-season split within ' +
+          startY +
+          '–' +
+          endY +
+          '.',
       };
     }
   }
@@ -12051,7 +12252,8 @@ function selectRecentBenchmarkRecords_(records, maxPerGame) {
  */
 function runDailyBenchmarkRollup(options) {
   const opts = options && typeof options === 'object' ? options : {};
-  const forceFullScan = Boolean(opts.forceFullScan);
+  const destructiveReplace = Boolean(opts.destructiveReplace);
+  const forceFullScan = Boolean(opts.forceFullScan) || destructiveReplace;
   const timer = createExecutionTimer_();
   const doc = getActiveSpreadsheetAndPersistId_();
   const rollup = computeDailyBenchmarkRollup_(doc, {
@@ -12161,16 +12363,66 @@ function runDailyBenchmarkRollup(options) {
         );
       }
     } else {
-      const rows = rollup.records.map((rec) => buildDailyBenchmarkSheetRow_(rec));
-      replaceSummarySheetTable_(
-        doc,
-        DAILY_BENCHMARKS_SHEET_NAME,
-        DAILY_BENCHMARKS_HEADERS,
-        rows,
-        '#00f0ff'
-      );
-      finalPuzzleCount = rows.length;
-      updatedRowCount = rows.length;
+      const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
+      const summarySheet = doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME);
+      const summaryLastRow =
+        summarySheet && typeof summarySheet.getLastRow === 'function'
+          ? summarySheet.getLastRow()
+          : 0;
+      const canPreserveExisting =
+        !destructiveReplace && Boolean(summarySheet && summaryLastRow >= 2);
+      let wroteViaPreserveUpsert = false;
+
+      if (canPreserveExisting) {
+        if (rollup.records.length > 0) {
+          const fullScanKeys = rollup.records.map((rec) => rec.gameId + '|' + rec.puzzleNum);
+          const lookup = readTargetedDailyBenchmarkRows_(summarySheet, spreadsheetId, fullScanKeys);
+          if (lookup.ok) {
+            const updates = [];
+            const appends = [];
+            for (let i = 0; i < rollup.records.length; i++) {
+              const rec = rollup.records[i];
+              const key = rec.gameId + '|' + rec.puzzleNum;
+              const existing = lookup.existingByKey[key];
+              if (existing) {
+                updates.push({
+                  rowNum: existing.rowNum,
+                  values: buildDailyBenchmarkSheetRow_(rec),
+                });
+              } else {
+                appends.push(buildDailyBenchmarkSheetRow_(rec));
+              }
+            }
+            upsertDailyBenchmarkRows_(summarySheet, spreadsheetId, updates, appends);
+            updatedRowCount = updates.length;
+            appendedRowCount = appends.length;
+            finalPuzzleCount = lookup.existingDataRowCount + appends.length;
+            wroteViaPreserveUpsert = true;
+          }
+        } else if (
+          hasExactDailyBenchmarkHeaders_(readDailyBenchmarkHeaderRow_(summarySheet, spreadsheetId))
+        ) {
+          updatedRowCount = 0;
+          appendedRowCount = 0;
+          finalPuzzleCount = summaryLastRow - 1;
+          wroteViaPreserveUpsert = true;
+        }
+      }
+
+      if (!wroteViaPreserveUpsert) {
+        const rows = rollup.records.map((rec) => buildDailyBenchmarkSheetRow_(rec));
+        replaceSummarySheetTable_(
+          doc,
+          DAILY_BENCHMARKS_SHEET_NAME,
+          DAILY_BENCHMARKS_HEADERS,
+          rows,
+          '#00f0ff'
+        );
+        finalPuzzleCount = rows.length;
+        updatedRowCount = rows.length;
+        appendedRowCount = 0;
+      }
+
       writeDailyBenchmarkWatermark_(
         rollup.lastProcessedRow,
         rollup.boundaryFingerprint,
@@ -12233,10 +12485,15 @@ function runDailyBenchmarkRollup(options) {
 
 /**
  * Operator recovery entrypoint: forces a full rebuild of Daily_Puzzle_Benchmarks
- * from Events row 2 and resets the persisted watermark metadata.
+ * from Events row 2 and resets the persisted watermark metadata. Preserves historical
+ * rows older than the retained Events window unless { destructiveReplace: true } is passed.
  */
-function rebuildDailyBenchmarksFull() {
-  return runDailyBenchmarkRollup({ forceFullScan: true });
+function rebuildDailyBenchmarksFull(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  return runDailyBenchmarkRollup({
+    forceFullScan: true,
+    destructiveReplace: Boolean(opts.destructiveReplace),
+  });
 }
 
 /**
@@ -12813,6 +13070,8 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
       }
       sheet.deleteRows(2 + keptRows.length, expiredCount);
     }
+
+    safeSpreadsheetFlush_('Events retention prune');
 
     const newBenchmarkWatermark = Math.max(1, benchmarkWatermark - expiredCount);
     const newOutreachWatermark = Math.max(1, outreachWatermark - expiredCount);
@@ -13618,10 +13877,14 @@ function getOpenChallengeSheetInitCacheKey_(sheetName) {
   return '';
 }
 
-function markOpenChallengeSheetInitialized_(sheetName) {
+function markOpenChallengeSheetInitialized_(sheetName, headers) {
   const initCacheKey = getOpenChallengeSheetInitCacheKey_(sheetName);
   if (initCacheKey) {
     safeCachePutJson_(initCacheKey, true, SHEET_HEADERS_CACHE_TTL_SECONDS);
+  }
+  const config = getOpenChallengeSheetHeaderConfig_(sheetName);
+  if (config && config.cacheKey && hasValidSheetHeaders_(headers, config)) {
+    safeCachePutJson_(config.cacheKey, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
   }
 }
 
@@ -13633,6 +13896,149 @@ function clearOpenChallengeSheetCaches_(sheetName) {
   if (config && config.cacheKey) keys.push(config.cacheKey);
   if (keys.length > 0) {
     safeCacheRemoveKeys_(keys);
+  }
+}
+
+/**
+ * Idempotent one-time maintenance helper to safely remove a legacy blank column J header
+ * from the Open_Challenges sheet. Acquires the sheet write lock, verifies Row 1 has a blank
+ * column J with no non-empty data values in rows 2..N, aborts and logs affected rows if any
+ * non-empty cells exist, otherwise deletes column J, runs ensureOpenChallengeSheetHeaders_,
+ * and clears Open_Challenges header/init caches.
+ *
+ * @param {{dryRun?: boolean, lockTimeoutMs?: number, lockHeld?: boolean}=} options
+ */
+function repairOpenChallengesBlankHeaderColumn_(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = Boolean(opts.dryRun);
+  const callerHoldsLock = Boolean(opts.lockHeld) || activeSheetWriteLockDepth_ > 0;
+  const lockTimeoutMs =
+    typeof opts.lockTimeoutMs === 'number' && opts.lockTimeoutMs > 0 ? opts.lockTimeoutMs : 10000;
+
+  let lockHandle = null;
+  if (!callerHoldsLock) {
+    lockHandle = acquireSheetWriteLock_(lockTimeoutMs);
+    if (!lockHandle.acquired) {
+      return {
+        status: 'error',
+        dryRun: dryRun,
+        deleted: false,
+        affectedRows: [],
+        message: 'Could not acquire sheet write lock for Open_Challenges blank column repair',
+      };
+    }
+  }
+
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = doc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+    if (!sheet || sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+      return {
+        status: 'noop',
+        dryRun: dryRun,
+        reason: 'sheet_missing_or_empty',
+        deleted: false,
+        affectedRows: [],
+      };
+    }
+
+    const colJIndex = 9;
+    const colJNumber = 10;
+    const lastCol = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const colJHeader =
+      headers.length > colJIndex && headers[colJIndex] !== undefined && headers[colJIndex] !== null
+        ? String(headers[colJIndex]).trim()
+        : '';
+
+    if (headers.length <= colJIndex || colJHeader !== '') {
+      let resolvedHeaders = headers.slice();
+      if (!dryRun) {
+        clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+        resolvedHeaders = ensureOpenChallengeSheetHeaders_(
+          sheet,
+          OPEN_CHALLENGES_SHEET_NAME,
+          OPEN_CHALLENGE_HEADERS
+        );
+        clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+      }
+      return {
+        status: 'noop',
+        dryRun: dryRun,
+        reason: 'column_j_not_blank',
+        deleted: false,
+        columnJHeader: colJHeader,
+        headers: resolvedHeaders,
+        affectedRows: [],
+      };
+    }
+
+    const lastRow = sheet.getLastRow();
+    const affectedRows = [];
+    if (lastRow >= 2) {
+      const colJValues = sheet.getRange(2, colJNumber, lastRow - 1, 1).getValues();
+      for (let i = 0; i < colJValues.length; i++) {
+        const rawCell = colJValues[i] && colJValues[i][0];
+        if (rawCell !== '' && rawCell !== null && rawCell !== undefined) {
+          const textVal = String(rawCell).trim();
+          if (textVal !== '') {
+            affectedRows.push({ row: i + 2, value: textVal });
+          }
+        }
+      }
+    }
+
+    if (affectedRows.length > 0) {
+      if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
+        Logger.log(
+          '[repairOpenChallengesBlankHeaderColumn_] Aborting deletion of blank column J on ' +
+            OPEN_CHALLENGES_SHEET_NAME +
+            ': found ' +
+            affectedRows.length +
+            ' non-empty row(s): ' +
+            JSON.stringify(affectedRows)
+        );
+      }
+      return {
+        status: 'aborted',
+        dryRun: dryRun,
+        reason: 'non_empty_values_in_column_j',
+        deleted: false,
+        affectedRows: affectedRows,
+      };
+    }
+
+    if (dryRun) {
+      return {
+        status: 'dry_run',
+        dryRun: true,
+        deleted: false,
+        wouldDeleteColumn: colJNumber,
+        affectedRows: [],
+      };
+    }
+
+    sheet.deleteColumn(colJNumber);
+    clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+    const resolvedHeaders = ensureOpenChallengeSheetHeaders_(
+      sheet,
+      OPEN_CHALLENGES_SHEET_NAME,
+      OPEN_CHALLENGE_HEADERS
+    );
+    clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+
+    return {
+      status: 'repaired',
+      dryRun: false,
+      deleted: true,
+      deletedColumn: colJNumber,
+      headers: resolvedHeaders,
+      affectedRows: [],
+    };
+  } finally {
+    if (lockHandle) {
+      releaseSheetWriteLock_(lockHandle, 'Open Challenges blank column repair');
+    }
   }
 }
 
@@ -14010,13 +14416,17 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
   const langIdx = resolveHeaderIdx_(headerMap, 'lang', 8);
   const matchIdIdx = resolveHeaderIdx_(headerMap, 'match id', 9);
   const nextIdIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
-  const maxScoreIdx = resolveHeaderIdx_(headerMap, 'max score', 11);
+  const hasHeaderMap = Boolean(
+    headerMap && typeof headerMap === 'object' && Object.keys(headerMap).length > 0
+  );
+  const maxScoreIdx = hasHeaderMap ? resolveHeaderIdx_(headerMap, 'max score', -1) : 11;
 
   const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[idIdx]));
   if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
     return null;
   }
-  const rawMaxScore = row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
+  const rawMaxScore =
+    maxScoreIdx >= 0 && row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
   const parsedMaxScoreNum = rawMaxScore !== '' ? Number(rawMaxScore) : NaN;
   const maxScore =
     Number.isInteger(parsedMaxScoreNum) && parsedMaxScoreNum >= 1 ? parsedMaxScoreNum : null;
@@ -14119,12 +14529,8 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
   const eHeaderMap = buildHeaderIndexMap_(entryHeaders);
   const cIdColLetter = colIndexToLetter_(resolveHeaderIdx_(cHeaderMap, 'challenge id', 0));
   const eIdColLetter = colIndexToLetter_(resolveHeaderIdx_(eHeaderMap, 'challenge id', 0));
-  const cLastColLetter = colIndexToLetter_(
-    Math.max(challengeHeaders.length - 1, OPEN_CHALLENGE_HEADERS.length - 1)
-  );
-  const eLastColLetter = colIndexToLetter_(
-    Math.max(entryHeaders.length - 1, OPEN_CHALLENGE_ENTRIES_HEADERS.length - 1)
-  );
+  const cLastColLetter = colIndexToLetter_(challengeHeaders.length - 1);
+  const eLastColLetter = colIndexToLetter_(entryHeaders.length - 1);
 
   try {
     const idBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
@@ -14144,10 +14550,10 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
       : [];
 
     if (challengeIds.length > 0) {
-      markOpenChallengeSheetInitialized_(OPEN_CHALLENGES_SHEET_NAME);
+      markOpenChallengeSheetInitialized_(OPEN_CHALLENGES_SHEET_NAME, challengeHeaders);
     }
     if (entryIds.length > 0) {
-      markOpenChallengeSheetInitialized_(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+      markOpenChallengeSheetInitialized_(OPEN_CHALLENGE_ENTRIES_SHEET_NAME, entryHeaders);
     }
 
     let challengeRowNum = -1;

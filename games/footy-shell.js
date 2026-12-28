@@ -7195,6 +7195,16 @@
     trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod, extra));
   }
 
+  const PWA_FALLBACK_GUIDANCE_DEFAULT =
+    'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
+
+  function showPWAFallbackGuidance() {
+    const guidance = uiT('pwa_fallback_guidance', PWA_FALLBACK_GUIDANCE_DEFAULT);
+    toast(guidance);
+    FootyAnnouncer?.announce?.(guidance, 'polite');
+    return guidance;
+  }
+
   function showIOSInstallSheet(opts = {}) {
     if ($id('fa-pwa-ios-modal')) return;
     const fromManual = Boolean(opts?.fromManual);
@@ -7315,21 +7325,25 @@
         lastInstallMethod = 'native_prompt';
         prompting = true;
         try {
-          promptEvent.prompt();
-          const { outcome } = await promptEvent.userChoice;
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          const outcome = choice?.outcome;
           trackEvent('pwa_prompt_outcome', { ...meta, outcome });
           if (outcome === 'accepted') {
             removePWABanner();
           } else {
             applyPWACooldown();
           }
+        } catch {
+          showPWAFallbackGuidance();
+          removePWABanner();
         } finally {
           prompting = false;
         }
       } else if (isIOSDevice()) {
         showIOSInstallSheet();
       } else {
-        toast(uiT('pwa_fallback_guidance', ''));
+        showPWAFallbackGuidance();
         dismissPWAPrompt('fallback_toast');
       }
     });
@@ -7391,16 +7405,18 @@
       lastInstallMethod = 'native_prompt';
       manualPrompting = true;
       return Promise.resolve()
-        .then(() => {
-          promptEvent.prompt();
-          return promptEvent.userChoice;
-        })
-        .then(({ outcome }) => {
+        .then(() => Promise.resolve(promptEvent.prompt()).then(() => promptEvent.userChoice))
+        .then((choice) => {
+          const outcome = choice?.outcome;
           trackEvent('pwa_prompt_outcome', { ...meta, outcome });
           if (outcome === 'accepted') {
             removePWABanner();
           }
           return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
+        })
+        .catch(() => {
+          showPWAFallbackGuidance();
+          return { status: 'fallback_toast' };
         })
         .finally(() => {
           manualPrompting = false;
@@ -7412,12 +7428,7 @@
       return Promise.resolve({ status: 'ios_sheet' });
     }
 
-    const guidance = uiT(
-      'pwa_fallback_guidance',
-      'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
-    );
-    toast(guidance);
-    FootyAnnouncer?.announce?.(guidance, 'polite');
+    showPWAFallbackGuidance();
     return Promise.resolve({ status: 'fallback_toast' });
   }
 
@@ -15519,13 +15530,23 @@
     };
 
     installBtnEl?.addEventListener('click', () => {
-      Promise.resolve(
-        window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
-      ).then((res) => {
-        if (res?.status === 'installed') {
-          syncInstallRowToInstalled(false);
-        }
-      });
+      Promise.resolve()
+        .then(() =>
+          window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
+        )
+        .then((res) => {
+          if (res?.status === 'installed') {
+            syncInstallRowToInstalled(false);
+          }
+        })
+        .catch(() => {
+          const guidance = _tKey(
+            'pwa_fallback_guidance',
+            'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
+          );
+          window.FootyUI?.toast?.(guidance);
+          FootyAnnouncer.announce(guidance, 'polite');
+        });
     });
 
     if (typeof _cleanupSettingsListeners === 'function') {
