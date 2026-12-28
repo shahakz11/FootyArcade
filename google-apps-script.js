@@ -3448,20 +3448,20 @@ function colIndexToLetter_(colIndex) {
 }
 
 /**
- * Returns the cached header array for a Sheets v4 fast path when the sheet's init key is warm.
- * Falls back to config.defaultHeaders only when initCacheKey is warm without a cached header array,
- * and returns null on cold start so callers fall back to SpreadsheetApp header ensures.
+ * Returns the cached header array for a Sheets v4 fast path when the sheet's init key (if any)
+ * is warm and the cached Row 1 headers pass validation. Returns null on cold start, expiry, or
+ * invalid cached headers so callers fall back to SpreadsheetApp header ensures.
  */
 function getCachedSheetHeadersForV4_(config, initCacheKey) {
+  if (!config || !config.cacheKey) {
+    return null;
+  }
   if (initCacheKey && !safeCacheGetJson_(initCacheKey)) {
     return null;
   }
   const cachedHeaders = safeCacheGetJson_(config.cacheKey);
   if (hasValidSheetHeaders_(cachedHeaders, config)) {
     return cachedHeaders.slice();
-  }
-  if (initCacheKey) {
-    return config.defaultHeaders.slice();
   }
   return null;
 }
@@ -3777,7 +3777,10 @@ function getVarGameCriteria_(gameId, theme, guess) {
     top_scorers: topScorersCriteria,
     player_chain:
       "- For 'player_chain':\n" +
-      "   * The context specifies required clubs and/or national teams (e.g. 'Must have played for Club A & Club B & Country C'). The guessed player (" +
+      "   * IGNORE 'Target Player' in the theme — it is only the puzzle label. The guessed player (" +
+      guess +
+      ') does NOT need to be a teammate of, or have any career connection to, the Target Player.\n' +
+      "   * ONLY the clubs and/or national teams listed in the step constraint (e.g. 'Must have played for Club A & Club B & Country C') apply. The guessed player (" +
       guess +
       ") MUST have played senior professional matches for ALL listed clubs and represented any listed national team internationally. If they missed even one requirement, set accepted=false. Return 'nationality' when a national team is required.",
     passport_fc:
@@ -4145,10 +4148,11 @@ function buildVarUngroundedCooldownCacheKey_(geminiApiKey, modelName) {
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
- * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
- * (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota errors / HTTP 403 / tool 400,
- * and a short 5-minute per-model cooldown for repeated transient HTTP 429 bursts),
- * caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
+ * search-grounded steps to ungrounded fallback only when Search Grounding is explicitly unavailable
+ * on the key (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota
+ * errors / HTTP 403 / tool 400). For per-model grounded HTTP 429 quota errors (including plan/billing
+ * 429s), caches a 5-minute per-model cooldown and continues trying remaining grounded models.
+ * Also caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -4266,6 +4270,14 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     let shortCircuitedGrounded = false;
+    const raw429ErrBody =
+      evaluated && evaluated.statusCode === 429
+        ? (evaluated.rawResponse || '') + ' ' + (evaluated.error || '')
+        : '';
+    const isPlanBilling429 =
+      evaluated &&
+      evaluated.statusCode === 429 &&
+      /plan\s+and\s+billing\s+details/i.test(raw429ErrBody);
     if (useSearch) {
       if (isSearchGroundingUnavailableError_(step, evaluated)) {
         skipRemainingGrounded = true;
@@ -4282,32 +4294,21 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         if (step && step.model) {
           transient429GroundedModels.push(step.model);
         }
-        const rawErrBody = (evaluated.rawResponse || '') + ' ' + (evaluated.error || '');
-        const isPlanBilling429 = /plan\s+and\s+billing\s+details/i.test(rawErrBody);
         if (consecutiveGrounded429 >= VAR_MAX_CONSECUTIVE_GROUNDED_429) {
-          skipRemainingGrounded = true;
-          shortCircuitedGrounded = true;
-          if (isPlanBilling429 && groundingCooldownKey) {
-            safeCachePutJson_(
-              groundingCooldownKey,
-              { unavailable: true },
-              VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          for (let m = 0; m < transient429GroundedModels.length; m++) {
+            const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
+              geminiApiKey,
+              transient429GroundedModels[m]
             );
-          } else {
-            for (let m = 0; m < transient429GroundedModels.length; m++) {
-              const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
-                geminiApiKey,
-                transient429GroundedModels[m]
+            if (modelCooldownKey) {
+              safeCachePutJson_(
+                modelCooldownKey,
+                { unavailable: true, transient: true },
+                VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
               );
-              if (modelCooldownKey) {
-                safeCachePutJson_(
-                  modelCooldownKey,
-                  { unavailable: true, transient: true },
-                  VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
-                );
-              }
             }
           }
+          transient429GroundedModels = [];
         }
       } else {
         consecutiveGrounded429 = 0;
@@ -4325,9 +4326,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     const isZeroLimitQuota =
-      evaluated &&
-      evaluated.statusCode === 429 &&
-      VAR_ZERO_LIMIT_QUOTA_RE.test((evaluated.rawResponse || '') + ' ' + (evaluated.error || ''));
+      evaluated && evaluated.statusCode === 429 && VAR_ZERO_LIMIT_QUOTA_RE.test(raw429ErrBody);
 
     // Check if there is at least one runnable step remaining after this one
     let hasNextRunnableStep = false;
@@ -4343,6 +4342,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       hasNextRunnableStep &&
       !shortCircuitedGrounded &&
       !isZeroLimitQuota &&
+      !isPlanBilling429 &&
       evaluated &&
       (evaluated.statusCode === 429 || evaluated.statusCode === 503)
     ) {
@@ -4566,6 +4566,8 @@ function handleVarCheck(payload) {
         'gemini-helium',
         'gemini-4-hydrogen',
         'gemini-3-flash-preview',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
       if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
@@ -5595,7 +5597,8 @@ function handleVarCheck(payload) {
     isError: varResult.isError === true,
   };
 
-  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk) {
+  const isUngroundedRuling = /\(Ungrounded\)/i.test(String(modelUsed || ''));
+  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk && !isUngroundedRuling) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
@@ -13615,10 +13618,14 @@ function getOpenChallengeSheetInitCacheKey_(sheetName) {
   return '';
 }
 
-function markOpenChallengeSheetInitialized_(sheetName) {
+function markOpenChallengeSheetInitialized_(sheetName, headers) {
   const initCacheKey = getOpenChallengeSheetInitCacheKey_(sheetName);
   if (initCacheKey) {
     safeCachePutJson_(initCacheKey, true, SHEET_HEADERS_CACHE_TTL_SECONDS);
+  }
+  const config = getOpenChallengeSheetHeaderConfig_(sheetName);
+  if (config && config.cacheKey && hasValidSheetHeaders_(headers, config)) {
+    safeCachePutJson_(config.cacheKey, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
   }
 }
 
@@ -13630,6 +13637,149 @@ function clearOpenChallengeSheetCaches_(sheetName) {
   if (config && config.cacheKey) keys.push(config.cacheKey);
   if (keys.length > 0) {
     safeCacheRemoveKeys_(keys);
+  }
+}
+
+/**
+ * Idempotent one-time maintenance helper to safely remove a legacy blank column J header
+ * from the Open_Challenges sheet. Acquires the sheet write lock, verifies Row 1 has a blank
+ * column J with no non-empty data values in rows 2..N, aborts and logs affected rows if any
+ * non-empty cells exist, otherwise deletes column J, runs ensureOpenChallengeSheetHeaders_,
+ * and clears Open_Challenges header/init caches.
+ *
+ * @param {{dryRun?: boolean, lockTimeoutMs?: number, lockHeld?: boolean}=} options
+ */
+function repairOpenChallengesBlankHeaderColumn_(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = Boolean(opts.dryRun);
+  const callerHoldsLock = Boolean(opts.lockHeld) || activeSheetWriteLockDepth_ > 0;
+  const lockTimeoutMs =
+    typeof opts.lockTimeoutMs === 'number' && opts.lockTimeoutMs > 0 ? opts.lockTimeoutMs : 10000;
+
+  let lockHandle = null;
+  if (!callerHoldsLock) {
+    lockHandle = acquireSheetWriteLock_(lockTimeoutMs);
+    if (!lockHandle.acquired) {
+      return {
+        status: 'error',
+        dryRun: dryRun,
+        deleted: false,
+        affectedRows: [],
+        message: 'Could not acquire sheet write lock for Open_Challenges blank column repair',
+      };
+    }
+  }
+
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = doc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+    if (!sheet || sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+      return {
+        status: 'noop',
+        dryRun: dryRun,
+        reason: 'sheet_missing_or_empty',
+        deleted: false,
+        affectedRows: [],
+      };
+    }
+
+    const colJIndex = 9;
+    const colJNumber = 10;
+    const lastCol = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const colJHeader =
+      headers.length > colJIndex && headers[colJIndex] !== undefined && headers[colJIndex] !== null
+        ? String(headers[colJIndex]).trim()
+        : '';
+
+    if (headers.length <= colJIndex || colJHeader !== '') {
+      let resolvedHeaders = headers.slice();
+      if (!dryRun) {
+        clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+        resolvedHeaders = ensureOpenChallengeSheetHeaders_(
+          sheet,
+          OPEN_CHALLENGES_SHEET_NAME,
+          OPEN_CHALLENGE_HEADERS
+        );
+        clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+      }
+      return {
+        status: 'noop',
+        dryRun: dryRun,
+        reason: 'column_j_not_blank',
+        deleted: false,
+        columnJHeader: colJHeader,
+        headers: resolvedHeaders,
+        affectedRows: [],
+      };
+    }
+
+    const lastRow = sheet.getLastRow();
+    const affectedRows = [];
+    if (lastRow >= 2) {
+      const colJValues = sheet.getRange(2, colJNumber, lastRow - 1, 1).getValues();
+      for (let i = 0; i < colJValues.length; i++) {
+        const rawCell = colJValues[i] && colJValues[i][0];
+        if (rawCell !== '' && rawCell !== null && rawCell !== undefined) {
+          const textVal = String(rawCell).trim();
+          if (textVal !== '') {
+            affectedRows.push({ row: i + 2, value: textVal });
+          }
+        }
+      }
+    }
+
+    if (affectedRows.length > 0) {
+      if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
+        Logger.log(
+          '[repairOpenChallengesBlankHeaderColumn_] Aborting deletion of blank column J on ' +
+            OPEN_CHALLENGES_SHEET_NAME +
+            ': found ' +
+            affectedRows.length +
+            ' non-empty row(s): ' +
+            JSON.stringify(affectedRows)
+        );
+      }
+      return {
+        status: 'aborted',
+        dryRun: dryRun,
+        reason: 'non_empty_values_in_column_j',
+        deleted: false,
+        affectedRows: affectedRows,
+      };
+    }
+
+    if (dryRun) {
+      return {
+        status: 'dry_run',
+        dryRun: true,
+        deleted: false,
+        wouldDeleteColumn: colJNumber,
+        affectedRows: [],
+      };
+    }
+
+    sheet.deleteColumn(colJNumber);
+    clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+    const resolvedHeaders = ensureOpenChallengeSheetHeaders_(
+      sheet,
+      OPEN_CHALLENGES_SHEET_NAME,
+      OPEN_CHALLENGE_HEADERS
+    );
+    clearOpenChallengeSheetCaches_(OPEN_CHALLENGES_SHEET_NAME);
+
+    return {
+      status: 'repaired',
+      dryRun: false,
+      deleted: true,
+      deletedColumn: colJNumber,
+      headers: resolvedHeaders,
+      affectedRows: [],
+    };
+  } finally {
+    if (lockHandle) {
+      releaseSheetWriteLock_(lockHandle, 'Open Challenges blank column repair');
+    }
   }
 }
 
@@ -14007,13 +14157,17 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
   const langIdx = resolveHeaderIdx_(headerMap, 'lang', 8);
   const matchIdIdx = resolveHeaderIdx_(headerMap, 'match id', 9);
   const nextIdIdx = resolveHeaderIdx_(headerMap, 'next challenge id', 10);
-  const maxScoreIdx = resolveHeaderIdx_(headerMap, 'max score', 11);
+  const hasHeaderMap = Boolean(
+    headerMap && typeof headerMap === 'object' && Object.keys(headerMap).length > 0
+  );
+  const maxScoreIdx = hasHeaderMap ? resolveHeaderIdx_(headerMap, 'max score', -1) : 11;
 
   const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[idIdx]));
   if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
     return null;
   }
-  const rawMaxScore = row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
+  const rawMaxScore =
+    maxScoreIdx >= 0 && row.length > maxScoreIdx ? unquoteSheetCell_(row[maxScoreIdx]) : '';
   const parsedMaxScoreNum = rawMaxScore !== '' ? Number(rawMaxScore) : NaN;
   const maxScore =
     Number.isInteger(parsedMaxScoreNum) && parsedMaxScoreNum >= 1 ? parsedMaxScoreNum : null;
@@ -14116,12 +14270,8 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
   const eHeaderMap = buildHeaderIndexMap_(entryHeaders);
   const cIdColLetter = colIndexToLetter_(resolveHeaderIdx_(cHeaderMap, 'challenge id', 0));
   const eIdColLetter = colIndexToLetter_(resolveHeaderIdx_(eHeaderMap, 'challenge id', 0));
-  const cLastColLetter = colIndexToLetter_(
-    Math.max(challengeHeaders.length - 1, OPEN_CHALLENGE_HEADERS.length - 1)
-  );
-  const eLastColLetter = colIndexToLetter_(
-    Math.max(entryHeaders.length - 1, OPEN_CHALLENGE_ENTRIES_HEADERS.length - 1)
-  );
+  const cLastColLetter = colIndexToLetter_(challengeHeaders.length - 1);
+  const eLastColLetter = colIndexToLetter_(entryHeaders.length - 1);
 
   try {
     const idBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
@@ -14141,10 +14291,10 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
       : [];
 
     if (challengeIds.length > 0) {
-      markOpenChallengeSheetInitialized_(OPEN_CHALLENGES_SHEET_NAME);
+      markOpenChallengeSheetInitialized_(OPEN_CHALLENGES_SHEET_NAME, challengeHeaders);
     }
     if (entryIds.length > 0) {
-      markOpenChallengeSheetInitialized_(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+      markOpenChallengeSheetInitialized_(OPEN_CHALLENGE_ENTRIES_SHEET_NAME, entryHeaders);
     }
 
     let challengeRowNum = -1;

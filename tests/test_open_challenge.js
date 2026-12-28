@@ -79,6 +79,7 @@ function createGasSandbox(opts = {}) {
   const sheetMutationStats = new Map();
   const triggers = [];
   const menuItems = [];
+  const loggerMessages = [];
   const metrics = {
     spreadsheetOpens: 0,
     getDataRangeCalls: 0,
@@ -194,6 +195,14 @@ function createGasSandbox(opts = {}) {
       deleteRows: (rowPosition, howMany) => {
         stats.deleteRowsCalls += 1;
         rows.splice(rowPosition - 1, howMany);
+      },
+      deleteColumn: (colPosition) => {
+        const idx = colPosition - 1;
+        for (let r = 0; r < rows.length; r++) {
+          if (idx < rows[r].length) {
+            rows[r].splice(idx, 1);
+          }
+        }
       },
       setFrozenRows: () => {},
     };
@@ -328,7 +337,11 @@ function createGasSandbox(opts = {}) {
     HtmlService: {
       createHtmlOutput: (html) => ({ getContent: () => html }),
     },
-    Logger: { log: () => {} },
+    Logger: {
+      log: (msg) => {
+        loggerMessages.push(String(msg));
+      },
+    },
   };
 
   if (enableSheetsV4) {
@@ -418,6 +431,7 @@ function createGasSandbox(opts = {}) {
     sheetMutationStats,
     triggers,
     menuItems,
+    loggerMessages,
     post: (payload) =>
       JSON.parse(sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).getContent()),
     get: (params) => JSON.parse(sandbox.doGet({ parameter: params }).getContent()),
@@ -2913,6 +2927,27 @@ function createClientEnv({
       gas.scriptProps.set('SHEET_SPREADSHEET_ID', 'sheet_test_123');
       gas.cacheStore.set('sheet_init_v1_open_challenges', 'true');
       gas.cacheStore.set('sheet_init_v1_open_challenge_entries', 'true');
+      gas.cacheStore.set(
+        'sheet_headers_v1_open_challenges',
+        JSON.stringify([
+          'Challenge ID',
+          'Created At',
+          'Game ID',
+          'Puzzle Number',
+          'League Slug',
+          'Creator Name',
+          'Creator Participant ID',
+          'Puzzle URL',
+          'Lang',
+          'Match ID',
+          'Next Challenge ID',
+          'Max Score',
+        ])
+      );
+      gas.cacheStore.set(
+        'sheet_headers_v1_open_challenge_entries',
+        JSON.stringify(eSheet._rows[0])
+      );
       gas.resetMetrics();
     }
 
@@ -8859,6 +8894,286 @@ function createClientEnv({
         `${cfg.lang}: #fa-oc-rematch-btn (all-done) must expose visible text "${cfg.allDoneText}"`
       );
     }
+  });
+
+  await test('GAS: blank column J headers, expired header cache with warm init cache, dynamic v4 range beyond col L, and cache TTL sync', () => {
+    const blankColJHeaders = [
+      'Challenge ID',
+      'Created At',
+      'Game ID',
+      'Puzzle Number',
+      'League Slug',
+      'Creator Name',
+      'Creator Participant ID',
+      'Puzzle URL',
+      'Lang',
+      '',
+      'Match ID',
+      'Next Challenge ID',
+      'Max Score',
+    ];
+    const entryHeaders = [
+      'Challenge ID',
+      'Participant ID',
+      'Player Name',
+      'Score',
+      'Max Score',
+      'Lives',
+      'Attempts',
+      'Outcome',
+      'Solve Time Sec',
+      'Rarity Score',
+      'Submitted At',
+    ];
+
+    const gas = createGasSandbox({ enableSheetsV4: true, enableTextFinder: true });
+    const doc = gas.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+    const cSheet = doc.insertSheet('Open_Challenges');
+    const eSheet = doc.insertSheet('Open_Challenge_Entries');
+    cSheet._rows.push(blankColJHeaders.slice());
+    cSheet._rows.push([
+      'oc_parent01',
+      '2026-12-23T00:00:00Z',
+      'top_transfers',
+      97,
+      '',
+      'Alice',
+      'p_alice_01',
+      'https://playmaker.best/games/top_transfers_p97.html',
+      'en',
+      '',
+      'match_abc_01',
+      '',
+      10,
+    ]);
+    eSheet._rows.push(entryHeaders.slice());
+    eSheet._rows.push([
+      'oc_parent01',
+      'p_alice_01',
+      'Alice',
+      9,
+      10,
+      4,
+      '',
+      'partial',
+      45,
+      '',
+      '2026-12-23T00:01:00Z',
+    ]);
+    gas.scriptProps.set('SHEET_SPREADSHEET_ID', 'sheet_test_123');
+
+    // 1) Warm init cache WITHOUT headers cache must NOT fall back to defaultHeaders
+    gas.cacheStore.set('sheet_init_v1_open_challenges', 'true');
+    gas.cacheStore.set('sheet_init_v1_open_challenge_entries', 'true');
+    gas.resetMetrics();
+
+    const created = gas.post({
+      type: 'create_open_challenge',
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      creatorName: 'Alice',
+      participantId: 'p_alice_01',
+      lang: 'en',
+      matchId: 'match_rematch_02',
+      parentChallengeId: 'oc_parent01',
+      maxScore: 8,
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.ok(!created.rematchLinkStatus, 'Verified participant must link without warning');
+    assert.ok(
+      gas.metrics.spreadsheetOpens >= 1,
+      'Expired header cache with warm init cache must fall back to SpreadsheetApp instead of defaultHeaders'
+    );
+
+    // Verify new row preserved blank col J and placed Match ID (K), Next Challenge ID (L), Max Score (M)
+    const newRow = cSheet._rows[2];
+    assert.strictEqual(newRow[9], '', 'Blank column J must stay empty');
+    assert.strictEqual(newRow[10], 'match_rematch_02', 'Match ID must land in column K');
+    assert.strictEqual(newRow[11], '', 'Next Challenge ID must land in column L');
+    assert.strictEqual(newRow[12], 8, 'Max Score must land in column M');
+
+    // Verify parent row preserved Match ID in column K and wrote Next Challenge ID in column L
+    assert.strictEqual(cSheet._rows[1][9], '', 'Parent blank column J must stay empty');
+    assert.strictEqual(cSheet._rows[1][10], 'match_abc_01', 'Parent Match ID in col K untouched');
+    assert.strictEqual(
+      cSheet._rows[1][11],
+      created.challenge.id,
+      'Parent Next Challenge ID must be written to column L'
+    );
+
+    // 2) Now Open_Challenges header cache is populated by step 1's SpreadsheetApp fallback;
+    // warm Open_Challenge_Entries header cache too and verify v4 read fetches A3:M3 and refreshes TTLs
+    assert.deepStrictEqual(
+      JSON.parse(gas.cacheStore.get('sheet_headers_v1_open_challenges')),
+      blankColJHeaders,
+      'SpreadsheetApp fallback must cache the real live Row 1 headers including blank col J'
+    );
+    gas.cacheStore.set('sheet_headers_v1_open_challenge_entries', JSON.stringify(entryHeaders));
+    gas.cacheStore.delete('open_challenge_v1_' + created.challenge.id);
+    gas.cacheTtls.delete('sheet_headers_v1_open_challenges');
+    gas.cacheTtls.delete('sheet_headers_v1_open_challenge_entries');
+    gas.resetMetrics();
+
+    const fetched = gas.get({
+      action: 'get_open_challenge',
+      id: created.challenge.id,
+      participantId: 'p_alice_01',
+    });
+    assert.strictEqual(fetched.status, 'success');
+    assert.strictEqual(gas.metrics.spreadsheetOpens, 0, 'Warm headers + init cache must use v4');
+    assert.strictEqual(fetched.challenge.matchId, 'match_rematch_02');
+    assert.strictEqual(fetched.challenge.maxScore, 8, 'Dynamic v4 range must read col M Max Score');
+    const fetchedDataRanges = gas.metrics.sheetsBatchGetRanges[1] || [];
+    assert.ok(
+      fetchedDataRanges.some((r) => r === 'Open_Challenges!A3:M3'),
+      `Expected dynamic v4 range Open_Challenges!A3:M3, got ${JSON.stringify(fetchedDataRanges)}`
+    );
+    assert.strictEqual(
+      gas.cacheTtls.get('sheet_headers_v1_open_challenges'),
+      21600,
+      'Active v4 read must refresh sheet_headers_v1_open_challenges TTL alongside init cache'
+    );
+    assert.strictEqual(
+      gas.cacheTtls.get('sheet_headers_v1_open_challenge_entries'),
+      21600,
+      'Active v4 read must refresh sheet_headers_v1_open_challenge_entries TTL alongside init cache'
+    );
+  });
+
+  await test('GAS: unmigrated blank-col-J sheet without Max Score parses maxScore as null (not col L) and repairOpenChallengesBlankHeaderColumn_ safely repairs or aborts', () => {
+    const unmigratedHeaders = [
+      'Challenge ID',
+      'Created At',
+      'Game ID',
+      'Puzzle Number',
+      'League Slug',
+      'Creator Name',
+      'Creator Participant ID',
+      'Puzzle URL',
+      'Lang',
+      '',
+      'Match ID',
+      'Next Challenge ID',
+    ];
+    const gas = createGasSandbox({ enableSheetsV4: false, enableTextFinder: false });
+    const headerMap = gas.sandbox.buildHeaderIndexMap_(unmigratedHeaders);
+    const parsed = gas.sandbox.parseOpenChallengeMetaRow_(
+      [
+        'oc_unmig01',
+        '2026-12-23T00:00:00Z',
+        'top_transfers',
+        97,
+        '',
+        'Alice',
+        'p_alice_01',
+        'https://playmaker.best/games/top_transfers_p97.html',
+        'en',
+        '',
+        'match_u1',
+        'oc_next0001',
+      ],
+      'oc_unmig01',
+      headerMap
+    );
+    assert.ok(parsed);
+    assert.strictEqual(parsed.matchId, 'match_u1');
+    assert.strictEqual(parsed.nextChallengeId, 'oc_next0001');
+    assert.strictEqual(
+      parsed.maxScore,
+      null,
+      'Missing max score header must return null instead of reading column L'
+    );
+
+    const parsedNumericColL = gas.sandbox.parseOpenChallengeMetaRow_(
+      [
+        'oc_unmig02',
+        '2026-12-23T00:00:00Z',
+        'top_transfers',
+        97,
+        '',
+        'Alice',
+        'p_alice_01',
+        'https://playmaker.best/games/top_transfers_p97.html',
+        'en',
+        '',
+        'match_u2',
+        '10', // numeric string in col L must NOT be misread as Max Score
+      ],
+      'oc_unmig02',
+      headerMap
+    );
+    assert.ok(parsedNumericColL);
+    assert.strictEqual(
+      parsedNumericColL.maxScore,
+      null,
+      'Numeric value in column L must not be read as maxScore when max score header is absent'
+    );
+
+    // 1) Repair aborts when blank column J contains non-empty shifted data
+    const doc = gas.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+    const cSheet = doc.insertSheet('Open_Challenges');
+    cSheet._rows.push(unmigratedHeaders.slice());
+    cSheet._rows.push([
+      'oc_shift01',
+      '2026-12-23T00:00:00Z',
+      'top_transfers',
+      97,
+      '',
+      'Bob',
+      'p_bob_01',
+      'https://playmaker.best/games/top_transfers_p97.html',
+      'en',
+      'shifted_match_id',
+      'oc_next01',
+      '10',
+    ]);
+
+    const abortRes = gas.sandbox.repairOpenChallengesBlankHeaderColumn_();
+    assert.strictEqual(abortRes.status, 'aborted');
+    assert.strictEqual(abortRes.deleted, false);
+    assert.strictEqual(abortRes.affectedRows.length, 1);
+    assert.strictEqual(abortRes.affectedRows[0].row, 2);
+    assert.strictEqual(abortRes.affectedRows[0].value, 'shifted_match_id');
+    assert.strictEqual(cSheet._rows[0][9], '', 'Blank column J must not be deleted on abort');
+    assert.ok(
+      gas.loggerMessages.some((m) => m.includes('shifted_match_id')),
+      'Abort must log affected rows via Logger.log'
+    );
+
+    // 2) Clear shifted cell, test dryRun, then apply repair and verify idempotency
+    cSheet._rows[1][9] = '';
+    gas.cacheStore.set('sheet_init_v1_open_challenges', 'true');
+    gas.cacheStore.set('sheet_headers_v1_open_challenges', JSON.stringify(unmigratedHeaders));
+
+    const dryRes = gas.sandbox.repairOpenChallengesBlankHeaderColumn_({ dryRun: true });
+    assert.strictEqual(dryRes.status, 'dry_run');
+    assert.strictEqual(dryRes.deleted, false);
+    assert.strictEqual(dryRes.wouldDeleteColumn, 10);
+    assert.strictEqual(cSheet._rows[0][9], '', 'dryRun must not delete blank column J');
+
+    const repairRes = gas.sandbox.repairOpenChallengesBlankHeaderColumn_();
+    assert.strictEqual(repairRes.status, 'repaired');
+    assert.strictEqual(repairRes.deleted, true);
+    assert.strictEqual(cSheet._rows[0][9], 'Match ID');
+    assert.strictEqual(cSheet._rows[0][10], 'Next Challenge ID');
+    assert.strictEqual(cSheet._rows[0][11], 'Max Score');
+    assert.strictEqual(
+      gas.cacheStore.has('sheet_init_v1_open_challenges'),
+      false,
+      'Repair must clear init cache'
+    );
+    assert.strictEqual(
+      gas.cacheStore.has('sheet_headers_v1_open_challenges'),
+      false,
+      'Repair must clear headers cache'
+    );
+
+    // Second run is a clean idempotent no-op
+    const noopRes = gas.sandbox.repairOpenChallengesBlankHeaderColumn_();
+    assert.strictEqual(noopRes.status, 'noop');
+    assert.strictEqual(noopRes.deleted, false);
+    assert.strictEqual(noopRes.reason, 'column_j_not_blank');
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
