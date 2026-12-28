@@ -12201,8 +12201,8 @@
       const refreshBtn = banner.querySelector?.('#fa-rollover-refresh-btn');
       refreshBtn?.addEventListener?.('click', () => {
         trackEvent('daily_rollover_banner_refresh', {
-          stamped_date: stampedDate,
-          live_date: liveDate,
+          date_key: stampedDate,
+          extraDetails: `stamped_date: ${stampedDate} | live_date: ${liveDate}`,
           locale: getLocale(),
         });
         if (typeof opts.onRefresh === 'function') {
