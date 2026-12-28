@@ -610,6 +610,103 @@ class TestVarMechanism(_SharedReadOnlyCatalogMixin, unittest.TestCase):
         with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), encoding="utf-8") as f:
             self.assertIn('"--no-fix"', f.read())
 
+    def test_player_chain_var_ignores_target_player_and_parses_step_clubs(self):
+        """Regression test (VAR Reviews row 445): player_chain VAR criteria ignore Target Player and parse Step 1 clubs."""
+        import re
+        import subprocess
+
+        gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
+        with open(gas_path, encoding="utf-8") as f:
+            gas_content = f.read()
+
+        engine_path = os.path.join(REPO_ROOT, "src", "engines", "player_chain.js")
+        with open(engine_path, encoding="utf-8") as f:
+            engine_content = f.read()
+
+        # 1. Verify player_chain.js keeps theme format and adds step-only framing before trailing Constraint
+        self.assertIn(
+            "theme: `Target Player: ${activeGameData.target_player}`",
+            engine_content,
+            "player_chain.js must keep Target Player theme format for logs and cache keys",
+        )
+        ctx_match = re.search(r"context:\s*`([^`]+)`", engine_content)
+        self.assertIsNotNone(ctx_match, "Could not locate player_chain VAR context template")
+        ctx_template = ctx_match.group(1)
+        self.assertTrue(
+            ctx_template.startswith("Player Chain Step ${currStep.step_number}."),
+            f"player_chain context must preserve leading step prefix: {ctx_template}",
+        )
+        self.assertTrue(
+            ctx_template.endswith("Constraint: Must have played for ${activeClubsStr}."),
+            f"player_chain context must end with Constraint club list: {ctx_template}",
+        )
+        self.assertIn(
+            "ignore Target Player",
+            ctx_template,
+            "player_chain context must include step-only note instructing referee to ignore Target Player",
+        )
+
+        # Render the exact Step 1 appeal context for Titus Bramble / Newcastle United / Target Player: Michael Owen
+        step1_context = ctx_template.replace("${currStep.step_number}", "1").replace(
+            "${activeClubsStr}", "Newcastle United"
+        )
+        step2_context = ctx_template.replace("${currStep.step_number}", "2").replace(
+            "${activeClubsStr}", "Arsenal & France"
+        )
+
+        # 2. Verify GAS getVarGameCriteria_, buildVarPrompt, parsePlayerChainClubsFromContext_, and step regex via Node
+        node_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const gasCode = fs.readFileSync(process.argv[1], 'utf8');
+const step1Context = process.argv[2];
+const step2Context = process.argv[3];
+const sandbox = { console, Math, Date, JSON, RegExp, Object, Array, String, Number, Boolean, parseInt, parseFloat, isNaN };
+vm.runInNewContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
+const theme = 'Target Player: Michael Owen';
+const guess = 'Titus Bramble';
+const criteria = sandbox.getVarGameCriteria_('player_chain', theme, guess);
+const prompt = sandbox.buildVarPrompt('player_chain', theme, guess, step1Context, { clubs: ['Newcastle United'] });
+const step1Clubs = Array.from(sandbox.parsePlayerChainClubsFromContext_(step1Context));
+const step2Clubs = Array.from(sandbox.parsePlayerChainClubsFromContext_(step2Context));
+const stepMatch = String(step1Context || '').match(/step\s*(\d+)/i);
+console.log(JSON.stringify({
+  criteria,
+  prompt,
+  step1Clubs,
+  step2Clubs,
+  stepNumber: stepMatch ? parseInt(stepMatch[1], 10) : 0,
+}));
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, gas_path, step1_context, step2_context],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        result = json.loads(proc.stdout)
+
+        criteria = result["criteria"]
+        self.assertIn("only the puzzle label", criteria.lower())
+        self.assertIn("teammate", criteria.lower())
+        self.assertIn(
+            "only the clubs and/or national teams listed in the step constraint", criteria.lower()
+        )
+        self.assertIn("Titus Bramble", criteria)
+
+        # Verify buildVarPrompt injects both theme and the clarified criteria for the Step 1 appeal
+        self.assertIn("Target Player: Michael Owen", result["prompt"])
+        self.assertIn("Titus Bramble", result["prompt"])
+        self.assertIn("only the puzzle label", result["prompt"].lower())
+
+        # Verify fallback regex parsers still extract Newcastle United and Step 1 cleanly
+        self.assertEqual(result["step1Clubs"], ["Newcastle United"])
+        self.assertEqual(result["step2Clubs"], ["Arsenal", "France"])
+        self.assertEqual(result["stepNumber"], 1)
+
+        # Also verify source-level check in google-apps-script.js
+        self.assertIn("IGNORE 'Target Player' in the theme", gas_content)
+
 
 class TestVarOverrideCsvApplierSync(_SharedReadOnlyCatalogMixin, unittest.TestCase):
     """Regression tests for ID-aware CSV override auto-apply and deterministic re-validation."""

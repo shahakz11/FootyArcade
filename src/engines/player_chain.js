@@ -1686,7 +1686,7 @@ FootyUI.bootGamePermalink(
           player_id: resolvedObj && resolvedObj.player_id != null ? resolvedObj.player_id : null,
           clubs: Array.isArray(currStep.active_clubs) ? currStep.active_clubs.slice() : [],
           theme: `Target Player: ${activeGameData.target_player}`,
-          context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
+          context: `Player Chain Step ${currStep.step_number}. Verify only this step's listed clubs/national teams (ignore Target Player; no teammate/chain link required). Constraint: Must have played for ${activeClubsStr}.`,
           livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matchedEntry, res, guessStepIdx),
           onVarRejected: () => varLifecycle?.handleRejection(),
