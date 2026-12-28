@@ -65,7 +65,7 @@
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 56, 189, 248));
 }
 
 .fa-stats-close-btn {
@@ -277,7 +277,7 @@
 }
 
 .fa-stats-metric-val.is-accent {
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 56, 189, 248));
 }
 
 .fa-stats-metric-label {
@@ -322,7 +322,7 @@
 .fa-stats-speed-icon {
   display: inline-flex;
   align-items: center;
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 56, 189, 248));
   flex-shrink: 0;
 }
 
@@ -336,7 +336,7 @@
 }
 
 .fa-stats-speed-val.is-accent {
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 56, 189, 248));
 }
 
 .fa-stats-dist {
@@ -427,7 +427,7 @@
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 56, 189, 248));
   line-height: 1.3;
 }
 
@@ -459,7 +459,7 @@
 }
 
 .fa-community-bench-val.is-accent {
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 56, 189, 248));
 }
 
 .fa-community-bench-label {
@@ -539,10 +539,10 @@
 }
 
 .fa-stats-bar-fill.is-today {
-  background: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  background: rgb(var(--fa-accent-rgb, 56, 189, 248));
   border-color: transparent;
   color: var(--fa-accent-btn-text);
-  box-shadow: 0 0 12px rgba(var(--fa-accent-rgb, 0, 240, 255), 0.35);
+  box-shadow: 0 0 12px rgba(var(--fa-accent-rgb, 56, 189, 248), 0.35);
 }
 
 .fa-stats-empty {
@@ -598,14 +598,14 @@
   padding: 0.625rem 1.375rem;
   border-radius: 9999px;
   border: none;
-  background: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  background: rgb(var(--fa-accent-rgb, 56, 189, 248));
   color: var(--fa-accent-btn-text);
   font-size: 0.9375rem;
   font-weight: 800;
   font-style: italic;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 0, 240, 255), 0.38);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 56, 189, 248), 0.38);
   cursor: pointer;
   transition:
     filter 0.15s ease,
@@ -722,8 +722,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: color-mix(in srgb, var(--fa-row-color, #00f0ff) 16%, transparent);
-  color: var(--fa-row-color, #00f0ff);
+  background: color-mix(in srgb, var(--fa-row-color, #38bdf8) 16%, transparent);
+  color: var(--fa-row-color, #38bdf8);
 }
 
 .fa-lobby-game-icon .material-symbols-outlined {
@@ -734,7 +734,7 @@
   width: 2.375rem;
   height: 2.375rem;
   border-radius: 0.625rem;
-  border: 1px solid color-mix(in srgb, var(--fa-row-color, #00f0ff) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fa-row-color, #38bdf8) 40%, transparent);
 }
 
 .fa-lobby-game-icon--lg .material-symbols-outlined {
@@ -1534,7 +1534,7 @@
 :root[data-contrast='high'] .fa-lobby-view-tab.is-active,
 :root[data-contrast='high'] .fa-trophy-share-btn {
   border-color: var(--fa-correct-hex);
-  color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
 }
 
 :root[data-contrast='high'] .fa-trophy-card {

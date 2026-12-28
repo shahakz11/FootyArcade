@@ -6,7 +6,7 @@
     "description": "Guess the top 10 record football and soccer signings for a specific club or nationality before your lives run out.",
     "link": "games/top_transfers.html",
     "icon": "payments",
-    "accentHex": "#00f0ff",
+    "accentHex": "#0ea5e9",
     "initialLives": 5,
     "maxBackDays": 7,
     "launchDate": "2026-07-27",
