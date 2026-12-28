@@ -2400,4 +2400,570 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 }
 
+// ---------------------------------------------------------------------------
+// 15. Ledger-less stale SENDING recovery, locked ledger appends, hardened
+//     error catch block, and recoverStaleSendingRows() operator helper
+// ---------------------------------------------------------------------------
+{
+  const FULL_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+  const outreachCode = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+
+  // 15a. Ledger-less stale SENDING recovery promotes delivered rows to SENT with threadId,
+  //      moves undelivered rows to ERROR with audit note, preserves CONCURRENT_SUPPRESSION_STATUSES,
+  //      never holds ScriptLock during GmailApp.search, and does 0 Gmail RPCs when no stale rows exist.
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'SENDING',
+        'Delivered FC',
+        'Media',
+        'delivered@example.com',
+        '',
+        '',
+        'Pitch Delivered',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENDING',
+        'Undelivered FC',
+        'Media',
+        'undelivered@example.com',
+        '',
+        '',
+        'Pitch Undelivered',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENDING',
+        'Concurrent OptOut FC',
+        'Media',
+        'concurrent-optout@example.com',
+        '',
+        '',
+        'Pitch OptOut',
+        'Body',
+        '',
+        'Prior note',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let lockHeld = false;
+    const gmailSearchCalls = [];
+    const propsStore = {
+      OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+      OUTREACH_REPLY_TO: 'alex@playmaker.best',
+    };
+    const sheetsMap = { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet };
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      Logger: { log: () => {} },
+      Utilities: { sleep: () => {} },
+      MailApp: { getRemainingDailyQuota: () => 100 },
+      GmailApp: {
+        search: (query, start, max) => {
+          gmailSearchCalls.push({ query, start, max, lockHeld });
+          if (query.includes('delivered@example.com')) {
+            return [
+              {
+                getId: () => 'thr_recovered_delivered_1',
+                getMessages: () => [
+                  {
+                    isDraft: () => false,
+                    getFrom: () => 'Alex Rivera <alex@playmaker.best>',
+                    getTo: () => 'delivered@example.com',
+                    getSubject: () => 'Pitch Delivered',
+                    getDate: () => new Date('2026-12-20T12:00:00.000Z'),
+                  },
+                ],
+              },
+            ];
+          }
+          if (query.includes('concurrent-optout@example.com')) {
+            // Simulate concurrent opt-out landing while ScriptLock is released during Gmail search
+            enSheet._rows[3][0] = 'UNSUBSCRIBED';
+            return [];
+          }
+          return [];
+        },
+        createDraft: () => {
+          throw new Error('createDraft must not be called for SENDING rows');
+        },
+        sendEmail: () => {
+          throw new Error('sendEmail must not be called for SENDING rows');
+        },
+      },
+      LockService: {
+        getScriptLock: () => ({
+          tryLock: () => {
+            lockHeld = true;
+            return true;
+          },
+          releaseLock: () => {
+            lockHeld = false;
+          },
+        }),
+      },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: (k) =>
+            Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+          setProperty: (k, v) => {
+            propsStore[k] = String(v);
+          },
+          deleteProperty: (k) => {
+            delete propsStore[k];
+          },
+        }),
+      },
+      SpreadsheetApp: {
+        openById: () => ({
+          getSheetByName: (name) => sheetsMap[name] || null,
+          getActiveSheet: () => enSheet,
+        }),
+        getActiveSpreadsheet: () => ({
+          getSheetByName: (name) => sheetsMap[name] || null,
+          getActiveSheet: () => enSheet,
+        }),
+        flush: () => {},
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(outreachCode, sandbox);
+
+    // Ledger is completely empty
+    assert.strictEqual(propsStore.OUTREACH_PENDING_SENT_LEDGER, undefined);
+
+    const run1 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(run1.sent, 0);
+    assert.strictEqual(gmailSearchCalls.length, 3, 'Must verify all 3 stale SENDING rows in Gmail');
+    for (const call of gmailSearchCalls) {
+      assert.strictEqual(
+        call.lockHeld,
+        false,
+        `ScriptLock must NOT be held during GmailApp.search (${call.query})`
+      );
+      assert.ok(call.max <= 5, 'GmailApp.search must be bounded');
+    }
+
+    // Row 2: delivered in Gmail Sent -> SENT with captured threadId, stage 1, Next Action Date
+    assert.strictEqual(enSheet._rows[1][0], 'SENT');
+    assert.strictEqual(enSheet._rows[1][8], '2026-12-20T12:00:00.000Z');
+    assert.strictEqual(enSheet._rows[1][10], 'thr_recovered_delivered_1');
+    assert.strictEqual(enSheet._rows[1][11], 1);
+    assert.strictEqual(enSheet._rows[1][12], '2026-12-27');
+    assert.ok(String(enSheet._rows[1][9]).includes('Recovered stale SENDING row via Gmail Sent'));
+
+    // Row 3: not in Gmail Sent -> ERROR with audit note (never READY)
+    assert.strictEqual(enSheet._rows[2][0], 'ERROR');
+    assert.ok(String(enSheet._rows[2][9]).includes('interrupted send'));
+
+    // Row 4: concurrently changed to UNSUBSCRIBED -> preserved
+    assert.strictEqual(enSheet._rows[3][0], 'UNSUBSCRIBED');
+
+    // Run 2: zero stale rows remain -> zero GmailApp.search calls (fast path)
+    gmailSearchCalls.length = 0;
+    const run2 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(run2.sent, 0);
+    assert.strictEqual(
+      gmailSearchCalls.length,
+      0,
+      'Fast path must perform 0 GmailApp.search calls when no stale SENDING rows exist'
+    );
+  }
+
+  // 15b. appendPendingSentLedgerEntry_ acquires ScriptLock before reading/writing
+  //      OUTREACH_PENDING_SENT_LEDGER and fails gracefully when lock is busy.
+  {
+    let lockHeld = false;
+    let allowLock = true;
+    const propEvents = [];
+    const propsStore = {};
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      Logger: { log: () => {} },
+      SpreadsheetApp: { flush: () => {} },
+      LockService: {
+        getScriptLock: () => ({
+          tryLock: () => {
+            if (!allowLock) return false;
+            lockHeld = true;
+            return true;
+          },
+          releaseLock: () => {
+            lockHeld = false;
+          },
+        }),
+      },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: (k) => {
+            propEvents.push({ op: 'get', key: k, lockHeld });
+            return Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null;
+          },
+          setProperty: (k, v) => {
+            propEvents.push({ op: 'set', key: k, lockHeld });
+            propsStore[k] = String(v);
+          },
+          deleteProperty: (k) => {
+            delete propsStore[k];
+          },
+        }),
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(outreachCode, sandbox);
+
+    const ok1 = sandbox.appendPendingSentLedgerEntry_({
+      k: 'i',
+      t: 'e',
+      r: 2,
+      e: 'a@example.com',
+      ts: Date.now(),
+    });
+    assert.strictEqual(ok1, true);
+    assert.strictEqual(lockHeld, false, 'ScriptLock must be released after ledger append');
+    assert.ok(propEvents.length >= 2);
+    for (const ev of propEvents) {
+      assert.strictEqual(ev.lockHeld, true, `ScriptLock must be held during ${ev.op} on ${ev.key}`);
+    }
+
+    // When lock is contended, returns false and preserves existing ledger untouched
+    allowLock = false;
+    const ok2 = sandbox.appendPendingSentLedgerEntry_({
+      k: 'i',
+      t: 'e',
+      r: 3,
+      e: 'b@example.com',
+      ts: Date.now(),
+    });
+    assert.strictEqual(ok2, false, 'Contended ledger append must return false cleanly');
+    const stored = JSON.parse(propsStore.OUTREACH_PENDING_SENT_LEDGER);
+    assert.strictEqual(stored.length, 1);
+    assert.strictEqual(stored[0].e, 'a@example.com');
+  }
+
+  // 15c. Hardened initial-send error catch block: failed error writeback logs cleanly,
+  //      does not crash the run, leaves row SENDING, and next run reconciles to ERROR.
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'READY',
+        'ErrorWriteFail FC',
+        'Media',
+        'err-writefail@example.com',
+        '',
+        '',
+        'Pitch Err',
+        'Body Err',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let failErrorWriteback = true;
+    const origGetRange = enSheet.getRange;
+    enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+      const range = origGetRange(r, c, nr, nc);
+      return Object.assign({}, range, {
+        setValues: (matrix) => {
+          if (failErrorWriteback && r === 2 && c === 1 && matrix[0] && matrix[0][0] === 'ERROR') {
+            throw new Error('Simulated Sheets lock/outage during ERROR writeback');
+          }
+          return range.setValues(matrix);
+        },
+      });
+    };
+
+    const logs = [];
+    const propsStore = {
+      OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+      OUTREACH_REPLY_TO: 'alex@playmaker.best',
+    };
+    const sheetsMap = { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet };
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      Logger: { log: (msg) => logs.push(String(msg)) },
+      Utilities: { sleep: () => {} },
+      MailApp: { getRemainingDailyQuota: () => 100 },
+      GmailApp: {
+        createDraft: () => ({
+          send: () => {
+            throw new Error('Simulated Gmail quota/network send failure');
+          },
+          deleteDraft: () => {},
+        }),
+        search: () => [],
+      },
+      LockService: {
+        getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }),
+      },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: (k) =>
+            Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+          setProperty: (k, v) => {
+            propsStore[k] = String(v);
+          },
+          deleteProperty: (k) => {
+            delete propsStore[k];
+          },
+        }),
+      },
+      SpreadsheetApp: {
+        openById: () => ({
+          getSheetByName: (name) => sheetsMap[name] || null,
+          getActiveSheet: () => enSheet,
+        }),
+        getActiveSpreadsheet: () => ({
+          getSheetByName: (name) => sheetsMap[name] || null,
+          getActiveSheet: () => enSheet,
+        }),
+        flush: () => {},
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(outreachCode, sandbox);
+
+    const run1 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(
+      run1.errors,
+      1,
+      'Batch must complete without throwing when error writeback fails'
+    );
+    assert.strictEqual(
+      enSheet._rows[1][0],
+      'SENDING',
+      'Row remains SENDING when ERROR writeback fails'
+    );
+    assert.ok(
+      logs.some((l) => l.includes('stale-SENDING reconciliation')),
+      'Error catch block must log clearly that row remains eligible for stale-SENDING reconciliation'
+    );
+
+    // Run 2: Sheets recovers -> startup reconciliation verifies Gmail Sent (empty) and moves row to ERROR
+    failErrorWriteback = false;
+    const run2 = sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(run2.sent, 0);
+    assert.strictEqual(
+      enSheet._rows[1][0],
+      'ERROR',
+      'Next run must reconcile stranded SENDING row to ERROR after confirming not in Gmail Sent'
+    );
+  }
+
+  // 15d. recoverStaleSendingRows() operator helper respects active send lease, verifies Gmail Sent,
+  //      releases lock/lease before alert, never resets SENDING to READY, and is wired in onOpen().
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'SENDING',
+        'Manual Rec Sent FC',
+        'Media',
+        'manual-sent@example.com',
+        '',
+        '',
+        'Manual Pitch 1',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENDING',
+        'Manual Rec Err FC',
+        'Media',
+        'manual-err@example.com',
+        '',
+        '',
+        'Manual Pitch 2',
+        'Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+    let lockHeld = false;
+    const alerts = [];
+    const menuItems = [];
+    const propsStore = {
+      OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+      OUTREACH_REPLY_TO: 'alex@playmaker.best',
+    };
+    const sheetsMap = { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet };
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      Logger: { log: () => {} },
+      Utilities: { sleep: () => {} },
+      GmailApp: {
+        search: (query) => {
+          if (query.includes('manual-sent@example.com')) {
+            return [
+              {
+                getId: () => 'thr_manual_rec_1',
+                getMessages: () => [
+                  {
+                    isDraft: () => false,
+                    getFrom: () => 'alex@playmaker.best',
+                    getTo: () => 'manual-sent@example.com',
+                    getSubject: () => 'Manual Pitch 1',
+                    getDate: () => new Date('2026-12-21T09:00:00.000Z'),
+                  },
+                ],
+              },
+            ];
+          }
+          return [];
+        },
+      },
+      LockService: {
+        getScriptLock: () => ({
+          tryLock: () => {
+            lockHeld = true;
+            return true;
+          },
+          releaseLock: () => {
+            lockHeld = false;
+          },
+        }),
+      },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: (k) =>
+            Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+          setProperty: (k, v) => {
+            propsStore[k] = String(v);
+          },
+          deleteProperty: (k) => {
+            delete propsStore[k];
+          },
+        }),
+      },
+      SpreadsheetApp: {
+        openById: () => ({
+          getSheetByName: (name) => sheetsMap[name] || null,
+          getActiveSheet: () => enSheet,
+        }),
+        getActiveSpreadsheet: () => ({
+          getSheetByName: (name) => sheetsMap[name] || null,
+          getActiveSheet: () => enSheet,
+        }),
+        getUi: () => ({
+          ButtonSet: { OK: 'OK' },
+          alert: (title, body) => {
+            alerts.push({
+              title,
+              body,
+              lockHeld,
+              leaseActive: Boolean(propsStore.OUTREACH_SEND_LEASE),
+            });
+          },
+          createMenu: () => {
+            const builder = {
+              addItem: (label, fnName) => {
+                menuItems.push({ label, fnName });
+                return builder;
+              },
+              addSeparator: () => builder,
+              addToUi: () => {},
+            };
+            return builder;
+          },
+        }),
+        flush: () => {},
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(outreachCode, sandbox);
+
+    // Menu wiring check
+    sandbox.onOpen();
+    assert.ok(
+      menuItems.some((m) => m.fnName === 'recoverStaleSendingRows'),
+      'onOpen() must wire recoverStaleSendingRows into the outreach menu'
+    );
+
+    // Blocked while another send lease is active
+    const vmNowMs = vm.runInContext('Date.now()', sandbox);
+    propsStore.OUTREACH_SEND_LEASE = JSON.stringify({
+      ownerId: 'other-runner-1',
+      runner: 'sendDailyBilingualBatch',
+      acquiredAtMs: vmNowMs - 1000,
+      expiresAtMs: vmNowMs + 60000,
+    });
+    const blockedRes = sandbox.recoverStaleSendingRows();
+    assert.strictEqual(blockedRes.stoppedReason, 'locked');
+    assert.strictEqual(enSheet._rows[1][0], 'SENDING');
+    assert.strictEqual(enSheet._rows[2][0], 'SENDING');
+
+    // Once lease expires (> OUTREACH_SEND_LEASE_TTL_MS), operator recovery succeeds
+    propsStore.OUTREACH_SEND_LEASE = JSON.stringify({
+      ownerId: 'crashed-runner-1',
+      runner: 'sendDailyBilingualBatch',
+      acquiredAtMs: vmNowMs - 400000,
+      expiresAtMs: vmNowMs - 1000,
+    });
+    alerts.length = 0;
+    const recRes = sandbox.recoverStaleSendingRows();
+    assert.strictEqual(recRes.stoppedReason, 'completed');
+    assert.strictEqual(recRes.resolvedSent, 1);
+    assert.strictEqual(recRes.resolvedError, 1);
+    assert.strictEqual(enSheet._rows[1][0], 'SENT');
+    assert.strictEqual(enSheet._rows[1][10], 'thr_manual_rec_1');
+    assert.strictEqual(enSheet._rows[2][0], 'ERROR');
+    assert.notStrictEqual(
+      enSheet._rows[2][0],
+      'READY',
+      'Must never reset SENDING directly to READY'
+    );
+    assert.strictEqual(alerts.length, 1);
+    assert.strictEqual(alerts[0].lockHeld, false, 'ScriptLock must be released before UI alert');
+    assert.strictEqual(alerts[0].leaseActive, false, 'Send lease must be released before UI alert');
+  }
+
+  console.log(
+    '  ✓ Ledger-less SENDING recovery, locked appendPendingSentLedgerEntry_, hardened error catch block, and recoverStaleSendingRows() verified'
+  );
+}
+
 console.log('✅ All Outreach Parity, Locking & Schema-Safe Fix Tests passed!');

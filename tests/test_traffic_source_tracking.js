@@ -987,6 +987,7 @@ async function runShareAttributionTests() {
     'CTA Slot',
     'Pick Rank',
     'iOS Browser',
+    'Join Surface',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share
