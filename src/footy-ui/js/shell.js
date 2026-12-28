@@ -39,8 +39,9 @@ const _loadI18n = (kind, check) =>
   new Promise((res, rej) => {
     const d = _g.document;
     if (!d?.head || !_g.HTMLScriptElement) return rej();
+    const k = 'i18n-shell.';
     const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
-    const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+    const ex = d.querySelector?.(`script[src*="${k}"]`)?.getAttribute?.('src');
     const s = d.createElement('script');
     let done;
     const end = (ok) => {
@@ -52,7 +53,7 @@ const _loadI18n = (kind, check) =>
     };
     const t = setTimeout(end, 3e3);
     s.src = ex
-      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
+      ? ex.replace(k, `i18n-${kind}.`)
       : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
     s.async = 1;
     s.onload = () => end(1);
@@ -125,8 +126,8 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const { id, dataset: ds } = el,
-          ga = (k) => el.getAttribute?.(k),
-          a = ga('data-action'),
+          ga = (k) => el.getAttribute?.(`data-${k}`),
+          a = ga('action'),
           tr = a === 'open-trophy-shelf',
           lb = id === 'lobby-stats-btn';
         if (lb || a === 'open-lobby-stats' || tr) {
@@ -134,7 +135,7 @@ bootstrapFootyRuntime(
           const view = tr ? 'trophies' : ds?.view,
             entrySource =
               ds?.entrySource ||
-              ga('data-entry-source') ||
+              ga('entry-source') ||
               (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`);
           return _openLobbyStats(el, { ...(view && { view }), entrySource });
         }

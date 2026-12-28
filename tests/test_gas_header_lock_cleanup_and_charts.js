@@ -10,7 +10,7 @@
  *    in handleAnalyticsBatch_, doPost, and handleOutreachReferral until outer finally.
  * 3. deduplicateEventsSheetColumns dry-run reporting, bounded-chunk apply mode (merge +
  *    right-to-left delete + cache invalidation), idempotency, and clean post-cleanup writes.
- * 4. OUTREACH_UTM_MEDIUMS expansion ('reels', 'social'), Outreach_Referrals provisioning,
+ * 4. OUTREACH_UTM_MEDIUMS expansion ('shorts', 'reels', 'social'), Outreach_Referrals provisioning,
  *    and full-scan recovery in runOutreachAttributionRollup when rollup has 0 data rows.
  * 5. repairAnalyticsCharts dry-run & apply modes for [Chart1] (all 12 game modes) and
  *    [Chart2] (continuous 7-Day Moving Average formulas + missing date gap flagging/backfill).
@@ -435,23 +435,29 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
   assert.strictEqual(envPost.getLockStats().docLockReleases, 1);
   assert.strictEqual(envPost.getLockStats().docLockHeld, false);
 
-  // 3c. handleOutreachReferral
+  // 3c. handleOutreachReferral (shorts, reels, social)
   const envOutreach = createGasEnv({ sheets: {} });
-  const refRes = JSON.parse(
-    envOutreach.ctx
-      .handleOutreachReferral({
-        type: 'outreach_referral',
-        host: 'playmaker.best',
-        path: '/games/top_transfers.html',
-        utm_source: 'instagram',
-        utm_medium: 'reels',
-        utm_campaign: 'daily_reel',
-      })
-      .getContent()
-  );
-  assert.strictEqual(refRes.status, 'success');
-  assert.strictEqual(envOutreach.getLockStats().docLockAcquires, 1);
-  assert.strictEqual(envOutreach.getLockStats().docLockReleases, 1);
+  for (const [source, medium, campaign] of [
+    ['instagram', 'reels', 'daily_reel'],
+    ['youtube', 'shorts', 'top_transfers_daily'],
+    ['tiktok', 'social', 'daily_clip'],
+  ]) {
+    const refRes = JSON.parse(
+      envOutreach.ctx
+        .handleOutreachReferral({
+          type: 'outreach_referral',
+          host: 'playmaker.best',
+          path: '/games/top_transfers.html',
+          utm_source: source,
+          utm_medium: medium,
+          utm_campaign: campaign,
+        })
+        .getContent()
+    );
+    assert.strictEqual(refRes.status, 'success', `handleOutreachReferral must accept ${medium}`);
+  }
+  assert.strictEqual(envOutreach.getLockStats().docLockAcquires, 3);
+  assert.strictEqual(envOutreach.getLockStats().docLockReleases, 3);
   assert.strictEqual(envOutreach.getLockStats().docLockHeld, false);
 
   // 3d. Direct ensureSheetHeaders_ with { lockHeld: true } touches LockService 0 times
@@ -624,6 +630,22 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
         ['2026-12-25T12:00:00.000Z', 'page_view', 'instagram', 'reels', 'dec_reel_1', 'bio_link'],
         ['2026-12-25T12:01:00.000Z', 'game_start', 'instagram', 'reels', 'dec_reel_1', 'bio_link'],
         ['2026-12-26T12:00:00.000Z', 'page_view', 'tiktok', 'social', 'daily_clip', 'linktree'],
+        [
+          '2026-12-26T12:02:00.000Z',
+          'page_view',
+          'youtube',
+          'shorts',
+          'top_transfers_daily',
+          'desc_link',
+        ],
+        [
+          '2026-12-26T12:03:00.000Z',
+          'game_start',
+          'youtube',
+          'shorts',
+          'top_transfers_daily',
+          'desc_link',
+        ],
         ['2026-12-26T12:05:00.000Z', 'page_view', 'google', 'organic', 'seo', 'home'],
       ]),
       // Outreach_Referrals intentionally MISSING; Outreach_Attribution_Rollup has 0 data rows
@@ -643,10 +665,12 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
     },
     props: {
       // Stale watermark equal to last Events row — must still full-scan since rollup has 0 data rows!
-      OUTREACH_ROLLUP_EVENTS_WATERMARK_ROW: '5',
+      OUTREACH_ROLLUP_EVENTS_WATERMARK_ROW: '7',
     },
   });
 
+  assert.strictEqual(env.ctx.isSupportedOutreachMedium_('shorts'), true);
+  assert.strictEqual(env.ctx.isSupportedOutreachMedium_('SHORTS'), true);
   assert.strictEqual(env.ctx.isSupportedOutreachMedium_('reels'), true);
   assert.strictEqual(env.ctx.isSupportedOutreachMedium_('REELS'), true);
   assert.strictEqual(env.ctx.isSupportedOutreachMedium_('social'), true);
@@ -672,13 +696,18 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
     'Outreach_Referrals must stay strictly cookieless'
   );
 
-  // Full scan must populate Outreach_Attribution_Rollup with instagram/reels and tiktok/social
+  // Full scan must populate Outreach_Attribution_Rollup with youtube/shorts, instagram/reels, and tiktok/social
   const rollupRows = env.sheets.Outreach_Attribution_Rollup._rows;
-  assert.strictEqual(rollupRows.length, 3, 'Expected header + 2 social reels/social segment rows');
-  assert.strictEqual(rollupRes.totals.consented_visits, 2);
-  assert.strictEqual(rollupRes.totals.game_starts, 1);
+  assert.strictEqual(rollupRows.length, 4, 'Expected header + 3 shorts/reels/social segment rows');
+  assert.strictEqual(rollupRes.totals.consented_visits, 3);
+  assert.strictEqual(rollupRes.totals.game_starts, 2);
+  const rollupSources = rollupRows.slice(1).map((r) => r[0]);
+  assert.ok(rollupSources.includes('youtube'), 'Rollup must include youtube shorts traffic');
+  assert.ok(rollupSources.includes('instagram'), 'Rollup must include instagram reels traffic');
+  assert.ok(rollupSources.includes('tiktok'), 'Rollup must include tiktok social traffic');
+  assert.ok(!rollupSources.includes('google'), 'Rollup must exclude organic traffic');
   console.log(
-    '  ✓ OUTREACH_UTM_MEDIUMS accepts reels/social, provisions Outreach_Referrals, and full-scans empty rollup'
+    '  ✓ OUTREACH_UTM_MEDIUMS accepts shorts/reels/social, provisions Outreach_Referrals, and full-scans empty rollup'
   );
 }
 

@@ -6311,6 +6311,9 @@
     'outreach_email',
     'outreach_social_dm',
     'outreach_web_form',
+    'shorts',
+    'reels',
+    'social',
   ]);
   const OUTREACH_PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
   let hasTrackedOutreachReferral = false;
@@ -6338,8 +6341,8 @@
 
   /**
    * Sends a single cookieless, non-identifying aggregate ping per page load when a
-   * visitor lands on a production playmaker.best route with utm_medium=outreach_email
-   * and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
+   * visitor lands on a production playmaker.best route with a supported outreach/video/social
+   * utm_medium and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
    * Never sends when consent is 'denied' or 'granted', and never includes cookies or user IDs.
    */
   function trackOutreachReferralLanding() {
@@ -16913,7 +16916,7 @@
       global.FootyUI || {},
       {
         FootyAnnouncer,
-        announce: (...a) => FootyAnnouncer.announce(...a),
+        announce: FootyAnnouncer.announce.bind(FootyAnnouncer),
         FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
         FootyStorage,
@@ -16967,7 +16970,9 @@
       const q = global.location?.search || '';
       if (
         !FootyConsent.getConsent() &&
-        /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
+        /(?:^|[?&])utm_medium=(?:outreach_(?:email|social_dm|web_form)|shorts|reels|social)(?:&|$)/i.test(
+          q
+        )
       ) {
         onOutreach?.();
       }
@@ -16975,10 +16980,10 @@
       if (/web_push/.test(q)) ui.trackPushLanding?.(global);
       (onFeedback || mountFeedbackTrigger)();
       if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-      const sw = typeof navigator < 'u' && navigator.serviceWorker;
+      const sw = globalThis.navigator?.serviceWorker;
       if (sw) {
         const regSW = () => sw.register('/sw.js').catch(() => {});
-        if (d.readyState === 'complete') regSW();
+        if (d.readyState[0] === 'c') regSW();
         else global.addEventListener('load', regSW, { once: true });
       }
       onPwaInstall?.();
@@ -16986,8 +16991,8 @@
       runtimeState._initDelegatedAnalytics?.();
       onAfterBoot?.(daily);
     };
-    const rs = d.readyState;
-    if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
+    const rs = d.readyState[0];
+    if (rs === 'l' || (deferInteractive && rs === 'i')) {
       d.addEventListener('DOMContentLoaded', boot);
     } else boot();
   }
