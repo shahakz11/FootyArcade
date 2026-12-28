@@ -238,8 +238,11 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
   const blockedUrls = [
     'http://localhost:8000/?utm_source=the_athletic&utm_medium=outreach_email',
     'https://playmaker.best/templates/game_template.html?utm_source=the_athletic&utm_medium=outreach_email',
-    'https://playmaker.best/?utm_source=instagram&utm_medium=social',
+    'https://playmaker.best/?utm_source=google&utm_medium=organic',
+    'https://playmaker.best/?utm_source=google_ads&utm_medium=cpc',
+    'https://playmaker.best/?utm_source=whatsapp&utm_medium=social_share',
     'https://playmaker.best/?utm_medium=outreach_email',
+    'https://playmaker.best/?utm_medium=shorts',
   ];
   for (const url of blockedUrls) {
     const { fetchCalls } = createMockBrowser(url, {
@@ -251,7 +254,7 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
   console.log('  ✓ Non-production host, template routes, and non-outreach traffic send zero pings');
 }
 
-// Test 4b: Channel-specific fallback utm_mediums (outreach_social_dm & outreach_web_form) send exact utm_medium
+// Test 4b: Channel-specific fallback & short-form video/social utm_mediums send exact utm_medium
 {
   const channelCases = [
     {
@@ -264,6 +267,24 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
       medium: 'outreach_web_form',
       bundle: 'games/footy-ui.js',
       url: 'https://playmaker.best/games/top_transfers.html?utm_source=matchday_blog&utm_medium=outreach_web_form&utm_campaign=partner_outreach_en&utm_content=fallback',
+      expectedLocale: 'en',
+    },
+    {
+      medium: 'shorts',
+      bundle: 'games/footy-ui.js',
+      url: 'https://playmaker.best/games/top_transfers.html?utm_source=youtube&utm_medium=shorts&utm_campaign=top_transfers_daily',
+      expectedLocale: 'en',
+    },
+    {
+      medium: 'reels',
+      bundle: 'games/footy-shell.js',
+      url: 'https://playmaker.best/es/?utm_source=instagram&utm_medium=reels&utm_campaign=player_chain_daily&utm_content=es',
+      expectedLocale: 'es',
+    },
+    {
+      medium: 'social',
+      bundle: 'games/footy-shell.js',
+      url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social&utm_campaign=daily_clip',
       expectedLocale: 'en',
     },
   ];
@@ -280,9 +301,48 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
     const payload = JSON.parse(outreachCalls[0].opts.body);
     assert.strictEqual(payload.utm_medium, tc.medium);
     assert.strictEqual(payload.locale, tc.expectedLocale);
+    assert.strictEqual('visitorId' in payload, false, 'Must never include visitorId');
+    assert.strictEqual('sessionId' in payload, false, 'Must never include sessionId');
   }
+
+  // Shorts traffic with granted consent skips cookieless ping and logs normal consented page_view
+  {
+    const shortsUrl =
+      'https://playmaker.best/games/top_transfers.html?utm_source=youtube&utm_medium=shorts&utm_campaign=top_transfers_daily';
+    const { mockWin, fetchCalls } = createMockBrowser(shortsUrl, {
+      consent: 'granted',
+      bundle: 'games/footy-ui.js',
+    });
+    mockWin.FootyUI.flushAnalyticsBatch();
+    const outreachCalls = fetchCalls.filter(
+      (c) => JSON.parse(c.opts.body).type === 'outreach_referral'
+    );
+    const eventCalls = fetchCalls.flatMap((c) => {
+      const parsed = JSON.parse(c.opts.body);
+      if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) return parsed.events;
+      return parsed.type === 'event' ? [parsed] : [];
+    });
+    assert.strictEqual(outreachCalls.length, 0, 'Granted consent must skip cookieless shorts ping');
+    assert.strictEqual(
+      eventCalls.length,
+      1,
+      'Granted consent must send normal consented page_view'
+    );
+  }
+
+  // Shorts traffic with denied consent sends zero pings
+  {
+    const shortsUrl =
+      'https://playmaker.best/games/top_transfers.html?utm_source=youtube&utm_medium=shorts&utm_campaign=top_transfers_daily';
+    const { fetchCalls } = createMockBrowser(shortsUrl, {
+      consent: 'denied',
+      bundle: 'games/footy-ui.js',
+    });
+    assert.strictEqual(fetchCalls.length, 0, 'Denied consent must send zero shorts pings');
+  }
+
   console.log(
-    '  ✓ Client runtime accepts and records outreach_social_dm and outreach_web_form mediums'
+    '  ✓ Client runtime accepts and records outreach_social_dm, outreach_web_form, shorts, reels, and social mediums'
   );
 }
 
@@ -718,9 +778,84 @@ function loadAnalyticsGas(
   });
   assert.strictEqual(webRes.status, 'success');
   assert.strictEqual(webRes.landings, 1);
-  assert.strictEqual(refSheet._rows.length, 5, 'Header + 4 append-only rows across 3 mediums');
+
+  // Short-form video & social mediums (shorts, reels, social) are accepted; unsupported mediums ignored
+  const shortsRes = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'youtube',
+    utm_medium: 'shorts',
+    utm_campaign: 'top_transfers_daily',
+    utm_content: '',
+    locale: 'en',
+    path: '/games/top_transfers.html',
+    host: 'playmaker.best',
+  });
+  assert.strictEqual(shortsRes.status, 'success');
+  assert.strictEqual(shortsRes.landings, 1);
+
+  const reelsRes = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'instagram',
+    utm_medium: 'reels',
+    utm_campaign: 'top_transfers_daily',
+    utm_content: '',
+    locale: 'en',
+    path: '/games/top_transfers.html',
+    host: 'playmaker.best',
+  });
+  assert.strictEqual(reelsRes.status, 'success');
+  assert.strictEqual(reelsRes.landings, 1);
+
+  const socialRes = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'tiktok',
+    utm_medium: 'social',
+    utm_campaign: 'daily_clip',
+    utm_content: '',
+    locale: 'en',
+    path: '/',
+    host: 'playmaker.best',
+  });
+  assert.strictEqual(socialRes.status, 'success');
+  assert.strictEqual(socialRes.landings, 1);
+
+  assert.strictEqual(
+    makePost({
+      type: 'outreach_referral',
+      date: '2026-12-22',
+      utm_source: 'google',
+      utm_medium: 'organic',
+      host: 'playmaker.best',
+      path: '/',
+    }).status,
+    'ignored'
+  );
+  assert.strictEqual(
+    makePost({
+      type: 'outreach_referral',
+      date: '2026-12-22',
+      utm_source: 'google_ads',
+      utm_medium: 'cpc',
+      host: 'playmaker.best',
+      path: '/',
+    }).status,
+    'ignored'
+  );
+
+  assert.strictEqual(refSheet._rows.length, 8, 'Header + 7 append-only rows across 6 mediums');
   assert.strictEqual(refSheet._rows[3][2], 'outreach_social_dm');
   assert.strictEqual(refSheet._rows[4][2], 'outreach_web_form');
+  assert.strictEqual(refSheet._rows[5][2], 'shorts');
+  assert.strictEqual(refSheet._rows[6][2], 'reels');
+  assert.strictEqual(refSheet._rows[7][2], 'social');
+
+  const rollupWithVideo = ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(rollupWithVideo.byPartner.youtube.cookieless_landings, 1);
+  assert.strictEqual(rollupWithVideo.byPartner.instagram.cookieless_landings, 1);
+  assert.strictEqual(rollupWithVideo.byPartner.tiktok.cookieless_landings, 1);
 
   const serializedSheet = JSON.stringify(refSheet._rows);
   assert.strictEqual(serializedSheet.includes('should-never-be-stored'), false);
@@ -2823,6 +2958,222 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     '  ✓ runOutreachAttributionRollup overwrites in place, trims trailing rows, skips redundant styling, and retains prior rows on setValues failure'
+  );
+}
+
+// ── 22. Short-form video & social rollup aggregation (cookieless vs consented) ──
+{
+  const initialSheets = {
+    Outreach_Referrals: [
+      [
+        'UTC Date',
+        'UTM Source',
+        'UTM Medium',
+        'UTM Campaign',
+        'UTM Content',
+        'Locale',
+        'Path',
+        'Landings',
+        'Last Updated',
+      ],
+      [
+        '2026-12-27',
+        'youtube',
+        'shorts',
+        'top_transfers_daily',
+        '',
+        'en',
+        '/games/top_transfers.html',
+        4,
+        '2026-12-27T10:00:00.000Z',
+      ],
+      [
+        '2026-12-27',
+        'instagram',
+        'reels',
+        'player_chain_daily',
+        'es',
+        'es',
+        '/es/games/player_chain.html',
+        2,
+        '2026-12-27T11:00:00.000Z',
+      ],
+      [
+        '2026-12-27',
+        'tiktok',
+        'social',
+        'daily_clip',
+        '',
+        'en',
+        '/',
+        1,
+        '2026-12-27T12:00:00.000Z',
+      ],
+    ],
+    Events: [
+      ['Timestamp', 'Event Name', 'URL Source', 'UTM Medium', 'UTM Campaign', 'UTM Content'],
+      ['2026-12-27T10:05:00.000Z', 'page_view', 'youtube', 'shorts', 'top_transfers_daily', ''],
+      ['2026-12-27T10:06:00.000Z', 'game_start', 'youtube', 'shorts', 'top_transfers_daily', ''],
+      ['2026-12-27T11:05:00.000Z', 'page_view', 'instagram', 'reels', 'player_chain_daily', 'es'],
+      ['2026-12-27T12:10:00.000Z', 'page_view', 'google', 'organic', 'seo', ''],
+      ['2026-12-27T12:15:00.000Z', 'page_view', 'google_ads', 'cpc', 'brand', ''],
+    ],
+  };
+
+  const { ctx } = loadAnalyticsGas(initialSheets);
+  const rollup = ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(rollup.totals.cookieless_landings, 7);
+  assert.strictEqual(rollup.totals.consented_visits, 2);
+  assert.strictEqual(rollup.totals.game_starts, 1);
+  assert.strictEqual(rollup.byPartner.youtube.cookieless_landings, 4);
+  assert.strictEqual(rollup.byPartner.youtube.consented_visits, 1);
+  assert.strictEqual(rollup.byPartner.youtube.game_starts, 1);
+  assert.strictEqual(rollup.byPartner.instagram.cookieless_landings, 2);
+  assert.strictEqual(rollup.byPartner.instagram.consented_visits, 1);
+  assert.strictEqual(rollup.byPartner.tiktok.cookieless_landings, 1);
+  assert.strictEqual(rollup.byPartner.tiktok.consented_visits, 0);
+  assert.strictEqual(rollup.byPartner.google, undefined, 'organic must not appear in rollup');
+  assert.strictEqual(rollup.byPartner.google_ads, undefined, 'cpc must not appear in rollup');
+  console.log(
+    '  ✓ Rollup separates cookieless_landings and consented_visits for shorts, reels, and social'
+  );
+}
+
+// ── 23. Cross-file OUTREACH_UTM_MEDIUMS parity & Python uploader verification ──
+{
+  const outreachReferralSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'outreach-referral.js'),
+    'utf8'
+  );
+  const bootstrapSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'runtime-bootstrap.js'),
+    'utf8'
+  );
+  const gasSrc = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+
+  // Extract mediums from src/footy-ui/js/outreach-referral.js
+  const referralMatch = outreachReferralSrc.match(
+    /const\s+OUTREACH_UTM_MEDIUMS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/
+  );
+  assert.ok(referralMatch, 'outreach-referral.js must define OUTREACH_UTM_MEDIUMS Set');
+  const referralMediums = [...referralMatch[1].matchAll(/['"]([a-z0-9_]+)['"]/g)]
+    .map((m) => m[1])
+    .sort();
+
+  // Extract mediums from src/footy-ui/js/runtime-bootstrap.js regex
+  const bootstrapRegexMatch = bootstrapSrc.match(/(\/[^\n]*utm_medium=[^\n]*\/([a-z]*))\.test\(/);
+  assert.ok(bootstrapRegexMatch, 'runtime-bootstrap.js must define utm_medium regex gate');
+  const rawPattern = bootstrapRegexMatch[1];
+  const flags = bootstrapRegexMatch[2];
+  const patternBody = rawPattern.slice(1, rawPattern.lastIndexOf('/'));
+  const bootstrapRe = new RegExp(patternBody, flags);
+
+  const groupMatch = patternBody.match(/utm_medium=\(\?:([^)]*\([^)]*\)[^)]*|[^)]+)\)/);
+  assert.ok(groupMatch, 'runtime-bootstrap.js utm_medium regex must list supported mediums');
+  const expandedBootstrapMediums = [];
+  const rawGroup = groupMatch[1];
+  const outreachSub = rawGroup.match(/outreach_\(\?:([^)]+)\)/);
+  if (outreachSub) {
+    for (const suffix of outreachSub[1].split('|')) {
+      expandedBootstrapMediums.push(`outreach_${suffix}`);
+    }
+  }
+  const remainder = rawGroup.replace(/outreach_\(\?:[^)]+\)/g, '');
+  for (const token of remainder.split('|')) {
+    const cleaned = token.trim();
+    if (cleaned) expandedBootstrapMediums.push(cleaned);
+  }
+  expandedBootstrapMediums.sort();
+
+  // Extract mediums from google-apps-script.js
+  const gasMatch = gasSrc.match(/const\s+OUTREACH_UTM_MEDIUMS\s*=\s*\{([\s\S]*?)\};/);
+  assert.ok(gasMatch, 'google-apps-script.js must define OUTREACH_UTM_MEDIUMS map');
+  const gasMediums = [...gasMatch[1].matchAll(/([a-z0-9_]+)\s*:\s*true/g)].map((m) => m[1]).sort();
+
+  const expectedMediums = [
+    'outreach_email',
+    'outreach_social_dm',
+    'outreach_web_form',
+    'reels',
+    'shorts',
+    'social',
+  ];
+
+  assert.deepStrictEqual(
+    referralMediums,
+    expectedMediums,
+    'outreach-referral.js OUTREACH_UTM_MEDIUMS must contain the exact six mediums'
+  );
+  assert.deepStrictEqual(
+    gasMediums,
+    expectedMediums,
+    'google-apps-script.js OUTREACH_UTM_MEDIUMS must contain the exact six mediums'
+  );
+  assert.deepStrictEqual(
+    expandedBootstrapMediums,
+    expectedMediums,
+    'runtime-bootstrap.js utm_medium matcher must contain the exact six mediums'
+  );
+  assert.deepStrictEqual(
+    referralMediums,
+    gasMediums,
+    'Client and Apps Script OUTREACH_UTM_MEDIUMS must be identical'
+  );
+  assert.deepStrictEqual(
+    expandedBootstrapMediums,
+    referralMediums,
+    'runtime-bootstrap.js and outreach-referral.js mediums must be identical'
+  );
+
+  // Verify the compiled bootstrap regex matches all six mediums and rejects unsupported ones
+  for (const m of expectedMediums) {
+    assert.strictEqual(bootstrapRe.test(`?utm_medium=${m}`), true, `Regex must match ${m}`);
+    assert.strictEqual(
+      bootstrapRe.test(`?utm_source=test&utm_medium=${m.toUpperCase()}&utm_campaign=c`),
+      true,
+      `Regex must match uppercase ${m}`
+    );
+  }
+  for (const unsupported of ['organic', 'cpc', 'social_share', 'shorts_extra', 'reels2']) {
+    assert.strictEqual(
+      bootstrapRe.test(`?utm_source=test&utm_medium=${unsupported}`),
+      false,
+      `Regex must reject unsupported medium ${unsupported}`
+    );
+  }
+
+  // Verify Python uploader scripts emit mediums in the supported set
+  const supportedSet = new Set(expectedMediums);
+  const ytUploaderSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'youtube_uploader.py'),
+    'utf8'
+  );
+  const dailyShortsSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'upload_daily_shorts.py'),
+    'utf8'
+  );
+  const igUploaderSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'instagram_uploader.py'),
+    'utf8'
+  );
+
+  assert.ok(
+    /medium\s*=\s*["']shorts["']/.test(ytUploaderSrc),
+    'scripts/youtube_uploader.py must emit medium="shorts"'
+  );
+  assert.ok(
+    /medium\s*=\s*["']shorts["']/.test(dailyShortsSrc),
+    'scripts/upload_daily_shorts.py must emit medium="shorts"'
+  );
+  assert.ok(
+    /medium\s*=\s*["']reels["']/.test(igUploaderSrc),
+    'scripts/instagram_uploader.py must emit medium="reels"'
+  );
+  assert.ok(supportedSet.has('shorts'), 'Supported set must include shorts from YouTube uploaders');
+  assert.ok(supportedSet.has('reels'), 'Supported set must include reels from Instagram uploader');
+
+  console.log(
+    '  ✓ Cross-file OUTREACH_UTM_MEDIUMS parity verified across client, Apps Script, and Python uploaders'
   );
 }
 
