@@ -147,7 +147,12 @@ bootstrapFootyRuntime(
   null,
   () => _open(loadFeedback, (m) => m.trackOutreachReferralLanding(), _noop),
   null,
-  () => _open(loadFeedback, (m) => m.initSupportForms(), _noop),
+  () =>
+    _ensureI18n().then(() =>
+      loadFeedback()
+        .then((m) => m.initSupportForms())
+        .catch(_noop)
+    ),
   () => initPwaBoot(loadPwa),
   () => {
     if (getActiveGameMetadata()?.gameId === 'lobby') {
