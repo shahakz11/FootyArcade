@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const prettier = require('prettier');
+const { checkPushConfig, DUMMY_CODELAB_VAPID_KEY } = require('./verify_push_config');
 
 const ROOT = path.resolve(__dirname, '..');
 const PRETTIER_CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, '.prettierrc.json'), 'utf8'));
@@ -1395,6 +1396,36 @@ function compactPlayersManifestExpr(manifestObj) {
   return `({split2:${encode(split2, 2)},split3:${encode(split3, 3)}})`;
 }
 
+function injectPushBuildConfig(source, env = process.env) {
+  let out = source;
+  const vapidKey =
+    typeof env?.PLAYMAKER_VAPID_PUBLIC_KEY === 'string'
+      ? env.PLAYMAKER_VAPID_PUBLIC_KEY.trim()
+      : '';
+  if (vapidKey) {
+    if (vapidKey === DUMMY_CODELAB_VAPID_KEY) {
+      throw new Error(
+        'Refusing to build with PLAYMAKER_VAPID_PUBLIC_KEY set to the dummy codelab VAPID key.'
+      );
+    }
+    out = out.replace(
+      /^export const PUSH_VAPID_PUBLIC_KEY = ['"][^'"]*['"];/m,
+      `export const PUSH_VAPID_PUBLIC_KEY = ${JSON.stringify(vapidKey)};`
+    );
+  }
+  const pushOrigin =
+    typeof env?.PLAYMAKER_PUSH_API_ORIGIN === 'string'
+      ? env.PLAYMAKER_PUSH_API_ORIGIN.trim().replace(/\/+$/, '')
+      : '';
+  if (pushOrigin) {
+    out = out.replace(
+      /^export const PUSH_API_ORIGIN = ['"][^'"]*['"];/m,
+      `export const PUSH_API_ORIGIN = ${JSON.stringify(pushOrigin)};`
+    );
+  }
+  return out;
+}
+
 async function buildFootyUiJs(
   bilingualKeys,
   cssContext = { sharedRootVars: new Set(), activeCssAliases: [] }
@@ -1413,6 +1444,9 @@ async function buildFootyUiJs(
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
       raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
+    }
+    if (modName === 'reminders.js') {
+      raw = injectPushBuildConfig(raw);
     }
     const body = stripModuleSyntax(raw).replace(
       /\b__FOOTY_PLAYERS_MANIFEST__\b/g,
@@ -1539,6 +1573,12 @@ async function buildFootyUiJs(
                 'const normalizeStr = globalThis.FootyUI.normalizeStr;\n'
               );
             }
+            if (base === 'reminders.js') {
+              contents = injectPushBuildConfig(contents).replace(
+                /^import\s+\{\s*FootyDailyProgress\s*\}\s+from\s+'\.\/daily-progress\.js';\n?/m,
+                'const FootyDailyProgress = globalThis.FootyUI.FootyDailyProgress;\n'
+              );
+            }
             if (base === 'stats.js' || base === 'onboarding.js') {
               contents = contents
                 .replace(
@@ -1579,6 +1619,9 @@ async function buildFootyShellJs() {
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
       raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
+    }
+    if (modName === 'reminders.js') {
+      raw = injectPushBuildConfig(raw);
     }
     const body = stripModuleSyntax(raw);
     chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
@@ -3222,6 +3265,14 @@ async function main() {
     );
   } else if (!manifestValidation.ok) {
     console.warn(`  [warn] ${manifestValidation.reason}`);
+  }
+
+  const pushCheck = checkPushConfig({ repoRoot: ROOT });
+  if (!pushCheck.ok) {
+    for (const err of pushCheck.errors) {
+      console.error(`ERROR: ${err}`);
+    }
+    process.exit(1);
   }
 
   if (checkOnly && stale.length > 0) {
