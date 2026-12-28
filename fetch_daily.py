@@ -727,6 +727,12 @@ def generate_pt_manifest(root_dir=ROOT_DIR):
                 "type": "image/png",
                 "purpose": "maskable",
             },
+            {
+                "src": "/assets/logo.png",
+                "sizes": "1024x1024",
+                "type": "image/png",
+                "purpose": "any",
+            },
         ],
         "shortcuts": [
             {
@@ -755,6 +761,22 @@ def generate_pt_manifest(root_dir=ROOT_DIR):
                 "icons": [
                     {"src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png"}
                 ],
+            },
+        ],
+        "screenshots": [
+            {
+                "src": "/assets/pwa/home-pt-narrow.png",
+                "sizes": "390x844",
+                "type": "image/png",
+                "form_factor": "narrow",
+                "label": "Lobby diário de trivia de futebol do Playmaker no celular",
+            },
+            {
+                "src": "/assets/pwa/home-pt-wide.png",
+                "sizes": "1280x800",
+                "type": "image/png",
+                "form_factor": "wide",
+                "label": "Lobby diário de trivia de futebol do Playmaker no computador",
             },
         ],
     }
