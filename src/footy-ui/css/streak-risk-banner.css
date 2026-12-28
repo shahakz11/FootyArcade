@@ -101,7 +101,6 @@
 }
 [data-contrast='high'] .fa-streak-risk-banner--frost {
   border-color: var(--fa-error-hex);
-  border-left-color: var(--fa-error-hex);
   background: rgba(var(--fa-negative-rgb), 0.12);
   --sr-t: var(--fa-negative-text);
   --sr-cb: var(--fa-error-hex);
