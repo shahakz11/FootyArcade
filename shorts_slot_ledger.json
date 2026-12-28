@@ -427,5 +427,33 @@
     "trigger_source": "manual",
     "updated_at": "2026-12-28T17:04:08Z",
     "utc_date": "2026-12-28"
+  },
+  "2026-12-28|this_and_that|en": {
+    "completed_at": "2026-12-28T19:55:37Z",
+    "event_name": "schedule",
+    "lang": "en",
+    "mode": "this_and_that",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-28T19:55:37Z",
+        "run_id": "52373026749",
+        "status": "completed"
+      },
+      "tiktok": {
+        "completed_at": "2026-12-28T19:55:37Z",
+        "run_id": "52373026749",
+        "status": "completed"
+      },
+      "youtube": {
+        "completed_at": "2026-12-28T19:55:37Z",
+        "run_id": "52373026749",
+        "status": "completed"
+      }
+    },
+    "run_id": "52373026749",
+    "status": "completed",
+    "trigger_source": "schedule",
+    "updated_at": "2026-12-28T19:55:37Z",
+    "utc_date": "2026-12-28"
   }
 }
