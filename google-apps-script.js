@@ -1295,6 +1295,9 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'share surface' || h === 'share_surface') {
       return payload.share_surface || payload.shareSurface || '';
     }
+    if (h === 'join surface' || h === 'join_surface') {
+      return payload.join_surface || payload.joinSurface || '';
+    }
     if (h === 'surface') {
       return payload.surface !== undefined && payload.surface !== null ? payload.surface : '';
     }
@@ -2097,6 +2100,7 @@ function ensureEventsHeaders(sheet, options) {
       'CTA Slot',
       'Pick Rank',
       'iOS Browser',
+      'Join Surface',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -2228,6 +2232,7 @@ function ensureEventsHeaders(sheet, options) {
       { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
       { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
       { name: 'iOS Browser', exact: ['ios browser', 'ios_browser'] },
+      { name: 'Join Surface', exact: ['join surface', 'join_surface'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
