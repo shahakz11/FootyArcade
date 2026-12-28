@@ -48,7 +48,7 @@ FootyUI.bootGamePermalink(
     FootyTop10.init({
       gameId: 'top_transfers',
       gameName: 'Top Transfers',
-      accentHex: '#00f0ff',
+      accentHex: '#0ea5e9',
       initialLives: 5,
       dataKey: 'transfers',
       poolMarketValueField: 'transfer_fee',

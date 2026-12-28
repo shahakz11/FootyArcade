@@ -9,7 +9,7 @@ export const GAMES_REGISTRY = [
   {
     id: 'top_transfers',
     icon: 'payments',
-    color: '#00f0ff',
+    color: '#0ea5e9',
     defaultName: 'Top Transfers',
     defaultTagline: 'Guess the record signings',
     launchDate: '2026-07-27',

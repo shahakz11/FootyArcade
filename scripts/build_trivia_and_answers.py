@@ -1516,7 +1516,7 @@ def build_yesterday_answers_data(
                             "name_en": g["name"],
                             "name_es": g["name_es"],
                             "icon": g.get("icon", "sports_soccer"),
-                            "color": g.get("accentHex", "#39ff14"),
+                            "color": g.get("accentHex", "#10b981"),
                             "puzzle_num": pd_num,
                             "content_id": cid_d,
                             "date_str": date_str,
@@ -1534,7 +1534,7 @@ def build_yesterday_answers_data(
                         "name_en": g["name"],
                         "name_es": g["name_es"],
                         "icon": g.get("icon", "sports_soccer"),
-                        "color": g.get("accentHex", "#39ff14"),
+                        "color": g.get("accentHex", "#10b981"),
                         "puzzle_num": pd_num,
                         "date_str": date_str,
                         "href_en": dated_href_en,
@@ -1551,7 +1551,7 @@ def build_yesterday_answers_data(
                 "id": gid,
                 "name_en": g["name"],
                 "name_es": g["name_es"],
-                "color": g.get("accentHex", "#39ff14"),
+                "color": g.get("accentHex", "#10b981"),
                 "cells": days_cells,
             }
         )
@@ -1739,7 +1739,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         (
             "easy",
             "NIVEL FÁCIL" if is_es else "EASY TIER",
-            "#39ff14",
+            "#10b981",
             "Fichajes récord, Botas de Oro, compañeros #1 y clásicos inolvidables."
             if is_es
             else "Club & nationality record fees, Golden Boot winners, #1 teammates, and iconic clashes.",
@@ -1747,7 +1747,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         (
             "medium",
             "NIVEL MEDIO" if is_es else "MEDIUM TIER",
-            "#00f0ff",
+            "#0ea5e9",
             "Trayectorias inversas, conexiones de clubes, cadenas de carrera e intersecciones."
             if is_es
             else "Career path moves, Club Connect trios, multi-club Player Chains, and dual-criteria intersections.",
@@ -1886,7 +1886,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
             <div class="flex flex-wrap gap-3 pt-1">
                 <a href="#tier-easy" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{"Fácil" if is_es else "Easy"} ({len(questions_by_diff["easy"])})</a>
-                <a href="#tier-medium" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Medio" if is_es else "Medium"} ({len(questions_by_diff["medium"])})</a>
+                <a href="#tier-medium" class="px-4 py-2 rounded-xl fa-cta-cyan border font-mono text-xs uppercase tracking-wider transition-colors">{"Medio" if is_es else "Medium"} ({len(questions_by_diff["medium"])})</a>
                 <a href="#tier-hard" class="px-4 py-2 rounded-xl bg-[#f59e0b]/15 border border-[#f59e0b]/40 text-[#f59e0b] font-mono text-xs uppercase tracking-wider hover:bg-[#f59e0b]/25 transition-colors">{"Difícil" if is_es else "Hard"} ({len(questions_by_diff["hard"])})</a>
                 <a href="{answers_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">history</span>
