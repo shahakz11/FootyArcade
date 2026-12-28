@@ -77,6 +77,47 @@ _CDATA_WRAPPER_RE = re.compile(r"^\s*<!\[CDATA\[(.*?)\]\]>\s*$", re.DOTALL)
 
 MIN_FOOTBALL_RELEVANCE_SCORE = 2
 
+# Direct football trivia / daily football game competitors and governing bodies / players unions
+# that should never be pitched as outreach partners.
+COMPETITOR_AND_INSTITUTIONAL_DOMAINS = frozenset(
+    {
+        # Direct football trivia & daily game competitors
+        "whoareya.com",
+        "whoareya.io",
+        "footygrid.com",
+        "footygrids.com",
+        "missing11.com",
+        "futgrid.com",
+        "futbol-11.com",
+        "futbol11.com",
+        "tiki-taka-toe.com",
+        "footytictactoe.com",
+        "box2box.game",
+        "immaculatefooty.com",
+        "footywordle.com",
+        "wordlefootball.com",
+        "footballwordle.com",
+        "guezz.com",
+        "careerpathgame.com",
+        "footyquiz.com",
+        "football501.com",
+        "footy501.com",
+        # Players unions, federations & governing institutions
+        "fifpro.org",
+        "fifa.com",
+        "uefa.com",
+        "conmebol.com",
+        "concacaf.com",
+        "thefa.com",
+        "rfef.es",
+        "afa.com.ar",
+        "fmf.mx",
+        "cafonline.com",
+        "the-afc.com",
+        "oceaniafootball.com",
+    }
+)
+
 # Generic hosting / social / CDN / big-tech domains that should never be treated as
 # standalone prospect websites when discovered from podcast feeds, Wikidata, or outbound links.
 EXCLUDED_DISCOVERY_DOMAINS = (
@@ -207,6 +248,7 @@ EXCLUDED_DISCOVERY_DOMAINS = (
         }
     )
     | PUBLIC_WEBMAIL_DOMAINS
+    | COMPETITOR_AND_INSTITUTIONAL_DOMAINS
 )
 
 ITUNES_COUNTRY_STOREFRONTS: dict[str, tuple[str, ...]] = {
@@ -263,10 +305,7 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "playfootball.games",
         "footballtrivia.co.uk",
         "playfootballgames.com",
-        "missing11.com",
-        "footygrid.com",
         "football-trivia.com",
-        "whoareya.com",
         # US & North America soccer newsletters, podcasts & media (World Cup 2026 / MLS / USMNT / Canada)
         "worldsoccertalk.com",
         "americansocceranalysis.com",
@@ -297,8 +336,6 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
     ),
     "es": (
         # Dedicated Spanish football trivia & daily game directories
-        "futbol-11.com",
-        "futgrid.com",
         "cerebriti.com",
         # LatAm football portals & podcasts across AR, MX, CO, PE, CL
         "elgrafico.com.ar",
@@ -362,10 +399,7 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "playfootball.games": ("GLOBAL", "football_trivia"),
     "footballtrivia.co.uk": ("GB", "football_trivia"),
     "playfootballgames.com": ("GLOBAL", "football_trivia"),
-    "missing11.com": ("GB", "football_trivia"),
-    "footygrid.com": ("GLOBAL", "football_trivia"),
     "football-trivia.com": ("GLOBAL", "football_trivia"),
-    "whoareya.com": ("GLOBAL", "football_trivia"),
     # EN US / North America
     "worldsoccertalk.com": ("US", "us_na_media"),
     "americansocceranalysis.com": ("US", "us_na_media"),
@@ -383,8 +417,6 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "football365.com": ("GB", "football_media"),
     "thefootballfaithful.com": ("GB", "football_media"),
     # ES trivia directories
-    "futbol-11.com": ("LATAM", "football_trivia"),
-    "futgrid.com": ("LATAM", "football_trivia"),
     "cerebriti.com": ("ES", "football_trivia"),
     # ES Argentina
     "elgrafico.com.ar": ("AR", "latam_media"),
@@ -655,7 +687,10 @@ FOOTBALL_CORE_KEYWORDS_ES = (
     "la liga",
     "liga espanola",
     "liga española",
-    "mundial",
+    "copa mundial",
+    "mundial de futbol",
+    "mundial de fútbol",
+    "mundial 2026",
     "fichajes",
     "alineaciones",
     "alineacion",
@@ -681,6 +716,7 @@ FOOTBALL_CORE_KEYWORDS_ES = (
 )
 
 FOOTBALL_AMBIGUOUS_KEYWORDS_ES = (
+    "mundial",
     "fantasy",
     "trivia",
     "quiz",
@@ -781,13 +817,44 @@ META_DESC_RE = re.compile(
     r"""<meta\b[^>]*?(?:name|property)\s*=\s*["'](?:description|og:description|twitter:description)["'][^>]*?content\s*=\s*(?:"([^"]*)"|'([^']*)')""",
     re.IGNORECASE,
 )
+META_DESC_RE_REV = re.compile(
+    r"""<meta\b[^>]*?content\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*?(?:name|property)\s*=\s*["'](?:description|og:description|twitter:description)["']""",
+    re.IGNORECASE,
+)
+H1_TAG_RE = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.IGNORECASE | re.DOTALL)
+
+# Negative topic exclusions: institutional unions / governing bodies are always rejected;
+# geopolitics and non-football news/podcast networks are rejected when matched in prominent fields.
+NEGATIVE_TOPIC_PATTERNS_INSTITUTIONAL = (
+    re.compile(r"\bfifpro\b", re.IGNORECASE),
+    re.compile(r"\bplayers['’]?\s+union\b", re.IGNORECASE),
+    re.compile(r"\bworld\s+players\s+union\b", re.IGNORECASE),
+    re.compile(r"\bsindicato\s+de\s+futbolistas\b", re.IGNORECASE),
+    re.compile(r"\bcollective\s+bargaining\b", re.IGNORECASE),
+    re.compile(r"\bgoverning\s+body\s+of\s+(?:world\s+)?(?:football|soccer)\b", re.IGNORECASE),
+)
+
+NEGATIVE_TOPIC_PATTERNS_OFFTOPIC = (
+    re.compile(r"\bgeopol[ií]tic[as]?\b", re.IGNORECASE),
+    re.compile(r"\borden\s+mundial\b", re.IGNORECASE),
+    re.compile(r"\binternational\s+relations\b", re.IGNORECASE),
+    re.compile(r"\brelaciones\s+internacionales\b", re.IGNORECASE),
+    re.compile(r"\bforeign\s+policy\b", re.IGNORECASE),
+    re.compile(r"\bpol[ií]tica\s+exterior\b", re.IGNORECASE),
+    re.compile(r"\bpodcast\s+network\b", re.IGNORECASE),
+    re.compile(r"\bred\s+de\s+podcasts?\b", re.IGNORECASE),
+    re.compile(r"\baudio\s+network\b", re.IGNORECASE),
+    re.compile(r"\bgeneral\s+news\s+network\b", re.IGNORECASE),
+    re.compile(r"\bworld\s+news\s+(?:network|portal)\b", re.IGNORECASE),
+    re.compile(r"\bnoticias\s+generales\b", re.IGNORECASE),
+)
 
 
 PT_ALLOWED_CCTLDS = frozenset({".br", ".pt"})
 
 
 def is_excluded_discovery_domain(domain: str, language: str | None = None) -> bool:
-    """Returns True if domain is a generic hosting, social, CDN, webmail, non-target ccTLD, or known parked domain."""
+    """Returns True if domain is a generic hosting, social, CDN, webmail, competitor, institutional, non-target ccTLD, or known parked domain."""
     normalized = str(domain or "").strip().lower().rstrip(".")
     if not normalized:
         return True
@@ -799,6 +866,9 @@ def is_excluded_discovery_domain(domain: str, language: str | None = None) -> bo
         if allow_pt_cctlds and cctld in PT_ALLOWED_CCTLDS:
             continue
         if normalized.endswith(cctld):
+            return True
+    for blocked in COMPETITOR_AND_INSTITUTIONAL_DOMAINS:
+        if normalized == blocked or normalized.endswith(f".{blocked}"):
             return True
     for excluded in EXCLUDED_DISCOVERY_DOMAINS:
         if normalized == excluded or normalized.endswith(f".{excluded}"):
@@ -893,7 +963,12 @@ def score_football_relevance(
     html: str,
     language: str = "en",
 ) -> dict[str, Any]:
-    """Scores a site's football relevance using domain, title, meta description, and body text."""
+    """Scores a site's football relevance using domain, title, meta description, H1 headings, and body text.
+
+    Requires at least one core football keyword match in prominent signals (domain, <title>,
+    meta description, or <h1> heading) and rejects institutional unions, geopolitics, and
+    non-football news/podcast networks.
+    """
     if not str(html or "").strip():
         return {
             "score": 0,
@@ -902,13 +977,39 @@ def score_football_relevance(
         }
 
     visible_html = SCRIPT_STYLE_RE.sub(" ", str(html or ""))
-    meta_matches = META_DESC_RE.findall(visible_html)
-    meta_text = " ".join(m[0] or m[1] for m in meta_matches)
+    meta_matches = META_DESC_RE.findall(visible_html) + META_DESC_RE_REV.findall(visible_html)
+    meta_text = " ".join(html_module.unescape(m[0] or m[1]) for m in meta_matches)
+    h1_matches = H1_TAG_RE.findall(visible_html)
+    h1_text = " ".join(
+        " ".join(html_module.unescape(TAG_RE.sub(" ", h)).split()) for h in h1_matches
+    )
     body_text = " ".join(html_module.unescape(TAG_RE.sub(" ", visible_html)).split())[:8000]
 
     domain_lower = str(domain or "").lower()
     title_lower = str(title or "").lower()
-    content_lower = f"{meta_text} {body_text}".lower()
+    meta_lower = meta_text.lower()
+    h1_lower = h1_text.lower()
+    prominent_text = f"{domain_lower} {title_lower} {meta_lower} {h1_lower}"
+    institutional_text = f"{prominent_text} {body_text[:2000].lower()}"
+    content_lower = f"{meta_lower} {h1_lower} {body_text.lower()}"
+
+    for neg_re in NEGATIVE_TOPIC_PATTERNS_INSTITUTIONAL:
+        if neg_re.search(institutional_text):
+            return {
+                "score": 0,
+                "matched_terms": [],
+                "is_relevant": False,
+                "rejected_reason": "institutional_or_union",
+            }
+
+    for neg_re in NEGATIVE_TOPIC_PATTERNS_OFFTOPIC:
+        if neg_re.search(prominent_text):
+            return {
+                "score": 0,
+                "matched_terms": [],
+                "is_relevant": False,
+                "rejected_reason": "off_topic_negative_signal",
+            }
 
     lang_key = _normalize_discovery_language(language)
     if lang_key == "pt":
@@ -938,19 +1039,26 @@ def score_football_relevance(
 
     score = 0
     matched: list[str] = []
-    has_core_match = False
+    has_prominent_core_match = False
 
     for kw in keywords:
         hit = False
+        prominent_hit = False
         is_ambiguous = kw in AMBIGUOUS_FOOTBALL_TERMS
         boundary_pattern = rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])"
         if is_ambiguous:
             if re.search(boundary_pattern, domain_lower):
                 score += 3
                 hit = True
+                prominent_hit = True
             elif re.search(boundary_pattern, title_lower):
                 score += 2
                 hit = True
+                prominent_hit = True
+            elif re.search(boundary_pattern, meta_lower) or re.search(boundary_pattern, h1_lower):
+                score += 2
+                hit = True
+                prominent_hit = True
             elif re.search(boundary_pattern, content_lower):
                 score += 1
                 hit = True
@@ -958,24 +1066,30 @@ def score_football_relevance(
             if kw in domain_lower:
                 score += 3
                 hit = True
+                prominent_hit = True
             elif re.search(boundary_pattern, title_lower):
                 score += 2
                 hit = True
+                prominent_hit = True
+            elif re.search(boundary_pattern, meta_lower) or re.search(boundary_pattern, h1_lower):
+                score += 2
+                hit = True
+                prominent_hit = True
             elif re.search(boundary_pattern, content_lower):
                 score += 1
                 hit = True
 
         if hit:
             matched.append(kw)
-            if not is_ambiguous:
-                has_core_match = True
+            if not is_ambiguous and prominent_hit:
+                has_prominent_core_match = True
             if len(matched) >= 12:
                 break
 
     return {
         "score": score,
         "matched_terms": matched,
-        "is_relevant": bool(has_core_match and score >= MIN_FOOTBALL_RELEVANCE_SCORE),
+        "is_relevant": bool(has_prominent_core_match and score >= MIN_FOOTBALL_RELEVANCE_SCORE),
     }
 
 

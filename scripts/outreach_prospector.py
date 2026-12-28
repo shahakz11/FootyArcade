@@ -91,7 +91,204 @@ MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
 DEFAULT_FETCH_TIMEOUT_SECONDS = 8
 DISCOVERY_PHASE_BUDGET_SHARE = 0.4
+MAX_COMPANY_NAME_LENGTH = 40
+DEFAULT_MAX_NO_EMAIL_PROSPECTS_PER_RUN = 3
 DEFAULT_ALLOWED_CONTENT_TYPES = ("text/html", "text/plain")
+
+OG_SITE_NAME_RE = re.compile(
+    r"""<meta\b[^>]*?(?:property|name)\s*=\s*["']og:site_name["'][^>]*?content\s*=\s*(?:"([^"]*)"|'([^']*)')""",
+    re.IGNORECASE,
+)
+OG_SITE_NAME_RE_REV = re.compile(
+    r"""<meta\b[^>]*?content\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*?(?:property|name)\s*=\s*["']og:site_name["']""",
+    re.IGNORECASE,
+)
+TITLE_TAG_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_COMPANY_PRIMARY_SEP_RE = re.compile(r"\s*(?:[—–|•:]|\s+-\s+|\s+-\s*$)")
+_COMPANY_TAGLINE_COMMA_RE = re.compile(
+    r",\s+(?:the|a|an|your|home\s+of|official|breaking|latest|live|daily|football|soccer|sports|"
+    r"news|podcast|podcasts|fantasy|scores|results|fixtures|transfers|opinion|fútbol|futbol|"
+    r"noticias|el|la|los|las|tu|su|en\s+vivo|resultados)\b",
+    re.IGNORECASE,
+)
+_GENERIC_OR_TAGLINE_PREFIX_RE = re.compile(
+    r"^(?:home\s+of|the\s+home\s+of|welcome\s+to|official\s+(?:site|website|home|page|fantasy)|"
+    r"the\s+official|latest\s+(?:football|soccer|sports|news)|breaking\s+(?:football|soccer|sports|news)|"
+    r"watch\s+live\s+|listen\s+to\s+|play\s+(?:free|daily|online)\s+|free\s+(?:daily|online)\s+|"
+    r"(?:the\s+)?#1\s+|all\s+the\s+latest|noticias\s+de|bienvenidos\s+a|"
+    r"el\s+sitio\s+oficial|la\s+casa\s+de)\b",
+    re.IGNORECASE,
+)
+_GENERIC_EXACT_TITLES = frozenset(
+    {
+        "home",
+        "homepage",
+        "inicio",
+        "index",
+        "welcome",
+        "untitled",
+        "404",
+        "error",
+        "page not found",
+        "not found",
+        "access denied",
+        "just a moment",
+    }
+)
+_TAGLINE_BUZZWORD_RE = re.compile(
+    r"\b(?:news|scores|results|fixtures|transfers|live|breaking|official|opinion|betting|odds|"
+    r"watch|stream|streaming|noticias|resultados|directo|fichajes|en\s+vivo|apuestas)\b",
+    re.IGNORECASE,
+)
+_MULTI_PART_TLDS = (
+    ".co.uk",
+    ".org.uk",
+    ".com.ar",
+    ".com.mx",
+    ".com.co",
+    ".com.pe",
+    ".com.br",
+    ".com.au",
+    ".com.es",
+    ".net.au",
+)
+
+
+def format_domain_as_company_name(domain: str, *, max_length: int = MAX_COMPANY_NAME_LENGTH) -> str:
+    """Formats a domain name into a clean, human-readable brand label <= max_length."""
+    clean = str(domain or "").strip().lower().rstrip(".")
+    if clean.startswith("www."):
+        clean = clean[4:]
+    base = clean
+    for suffix in _MULTI_PART_TLDS:
+        if base.endswith(suffix) and len(base) > len(suffix):
+            base = base[: -len(suffix)]
+            break
+    else:
+        if "." in base:
+            base = base.rsplit(".", 1)[0]
+    parts = [p for p in re.split(r"[._-]+", base) if p]
+    if not parts:
+        label = clean or "Partner"
+    else:
+        label = " ".join(
+            p.upper() if len(p) <= 2 and p.isalpha() else p.capitalize() for p in parts
+        )
+    label = re.sub(r"\s+", " ", label).strip()
+    if len(label) > max_length:
+        label = label[:max_length].rstrip(" -_.")
+    return label or "Partner"
+
+
+def _looks_like_marketing_tagline(text: str) -> bool:
+    """Returns True if a candidate company name reads like a generic page title or SEO tagline."""
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not cleaned:
+        return True
+    lowered = cleaned.lower()
+    if lowered in _GENERIC_EXACT_TITLES:
+        return True
+    if _GENERIC_OR_TAGLINE_PREFIX_RE.search(cleaned):
+        return True
+    words = cleaned.split()
+    if len(words) >= 5 and len(_TAGLINE_BUZZWORD_RE.findall(cleaned)) >= 2:
+        return True
+    return False
+
+
+def _clean_brand_candidate(raw_name: str, *, max_length: int = MAX_COMPANY_NAME_LENGTH) -> str:
+    """Normalizes whitespace, strips tagline separators, and returns empty string if unusable."""
+    if not raw_name:
+        return ""
+    text = html_module.unescape(str(raw_name))
+    text = re.sub(r"[\x00-\x1f\x7f]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return ""
+
+    # Split on em-dashes, en-dashes, pipes, bullets, colons, and spaced hyphens
+    candidate = _COMPANY_PRIMARY_SEP_RE.split(text, maxsplit=1)[0].strip()
+
+    # Split on tagline commas (e.g. "Fantasy Premier League, Official Fantasy Football Game...")
+    comma_parts = _COMPANY_TAGLINE_COMMA_RE.split(candidate, maxsplit=1)
+    if len(comma_parts) > 1 and comma_parts[0].strip():
+        candidate = comma_parts[0].strip()
+    elif len(candidate) > max_length and ", " in candidate:
+        left_comma = candidate.split(", ", 1)[0].strip()
+        if left_comma:
+            candidate = left_comma
+
+    # Fallback split on unspaced hyphen only if still over length or looks like a tagline
+    if (
+        len(candidate) > max_length or _looks_like_marketing_tagline(candidate)
+    ) and "-" in candidate:
+        left_hyphen = candidate.split("-", 1)[0].strip()
+        if left_hyphen:
+            candidate = left_hyphen
+
+    candidate = candidate.strip(" -–—|:•,")
+    candidate = re.sub(r"\s+", " ", candidate).strip()
+    if not candidate or len(candidate) > max_length or _looks_like_marketing_tagline(candidate):
+        return ""
+    return candidate
+
+
+def sanitize_company_name(
+    raw_name: str,
+    domain: str,
+    *,
+    max_length: int = MAX_COMPANY_NAME_LENGTH,
+) -> str:
+    """Sanitizes a company/brand name to a clean single-line label <= max_length chars."""
+    cleaned = _clean_brand_candidate(raw_name, max_length=max_length)
+    if cleaned:
+        return cleaned
+    return format_domain_as_company_name(domain, max_length=max_length)
+
+
+def extract_brand_name_from_html(
+    root_html: str,
+    domain: str,
+    *,
+    max_length: int = MAX_COMPANY_NAME_LENGTH,
+) -> str:
+    """Extracts a clean brand name preferring og:site_name over <title>, falling back to domain."""
+    html_str = str(root_html or "")
+    for meta_re in (OG_SITE_NAME_RE, OG_SITE_NAME_RE_REV):
+        og_match = meta_re.search(html_str)
+        if og_match:
+            raw_og = og_match.group(1) or og_match.group(2) or ""
+            cleaned_og = _clean_brand_candidate(raw_og, max_length=max_length)
+            if cleaned_og:
+                return cleaned_og
+
+    title_match = TITLE_TAG_RE.search(html_str)
+    if title_match:
+        cleaned_title = _clean_brand_candidate(title_match.group(1), max_length=max_length)
+        if cleaned_title:
+            return cleaned_title
+
+    return format_domain_as_company_name(domain, max_length=max_length)
+
+
+def _is_dedicated_contact_form_url(url: str) -> bool:
+    """Returns True iff url is an http(s) URL with a non-root path or query string."""
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return False
+    return bool((parsed.path and parsed.path not in ("", "/")) or parsed.query)
+
+
+def _has_actionable_social_handle(socials: dict[str, any] | None) -> bool:
+    """Returns True iff socials contains at least one non-empty handle or profile URL."""
+    if not isinstance(socials, dict):
+        return False
+    return any(bool(str(v or "").strip()) for v in socials.values())
+
+
 CSV_FIELDNAMES = (
     "domain",
     "company",
@@ -704,10 +901,7 @@ def scan_prospect_domain(
             parked = True
         detected_language = extract_html_language(root_html)
         language_mismatch = not is_html_language_compatible(detected_language, language)
-        title_match = re.search(r"<title[^>]*>([^<]+)</title>", root_html, re.I)
-        if title_match:
-            unescaped_title = html_module.unescape(title_match.group(1))
-            title = re.split(r"[-–|:•]", unescaped_title)[0].strip()
+        title = extract_brand_name_from_html(root_html, clean_domain)
 
         extracted = extract_contacts_from_html(root_html, effective_base_url)
         all_emails.update(extracted["emails"])
@@ -995,7 +1189,9 @@ def build_verified_prospect_payload(
     lang_code = _normalize_discovery_language(result.get("language", "es"))
     return {
         "domain": result.get("domain", ""),
-        "company": result.get("company", ""),
+        "company": sanitize_company_name(
+            str(result.get("company") or ""), str(result.get("domain") or "")
+        ),
         "email": result.get("primary_email", ""),
         "mxVerified": bool(result.get("mx_verified", False)),
         "parked": bool(result.get("parked", False)),
@@ -1315,6 +1511,7 @@ def run_discovery_pipeline(
     json_out: str | None = None,
     rotation_week: int | None = None,
     time_budget_seconds: float | None = None,
+    max_no_email_prospects: int = DEFAULT_MAX_NO_EMAIL_PROSPECTS_PER_RUN,
 ) -> dict[str, any]:
     """Runs free-source discovery, hygiene/MX filtering, CSV+Sheet dedup, and optional batch push."""
     csv_paths: list[str] = list(dedupe_csv_paths or [])
@@ -1368,6 +1565,8 @@ def run_discovery_pipeline(
     rejected_parked = 0
     rejected_wrong_language = 0
     rejected_low_relevance = 0
+    rejected_no_contact = 0
+    no_email_accepted = 0
     scanned_count = 0
     push_response = None
     budget_exceeded = False
@@ -1448,6 +1647,7 @@ def run_discovery_pipeline(
             "rejected_parked": rejected_parked,
             "rejected_wrong_language": rejected_wrong_language,
             "rejected_low_relevance": rejected_low_relevance,
+            "rejected_no_contact": rejected_no_contact,
             "time_budget_exceeded": budget_exceeded,
             "quota_allocations": quota_allocations,
             "prospects": accepted_payloads,
@@ -1564,6 +1764,8 @@ def run_discovery_pipeline(
                 domain = cand["domain"]
                 cand_region = str(cand.get("region") or "GLOBAL")
                 cand_bucket = str(cand.get("category_bucket") or "football_media")
+                if is_excluded_discovery_domain(domain):
+                    continue
                 if domain in dedupe_domains or domain in seen_run_domains:
                     skipped_duplicates += 1
                     continue
@@ -1611,7 +1813,26 @@ def run_discovery_pipeline(
                 if primary_email and primary_email.lower() in existing_emails:
                     skipped_duplicates += 1
                     continue
-                if primary_email:
+                if not primary_email:
+                    has_contact_form = any(
+                        _is_dedicated_contact_form_url(u)
+                        for u in (result.get("contact_forms") or [])
+                    )
+                    has_social = _has_actionable_social_handle(result.get("socials"))
+                    if not has_contact_form and not has_social:
+                        rejected_no_contact += 1
+                        print(
+                            f"  ✗ Rejected bare-homepage lead with no email/form/social: {domain}"
+                        )
+                        continue
+                    if no_email_accepted >= max(0, int(max_no_email_prospects)):
+                        rejected_no_contact += 1
+                        print(
+                            f"  ✗ Rejected no-email lead (per-run cap {max_no_email_prospects} reached): {domain}"
+                        )
+                        continue
+                    no_email_accepted += 1
+                else:
                     existing_emails.add(primary_email.lower())
 
                 payload_item = build_verified_prospect_payload(result, category_bucket=cand_bucket)
@@ -1620,9 +1841,9 @@ def run_discovery_pipeline(
                 lang_accepted += 1
                 accepted_by_region[cand_region] = accepted_by_region.get(cand_region, 0) + 1
                 accepted_by_bucket[cand_bucket] = accepted_by_bucket.get(cand_bucket, 0) + 1
-                status_hint = "READY" if payload_item["mxVerified"] else "NEEDS_FALLBACK"
+                status_hint = "READY" if payload_item["mxVerified"] else "PENDING_REVIEW"
                 print(
-                    f"  ✓ [{lang.upper()}/{cand_region}/{cand_bucket}] {domain} ({result['company']}) -> "
+                    f"  ✓ [{lang.upper()}/{cand_region}/{cand_bucket}] {domain} ({payload_item['company']}) -> "
                     f"{primary_email or 'no-email'} [score={result['relevance_score']}, {status_hint}]"
                 )
 
@@ -1716,7 +1937,7 @@ def main(argv: list[str] | None = None) -> int:
         raw_domains.extend(_load_domains_from_file(parsed.input_file))
 
     if not raw_domains and not parsed.input_file:
-        raw_domains = ["fotmob.com", "biwenger.com", "whoareya.com"]
+        raw_domains = ["fotmob.com", "biwenger.com", "worldsoccertalk.com"]
 
     dedupe_domains = (
         _load_dedupe_domains_from_csv(parsed.dedupe_csv) if parsed.dedupe_csv else set()

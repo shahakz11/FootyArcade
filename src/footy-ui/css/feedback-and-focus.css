@@ -86,7 +86,7 @@ input#guess-input:hover {
   border-color: #a3a3a3;
 }
 input#guess-input:focus {
-  border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
 }
 input#guess-input::placeholder {
   color: var(--fa-text-placeholder, #a3a3a3);
@@ -100,12 +100,12 @@ select.fa-feedback-input:focus-visible,
 textarea.fa-feedback-input:focus-visible,
 textarea.fa-manual-copy-textarea:focus-visible,
 .fa-feedback-input:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
-  border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
   box-shadow:
     0 0 0 2px #0b0d0e,
-    0 0 12px var(--fa-accent-glow, rgba(0, 240, 255, 0.2));
+    0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
 }
 :root[data-theme='light'] input#guess-input:focus-visible,
 :root[data-theme='light'] input.fa-feedback-input:focus-visible,

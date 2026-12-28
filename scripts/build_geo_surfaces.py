@@ -2681,10 +2681,12 @@ def render_homepage_jsonld_script(games, lang="en", indent="    ", date_modified
 
 ACCENT_HEX_TO_HUE = {
     "#00f0ff": "cyan",
+    "#059669": "emerald",
     "#39ff14": "green",
     "#f59e0b": "amber",
     "#a3e635": "lime",
     "#e879f9": "fuchsia",
+    "#0ea5e9": "sky",
     "#38bdf8": "sky",
     "#f97316": "orange",
     "#10b981": "emerald",
