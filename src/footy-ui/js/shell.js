@@ -83,9 +83,10 @@ const loadPwa = _once(() => import('./pwa.js'));
 const loadLeaderboard = _once(() => _withI18n(import('./leaderboard.js')));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
+const _L = 'lobby';
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
-const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lobby', el, o));
+const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal(_L, el, o));
 
 bootstrapFootyRuntime(
   window,
@@ -155,8 +156,8 @@ bootstrapFootyRuntime(
     ),
   () => initPwaBoot(loadPwa),
   () => {
-    if (getActiveGameMetadata()?.gameId === 'lobby') {
-      _mountStatsTrigger('lobby', _openLobbyStats);
+    if (getActiveGameMetadata()?.gameId === _L) {
+      _mountStatsTrigger(_L, _openLobbyStats);
     }
     mountSettingsTrigger();
     autoInitSuggestions();

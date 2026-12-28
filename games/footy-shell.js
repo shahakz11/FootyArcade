@@ -16983,7 +16983,7 @@
       const sw = globalThis.navigator?.serviceWorker;
       if (sw) {
         const regSW = () => sw.register('/sw.js').catch(() => {});
-        if (d.readyState[0] === 'c') regSW();
+        if (d.readyState?.[0] === 'c') regSW();
         else global.addEventListener('load', regSW, { once: true });
       }
       onPwaInstall?.();
@@ -16991,7 +16991,7 @@
       runtimeState._initDelegatedAnalytics?.();
       onAfterBoot?.(daily);
     };
-    const rs = d.readyState[0];
+    const rs = d.readyState?.[0];
     if (rs === 'l' || (deferInteractive && rs === 'i')) {
       d.addEventListener('DOMContentLoaded', boot);
     } else boot();
