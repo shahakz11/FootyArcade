@@ -399,5 +399,33 @@
     "trigger_source": "manual",
     "updated_at": "2026-12-28T14:04:46Z",
     "utc_date": "2026-12-28"
+  },
+  "2026-12-28|short|en": {
+    "completed_at": "2026-12-28T17:04:08Z",
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "short",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-28T17:04:08Z",
+        "run_id": "52342816931",
+        "status": "completed"
+      },
+      "tiktok": {
+        "completed_at": "2026-12-28T17:04:08Z",
+        "run_id": "52342816931",
+        "status": "completed"
+      },
+      "youtube": {
+        "completed_at": "2026-12-28T17:04:08Z",
+        "run_id": "52342816931",
+        "status": "completed"
+      }
+    },
+    "run_id": "52342816931",
+    "status": "completed",
+    "trigger_source": "manual",
+    "updated_at": "2026-12-28T17:04:08Z",
+    "utc_date": "2026-12-28"
   }
 }

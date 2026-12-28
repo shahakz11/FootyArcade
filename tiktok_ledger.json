@@ -481,5 +481,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-28_player_chain": {
+    "game_id": "player_chain",
+    "date": "2026-12-28",
+    "lang": "en",
+    "posted_at": "2026-12-28T17:04:07.895469+00:00",
+    "publish_id": "v_inbox_file~v2.7724401699373975560",
+    "target_name": "Nordsjaelland & Right to Dream",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
