@@ -121,7 +121,7 @@ bootstrapFootyRuntime(
       d.addEventListener?.('click', (e) => {
         const t = e?.target;
         const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action=open-feedback],#lobby-stats-btn,[data-action=open-lobby-stats],[data-action=open-trophy-shelf]'
+          '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
         );
         if (!el) return;
         const { id, dataset: ds } = el,
