@@ -530,7 +530,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         self.assertRegex(
             css,
-            r"input#guess-input:focus\s*\{\s*border-color:\s*rgb\(var\(--fa-accent-rgb,\s*0,\s*240,\s*255\)\);\s*\}",
+            r"input#guess-input:focus\s*\{\s*border-color:\s*rgb\(var\(--fa-accent-rgb,\s*56,\s*189,\s*248\)\);\s*\}",
         )
         self.assertIn("input#guess-input:focus-visible", css)
         self.assertRegex(

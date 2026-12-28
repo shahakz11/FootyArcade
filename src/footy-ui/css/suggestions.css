@@ -1,14 +1,11 @@
 /* ── More Daily Challenges Suggestions Component ─────────── */
 .fa-suggestions-wrapper {
-  margin-top: 2rem;
-  margin-bottom: 2rem;
+  margin: 2rem 0;
   width: 100%;
 }
 
 .fa-suggestions-header {
-  font-family: var(--fa-font-display);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font: 700 0.75rem var(--fa-font-display);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--fa-text-muted);
@@ -28,7 +25,7 @@
 
 .fa-suggestions-grid {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -52,11 +49,11 @@
   text-decoration: none;
   color: var(--fa-text-primary);
   transition:
-    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
   position: relative;
   box-sizing: border-box;
 }
@@ -102,12 +99,9 @@
 }
 
 .fa-suggestion-title {
-  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
-  font-size: 1.05rem;
-  font-style: italic;
+  font: italic 1.05rem/1.2 var(--fa-font-display);
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  line-height: 1.2;
   transition: filter 0.2s ease;
 }
 
@@ -137,11 +131,12 @@
 }
 
 .fa-suggestion-tagline {
-  font-family: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', sans-serif;
-  font-size: 0.78rem;
+  font:
+    0.78rem/1.25 'Plus Jakarta Sans',
+    'Plus Jakarta Sans Fallback',
+    sans-serif;
   color: var(--fa-text-muted);
   margin-top: 2px;
-  line-height: 1.25;
   white-space: normal;
   overflow-wrap: break-word;
 }
@@ -154,54 +149,55 @@
   justify-content: flex-end;
 }
 
-.fa-suggestion-badge-new,
-.fa-suggestion-badge-solved,
-.fa-suggestion-badge-partial,
-.fa-suggestion-badge-inprogress,
-.fa-suggestion-badge-failed,
-.fa-suggestion-badge-played {
+:is(
+  .fa-suggestion-badge-new,
+  .fa-suggestion-badge-solved,
+  .fa-suggestion-badge-partial,
+  .fa-suggestion-badge-inprogress,
+  .fa-suggestion-badge-failed,
+  .fa-suggestion-badge-played
+) {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
-  font-size: 0.62rem;
-  font-weight: 700;
+  font:
+    700 0.62rem 'Plus Jakarta Sans',
+    monospace,
+    sans-serif;
   border-radius: 9999px;
   padding: 1px 7px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   flex-shrink: 0;
+  background: rgba(var(--_b), 0.12);
+  border: 1px solid rgba(var(--_b), 0.35);
 }
 
 .fa-suggestion-badge-new {
   color: var(--fa-badge-new-text);
   background: var(--fa-badge-new-bg);
-  border: 1px solid var(--fa-badge-new-border);
+  border-color: var(--fa-badge-new-border);
 }
 
 .fa-suggestion-badge-solved {
   color: var(--fa-correct-hex);
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-correct-rgb), 0.35);
+  --_b: var(--fa-correct-rgb);
 }
 
 .fa-suggestion-badge-partial {
   color: var(--fa-partial-text);
-  background: rgba(var(--fa-partial-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-partial-rgb), 0.35);
+  --_b: var(--fa-partial-rgb);
 }
 
 .fa-suggestion-badge-inprogress {
   color: var(--fa-in-progress-text);
-  background: rgba(var(--fa-in-progress-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-in-progress-rgb), 0.35);
+  --_b: var(--fa-in-progress-rgb);
 }
 
 .fa-suggestion-badge-failed,
 .fa-suggestion-badge-played {
   color: var(--fa-error-hex);
-  background: rgba(var(--fa-error-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-error-rgb), 0.35);
+  --_b: var(--fa-error-rgb);
 }
 
 .fa-suggestions-back {
@@ -209,8 +205,7 @@
   margin-top: 1rem;
 }
 
-.fa-suggestions-leagues a,
-.fa-suggestions-back a {
+:is(.fa-suggestions-leagues, .fa-suggestions-back) a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -220,8 +215,7 @@
 }
 
 .fa-suggestions-back a {
-  font-family: monospace;
-  font-size: 0.75rem;
+  font: 0.75rem monospace;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--fa-text-muted);
@@ -234,8 +228,7 @@
 }
 
 @media (max-width: 640px), (pointer: coarse) {
-  .fa-suggestions-leagues a,
-  .fa-suggestions-back a {
+  :is(.fa-suggestions-leagues, .fa-suggestions-back) a {
     min-height: 44px;
     padding: 4px 8px;
   }

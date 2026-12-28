@@ -77,20 +77,19 @@
 }
 .fa-streak-risk-play-cta {
   gap: 0.35rem;
-  border-color: #047857;
-  background: #047857;
-  color: #fff;
+  --sr-cb: #047857;
+  --sr-cbr: var(--sr-cb);
+  --sr-cf: #fff;
 }
 [data-theme='dark'] .fa-streak-risk-play-cta {
-  border-color: #10b981;
-  background: #10b981;
-  color: #002113;
+  --sr-cb: #10b981;
+  --sr-cf: #002113;
 }
 [data-contrast='high'] .fa-streak-risk-banner {
   --sr-t: var(--fa-positive-text);
   --sr-cb: rgba(var(--fa-positive-rgb), 0.14);
   --sr-cbr: var(--fa-correct-hex);
-  --sr-cf: var(--fa-positive-text);
+  --sr-cf: var(--sr-t);
   border-color: var(--fa-correct-hex);
   background: rgba(var(--fa-positive-rgb), 0.1);
 }
@@ -101,16 +100,14 @@
 }
 [data-contrast='high'] .fa-streak-risk-banner--frost {
   border-color: var(--fa-error-hex);
-  border-left-color: var(--fa-error-hex);
   background: rgba(var(--fa-negative-rgb), 0.12);
   --sr-t: var(--fa-negative-text);
   --sr-cb: var(--fa-error-hex);
   --sr-cf: var(--fa-cta-text);
 }
 [data-contrast='high'] .fa-streak-risk-play-cta {
-  border-color: var(--fa-cta-start);
-  background: var(--fa-cta-start);
-  color: var(--fa-cta-text);
+  --sr-cb: var(--fa-cta-start);
+  --sr-cf: var(--fa-cta-text);
 }
 .fa-streak-risk-copy {
   display: grid;
