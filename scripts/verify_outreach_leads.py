@@ -87,9 +87,11 @@ _is_blocked_email_domain = is_blocked_email_domain
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_EN_CSV = REPO_ROOT / "outreach_english_leads.csv"
 DEFAULT_ES_CSV = REPO_ROOT / "outreach_spanish_leads.csv"
+DEFAULT_PT_CSV = REPO_ROOT / "outreach_portuguese_leads.csv"
 
 MIN_EN_LEADS = 50
 MIN_ES_LEADS = 50
+MIN_PT_LEADS = 5
 MIN_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES = 2
@@ -103,6 +105,9 @@ MIN_EN_NATION_HUB_LINKS = 1
 MIN_ES_NATION_HUB_LINKS = 1
 MIN_EN_EUROPA_LEAGUE_HUB_LINKS = 1
 MIN_ES_EUROPA_LEAGUE_HUB_LINKS = 1
+MIN_ES_COPA_LIBERTADORES_HUB_LINKS = 1
+MIN_EN_AWARDS_HUB_LINKS = 1
+MIN_ES_AWARDS_HUB_LINKS = 1
 MAX_EN_GENERIC_GAMING_BLOGS = 8
 REQUIRED_ES_LATAM_COUNTRIES = ("argentina", "mexico", "colombia", "peru", "chile")
 MIN_ES_LEADS_PER_LATAM_COUNTRY = 2
@@ -131,6 +136,10 @@ OUTREACH_OPTOUT_EN = (
 OUTREACH_OPTOUT_ES = (
     "Si prefieres no recibir más correos nuestros, simplemente responde con "
     '"baja" y te eliminaremos de inmediato.'
+)
+OUTREACH_OPTOUT_PT = (
+    "Se preferir não receber mais e-mails nossos, basta responder com "
+    '"cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.'
 )
 
 BLOCKED_PRIMARY_PREFIXES = frozenset(
@@ -273,6 +282,7 @@ class VerificationReport:
     warnings: list[str] = field(default_factory=list)
     en_count: int = 0
     es_count: int = 0
+    pt_count: int = 0
     coverage: dict[str, Any] = field(default_factory=dict)
     live_checked: bool = False
     mx_checked: int = 0
@@ -288,7 +298,8 @@ class VerificationReport:
             "ok": self.ok,
             "en_count": self.en_count,
             "es_count": self.es_count,
-            "total_count": self.en_count + self.es_count,
+            "pt_count": self.pt_count,
+            "total_count": self.en_count + self.es_count + self.pt_count,
             "coverage": self.coverage,
             "live_checked": self.live_checked,
             "mx_checked": self.mx_checked,
@@ -527,8 +538,10 @@ def _has_playmaker_path_prefix(row: dict[str, str], prefixes: tuple[str, ...]) -
 def compute_portfolio_coverage(
     en_rows: list[dict[str, str]],
     es_rows: list[dict[str, str]],
+    pt_rows: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Computes deterministic offline category and regional portfolio coverage metrics."""
+    pt_list = pt_rows or []
     en_trivia_count = sum(1 for row in en_rows if is_football_trivia_directory(row))
     es_trivia_count = sum(1 for row in es_rows if is_football_trivia_directory(row))
     trivia_count = en_trivia_count + es_trivia_count
@@ -549,6 +562,20 @@ def compute_portfolio_coverage(
     )
     es_europa_league_hub_links = sum(
         1 for row in es_rows if _has_playmaker_path_prefix(row, ("/es/ligas/europa-league/",))
+    )
+    es_copa_libertadores_hub_links = sum(
+        1 for row in es_rows if _has_playmaker_path_prefix(row, ("/es/ligas/copa-libertadores/",))
+    )
+    en_awards_hub_links = sum(
+        1 for row in en_rows if _has_playmaker_path_prefix(row, ("/awards/",))
+    )
+    es_awards_hub_links = sum(
+        1 for row in es_rows if _has_playmaker_path_prefix(row, ("/es/premios/",))
+    )
+    pt_hub_links = sum(
+        1
+        for row in pt_list
+        if _has_playmaker_path_prefix(row, ("/pt/ligas/", "/pt/clubes/", "/pt/selecoes/"))
     )
     es_latam_count = 0
     es_latam_podcasts = 0
@@ -578,6 +605,10 @@ def compute_portfolio_coverage(
         "es_nation_hub_links": es_nation_hub_links,
         "en_europa_league_hub_links": en_europa_league_hub_links,
         "es_europa_league_hub_links": es_europa_league_hub_links,
+        "es_copa_libertadores_hub_links": es_copa_libertadores_hub_links,
+        "en_awards_hub_links": en_awards_hub_links,
+        "es_awards_hub_links": es_awards_hub_links,
+        "pt_hub_links": pt_hub_links,
         "es_latam_leads": es_latam_count,
         "es_latam_podcasts": es_latam_podcasts,
         "es_latam_fantasy_leads": es_latam_fantasy,
@@ -613,10 +644,13 @@ def validate_offline_rows(
     en_rows: list[dict[str, str]],
     es_rows: list[dict[str, str]],
     *,
+    pt_rows: list[dict[str, str]] | None = None,
     en_fieldnames: list[str] | None = None,
     es_fieldnames: list[str] | None = None,
+    pt_fieldnames: list[str] | None = None,
     min_en: int = MIN_EN_LEADS,
     min_es: int = MIN_ES_LEADS,
+    min_pt: int = 0,
     enforce_coverage_quotas: bool | None = None,
     min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
     min_en_trivia_directories: int | None = None,
@@ -631,17 +665,26 @@ def validate_offline_rows(
     min_es_nation_hubs: int | None = None,
     min_en_europa_league_hubs: int | None = None,
     min_es_europa_league_hubs: int | None = None,
+    min_es_copa_libertadores_hubs: int | None = None,
+    min_en_awards_hubs: int | None = None,
+    min_es_awards_hubs: int | None = None,
     max_en_generic_gaming_blogs: int | None = None,
     required_es_latam_countries: tuple[str, ...] = REQUIRED_ES_LATAM_COUNTRIES,
     min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
 ) -> VerificationReport:
+    pt_list = pt_rows if pt_rows is not None else []
     report = VerificationReport(
         en_count=len(en_rows),
         es_count=len(es_rows),
-        coverage=compute_portfolio_coverage(en_rows, es_rows),
+        pt_count=len(pt_list),
+        coverage=compute_portfolio_coverage(en_rows, es_rows, pt_list),
     )
 
-    for label, fnames in (("EN CSV", en_fieldnames), ("ES CSV", es_fieldnames)):
+    for label, fnames in (
+        ("EN CSV", en_fieldnames),
+        ("ES CSV", es_fieldnames),
+        ("PT CSV", pt_fieldnames),
+    ):
         if fnames is not None:
             missing = [col for col in REQUIRED_COLUMNS if col not in fnames]
             if missing:
@@ -651,14 +694,18 @@ def validate_offline_rows(
         report.errors.append(f"EN CSV: expected at least {min_en} leads, found {len(en_rows)}")
     if len(es_rows) < min_es:
         report.errors.append(f"ES CSV: expected at least {min_es} leads, found {len(es_rows)}")
+    if pt_rows is not None and len(pt_list) < min_pt:
+        report.errors.append(f"PT CSV: expected at least {min_pt} leads, found {len(pt_list)}")
 
     seen_emails: dict[str, str] = {}
     seen_companies: dict[str, str] = {}
 
-    datasets = (
+    datasets: list[tuple[str, list[dict[str, str]], str, str]] = [
         ("EN", en_rows, "partner_outreach_en", OUTREACH_OPTOUT_EN),
         ("ES", es_rows, "partner_outreach_es", OUTREACH_OPTOUT_ES),
-    )
+    ]
+    if pt_rows is not None:
+        datasets.append(("PT", pt_list, "partner_outreach_pt", OUTREACH_OPTOUT_PT))
 
     for lang, rows, expected_campaign, expected_optout in datasets:
         for idx, row in enumerate(rows, start=1):
@@ -754,6 +801,10 @@ def validate_offline_rows(
                             f"{row_label}: URL {clean_url} has utm_campaign={utm_campaign!r}, "
                             f"expected {expected_campaign!r}"
                         )
+                    if lang == "PT" and not (parsed.path or "").startswith("/pt/"):
+                        report.errors.append(
+                            f"{row_label}: PT URL {clean_url} must target a /pt/ route"
+                        )
                     for pname, pval in (
                         ("utm_source", utm_source),
                         ("utm_medium", utm_medium),
@@ -834,6 +885,21 @@ def validate_offline_rows(
             if min_es_europa_league_hubs is not None
             else (MIN_ES_EUROPA_LEAGUE_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
         )
+        eff_min_es_libertadores_hubs = (
+            min_es_copa_libertadores_hubs
+            if min_es_copa_libertadores_hubs is not None
+            else (MIN_ES_COPA_LIBERTADORES_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
+        )
+        eff_min_en_awards_hubs = (
+            min_en_awards_hubs
+            if min_en_awards_hubs is not None
+            else (MIN_EN_AWARDS_HUB_LINKS if min_en >= MIN_EN_LEADS else 0)
+        )
+        eff_min_es_awards_hubs = (
+            min_es_awards_hubs
+            if min_es_awards_hubs is not None
+            else (MIN_ES_AWARDS_HUB_LINKS if min_es >= MIN_ES_LEADS else 0)
+        )
 
         if cov["football_trivia_directories"] < min_trivia_directories:
             report.errors.append(
@@ -907,6 +973,21 @@ def validate_offline_rows(
                 "es_europa_league_hub_links",
                 eff_min_es_europa_hubs,
                 "Spanish UEFA Europa League hub links (/es/ligas/europa-league/)",
+            ),
+            (
+                "es_copa_libertadores_hub_links",
+                eff_min_es_libertadores_hubs,
+                "Spanish Copa Libertadores hub links (/es/ligas/copa-libertadores/)",
+            ),
+            (
+                "en_awards_hub_links",
+                eff_min_en_awards_hubs,
+                "English Awards hub links (/awards/)",
+            ),
+            (
+                "es_awards_hub_links",
+                eff_min_es_awards_hubs,
+                "Spanish Awards hub links (/es/premios/)",
             ),
         ):
             if cov.get(hub_key, 0) < min_req:
@@ -1345,6 +1426,7 @@ def run_live_checks(
     es_rows: list[dict[str, str]],
     report: VerificationReport,
     *,
+    pt_rows: list[dict[str, str]] | None = None,
     timeout: int = 10,
     max_workers: int = 12,
     max_stale_days: int | None = DEFAULT_FEED_STALENESS_DAYS,
@@ -1358,6 +1440,10 @@ def run_live_checks(
     all_rows += [
         (f"ES row {i} ({r.get('Target Company', '')})", r) for i, r in enumerate(es_rows, 1)
     ]
+    if pt_rows:
+        all_rows += [
+            (f"PT row {i} ({r.get('Target Company', '')})", r) for i, r in enumerate(pt_rows, 1)
+        ]
 
     # 1. Collect unique email domains, fallback URLs, playmaker.best URLs, and trivia-directory leads
     domain_to_rows: dict[str, list[str]] = {}
@@ -1701,9 +1787,11 @@ def verify_files(
     en_csv: pathlib.Path = DEFAULT_EN_CSV,
     es_csv: pathlib.Path = DEFAULT_ES_CSV,
     *,
+    pt_csv: pathlib.Path | None = DEFAULT_PT_CSV,
     live: bool = False,
     min_en: int = MIN_EN_LEADS,
     min_es: int = MIN_ES_LEADS,
+    min_pt: int = MIN_PT_LEADS,
     min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
     min_en_trivia_directories: int = MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES,
     min_es_trivia_directories: int = MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES,
@@ -1718,13 +1806,20 @@ def verify_files(
 ) -> VerificationReport:
     en_fields, en_rows = load_csv_rows(en_csv)
     es_fields, es_rows = load_csv_rows(es_csv)
+    pt_fields: list[str] | None = None
+    pt_rows: list[dict[str, str]] | None = None
+    if pt_csv is not None and (pt_csv.exists() or pt_csv != DEFAULT_PT_CSV):
+        pt_fields, pt_rows = load_csv_rows(pt_csv)
     report = validate_offline_rows(
         en_rows,
         es_rows,
+        pt_rows=pt_rows,
         en_fieldnames=en_fields,
         es_fieldnames=es_fields,
+        pt_fieldnames=pt_fields,
         min_en=min_en,
         min_es=min_es,
+        min_pt=min_pt if pt_rows is not None else 0,
         min_trivia_directories=min_trivia_directories,
         min_en_trivia_directories=min_en_trivia_directories,
         min_es_trivia_directories=min_es_trivia_directories,
@@ -1740,6 +1835,7 @@ def verify_files(
             en_rows,
             es_rows,
             report,
+            pt_rows=pt_rows,
             timeout=timeout,
             max_stale_days=max_stale_days,
         )
@@ -1748,12 +1844,14 @@ def verify_files(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Verify bilingual Playmaker outreach lead CSV hygiene (offline CI or --live)."
+        description="Verify multilingual Playmaker outreach lead CSV hygiene (offline CI or --live)."
     )
     parser.add_argument("--en-csv", type=pathlib.Path, default=DEFAULT_EN_CSV)
     parser.add_argument("--es-csv", type=pathlib.Path, default=DEFAULT_ES_CSV)
+    parser.add_argument("--pt-csv", type=pathlib.Path, default=DEFAULT_PT_CSV)
     parser.add_argument("--min-en", type=int, default=MIN_EN_LEADS)
     parser.add_argument("--min-es", type=int, default=MIN_ES_LEADS)
+    parser.add_argument("--min-pt", type=int, default=MIN_PT_LEADS)
     parser.add_argument("--min-trivia", type=int, default=MIN_FOOTBALL_TRIVIA_DIRECTORIES)
     parser.add_argument("--min-en-trivia", type=int, default=MIN_EN_FOOTBALL_TRIVIA_DIRECTORIES)
     parser.add_argument("--min-es-trivia", type=int, default=MIN_ES_FOOTBALL_TRIVIA_DIRECTORIES)
@@ -1783,9 +1881,11 @@ def main(argv: list[str] | None = None) -> int:
     report = verify_files(
         args.en_csv,
         args.es_csv,
+        pt_csv=args.pt_csv,
         live=args.live,
         min_en=args.min_en,
         min_es=args.min_es,
+        min_pt=args.min_pt,
         min_trivia_directories=args.min_trivia,
         min_en_trivia_directories=args.min_en_trivia,
         min_es_trivia_directories=args.min_es_trivia,
@@ -1809,9 +1909,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(
             f"=== Outreach Leads Hygiene Check ({mode}) ===\n"
-            f"  English leads: {report.en_count} (min {args.min_en})\n"
-            f"  Spanish leads: {report.es_count} (min {args.min_es})\n"
-            f"  Total leads:   {report.en_count + report.es_count}\n"
+            f"  English leads:    {report.en_count} (min {args.min_en})\n"
+            f"  Spanish leads:    {report.es_count} (min {args.min_es})\n"
+            f"  Portuguese leads: {report.pt_count} (min {args.min_pt})\n"
+            f"  Total leads:      {report.en_count + report.es_count + report.pt_count}\n"
             f"  Coverage:      trivia_dirs={cov.get('football_trivia_directories', 0)} "
             f"(en={cov.get('en_football_trivia_directories', 0)}/min {args.min_en_trivia}, "
             f"es={cov.get('es_football_trivia_directories', 0)}/min {args.min_es_trivia}), "
@@ -1823,7 +1924,10 @@ def main(argv: list[str] | None = None) -> int:
             f"  LatAm markets: {latam_str} (min {args.min_per_latam_country}/country)\n"
             f"  Hub links:     club_hubs(en={cov.get('en_club_hub_links', 0)}, es={cov.get('es_club_hub_links', 0)}), "
             f"nation_hubs(en={cov.get('en_nation_hub_links', 0)}, es={cov.get('es_nation_hub_links', 0)}), "
-            f"europa_league(en={cov.get('en_europa_league_hub_links', 0)}, es={cov.get('es_europa_league_hub_links', 0)})"
+            f"europa_league(en={cov.get('en_europa_league_hub_links', 0)}, es={cov.get('es_europa_league_hub_links', 0)}), "
+            f"libertadores(es={cov.get('es_copa_libertadores_hub_links', 0)}), "
+            f"awards(en={cov.get('en_awards_hub_links', 0)}, es={cov.get('es_awards_hub_links', 0)}), "
+            f"pt_hubs={cov.get('pt_hub_links', 0)}"
         )
         if args.live:
             print(
