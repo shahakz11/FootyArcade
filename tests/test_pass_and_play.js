@@ -683,6 +683,13 @@ async function runTests() {
     const abSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'anyone_but.js'), 'utf8');
     const pfSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'passport_fc.js'), 'utf8');
     const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
+    const tdSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'transfer_destination.js'),
+      'utf8'
+    );
+    const pwSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'played_with.js'), 'utf8');
+    const pcSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'player_chain.js'), 'utf8');
+    const i18nSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
 
     assert.ok(
       top10Src.includes('consumePassAndPlayHint'),
@@ -707,6 +714,31 @@ async function runTests() {
       molSrc.includes('supportsHints: false'),
       'more_or_less.js must disable PnP hint pill since it has no hints'
     );
+    assert.ok(
+      tdSrc.includes('supportsHints: false'),
+      'transfer_destination.js must disable PnP hint pill since it has no hints'
+    );
+    assert.ok(
+      pwSrc.includes('getRevealedAnswer: getRevealedPlayerInfo'),
+      'played_with.js pnpAdapter must wire getRevealedAnswer'
+    );
+    assert.ok(
+      pcSrc.includes('getRevealedAnswer: getRevealedPlayerInfo'),
+      'player_chain.js pnpAdapter must wire getRevealedAnswer'
+    );
+    assert.ok(
+      i18nSrc.includes('mystery_player_label:') && i18nSrc.includes('mystery_player_was_label:'),
+      'games/footy-i18n.js must define mystery_player_label and mystery_player_was_label'
+    );
+    for (const loc of ['en', 'es', 'pt']) {
+      const cat = JSON.parse(
+        fs.readFileSync(path.join(ROOT, 'data', 'i18n', `${loc}.json`), 'utf8')
+      );
+      assert.ok(
+        cat.runtime && cat.runtime.mystery_player_label && cat.runtime.mystery_player_was_label,
+        `data/i18n/${loc}.json must define mystery_player_label and mystery_player_was_label`
+      );
+    }
   }
 
   // 4. Wrapped { id, puzzle_num, data } unwrapping across all 6 modes (League Pack + archive rematch)
@@ -6205,6 +6237,89 @@ async function runTests() {
       true,
       'result modal must include revealed answer label and club name'
     );
+
+    // 2b. Played With & Player Chain getRevealedAnswer() render #fa-pnp-result-answer (and omit when null)
+    for (const [gameId, playerName] of [
+      ['played_with', 'Marquinhos'],
+      ['player_chain', 'Mohammed Kudus'],
+    ]) {
+      const modalAdapter = {
+        gameId,
+        initialLives: 3,
+        anchorSelector: '#fa-guess-panel',
+        getPuzzleNum: () => 42,
+        getRevealedAnswer: () => ({ label: 'THE MYSTERY PLAYER WAS', value: playerName }),
+        resetBoardForMatch() {},
+        revealAllRemaining() {},
+        exitToSolo() {},
+      };
+      pnp.startMatch(modalAdapter, {
+        p1Name: 'Alice',
+        p2Name: 'Bob',
+        livesPerPlayer: 3,
+        shotClockSeconds: 15,
+      });
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      const modal = origGetById('fa-pnp-result-modal');
+      assert.ok(modal, `${gameId} result modal must mount`);
+      assert.strictEqual(
+        modal.innerHTML.includes('id="fa-pnp-result-answer"'),
+        true,
+        `${gameId} result modal must render #fa-pnp-result-answer`
+      );
+      assert.strictEqual(
+        modal.innerHTML.includes('THE MYSTERY PLAYER WAS') && modal.innerHTML.includes(playerName),
+        true,
+        `${gameId} result modal must include revealed answer label and player name`
+      );
+
+      const emptyAdapter = { ...modalAdapter, getRevealedAnswer: () => null };
+      pnp.startMatch(emptyAdapter, {
+        p1Name: 'Alice',
+        p2Name: 'Bob',
+        livesPerPlayer: 3,
+        shotClockSeconds: 15,
+      });
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      const emptyModal = origGetById('fa-pnp-result-modal');
+      assert.strictEqual(
+        emptyModal.innerHTML.includes('id="fa-pnp-result-answer"'),
+        false,
+        `${gameId} result modal must omit #fa-pnp-result-answer when getRevealedAnswer() returns null`
+      );
+    }
+
+    // 2c. Transfer Destination adapter with supportsHints: false omits HUD hint pills
+    const tdEnv = createTestEnv({ pathname: '/games/transfer_destination.html' });
+    const tdAdapter = {
+      gameId: 'transfer_destination',
+      initialLives: 3,
+      supportsHints: false,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 42,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+    tdEnv.pnp.startMatch(tdAdapter, {
+      p1Name: 'Alice',
+      p2Name: 'Bob',
+      livesPerPlayer: 3,
+      shotClockSeconds: 15,
+    });
+    const tdHud = tdEnv.document.getElementById('fa-pnp-hud');
+    assert.ok(tdHud, 'transfer_destination HUD must mount');
+    assert.strictEqual(
+      tdHud.innerHTML.includes('fa-pnp-hint-pill') || tdHud.innerHTML.includes('fa-pnp-hint-0'),
+      false,
+      'transfer_destination HUD must not render hint pills when supportsHints is false'
+    );
+    pnp.startMatch(ccAdapter, {
+      p1Name: 'Alice',
+      p2Name: 'Bob',
+      livesPerPlayer: 3,
+      shotClockSeconds: 15,
+    });
 
     // 3. rematch guards incompatible requestedPack (falls back to '' instead of fetching world-cup)
     fetchedUrls.length = 0;
