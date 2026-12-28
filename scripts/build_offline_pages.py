@@ -33,9 +33,44 @@ _PT_GAME_TITLES: dict[str, str] = {
     "top_transfers": "Maiores Transferências",
     "transfer_destination": "Destino da Transferência",
     "top_scorers": "Maiores Artilheiros",
+    "club_connect": "Conexão de Clubes",
+    "player_chain": "Cadeia de Jogadores",
+    "played_with": "Jogou Com",
     "passport_fc": "Passaporte FC",
+    "this_and_that": "Isso e Aquilo",
+    "anyone_but": "Qualquer Um Menos",
     "linem_up": "Escalação Histórica",
+    "teammates": "Companheiros",
     "more_or_less": "Mais ou Menos",
+}
+
+_PT_MODE_SLUGS: dict[str, str] = {
+    "club_connect": "conexao-de-clubes",
+    "top_transfers": "maiores-transferencias",
+    "top_scorers": "maiores-artilheiros",
+    "linem_up": "escalacao-historica",
+    "this_and_that": "isso-e-aquilo",
+    "player_chain": "cadeia-de-jogadores",
+    "transfer_destination": "destino-da-transferencia",
+    "played_with": "jogou-com",
+    "teammates": "companheiros",
+    "passport_fc": "passaporte-fc",
+    "anyone_but": "qualquer-um-menos",
+    "more_or_less": "mais-ou-menos",
+}
+
+_PT_LEAGUE_LABELS: dict[str, str] = {
+    "brasileirao": "Brasileirão Série A",
+    "copa-libertadores": "Copa Libertadores",
+    "premier-league": "Premier League",
+    "la-liga": "La Liga",
+    "champions-league": "Liga dos Campeões",
+    "europa-league": "Liga Europa",
+    "copa-do-mundo": "Copa do Mundo",
+    "world-cup": "Copa do Mundo",
+    "serie-a": "Serie A",
+    "bundesliga": "Bundesliga",
+    "ligue-1": "Ligue 1",
 }
 
 
@@ -51,6 +86,13 @@ def _build_league_path_regex(prefix_escaped: str, _slug_key: str = "") -> str:
 
 def _build_league_mode_id_expr(slug_key: str) -> str:
     """Build a JS lookup expression mapping a locale's mode slug to its canonical game_id."""
+    if slug_key == "slug_pt":
+        mode_map = {_PT_MODE_SLUGS[mode["game_id"]]: mode["game_id"] for mode in PROMOTED_MODES}
+        club_connect_slug = _PT_MODE_SLUGS["club_connect"]
+        return (
+            f"lg==='copa-do-mundo'&&lm[2]==='{club_connect_slug}'?'':"
+            f"({_js_object_literal(mode_map)})[lm[2]]"
+        )
     if all(mode[slug_key] == mode["game_id"].replace("_", "-") for mode in PROMOTED_MODES):
         return "((k)=>T[k]?k:'')(lm[2].replace(/-/g,'_'))"
     mode_map = {mode[slug_key]: mode["game_id"] for mode in PROMOTED_MODES}
@@ -67,6 +109,10 @@ def _build_league_label_expr(locale: str) -> str:
             if league_slug != es_slug:
                 # Retain legacy /es/ligas/world-cup/ compatibility for previously cached entries.
                 label_map[league_slug] = meta["name_es"]
+    elif locale == "pt":
+        label_map.update(_PT_LEAGUE_LABELS)
+        for league_slug, meta in LEAGUE_META.items():
+            label_map.setdefault(league_slug, meta["name_en"])
     else:
         for league_slug, meta in LEAGUE_META.items():
             label_map[league_slug] = meta["name_en"]
@@ -162,9 +208,9 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "LOBBY_PATH_CHECK_EXPR": "p==='/pt/'||p==='/pt'||p==='/pt/index.html'",
         "GAME_PATH_REGEX": r"/^\/pt\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/pt/games/",
-        "LEAGUE_PATH_REGEX": _build_league_path_regex(r"\/pt\/ligas\/", "slug_es"),
+        "LEAGUE_PATH_REGEX": _build_league_path_regex(r"\/pt\/ligas\/", "slug_pt"),
         "LEAGUE_PATH_PREFIX": "/pt/ligas/",
-        "LEAGUE_MODE_ID_EXPR": _build_league_mode_id_expr("slug_es"),
+        "LEAGUE_MODE_ID_EXPR": _build_league_mode_id_expr("slug_pt"),
         "LEAGUE_LABEL_EXPR": _build_league_label_expr("pt"),
     },
 }
