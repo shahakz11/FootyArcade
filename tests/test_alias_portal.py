@@ -754,7 +754,9 @@ class TestAliasPortal(unittest.TestCase):
                     fetch_daily, "inject_asset_version", side_effect=lambda html, *a, **kw: html
                 ),
                 patch.object(
-                    fetch_daily, "localize_for_spanish", side_effect=lambda html, *a, **kw: html
+                    fetch_daily,
+                    "get_locales_for_game",
+                    return_value=(fetch_daily.get_locale_config("en"),),
                 ),
             ):
                 ok = fetch_daily.compile_game(game_cfg, puzzle_num=1, day_offset=0, all_games=[])
