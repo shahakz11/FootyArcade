@@ -163,11 +163,11 @@
   "editorial_design": {
     "min_compliance_score": {
       "default": 10,
-      "dark": 10
+      "dark": 11
     },
     "max_neon_root_vars": {
       "default": 0,
-      "dark": 1
+      "dark": 0
     },
     "max_neon_elements_per_route": {
       "default": {
@@ -175,14 +175,16 @@
         "/es/": 0,
         "/games/top_transfers.html": 0,
         "/games/passport_fc.html": 0,
-        "/games/more_or_less.html": 0
+        "/games/more_or_less.html": 0,
+        "/leagues/europa-league/": 0
       },
       "dark": {
-        "/": 15,
-        "/es/": 15,
-        "/games/top_transfers.html": 54,
-        "/games/more_or_less.html": 2,
-        "/games/passport_fc.html": 2
+        "/": 0,
+        "/es/": 0,
+        "/games/top_transfers.html": 0,
+        "/games/more_or_less.html": 0,
+        "/games/passport_fc.html": 0,
+        "/leagues/europa-league/": 0
       }
     }
   },

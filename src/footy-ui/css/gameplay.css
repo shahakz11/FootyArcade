@@ -167,6 +167,11 @@
   color: #2a1700;
   box-shadow: 0 6px 18px -4px #ee980066;
 }
+[data-contrast='high'] .fa-post-game-next-cta[data-cta-mode='resume'] {
+  background: linear-gradient(90deg, var(--fa-cta-start), var(--fa-cta-end));
+  color: var(--fa-cta-text);
+  box-shadow: 0 0 0 2px var(--fa-border-strong);
+}
 .fa-post-game-next-cta-title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -258,7 +263,7 @@
 
 /* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
 .fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-radius: 4px;
 }

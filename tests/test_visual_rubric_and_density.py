@@ -158,6 +158,7 @@ EDITORIAL_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     "/games/top_transfers.html",
     "/games/more_or_less.html",
     "/games/passport_fc.html",
+    "/leagues/europa-league/",
 )
 
 _DISMISS_HTP_JS = """() => {
@@ -721,15 +722,22 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
     const neonSubstrings = [
         '#39ff14',
         '#00ff87',
+        '#00e676',
         '#00f0ff',
         'rgb(57, 255, 20)',
+        '57,255,20',
+        '57, 255, 20',
         'rgb(0, 255, 135)',
+        'rgb(0, 230, 118)',
+        '0, 230, 118',
         'rgb(0, 240, 255)',
+        '0,240,255',
         '0, 240, 255',
     ];
     const neonComputedTokens = [
         'rgb(57, 255, 20)',
         'rgb(0, 255, 135)',
+        'rgb(0, 230, 118)',
         'rgb(0, 240, 255)',
     ];
     const neonRootVars = [];
@@ -825,6 +833,7 @@ _MEASURE_EDITORIAL_JS = """async (themeMode) => {
                   allVarValues.some((v) => v.includes('255, 77, 77')),
               h1_barlow_condensed: h1FontOk,
               body_plus_jakarta_sans: bodyFontOk,
+              zero_neon_leaks: neonRootVars.length === 0 && neonElements.length === 0,
               zero_horizontal_overflow: overflowPx === 0,
           }
         : {
