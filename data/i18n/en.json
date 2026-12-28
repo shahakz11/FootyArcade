@@ -519,6 +519,8 @@
     "cc_wrong_club_msg": "Not {club}. Here's another player hint.",
     "cc_mystery_club_label": "THE MYSTERY CLUB",
     "cc_mystery_club_was_label": "THE MYSTERY CLUB WAS",
+    "mystery_player_label": "THE MYSTERY PLAYER",
+    "mystery_player_was_label": "THE MYSTERY PLAYER WAS",
     "cc_one_card": "1 card",
     "cc_many_cards": "{count} cards",
     "cc_connected_title": "CONNECTED!",
