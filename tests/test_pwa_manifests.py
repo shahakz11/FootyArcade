@@ -249,7 +249,7 @@ def _matches_firebase_redirect(path: str, redirect_sources: list[str]) -> str | 
 
 
 class TestPwaManifests(unittest.TestCase):
-    """Verify English and Spanish PWA manifests, assets, redirects, and precache budget."""
+    """Verify English, Spanish, and Portuguese PWA manifests, assets, redirects, and precache budget."""
 
     MANIFEST_SPECS = (
         {
@@ -269,6 +269,15 @@ class TestPwaManifests(unittest.TestCase):
             "expected_scope": "/es/",
             "expected_lang": "es",
             "shortcut_prefix": "/es/games/",
+        },
+        {
+            "rel_path": "pt/manifest.json",
+            "url": "https://playmaker.best/pt/manifest.json",
+            "expected_id": "/pt/",
+            "expected_start_url": "/pt/?utm_source=pwa&utm_medium=homescreen",
+            "expected_scope": "/pt/",
+            "expected_lang": "pt-BR",
+            "shortcut_prefix": "/pt/games/",
         },
     )
 
@@ -299,9 +308,15 @@ class TestPwaManifests(unittest.TestCase):
             names.add(manifest["name"])
             descriptions.add(manifest["description"])
 
-        self.assertEqual(len(names), 2, "English and Spanish manifests must have localized names")
         self.assertEqual(
-            len(descriptions), 2, "English and Spanish manifests must have localized descriptions"
+            len(names),
+            len(self.MANIFEST_SPECS),
+            "English, Spanish, and Portuguese manifests must have localized names",
+        )
+        self.assertEqual(
+            len(descriptions),
+            len(self.MANIFEST_SPECS),
+            "English, Spanish, and Portuguese manifests must have localized descriptions",
         )
 
     def test_separate_any_and_maskable_icons_with_valid_png_dimensions(self) -> None:
@@ -351,12 +366,13 @@ class TestPwaManifests(unittest.TestCase):
                         f"Maskable icon {icon['src']} should use a dedicated maskable file",
                     )
 
-            for required_size in ("192x192", "512x512"):
+            for required_size in ("192x192", "512x512", "1024x1024"):
                 self.assertIn(
                     required_size,
                     any_sizes,
                     f"Missing {required_size} 'any' icon in {spec['rel_path']}",
                 )
+            for required_size in ("192x192", "512x512"):
                 self.assertIn(
                     required_size,
                     maskable_sizes,
@@ -655,11 +671,67 @@ class TestPwaManifests(unittest.TestCase):
                     self.test_all_spanish_html_pages_link_to_spanish_manifest()
             self.assertIn("es/missing_manifest.html", str(ctx.exception))
 
+    def test_all_portuguese_html_pages_link_to_portuguese_manifest(self) -> None:
+        """Every Portuguese HTML file must contain at least one <link rel="manifest"> resolving to /pt/manifest.json."""
+        pt_dir = REPO_ROOT / "pt"
+        checked = 0
+        violations: list[str] = []
+
+        for html_path in sorted(pt_dir.rglob("*.html")):
+            rel_path = html_path.relative_to(REPO_ROOT).as_posix()
+            text = html_path.read_text(encoding="utf-8", errors="ignore")
+            matches = list(
+                re.finditer(r'<link\b[^>]*rel=["\']manifest["\'][^>]*>', text, re.IGNORECASE)
+            )
+            if not matches:
+                violations.append(f"{rel_path} is missing <link rel='manifest'>")
+                continue
+            for match in matches:
+                href_match = re.search(r'href=["\']([^"\']+)["\']', match.group(0), re.IGNORECASE)
+                self.assertIsNotNone(href_match, f"Manifest link without href in {html_path}")
+                href = href_match.group(1)
+                page_url = "https://playmaker.best/" + rel_path
+                resolved_path = urlparse(urljoin(page_url, href)).path
+                checked += 1
+                if resolved_path != "/pt/manifest.json":
+                    violations.append(f"{rel_path} has href={href!r} -> {resolved_path!r}")
+
+        self.assertGreaterEqual(
+            checked, 64, f"Expected >=64 Portuguese pages with manifest links, got {checked}"
+        )
+        self.assertEqual(
+            violations,
+            [],
+            "Portuguese HTML pages missing or pointing to non-Portuguese manifest:\n"
+            + "\n".join(violations[:20]),
+        )
+
+    def test_portuguese_manifest_check_fails_when_page_omits_manifest_link(self) -> None:
+        """test_all_portuguese_html_pages_link_to_portuguese_manifest fails if any pt/**/*.html omits <link rel="manifest">."""
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = Path(tmp)
+            pt_dir = fake_root / "pt"
+            pt_dir.mkdir(parents=True)
+            for idx in range(64):
+                (pt_dir / f"page_{idx:03d}.html").write_text(
+                    '<!DOCTYPE html><html><head><link rel="manifest" href="/pt/manifest.json"></head></html>',
+                    encoding="utf-8",
+                )
+            (pt_dir / "missing_manifest.html").write_text(
+                "<!DOCTYPE html><html><head><title>No manifest</title></head><body>ok</body></html>",
+                encoding="utf-8",
+            )
+            with mock.patch(f"{__name__}.REPO_ROOT", fake_root):
+                with self.assertRaises(AssertionError) as ctx:
+                    self.test_all_portuguese_html_pages_link_to_portuguese_manifest()
+            self.assertIn("pt/missing_manifest.html", str(ctx.exception))
+
     def test_robots_allows_spanish_manifest_and_sw_precache_budget(self) -> None:
-        """robots.txt allows /es/manifest.json and sw.js precaches ./es/manifest.json within 175 KiB gz9 without new PWA assets."""
+        """robots.txt allows EN/ES/PT manifests and sw.js precaches ./es/manifest.json and ./pt/manifest.json within 175 KiB gz9 without new PWA assets."""
         robots_text = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
         self.assertIn("Allow: /manifest.json", robots_text)
         self.assertIn("Allow: /es/manifest.json", robots_text)
+        self.assertIn("Allow: /pt/manifest.json", robots_text)
 
         sw_text = (REPO_ROOT / "sw.js").read_text(encoding="utf-8")
         precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw_text, re.DOTALL)
@@ -669,6 +741,11 @@ class TestPwaManifests(unittest.TestCase):
             "./es/manifest.json",
             entries,
             "sw.js PRECACHE_ASSETS must precache ./es/manifest.json for offline Spanish PWA metadata",
+        )
+        self.assertIn(
+            "./pt/manifest.json",
+            entries,
+            "sw.js PRECACHE_ASSETS must precache ./pt/manifest.json for offline Portuguese PWA metadata",
         )
 
         total_gz9 = 0

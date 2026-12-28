@@ -1136,12 +1136,13 @@ _TRANSFER_MODE_PROMPT_SPEC = {
 _TOP_SCORERS_PROMPT_SPEC = {
     "rules": (
         "1. Verify official competition or club goal totals, appearances, and ranking order for each listed scorer.\n"
-        "2. Account for competition scope (e.g. all-time club goals vs specific league/competition goals) as stated in the Question / Scope.\n"
+        "2. Competition scope: for club-span puzzles (`<Club> (YYYY-YYYY)`), totals count ONLY Big-5 top-flight leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1) plus UEFA Champions League and UEFA Europa League main-tournament goals within the stated year span. Second-tier/lower-division leagues (e.g. Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2) and domestic cups (e.g. FA Cup, EFL Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France) are strictly EXCLUDED—do NOT flag missing lower-division or domestic-cup goals as discrepancies. For single-season league or UEFA competition puzzles, count only goals in that exact competition and season.\n"
         "3. The current year is 2026; active players' totals up to June 2026 are valid and may reflect recent 2024-2026 seasons.\n"
         "4. Ignore minor 1-2 goal or appearance discrepancies caused by differing statistical providers unless the player clearly does not belong in the top scorers ranking or the ranking order is materially wrong."
     ),
     "user_instruction": (
         "Check strictly against official competition or club top-scorer records. "
+        "For club-span puzzles (`<Club> (YYYY-YYYY)`), count ONLY Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals within the year span and ignore excluded second-tier/lower-division and domestic-cup totals. "
         "Verify goal totals, appearances, and ranking order for the stated scope. "
         "Flag only definite factual errors or materially wrong rankings."
     ),

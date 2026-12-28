@@ -186,6 +186,46 @@ function invokeVarCheck(requestPayload, llmPayload) {
   return { response, sheets, cacheStore };
 }
 
+function invokeVarCheckUngrounded(requestPayload, llmPayload) {
+  const { sandbox, sheets, cacheStore } = loadGasSandbox(llmPayload);
+  const groundedUnavailableResponse = () => ({
+    getResponseCode: () => 403,
+    getContentText: () => JSON.stringify({ error: { message: 'Search grounding unavailable' } }),
+  });
+  const ungroundedOkResponse = () => ({
+    getResponseCode: () => 200,
+    getContentText: () =>
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: JSON.stringify(llmPayload) }],
+            },
+          },
+        ],
+      }),
+  });
+  sandbox.UrlFetchApp.fetch = (_url, opts) => {
+    const body = opts && opts.payload ? JSON.parse(opts.payload) : {};
+    if (Array.isArray(body.tools) && body.tools.length > 0) {
+      return groundedUnavailableResponse();
+    }
+    return ungroundedOkResponse();
+  };
+  const out = sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        type: 'var_check',
+        visitorId: 'test-visitor',
+        sessionId: 'test-session',
+        ...requestPayload,
+      }),
+    },
+  });
+  const response = JSON.parse(out.getContent());
+  return { response, sheets, cacheStore };
+}
+
 function assertRejectedCleanly(label, result) {
   const { response, sheets, cacheStore } = result;
   assert.strictEqual(response.accepted, false, `${label}: expected accepted=false`);
@@ -4911,6 +4951,347 @@ function testEvidenceMentionsClubExhaustive345GroupParity() {
   );
 }
 
+function testClubSpanBig5UefaScopeAndUngroundedGuards() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. Live false positives (VAR Reviews R437 & R439): Leeds United Championship scorers rejected
+  {
+    const woodRes = invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 33,
+        theme: 'Leeds United (2012–2026)',
+        guess: 'Chris Wood',
+        context: 'Top goalscorers for Leeds United (2012–2026). 10th-place cutoff is 5 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Chris Wood scored 44 goals for Leeds United in the EFL Championship from 2015-2017.',
+        stat: '44 Goals',
+        goals: 44,
+        year: '2015-2017',
+        club: 'Leeds United',
+      }
+    );
+    assertRejectedCleanly('club_span Chris Wood Championship', woodRes);
+    assert(
+      /championship/i.test(woodRes.response.reason) &&
+        /do not count/i.test(woodRes.response.reason),
+      'Chris Wood rejection reason must explain that Championship goals do not count'
+    );
+  }
+
+  assertRejectedCleanly(
+    'club_span Ross McCormack Championship and FA Cup',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 33,
+        theme: 'Leeds United (2012–2026)',
+        guess: 'Ross McCormack',
+        context: 'Top goalscorers for Leeds United (2012–2026). 10th-place cutoff is 5 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Ross McCormack scored 36 goals for Leeds United in the Championship and FA Cup between 2012 and 2014.',
+        stat: '36 Championship Goals',
+        goals: 36,
+        year: '2012-2014',
+        club: 'Leeds United',
+      }
+    )
+  );
+
+  // 2. Excluded second-tier leagues, domestic cups, and all-competition totals rejected fail-closed
+  const excludedCases = [
+    [
+      '2. Bundesliga',
+      '1. FC Köln (2012–2026)',
+      'Simon Terodde',
+      'Simon Terodde scored 29 goals in the 2. Bundesliga for 1. FC Köln in 2018-2019.',
+      '29 Goals',
+    ],
+    [
+      'DFB-Pokal',
+      '1. FC Köln (2012–2026)',
+      'Anthony Modeste',
+      'Anthony Modeste scored 10 goals in the DFB-Pokal for 1. FC Köln from 2015-2022.',
+      '10 Goals',
+    ],
+    [
+      'FA Cup',
+      'Leeds United (2012–2026)',
+      'Cup Scorer',
+      'Scored 8 goals in the FA Cup for Leeds United from 2018-2021.',
+      '8 Goals',
+    ],
+    [
+      'EFL Cup',
+      'Leeds United (2012–2026)',
+      'League Cup Scorer',
+      'Scored 7 goals in the EFL Cup for Leeds United from 2019-2022.',
+      '7 Goals',
+    ],
+    [
+      'Segunda División',
+      'Espanyol (2012–2026)',
+      'Raul de Tomas',
+      'Scored 23 goals in Segunda División for Espanyol in 2020-2021.',
+      '23 Goals',
+    ],
+    [
+      'Serie B',
+      'Parma (2012–2026)',
+      'Dennis Man',
+      'Scored 11 goals in Serie B for Parma in 2023-2024.',
+      '11 Goals',
+    ],
+    [
+      'Ligue 2',
+      'Saint-Étienne (2012–2026)',
+      'Jean-Philippe Krasso',
+      'Scored 17 goals in Ligue 2 for Saint-Étienne in 2022-2023.',
+      '17 Goals',
+    ],
+    [
+      'Copa del Rey',
+      'Espanyol (2012–2026)',
+      'Copa Scorer',
+      'Scored 9 goals in the Copa del Rey for Espanyol from 2015-2019.',
+      '9 Goals',
+    ],
+    [
+      'Coppa Italia',
+      'Parma (2012–2026)',
+      'Coppa Scorer',
+      'Scored 8 goals in the Coppa Italia for Parma from 2018-2021.',
+      '8 Goals',
+    ],
+    [
+      'Coupe de France',
+      'Saint-Étienne (2012–2026)',
+      'Coupe Scorer',
+      'Scored 9 goals in the Coupe de France for Saint-Étienne from 2016-2020.',
+      '9 Goals',
+    ],
+    [
+      'all competitions',
+      'Leeds United (2012–2026)',
+      'All Comp Scorer',
+      'Scored 25 goals across all competitions for Leeds United from 2018-2022.',
+      '25 Goals',
+    ],
+  ];
+
+  for (let i = 0; i < excludedCases.length; i++) {
+    const [label, theme, guess, reason, stat] = excludedCases[i];
+    const club = theme.replace(/\s*\(.*\)$/, '');
+    assertRejectedCleanly(
+      `club_span excluded competition (${label})`,
+      invokeVarCheck(
+        {
+          gameId: 'top_scorers',
+          puzzleNum: 300 + i,
+          theme,
+          guess,
+          context: `Top goalscorers for ${theme}. 10th-place cutoff is 5 goals.`,
+        },
+        {
+          accepted: true,
+          reason,
+          stat,
+          goals: 15,
+          year: '2018-2022',
+          club,
+        }
+      )
+    );
+  }
+
+  // 3. Live false positive (VAR Reviews R441): Yaya Toure-style ungrounded & career-total payloads rejected
+  assertRejectedCleanly(
+    'club_span Yaya Toure ungrounded vague total without competition/span',
+    invokeVarCheckUngrounded(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Yaya Toure',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Yaya Toure scored 79 goals for Manchester City, exceeding the 57-goal cutoff.',
+        stat: '79 Goals',
+        goals: 79,
+        year: '2012-2018',
+        club: 'Manchester City',
+      }
+    )
+  );
+
+  assertRejectedCleanly(
+    'club_span Yaya Toure ungrounded full career total',
+    invokeVarCheckUngrounded(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Yaya Toure',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Yaya Toure scored 79 career goals for Manchester City in the Premier League and Champions League.',
+        stat: '79 Goals',
+        goals: 79,
+        year: '2012-2018',
+        club: 'Manchester City',
+      }
+    )
+  );
+
+  assertRejectedCleanly(
+    'club_span Yaya Toure standalone pre-startYear tenure (joined in 2010) without subtraction',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Yaya Toure',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Yaya Toure joined Manchester City in 2010 and scored 62 Premier League goals for the club.',
+        stat: '62 Goals',
+        goals: 62,
+        year: '2012-2018',
+        club: 'Manchester City',
+      }
+    )
+  );
+
+  // 4. Positive controls: valid Big-5 & UEFA scorers and straddling-era scorers with explicit subtraction pass
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 33,
+        theme: 'Leeds United (2012–2026)',
+        guess: 'Raphinha',
+        context: 'Top goalscorers for Leeds United (2012–2026). 10th-place cutoff is 5 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Raphinha scored 17 Premier League goals for Leeds United from 2020-2022, excluding FA Cup and EFL Cup appearances.',
+        stat: '17 Premier League Goals',
+        goals: 17,
+        year: '2020-2022',
+        club: 'Leeds United',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Valid Premier League club_span scorer echoing excluded cups must pass'
+    );
+  }
+
+  {
+    const { response } = invokeVarCheckUngrounded(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 153,
+        theme: 'Manchester City (2012–2026)',
+        guess: 'Sergio Aguero',
+        context: 'Top goalscorers for Manchester City (2012–2026). 10th-place cutoff is 57 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Sergio Aguero played for Manchester City from 2011-2021; subtracting pre-2012 seasons leaves 197 Premier League and UEFA Champions League goals in 2012-2021.',
+        stat: '197 Goals',
+        goals: 197,
+        year: '2012-2021',
+        club: 'Manchester City',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Ungrounded straddling-era club_span scorer with explicit subtraction and qualifying competitions must pass'
+    );
+  }
+
+  {
+    const { response } = invokeVarCheckUngrounded(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 145,
+        theme: '1. FC Köln (2012–2026)',
+        guess: 'Anthony Modeste',
+        context: 'Top goalscorers for 1. FC Köln (2012–2026). 10th-place cutoff is 15 goals.',
+      },
+      {
+        accepted: true,
+        reason:
+          'Anthony Modeste scored 64 Bundesliga goals for 1. FC Köln across 2015/16, 2016/17, and 2021/22.',
+        stat: '64 Bundesliga Goals',
+        goals: 64,
+        year: '2015-2022',
+        club: '1. FC Köln',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Ungrounded in-window Big-5 top-flight scorer with explicit season split must pass'
+    );
+  }
+
+  // 5. Prompt parity: both buildVarContext and getVarGameCriteria_ specify Big-5 + UEFA scope
+  const gasClubCriteria = sandbox.getVarGameCriteria_(
+    'top_scorers',
+    'Leeds United (2012–2026)',
+    'Chris Wood'
+  );
+  assert(
+    gasClubCriteria.includes('Big-5 top-flight leagues') &&
+      gasClubCriteria.includes('UEFA Champions League') &&
+      gasClubCriteria.includes('UEFA Europa League') &&
+      gasClubCriteria.includes('Championship') &&
+      gasClubCriteria.includes('2. Bundesliga') &&
+      gasClubCriteria.includes('domestic cups') &&
+      gasClubCriteria.includes('list the qualifying competitions counted'),
+    'getVarGameCriteria_ must specify Big-5 top-flight + UEFA scope and exclude second-tier/domestic cups'
+  );
+
+  const tsConfig = extractTop10Config('src/engines/top_scorers.js');
+  const clientClubCtx = tsConfig.buildVarContext('Chris Wood', {
+    name: 'Leeds United (2012–2026)',
+    scorers: [{ player_name: 'Cut', goals: 5 }],
+  });
+  assert(
+    clientClubCtx.includes('Big-5 top-flight leagues') &&
+      clientClubCtx.includes('UEFA Champions League') &&
+      clientClubCtx.includes('UEFA Europa League') &&
+      clientClubCtx.includes('Championship') &&
+      clientClubCtx.includes('2. Bundesliga') &&
+      clientClubCtx.includes('domestic cups'),
+    'src/engines/top_scorers.js buildVarContext must specify Big-5 top-flight + UEFA scope and exclude second-tier/domestic cups'
+  );
+
+  console.log(
+    '  ✓ Club-span Big-5/UEFA competition-scope guard, ungrounded career-total rejection, and prompt parity pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -4940,6 +5321,7 @@ function runAll() {
   testVarPromptParityQualifiersTransferGuardsCacheAndLock();
   testExactCutoffFeeAndRoundedScaling();
   testHardenedTransferAndClubSpanVarGuards();
+  testClubSpanBig5UefaScopeAndUngroundedGuards();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

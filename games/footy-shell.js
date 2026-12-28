@@ -7194,6 +7194,16 @@
     trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod, extra));
   }
 
+  const PWA_FALLBACK_GUIDANCE_DEFAULT =
+    'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
+
+  function showPWAFallbackGuidance() {
+    const guidance = uiT('pwa_fallback_guidance', PWA_FALLBACK_GUIDANCE_DEFAULT);
+    toast(guidance);
+    FootyAnnouncer?.announce?.(guidance, 'polite');
+    return guidance;
+  }
+
   function showIOSInstallSheet(opts = {}) {
     if ($id('fa-pwa-ios-modal')) return;
     const fromManual = Boolean(opts?.fromManual);
@@ -7314,21 +7324,25 @@
         lastInstallMethod = 'native_prompt';
         prompting = true;
         try {
-          promptEvent.prompt();
-          const { outcome } = await promptEvent.userChoice;
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          const outcome = choice?.outcome;
           trackEvent('pwa_prompt_outcome', { ...meta, outcome });
           if (outcome === 'accepted') {
             removePWABanner();
           } else {
             applyPWACooldown();
           }
+        } catch {
+          showPWAFallbackGuidance();
+          removePWABanner();
         } finally {
           prompting = false;
         }
       } else if (isIOSDevice()) {
         showIOSInstallSheet();
       } else {
-        toast(uiT('pwa_fallback_guidance', ''));
+        showPWAFallbackGuidance();
         dismissPWAPrompt('fallback_toast');
       }
     });
@@ -7390,16 +7404,18 @@
       lastInstallMethod = 'native_prompt';
       manualPrompting = true;
       return Promise.resolve()
-        .then(() => {
-          promptEvent.prompt();
-          return promptEvent.userChoice;
-        })
-        .then(({ outcome }) => {
+        .then(() => Promise.resolve(promptEvent.prompt()).then(() => promptEvent.userChoice))
+        .then((choice) => {
+          const outcome = choice?.outcome;
           trackEvent('pwa_prompt_outcome', { ...meta, outcome });
           if (outcome === 'accepted') {
             removePWABanner();
           }
           return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
+        })
+        .catch(() => {
+          showPWAFallbackGuidance();
+          return { status: 'fallback_toast' };
         })
         .finally(() => {
           manualPrompting = false;
@@ -7411,12 +7427,7 @@
       return Promise.resolve({ status: 'ios_sheet' });
     }
 
-    const guidance = uiT(
-      'pwa_fallback_guidance',
-      'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
-    );
-    toast(guidance);
-    FootyAnnouncer?.announce?.(guidance, 'polite');
+    showPWAFallbackGuidance();
     return Promise.resolve({ status: 'fallback_toast' });
   }
 
@@ -15178,70 +15189,87 @@
     empty: {
       en: 'Paste a backup code or import a JSON file first.',
       es: 'Pega un código de copia o selecciona un archivo JSON.',
+      pt: 'Cole um código de backup ou importe um arquivo JSON primeiro.',
     },
     too_large: {
       en: 'This backup is too large to import. Try copying a fresh code.',
       es: 'Esta copia es demasiado grande. Intenta copiar un código nuevo.',
+      pt: 'Este backup é grande demais. Tente copiar um novo código.',
     },
     invalid_code: {
       en: 'That backup code looks incomplete or damaged. Copy the full code and try again.',
       es: 'Ese código parece incompleto o dañado. Copia el código completo e inténtalo de nuevo.',
+      pt: 'Esse código parece incompleto ou danificado. Copie o código completo e tente novamente.',
     },
     invalid_json: {
       en: 'Could not read that backup. Check that you pasted the full code or chose a Playmaker file.',
       es: 'No pudimos leer esa copia. Comprueba que pegaste el código completo o elegiste un archivo de Playmaker.',
+      pt: 'Não foi possível ler esse backup. Confira se colou o código completo ou escolheu um arquivo do Playmaker.',
     },
     invalid_type: {
       en: 'Unsupported backup format. Paste a Playmaker code or choose a backup file.',
       es: 'Este formato de copia no es compatible. Pega un código de Playmaker o elige un archivo de copia.',
+      pt: 'Formato de backup não compatível. Cole um código do Playmaker ou escolha um arquivo de backup.',
     },
     invalid_schema: {
       en: 'This does not look like a Playmaker backup. Copy a fresh code from Settings.',
       es: 'Esto no parece una copia de Playmaker. Copia un código nuevo desde Ajustes.',
+      pt: 'Isso não parece um backup do Playmaker. Copie um novo código nas Configurações.',
     },
     unsupported_version: {
       en: 'This backup was made with a newer version of Playmaker. Refresh the page and try again.',
       es: 'Esta copia se creó con una versión más reciente de Playmaker. Recarga la página e inténtalo de nuevo.',
+      pt: 'Este backup foi feito em uma versão mais recente do Playmaker. Recarregue a página e tente novamente.',
     },
     invalid_app: {
       en: 'This file is not a Playmaker backup. Choose a backup exported from Playmaker.',
       es: 'Este archivo no es una copia de Playmaker. Elige una copia exportada desde Playmaker.',
+      pt: 'Este arquivo não é um backup do Playmaker. Escolha um backup exportado do Playmaker.',
     },
     invalid_keys: {
       en: 'This backup is missing your saved progress. Export a fresh backup and try again.',
       es: 'A esta copia le falta tu progreso guardado. Exporta una copia nueva e inténtalo de nuevo.',
+      pt: 'Este backup está sem o seu progresso salvo. Exporte um novo backup e tente novamente.',
     },
     too_many_keys: {
       en: 'This backup has too many entries to restore. Export a fresh backup and try again.',
       es: 'Esta copia tiene demasiados registros para restaurar. Exporta una copia nueva e inténtalo de nuevo.',
+      pt: 'Este backup tem registros demais para restaurar. Exporte um novo backup e tente novamente.',
     },
     disallowed_key: {
       en: 'This backup contains unrecognized data and cannot be restored. Export a fresh backup.',
       es: 'Esta copia contiene datos no reconocidos y no se puede restaurar. Exporta una copia nueva.',
+      pt: 'Este backup contém dados não reconhecidos e não pode ser restaurado. Exporte um novo backup.',
     },
     invalid_value: {
       en: 'Some saved progress in this backup is damaged. Export a fresh backup and try again.',
       es: 'Algunos datos guardados en esta copia están dañados. Exporta una copia nueva e inténtalo de nuevo.',
+      pt: 'Alguns dados salvos neste backup estão danificados. Exporte um novo backup e tente novamente.',
     },
     storage_unavailable: {
       en: 'Browser storage is unavailable. Allow site data or exit private browsing and try again.',
       es: 'El almacenamiento del navegador no está disponible. Permite datos del sitio o sal del modo privado e inténtalo de nuevo.',
+      pt: 'O armazenamento do navegador não está disponível. Permita dados do site ou saia do modo privado e tente novamente.',
     },
     storage_write_failed: {
       en: 'Could not save restored progress. Free up browser storage space and try again.',
       es: 'No se pudo guardar el progreso restaurado. Libera espacio en el navegador e inténtalo de nuevo.',
+      pt: 'Não foi possível salvar o progresso restaurado. Libere espaço no navegador e tente novamente.',
     },
     export_code: {
       en: 'Could not create your backup code right now. Please try again.',
       es: 'No se pudo crear tu código de copia ahora mismo. Inténtalo de nuevo.',
+      pt: 'Não foi possível criar seu código de backup agora. Tente novamente.',
     },
     export_json: {
       en: 'Could not download your backup file right now. Please try again.',
       es: 'No se pudo descargar tu archivo de copia ahora mismo. Inténtalo de nuevo.',
+      pt: 'Não foi possível baixar seu arquivo de backup agora. Tente novamente.',
     },
     file_read: {
       en: 'Could not read the selected file. Please choose your backup file again.',
       es: 'No se pudo leer el archivo seleccionado. Vuelve a elegir tu archivo de copia.',
+      pt: 'Não foi possível ler o arquivo selecionado. Escolha seu arquivo de backup novamente.',
     },
   };
 
@@ -15251,7 +15279,8 @@
       : 'invalid_schema';
     const entry = _BACKUP_ERROR_FALLBACKS[key];
     const resolvedLang = locale === true ? 'es' : locale === false ? 'en' : locale;
-    return _sKey(`backup_error_${key}`, resolvedLang === 'es' ? entry.es : entry.en);
+    const fallback = resolvedLang === 'pt' ? entry.pt : resolvedLang === 'es' ? entry.es : entry.en;
+    return _sKey(`backup_error_${key}`, fallback);
   }
 
   function openSettingsModal(triggerEl, opts = {}) {
@@ -15518,13 +15547,23 @@
     };
 
     installBtnEl?.addEventListener('click', () => {
-      Promise.resolve(
-        window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
-      ).then((res) => {
-        if (res?.status === 'installed') {
-          syncInstallRowToInstalled(false);
-        }
-      });
+      Promise.resolve()
+        .then(() =>
+          window.FootyUI?.triggerManualPWAInstall?.({ entrySource: 'settings_install_row' })
+        )
+        .then((res) => {
+          if (res?.status === 'installed') {
+            syncInstallRowToInstalled(false);
+          }
+        })
+        .catch(() => {
+          const guidance = _tKey(
+            'pwa_fallback_guidance',
+            'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
+          );
+          window.FootyUI?.toast?.(guidance);
+          FootyAnnouncer.announce(guidance, 'polite');
+        });
     });
 
     if (typeof _cleanupSettingsListeners === 'function') {

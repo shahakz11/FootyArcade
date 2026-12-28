@@ -1619,7 +1619,6 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
             ("http_400", 400, json.dumps({"status": "error", "message": "Bad Request"})),
             ("http_401", 401, json.dumps({"status": "error", "message": "Unauthorized"})),
             ("http_403", 403, "Forbidden"),
-            ("invalid_json_200", 200, "<html>Login required</html>"),
             (
                 "unauthorized_payload",
                 200,
@@ -1688,6 +1687,261 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
                     self.assertEqual(result.returncode, 1)
                     self.assertEqual(state["count"], 1, f"{label} must not retry")
                     self.assertIn("::error::", result.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_retries_http_200_html_error_page_until_success_and_redacts_secrets(self):
+        admin_secret = "super-secret-admin-html-tok"
+        outreach_secret = "super-secret-outreach-html-tok"
+        outreach_url = "https://script.google.com/macros/s/secret-html-app/exec"
+        responses = [
+            (
+                200,
+                "text/html",
+                f"<html><body>Temporary Google Apps Script error token={admin_secret} {outreach_secret} {outreach_url}</body></html>",
+            ),
+            (
+                200,
+                "application/json",
+                json.dumps(
+                    {
+                        "status": "error",
+                        "message": "Skipped due to lock",
+                        "rollup": {"skipped": True, "reason": "lock_timeout"},
+                    }
+                ),
+            ),
+            (
+                200,
+                "application/json",
+                json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 2,
+                            "segmentCount": 3,
+                            "totals": {
+                                "cookieless_landings": 5,
+                                "consented_visits": 2,
+                                "game_starts": 1,
+                                "press_kit_downloads": 0,
+                            },
+                            "sync": {"synced": True, "attempts": 1},
+                        },
+                    }
+                ),
+            ),
+        ]
+        request_count = {"n": 0}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                idx = min(request_count["n"], len(responses) - 1)
+                request_count["n"] += 1
+                status, content_type, raw_body = responses[idx]
+                body = raw_body.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            result = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": admin_secret,
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": outreach_url,
+                    "OUTREACH_API_TOKEN": outreach_secret,
+                    "ROLLUP_MAX_RETRIES": "3",
+                    "ROLLUP_INITIAL_BACKOFF_SECONDS": "0.005",
+                    "ROLLUP_MAX_BACKOFF_SECONDS": "0.02",
+                    "ROLLUP_MAX_TOTAL_BACKOFF_SECONDS": "1.0",
+                }
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(request_count["n"], 3)
+            self.assertIn("synced=True", result.stdout)
+            self.assertIn("::warning::Transient outreach rollup failure", result.stdout)
+            self.assertIn("non-JSON HTML response", result.stdout)
+            for secret_val in (admin_secret, outreach_secret, outreach_url, "secret-html-app"):
+                self.assertNotIn(secret_val, result.stdout)
+                self.assertNotIn(secret_val, result.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_persistent_http_200_html_exhausts_retries_and_redacts_secrets(self):
+        admin_secret = "super-secret-admin-exhaust-tok"
+        outreach_secret = "super-secret-outreach-exhaust-tok"
+        outreach_url = "https://script.google.com/macros/s/secret-exhaust-app/exec"
+        request_count = {"n": 0}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                request_count["n"] += 1
+                body = (
+                    f"<html><body>Service unavailable for {admin_secret} "
+                    f"{outreach_secret} {outreach_url}</body></html>"
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            result = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": admin_secret,
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": outreach_url,
+                    "OUTREACH_API_TOKEN": outreach_secret,
+                    "ROLLUP_MAX_RETRIES": "2",
+                    "ROLLUP_INITIAL_BACKOFF_SECONDS": "0.005",
+                    "ROLLUP_MAX_BACKOFF_SECONDS": "0.02",
+                    "ROLLUP_MAX_TOTAL_BACKOFF_SECONDS": "1.0",
+                }
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(request_count["n"], 3)
+            self.assertIn(
+                "::error::Daily outreach attribution rollup failed after 3 attempt(s)",
+                result.stderr,
+            )
+            self.assertIn("non-JSON HTML response", result.stderr)
+            for secret_val in (admin_secret, outreach_secret, outreach_url, "secret-exhaust-app"):
+                self.assertNotIn(secret_val, result.stdout)
+                self.assertNotIn(secret_val, result.stderr)
+
+            request_count["n"] = 0
+            no_retry = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": admin_secret,
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": outreach_url,
+                    "OUTREACH_API_TOKEN": outreach_secret,
+                    "ROLLUP_MAX_RETRIES": "0",
+                }
+            )
+            self.assertEqual(no_retry.returncode, 1)
+            self.assertEqual(request_count["n"], 1)
+            self.assertIn(
+                "::error::Daily outreach attribution rollup failed after 1 attempt(s)",
+                no_retry.stderr,
+            )
+            for secret_val in (admin_secret, outreach_secret, outreach_url, "secret-exhaust-app"):
+                self.assertNotIn(secret_val, no_retry.stdout)
+                self.assertNotIn(secret_val, no_retry.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_transport_and_sync_error_logs_redact_secrets(self):
+        admin_secret = "super-secret-admin-transport-tok"
+        outreach_secret = "super-secret-outreach-transport-tok"
+        outreach_url = "https://script.google.com/macros/s/secret-transport-app/exec"
+
+        # 1. Transport error with secret embedded in webhook URL / query param
+        transport_fail = self._run_workflow_script(
+            {
+                "GITHUB_EVENT_NAME": "schedule",
+                "ADMIN_API_TOKEN": admin_secret,
+                "PLAYMAKER_ANALYTICS_WEBHOOK_URL": f"http://127.0.0.1:1/exec?adminToken={admin_secret}&token={outreach_secret}",
+                "OUTREACH_WEBAPP_URL": outreach_url,
+                "OUTREACH_API_TOKEN": outreach_secret,
+                "ROLLUP_MAX_RETRIES": "0",
+                "ROLLUP_HTTP_TIMEOUT_SECONDS": "1.0",
+            }
+        )
+        self.assertEqual(transport_fail.returncode, 1)
+        self.assertIn(
+            "::error::Daily outreach attribution rollup failed after 1 attempt(s)",
+            transport_fail.stderr,
+        )
+        for secret_val in (admin_secret, outreach_secret, outreach_url, "secret-transport-app"):
+            self.assertNotIn(secret_val, transport_fail.stdout)
+            self.assertNotIn(secret_val, transport_fail.stderr)
+
+        # 2. Non-retryable rollup.sync error containing secrets
+        class _SyncErrorHandler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                body = json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 1,
+                            "segmentCount": 1,
+                            "totals": {"cookieless_landings": 1},
+                            "sync": {
+                                "synced": False,
+                                "statusCode": 403,
+                                "retryable": False,
+                                "error": (
+                                    f"Forbidden calling {outreach_url} with "
+                                    f"{outreach_secret} / {admin_secret}"
+                                ),
+                            },
+                        },
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _SyncErrorHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            sync_fail = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": admin_secret,
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": outreach_url,
+                    "OUTREACH_API_TOKEN": outreach_secret,
+                    "ROLLUP_MAX_RETRIES": "1",
+                }
+            )
+            self.assertEqual(sync_fail.returncode, 1)
+            self.assertIn(
+                "::error::Outreach sheet attribution sync failed (statusCode=403)",
+                sync_fail.stderr,
+            )
+            self.assertIn("[REDACTED]", sync_fail.stderr)
+            for secret_val in (admin_secret, outreach_secret, outreach_url, "secret-transport-app"):
+                self.assertNotIn(secret_val, sync_fail.stdout)
+                self.assertNotIn(secret_val, sync_fail.stderr)
         finally:
             server.shutdown()
             server.server_close()

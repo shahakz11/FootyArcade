@@ -1287,6 +1287,172 @@ function runTests() {
     );
   }
 
+  // 10. Multi-key identity matching in getLeadIdentityKeys & setupSheetTab (company, non-freemail domain, freemail exclusion)
+  {
+    const HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      [
+        'SENT',
+        'FútbolFantasy',
+        'Alineaciones & Fantasy',
+        'admin@futbolfantasy.com',
+        'X DM',
+        'https://x.com/futbolfantasy',
+        'Asunto original FF',
+        'Hola equipo de FútbolFantasy,\n\nOriginal',
+        '2025-10-12T09:00:00.000Z',
+        'Successfully dispatched via Gmail',
+        'thr_ff_old',
+        1,
+        '2025-10-19',
+      ],
+      [
+        'SENT',
+        'BeSoccer',
+        'Scores & Datos',
+        'info@besoccer.com',
+        'X DM',
+        'https://x.com/besoccer_ES',
+        'Asunto original BeSoccer',
+        'Hola equipo de BeSoccer,\n\nOriginal',
+        '2025-10-12T09:05:00.000Z',
+        'Successfully dispatched via Gmail',
+        'thr_bs_old',
+        1,
+        '2025-10-19',
+      ],
+      [
+        'SENT',
+        'Relevo',
+        'Medio Deportivo',
+        'redaccion@relevo.com',
+        'Web Publicidad',
+        'https://www.relevo.com/publicidad/',
+        'Asunto original Relevo',
+        'Hola equipo de Relevo,\n\nOriginal',
+        '2025-10-12T09:10:00.000Z',
+        'Successfully dispatched via Gmail',
+        'thr_rel_old',
+        1,
+        '2025-10-19',
+      ],
+    ]);
+
+    const { sandbox } = loadGasOutreach({
+      sheets: { 'Outreach - Spanish': esSheet },
+    });
+
+    // Verify getLeadIdentityKeys behavior
+    const ffKeys = Array.from(
+      sandbox.getLeadIdentityKeys(
+        'futbolfantasy@gmail.com',
+        'https://x.com/futbolfantasy',
+        'FútbolFantasy'
+      )
+    );
+    assert.ok(ffKeys.includes('email:futbolfantasy@gmail.com'));
+    assert.ok(ffKeys.includes('company:futbolfantasy'), 'Diacritics must be stripped');
+    assert.ok(
+      !ffKeys.some((k) => k.startsWith('domain:gmail.com')),
+      'Freemail domain gmail.com must be excluded'
+    );
+    assert.ok(
+      !ffKeys.some((k) => k.startsWith('domain:x.com')),
+      'Shared social platform x.com must be excluded'
+    );
+
+    const relevoKeys = Array.from(
+      sandbox.getLeadIdentityKeys(
+        'redaccion_rel@relevo.com',
+        'https://www.relevo.com/publicidad/',
+        'Relevo (Vocento)'
+      )
+    );
+    assert.ok(relevoKeys.includes('email:redaccion_rel@relevo.com'));
+    assert.ok(relevoKeys.includes('domain:relevo.com'));
+    assert.ok(
+      relevoKeys.includes('company:relevo'),
+      'Parenthetical suffix (Vocento) must be stripped'
+    );
+
+    // Syncing updated emails for existing partners must preserve SENT rows and append 0 duplicates,
+    // while distinct freemail leads on gmail.com / hotmail.com / outlook.com / yahoo.com / icloud.com are added cleanly.
+    const syncRes = sandbox.setupSheetTab(
+      'Outreach - Spanish',
+      [
+        {
+          company: 'FútbolFantasy',
+          category: 'Alineaciones & Fantasy',
+          email: 'futbolfantasy@gmail.com',
+          fallbackChannel: 'X DM',
+          fallbackUrl: 'https://x.com/futbolfantasy',
+          subject: 'Nuevo asunto FF',
+          body: 'Nuevo cuerpo FF',
+        },
+        {
+          company: 'BeSoccer / Resultados de Fútbol',
+          category: 'Scores & Datos (España)',
+          email: 'sponsoring@besoccer.com',
+          fallbackChannel: 'X DM',
+          fallbackUrl: 'https://x.com/besoccer_ES',
+          subject: 'Nuevo asunto BeSoccer',
+          body: 'Nuevo cuerpo BeSoccer',
+        },
+        {
+          company: 'Relevo (Vocento)',
+          category: 'Medio Deportivo (España)',
+          email: 'redaccion_rel@relevo.com',
+          fallbackChannel: 'Web Publicidad',
+          fallbackUrl: 'https://www.relevo.com/publicidad/',
+          subject: 'Nuevo asunto Relevo',
+          body: 'Nuevo cuerpo Relevo',
+        },
+        {
+          company: 'Fantasy Fútbol Cuba (FFC)',
+          category: 'Podcast',
+          email: 'futbolfantasycuba@gmail.com',
+          fallbackChannel: 'Apple Podcasts',
+          fallbackUrl: 'https://podcasts.apple.com/mx/podcast/ffc/id123',
+          subject: 'Asunto FFC',
+          body: 'Cuerpo FFC',
+        },
+        {
+          company: 'Canal Gol Sur',
+          category: 'Blog',
+          email: 'canalgolsur@hotmail.com',
+          fallbackChannel: 'X DM',
+          fallbackUrl: 'https://x.com/canalgolsur',
+          subject: 'Asunto Gol Sur',
+          body: 'Cuerpo Gol Sur',
+        },
+      ],
+      { suppressAlert: true }
+    );
+
+    assert.strictEqual(syncRes.preserved, 3, 'All 3 already-SENT partners must be preserved');
+    assert.strictEqual(syncRes.added, 2, 'Only the 2 unrelated freemail leads should be added');
+    assert.strictEqual(esSheet._rows.length, 6, 'Header + 3 existing SENT + 2 new freemail leads');
+
+    console.log(
+      '  ✓ Multi-key identity matching in getLeadIdentityKeys & setupSheetTab deduplicates by company/domain while excluding freemail providers'
+    );
+  }
+
   console.log('\n✅ All outreach template, UTM, opt-out, and CSV/GAS sync tests passed!');
 }
 

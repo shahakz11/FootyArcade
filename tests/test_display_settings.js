@@ -962,4 +962,48 @@ test('renders persistent Install App row in Settings (EN/ES) and shows installed
   assert.ok(es.document.getElementById('fa-settings-install-btn'));
 });
 
-console.log(`\nAll ${passed} display settings tests passed!`);
+(async () => {
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const h = createHarness('/games/top_transfers.html', { pageType: 'game' });
+    h.fireDOMContentLoaded();
+    h.document.getElementById('fa-settings-btn').click();
+
+    const toasts = [];
+    const announcements = [];
+    h.FootyUI.toast = (msg) => toasts.push(msg);
+    h.FootyUI.FootyAnnouncer.announce = (msg, politeness) =>
+      announcements.push({ msg, politeness });
+    h.FootyUI.triggerManualPWAInstall = () => Promise.reject(new Error('lazy PWA chunk failed'));
+
+    h.document.getElementById('fa-settings-install-btn').click();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const expectedGuidance =
+      'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
+    assert.strictEqual(toasts.length, 1, 'Rejected Settings install must display fallback toast');
+    assert.strictEqual(toasts[0], expectedGuidance);
+    assert.ok(
+      announcements.some((a) => a.msg === expectedGuidance && a.politeness === 'polite'),
+      'Rejected Settings install must politely announce fallback guidance'
+    );
+    assert.strictEqual(
+      unhandled.length,
+      0,
+      `Expected zero unhandled rejections from Settings install button, got: ${unhandled.map(String).join('; ')}`
+    );
+    passed++;
+    console.log(
+      '  PASS: Settings install button catches rejected triggerManualPWAInstall with fallback guidance'
+    );
+  } finally {
+    process.removeListener('unhandledRejection', onUnhandled);
+  }
+  console.log(`\nAll ${passed} display settings tests passed!`);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
