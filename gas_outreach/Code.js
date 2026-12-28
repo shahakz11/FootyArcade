@@ -117,6 +117,64 @@ const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
   'careers',
 ];
 const KNOWN_PARKED_DOMAINS = ['mundomaldini.com', 'rubenmartin.es', 'marcadorint.com'];
+const FREEMAIL_DOMAINS = [
+  'gmail.com',
+  'googlemail.com',
+  'hotmail.com',
+  'hotmail.es',
+  'hotmail.co.uk',
+  'outlook.com',
+  'outlook.es',
+  'live.com',
+  'live.es',
+  'msn.com',
+  'yahoo.com',
+  'yahoo.es',
+  'yahoo.co.uk',
+  'ymail.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'protonmail.com',
+  'proton.me',
+  'aol.com',
+  'zoho.com',
+  'gmx.com',
+  'gmx.es',
+  'mail.com',
+  'yandex.com',
+  'fastmail.com',
+];
+const SHARED_FALLBACK_PLATFORM_DOMAINS = [
+  'x.com',
+  'twitter.com',
+  'instagram.com',
+  'youtube.com',
+  'youtu.be',
+  'linkedin.com',
+  'facebook.com',
+  'fb.com',
+  'tiktok.com',
+  'podcasts.apple.com',
+  'apple.com',
+  'open.spotify.com',
+  'spotify.com',
+  'twitch.tv',
+  'linktr.ee',
+  'discord.gg',
+  'discord.com',
+  't.me',
+  'telegram.me',
+  'reddit.com',
+  'substack.com',
+  'medium.com',
+  'ivoox.com',
+  'patreon.com',
+  'ko-fi.com',
+  'bit.ly',
+  'forms.gle',
+  'docs.google.com',
+];
 const STRICT_EMAIL_SYNTAX_REGEX =
   /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
@@ -854,10 +912,63 @@ function writeMatrixToSheetSafe_(sheet, startRow, startCol, matrix) {
 }
 
 /**
- * Migrates legacy 10-column, pre-PR-#475 15-column, or partially migrated sheets so follow-up
- * headers (Thread ID, Follow-Up Stage, Next Action Date) exist without duplicating existing
- * follow-up headers or overwriting attribution columns.
- * - Idempotent: if all 3 follow-up headers already exist anywhere in row 1, makes no shifts.
+ * Inserts `count` blank columns before 1-based `beforeCol`, falling back to a manual
+ * range shift when `sheet.insertColumnsBefore` is unavailable in lightweight mocks.
+ */
+function insertColumnsBeforeSafe_(sheet, beforeCol, count) {
+  if (!sheet || !beforeCol || beforeCol < 1 || !count || count <= 0) return;
+  if (typeof sheet.insertColumnsBefore === 'function') {
+    sheet.insertColumnsBefore(beforeCol, count);
+    return;
+  }
+  const lastRow = Math.max(sheet.getLastRow(), 1);
+  const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+  const shiftWidth = Math.max(1, lastCol - (beforeCol - 1));
+  const existingTailValues = sheet.getRange(1, beforeCol, lastRow, shiftWidth).getValues();
+  writeMatrixToSheetSafe_(sheet, 1, beforeCol + count, existingTailValues);
+  if (lastRow > 1) {
+    const blankRow = [];
+    for (let b = 0; b < count; b++) {
+      blankRow.push('');
+    }
+    const blankRows = [];
+    for (let r = 1; r < lastRow; r++) {
+      blankRows.push(blankRow.slice());
+    }
+    writeMatrixToSheetSafe_(sheet, 2, beforeCol, blankRows);
+  }
+}
+
+/**
+ * Finds the earliest 1-based column index matching any header in `targetSet` and the
+ * last non-empty header column in row 1.
+ */
+function scanHeaderRowPositions_(sheet, targetSet) {
+  const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+  const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+  let firstMatchCol = null;
+  let lastNonEmptyHeaderCol = 0;
+  for (let c = 0; c < headerRow.length; c++) {
+    const norm = normalizeSheetHeader_(headerRow[c]);
+    if (norm) {
+      lastNonEmptyHeaderCol = c + 1;
+      if (firstMatchCol === null && targetSet && targetSet.has(norm)) {
+        firstMatchCol = c + 1;
+      }
+    }
+  }
+  return { firstMatchCol, lastNonEmptyHeaderCol, lastCol, headerRow };
+}
+
+/**
+ * Migrates legacy 8-column, legacy 10-column, pre-PR-#475 15-column, or partially migrated sheets
+ * so all canonical outreach headers (including Fallback Channel, Fallback URL / Handle, and
+ * follow-up headers Thread ID, Follow-Up Stage, Next Action Date) exist without duplicating
+ * existing headers or overwriting attribution columns.
+ * - Idempotent: if all required headers already exist in row 1, makes no shifts or writes.
+ * - Legacy 8-column outreach headers missing Fallback Channel / Fallback URL / Handle are
+ *   normalized to the canonical 13-column HEADERS in cols A..M while preserving any existing
+ *   follow-up data and keeping OUTREACH_ATTRIBUTION_HEADERS intact in cols N..R.
  * - If only 1 or 2 follow-up headers are missing, inserts or appends ONLY the missing headers.
  * - If any OUTREACH_ATTRIBUTION_HEADERS exist in row 1, inserts only the missing header count
  *   immediately before the earliest attribution column so attribution data is shifted intact.
@@ -877,6 +988,55 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
   }
 
   const headerToCol = readSheetHeaderIndexMap_(sheet);
+  const attributionSet = new Set(OUTREACH_ATTRIBUTION_HEADERS.map((h) => normalizeSheetHeader_(h)));
+  const followUpSet = new Set(FOLLOWUP_HEADERS.map((h) => normalizeSheetHeader_(h)));
+
+  // Detect legacy 8-column outreach header missing Fallback Channel and/or Fallback URL / Handle.
+  const hasCoreOutreachHeaders = Boolean(
+    headerToCol[normalizeSheetHeader_('Subject')] &&
+    headerToCol[normalizeSheetHeader_('Email Body')] &&
+    (headerToCol[normalizeSheetHeader_('Recipient Email')] ||
+      headerToCol[normalizeSheetHeader_('Company / Entity')])
+  );
+  const missingFallbackHeaders =
+    !headerToCol[normalizeSheetHeader_('Fallback Channel')] ||
+    !headerToCol[normalizeSheetHeader_('Fallback URL / Handle')];
+
+  if (hasCoreOutreachHeaders && missingFallbackHeaders) {
+    // Preserve any existing follow-up columns that sit before COL_THREAD_ID (col 11)
+    // by shifting them (and any trailing attribution columns) right so follow-up lands at K..M.
+    const followUpScan = scanHeaderRowPositions_(sheet, followUpSet);
+    if (followUpScan.firstMatchCol !== null && followUpScan.firstMatchCol < COL_THREAD_ID) {
+      insertColumnsBeforeSafe_(
+        sheet,
+        followUpScan.firstMatchCol,
+        COL_THREAD_ID - followUpScan.firstMatchCol
+      );
+    }
+
+    // Preserve any OUTREACH_ATTRIBUTION_HEADERS that still sit before col 14 (N)
+    // by shifting them right to N..R.
+    const attrScan = scanHeaderRowPositions_(sheet, attributionSet);
+    if (attrScan.firstMatchCol !== null && attrScan.firstMatchCol < HEADERS.length + 1) {
+      insertColumnsBeforeSafe_(
+        sheet,
+        attrScan.firstMatchCol,
+        HEADERS.length + 1 - attrScan.firstMatchCol
+      );
+    }
+
+    writeMatrixToSheetSafe_(sheet, 1, 1, [HEADERS]);
+    const canonicalHeaderRange = sheet.getRange(1, 1, 1, HEADERS.length);
+    if (typeof canonicalHeaderRange.setBackground === 'function') {
+      canonicalHeaderRange
+        .setBackground('#0E0E0E')
+        .setFontColor('#39FF14')
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+    }
+    return resolveFollowUpColumns_(sheet);
+  }
+
   const existingThreadCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[0])] || null;
   const existingStageCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[1])] || null;
   const existingNextDateCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[2])] || null;
@@ -893,48 +1053,16 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
     };
   }
 
-  const attributionSet = new Set(OUTREACH_ATTRIBUTION_HEADERS.map((h) => normalizeSheetHeader_(h)));
-  const lastRow = sheet.getLastRow();
-  const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
-  const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
-
-  let firstAttributionCol = null;
-  let lastNonEmptyHeaderCol = 0;
-  for (let c = 0; c < headerRow.length; c++) {
-    const norm = normalizeSheetHeader_(headerRow[c]);
-    if (norm) {
-      lastNonEmptyHeaderCol = c + 1;
-      if (firstAttributionCol === null && attributionSet.has(norm)) {
-        firstAttributionCol = c + 1;
-      }
-    }
-  }
+  const scan = scanHeaderRowPositions_(sheet, attributionSet);
+  const firstAttributionCol = scan.firstMatchCol;
+  const lastNonEmptyHeaderCol = scan.lastNonEmptyHeaderCol;
 
   const missingCount = missingHeaders.length;
   let writeStartCol;
 
   if (firstAttributionCol !== null) {
     writeStartCol = firstAttributionCol;
-    if (typeof sheet.insertColumnsBefore === 'function') {
-      sheet.insertColumnsBefore(firstAttributionCol, missingCount);
-    } else {
-      const shiftWidth = Math.max(1, lastCol - (firstAttributionCol - 1));
-      const existingTailValues = sheet
-        .getRange(1, firstAttributionCol, lastRow, shiftWidth)
-        .getValues();
-      writeMatrixToSheetSafe_(sheet, 1, firstAttributionCol + missingCount, existingTailValues);
-      if (lastRow > 1) {
-        const blankRow = [];
-        for (let b = 0; b < missingCount; b++) {
-          blankRow.push('');
-        }
-        const blankRows = [];
-        for (let r = 1; r < lastRow; r++) {
-          blankRows.push(blankRow.slice());
-        }
-        writeMatrixToSheetSafe_(sheet, 2, firstAttributionCol, blankRows);
-      }
-    }
+    insertColumnsBeforeSafe_(sheet, firstAttributionCol, missingCount);
   } else {
     writeStartCol = Math.max(lastNonEmptyHeaderCol + 1, COL_THREAD_ID);
   }
@@ -955,8 +1083,11 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
 /**
  * Builds a sanitized outreach row aligned to the live sheet header index map (1-based columns)
  * instead of assuming fixed positional indices.
+ * Resolves explicit header positions first, then assigns any unmapped fields only to
+ * unoccupied slots so missing headers can never collide with or overwrite claimed columns.
  */
 function buildOutreachRowFromHeaderMap_(headerToCol, fields, minWidth) {
+  const safeHeaderMap = headerToCol && typeof headerToCol === 'object' ? headerToCol : {};
   const fieldByHeader = [
     ['Status', fields.status],
     ['Company / Entity', fields.company],
@@ -973,11 +1104,16 @@ function buildOutreachRowFromHeaderMap_(headerToCol, fields, minWidth) {
     ['Next Action Date', fields.nextActionDate !== undefined ? fields.nextActionDate : ''],
   ];
 
+  const occupiedIndices = new Set();
   let rowWidth = Math.max(HEADERS.length, Number(minWidth) || 0);
-  for (let i = 0; i < fieldByHeader.length; i++) {
-    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
-    if (col && col > rowWidth) {
-      rowWidth = col;
+  const headerKeys = Object.keys(safeHeaderMap);
+  for (let k = 0; k < headerKeys.length; k++) {
+    const col = Number(safeHeaderMap[headerKeys[k]]);
+    if (Number.isInteger(col) && col >= 1) {
+      occupiedIndices.add(col - 1);
+      if (col > rowWidth) {
+        rowWidth = col;
+      }
     }
   }
 
@@ -986,15 +1122,35 @@ function buildOutreachRowFromHeaderMap_(headerToCol, fields, minWidth) {
     row.push('');
   }
 
+  const unmappedFields = [];
+
+  // Pass 1: Place fields that have an explicit header column.
   for (let i = 0; i < fieldByHeader.length; i++) {
-    const col = headerToCol[normalizeSheetHeader_(fieldByHeader[i][0])];
-    const targetIdx = col ? col - 1 : i;
-    if (targetIdx >= 0) {
+    const col = Number(safeHeaderMap[normalizeSheetHeader_(fieldByHeader[i][0])]);
+    const val = fieldByHeader[i][1] !== undefined ? fieldByHeader[i][1] : '';
+    if (Number.isInteger(col) && col >= 1) {
+      const targetIdx = col - 1;
       while (row.length <= targetIdx) {
         row.push('');
       }
-      row[targetIdx] = fieldByHeader[i][1] !== undefined ? fieldByHeader[i][1] : '';
+      row[targetIdx] = val;
+      occupiedIndices.add(targetIdx);
+    } else {
+      unmappedFields.push({ canonicalIdx: i, value: val });
     }
+  }
+
+  // Pass 2: Place unmapped fields only into unoccupied slots (canonical slot if free, else next free).
+  for (let u = 0; u < unmappedFields.length; u++) {
+    let targetIdx = unmappedFields[u].canonicalIdx;
+    while (occupiedIndices.has(targetIdx)) {
+      targetIdx++;
+    }
+    while (row.length <= targetIdx) {
+      row.push('');
+    }
+    row[targetIdx] = unmappedFields[u].value;
+    occupiedIndices.add(targetIdx);
   }
 
   return sanitizeRow(row);
@@ -2853,6 +3009,15 @@ function onOpen() {
       '13. 🛡️ Limpiar enfriamiento de Bounce Circuit Breaker',
       'clearBounceCircuitBreakerCooldown'
     )
+    .addSeparator()
+    .addItem(
+      '14. 🔎 Vista previa reparación esquema ES (Dry-Run)',
+      'repairLegacySpanishOutreachSchemaDryRun'
+    )
+    .addItem(
+      '15. 🛠️ Reparar esquema Outreach - Spanish (Migrar y Deduplicar)',
+      'repairLegacySpanishOutreachSchema'
+    )
     .addToUi();
 }
 
@@ -2890,18 +3055,81 @@ function showUiAlertIfAvailable(title, message) {
 }
 
 /**
- * Builds a deterministic identity key for matching leads during idempotent sheet sync:
- * 1. Normalized lowercase recipient email (when present)
- * 2. Normalized domain extracted from fallback URL (when email is blank)
- * 3. Normalized lowercase company name (final fallback)
+ * Returns true when `domain` belongs to a shared consumer freemail provider that must not
+ * be used for organization-level domain deduplication or suppression.
  */
-function getLeadIdentityKey(email, fallbackUrl, company) {
+function isFreemailDomain_(domain) {
+  const normalized = normalizeHostForComparison(domain);
+  if (!normalized) return false;
+  return FREEMAIL_DOMAINS.indexOf(normalized) !== -1;
+}
+
+/**
+ * Returns true when `domain` belongs to a shared social/podcast/link platform host
+ * (e.g. x.com, instagram.com, youtube.com) that must not be treated as a unique partner domain.
+ */
+function isSharedFallbackPlatformDomain_(domain) {
+  const normalized = normalizeHostForComparison(domain);
+  if (!normalized) return false;
+  return SHARED_FALLBACK_PLATFORM_DOMAINS.indexOf(normalized) !== -1;
+}
+
+/**
+ * Normalizes a company/partner name for identity matching:
+ * strips leading formula-escape quote, removes parenthetical suffixes (e.g. "(Vocento)"),
+ * removes diacritics, lowercases, and collapses whitespace.
+ */
+function normalizeCompanyNameForIdentity_(company) {
+  const raw = String(company || '')
+    .replace(/^'/, '')
+    .trim();
+  if (!raw) return '';
+  let stripped = raw.replace(/\s*\([^)]*\)\s*/g, ' ');
+  if (typeof stripped.normalize === 'function') {
+    stripped = stripped.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  return stripped.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Extracts and normalizes the domain portion of an email address.
+ */
+function extractEmailDomain_(email) {
   const cleanEmail = String(email || '')
     .replace(/^'/, '')
     .trim()
     .toLowerCase();
-  if (cleanEmail) {
-    return 'email:' + cleanEmail;
+  const atIdx = cleanEmail.lastIndexOf('@');
+  if (atIdx <= 0 || atIdx >= cleanEmail.length - 1) return '';
+  return normalizeHostForComparison(cleanEmail.slice(atIdx + 1));
+}
+
+/**
+ * Returns true when `domain` is an RFC 2606 reserved documentation/test placeholder domain
+ * (example.com, example.org, example.net, or *.example) that does not identify a real partner org.
+ */
+function isPlaceholderTestDomain_(domain) {
+  const normalized = normalizeHostForComparison(domain);
+  if (!normalized) return false;
+  return (
+    normalized === 'example.com' ||
+    normalized.endsWith('.example.com') ||
+    normalized === 'example.org' ||
+    normalized.endsWith('.example.org') ||
+    normalized === 'example.net' ||
+    normalized.endsWith('.example.net') ||
+    normalized.endsWith('.example')
+  );
+}
+
+/**
+ * Extracts a normalized non-freemail partner domain from an email address and/or fallback URL.
+ * Excludes shared freemail providers, RFC 2606 placeholder domains, and shared social/platform domains.
+ */
+function extractNonFreemailDomain_(email, fallbackUrl) {
+  const emailDomain = extractEmailDomain_(email);
+  if (emailDomain && !isFreemailDomain_(emailDomain) && !isPlaceholderTestDomain_(emailDomain)) {
+    return emailDomain;
   }
 
   const rawUrl = String(fallbackUrl || '')
@@ -2916,22 +3144,66 @@ function getLeadIdentityKey(email, fallbackUrl, company) {
       const colonIdx = host.indexOf(':');
       if (colonIdx >= 0) host = host.slice(0, colonIdx);
       const normalizedHost = normalizeHostForComparison(host);
-      if (normalizedHost) {
-        return 'domain:' + normalizedHost;
+      if (
+        normalizedHost &&
+        !isFreemailDomain_(normalizedHost) &&
+        !isPlaceholderTestDomain_(normalizedHost) &&
+        !isSharedFallbackPlatformDomain_(normalizedHost)
+      ) {
+        return normalizedHost;
       }
     }
   }
 
-  const cleanCompany = String(company || '')
+  return '';
+}
+
+/**
+ * Returns all deterministic identity keys for a lead so existing rows and incoming leads
+ * match across exact email, non-freemail domain, and normalized company name.
+ */
+function getLeadIdentityKeys(email, fallbackUrl, company) {
+  const keys = [];
+  const cleanEmail = String(email || '')
     .replace(/^'/, '')
     .trim()
     .toLowerCase();
-  return 'company:' + cleanCompany;
+  if (cleanEmail) {
+    keys.push('email:' + cleanEmail);
+  }
+
+  const partnerDomain = extractNonFreemailDomain_(cleanEmail, fallbackUrl);
+  if (partnerDomain) {
+    keys.push('domain:' + partnerDomain);
+  }
+
+  const normCompany = normalizeCompanyNameForIdentity_(company);
+  if (normCompany) {
+    keys.push('company:' + normCompany);
+  }
+
+  return keys;
+}
+
+/**
+ * Builds a deterministic primary identity key for matching leads during idempotent sheet sync:
+ * 1. Normalized lowercase recipient email (when present)
+ * 2. Normalized non-freemail/non-platform domain extracted from email or fallback URL
+ * 3. Normalized company name (lowercased, diacritics removed, parenthetical suffixes stripped)
+ */
+function getLeadIdentityKey(email, fallbackUrl, company) {
+  const keys = getLeadIdentityKeys(email, fallbackUrl, company);
+  if (keys.length > 0) {
+    return keys[0];
+  }
+  return 'company:';
 }
 
 /**
  * Idempotently sets up or synchronizes a designated outreach sheet with leads & headers.
  * - Appends all missing leads in a single batched setValues() call.
+ * - Indexes existing rows by exact email, non-freemail domain, and normalized company name
+ *   so partner email changes or parenthetical name variations never append duplicate rows.
  * - Refreshes Category, Fallback Channel, Fallback URL / Handle, Subject, and Email Body
  *   ONLY on rows whose status is READY or PENDING_REVIEW.
  * - Preserves all columns on terminal/non-refreshable rows (SENT, BOUNCED, UNSUBSCRIBED,
@@ -2951,13 +3223,43 @@ function setupSheetTab(tabName, leads, options) {
     migrateAndEnsureFollowUpHeaders_(sheet);
   }
 
+  const headerToCol = readSheetHeaderIndexMap_(sheet);
+  const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
+  const companyCol = headerToCol[normalizeSheetHeader_('Company / Entity')] || 2;
+  const categoryCol = headerToCol[normalizeSheetHeader_('Category')] || 3;
+  const emailCol = headerToCol[normalizeSheetHeader_('Recipient Email')] || 4;
+  const fallbackChannelCol = headerToCol[normalizeSheetHeader_('Fallback Channel')] || 5;
+  const fallbackUrlCol = headerToCol[normalizeSheetHeader_('Fallback URL / Handle')] || 6;
+  const subjectCol = headerToCol[normalizeSheetHeader_('Subject')] || 7;
+  const bodyCol = headerToCol[normalizeSheetHeader_('Email Body')] || 8;
+
   const existingData = sheet.getDataRange().getValues();
   const existingByKey = new Map();
+  const registerEntryKeys = (keys, entry) => {
+    for (let k = 0; k < keys.length; k++) {
+      if (keys[k] && !existingByKey.has(keys[k])) {
+        existingByKey.set(keys[k], entry);
+      }
+    }
+  };
+  const findExistingEntry = (keys) => {
+    for (let k = 0; k < keys.length; k++) {
+      if (keys[k] && existingByKey.has(keys[k])) {
+        return existingByKey.get(keys[k]);
+      }
+    }
+    return null;
+  };
+
   for (let r = 1; r < existingData.length; r++) {
     const row = existingData[r];
-    const key = getLeadIdentityKey(row[3], row[5], row[1]);
-    if (key && !existingByKey.has(key)) {
-      existingByKey.set(key, { rowIndex: r + 1, row: row });
+    const keys = getLeadIdentityKeys(
+      row[emailCol - 1],
+      row[fallbackUrlCol - 1],
+      row[companyCol - 1]
+    );
+    if (keys.length > 0) {
+      registerEntryKeys(keys, { rowIndex: r + 1, row: row });
     }
   }
 
@@ -2968,8 +3270,8 @@ function setupSheetTab(tabName, leads, options) {
 
   for (let i = 0; i < leads.length; i++) {
     const lead = leads[i];
-    const key = getLeadIdentityKey(lead.email, lead.fallbackUrl, lead.company);
-    const existing = existingByKey.get(key);
+    const keys = getLeadIdentityKeys(lead.email, lead.fallbackUrl, lead.company);
+    const existing = findExistingEntry(keys);
 
     if (!existing) {
       const normalizedLeadStatus = String(lead.status || '')
@@ -2981,28 +3283,34 @@ function setupSheetTab(tabName, leads, options) {
           : lead.email
             ? 'READY'
             : 'NEEDS_FALLBACK';
-      const sanitizedNewRow = sanitizeRow([
-        initialStatus,
-        lead.company || '',
-        lead.category || '',
-        lead.email || '',
-        lead.fallbackChannel || '',
-        lead.fallbackUrl || '',
-        lead.subject || '',
-        lead.body || '',
-        '',
-        '',
-        '',
-        '',
-        '',
-      ]);
+      const sanitizedNewRow = buildOutreachRowFromHeaderMap_(
+        headerToCol,
+        {
+          status: initialStatus,
+          company: lead.company || '',
+          category: lead.category || '',
+          email: lead.email || '',
+          fallbackChannel: lead.fallbackChannel || '',
+          fallbackUrl: lead.fallbackUrl || '',
+          subject: lead.subject || '',
+          body: lead.body || '',
+          sentTimestamp: '',
+          notes: '',
+          threadId: '',
+          followupStage: '',
+          nextActionDate: '',
+        },
+        HEADERS.length
+      );
       rowsToAppend.push(sanitizedNewRow);
-      existingByKey.set(key, { rowIndex: -1, row: sanitizedNewRow });
+      registerEntryKeys(keys, { rowIndex: -1, row: sanitizedNewRow });
       added++;
       continue;
     }
 
-    const currentStatus = String(existing.row[0] || '')
+    registerEntryKeys(keys, existing);
+
+    const currentStatus = String(existing.row[statusCol - 1] || '')
       .trim()
       .toUpperCase();
     if (REFRESHABLE_SETUP_STATUSES.indexOf(currentStatus) === -1) {
@@ -3024,26 +3332,37 @@ function setupSheetTab(tabName, leads, options) {
 
     const hasChanges =
       shouldDowngradeStatus ||
-      String(existing.row[2] || '') !== String(nextCategory) ||
-      String(existing.row[4] || '') !== String(nextFallbackChannel) ||
-      String(existing.row[5] || '') !== String(nextFallbackUrl) ||
-      String(existing.row[6] || '') !== String(nextSubject) ||
-      String(existing.row[7] || '') !== String(nextBody);
+      String(existing.row[categoryCol - 1] || '') !== String(nextCategory) ||
+      String(existing.row[fallbackChannelCol - 1] || '') !== String(nextFallbackChannel) ||
+      String(existing.row[fallbackUrlCol - 1] || '') !== String(nextFallbackUrl) ||
+      String(existing.row[subjectCol - 1] || '') !== String(nextSubject) ||
+      String(existing.row[bodyCol - 1] || '') !== String(nextBody);
 
     if (hasChanges && existing.rowIndex > 1) {
       if (shouldDowngradeStatus) {
-        sheet.getRange(existing.rowIndex, 1).setValue('NEEDS_FALLBACK');
-        existing.row[0] = 'NEEDS_FALLBACK';
+        sheet.getRange(existing.rowIndex, statusCol).setValue('NEEDS_FALLBACK');
+        existing.row[statusCol - 1] = 'NEEDS_FALLBACK';
       }
-      sheet.getRange(existing.rowIndex, 3).setValue(nextCategory);
-      sheet
-        .getRange(existing.rowIndex, 5, 1, 4)
-        .setValues([[nextFallbackChannel, nextFallbackUrl, nextSubject, nextBody]]);
-      existing.row[2] = nextCategory;
-      existing.row[4] = nextFallbackChannel;
-      existing.row[5] = nextFallbackUrl;
-      existing.row[6] = nextSubject;
-      existing.row[7] = nextBody;
+      sheet.getRange(existing.rowIndex, categoryCol).setValue(nextCategory);
+      if (
+        fallbackUrlCol === fallbackChannelCol + 1 &&
+        subjectCol === fallbackChannelCol + 2 &&
+        bodyCol === fallbackChannelCol + 3
+      ) {
+        sheet
+          .getRange(existing.rowIndex, fallbackChannelCol, 1, 4)
+          .setValues([[nextFallbackChannel, nextFallbackUrl, nextSubject, nextBody]]);
+      } else {
+        sheet.getRange(existing.rowIndex, fallbackChannelCol).setValue(nextFallbackChannel);
+        sheet.getRange(existing.rowIndex, fallbackUrlCol).setValue(nextFallbackUrl);
+        sheet.getRange(existing.rowIndex, subjectCol).setValue(nextSubject);
+        sheet.getRange(existing.rowIndex, bodyCol).setValue(nextBody);
+      }
+      existing.row[categoryCol - 1] = nextCategory;
+      existing.row[fallbackChannelCol - 1] = nextFallbackChannel;
+      existing.row[fallbackUrlCol - 1] = nextFallbackUrl;
+      existing.row[subjectCol - 1] = nextSubject;
+      existing.row[bodyCol - 1] = nextBody;
       updated++;
     } else {
       preserved++;
@@ -3052,7 +3371,9 @@ function setupSheetTab(tabName, leads, options) {
 
   if (rowsToAppend.length > 0) {
     const startRow = Math.max(sheet.getLastRow(), 1) + 1;
-    sheet.getRange(startRow, 1, rowsToAppend.length, HEADERS.length).setValues(rowsToAppend);
+    sheet
+      .getRange(startRow, 1, rowsToAppend.length, rowsToAppend[0].length)
+      .setValues(rowsToAppend);
   }
 
   // Format header row
@@ -3067,7 +3388,9 @@ function setupSheetTab(tabName, leads, options) {
   const statusRule = SpreadsheetApp.newDataValidation()
     .requireValueInList(STATUS_OPTIONS, true)
     .build();
-  sheet.getRange(2, 1, Math.max(sheet.getLastRow() - 1, 1), 1).setDataValidation(statusRule);
+  sheet
+    .getRange(2, statusCol, Math.max(sheet.getLastRow() - 1, 1), 1)
+    .setDataValidation(statusRule);
 
   // Column widths
   sheet.setFrozenRows(1);
@@ -3156,6 +3479,461 @@ function setupEnglishOutreachTab() {
     setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true })
   );
   showUiAlertIfAvailable('Sync Complete — ' + result.tabName, formatSetupTabAlertBody_(result));
+  return result;
+}
+
+/**
+ * Returns true when a cell value looks like an outreach email body (multi-line text,
+ * greeting prefix, or long prose) rather than a fallback URL/handle or short note.
+ */
+function looksLikeEmailBodyCell_(value) {
+  if (value instanceof Date) return false;
+  const s = String(value || '').trim();
+  if (!s) return false;
+  if (/^https?:\/\/\S+$/i.test(s)) return false;
+  if (/^@[\w.-]+$/i.test(s)) return false;
+  if (/^https?:\/\/\S+\s*\((?:Twitter|LinkedIn|X|Instagram):[^)]+\)$/i.test(s)) return false;
+  if (s.indexOf('\n') !== -1) return true;
+  if (/^(hola|hi|hello|dear|buenas|estimad[oa]s?)\b/i.test(s)) return true;
+  if (s.length >= 120 && /\s/.test(s)) return true;
+  return false;
+}
+
+/**
+ * Returns true when a cell value is a Date instance or ISO-like timestamp string.
+ */
+function looksLikeTimestampCell_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) return true;
+  const s = String(value || '').trim();
+  if (!s) return false;
+  return /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?$/i.test(s);
+}
+
+/**
+ * Returns true when a cell value looks like a canonical short Fallback Channel label.
+ */
+function looksLikeFallbackChannelCell_(value) {
+  const s = String(value || '').trim();
+  if (!s) return true;
+  if (s.length > 40) return false;
+  return /^(x\s*dm|twitter\s*dm|instagram\s*dm|linkedin|web\s*form|web\s*publicidad|apple\s*podcasts|spotify|youtube|facebook|tiktok|email|contact\s*form|dm|podcast)/i.test(
+    s
+  );
+}
+
+/**
+ * Detects whether a row follows the legacy 8-column outreach shape (E=Subject, F=Email Body,
+ * G=Sent Timestamp, H=Notes / Log) rather than the canonical 10/13-column layout
+ * (E=Fallback Channel, F=Fallback URL / Handle, G=Subject, H=Email Body, I=Sent Timestamp, J=Notes / Log).
+ */
+function isLegacy8ColOutreachRow_(row) {
+  if (!Array.isArray(row)) return false;
+  const colE = row[4];
+  const colF = row[5];
+  const colG = row[6];
+  const colH = row[7];
+
+  // Canonical rows already have Email Body in col H (index 7).
+  if (looksLikeEmailBodyCell_(colH)) {
+    return false;
+  }
+
+  const eStr = String(colE || '').trim();
+  const fStr = String(colF || '').trim();
+  const gStr = String(colG || '').trim();
+  const hStr = String(colH || '').trim();
+
+  if (!eStr || !fStr) return false;
+
+  // Primary signature: Col F holds an email body (multi-line / greeting / long prose)
+  // while Col E holds a subject.
+  if (
+    looksLikeEmailBodyCell_(colF) &&
+    (!looksLikeFallbackChannelCell_(colE) ||
+      eStr.length > 25 ||
+      looksLikeTimestampCell_(colG) ||
+      gStr === '')
+  ) {
+    return true;
+  }
+
+  // Secondary signature for short single-line legacy bodies: Col F is not a URL/handle
+  // and Col G is a timestamp (or blank with legacy notes in Col H).
+  const fLooksLikeUrlOrHandle = /^https?:\/\//i.test(fStr) || /^@[\w.-]+$/i.test(fStr);
+  if (!fLooksLikeUrlOrHandle && !looksLikeFallbackChannelCell_(colE)) {
+    if (looksLikeTimestampCell_(colG) || (gStr === '' && hStr !== '')) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Extracts a bare partner domain from an auto-discovery/prospector note such as
+ * "Auto-discovered (...) from example.com — No verified public email".
+ */
+function extractDomainFromOutreachNotes_(notes) {
+  const s = String(notes || '').trim();
+  if (!s) return '';
+  const match = s.match(/\b(?:from|desde)\s+(?:https?:\/\/)?([a-z0-9.-]+\.[a-z]{2,63})\b/i);
+  if (!match || !match[1]) return '';
+  const host = normalizeHostForComparison(match[1]);
+  if (!host || isFreemailDomain_(host) || isSharedFallbackPlatformDomain_(host)) {
+    return '';
+  }
+  return host;
+}
+
+/**
+ * Computes a deterministic sort tuple for choosing the authoritative canonical row
+ * within a duplicate partner group (lower rank = higher priority to keep).
+ */
+function getDuplicateCanonicalRank_(entry) {
+  const status = String(entry.row[0] || '')
+    .trim()
+    .toUpperCase();
+  const statusOrder = {
+    REPLIED: 0,
+    UNSUBSCRIBED: 1,
+    SENT: 2,
+    FALLBACK_SENT: 3,
+    BOUNCED: 4,
+    SENDING: 5,
+    READY: 6,
+    PENDING_REVIEW: 7,
+    NEEDS_FALLBACK: 8,
+    ERROR: 9,
+    SKIP: 10,
+  };
+  const priority = Object.prototype.hasOwnProperty.call(statusOrder, status)
+    ? statusOrder[status]
+    : 11;
+
+  let tsMs = Number.MAX_SAFE_INTEGER;
+  const rawTs = entry.row[8];
+  if (rawTs instanceof Date && !isNaN(rawTs.getTime())) {
+    tsMs = rawTs.getTime();
+  } else if (rawTs) {
+    const parsed = Date.parse(String(rawTs).trim());
+    if (!isNaN(parsed)) {
+      tsMs = parsed;
+    }
+  }
+
+  return { priority: priority, tsMs: tsMs, rowIndex: entry.rowIndex };
+}
+
+/**
+ * Menu wrapper: previews legacy Spanish outreach schema repair in dry-run mode (zero writes).
+ */
+function repairLegacySpanishOutreachSchemaDryRun() {
+  return repairLegacySpanishOutreachSchema({ dryRun: true });
+}
+
+/**
+ * Idempotently upgrades the Outreach - Spanish sheet from the legacy 8-column header to the
+ * canonical 13-column HEADERS layout, shifts legacy 8-column rows (E..H -> G..J) while leaving
+ * already-aligned canonical rows untouched, preserves cols K..M and attribution cols N..R,
+ * and reconciles duplicate partner rows by marking superseded entries SKIP with audit notes.
+ *
+ * @param {Object=} options
+ * @param {boolean=} options.dryRun When true, computes and returns the repair plan with zero writes.
+ * @param {string=} options.tabName Target outreach tab name (defaults to OUTREACH_TAB_ES).
+ * @param {boolean=} options.suppressAlert When true, suppresses the interactive Sheets UI alert.
+ */
+function repairLegacySpanishOutreachSchema(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = Boolean(opts.dryRun);
+  const tabName = String(opts.tabName || OUTREACH_TAB_ES).trim() || OUTREACH_TAB_ES;
+  const suppressAlert = Boolean(opts.suppressAlert);
+
+  const executeRepair = () => {
+    const ss = getTargetSpreadsheet();
+    const sheet = ss.getSheetByName(tabName);
+    if (!sheet || sheet.getLastRow() === 0) {
+      return {
+        dryRun: dryRun,
+        tabName: tabName,
+        found: false,
+        headerMigrated: false,
+        shiftedRows: [],
+        untouchedRows: [],
+        reconciledDuplicates: [],
+        totalMutations: 0,
+      };
+    }
+
+    let data = sheet.getDataRange().getValues();
+    const headerRow = data[0] || [];
+    let headerNeedsMigration = false;
+    for (let c = 0; c < HEADERS.length; c++) {
+      if (normalizeSheetHeader_(headerRow[c]) !== normalizeSheetHeader_(HEADERS[c])) {
+        headerNeedsMigration = true;
+        break;
+      }
+    }
+
+    if (!dryRun && headerNeedsMigration) {
+      migrateAndEnsureFollowUpHeaders_(sheet);
+      data = sheet.getDataRange().getValues();
+    }
+
+    const shiftedRows = [];
+    const untouchedRows = [];
+    const workingRows = [];
+
+    for (let r = 1; r < data.length; r++) {
+      const rowIndex = r + 1;
+      const row = data[r].slice();
+      while (row.length < HEADERS.length) {
+        row.push('');
+      }
+      const originalStatusRaw = row[0];
+      let rowShifted = false;
+
+      if (isLegacy8ColOutreachRow_(row)) {
+        const subject = row[4];
+        const emailBody = row[5];
+        const sentTimestamp = row[6];
+        const legacyNotes = row[7];
+        const existingSentTimestamp = row[8];
+        const existingNotes = row[9];
+
+        const currentStatus = String(row[0] || '')
+          .trim()
+          .toUpperCase();
+        const existingNotesStr = String(existingNotes || '').trim();
+        const legacyNotesStr = String(legacyNotes || '').trim();
+        const wasBlankSubjectError =
+          currentStatus === 'ERROR' && /blocked send:\s*blank email/i.test(existingNotesStr);
+
+        let newStatus = row[0];
+        let newNotes = legacyNotesStr;
+        if (wasBlankSubjectError) {
+          if (
+            String(row[3] || '')
+              .trim()
+              .indexOf('@') !== -1 &&
+            String(subject || '').trim() &&
+            String(emailBody || '').trim()
+          ) {
+            newStatus = 'READY';
+          }
+        } else if (
+          existingNotesStr &&
+          existingNotesStr !== legacyNotesStr &&
+          !/blocked send:\s*blank email/i.test(existingNotesStr)
+        ) {
+          newNotes = legacyNotesStr ? legacyNotesStr + ' | ' + existingNotesStr : existingNotesStr;
+        }
+
+        const newSentTimestamp =
+          sentTimestamp !== '' && sentTimestamp !== null && sentTimestamp !== undefined
+            ? sentTimestamp
+            : existingSentTimestamp;
+
+        const extractedDomain =
+          extractDomainFromOutreachNotes_(legacyNotesStr) || extractNonFreemailDomain_(row[3], '');
+        const newFallbackChannel = extractedDomain ? 'Web Form / Direct' : '';
+        const newFallbackUrl = extractedDomain ? 'https://' + extractedDomain : '';
+
+        row[0] = newStatus;
+        row[4] = sanitizeCellValue(newFallbackChannel);
+        row[5] = sanitizeCellValue(newFallbackUrl);
+        row[6] = subject;
+        row[7] = emailBody;
+        row[8] = newSentTimestamp;
+        row[9] = sanitizeCellValue(newNotes);
+
+        rowShifted = true;
+        shiftedRows.push(rowIndex);
+      } else {
+        untouchedRows.push(rowIndex);
+      }
+
+      workingRows.push({
+        rowIndex: rowIndex,
+        row: row,
+        originalStatusRaw: originalStatusRaw,
+        rowShifted: rowShifted,
+        duplicateReconciled: false,
+        clearNextActionDate: false,
+      });
+    }
+
+    // Group rows that share any partner identity key (exact email, non-freemail domain,
+    // or normalized company name) via union-find so transitive matches reconcile cleanly.
+    const parent = [];
+    for (let i = 0; i < workingRows.length; i++) {
+      parent.push(i);
+    }
+    const findRoot = (x) => {
+      let curr = x;
+      while (parent[curr] !== curr) {
+        parent[curr] = parent[parent[curr]];
+        curr = parent[curr];
+      }
+      return curr;
+    };
+    const unionRoots = (a, b) => {
+      const ra = findRoot(a);
+      const rb = findRoot(b);
+      if (ra !== rb) {
+        parent[rb] = ra;
+      }
+    };
+
+    const keyToFirstIdx = new Map();
+    for (let i = 0; i < workingRows.length; i++) {
+      const row = workingRows[i].row;
+      const keys = getLeadIdentityKeys(row[3], row[5], row[1]);
+      for (let k = 0; k < keys.length; k++) {
+        const key = keys[k];
+        if (!key) continue;
+        if (keyToFirstIdx.has(key)) {
+          unionRoots(keyToFirstIdx.get(key), i);
+        } else {
+          keyToFirstIdx.set(key, i);
+        }
+      }
+    }
+
+    const groupsByRoot = new Map();
+    for (let i = 0; i < workingRows.length; i++) {
+      const root = findRoot(i);
+      if (!groupsByRoot.has(root)) {
+        groupsByRoot.set(root, []);
+      }
+      groupsByRoot.get(root).push(workingRows[i]);
+    }
+
+    const reconciledDuplicates = [];
+    groupsByRoot.forEach((members) => {
+      if (members.length <= 1) return;
+      members.sort((a, b) => {
+        const ra = getDuplicateCanonicalRank_(a);
+        const rb = getDuplicateCanonicalRank_(b);
+        if (ra.priority !== rb.priority) return ra.priority - rb.priority;
+        if (ra.tsMs !== rb.tsMs) return ra.tsMs - rb.tsMs;
+        return ra.rowIndex - rb.rowIndex;
+      });
+
+      const canonical = members[0];
+      const canonicalCompany = String(canonical.row[1] || '').trim();
+
+      for (let m = 1; m < members.length; m++) {
+        const dup = members[m];
+        const dupStatus = String(dup.row[0] || '')
+          .trim()
+          .toUpperCase();
+        const dupNotes = String(dup.row[9] || '').trim();
+        const dupNextAction = String(dup.row[12] || '').trim();
+
+        if (
+          dupStatus === 'SKIP' &&
+          dupNotes.indexOf('Duplicate partner reconciled') !== -1 &&
+          dupNextAction === ''
+        ) {
+          continue;
+        }
+
+        const reconcileNote =
+          'Duplicate partner reconciled (superseded by row ' +
+          canonical.rowIndex +
+          (canonicalCompany ? ' — ' + canonicalCompany : '') +
+          '; prior status: ' +
+          (dupStatus || 'BLANK') +
+          ')';
+        const mergedNotes = sanitizeCellValue(
+          dupNotes ? dupNotes + ' | ' + reconcileNote : reconcileNote
+        );
+
+        dup.row[0] = 'SKIP';
+        dup.row[9] = mergedNotes;
+        if (dupNextAction !== '') {
+          dup.row[12] = '';
+          dup.clearNextActionDate = true;
+        }
+        dup.duplicateReconciled = true;
+
+        reconciledDuplicates.push({
+          rowIndex: dup.rowIndex,
+          canonicalRowIndex: canonical.rowIndex,
+          company: String(dup.row[1] || '').trim(),
+          canonicalCompany: canonicalCompany,
+          email: String(dup.row[3] || '').trim(),
+          previousStatus: dupStatus,
+          newStatus: 'SKIP',
+        });
+      }
+    });
+
+    const totalMutations =
+      (headerNeedsMigration ? 1 : 0) + shiftedRows.length + reconciledDuplicates.length;
+
+    if (!dryRun && totalMutations > 0) {
+      for (let i = 0; i < workingRows.length; i++) {
+        const entry = workingRows[i];
+        if (entry.rowShifted) {
+          sheet.getRange(entry.rowIndex, 5, 1, 6).setValues([entry.row.slice(4, 10)]);
+          if (entry.row[0] !== entry.originalStatusRaw) {
+            sheet.getRange(entry.rowIndex, 1).setValue(entry.row[0]);
+          }
+          if (entry.clearNextActionDate) {
+            sheet.getRange(entry.rowIndex, COL_NEXT_ACTION_DATE).setValue('');
+          }
+        } else if (entry.duplicateReconciled) {
+          const updates = [
+            { col: 1, value: 'SKIP' },
+            { col: 10, value: entry.row[9] },
+          ];
+          if (entry.clearNextActionDate) {
+            updates.push({ col: COL_NEXT_ACTION_DATE, value: '' });
+          }
+          writeRowCellsBatched_(sheet, entry.rowIndex, updates);
+        }
+      }
+      safeSpreadsheetFlush();
+    }
+
+    return {
+      dryRun: dryRun,
+      tabName: tabName,
+      found: true,
+      headerMigrated: headerNeedsMigration,
+      shiftedRows: shiftedRows,
+      untouchedRows: untouchedRows,
+      reconciledDuplicates: reconciledDuplicates,
+      totalMutations: totalMutations,
+    };
+  };
+
+  const result = dryRun
+    ? executeRepair()
+    : withOutreachWriteLock_(
+        INGEST_LOCK_WAIT_MS,
+        'repair legacy Spanish outreach schema',
+        executeRepair
+      );
+
+  if (!suppressAlert) {
+    const modeLabel = dryRun ? 'Dry-Run Preview' : 'Repair Complete';
+    showUiAlertIfAvailable(
+      modeLabel + ' — ' + result.tabName,
+      'Header migrated: ' +
+        (result.headerMigrated ? 'Yes' : 'No') +
+        '\nLegacy rows shifted: ' +
+        result.shiftedRows.length +
+        '\nCanonical rows untouched: ' +
+        result.untouchedRows.length +
+        '\nDuplicate partners reconciled: ' +
+        result.reconciledDuplicates.length +
+        '\nTotal mutations: ' +
+        result.totalMutations
+    );
+  }
+
   return result;
 }
 
@@ -3458,11 +4236,17 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
       if (isDomainDuplicateAcrossTabs(ss, domain)) {
         return { success: false, duplicate: true, domain: domain };
       }
+      const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+      if (
+        findSuppressionMatch_(suppressedRecipients, {
+          email: primaryEmail,
+          fallbackUrl: 'https://' + domain,
+          company: company,
+        })
+      ) {
+        return { success: false, suppressed: true, email: primaryEmail, domain: domain };
+      }
       if (primaryEmail) {
-        const suppressedRecipients = buildSuppressedRecipientsMap(ss);
-        if (suppressedRecipients.has(primaryEmail)) {
-          return { success: false, suppressed: true, email: primaryEmail, domain: domain };
-        }
         const existingSnapshot = listExistingDomainsAndEmails(ss);
         if (existingSnapshot.emails.indexOf(primaryEmail) !== -1) {
           return { success: false, duplicate: true, email: primaryEmail, domain: domain };
@@ -3865,8 +4649,76 @@ function hydrateOutreachRowContent_(sheet, rowItem) {
 }
 
 /**
- * Scans both Spanish and English outreach tabs and builds a Map of normalized lowercase
- * recipient emails that already have a suppressed status (SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
+ * Registers all suppression keys for a lead/row into `suppressedMap`:
+ * - Bare normalized lowercase email (preserved for backward compatibility)
+ * - `domain:<host>` for non-freemail partner domains (from email or fallbackUrl)
+ * - `company:<normalizedName>` for normalized company names
+ */
+function addSuppressionKeys_(suppressedMap, identity, info) {
+  if (!suppressedMap || !identity) return;
+  const cleanEmail = String(identity.email || '')
+    .replace(/^'/, '')
+    .trim()
+    .toLowerCase();
+  if (cleanEmail && !suppressedMap.has(cleanEmail)) {
+    suppressedMap.set(cleanEmail, info);
+  }
+
+  const partnerDomain = extractNonFreemailDomain_(cleanEmail, identity.fallbackUrl);
+  if (partnerDomain) {
+    const domainKey = 'domain:' + partnerDomain;
+    if (!suppressedMap.has(domainKey)) {
+      suppressedMap.set(domainKey, info);
+    }
+  }
+
+  const normCompany = normalizeCompanyNameForIdentity_(identity.company);
+  if (normCompany) {
+    const companyKey = 'company:' + normCompany;
+    if (!suppressedMap.has(companyKey)) {
+      suppressedMap.set(companyKey, info);
+    }
+  }
+}
+
+/**
+ * Looks up whether a lead matches any suppressed email, non-freemail domain, or normalized
+ * company name in `suppressedMap`.
+ */
+function findSuppressionMatch_(suppressedMap, identity) {
+  if (!suppressedMap || !identity) return null;
+  const cleanEmail = String(identity.email || '')
+    .replace(/^'/, '')
+    .trim()
+    .toLowerCase();
+  if (cleanEmail && suppressedMap.has(cleanEmail)) {
+    return { matchType: 'email', key: cleanEmail, info: suppressedMap.get(cleanEmail) };
+  }
+
+  const partnerDomain = extractNonFreemailDomain_(cleanEmail, identity.fallbackUrl);
+  if (partnerDomain) {
+    const domainKey = 'domain:' + partnerDomain;
+    if (suppressedMap.has(domainKey)) {
+      return { matchType: 'domain', key: domainKey, info: suppressedMap.get(domainKey) };
+    }
+  }
+
+  const normCompany = normalizeCompanyNameForIdentity_(identity.company);
+  if (normCompany) {
+    const companyKey = 'company:' + normCompany;
+    if (suppressedMap.has(companyKey)) {
+      return { matchType: 'company', key: companyKey, info: suppressedMap.get(companyKey) };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Scans both Spanish and English outreach tabs and the pending sent ledger to build a Map
+ * of suppressed recipients indexed by exact lowercase email, non-freemail domain
+ * (`domain:<host>`), and normalized company name (`company:<name>`) for rows in
+ * SUPPRESSED_SEND_STATUSES (SENDING, SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
  */
 function buildSuppressedRecipientsMap(ss, pipelineSnapshot) {
   const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
@@ -3885,27 +4737,33 @@ function buildSuppressedRecipientsMap(ss, pipelineSnapshot) {
         .toUpperCase();
       if (SUPPRESSED_SEND_STATUSES.indexOf(rowStatus) === -1) continue;
 
-      const email = String(row.recipientEmail || '')
-        .trim()
-        .toLowerCase();
-      if (email && !suppressed.has(email)) {
-        suppressed.set(email, { status: rowStatus, tab: tabName });
-      }
+      addSuppressionKeys_(
+        suppressed,
+        {
+          email: row.recipientEmail,
+          fallbackUrl: row.fallbackUrl,
+          company: row.company,
+        },
+        { status: rowStatus, tab: tabName }
+      );
     }
   }
 
   const pendingEntries = getPendingSentLedger_();
   for (let i = 0; i < pendingEntries.length; i++) {
     const entry = pendingEntries[i];
-    const email = String((entry && entry.e) || '')
-      .trim()
-      .toLowerCase();
-    if (email && !suppressed.has(email)) {
-      suppressed.set(email, {
+    if (!entry) continue;
+    addSuppressionKeys_(
+      suppressed,
+      {
+        email: entry.e,
+        company: entry.c,
+      },
+      {
         status: 'SENDING',
         tab: resolveLedgerTabName_(entry.t) + ' (pending ledger)',
-      });
-    }
+      }
+    );
   }
 
   return suppressed;
@@ -5288,10 +6146,11 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
             status: liveStatus,
           });
           if (SUPPRESSED_SEND_STATUSES.indexOf(liveStatus) !== -1) {
-            context.suppressedRecipients.set(normalizedRecipient, {
-              status: liveStatus,
-              tab: context.suppressionTabLabel,
-            });
+            addSuppressionKeys_(
+              context.suppressedRecipients,
+              { email: normalizedRecipient, company: rowItem.company },
+              { status: liveStatus, tab: context.suppressionTabLabel }
+            );
           }
           Logger.log(
             `Skipped initial outreach [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): live status is ${liveStatus || '(blank)'} (expected READY)`
@@ -5299,9 +6158,17 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
           return { proceed: false, result: { status: 'skipped', remainingQuota } };
         }
 
-        if (context.suppressedRecipients.has(normalizedRecipient)) {
-          const matchInfo = context.suppressedRecipients.get(normalizedRecipient);
-          const dedupeNote = `Skipped duplicate recipient: already marked ${matchInfo.status} in ${matchInfo.tab}`;
+        const suppressionMatch = findSuppressionMatch_(context.suppressedRecipients, {
+          email: normalizedRecipient,
+          company: rowItem.company,
+        });
+        if (suppressionMatch) {
+          const matchInfo = suppressionMatch.info;
+          const matchLabel =
+            suppressionMatch.matchType === 'email'
+              ? 'duplicate recipient'
+              : `duplicate partner (${suppressionMatch.matchType})`;
+          const dedupeNote = `Skipped ${matchLabel}: already marked ${matchInfo.status} in ${matchInfo.tab}`;
           const sanitizedDedupeNote = sanitizeCellValue(dedupeNote);
           try {
             writeRowCellsBatched_(sheet, rowItem.rowIndex, [
@@ -5393,10 +6260,11 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     );
     emailSent = true;
     remainingQuota = Math.max(0, remainingQuota - 1);
-    context.suppressedRecipients.set(normalizedRecipient, {
-      status: 'SENT',
-      tab: context.suppressionTabLabel,
-    });
+    addSuppressionKeys_(
+      context.suppressedRecipients,
+      { email: normalizedRecipient, company: rowItem.company },
+      { status: 'SENT', tab: context.suppressionTabLabel }
+    );
 
     const sentAtMs = Date.now();
     const sentAtIso = new Date(sentAtMs).toISOString();
@@ -5458,6 +6326,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
         t: encodeLedgerTabCode_(tabNameForLedger),
         r: rowItem.rowIndex,
         e: normalizedRecipient,
+        c: rowItem.company ? String(rowItem.company).trim() : '',
         ts: sentAtMs,
         tid: threadId ? String(threadId) : '',
         na: nextActionDate,
@@ -5474,10 +6343,11 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     }
 
     if (preserveSuppression) {
-      context.suppressedRecipients.set(normalizedRecipient, {
-        status: finalWrittenStatus,
-        tab: context.suppressionTabLabel,
-      });
+      addSuppressionKeys_(
+        context.suppressedRecipients,
+        { email: normalizedRecipient, company: rowItem.company },
+        { status: finalWrittenStatus, tab: context.suppressionTabLabel }
+      );
     }
 
     const sentPatch = {
@@ -6945,12 +7815,25 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       let primaryEmail = '';
       let blockedEmailNote = '';
 
+      let candidateCompany = String(item.company || '').trim();
+      if (!candidateCompany) {
+        const label = domain.split('.')[0] || domain;
+        candidateCompany = label.charAt(0).toUpperCase() + label.slice(1);
+      }
+
+      if (
+        findSuppressionMatch_(suppressedRecipients, {
+          email: rawEmail,
+          fallbackUrl: 'https://' + domain,
+          company: candidateCompany,
+        })
+      ) {
+        summary.skippedSuppressed++;
+        summary.details.push({ domain: domain, email: rawEmail, status: 'skipped_suppressed' });
+        continue;
+      }
+
       if (rawEmail) {
-        if (suppressedRecipients.has(rawEmail)) {
-          summary.skippedSuppressed++;
-          summary.details.push({ domain: domain, email: rawEmail, status: 'skipped_suppressed' });
-          continue;
-        }
         if (existingEmails.has(rawEmail) || batchEmails.has(rawEmail)) {
           summary.skippedDuplicate++;
           summary.details.push({
@@ -8828,9 +9711,32 @@ function collectFallbackLeads(ss) {
 
     const isSpanish = tabName === OUTREACH_TAB_ES;
     const data = sheet.getDataRange().getValues();
+    if (data.length <= 1) continue;
+
+    const headerToCol = Object.create(null);
+    const headerRow = data[0] || [];
+    let hasAnyHeader = false;
+    for (let c = 0; c < headerRow.length; c++) {
+      const norm = normalizeSheetHeader_(headerRow[c]);
+      if (norm && !headerToCol[norm]) {
+        headerToCol[norm] = c + 1;
+        hasAnyHeader = true;
+      }
+    }
+
+    const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
+    const companyCol = headerToCol[normalizeSheetHeader_('Company / Entity')] || 2;
+    const categoryCol = headerToCol[normalizeSheetHeader_('Category')] || 3;
+    const fallbackChannelCol =
+      headerToCol[normalizeSheetHeader_('Fallback Channel')] || (hasAnyHeader ? null : 5);
+    const fallbackUrlCol =
+      headerToCol[normalizeSheetHeader_('Fallback URL / Handle')] || (hasAnyHeader ? null : 6);
+    const emailBodyCol =
+      headerToCol[normalizeSheetHeader_('Email Body')] || (hasAnyHeader ? null : 8);
+
     for (let r = 1; r < data.length; r++) {
       const row = data[r];
-      const status = String(row[0] || '')
+      const status = String(row[statusCol - 1] || '')
         .trim()
         .toUpperCase();
       if (status !== 'BOUNCED' && status !== 'NEEDS_FALLBACK') continue;
@@ -8838,11 +9744,13 @@ function collectFallbackLeads(ss) {
       if (status === 'BOUNCED') bouncedCount++;
       else needsFallbackCount++;
 
-      const company = String(row[1] || '').trim();
-      const category = String(row[2] || '').trim();
-      const fallbackChannel = String(row[4] || '').trim();
-      const fallbackUrl = String(row[5] || '').trim();
-      const emailBody = String(row[7] || '');
+      const company = String(row[companyCol - 1] || '').trim();
+      const category = String(row[categoryCol - 1] || '').trim();
+      const fallbackChannel = fallbackChannelCol
+        ? String(row[fallbackChannelCol - 1] || '').trim()
+        : '';
+      const fallbackUrl = fallbackUrlCol ? String(row[fallbackUrlCol - 1] || '').trim() : '';
+      const emailBody = emailBodyCol ? String(row[emailBodyCol - 1] || '') : '';
 
       const generated = buildFallbackCopyForLead({
         company: company,
@@ -9562,6 +10470,33 @@ function doPost(e) {
         JSON.stringify({
           status: 'ok',
           action: 'sync_outreach_attribution',
+          result: res,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (
+      action === 'repair_legacy_spanish_outreach_schema' ||
+      action === 'repairLegacySpanishOutreachSchema'
+    ) {
+      let dryRun = false;
+      if (typeof payload.dryRun === 'boolean') {
+        dryRun = payload.dryRun;
+      } else if (typeof payload.dryRun === 'string') {
+        dryRun = payload.dryRun.trim().toLowerCase() === 'true';
+      } else if (e && e.parameter && e.parameter.dryRun !== undefined) {
+        dryRun = String(e.parameter.dryRun).trim().toLowerCase() === 'true';
+      }
+      const res = repairLegacySpanishOutreachSchema({
+        dryRun: dryRun,
+        tabName:
+          payload.tabName !== undefined ? payload.tabName : e && e.parameter && e.parameter.tabName,
+        suppressAlert: true,
+      });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: action,
           result: res,
         })
       ).setMimeType(ContentService.MimeType.JSON);
