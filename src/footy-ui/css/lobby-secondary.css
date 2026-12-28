@@ -1,26 +1,4 @@
 /* ── Hub Daily Progress Strip Interactive & Visual States (Deferred) ── */
-.fa-daily-strip-count {
-  color: var(--fa-text-strong);
-}
-
-.fa-daily-strip-reset {
-  font-variant-numeric: tabular-nums;
-  color: var(--fa-text-muted);
-}
-
-.fa-daily-strip-clock {
-  color: var(--fa-cta-start);
-}
-
-.fa-daily-strip-timer {
-  color: var(--fa-text-primary);
-}
-
-.fa-daily-strip-seg {
-  border-radius: 9999px;
-  background: var(--fa-border-subtle);
-}
-
 .fa-daily-strip-streak {
   display: inline-flex;
   align-items: center;
@@ -56,50 +34,14 @@
   border: 1px solid var(--fa-in-progress-text, #fb923c);
 }
 
-.fa-daily-strip-share-btn {
-  border-radius: 0.75rem;
-  background: var(--fa-surface-subtle-bg);
-  border-color: var(--fa-border-default);
-  color: var(--fa-text-primary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    filter 0.15s;
-}
-
 .fa-daily-strip-share-btn:hover {
   background: var(--fa-surface-subtle-hover-bg);
   border-color: var(--fa-border-strong);
   color: var(--fa-text-strong);
 }
 
-.fa-daily-strip-cta {
-  border-radius: 0.75rem;
-  background-color: var(--fa-cta-start);
-  background-image: linear-gradient(90deg, var(--fa-cta-start), var(--fa-cta-end));
-  color: var(--fa-cta-text);
-  text-decoration: none;
-  cursor: pointer;
-  box-shadow: var(--fa-cta-shadow);
-  transition:
-    filter 0.15s,
-    box-shadow 0.15s;
-}
-
 .fa-daily-strip-cta:hover {
   filter: brightness(1.06);
-}
-
-.fa-daily-strip-cta-title {
-  font-style: italic;
-}
-
-.fa-daily-strip-cta-pill {
-  background: var(--fa-cta-pill-bg);
-  color: var(--fa-cta-text);
-  border-radius: 9999px;
 }
 
 .fa-daily-strip-cta[data-cta-mode='resume'] {
@@ -112,29 +54,6 @@
 .fa-daily-strip-cta[data-cta-mode='resume'] .fa-daily-strip-cta-pill {
   background: rgba(42, 23, 0, 0.14);
   color: #2a1700;
-}
-
-.fa-daily-strip-badges-chip {
-  border-radius: 9999px;
-  border-color: rgba(var(--fa-correct-rgb), 0.45);
-  background: rgba(var(--fa-correct-rgb), 0.1);
-  color: var(--fa-correct-hex);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.fa-daily-strip-reminder-chip {
-  border-radius: 9999px;
-  border-color: var(--fa-border-default);
-  background: var(--fa-surface-subtle-bg);
-  color: var(--fa-text-primary);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s;
 }
 
 .fa-daily-strip-done-badge {
@@ -443,32 +362,14 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
 }
 
 /* ── Lobby Card Interactive Focus & Hover States (Deferred) ── */
-.fa-card-primary-link {
-  text-decoration: none;
-  color: inherit;
-}
 .fa-card-primary-link:focus-visible,
 .fa-card-archive-link:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: -2px;
 }
-.fa-card-archive-link {
-  border-radius: 10px;
-  color: var(--fa-text-muted);
-  text-decoration: none;
-  transition:
-    color 0.2s,
-    background-color 0.2s;
-}
 .fa-card-archive-link:hover {
   color: var(--fa-text-strong);
   background: var(--fa-surface-subtle-bg);
-}
-.fa-card-archive-progress {
-  border-radius: 9999px;
-  border-color: var(--fa-border-default);
-  background: var(--fa-surface-subtle-bg);
-  color: var(--fa-text-secondary);
 }
 .fa-card-archive-progress.is-complete {
   border-color: rgba(var(--fa-correct-rgb), 0.4);
@@ -559,10 +460,6 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
-  }
-
-  div.fa-standings-stats.fa-standings-stats-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   div.fa-standings-stats > div {
