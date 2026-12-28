@@ -2494,13 +2494,17 @@
     return dlg && typeof dlg.open === 'function' && typeof dlg.close === 'function' ? dlg : null;
   }
 
-  function closeModal(which, opts) {
+  function clearFallbackKeyHandler(which) {
     if (fallbackKeyHandlers[which]) {
       if (typeof document !== 'undefined') {
         document.removeEventListener?.('keydown', fallbackKeyHandlers[which]);
       }
       fallbackKeyHandlers[which] = null;
     }
+  }
+
+  function closeModal(which, opts) {
+    clearFallbackKeyHandler(which);
     if (typeof document === 'undefined') return;
     const el = document.getElementById(`fa-pnp-${which}-modal`);
     if (el) {
@@ -2512,14 +2516,30 @@
   function openModalDialog(which, backdrop, initialFocus, triggerEl) {
     const onClose = () => closeModal(which);
     const dialog = getFootyDialog();
-    if (dialog) {
-      dialog.open(backdrop, { initialFocus, triggerEl, onRequestClose: onClose });
-    } else {
+    const bindFallback = () => {
+      clearFallbackKeyHandler(which);
       fallbackKeyHandlers[which] = (e) => {
         if (e.key === 'Escape') onClose();
       };
       document.addEventListener?.('keydown', fallbackKeyHandlers[which]);
       initialFocus?.focus?.();
+    };
+    if (dialog) {
+      const res = dialog.open(backdrop, { initialFocus, triggerEl, onRequestClose: onClose });
+      if (res && typeof res.then === 'function') {
+        bindFallback();
+        res.then(
+          () => {
+            clearFallbackKeyHandler(which);
+            if (backdrop.isConnected === false || !backdrop.parentNode) {
+              getFootyDialog()?.close(backdrop, { restoreFocus: false });
+            }
+          },
+          () => {}
+        );
+      }
+    } else {
+      bindFallback();
     }
   }
 

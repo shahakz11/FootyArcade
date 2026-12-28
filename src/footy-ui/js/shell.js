@@ -53,7 +53,7 @@ const _loadI18n = (kind, check) =>
     const t = setTimeout(end, 3e3);
     s.src = ex
       ? ex.replace('i18n-shell.', `i18n-${kind}.`)
-      : `${m ? m[1] : '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+      : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
     s.async = true;
     s.onload = () => end(1);
     s.onerror = end;
@@ -124,15 +124,14 @@ bootstrapFootyRuntime(
           '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
         );
         if (!el) return;
-        const id = el.id,
+        const { id, dataset: ds } = el,
           ga = (k) => el.getAttribute?.(k),
           a = ga('data-action'),
           tr = a === 'open-trophy-shelf',
           lb = id === 'lobby-stats-btn';
         if (lb || a === 'open-lobby-stats' || tr) {
           e.preventDefault?.();
-          const ds = el.dataset,
-            view = tr ? 'trophies' : ds?.view,
+          const view = tr ? 'trophies' : ds?.view,
             entrySource =
               ds?.entrySource ||
               ga('data-entry-source') ||
@@ -161,8 +160,8 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    const start = () =>
-      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    (typeof requestIdleCallback < 'u' ? requestIdleCallback : setTimeout)(start);
+    (_g.requestIdleCallback || setTimeout)(() =>
+      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]])
+    );
   }
 );
