@@ -21,6 +21,81 @@ let deferredInstallPrompt = null;
 let lastInstallMethod = '';
 let listenersWin = null;
 let manualPrompting = false;
+let pendingBannerDisplay = false;
+let pendingSettleTimer = null;
+let pendingPuzzleTimer = null;
+let dialogListenerWin = null;
+
+const MODAL_SETTLE_DELAY_MS = 300;
+const PUZZLE_COMPLETE_DEFER_MS = 150;
+
+function isBlockingModalOpen() {
+  if (FootyDialog?.isOpen?.()) return true;
+  const resultModal = $id('result-modal');
+  if (resultModal && !resultModal.classList?.contains?.('hidden')) return true;
+  const settingsModal = $id('fa-settings-modal');
+  if (settingsModal && !settingsModal.classList?.contains?.('hidden')) return true;
+  const consentBanner = $id('fa-cookie-consent-banner');
+  if (
+    consentBanner &&
+    !consentBanner.classList?.contains?.('hidden') &&
+    consentBanner.style?.opacity !== '0'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function clearPendingSettleTimer() {
+  if (pendingSettleTimer) {
+    clearTimeout(pendingSettleTimer);
+    pendingSettleTimer = null;
+  }
+}
+
+function clearPendingPWABanner() {
+  pendingBannerDisplay = false;
+  clearPendingSettleTimer();
+  if (pendingPuzzleTimer) {
+    clearTimeout(pendingPuzzleTimer);
+    pendingPuzzleTimer = null;
+  }
+}
+
+function handleDialogChange() {
+  if (FootyDialog?.isOpen?.()) {
+    clearPendingSettleTimer();
+    return;
+  }
+  if (!pendingBannerDisplay) return;
+  clearPendingSettleTimer();
+  pendingSettleTimer = setTimeout(() => {
+    pendingSettleTimer = null;
+    if (!pendingBannerDisplay) return;
+    if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      pendingBannerDisplay = false;
+      return;
+    }
+    if (isBlockingModalOpen()) return;
+    pendingBannerDisplay = false;
+    mountPWABanner();
+  }, MODAL_SETTLE_DELAY_MS);
+}
+
+function ensureDialogChangeListener() {
+  if (typeof window === 'undefined' || !window.addEventListener) return;
+  if (dialogListenerWin === window) return;
+  dialogListenerWin = window;
+  window.addEventListener('footy:dialog-change', handleDialogChange);
+}
+
+function queuePendingPWABanner() {
+  if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+    return;
+  }
+  pendingBannerDisplay = true;
+  ensureDialogChangeListener();
+}
 
 function isAppInstalled() {
   return (
@@ -135,6 +210,7 @@ function removePWABanner(force) {
 }
 
 function applyPWACooldown() {
+  clearPendingPWABanner();
   try {
     localStorage.setItem(PWA_DISMISSED_KEY, String(Date.now()));
   } catch (e) {}
@@ -248,8 +324,16 @@ export function showIOSInstallSheet(opts = {}) {
 
 function mountPWABanner() {
   if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+    pendingBannerDisplay = false;
+    clearPendingSettleTimer();
     return;
   }
+  if (isBlockingModalOpen()) {
+    queuePendingPWABanner();
+    return;
+  }
+  pendingBannerDisplay = false;
+  clearPendingSettleTimer();
   const wrap = $el('div');
   wrap.id = 'fa-pwa-banner-wrap';
   wrap.className = 'fa-pwa-banner-wrap';
@@ -383,7 +467,7 @@ export function triggerManualPWAInstall(opts = {}) {
   return Promise.resolve({ status: 'fallback_toast' });
 }
 
-export function initPWAInstall(skipSwReg) {
+export function initPWAInstall(skipSwReg, immediateIOSBanner) {
   if (typeof window === 'undefined') return;
   hasPwaAutoPromptEligibility();
 
@@ -405,6 +489,7 @@ export function initPWAInstall(skipSwReg) {
 
   const handleAppInstalled = () => {
     deferredInstallPrompt = null;
+    clearPendingPWABanner();
     if (typeof runtimeState !== 'undefined' && runtimeState) runtimeState._pi = true;
     trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
     removePWABanner();
@@ -412,13 +497,22 @@ export function initPWAInstall(skipSwReg) {
 
   const handlePuzzleCompleted = () => {
     if (isAppInstalled() || isPWADismissedRecently() || !_isAutoEligible()) return;
-    if (deferredInstallPrompt) {
-      renderPWABanner();
-    } else if (isIOSDevice() && !$id('fa-pwa-banner-wrap')) {
-      setTimeout(() => {
-        if (_isAutoEligible()) renderPWABanner();
-      }, 2500);
+    if (!deferredInstallPrompt && !isIOSDevice()) return;
+    if (pendingPuzzleTimer) {
+      clearTimeout(pendingPuzzleTimer);
+      pendingPuzzleTimer = null;
     }
+    const delay = deferredInstallPrompt ? PUZZLE_COMPLETE_DEFER_MS : 2500;
+    pendingPuzzleTimer = setTimeout(() => {
+      pendingPuzzleTimer = null;
+      if (isAppInstalled() || isPWADismissedRecently() || !_isAutoEligible()) return;
+      if ($id('fa-pwa-banner-wrap')) return;
+      if (isBlockingModalOpen()) {
+        queuePendingPWABanner();
+        return;
+      }
+      renderPWABanner();
+    }, delay);
   };
 
   const { bufferedPrompt, bufferedInstalled } = _drainBufferedEvents();
@@ -428,6 +522,7 @@ export function initPWAInstall(skipSwReg) {
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
   }
+  ensureDialogChangeListener();
   if (typeof runtimeState !== 'undefined' && runtimeState) {
     runtimeState._pc = handlePuzzleCompleted;
   }
@@ -443,9 +538,13 @@ export function initPWAInstall(skipSwReg) {
       renderPWABanner();
     }
   } else if (isIOSDevice() && !isAppInstalled() && !isPWADismissedRecently() && _isAutoEligible()) {
-    // Delay slightly so it does not interfere with initial page rendering
-    setTimeout(() => {
-      if (_isAutoEligible()) renderPWABanner();
-    }, 2500);
+    if (immediateIOSBanner) {
+      renderPWABanner();
+    } else {
+      // Delay slightly so it does not interfere with initial page rendering
+      setTimeout(() => {
+        if (_isAutoEligible()) renderPWABanner();
+      }, 2500);
+    }
   }
 }
