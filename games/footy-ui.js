@@ -5843,10 +5843,10 @@
       w[m]('beforeunload', onUnload);
     };
     const resetPending = () => (clearTimer(), (pendingOv = null), setPending(false));
-    const clearPendingLoss = () => {
+    const clearPendingLoss = (opts) => {
       resetPending();
       getLc()?.cancelPendingDead?.();
-      cfg.onPendingLossClear?.();
+      if (!opts?.preserveStorage) cfg.onPendingLossClear?.();
     };
     const flushPendingLoss = (ov = {}) => {
       const merged = { ...pendingOv, ...ov };
@@ -7332,6 +7332,7 @@
     };
 
     this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
+      if (getStorageWin()?.FootyPassAndPlay?.isActive?.()) return false;
       const am = resolveArchiveMode(puzzleNum, isBackInTime),
         cur = this.getInProgress(puzzleNum, am);
       return !!(

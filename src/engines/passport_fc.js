@@ -260,7 +260,10 @@ FootyUI.bootGamePermalink(
             getLivesCtrl: () => livesCtrl,
             onEndGame: () => endGame(false, 'out_of_lives'),
             onPendingLossStart: () => savePendingLossProgress(),
-            onPendingLossClear: () => storage?.clearPendingLoss?.(puzzleNum, isBackInTime),
+            onPendingLossClear: () => {
+              if (FootyEngineKit.isPassAndPlayActive()) return false;
+              return storage?.clearPendingLoss?.(puzzleNum, isBackInTime);
+            },
           })
         : null;
 
@@ -387,7 +390,8 @@ FootyUI.bootGamePermalink(
     });
 
     function resetBoardForMatch(newData, meta) {
-      if (typeof varLifecycle !== 'undefined' && varLifecycle) varLifecycle.clearPendingLoss();
+      if (typeof varLifecycle !== 'undefined' && varLifecycle)
+        varLifecycle.clearPendingLoss({ preserveStorage: true });
       if (newData && typeof newData === 'object') {
         activeGameData = newData;
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
