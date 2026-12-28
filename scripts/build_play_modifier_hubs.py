@@ -38,7 +38,7 @@ PLAY_MODIFIER_CONFIGS = [
         "slug": "pass-and-play",
         "en_path": "/play/pass-and-play/",
         "es_path": "/es/jugar/pasa-y-juega/",
-        "accent": "#39ff14",
+        "accent": "#10b981",
         "icon": "group",
         "name_en": "Pass & Play (2-Player)",
         "name_es": "Pasa y Juega (2 Jugadores)",
@@ -133,7 +133,7 @@ PLAY_MODIFIER_CONFIGS = [
         "slug": "online-challenge",
         "en_path": "/play/online-challenge/",
         "es_path": "/es/jugar/reto-online/",
-        "accent": "#00f0ff",
+        "accent": "#0ea5e9",
         "icon": "swords",
         "name_en": "Online Challenge",
         "name_es": "Reto Online",
@@ -469,7 +469,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     gname,
                     gdesc,
                     href,
-                    g.get("accentHex", "#39ff14"),
+                    g.get("accentHex", "#10b981"),
                     "2P LOCAL",
                     g.get("icon", "sports_soccer"),
                 )
@@ -493,7 +493,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     gname,
                     gdesc,
                     href,
-                    g.get("accentHex", "#00f0ff"),
+                    g.get("accentHex", "#0ea5e9"),
                     "RETO 1V1" if is_es else "1V1 SEED",
                     g.get("icon", "sports_soccer"),
                 )
@@ -531,7 +531,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 if is_es
                 else f"All {pl_packs} modes with verified Transfermarkt Premier League records.",
                 "/es/ligas/premier-league/" if is_es else "/leagues/premier-league/",
-                "#39ff14",
+                "#10b981",
                 f"{pl_packs} PACKS",
             ),
             (
@@ -540,7 +540,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 if is_es
                 else "European nights, record fees, player chains & iconic starting XIs.",
                 "/es/ligas/champions-league/" if is_es else "/leagues/champions-league/",
-                "#00f0ff",
+                "#0ea5e9",
                 f"{ucl_packs} PACKS",
             ),
             (
@@ -594,7 +594,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 if is_es
                 else "Drill by club with Transfermarkt record fees and Passport FC stamps.",
                 "/es/clubes/" if is_es else "/clubs/",
-                "#39ff14",
+                "#10b981",
                 "16 HUBS",
             ),
             (
@@ -603,7 +603,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 if is_es
                 else "All 8 World Cup champions plus 8 World Cup 2026 contenders.",
                 "/es/selecciones/" if is_es else "/nations/",
-                "#00f0ff",
+                "#0ea5e9",
                 "16 HUBS",
             ),
         ]
@@ -678,12 +678,12 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 f"{league_count} Competiciones y {total_packs} Packs"
                 if is_es
                 else f"{league_count} Competitions & {total_packs} Packs",
-                "#39ff14",
+                "#10b981",
             ),
             (
                 "/es/clubes/" if is_es else "/clubs/",
                 "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
-                "#00f0ff",
+                "#0ea5e9",
             ),
             (
                 "/es/selecciones/" if is_es else "/nations/",

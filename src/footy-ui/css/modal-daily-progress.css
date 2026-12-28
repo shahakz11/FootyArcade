@@ -882,9 +882,9 @@
 }
 
 html[data-theme='dark'] .fa-modal-share-actions > #modal-copy-btn.is-copied {
-  background: #00e676 !important;
-  color: #04140c !important;
-  box-shadow: 0 0 18px rgba(0, 230, 118, 0.35) !important;
+  background: #10b981 !important;
+  color: #020617 !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28) !important;
 }
 
 html[data-contrast='high'] .fa-modal-share-actions > #modal-copy-btn.is-copied {
@@ -1105,13 +1105,13 @@ html[data-theme='dark'] .fa-png-preview-sheet {
 }
 
 html[data-theme='dark'] .fa-png-preview-btn--share {
-  background: rgba(var(--fa-correct-rgb, 0, 230, 118), 0.16);
-  border-color: rgba(var(--fa-correct-rgb, 0, 230, 118), 0.45);
-  color: var(--fa-correct-hex, #00e676);
+  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.16);
+  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.45);
+  color: var(--fa-correct-hex, #10b981);
 }
 
 html[data-theme='dark'] .fa-png-preview-btn--share:hover {
-  background: rgba(var(--fa-correct-rgb, 0, 230, 118), 0.25);
+  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.25);
 }
 
 html[data-contrast='high'] .fa-png-preview-sheet {

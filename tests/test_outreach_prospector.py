@@ -2477,7 +2477,7 @@ class TestOutreachProspector(unittest.TestCase):
                 )
             return (
                 '<html lang="en-GB"><head><title>Career We Go</title></head>'
-                "<body><p>Premier League football trivia show hello@careerwego.com</p></body></html>",
+                "<body><h1>Premier League football trivia show</h1><p>hello@careerwego.com</p></body></html>",
                 "https://careerwego.com",
             )
 
@@ -2781,6 +2781,240 @@ class TestOutreachCsvCompliance(unittest.TestCase):
         self._assert_csv_compliance(
             "outreach_spanish_leads.csv", 50, "partner_outreach_es", OUTREACH_OPTOUT_ES
         )
+
+
+class TestProspectHygieneProspector(unittest.TestCase):
+    def test_extract_brand_name_handles_multiline_emdash_tagline_and_og_site_name(self):
+        # 1. Multiline title (like fantasy.premierleague.com)
+        fpl_html = (
+            "<html><head><title>\n"
+            "      Fantasy Premier League, Official Fantasy Football Game of the Premier League\n"
+            "    </title></head><body><h1>Fantasy Premier League</h1></body></html>"
+        )
+        fpl_brand = outreach_prospector.extract_brand_name_from_html(
+            fpl_html, "fantasy.premierleague.com"
+        )
+        self.assertEqual(fpl_brand, "Fantasy Premier League")
+        self.assertLessEqual(len(fpl_brand), 40)
+        self.assertNotIn("\n", fpl_brand)
+
+        # 2. Em-dash tagline title (like oneseventynine.ai)
+        osn_html = (
+            "<html><head><title>One Seventy Nine — AI Football Analytics &amp; Insights for Modern Clubs"
+            "</title></head><body><h1>One Seventy Nine</h1></body></html>"
+        )
+        osn_brand = outreach_prospector.extract_brand_name_from_html(osn_html, "oneseventynine.ai")
+        self.assertEqual(osn_brand, "One Seventy Nine")
+        self.assertLessEqual(len(osn_brand), 40)
+        self.assertNotIn("—", osn_brand)
+
+        # 3. Tagline title with og:site_name preferred (like talksport.com)
+        ts_og_html = (
+            '<html><head><meta property="og:site_name" content="talkSPORT">'
+            "<title>Home of Live Sport, Breaking Football News, Transfers &amp; Opinion</title>"
+            "</head><body></body></html>"
+        )
+        ts_brand = outreach_prospector.extract_brand_name_from_html(ts_og_html, "talksport.com")
+        self.assertEqual(ts_brand, "talkSPORT")
+        self.assertLessEqual(len(ts_brand), 40)
+
+        # 4. Tagline title WITHOUT og:site_name falls back to formatted domain label <= 40 chars
+        ts_no_og_html = (
+            "<html><head>"
+            "<title>Home of Live Sport, Breaking Football News, Transfers &amp; Opinion</title>"
+            "</head><body></body></html>"
+        )
+        ts_fallback = outreach_prospector.extract_brand_name_from_html(
+            ts_no_og_html, "talksport.com"
+        )
+        self.assertEqual(ts_fallback, "Talksport")
+        self.assertLessEqual(len(ts_fallback), 40)
+
+        # 5. Reversed og:site_name attribute order also works
+        rev_og_html = (
+            '<html><head><meta content="The Athletic" property="og:site_name">'
+            "<title>Breaking Sports News, Live Scores, Schedule and Rumors</title></head></html>"
+        )
+        self.assertEqual(
+            outreach_prospector.extract_brand_name_from_html(rev_og_html, "theathletic.com"),
+            "The Athletic",
+        )
+
+    def test_run_discovery_pipeline_drops_bare_homepage_no_email_and_caps_contact_form_only(self):
+        candidates = [
+            {
+                "domain": "verified-footy.example",
+                "source": "itunes_podcasts",
+                "region": "US",
+                "category_bucket": "us_na_media",
+            },
+            {
+                "domain": "bare-homepage-footy.example",
+                "source": "curated_directory",
+                "region": "GB",
+                "category_bucket": "football_media",
+            },
+            {
+                "domain": "form-only-1.example",
+                "source": "curated_directory",
+                "region": "GB",
+                "category_bucket": "football_media",
+            },
+            {
+                "domain": "form-only-2.example",
+                "source": "curated_directory",
+                "region": "GB",
+                "category_bucket": "football_media",
+            },
+        ]
+
+        def fake_scan(domain, **_kwargs):
+            base = {
+                "domain": domain,
+                "company": outreach_prospector.format_domain_as_company_name(domain),
+                "verified_emails": [],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": "",
+                "mx_verified": False,
+                "reachable": True,
+                "parked": False,
+                "detected_language": "en",
+                "language_mismatch": False,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": "en",
+                "source": "curated_directory",
+                "category_bucket": "football_media",
+                "category_key": "editorial",
+                "contact_forms": [],
+                "socials": {},
+            }
+            if domain == "verified-footy.example":
+                base["primary_email"] = "partners@verified-footy.example"
+                base["verified_emails"] = ["partners@verified-footy.example"]
+                base["mx_verified"] = True
+            elif domain == "bare-homepage-footy.example":
+                # Only bare homepage URL, no email, no social handle
+                base["contact_forms"] = ["https://bare-homepage-footy.example/"]
+            elif domain.startswith("form-only-"):
+                base["contact_forms"] = [f"https://{domain}/contact"]
+            return base
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", return_value=candidates
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en",),
+                max_prospects=10,
+                dry_run=True,
+                max_no_email_prospects=1,
+            )
+
+        accepted_domains = [p["domain"] for p in summary["prospects"]]
+        self.assertIn("verified-footy.example", accepted_domains)
+        self.assertNotIn("bare-homepage-footy.example", accepted_domains)
+        self.assertIn("form-only-1.example", accepted_domains)
+        self.assertNotIn("form-only-2.example", accepted_domains)
+        self.assertEqual(summary["rejected_no_contact"], 2)
+
+    def test_cleanup_dirty_prospects_dry_run_report_protects_sent_history(self):
+        import cleanup_dirty_prospects
+
+        sample_rows = [
+            {
+                "_row_index": "2",
+                "Status": "SENT",
+                "Company / Entity": "Historical Partner — Keep Untouched",
+                "Recipient Email": "editor@historical.com",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://historical.com",
+                "Subject": "Old Sent Subject",
+            },
+            {
+                "_row_index": "3",
+                "Status": "REPLIED",
+                "Company / Entity": "Replied Partner",
+                "Recipient Email": "reply@footygrid.com",
+                "Fallback Channel": "",
+                "Fallback URL / Handle": "https://footygrid.com",
+                "Subject": "Replied",
+            },
+            {
+                "_row_index": "71",
+                "Status": "READY",
+                "Company / Entity": "  \n  Fantasy Premier League, Official Fantasy Football Game of the Premier League\n",
+                "Recipient Email": "media@fantasy.premierleague.com",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://fantasy.premierleague.com/contact",
+                "Subject": "Idea for \n Fantasy Premier League",
+            },
+            {
+                "_row_index": "72",
+                "Status": "READY",
+                "Company / Entity": "One Seventy Nine — AI Football Analytics",
+                "Recipient Email": "hello@oneseventynine.ai",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://oneseventynine.ai",
+                "Subject": "Idea for One Seventy Nine — AI Football Analytics",
+            },
+            {
+                "_row_index": "73",
+                "Status": "READY",
+                "Company / Entity": "FootyGrid",
+                "Recipient Email": "contact@footygrid.com",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://footygrid.com",
+                "Subject": "Pitch for FootyGrid",
+            },
+            {
+                "_row_index": "74",
+                "Status": "NEEDS_FALLBACK",
+                "Company / Entity": "El Orden Mundial",
+                "Recipient Email": "",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://elordenmundial.com",
+                "Subject": "Pitch",
+            },
+            {
+                "_row_index": "75",
+                "Status": "NEEDS_FALLBACK",
+                "Company / Entity": "Bare Site",
+                "Recipient Email": "",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://baresite.example",
+                "Subject": "Pitch",
+            },
+            {
+                "_row_index": "76",
+                "Status": "NEEDS_FALLBACK",
+                "Company / Entity": "Good Form Site",
+                "Recipient Email": "",
+                "Fallback Channel": "Web Form / Direct",
+                "Fallback URL / Handle": "https://goodform.example/contact",
+                "Subject": "Pitch",
+            },
+        ]
+
+        report = cleanup_dirty_prospects.evaluate_rows_for_cleanup(
+            sample_rows, tab_name="Outreach - English"
+        )
+        self.assertTrue(report["dryRun"])
+        self.assertEqual(report["protectedSkipped"], 2)
+        self.assertEqual(len(report["repaired"]), 2)
+        self.assertEqual(report["repaired"][0]["newCompany"], "Fantasy Premier League")
+        self.assertEqual(report["repaired"][1]["newCompany"], "One Seventy Nine")
+        self.assertEqual(len(report["removed"]), 3)
+        self.assertEqual(
+            {r["domain"] for r in report["removed"]},
+            {"footygrid.com", "elordenmundial.com", "baresite.example"},
+        )
+        self.assertEqual(len(report["reclassified"]), 1)
+        self.assertEqual(report["reclassified"][0]["domain"], "goodform.example")
+        self.assertEqual(report["reclassified"][0]["newStatus"], "PENDING_REVIEW")
 
 
 if __name__ == "__main__":
