@@ -153,12 +153,10 @@
 .fa-post-game-next-cta:hover {
   filter: brightness(1.07);
 }
-.fa-post-game-next-cta:active,
-#fa-reopen-modal-btn:active {
+:is(.fa-post-game-next-cta, #fa-reopen-modal-btn):active {
   transform: scale(0.98);
 }
-.fa-post-game-next-cta:focus-visible,
-#fa-reopen-modal-btn:focus-visible {
+:is(.fa-post-game-next-cta, #fa-reopen-modal-btn):focus-visible {
   outline: 2px solid var(--fa-text-strong);
   outline-offset: 2px;
 }
@@ -190,7 +188,7 @@
   white-space: nowrap;
 }
 #fa-reopen-modal-btn:hover {
-  background: var(--fa-surface-subtle-hover-bg, #ffffff1f);
+  background: var(--fa-surface-subtle-hover-bg);
   border-color: rgb(var(--fa-accent-rgb));
 }
 .fa-post-game-btn-icon {
@@ -237,8 +235,8 @@
   font-size: 11px;
   line-height: 1.2;
   font-weight: 700;
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
+  padding: 2px 6px;
+  border-radius: 4px;
   border: 1px solid transparent;
   flex-shrink: 0;
 }
@@ -246,24 +244,24 @@
   font-size: 10px;
 }
 .fa-pick-rarity-badge--pick {
-  background-color: var(--fa-rarity-pick-bg);
+  background: var(--fa-rarity-pick-bg);
   border-color: var(--fa-rarity-pick-border);
   color: var(--fa-rarity-pick-text);
 }
 .fa-pick-rarity-badge--popular {
-  background-color: var(--fa-rarity-popular-bg);
+  background: var(--fa-rarity-popular-bg);
   border-color: var(--fa-rarity-popular-border);
   color: var(--fa-rarity-popular-text);
 }
 .fa-pick-rarity-badge--rarest {
-  background-color: var(--fa-rarity-rarest-bg);
+  background: var(--fa-rarity-rarest-bg);
   border-color: var(--fa-rarity-rarest-border);
   color: var(--fa-rarity-rarest-text);
 }
 
 /* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
 .fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
+  outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
   border-radius: 4px;
 }

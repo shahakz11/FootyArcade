@@ -86,11 +86,13 @@
   justify-content: center;
   white-space: nowrap;
 }
-#fa-consent-title:focus-visible,
-#fa-consent-decline:focus-visible,
-#fa-consent-accept:focus-visible,
-.fa-feedback-trigger:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+:is(
+  #fa-consent-title,
+  #fa-consent-decline,
+  #fa-consent-accept,
+  .fa-feedback-trigger
+):focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
 }
 @media (min-width: 640px) {
@@ -100,7 +102,6 @@
     padding-bottom: 0;
     border-bottom: 1px solid var(--fa-border-default);
     border-radius: 14px;
-    box-shadow: var(--fa-strip-shadow);
   }
   .fa-consent-content {
     flex-direction: row;
