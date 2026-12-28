@@ -182,12 +182,33 @@ class TestOfflinePagesParity(unittest.TestCase):
             r"if(!d||!G[id])G[id]='/pt/games/'+id+d+'.html';",
             pt_html,
         )
+        self.assertIn(
+            f"const lm=p.match({build_offline_pages.LOCALE_CONFIGS['pt']['LEAGUE_PATH_REGEX']});",
+            pt_html,
+        )
+        self.assertIn("lg==='copa-do-mundo'&&lm[2]==='conexao-de-clubes'?'':", pt_html)
+        self.assertIn('"brasileirao":"Brasileirão Série A"', pt_html)
+        self.assertIn('"copa-libertadores":"Copa Libertadores"', pt_html)
+        self.assertIn('"copa-do-mundo":"Copa do Mundo"', pt_html)
+        self.assertIn('"world-cup":"Copa do Mundo"', pt_html)
+        self.assertIn('"champions-league":"Liga dos Campeões"', pt_html)
+        self.assertIn('"europa-league":"Liga Europa"', pt_html)
+        for pt_slug in build_offline_pages._PT_MODE_SLUGS.values():
+            self.assertIn(f'"{pt_slug}":', pt_html)
+        for mode in PROMOTED_MODES:
+            self.assertNotIn(
+                f'"{mode["slug_es"]}":',
+                pt_html,
+                f"pt/offline.html must not embed Spanish mode slug {mode['slug_es']!r}",
+            )
 
     def test_rendered_league_scanners_match_all_promoted_routes_and_exclude_hubs(self):
         en_html = (ROOT_DIR / "offline.html").read_text(encoding="utf-8")
         es_html = (ROOT_DIR / "es" / "offline.html").read_text(encoding="utf-8")
+        pt_html = (ROOT_DIR / "pt" / "offline.html").read_text(encoding="utf-8")
         en_regex = _extract_league_scanner_regex(en_html)
         es_regex = _extract_league_scanner_regex(es_html)
+        pt_regex = _extract_league_scanner_regex(pt_html)
 
         self.assertEqual(len(PROMOTED_MODES), 12)
         self.assertEqual(len(PROMOTED_LEAGUE_MODE_PAIRS), 95)
@@ -235,6 +256,43 @@ class TestOfflinePagesParity(unittest.TestCase):
         ]
         for hub in hub_paths_es:
             self.assertIsNone(es_regex.match(hub), f"ES scanner must exclude hub {hub}")
+
+        pt_sample_routes = [
+            (
+                "/pt/ligas/brasileirao/maiores-transferencias/",
+                "brasileirao",
+                "maiores-transferencias",
+            ),
+            (
+                "/pt/ligas/copa-libertadores/conexao-de-clubes/",
+                "copa-libertadores",
+                "conexao-de-clubes",
+            ),
+            (
+                "/pt/ligas/copa-do-mundo/escalacao-historica/",
+                "copa-do-mundo",
+                "escalacao-historica",
+            ),
+        ]
+        for pt_path, expected_league, expected_mode in pt_sample_routes:
+            for variant in (pt_path, f"{pt_path}index.html", pt_path.rstrip("/")):
+                m_pt = pt_regex.match(variant)
+                self.assertIsNotNone(m_pt, f"PT scanner failed to match {variant}")
+                self.assertEqual(m_pt.group(1), expected_league)
+                self.assertEqual(m_pt.group(2), expected_mode)
+            self.assertIsNone(en_regex.match(pt_path), f"EN scanner should not match {pt_path}")
+            self.assertIsNone(es_regex.match(pt_path), f"ES scanner should not match {pt_path}")
+
+        hub_paths_pt = [
+            "/pt/ligas/",
+            "/pt/ligas/index.html",
+            "/pt/ligas/brasileirao/",
+            "/pt/ligas/brasileirao/index.html",
+            "/pt/ligas/copa-libertadores/",
+            "/pt/ligas/copa-libertadores/index.html",
+        ]
+        for hub in hub_paths_pt:
+            self.assertIsNone(pt_regex.match(hub), f"PT scanner must exclude hub {hub}")
 
     def test_generate_offline_pages_writes_both_locales_to_temp_dir(self):
         with tempfile.TemporaryDirectory() as tmp:
