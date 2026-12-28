@@ -369,6 +369,11 @@ class TestPermalinksE2E(unittest.TestCase):
                 self.assertIn(expected_heading, recovery_text)
                 self.assertIn(expected_cta, recovery_text)
                 self.assertEqual(
+                    page.locator("#fa-permalink-retry").count(),
+                    0,
+                    f"{label} {route} must not render #fa-permalink-retry",
+                )
+                self.assertEqual(
                     recovery.locator("a").get_attribute("href"),
                     "played_with.html",
                 )
@@ -826,6 +831,158 @@ class TestPermalinksE2E(unittest.TestCase):
                             self.assertEqual(front_info["dotAriaHidden"], "true")
 
                 guard.assert_no_errors(f"nav status dots {lang}")
+
+    def test_uncached_permalink_503_offline_recovery_and_retry_en_es_pt(self):
+        """Uncached archive permalinks returning HTTP 503 render localized offline recovery with retry across EN/ES/PT."""
+        cases = (
+            (
+                "en_played_with",
+                "played_with",
+                "/games/played_with_p1.html",
+                "/games/puzzles/played_with/p1.json",
+                "isn't available offline",
+                "Try Again",
+                "#clue-cards-section > div",
+            ),
+            (
+                "es_played_with",
+                "played_with",
+                "/es/games/played_with_p1.html",
+                "/games/puzzles/played_with/p1.json",
+                "no está disponible sin conexión",
+                "Reintentar",
+                "#clue-cards-section > div",
+            ),
+            (
+                "pt_played_with",
+                "played_with",
+                "/pt/games/played_with_p1.html",
+                "/games/puzzles/played_with/p1.json",
+                "não está disponível offline",
+                "Tentar novamente",
+                "#clue-cards-section > div",
+            ),
+            (
+                "en_top_transfers",
+                "top_transfers",
+                "/games/top_transfers_p1.html",
+                "/games/puzzles/top_transfers/p1.json",
+                "isn't available offline",
+                "Try Again",
+                "#guess-input",
+            ),
+        )
+        for (
+            label,
+            game_id,
+            route,
+            puzzle_json_path,
+            expected_heading,
+            expected_retry_cta,
+            ready_selector,
+        ) in cases:
+            with self.subTest(case=label, route=route):
+                page, guard = self._new_page(
+                    allowed_http_errors=[(503, puzzle_json_path)],
+                    allowed_console_errors=[re.compile(r"status of 503\b")],
+                )
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_{game_id}', '1');
+                    """
+                )
+                state = {"offline": True}
+
+                def _make_handler(flag):
+                    def _handle_puzzle(req_route):
+                        if flag["offline"]:
+                            req_route.fulfill(
+                                status=503,
+                                content_type="application/json",
+                                body='{"error":"offline"}',
+                            )
+                        else:
+                            req_route.continue_()
+
+                    return _handle_puzzle
+
+                page.route(f"**{puzzle_json_path}*", _make_handler(state))
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#fa-permalink-recovery", timeout=5000)
+
+                recovery = page.locator("#fa-permalink-recovery")
+                self.assertTrue(recovery.is_visible())
+                self.assertIn(expected_heading, recovery.inner_text())
+
+                retry_btn = page.locator("#fa-permalink-retry")
+                self.assertEqual(retry_btn.count(), 1, f"{label}: missing #fa-permalink-retry")
+                self.assertTrue(retry_btn.is_visible())
+                self.assertIn(expected_retry_cta, retry_btn.inner_text())
+
+                # Verify the real inline <head> prefetcher was consumed (not bypassed)
+                self.assertTrue(
+                    page.evaluate("() => window.__faRoutePrefetch === null"),
+                    f"{label}: expected head prefetcher to be consumed by footy-permalink.js",
+                )
+
+                # Switch mocked route to HTTP 200 and click #fa-permalink-retry
+                state["offline"] = False
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+                    retry_btn.click()
+
+                page.wait_for_selector(ready_selector, timeout=5000)
+                page.wait_for_function(
+                    "() => { const t = document.getElementById('puzzle-badge')?.textContent || ''; return t.includes('#1') && !/OFFLINE|SIN CONEXI/i.test(t); }",
+                    timeout=5000,
+                )
+                self.assertEqual(
+                    page.locator("#fa-permalink-recovery").count(),
+                    0,
+                    f"{label}: recovery card must be gone after retry succeeds",
+                )
+                guard.assert_no_errors(f"503 retry recovery {label} {route}")
+
+    def test_uncached_permalink_503_online_event_auto_reloads(self):
+        """Firing the browser online event after an HTTP 503 offline recovery card auto-reloads and boots the puzzle."""
+        route = "/games/played_with_p1.html"
+        puzzle_json_path = "/games/puzzles/played_with/p1.json"
+        page, guard = self._new_page(
+            allowed_http_errors=[(503, puzzle_json_path)],
+            allowed_console_errors=[re.compile(r"status of 503\b")],
+        )
+        state = {"offline": True}
+
+        def _handle_puzzle(req_route):
+            if state["offline"]:
+                req_route.fulfill(
+                    status=503,
+                    content_type="application/json",
+                    body='{"error":"offline"}',
+                )
+            else:
+                req_route.continue_()
+
+        page.route(f"**{puzzle_json_path}*", _handle_puzzle)
+
+        page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+        page.wait_for_selector("#fa-permalink-retry", timeout=5000)
+        self.assertIn(
+            "isn't available offline", page.locator("#fa-permalink-recovery").inner_text()
+        )
+
+        state["offline"] = False
+        with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+            page.evaluate("() => window.dispatchEvent(new Event('online'))")
+
+        page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+        page.wait_for_function(
+            "() => { const t = document.getElementById('puzzle-badge')?.textContent || ''; return t.includes('#1') && !/OFFLINE/i.test(t); }",
+            timeout=5000,
+        )
+        self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+        guard.assert_no_errors(f"503 online auto-reload {route}")
 
 
 if __name__ == "__main__":

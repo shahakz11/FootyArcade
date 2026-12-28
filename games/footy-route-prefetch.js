@@ -19,7 +19,7 @@
     const qv = (v) => (v ? `?v=${enc(v)}` : '');
     const fetchJson = (url) => {
       const p = fetch(url).then((resp) => {
-        if (!resp?.ok) throw 0;
+        if (!resp?.ok) throw resp?.status || 0;
         return resp.json();
       });
       p.catch(noop);
