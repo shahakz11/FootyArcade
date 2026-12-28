@@ -337,7 +337,7 @@ FootyUI.bootGamePermalink(
     }
 
     function resetBoardForMatch(newData, meta) {
-      if (varLifecycle) varLifecycle.clearPendingLoss();
+      if (varLifecycle) varLifecycle.clearPendingLoss({ preserveStorage: true });
       if (newData && typeof newData === 'object') {
         activeGameData = newData;
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;

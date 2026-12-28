@@ -3392,6 +3392,7 @@
     };
 
     this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
+      if (getStorageWin()?.FootyPassAndPlay?.isActive?.()) return false;
       const am = resolveArchiveMode(puzzleNum, isBackInTime),
         cur = this.getInProgress(puzzleNum, am);
       return !!(

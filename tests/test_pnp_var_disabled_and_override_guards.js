@@ -1341,6 +1341,242 @@ function createFakeEl(tag = 'div') {
     );
   })();
 
+  // ── 10. Guard pending-loss storage clears against Pass & Play (start, play, rematch, end, exitToSolo) ──
+  (() => {
+    const lsStore = new Map();
+    const localStorage = {
+      getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+      setItem: (k, v) => {
+        lsStore.set(k, String(v));
+      },
+      removeItem: (k) => {
+        lsStore.delete(k);
+      },
+      clear: () => lsStore.clear(),
+    };
+    const timers = new Map();
+    let nextTimerId = 1;
+    let pnpActive = false;
+
+    const ctx = {
+      console,
+      localStorage,
+      location: {
+        pathname: '/games/passport_fc.html',
+        search: '',
+        href: 'https://playmaker.best/games/passport_fc.html',
+      },
+      document: {
+        readyState: 'loading',
+        documentElement: { lang: 'en', dataset: {}, classList: createFakeEl('html').classList },
+        body: createFakeEl('body'),
+        head: createFakeEl('head'),
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        createElement: (tag) => createFakeEl(tag),
+      },
+      URLSearchParams,
+      Date,
+      Math,
+      JSON,
+      Map,
+      Set,
+      Object,
+      Array,
+      Number,
+      String,
+      Boolean,
+      RegExp,
+      Error,
+      Promise,
+      setTimeout: (fn, ms) => {
+        const id = nextTimerId++;
+        timers.set(id, { fn, ms });
+        return id;
+      },
+      clearTimeout: (id) => {
+        timers.delete(id);
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      FootyPassAndPlay: {
+        isActive: () => pnpActive,
+      },
+    };
+    ctx.window = ctx;
+    ctx.globalThis = ctx;
+    ctx.self = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(FOOTY_UI_SRC, ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8'), ctx);
+
+    const storage = new ctx.FootyUI.FootyStorage('passport_fc');
+    const puzzleNum = 77;
+    storage.markPendingLoss(puzzleNum, { step: 2, lives: 0 }, false);
+    assert.strictEqual(
+      storage.hasPendingLoss(puzzleNum, false),
+      true,
+      'Solo pendingLoss must be persisted initially'
+    );
+
+    // 10a. FootyStorage.clearPendingLoss() refuses to clear while Pass & Play is active
+    pnpActive = true;
+    assert.strictEqual(
+      storage.clearPendingLoss(puzzleNum, false),
+      false,
+      'FootyStorage.clearPendingLoss must return false while Pass & Play is active'
+    );
+    assert.strictEqual(
+      storage.hasPendingLoss(puzzleNum, false),
+      true,
+      'Solo pendingLoss must remain true when FootyStorage.clearPendingLoss runs during PnP'
+    );
+
+    // 10b. varLifecycle.clearPendingLoss({ preserveStorage: true }) clears in-memory timer/dead state
+    //      without calling onPendingLossClear — critical for exitToSolo() after matchState = null
+    let cancelPendingDeadCalls = 0;
+    let onClearCalls = 0;
+    const fakeLives = {
+      isDead: () => true,
+      hasPendingDead: () => true,
+      cancelPendingDead: () => {
+        cancelPendingDeadCalls += 1;
+      },
+      get: () => 0,
+    };
+    const varLifecycle = ctx.FootyUI.createVarLifecycleController({
+      isGameOver: () => false,
+      getLivesCtrl: () => fakeLives,
+      onEndGame: () => {},
+      onPendingLossStart: () => {},
+      onPendingLossClear: () => {
+        onClearCalls += 1;
+        if (ctx.FootyEngineKit.isPassAndPlayActive()) return false;
+        return storage.clearPendingLoss(puzzleNum, false);
+      },
+    });
+
+    // Simulate solo pending-loss timer active before entering Pass & Play
+    pnpActive = false;
+    varLifecycle.schedulePendingLoss(5000);
+    assert.strictEqual(timers.size, 1, 'Solo pending-loss timer should be scheduled');
+
+    // Pass & Play startMatch -> resetBoardForMatch (with preserveStorage)
+    pnpActive = true;
+    varLifecycle.clearPendingLoss({ preserveStorage: true });
+    assert.strictEqual(timers.size, 0, 'Board reset must cancel in-memory pending-loss timer');
+    assert.strictEqual(
+      cancelPendingDeadCalls,
+      1,
+      'Board reset must cancel pendingDead on livesCtrl'
+    );
+    assert.strictEqual(onClearCalls, 0, 'preserveStorage must skip onPendingLossClear');
+    assert.strictEqual(storage.hasPendingLoss(puzzleNum, false), true);
+
+    // Pass & Play revealAllRemaining (calls clearPendingLoss() while pnpActive is true)
+    varLifecycle.clearPendingLoss();
+    assert.strictEqual(
+      storage.hasPendingLoss(puzzleNum, false),
+      true,
+      'revealAllRemaining during Pass & Play must preserve solo pendingLoss'
+    );
+
+    // Pass & Play exitToSolo: matchState becomes null BEFORE adapter.exitToSolo() -> resetBoardForMatch()
+    pnpActive = false;
+    varLifecycle.clearPendingLoss({ preserveStorage: true });
+    assert.strictEqual(
+      storage.hasPendingLoss(puzzleNum, false),
+      true,
+      'exitToSolo board reset must preserve solo pendingLoss even after isActive() is false'
+    );
+
+    // Solo restore still sees pendingLoss: true and enforces finalization
+    let finalized = 0;
+    const persistence = ctx.FootyEngineKit.createPersistenceLifecycle({
+      storage: () => storage,
+      gameId: 'passport_fc',
+      puzzleNum: () => puzzleNum,
+      isBackInTime: () => false,
+      isGameOver: () => false,
+      onRestoreInProgress: () => true,
+      onPendingLoss: () => {
+        finalized += 1;
+      },
+    });
+    assert.strictEqual(persistence.restore(), true);
+    assert.strictEqual(
+      finalized,
+      1,
+      'Returning to solo after Pass & Play must still finalize pendingLoss'
+    );
+
+    // Solo VAR appeal recovery / solo game end (without preserveStorage, pnpActive=false) still clears pendingLoss
+    varLifecycle.clearPendingLoss();
+    assert.strictEqual(
+      storage.hasPendingLoss(puzzleNum, false),
+      false,
+      'Solo clearPendingLoss() must still clear pendingLoss in localStorage'
+    );
+
+    // 10c. Static contract across all 7 VAR-enabled Pass & Play engine files (8 games)
+    const kitBackedEngines = [
+      'src/engines/anyone_but.js',
+      'src/engines/club_connect.js',
+      'src/engines/player_chain.js',
+      'src/engines/this_and_that.js',
+      'src/engines/transfer_destination.js',
+    ];
+    for (const rel of kitBackedEngines) {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      const resetSrc = extractFunction(src, 'resetBoardForMatch');
+      assert.ok(
+        /varLifecycle\.clearPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(resetSrc),
+        `${rel} resetBoardForMatch must call varLifecycle.clearPendingLoss({ preserveStorage: true })`
+      );
+    }
+
+    const passportSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'passport_fc.js'),
+      'utf8'
+    );
+    assert.ok(
+      /onPendingLossClear:\s*\(\)\s*=>\s*\{[\s\S]*?isPassAndPlayActive\(\)[\s\S]*?clearPendingLoss/.test(
+        passportSrc
+      ),
+      'passport_fc.js onPendingLossClear must guard with FootyEngineKit.isPassAndPlayActive()'
+    );
+    assert.ok(
+      /varLifecycle\.clearPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(
+        extractFunction(passportSrc, 'resetBoardForMatch')
+      ),
+      'passport_fc.js resetBoardForMatch must pass { preserveStorage: true }'
+    );
+
+    const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+    assert.ok(
+      /const isPnp\s*=\s*\(\)\s*=>\s*Boolean\(global\.FootyEngineKit\?\.isPassAndPlayActive\?\.\(\)\)/.test(
+        top10Src
+      ) &&
+        /onPendingLossClear:\s*\(\)\s*=>\s*\(?isPnp\(\)\s*\?\s*false\s*:\s*storage\.clearPendingLoss/.test(
+          top10Src
+        ),
+      'footy-top10-engine.js onPendingLossClear must guard with isPassAndPlayActive()'
+    );
+    assert.ok(
+      /varLifecycle\.clearPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(
+        extractFunction(top10Src, 'resetBoardState')
+      ),
+      'footy-top10-engine.js resetBoardState must pass { preserveStorage: true }'
+    );
+
+    console.log(
+      '  ✓ Pass & Play start/play/rematch/end/exitToSolo preserves solo pendingLoss across storage, lives, kit, passport_fc, and top10'
+    );
+  })();
+
   console.log('PASS: test_pnp_var_disabled_and_override_guards.js');
 })().catch((err) => {
   console.error(err);
