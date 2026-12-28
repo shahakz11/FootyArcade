@@ -164,20 +164,19 @@
 }
 .fa-streak-risk-play-cta {
   gap: 0.35rem;
-  border-color: #047857;
-  background: #047857;
-  color: #fff;
+  --sr-cb: #047857;
+  --sr-cbr: var(--sr-cb);
+  --sr-cf: #fff;
 }
 [data-theme=dark] .fa-streak-risk-play-cta {
-  border-color: #10b981;
-  background: #10b981;
-  color: #002113;
+  --sr-cb: #10b981;
+  --sr-cf: #002113;
 }
 [data-contrast=high] .fa-streak-risk-banner {
   --sr-t: var(--fa-positive-text);
   --sr-cb: rgba(var(--fa-positive-rgb), 0.14);
   --sr-cbr: var(--fa-correct-hex);
-  --sr-cf: var(--fa-positive-text);
+  --sr-cf: var(--sr-t);
   border-color: var(--fa-correct-hex);
   background: rgba(var(--fa-positive-rgb), 0.1);
 }
@@ -194,9 +193,8 @@
   --sr-cf: var(--fa-cta-text);
 }
 [data-contrast=high] .fa-streak-risk-play-cta {
-  border-color: var(--fa-cta-start);
-  background: var(--fa-cta-start);
-  color: var(--fa-cta-text);
+  --sr-cb: var(--fa-cta-start);
+  --sr-cf: var(--fa-cta-text);
 }
 .fa-streak-risk-copy {
   display: grid;
@@ -353,10 +351,7 @@
   justify-content: center;
   white-space: nowrap;
 }
-#fa-consent-title:focus-visible,
-#fa-consent-decline:focus-visible,
-#fa-consent-accept:focus-visible,
-.fa-feedback-trigger:focus-visible {
+:is(#fa-consent-title, #fa-consent-decline, #fa-consent-accept, .fa-feedback-trigger):focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
@@ -365,7 +360,7 @@
     bottom: 12px;
     width: calc(100% - 32px);
     padding-bottom: 0;
-    border-bottom: 1px solid var(--fa-border-default);
+    border-bottom-width: 1px;
     border-radius: 14px;
   }
   .fa-consent-content {
@@ -394,8 +389,7 @@
   gap: 4px 12px;
   padding-inline: 12px;
 }
-.fa-footer-links a,
-.fa-footer-links button {
+.fa-footer-links :is(a, button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -406,13 +400,11 @@
   border-radius: 4px;
   transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.fa-footer-links a:hover,
-.fa-footer-links button:hover {
+.fa-footer-links :is(a, button):hover {
   text-decoration: underline;
   color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
-.fa-footer-links a:focus-visible,
-.fa-footer-links button:focus-visible {
+.fa-footer-links :is(a, button):focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
@@ -425,8 +417,7 @@
   .fa-footer-links {
     gap: 4px 16px;
   }
-  .fa-footer-links a,
-  .fa-footer-links button {
+  .fa-footer-links :is(a, button) {
     min-height: 44px;
     padding: 0 8px;
   }
@@ -596,7 +587,7 @@
 .fa-suggestion-badge-new {
   color: var(--fa-badge-new-text);
   background: var(--fa-badge-new-bg);
-  border: 1px solid var(--fa-badge-new-border);
+  border-color: var(--fa-badge-new-border);
 }
 .fa-suggestion-badge-solved {
   color: var(--fa-correct-hex);

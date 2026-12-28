@@ -84,10 +84,12 @@
   justify-content: center;
   white-space: nowrap;
 }
-#fa-consent-title:focus-visible,
-#fa-consent-decline:focus-visible,
-#fa-consent-accept:focus-visible,
-.fa-feedback-trigger:focus-visible {
+:is(
+  #fa-consent-title,
+  #fa-consent-decline,
+  #fa-consent-accept,
+  .fa-feedback-trigger
+):focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
@@ -96,7 +98,7 @@
     bottom: 12px;
     width: calc(100% - 32px);
     padding-bottom: 0;
-    border-bottom: 1px solid var(--fa-border-default);
+    border-bottom-width: 1px;
     border-radius: 14px;
   }
   .fa-consent-content {

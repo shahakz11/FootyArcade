@@ -4055,7 +4055,7 @@ async function runSupportFormTests() {
       );
     }
 
-    // 11b. Fallback to fetch with keepalive: true, mode: 'no-cors', text/plain;charset=UTF-8
+    // 11b. Fallback to fetch with keepalive: true, mode: 'cors', text/plain;charset=UTF-8
     //      when navigator.sendBeacon is absent, returns false, or throws.
     for (const mode of ['absent', 'returns_false', 'throws']) {
       let beaconAttempts = 0;
@@ -4099,7 +4099,7 @@ async function runSupportFormTests() {
         const fc = fetchCalls[i];
         assert.strictEqual(fc.body.eventName, eventName);
         assert.strictEqual(fc.opts.method, 'POST');
-        assert.strictEqual(fc.opts.mode, 'no-cors');
+        assert.strictEqual(fc.opts.mode, 'cors');
         assert.strictEqual(fc.opts.keepalive, true);
         assert.strictEqual(fc.opts.headers['Content-Type'], 'text/plain;charset=UTF-8');
 
@@ -7107,7 +7107,7 @@ async function runSupportFormTests() {
       ['how_to_play_close']
     );
 
-    // 26c. pagehide falls back to fetch(mode: 'no-cors', keepalive: true) when sendBeacon is absent
+    // 26c. pagehide falls back to fetch(mode: 'cors', keepalive: true) when sendBeacon is absent
     const fallbackEnv = createRuntimeEnv({
       url: 'https://playmaker.best/games/linem_up.html',
       consent: 'granted',
@@ -7119,7 +7119,7 @@ async function runSupportFormTests() {
       1,
       'pagehide without sendBeacon must fall back to fetch'
     );
-    assert.strictEqual(fallbackEnv.rawFetchCalls[0].opts.mode, 'no-cors');
+    assert.strictEqual(fallbackEnv.rawFetchCalls[0].opts.mode, 'cors');
     assert.strictEqual(fallbackEnv.rawFetchCalls[0].opts.keepalive, true);
     assert.strictEqual(fallbackEnv.rawFetchCalls[0].body.type, 'analytics_batch');
 
@@ -11017,6 +11017,64 @@ async function runSupportFormTests() {
       capStore.playmaker_offline_telemetry_queue,
       undefined,
       'Events fired after consent denial must never write to playmaker_offline_telemetry_queue'
+    );
+
+    // 40g. setConsent('granted') outer withBatchHold replays queued offline events,
+    //      strips internal _oqId/_oqRaw metadata, clears queue, and releases replay lease
+    const grantLs = {
+      playmaker_offline_telemetry_queue: JSON.stringify([
+        {
+          eventName: 'offline_fallback_shown',
+          params: { cached_game_count: 3 },
+          timestamp: freshTs,
+          gameId: 'offline',
+          puzzleNum: 0,
+          puzzleId: 0,
+          url: 'https://playmaker.best/offline.html',
+          locale: 'en',
+          display_mode: 'browser',
+        },
+      ]),
+    };
+    const grantEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: null,
+      onLine: true,
+      rawBatch: true,
+      sharedLocalStorage: grantLs,
+    });
+    grantEnv.FootyConsent.setConsent('granted');
+    assert.strictEqual(
+      grantEnv.rawFetchCalls.length,
+      1,
+      'setConsent(granted) outer withBatchHold must combine offline replay and live consent events into 1 batch'
+    );
+    const combinedEvents = grantEnv.rawFetchCalls[0].body.events;
+    assert.strictEqual(
+      combinedEvents.some((e) => e.eventName === 'offline_fallback_shown'),
+      true,
+      'Combined grant batch must include replayed offline event'
+    );
+    assert.strictEqual(
+      combinedEvents.some((e) => e.eventName === 'cookie_consent_decision'),
+      true,
+      'Combined grant batch must include live cookie_consent_decision event'
+    );
+    assert.strictEqual(
+      combinedEvents.some((e) => '_oqId' in e || '_oqRaw' in e),
+      false,
+      'Combined grant batch must strip internal offline queue metadata'
+    );
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      grantLs.playmaker_offline_telemetry_queue,
+      undefined,
+      'Queue must clear after outer withBatchHold replay succeeds'
+    );
+    assert.strictEqual(
+      grantLs.playmaker_offline_telemetry_replay_lock,
+      undefined,
+      'Replay lease must be released after outer withBatchHold replay settles'
     );
 
     console.log(

@@ -167,7 +167,7 @@
 .fa-suggestion-badge-new {
   color: var(--fa-badge-new-text);
   background: var(--fa-badge-new-bg);
-  border: 1px solid var(--fa-badge-new-border);
+  border-color: var(--fa-badge-new-border);
 }
 
 .fa-suggestion-badge-solved {
