@@ -9176,6 +9176,384 @@ function createClientEnv({
     assert.strictEqual(noopRes.reason, 'column_j_not_blank');
   });
 
+  await test('Client UI: open_challenge_joined tracks pre_game_modal, post_game_claim, and post_game_auto_submit with join_surface, dedupe, retry, creator exclusion, and restricted storage fallback', async () => {
+    const gas = createGasSandbox();
+    const makeTrackingEnv = ({ url, localStore = {}, sessionStore = {}, fetchExtra = null }) => {
+      const webhookEvents = [];
+      const gtagEvents = [];
+      const env = createClientEnv({
+        url,
+        localStore: Object.assign({ playmaker_cookie_consent: 'granted' }, localStore),
+        sessionStore,
+        fetchImpl: (fetchUrl, opts) => {
+          if (opts && opts.method === 'POST') {
+            const parsed = JSON.parse(opts.body);
+            if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              webhookEvents.push(...parsed.events);
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+            if (parsed.type === 'event') {
+              webhookEvents.push(parsed);
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+            if (fetchExtra) {
+              const extra = fetchExtra(fetchUrl, opts, parsed);
+              if (extra) return extra;
+            }
+            const res = gas.post(parsed);
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+          }
+          const u = new URL(fetchUrl);
+          const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        },
+      });
+      env.window.gtag = (cmd, name, params) => {
+        if (cmd === 'event') gtagEvents.push({ name, params });
+      };
+      return { env, webhookEvents, gtagEvents };
+    };
+
+    // Host creates an open challenge without an initial entry
+    const host = makeTrackingEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      localStore: { fa_oc_participant_id: 'p_host_join_01' },
+    });
+    const created = await host.env.FootyUI.createOpenChallenge({
+      creatorName: 'HostCaptain',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(created.status, 'success');
+    const ocId = created.challenge.id;
+
+    // 1. Creator exclusion: creator finishing puzzle and auto-submitting must NOT emit open_challenge_joined
+    const hostModal = new host.env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    hostModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      host.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      0,
+      'Creator must never emit open_challenge_joined on post-game auto-submit'
+    );
+    assert.strictEqual(
+      host.webhookEvents.filter((e) => e.eventName === 'open_challenge_completed').length,
+      1,
+      'Creator submission must still emit open_challenge_completed'
+    );
+
+    // 2. Pre-game modal join + post-game submit deduplication
+    const preGame = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: { fa_oc_participant_id: 'p_pregame_01' },
+    });
+    await new Promise((r) => setImmediate(r));
+    preGame.env.document.getElementById('fa-oc-join-name-input').value = 'PreGameAlice';
+    await preGame.env.document.getElementById('fa-oc-join-form').onsubmit({ preventDefault() {} });
+
+    const preJoinWebhook = preGame.webhookEvents.filter(
+      (e) => e.eventName === 'open_challenge_joined'
+    );
+    assert.strictEqual(preJoinWebhook.length, 1, 'pre_game_modal must emit 1 join event');
+    assert.strictEqual(preJoinWebhook[0].challenge_id, ocId);
+    assert.strictEqual(preJoinWebhook[0].join_surface, 'pre_game_modal');
+    assert.ok(
+      preJoinWebhook[0].extraDetails.includes('join_surface: pre_game_modal'),
+      'extraDetails must include join_surface: pre_game_modal'
+    );
+    const preJoinGtag = preGame.gtagEvents.filter((e) => e.name === 'open_challenge_joined');
+    assert.strictEqual(preJoinGtag.length, 1);
+    assert.strictEqual(preJoinGtag[0].params.join_surface, 'pre_game_modal');
+
+    const preJoinedRecord = JSON.parse(
+      preGame.env.window.localStorage.getItem('fa_oc_joined_' + ocId)
+    );
+    assert.strictEqual(
+      preJoinedRecord.joinTracked,
+      true,
+      'fa_oc_joined_<id> must record joinTracked'
+    );
+
+    const preModal = new preGame.env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    preModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 9,
+      maxScore: 10,
+      lives: 4,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      preGame.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      1,
+      'Post-game auto-submit after pre_game_modal join must not emit a duplicate join event'
+    );
+    assert.strictEqual(
+      preGame.webhookEvents.filter((e) => e.eventName === 'open_challenge_completed').length,
+      1,
+      'Post-game submit must still emit open_challenge_completed'
+    );
+
+    // 3. Post-game claim form path (dismissed pre-game modal, no saved name)
+    const claim = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: { fa_oc_participant_id: 'p_claim_02' },
+    });
+    await new Promise((r) => setImmediate(r));
+    claim.env.FootyUI.closeOpenChallengeModal();
+    assert.strictEqual(
+      claim.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      0,
+      'Dismissing pre-game modal must not emit open_challenge_joined'
+    );
+    const claimModal = new claim.env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    claimModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+    });
+    await new Promise((r) => setImmediate(r));
+    const claimInput = claim.env.document.getElementById('fa-modal-oc-name-input');
+    const claimForm = claim.env.document.getElementById('fa-modal-oc-claim-form');
+    assert.ok(claimForm, 'Post-game claim form must render for unnamed player');
+    claimInput.value = 'ClaimBob';
+    claimForm.onsubmit({ preventDefault() {} });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const claimJoinIdx = claim.webhookEvents.findIndex(
+      (e) => e.eventName === 'open_challenge_joined'
+    );
+    const claimCompIdx = claim.webhookEvents.findIndex(
+      (e) => e.eventName === 'open_challenge_completed'
+    );
+    assert.ok(claimJoinIdx >= 0, 'post_game_claim must emit open_challenge_joined');
+    assert.ok(
+      claimCompIdx > claimJoinIdx,
+      'open_challenge_joined must fire before open_challenge_completed'
+    );
+    assert.strictEqual(claim.webhookEvents[claimJoinIdx].join_surface, 'post_game_claim');
+    assert.ok(
+      claim.webhookEvents[claimJoinIdx].extraDetails.includes('join_surface: post_game_claim')
+    );
+    const claimJoinGtag = claim.gtagEvents.find((e) => e.name === 'open_challenge_joined');
+    assert.strictEqual(claimJoinGtag?.params?.join_surface, 'post_game_claim');
+
+    // 4. Returning-player post-game auto-submit path (fa_challenge_name saved, pre-game modal dismissed)
+    const autoSub = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: {
+        fa_oc_participant_id: 'p_autosub_03',
+        fa_challenge_name: 'ReturningCarla',
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    autoSub.env.FootyUI.closeOpenChallengeModal();
+    assert.strictEqual(
+      autoSub.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      0
+    );
+    const autoModal = new autoSub.env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    autoModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const autoJoinIdx = autoSub.webhookEvents.findIndex(
+      (e) => e.eventName === 'open_challenge_joined'
+    );
+    const autoCompIdx = autoSub.webhookEvents.findIndex(
+      (e) => e.eventName === 'open_challenge_completed'
+    );
+    assert.ok(autoJoinIdx >= 0, 'post_game_auto_submit must emit open_challenge_joined');
+    assert.ok(
+      autoCompIdx > autoJoinIdx,
+      'open_challenge_joined must fire before open_challenge_completed'
+    );
+    assert.strictEqual(autoSub.webhookEvents[autoJoinIdx].join_surface, 'post_game_auto_submit');
+    assert.ok(
+      autoSub.webhookEvents[autoJoinIdx].extraDetails.includes(
+        'join_surface: post_game_auto_submit'
+      )
+    );
+
+    // 5. Pending-sync retry preserves joinTracked & never emits a second open_challenge_joined
+    let failSubmitOnce = true;
+    const retryTest = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: { fa_oc_participant_id: 'p_retry_04' },
+      fetchExtra: (_u, _o, parsed) => {
+        if (parsed.type === 'submit_open_challenge_entry' && failSubmitOnce) {
+          failSubmitOnce = false;
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'error', message: 'Server busy, please retry' }),
+          });
+        }
+        return null;
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    retryTest.env.document.getElementById('fa-oc-join-name-input').value = 'RetryDan';
+    await retryTest.env.document
+      .getElementById('fa-oc-join-form')
+      .onsubmit({ preventDefault() {} });
+    assert.strictEqual(
+      retryTest.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      1
+    );
+    const pendingRes = await retryTest.env.FootyUI.submitOpenChallengeEntry(ocId, {
+      playerName: 'RetryDan',
+      score: 7,
+      maxScore: 10,
+      lives: 2,
+      outcome: 'partial',
+    });
+    assert.strictEqual(pendingRes.status, 'pending_sync');
+    const pendingRecord = JSON.parse(
+      retryTest.env.window.localStorage.getItem('fa_oc_joined_' + ocId)
+    );
+    assert.strictEqual(
+      pendingRecord.joinTracked,
+      true,
+      'pending_sync write must preserve joinTracked: true'
+    );
+    const syncedRetry = await retryTest.env.FootyUI.retryPendingOpenChallengeSync(ocId, {
+      method: 'manual_retry',
+    });
+    assert.strictEqual(syncedRetry.status, 'success');
+    assert.strictEqual(
+      retryTest.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      1,
+      'retryPendingOpenChallengeSync must not emit a second open_challenge_joined'
+    );
+
+    // 6. Server duplicate: true response must not emit open_challenge_joined
+    const dupTest = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: {
+        fa_oc_participant_id: 'p_claim_02',
+        fa_challenge_name: 'ClaimBob',
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    const dupRes = await dupTest.env.FootyUI.submitOpenChallengeEntry(
+      ocId,
+      {
+        playerName: 'ClaimBob',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'partial',
+      },
+      { joinSurface: 'post_game_auto_submit' }
+    );
+    assert.strictEqual(dupRes.status, 'success');
+    assert.strictEqual(dupRes.duplicate, true);
+    assert.strictEqual(
+      dupTest.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      0,
+      'duplicate: true submission must not emit open_challenge_joined'
+    );
+
+    // 7. Restricted storage mode (localStorage & sessionStorage throw) falls back to in-memory set
+    const restricted = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+    });
+    await new Promise((r) => setImmediate(r));
+    const origLsGet = restricted.env.window.localStorage.getItem;
+    restricted.env.window.localStorage.getItem = (k) => {
+      if (k === 'playmaker_cookie_consent') return origLsGet(k);
+      throw new Error('SecurityError: localStorage blocked');
+    };
+    restricted.env.window.localStorage.setItem = () => {
+      throw new Error('SecurityError: localStorage blocked');
+    };
+    restricted.env.window.sessionStorage.getItem = () => {
+      throw new Error('SecurityError: sessionStorage blocked');
+    };
+    restricted.env.window.sessionStorage.setItem = () => {
+      throw new Error('SecurityError: sessionStorage blocked');
+    };
+
+    restricted.env.document.getElementById('fa-oc-join-name-input').value = 'PrivateEve';
+    await restricted.env.document
+      .getElementById('fa-oc-join-form')
+      .onsubmit({ preventDefault() {} });
+    const restrictedSubmit = await restricted.env.FootyUI.submitOpenChallengeEntry(
+      ocId,
+      {
+        playerName: 'PrivateEve',
+        score: 9,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'partial',
+      },
+      { joinSurface: 'post_game_auto_submit' }
+    );
+    assert.strictEqual(restrictedSubmit.status, 'success');
+    assert.strictEqual(
+      restricted.webhookEvents.filter((e) => e.eventName === 'open_challenge_joined').length,
+      1,
+      'Restricted storage mode must deduplicate via in-memory set and not throw'
+    );
+    assert.strictEqual(
+      restricted.webhookEvents.filter((e) => e.eventName === 'open_challenge_completed').length,
+      1
+    );
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);
