@@ -27,8 +27,9 @@ import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
 
-if (import.meta.url) {
-  runtimeState.entryScriptUrl = import.meta.url;
+const _entryUrl = import.meta.url;
+if (_entryUrl) {
+  runtimeState.entryScriptUrl = _entryUrl;
 }
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
@@ -37,9 +38,9 @@ const _noop = () => {};
 const _i18n = () => window?.FootyI18n;
 const _loadI18n = (kind, check) =>
   new Promise((res, rej) => {
-    const d = _g.document;
+    const d = document;
     if (!d?.head || !_g.HTMLScriptElement) return rej();
-    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
     const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
     const s = d.createElement('script');
     let done;
@@ -115,13 +116,13 @@ bootstrapFootyRuntime(
     ],
   ],
   () => {
-    const d = _g.document;
+    const d = document;
     if (!runtimeState.delegatedTriggers && d) {
       runtimeState.delegatedTriggers = 1;
       d.addEventListener?.('click', (e) => {
         const t = e?.target;
         const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
+          '#fa-feedback-btn,[data-action=open-feedback],#lobby-stats-btn,[data-action=open-lobby-stats],[data-action=open-trophy-shelf]'
         );
         if (!el) return;
         const { id, dataset: ds } = el,
@@ -131,12 +132,14 @@ bootstrapFootyRuntime(
           lb = id === 'lobby-stats-btn';
         if (lb || a === 'open-lobby-stats' || tr) {
           e.preventDefault?.();
-          const view = tr ? 'trophies' : ds?.view,
-            entrySource =
+          const view = tr ? 'trophies' : ds?.view;
+          return _openLobbyStats(el, {
+            ...(view && { view }),
+            entrySource:
               ds?.entrySource ||
               ga('data-entry-source') ||
-              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`);
-          return _openLobbyStats(el, { ...(view && { view }), entrySource });
+              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`),
+          });
         }
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));

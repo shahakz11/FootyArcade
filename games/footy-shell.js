@@ -6311,6 +6311,9 @@
     'outreach_email',
     'outreach_social_dm',
     'outreach_web_form',
+    'shorts',
+    'reels',
+    'social',
   ]);
   const OUTREACH_PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
   let hasTrackedOutreachReferral = false;
@@ -6338,8 +6341,8 @@
 
   /**
    * Sends a single cookieless, non-identifying aggregate ping per page load when a
-   * visitor lands on a production playmaker.best route with utm_medium=outreach_email
-   * and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
+   * visitor lands on a production playmaker.best route with a supported outreach/video/social
+   * utm_medium and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
    * Never sends when consent is 'denied' or 'granted', and never includes cookies or user IDs.
    */
   function trackOutreachReferralLanding() {
@@ -16913,7 +16916,7 @@
       global.FootyUI || {},
       {
         FootyAnnouncer,
-        announce: (...a) => FootyAnnouncer.announce(...a),
+        announce: FootyAnnouncer.announce,
         FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
         FootyStorage,
@@ -16967,7 +16970,9 @@
       const q = global.location?.search || '';
       if (
         !FootyConsent.getConsent() &&
-        /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
+        /(?:^|[?&])utm_medium=(?:outreach_(?:email|social_dm|web_form)|shorts|reels|social)(?:&|$)/i.test(
+          q
+        )
       ) {
         onOutreach?.();
       }
@@ -16987,7 +16992,7 @@
       onAfterBoot?.(daily);
     };
     const rs = d.readyState;
-    if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
+    if (deferInteractive ? rs !== 'complete' : rs === 'loading') {
       d.addEventListener('DOMContentLoaded', boot);
     } else boot();
   }
