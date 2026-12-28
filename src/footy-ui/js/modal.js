@@ -2830,7 +2830,9 @@ export function FootyModal(cfg, facade) {
                   playerName: cleaned,
                 });
                 Promise.resolve(
-                  challengeApi.submitOpenChallengeEntry(challenge.id, payloadWithName)
+                  challengeApi.submitOpenChallengeEntry(challenge.id, payloadWithName, {
+                    joinSurface: 'post_game_claim',
+                  })
                 )
                   .then((res) => {
                     if (res?.status === 'success' && res.challenge) {
@@ -3056,7 +3058,11 @@ export function FootyModal(cfg, facade) {
                 runtimeState.pendingOpenChallengeEntry = null;
               }
               ocSubmittedForId = activeOc.id;
-              Promise.resolve(challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload))
+              Promise.resolve(
+                challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload, {
+                  joinSurface: 'post_game_auto_submit',
+                })
+              )
                 .then((res) => {
                   if (res?.status === 'success' && res.challenge) {
                     challengeApi.renderOpenChallengeBanner?.(res.challenge);
