@@ -665,7 +665,8 @@ function run() {
   // Verify buildDynamicOutreachPitch sanitizes multiline, em-dash, and >40-char company names
   const dirtyPitchCases = [
     {
-      company: '  \n  Fantasy Premier League, Official Fantasy Football Game of the Premier League\n',
+      company:
+        '  \n  Fantasy Premier League, Official Fantasy Football Game of the Premier League\n',
       domain: 'fantasy.premierleague.com',
       expectedCompany: 'Fantasy Premier League',
       expectedSlug: 'fantasy_premier_league',

@@ -214,7 +214,7 @@ function isBlockedProspectDomain(domain) {
  */
 function formatDomainAsCompanyName(domain, maxLength) {
   const cap = typeof maxLength === 'number' && maxLength > 0 ? maxLength : MAX_COMPANY_NAME_LENGTH;
-  let clean = String(domain || '')
+  const clean = String(domain || '')
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//i, '')
@@ -270,6 +270,16 @@ function looksLikeMarketingTagline_(text) {
   return false;
 }
 
+function stripControlChars_(value) {
+  const raw = String(value || '');
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    out += code <= 0x1f || code === 0x7f ? ' ' : raw.charAt(i);
+  }
+  return out;
+}
+
 /**
  * Sanitizes a raw company/title string into a clean single-line brand name <= maxLength chars.
  * Strips newlines, em-dashes, en-dashes, pipes, bullets, colons, and tagline commas, falling
@@ -277,10 +287,7 @@ function looksLikeMarketingTagline_(text) {
  */
 function sanitizeProspectCompanyName(rawCompany, domain, maxLength) {
   const cap = typeof maxLength === 'number' && maxLength > 0 ? maxLength : MAX_COMPANY_NAME_LENGTH;
-  let text = String(rawCompany || '')
-    .replace(/[\x00-\x1f\x7f]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const text = stripControlChars_(rawCompany).replace(/\s+/g, ' ').trim();
 
   if (text) {
     let candidate = text.split(COMPANY_PRIMARY_SEP_REGEX)[0].trim();
@@ -499,8 +506,7 @@ function normalizeProspectSlug(rawName, fallbackDomain) {
       .slice(0, 48)
       .replace(/_+$/, '');
 
-  const cleanedRaw = String(rawName || '')
-    .replace(/[\x00-\x1f\x7f]+/g, ' ')
+  const cleanedRaw = stripControlChars_(rawName)
     .replace(/\s+/g, ' ')
     .trim()
     .split(/\s*[—–|•]\s*/)[0]
@@ -1526,9 +1532,7 @@ function detectProspectCategory(domain, company, html, isSpanish, options) {
 function buildDynamicOutreachPitch(opts) {
   const rawCompany = String((opts && opts.company) || '').trim();
   const domain = String((opts && opts.domain) || rawCompany || 'Partner').trim();
-  const company = rawCompany
-    ? sanitizeProspectCompanyName(rawCompany, domain)
-    : 'Partner';
+  const company = rawCompany ? sanitizeProspectCompanyName(rawCompany, domain) : 'Partner';
   const categoryKey = String((opts && opts.categoryKey) || 'editorial').trim();
   const isSpanish = Boolean(opts && opts.isSpanish);
   const utmSource = normalizeProspectSlug(company, domain);
@@ -3087,10 +3091,7 @@ function onOpen() {
       '13. 🛡️ Limpiar enfriamiento de Bounce Circuit Breaker',
       'clearBounceCircuitBreakerCooldown'
     )
-    .addItem(
-      '14. 🧹 Auditar / Limpiar filas sucias (Dry-Run)',
-      'runDryRunDirtyProspectCleanup'
-    )
+    .addItem('14. 🧹 Auditar / Limpiar filas sucias (Dry-Run)', 'runDryRunDirtyProspectCleanup')
     .addToUi();
 }
 
@@ -10260,7 +10261,12 @@ function cleanupDirtyProspectRows(options) {
           }
 
           const cleanCompany = sanitizeProspectCompanyName(company, domain);
-          const category = resolveCategoryFromKey('', domain, cleanCompany || categoryLabel, isSpanish);
+          const category = resolveCategoryFromKey(
+            '',
+            domain,
+            cleanCompany || categoryLabel,
+            isSpanish
+          );
           const pitch = buildDynamicOutreachPitch({
             company: cleanCompany,
             domain: domain || cleanCompany,
@@ -10293,7 +10299,12 @@ function cleanupDirtyProspectRows(options) {
 
         if (companyNeedsHygieneRepair_(company, domain, subject)) {
           const cleanCompany = sanitizeProspectCompanyName(company, domain);
-          const category = resolveCategoryFromKey('', domain, cleanCompany || categoryLabel, isSpanish);
+          const category = resolveCategoryFromKey(
+            '',
+            domain,
+            cleanCompany || categoryLabel,
+            isSpanish
+          );
           const pitch = buildDynamicOutreachPitch({
             company: cleanCompany,
             domain: domain || cleanCompany,
