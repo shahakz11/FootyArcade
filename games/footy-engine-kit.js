@@ -298,6 +298,7 @@
     const save = () => writeProgress(false);
     const savePendingLoss = () => writeProgress(true);
     const clearPendingLoss = () => {
+      if (pnp('isActive')) return false;
       const store = getStorage();
       return store && isFn(store.clearPendingLoss)
         ? runGuarded(() => store.clearPendingLoss(resolve(cfg.puzzleNum), getBit()))
