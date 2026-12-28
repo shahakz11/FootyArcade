@@ -343,6 +343,8 @@ function runTests() {
       'gemini-helium',
       'gemini-4-hydrogen',
       'gemini-3-flash-preview',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
     ];
 
     // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-3.5-flash-lite and 0 fetchAll calls
@@ -600,7 +602,7 @@ function runTests() {
     );
   }
 
-  // 3. Grounded + ungrounded fallback waterfall (7 active models), free-tier short-circuiting, optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
+  // 3. Grounded + ungrounded fallback waterfall (9 active models incl. Gemini 2.5), per-model 429 cooldowns, hard grounding short-circuiting, optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
   {
     const expectedWaterfallModels = [
       'gemini-3.5-flash-lite',
@@ -610,18 +612,21 @@ function runTests() {
       'gemini-helium',
       'gemini-4-hydrogen',
       'gemini-3-flash-preview',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
     ];
+    const expectsThinkingConfig = (modelName) =>
+      /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(modelName);
 
-    // 3a. All models fail with 404 or invalid JSON -> tries 7 grounded then 7 ungrounded (14 calls) with 0 sleep;
-    // generic 429 short-circuits after 2 grounded 429s then tries 7 ungrounded (9 calls)
+    // 3a. All models fail with generic 429, 404, or invalid JSON -> tries all 9 grounded then 9 ungrounded (18 calls);
+    // 404 and invalid JSON fall back with 0 sleep; thinkingConfig is set on 3.x/4.x/Helium and omitted on 2.5 models
     const allFailCases = [
       {
         name: 'all generic 429',
         makeRes: (callNum) =>
           makeHttpErrorResponse(429, `Quota ${callNum}`, { 'Retry-After': '1' }),
         expectedSequence: [
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
-          { model: 'gemini-3.1-flash-lite', useSearch: true },
+          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: true })),
           ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: false })),
         ],
       },
@@ -681,11 +686,19 @@ function runTests() {
           `${af.name}: expected step ${idx + 1} to call ${expectedStep.model}, got ${call.url}`
         );
         const body = JSON.parse(call.opts.payload);
-        assert.deepStrictEqual(
-          body.generationConfig.thinkingConfig,
-          { thinkingLevel: 'LOW' },
-          `${af.name}: step ${idx + 1} must set thinkingConfig.thinkingLevel=LOW`
-        );
+        if (expectsThinkingConfig(expectedStep.model)) {
+          assert.deepStrictEqual(
+            body.generationConfig.thinkingConfig,
+            { thinkingLevel: 'LOW' },
+            `${af.name}: step ${idx + 1} (${expectedStep.model}) must set thinkingConfig.thinkingLevel=LOW`
+          );
+        } else {
+          assert.strictEqual(
+            body.generationConfig.thinkingConfig,
+            undefined,
+            `${af.name}: step ${idx + 1} (${expectedStep.model}) must omit thinkingConfig`
+          );
+        }
         if (expectedStep.useSearch) {
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
@@ -842,8 +855,8 @@ function runTests() {
       assert.strictEqual(scEnv.sleepCalls.length, 0, `${scCase.name} must take 0 sleep`);
     }
 
-    // 3d. Consecutive generic grounded 429s (without limit: 0) short-circuit after 2 grounded attempts
-    // instead of sleeping through all 7 grounded models
+    // 3d. Consecutive generic grounded 429s continue trying remaining grounded models
+    // instead of short-circuiting to ungrounded across all models
     {
       const gen429Clock = { now: 1600000 };
       const gen429Env = loadGasSandbox({
@@ -855,13 +868,16 @@ function runTests() {
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(429, 'Too many requests', { 'Retry-After': '1' });
           }
-          assert.strictEqual(callNum, 3, 'Must short-circuit to ungrounded on call 3');
-          assert(url.includes('gemini-3.5-flash-lite:generateContent'));
-          assert.strictEqual(body.tools, undefined);
-          assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
+          assert.strictEqual(callNum, 3, 'Must continue to 3rd grounded model on call 3');
+          assert(url.includes('gemini-3.8-flash:generateContent'));
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            'Consecutive generic 429s must keep googleSearch enabled for remaining grounded models'
+          );
+          assert.strictEqual(body.generationConfig.responseMimeType, undefined);
           return makeGeminiOkResponse({
             accepted: false,
-            reason: 'Recovered ungrounded after 2 grounded 429s',
+            reason: 'Verified grounded on gemini-3.8-flash after 2 grounded 429s',
           });
         },
       });
@@ -876,14 +892,16 @@ function runTests() {
       assert.strictEqual(gen429Env.fetchCalls.length, 3);
       assert.strictEqual(
         gen429Env.sleepCalls.length,
-        1,
-        'Should sleep only once between grounded attempt 1 and 2, not before short-circuiting to ungrounded'
+        2,
+        'Should apply bounded sleep before advancing to grounded models 2 and 3'
       );
     }
 
-    // 3e. Single plan/billing 429 retries model 2 grounded (0 cooldowns); repeated generic 429 bursts write 5-min per-model cooldowns;
-    // 2 consecutive plan/billing 429s across distinct grounded models (or explicit limit: 0) cache 1h key-level cooldown;
-    // ungrounded HTTP 429 caches a 5-minute per-model cooldown so exhausted models are skipped immediately
+    // 3e. Single plan/billing 429 retries model 2 grounded (0 cooldowns); repeated generic or plan/billing 429s
+    // write 5-min per-model cooldowns (never a 1h key-level cooldown) and continue through remaining grounded models
+    // all the way to grounded gemini-2.5-flash; explicit grounding denial (isSearchGroundingUnavailableError_)
+    // still writes a 1h key-level cooldown and short-circuits; ungrounded 429 caches a 5-min per-model cooldown;
+    // ungrounded fallback rulings are never cached for VAR_RULING_CACHE_TTL_SECONDS (21600s)
     {
       const billing429Body =
         '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details."}}';
@@ -974,8 +992,8 @@ function runTests() {
         );
       }
 
-      // Repeated generic transient 429 burst (2 consecutive) writes only 5-minute per-model cooldowns,
-      // keeping other grounded models active on the next appeal
+      // Repeated generic transient 429 burst (2 consecutive) writes only 5-minute per-model cooldowns
+      // and continues trying remaining grounded models (both within the same appeal and on the next appeal)
       const burstCache = createMockCache();
       const burstEnv = loadGasSandbox({
         geminiKey: 'transient-burst-key',
@@ -986,17 +1004,10 @@ function runTests() {
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(429, generic429Body, { 'Retry-After': '0' });
           }
-          if (callNum === 3) {
-            assert.strictEqual(body.tools, undefined);
-            return makeGeminiOkResponse({
-              accepted: false,
-              reason: 'Ungrounded fallback after burst.',
-            });
-          }
-          // Next appeal skips cooled gemini-3.5-flash-lite & gemini-3.1-flash-lite and runs gemini-3.8-flash grounded!
+          // Call 3 (same appeal) and Call 4 (next appeal) both run gemini-3.8-flash grounded!
           assert(
             url.includes('gemini-3.8-flash:generateContent'),
-            `Expected next appeal to probe uncooled grounded model gemini-3.8-flash, got ${url}`
+            `Expected grounded model gemini-3.8-flash on call ${callNum}, got ${url}`
           );
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
@@ -1012,10 +1023,12 @@ function runTests() {
         gameId: 'player_chain',
         puzzleNum: 13,
         theme: 'Arsenal & Chelsea',
+        clubs: ['Arsenal', 'Chelsea'],
         guess: 'Burst 429 Appeal 1',
         visitorId: 'v-burst-1',
       });
       assert.strictEqual(burstRes1.isError, false);
+      assert.strictEqual(burstRes1.accepted, true);
       assert.strictEqual(burstEnv.fetchCalls.length, 3);
       const globalKey = burstEnv.sandbox.buildVarGroundingCooldownCacheKey_('transient-burst-key');
       assert.strictEqual(
@@ -1046,47 +1059,85 @@ function runTests() {
       assert.strictEqual(burstRes2.accepted, true);
       assert.strictEqual(burstEnv.fetchCalls.length, 4);
 
-      // 2 consecutive plan/billing 429s across 2 distinct grounded models cache a 1-hour key-level cooldown
-      // so subsequent free-tier appeals skip directly to ungrounded in 1 call
+      // Plan/billing 429s across Gemini 3.x/4.x grounded models cache per-model 5-minute cooldowns
+      // (never a 1-hour key-level cooldown) and still invoke grounded gemini-2.5-flash without thinkingConfig
       const freePlanCache = createMockCache();
       const freePlanEnv = loadGasSandbox({
         geminiKey: 'free-plan-billing-key',
         cache: freePlanCache,
         fetchHandler: (url, opts, callNum) => {
           const body = JSON.parse(opts.payload);
-          if (callNum <= 2) {
+          if (callNum <= 7) {
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
-            return makeHttpErrorResponse(429, billing429Body, { 'Retry-After': '0' });
+            return makeHttpErrorResponse(429, billing429Body, { 'Retry-After': '5' });
           }
-          assert.strictEqual(body.tools, undefined);
+          assert(
+            url.includes('gemini-2.5-flash:generateContent'),
+            `Expected grounded gemini-2.5-flash on call ${callNum}, got ${url}`
+          );
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            'gemini-2.5-flash fallback must run with googleSearch enabled'
+          );
+          assert.strictEqual(
+            body.generationConfig.thinkingConfig,
+            undefined,
+            'gemini-2.5-flash must omit thinkingConfig'
+          );
           return makeGeminiOkResponse({
-            accepted: false,
-            reason: 'Verified ungrounded after plan/billing cooldown.',
+            accepted: true,
+            reason: 'Verified Arsenal and Chelsea spells via grounded gemini-2.5-flash.',
           });
         },
       });
-      invokeVarCheck(freePlanEnv.sandbox, {
+      const freePlanRes1 = invokeVarCheck(freePlanEnv.sandbox, {
         gameId: 'player_chain',
         puzzleNum: 15,
         theme: 'Arsenal & Chelsea',
+        clubs: ['Arsenal', 'Chelsea'],
         guess: 'Plan Billing Burst 1',
         visitorId: 'v-pb-1',
       });
-      assert.strictEqual(freePlanEnv.fetchCalls.length, 3);
+      assert.strictEqual(freePlanRes1.isError, false);
+      assert.strictEqual(freePlanRes1.accepted, true);
+      assert.strictEqual(freePlanEnv.fetchCalls.length, 8);
+      assert.strictEqual(
+        freePlanEnv.sleepCalls.length,
+        0,
+        'Plan/billing 429s must fail over immediately without burning deadline on sleep'
+      );
       const freePlanGlobalKey =
         freePlanEnv.sandbox.buildVarGroundingCooldownCacheKey_('free-plan-billing-key');
-      assert.strictEqual(freePlanCache.ttls.get(freePlanGlobalKey), 3600);
-      invokeVarCheck(freePlanEnv.sandbox, {
+      assert.strictEqual(
+        freePlanCache.store.has(freePlanGlobalKey),
+        false,
+        'Plan/billing 429s must NOT write a 1-hour key-level grounding cooldown'
+      );
+      for (const exhaustedModel of expectedWaterfallModels.slice(0, 7)) {
+        const exhaustedKey = freePlanEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+          'free-plan-billing-key',
+          exhaustedModel
+        );
+        assert.strictEqual(
+          freePlanCache.ttls.get(exhaustedKey),
+          300,
+          `Expected 5-min per-model cooldown for ${exhaustedModel}`
+        );
+      }
+      const freePlanRes2 = invokeVarCheck(freePlanEnv.sandbox, {
         gameId: 'player_chain',
         puzzleNum: 16,
         theme: 'Arsenal & Chelsea',
+        clubs: ['Arsenal', 'Chelsea'],
         guess: 'Plan Billing Burst 2',
         visitorId: 'v-pb-2',
       });
+      assert.strictEqual(freePlanRes2.isError, false);
+      assert.strictEqual(freePlanRes2.accepted, true);
       assert.strictEqual(
         freePlanEnv.fetchCalls.length,
-        4,
-        'Second appeal on free-tier plan/billing key must skip directly to ungrounded (1 call)'
+        9,
+        'Second appeal must skip cooled 3.x/4.x models and hit grounded gemini-2.5-flash in 1 call'
       );
 
       // Ungrounded HTTP 429 caches a 5-minute per-model cooldown so next appeal skips exhausted model
@@ -1217,34 +1268,111 @@ function runTests() {
       });
       assert.strictEqual(rotatedRes.isError, false);
       assert.strictEqual(rotatedEnv.fetchCalls.length, 1);
+
+      // Ungrounded fallback rulings must NOT be cached in var_ruling_* for 6 hours (21600s);
+      // once grounding recovers, a repeat identical appeal runs grounded and caches the verified ruling
+      const ungroundedGuardCache = createMockCache();
+      let groundingOutageActive = true;
+      const ungroundedGuardEnv = loadGasSandbox({
+        geminiKey: 'ungrounded-cache-guard-key',
+        cache: ungroundedGuardCache,
+        fetchHandler: (_url, opts) => {
+          const body = JSON.parse(opts.payload);
+          if (Array.isArray(body.tools) && body.tools[0].googleSearch) {
+            if (groundingOutageActive) {
+              return makeHttpErrorResponse(403, 'Search Grounding temporarily unavailable');
+            }
+            return makeGeminiOkResponse({
+              accepted: true,
+              reason: 'Verified Arsenal and Chelsea spells grounded after recovery.',
+            });
+          }
+          return makeGeminiOkResponse({
+            accepted: false,
+            reason: 'Ungrounded fallback rejection during outage.',
+          });
+        },
+      });
+      const repeatPayload = {
+        gameId: 'player_chain',
+        puzzleNum: 19,
+        theme: 'Arsenal & Chelsea',
+        clubs: ['Arsenal', 'Chelsea'],
+        guess: 'Ungrounded Cache Guard Player',
+        visitorId: 'v-ucg-1',
+      };
+      const firstUngroundedRes = invokeVarCheck(ungroundedGuardEnv.sandbox, repeatPayload);
+      assert.strictEqual(firstUngroundedRes.isError, false);
+      assert.strictEqual(firstUngroundedRes.accepted, false);
+      const cachedRulingKeysAfterUngrounded = [...ungroundedGuardCache.store.keys()].filter((k) =>
+        k.startsWith('var_ruling_')
+      );
+      assert.strictEqual(
+        cachedRulingKeysAfterUngrounded.length,
+        0,
+        'Ungrounded VAR ruling must NOT be cached in var_ruling_* for VAR_RULING_CACHE_TTL_SECONDS'
+      );
+
+      // Simulate grounding recovery (clear key-level cooldown) -> identical repeat appeal runs grounded!
+      groundingOutageActive = false;
+      const guardGroundingKey = ungroundedGuardEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+        'ungrounded-cache-guard-key'
+      );
+      ungroundedGuardCache.remove(guardGroundingKey);
+      const recoveredGroundedRes = invokeVarCheck(
+        ungroundedGuardEnv.sandbox,
+        Object.assign({}, repeatPayload, { visitorId: 'v-ucg-2' })
+      );
+      assert.strictEqual(recoveredGroundedRes.isError, false);
+      assert.strictEqual(recoveredGroundedRes.accepted, true);
+      assert.strictEqual(
+        recoveredGroundedRes.reason,
+        'Verified Arsenal and Chelsea spells grounded after recovery.'
+      );
+      const cachedRulingKeysAfterGrounded = [...ungroundedGuardCache.store.keys()].filter((k) =>
+        k.startsWith('var_ruling_')
+      );
+      assert.strictEqual(
+        cachedRulingKeysAfterGrounded.length,
+        1,
+        'Verified grounded VAR ruling should be cached in var_ruling_*'
+      );
+      assert.strictEqual(
+        ungroundedGuardCache.ttls.get(cachedRulingKeysAfterGrounded[0]),
+        21600,
+        'Verified grounded VAR ruling should use VAR_RULING_CACHE_TTL_SECONDS (21600s)'
+      );
     }
 
-    // 3e. Optional distinct VAR_FALLBACK_MODEL Script Property adds an 8th search-grounded model (and 8th ungrounded fallback)
-    const env8th = loadGasSandbox({
+    // 3f. Optional distinct VAR_FALLBACK_MODEL Script Property adds a 10th search-grounded model (and 10th ungrounded fallback)
+    const env10th = loadGasSandbox({
       extraProps: { VAR_FALLBACK_MODEL: 'gemini-3-pro-preview' },
       fetchHandler: (url, opts, callNum) => {
-        if (callNum < 8) {
+        if (callNum < 10) {
           return makeHttpErrorResponse(404, 'Not found');
         }
         assert(url.includes('gemini-3-pro-preview:generateContent'));
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
-        return makeGeminiOkResponse({ accepted: false, reason: 'Rejected by 8th fallback model' });
+        return makeGeminiOkResponse({
+          accepted: false,
+          reason: 'Rejected by 10th fallback model',
+        });
       },
     });
-    const res8th = invokeVarCheck(env8th.sandbox, {
+    const res10th = invokeVarCheck(env10th.sandbox, {
       gameId: 'player_chain',
       puzzleNum: 6,
       theme: 'Arsenal & Chelsea',
-      guess: 'Eighth Model Test',
-      visitorId: 'v-8th',
+      guess: 'Tenth Model Test',
+      visitorId: 'v-10th',
     });
-    assert.strictEqual(res8th.isError, false);
-    assert.strictEqual(res8th.reason, 'Rejected by 8th fallback model');
-    assert.strictEqual(env8th.fetchCalls.length, 8);
-    assert.strictEqual(env8th.sleepCalls.length, 0, '404 cascade must fall back with 0 sleep');
+    assert.strictEqual(res10th.isError, false);
+    assert.strictEqual(res10th.reason, 'Rejected by 10th fallback model');
+    assert.strictEqual(env10th.fetchCalls.length, 10);
+    assert.strictEqual(env10th.sleepCalls.length, 0, '404 cascade must fall back with 0 sleep');
 
-    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 14 calls (7 grounded + 7 ungrounded)
+    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 18 calls (9 grounded + 9 ungrounded)
     const envDup = loadGasSandbox({
       extraProps: { VAR_FALLBACK_MODEL: 'GEMINI-HELIUM' },
       fetchHandler: () => makeHttpErrorResponse(404, 'Not found'),
@@ -1259,7 +1387,7 @@ function runTests() {
     assert.strictEqual(resDup.isError, true);
     assert.strictEqual(
       envDup.fetchCalls.length,
-      14,
+      18,
       'Duplicate VAR_FALLBACK_MODEL must not add extra grounded or ungrounded calls'
     );
 
@@ -1312,7 +1440,7 @@ function runTests() {
       'Step 2 must be skipped once VAR_DEADLINE_MS is reached'
     );
     console.log(
-      '  ✓ Supports 7-model grounded->ungrounded waterfall, free-tier 429/403/400 short-circuiting, VAR_FALLBACK_MODEL dedup, and VAR_DEADLINE_MS'
+      '  ✓ Supports 9-model grounded->ungrounded waterfall (incl. Gemini 2.5), per-model 429 cooldowns, ungrounded cache guard, VAR_FALLBACK_MODEL dedup, and VAR_DEADLINE_MS'
     );
   }
 
