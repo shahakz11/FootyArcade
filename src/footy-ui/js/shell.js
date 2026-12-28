@@ -27,8 +27,9 @@ import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
 
-if (import.meta.url) {
-  runtimeState.entryScriptUrl = import.meta.url;
+const _entryUrl = import.meta.url;
+if (_entryUrl) {
+  runtimeState.entryScriptUrl = _entryUrl;
 }
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
@@ -37,9 +38,9 @@ const _noop = () => {};
 const _i18n = () => window?.FootyI18n;
 const _loadI18n = (kind, check) =>
   new Promise((res, rej) => {
-    const d = _g.document;
+    const d = document;
     if (!d?.head || !_g.HTMLScriptElement) return rej();
-    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
     const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
     const s = d.createElement('script');
     let done;
@@ -111,36 +112,40 @@ bootstrapFootyRuntime(
     ],
     [
       loadLeaderboard,
-      'get~ApiUrl,sanitize~Nickname,normalize@Code,sanitize@Name,get~ParticipantId,getDaily~Nickname,setDaily~Nickname,getJoined@s,saveJoined@s,getSelected~Scope,setSelected~Scope,build@InviteUrl,build@ShareText,build@InviteText,normalizeDailyGameScore,collectTodayDaily~Entries,fetchDaily~,submitDaily~Scores,create@,join@,leave@,syncOptedInDailyScores,replayPendingDaily~Sync,buildGlobal~Url,buildGlobal~ShareText,buildGlobal~InviteText,buildGlobal~ScorecardPayload,shareGlobal~RankText,shareGlobal~RankWhatsApp,share@InviteWhatsApp,shareGlobal~RankImage,inviteFriendsTo~,openDaily~Modal,closeDaily~Modal,initLobby~,renderPostGame~Card,_resetDaily~StateForTest'
-        .replace(/~/g, 'Leaderboard')
-        .replace(/@/g, 'PrivateLeague'),
+      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,replayPendingDailyLeaderboardSync,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
     ],
   ],
   () => {
-    const d = _g.document;
+    const d = document;
     if (!runtimeState.delegatedTriggers && d) {
       runtimeState.delegatedTriggers = 1;
       d.addEventListener?.('click', (e) => {
         const t = e?.target;
-        const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
-        );
+        const fb = 'fa-feedback-btn',
+          lbId = 'lobby-stats-btn',
+          a1 = 'open-lobby-stats',
+          a2 = 'open-trophy-shelf',
+          el = (t?.closest ? t : t?.parentNode)?.closest?.(
+            `#${fb},[data-action="open-feedback"],#${lbId},[data-action="${a1}"],[data-action="${a2}"]`
+          );
         if (!el) return;
         const { id, dataset: ds } = el,
           ga = (k) => el.getAttribute?.(k),
           a = ga('data-action'),
-          tr = a === 'open-trophy-shelf',
-          lb = id === 'lobby-stats-btn';
-        if (lb || a === 'open-lobby-stats' || tr) {
+          tr = a === a2,
+          lb = id === lbId;
+        if (lb || a === a1 || tr) {
           e.preventDefault?.();
-          const view = tr ? 'trophies' : ds?.view,
-            entrySource =
+          const view = tr ? 'trophies' : ds?.view;
+          return _openLobbyStats(el, {
+            ...(view && { view }),
+            entrySource:
               ds?.entrySource ||
               ga('data-entry-source') ||
-              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`);
-          return _openLobbyStats(el, { ...(view && { view }), entrySource });
+              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`),
+          });
         }
-        if (id !== 'fa-feedback-btn') e.preventDefault?.();
+        if (id !== fb) e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
       });
     }
