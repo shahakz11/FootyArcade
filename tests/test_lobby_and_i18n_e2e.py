@@ -1,4 +1,4 @@
-"""Playwright E2E tests for EN/ES arcade lobbies and #lang-switcher navigation."""
+"""Playwright E2E tests for EN/ES/PT-BR arcade lobbies, #lang-switcher navigation, and Settings backup/restore."""
 
 from __future__ import annotations
 
@@ -2364,6 +2364,279 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertIn("is-complete", (progress_el.get_attribute("class") or "").split())
 
                 guard.assert_no_errors(f"lobby 7/7 archive overflow {lang}")
+
+    def test_pt_lobby_and_representative_games_hydration(self):
+        """/pt/index.html and representative /pt/games/*.html routes hydrate cleanly with lang='pt-BR' and zero runtime errors."""
+        page, guard = self._new_guarded_page()
+        resp = page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
+        self.assertIsNotNone(resp, "/pt/index.html: navigation response was None")
+        self.assertEqual(resp.status, 200, f"/pt/index.html: expected HTTP 200, got {resp.status}")
+        page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
+
+        lobby_state = page.evaluate(
+            """() => ({
+                htmlLang: document.documentElement.lang,
+                i18nLang: window.FootyI18n?.getLang?.() || '',
+                cards: Array.from(
+                    document.querySelectorAll('section[aria-labelledby="pt-games-heading"] a[href^="/pt/games/"]')
+                ).map((el) => ({
+                    href: el.getAttribute('href') || '',
+                    title: el.querySelector('h2')?.textContent?.trim() || '',
+                })),
+            })"""
+        )
+        self.assertEqual(lobby_state["htmlLang"], "pt-BR")
+        self.assertEqual(lobby_state["i18nLang"], "pt")
+        self.assertEqual(len(lobby_state["cards"]), 12)
+        rendered_ids = {
+            c["href"].removeprefix("/pt/games/").removesuffix(".html") for c in lobby_state["cards"]
+        }
+        self.assertEqual(rendered_ids, self.expected_game_ids)
+        for card in lobby_state["cards"]:
+            self.assertTrue(
+                card["href"].startswith("/pt/games/") and card["href"].endswith(".html"),
+                f"/pt/index.html invalid card href: {card['href']!r}",
+            )
+            self.assertTrue(card["title"], f"/pt/index.html missing title for {card['href']!r}")
+
+        guard.assert_no_errors("pt lobby hydration")
+
+        representative_games = (
+            "/pt/games/played_with.html",
+            "/pt/games/top_transfers.html",
+            "/pt/games/more_or_less.html",
+            "/pt/games/passport_fc.html",
+        )
+        for route in representative_games:
+            with self.subTest(route=route):
+                g_page, g_guard = self._new_guarded_page()
+                g_page.add_init_script(
+                    """
+                    localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                    localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');
+                    """
+                )
+                g_resp = g_page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self.assertIsNotNone(g_resp, f"{route}: navigation response was None")
+                self.assertEqual(
+                    g_resp.status, 200, f"{route}: expected HTTP 200, got {g_resp.status}"
+                )
+                g_state = g_page.evaluate(
+                    """() => ({
+                        htmlLang: document.documentElement.lang,
+                        i18nLang: window.FootyI18n?.getLang?.() || '',
+                        hasFootyUI: Boolean(window.FootyUI),
+                    })"""
+                )
+                self.assertEqual(g_state["htmlLang"], "pt-BR", f"{route}: expected lang='pt-BR'")
+                self.assertEqual(
+                    g_state["i18nLang"], "pt", f"{route}: expected FootyI18n lang 'pt'"
+                )
+                self.assertTrue(g_state["hasFootyUI"], f"{route}: expected window.FootyUI")
+                g_guard.assert_no_errors(f"pt game hydration {route}")
+
+    def test_lang_switcher_en_es_pt_transitions(self):
+        """#lang-switcher navigates EN -> ES -> PT-BR -> EN across lobby and game routes with updated <html lang>."""
+        transitions = (
+            {
+                "name": "lobby_en_es_pt_en",
+                "start": "/index.html?ref=1",
+                "steps": (
+                    ("es", "/es/", "?ref=1", "es"),
+                    ("pt", "/pt/", "?ref=1", "pt-BR"),
+                    ("en", "/", "?ref=1", "en"),
+                ),
+            },
+            {
+                "name": "game_en_es_pt_en",
+                "start": "/games/played_with.html?ref=1",
+                "steps": (
+                    ("es", "/es/games/played_with.html", "?ref=1", "es"),
+                    ("pt", "/pt/games/played_with.html", "?ref=1", "pt-BR"),
+                    ("en", "/games/played_with.html", "?ref=1", "en"),
+                ),
+            },
+        )
+        for case in transitions:
+            with self.subTest(case=case["name"]):
+                page, guard = self._new_guarded_page()
+                start_resp = page.goto(f"{self.base_url}{case['start']}", wait_until="networkidle")
+                self.assertIsNotNone(start_resp)
+                self.assertEqual(start_resp.status, 200)
+
+                for target_lang, expected_path, expected_search, expected_html_lang in case[
+                    "steps"
+                ]:
+                    switcher_link = page.locator(
+                        f"#lang-switcher a[data-target-lang='{target_lang}']"
+                    )
+                    switcher_link.wait_for(state="visible", timeout=5000)
+                    with page.expect_navigation(
+                        wait_until="networkidle", timeout=10000
+                    ) as nav_info:
+                        switcher_link.click()
+                    nav_resp = nav_info.value
+                    self.assertIsNotNone(nav_resp)
+                    self.assertEqual(
+                        nav_resp.status,
+                        200,
+                        f"{case['name']} -> {target_lang}: expected HTTP 200, got {nav_resp.status}",
+                    )
+                    loc = page.evaluate(
+                        """() => ({
+                            pathname: window.location.pathname,
+                            search: window.location.search,
+                            htmlLang: document.documentElement.lang,
+                        })"""
+                    )
+                    self.assertEqual(loc["pathname"], expected_path)
+                    self.assertEqual(loc["search"], expected_search)
+                    self.assertEqual(loc["htmlLang"], expected_html_lang)
+
+                guard.assert_no_errors(case["name"])
+
+    def test_settings_backup_restore_and_localized_errors_en_es_pt(self):
+        """Settings Backup & Restore supports export/restore round-trip and localized empty/invalid errors across EN, ES, and PT-BR."""
+        cases = (
+            {
+                "lang": "en",
+                "route": "/index.html",
+                "empty_msg": "Paste a backup code or import a JSON file first.",
+                "invalid_msg": "Could not read that backup. Check that you pasted the full code or chose a Playmaker file.",
+                "success_fragment": "Data restored",
+            },
+            {
+                "lang": "es",
+                "route": "/es/index.html",
+                "empty_msg": "Pega un código de copia o selecciona un archivo JSON.",
+                "invalid_msg": "No pudimos leer esa copia. Comprueba que pegaste el código completo o elegiste un archivo de Playmaker.",
+                "success_fragment": "Datos restaurados",
+            },
+            {
+                "lang": "pt",
+                "route": "/pt/index.html",
+                "empty_msg": "Cole um código de backup ou importe um arquivo JSON primeiro.",
+                "invalid_msg": "Não foi possível ler esse backup. Confira se colou o código completo ou escolheu um arquivo do Playmaker.",
+                "success_fragment": "Dados restaurados",
+            },
+        )
+
+        for cfg in cases:
+            with self.subTest(lang=cfg["lang"], route=cfg["route"]):
+                page, guard = self._new_guarded_page()
+                page.add_init_script(
+                    """
+                    window.__copiedBackupCode = '';
+                    Object.defineProperty(navigator, 'clipboard', {
+                        configurable: true,
+                        value: {
+                            writeText: (txt) => {
+                                window.__copiedBackupCode = String(txt || '');
+                                return Promise.resolve();
+                            },
+                        },
+                    });
+                    """
+                )
+                page.goto(f"{self.base_url}{cfg['route']}", wait_until="networkidle")
+                page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
+
+                # Seed local progress to verify export/restore round-trip
+                page.evaluate(
+                    """() => {
+                        const s = new window.FootyUI.FootyStorage('top_transfers');
+                        s.recordResult(101, true, 10, 10, false, 'win');
+                    }"""
+                )
+
+                page.locator("#fa-settings-btn").click()
+                restore_btn = page.locator("#fa-backup-restore-btn")
+                restore_btn.wait_for(state="visible", timeout=5000)
+                status_el = page.locator("#fa-backup-status")
+                input_el = page.locator("#fa-backup-code-input")
+
+                # 1. Empty backup error
+                input_el.fill("")
+                restore_btn.click()
+                status_el.wait_for(state="visible", timeout=5000)
+                self.assertIn("is-error", (status_el.get_attribute("class") or "").split())
+                self.assertEqual(status_el.inner_text().strip(), cfg["empty_msg"])
+
+                # 2. Malformed JSON backup error
+                input_el.fill("{not-valid-json")
+                restore_btn.click()
+                self.assertIn("is-error", (status_el.get_attribute("class") or "").split())
+                self.assertEqual(status_el.inner_text().strip(), cfg["invalid_msg"])
+
+                # 3. Export -> wipe -> restore round-trip
+                page.locator("#fa-backup-copy-btn").click()
+                page.wait_for_function(
+                    "() => window.__copiedBackupCode.startsWith('PM1.')", timeout=5000
+                )
+                exported_code = page.evaluate("() => window.__copiedBackupCode")
+                self.assertTrue(exported_code.startswith("PM1."))
+
+                page.evaluate("() => localStorage.removeItem('footy_v2_top_transfers')")
+                self.assertIsNone(
+                    page.evaluate("() => localStorage.getItem('footy_v2_top_transfers')")
+                )
+
+                input_el.fill(exported_code)
+                restore_btn.click()
+                self.assertIn("is-success", (status_el.get_attribute("class") or "").split())
+                self.assertIn(cfg["success_fragment"], status_el.inner_text().strip())
+
+                restored = page.evaluate(
+                    "() => JSON.parse(localStorage.getItem('footy_v2_top_transfers') || 'null')"
+                )
+                self.assertIsNotNone(restored)
+                self.assertEqual(restored.get("won"), 1)
+
+                guard.assert_no_errors(f"settings backup restore {cfg['lang']}")
+
+        # 4. Verify PT-BR _BACKUP_ERROR_FALLBACKS when modal i18n keys are unavailable
+        with self.subTest(lang="pt", mode="fallback_without_modal_i18n"):
+            page, guard = self._new_guarded_page()
+            page.route(
+                "**/*footy-i18n-modals*",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="application/javascript",
+                    body="",
+                ),
+            )
+            page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
+            page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
+
+            page.locator("#fa-settings-btn").click()
+            restore_btn = page.locator("#fa-backup-restore-btn")
+            restore_btn.wait_for(state="visible", timeout=5000)
+            status_el = page.locator("#fa-backup-status")
+            input_el = page.locator("#fa-backup-code-input")
+
+            # Confirm backup_error_* keys are not in FootyI18n so _BACKUP_ERROR_FALLBACKS is exercised
+            self.assertIsNone(
+                page.evaluate(
+                    "() => window.FootyI18n?.TRANSLATIONS?.pt?.backup_error_empty ?? null"
+                )
+            )
+
+            input_el.fill("")
+            restore_btn.click()
+            status_el.wait_for(state="visible", timeout=5000)
+            self.assertEqual(
+                status_el.inner_text().strip(),
+                "Cole um código de backup ou importe um arquivo JSON primeiro.",
+            )
+
+            input_el.fill("{not-valid-json")
+            restore_btn.click()
+            self.assertEqual(
+                status_el.inner_text().strip(),
+                "Não foi possível ler esse backup. Confira se colou o código completo ou escolheu um arquivo do Playmaker.",
+            )
+
+            guard.assert_no_errors("settings backup PT-BR fallback without modal i18n")
 
 
 if __name__ == "__main__":
