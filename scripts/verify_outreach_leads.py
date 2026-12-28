@@ -68,7 +68,9 @@ from outreach_domain_checks import (  # noqa: E402
     _extract_structured_script_emails as _extract_structured_script_emails,
     _is_public_ip as _is_public_ip,
     _NoRedirectHandler as _NoRedirectHandler,
+    _resolves_to_public_ips as _default_resolves_to_public_ips,
     _resolves_to_public_ips as _resolves_to_public_ips,
+    classify_host_dns as classify_host_dns,
     extract_emails_from_html as extract_emails_from_html,
     find_parked_html_signature as is_parked_html,
     has_suspect_mx as has_suspect_mx,
@@ -979,7 +981,20 @@ def fetch_http_status(
     max_attempts = max(1, retries + 1)
 
     for hop in range(hop_limit + 1):
-        if not _resolves_to_public_ips(current_host):
+        if _resolves_to_public_ips is _default_resolves_to_public_ips:
+            dns_status = classify_host_dns(current_host)
+        else:
+            dns_status = "public" if _resolves_to_public_ips(current_host) else "non_public"
+
+        if dns_status == "dns_error":
+            return (
+                None,
+                current_url,
+                "",
+                f"DNS lookup failed (no A/AAAA records): {current_host}",
+                {},
+            )
+        if dns_status != "public":
             return (
                 None,
                 current_url,
@@ -1402,10 +1417,11 @@ def run_live_checks(
             playmaker_urls.setdefault(base_pm, []).append(label)
 
     # 2. Check MX records + email domain HTTP/TLS/redirect health & parking signatures
-    def _check_domain(domain: str) -> tuple[str, list[str], list[str], str]:
+    def _check_domain(domain: str) -> tuple[str, list[str], list[str], str, bool]:
         errs: list[str] = []
         warns: list[str] = []
         ok_body = ""
+        dns_only_failure = False
         status, exchanges = resolve_mx_records(domain, timeout=timeout)
         if status == "nxdomain":
             errs.append(f"MX NXDOMAIN for {domain}")
@@ -1430,6 +1446,9 @@ def run_live_checks(
                     f"http://{domain}", timeout=timeout
                 )
                 if http_status is None:
+                    dns_only_failure = (https_err or "").startswith("DNS lookup failed") and (
+                        http_err or ""
+                    ).startswith("DNS lookup failed")
                     warns.append(
                         f"[LIVE DOMAIN HTTP] Email domain web fetch failed for {domain} "
                         f"(HTTPS: {https_err}; HTTP: {http_err})"
@@ -1455,19 +1474,22 @@ def run_live_checks(
                 errs.append(f"Parked page signature {parked_sig!r} on domain {domain}")
             elif http_status == 200 and body:
                 ok_body = body
-        return domain, errs, warns, ok_body
+        return domain, errs, warns, ok_body, dns_only_failure
 
-    domain_results: dict[str, tuple[list[str], list[str], str]] = {}
+    domain_results: dict[str, tuple[list[str], list[str], str, bool]] = {}
     domain_ok_bodies: dict[str, str] = {}
     report.mx_checked = len(domain_to_rows)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        for domain, errs, warns, ok_body in pool.map(_check_domain, sorted(domain_to_rows)):
-            domain_results[domain] = (errs, warns, ok_body)
+        for domain, errs, warns, ok_body, dns_only_failure in pool.map(
+            _check_domain, sorted(domain_to_rows)
+        ):
+            domain_results[domain] = (errs, warns, ok_body, dns_only_failure)
             if ok_body:
                 domain_ok_bodies[domain] = ok_body
 
     # 3. Check fallback URLs + extract published contact-page emails
     confirmed_contact_rows: set[str] = set()
+    live_fallback_rows: set[str] = set()
 
     def _check_fallback(url: str) -> tuple[str, list[str], list[str], str, set[str]]:
         errs: list[str] = []
@@ -1541,6 +1563,8 @@ def run_live_checks(
         ):
             fallback_results.append((url, errs, warns))
             confirmed_contact_rows.update(confirmed_here)
+            if not errs:
+                live_fallback_rows.update(label for label, _ in fallback_to_entries[url])
             if ok_body:
                 fallback_ok_bodies[url] = ok_body
 
@@ -1576,9 +1600,10 @@ def run_live_checks(
                             )
 
     # Emit domain errors & warnings (suppressing bare-domain HTTP warnings when MX is valid
-    # and every lead on that domain has a verified contact-page or podcast RSS confirmation).
+    # and either every lead on that domain has a verified contact-page/podcast RSS confirmation,
+    # or the domain is mail-only with no A/AAAA records and every lead has a live fallback URL).
     for domain in sorted(domain_to_rows):
-        errs, warns, _ok_body = domain_results[domain]
+        errs, warns, _ok_body, dns_only_failure = domain_results[domain]
         rows_for_domain = domain_to_rows[domain]
         rows_str = ", ".join(rows_for_domain[:3])
         all_rows_confirmed = (
@@ -1586,10 +1611,18 @@ def run_live_checks(
             and bool(rows_for_domain)
             and all(row_lbl in confirmed_contact_rows for row_lbl in rows_for_domain)
         )
+        mail_only_with_live_fallback = (
+            not errs
+            and dns_only_failure
+            and bool(rows_for_domain)
+            and all(row_lbl in live_fallback_rows for row_lbl in rows_for_domain)
+        )
         for err in errs:
             report.errors.append(f"[LIVE MX/WEB] {err} (used by {rows_str})")
         for warn in warns:
-            if all_rows_confirmed and warn.startswith("[LIVE DOMAIN HTTP]"):
+            if (all_rows_confirmed or mail_only_with_live_fallback) and warn.startswith(
+                "[LIVE DOMAIN HTTP]"
+            ):
                 continue
             report.warnings.append(f"{warn} (used by {rows_str})")
 

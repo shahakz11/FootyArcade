@@ -629,8 +629,9 @@ function unauthorizedResponse() {
 
 /**
  * Validates and normalizes a raw domain input against a strict public FQDN allowlist.
- * Rejects credentials, ports, query/fragment delimiters, whitespace, IPv4/IPv6 literals,
- * and non-public/local hostnames before any outbound UrlFetchApp.fetch call.
+ * Strips matching scheme-default ports (:80 on http, :443 on https) when a scheme is present.
+ * Rejects credentials, non-default/schemeless ports, query/fragment delimiters, whitespace,
+ * IPv4/IPv6 literals, and non-public/local hostnames before any outbound UrlFetchApp.fetch call.
  */
 function validateAndNormalizeDomain(rawDomain) {
   if (typeof rawDomain !== 'string') {
@@ -642,11 +643,30 @@ function validateAndNormalizeDomain(rawDomain) {
     throw new Error('Dominio inválido');
   }
 
-  const domain = trimmed
+  const schemeMatch = trimmed.match(/^(https?):\/\//i);
+  const scheme = schemeMatch ? schemeMatch[1].toLowerCase() : '';
+  let domain = trimmed
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '')
-    .replace(/^www\./i, '')
     .toLowerCase();
+
+  if (
+    scheme &&
+    domain.indexOf('@') === -1 &&
+    domain.indexOf('[') === -1 &&
+    domain.indexOf(']') === -1 &&
+    domain.indexOf(':') !== -1
+  ) {
+    const colonIdx = domain.indexOf(':');
+    const host = domain.slice(0, colonIdx);
+    const port = domain.slice(colonIdx + 1);
+    const defaultPort = scheme === 'https' ? '443' : '80';
+    if (host && port === defaultPort) {
+      domain = host;
+    }
+  }
+
+  domain = domain.replace(/^www\./i, '');
 
   if (
     !domain ||
@@ -683,6 +703,8 @@ function normalizeHostForComparison(host) {
 /**
  * Parses an absolute http/https URL into its components without relying on the
  * browser/Node URL global (which is unavailable in Google Apps Script).
+ * Strips explicit scheme-default ports (:443 for https, :80 for http) and rejects
+ * credentials, IPv6 bracket literals, empty ports, and non-default/mismatched ports.
  */
 function parseHttpUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return null;
@@ -693,9 +715,28 @@ function parseHttpUrl(rawUrl) {
   if (!match) return null;
 
   const scheme = match[1].toLowerCase();
-  const authority = match[2].toLowerCase();
+  let authority = match[2].toLowerCase();
   const path = match[3] || '/';
   const query = match[4] || '';
+
+  if (
+    authority.indexOf('@') !== -1 ||
+    authority.indexOf('[') !== -1 ||
+    authority.indexOf(']') !== -1
+  ) {
+    return null;
+  }
+
+  if (authority.indexOf(':') !== -1) {
+    const colonIdx = authority.indexOf(':');
+    const host = authority.slice(0, colonIdx);
+    const port = authority.slice(colonIdx + 1);
+    const defaultPort = scheme === 'https' ? '443' : '80';
+    if (!host || port !== defaultPort) {
+      return null;
+    }
+    authority = host;
+  }
 
   return {
     scheme: scheme,

@@ -2005,7 +2005,8 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
                 fake_opener.open.assert_not_called()
                 m_sleep.assert_not_called()
 
-        # DNS lookup failure must fail closed without retrying or opening connections
+        # DNS lookup failure must fail closed without retrying or opening connections,
+        # returning a DNS lookup message rather than a private-IP SSRF block
         with (
             mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("NXDOMAIN")),
             mock.patch("urllib.request.build_opener") as m_build,
@@ -2017,7 +2018,8 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
                 "https://unresolvable.example/contact", retries=2, backoff_seconds=0.1
             )
         self.assertIsNone(status)
-        self.assertIn("Blocked non-public or unresolvable host", err or "")
+        self.assertIn("DNS lookup failed", err or "")
+        self.assertNotIn("Blocked non-public", err or "")
         fake_opener.open.assert_not_called()
         m_sleep.assert_not_called()
 
@@ -2278,6 +2280,150 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
         finally:
             canary_server.shutdown()
             canary_server.server_close()
+
+    def test_fetch_http_status_follows_default_port_redirects_and_rejects_bad_ports(self):
+        # 1. Explicit :443 on https and :80 on http redirects succeed with default port stripped
+        hop1 = urllib.error.HTTPError(
+            "http://depor.pe/",
+            301,
+            "Moved Permanently",
+            hdrs={"Location": "http://www.depor.pe:80/futbol"},
+            fp=None,
+        )
+        hop2 = urllib.error.HTTPError(
+            "http://www.depor.pe/futbol",
+            301,
+            "Moved Permanently",
+            hdrs={"Location": "https://www.depor.pe:443/futbol/"},
+            fp=None,
+        )
+        hop3 = FakeResponse(
+            "<html>Depor OK</html>",
+            status=200,
+            url="https://www.depor.pe/futbol/",
+        )
+        ok_opener = mock.MagicMock()
+        ok_opener.open.side_effect = [hop1, hop2, hop3]
+        with (
+            mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+            mock.patch("urllib.request.build_opener", return_value=ok_opener),
+        ):
+            status, final_url, body, err, _headers = verifier.fetch_http_status("http://depor.pe/")
+        self.assertEqual(status, 200)
+        self.assertEqual(final_url, "https://www.depor.pe/futbol/")
+        self.assertIn("Depor OK", body)
+        self.assertIsNone(err)
+        requested_urls = [call.args[0].full_url for call in ok_opener.open.call_args_list]
+        self.assertEqual(
+            requested_urls,
+            [
+                "http://depor.pe/",
+                "http://www.depor.pe/futbol",
+                "https://www.depor.pe/futbol/",
+            ],
+        )
+
+        # 2. Cross-scheme default ports, non-standard ports, empty ports, and IPv6 brackets remain blocked
+        for bad_target in (
+            "http://www.depor.pe:443/futbol",
+            "https://www.depor.pe:80/futbol",
+            "https://www.depor.pe:8443/futbol",
+            "http://www.depor.pe:8080/futbol",
+            "https://www.depor.pe:/futbol",
+            "http://[::1]:80/secret",
+        ):
+            with self.subTest(location=bad_target):
+                redir_err = urllib.error.HTTPError(
+                    "https://depor.pe/",
+                    302,
+                    "Found",
+                    hdrs={"Location": bad_target},
+                    fp=None,
+                )
+                bad_opener = mock.MagicMock()
+                bad_opener.open.side_effect = [redir_err]
+                with (
+                    mock.patch.object(verifier, "_resolves_to_public_ips", return_value=True),
+                    mock.patch("urllib.request.build_opener", return_value=bad_opener),
+                ):
+                    st, _fin, _body, err_msg, _hdrs = verifier.fetch_http_status(
+                        "https://depor.pe/"
+                    )
+                self.assertIsNone(st)
+                self.assertIn("Blocked unsafe redirect target", err_msg or "")
+                self.assertEqual(bad_opener.open.call_count, 1)
+
+    def test_run_live_checks_suppresses_warnings_for_mail_only_mx_domain_with_live_fallback(self):
+        import socket
+
+        # 1. Mail-only domain (glr.pe: valid MX, no A/AAAA) + live fallback URL -> no [LIVE DOMAIN HTTP] warning
+        mail_only_row = _make_valid_row(
+            "Libero Peru",
+            "infolibero@glr.pe",
+            fallback_url="https://libero.pe/contacto",
+            is_spanish=True,
+        )
+        # 2. Mail-only domain with valid MX but NO live fallback URL -> keeps warning
+        no_fallback_row = _make_valid_row(
+            "No Fallback Mail",
+            "editor@mailonly-nofb.example",
+            fallback_url="@mailonly_handle",
+        )
+        # 3. Private-IP DNS domain with valid MX + live fallback URL -> MUST still warn (SSRF not suppressed)
+        private_ip_row = _make_valid_row(
+            "Private DNS Co",
+            "editor@private-ssrf.example",
+            fallback_url="https://public-site.example/contact",
+        )
+        report = verifier.validate_offline_rows(
+            [no_fallback_row, private_ip_row], [mail_only_row], min_en=1, min_es=1
+        )
+
+        def fake_getaddrinfo(host, port, type=0):
+            if host in ("glr.pe", "mailonly-nofb.example"):
+                raise socket.gaierror("No address associated with hostname")
+            if host == "private-ssrf.example":
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+        def fake_open(req, timeout=10):
+            return FakeResponse(
+                "<html><body>JS-rendered contact page</body></html>", 200, req.full_url
+            )
+
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_open
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch("socket.getaddrinfo", side_effect=fake_getaddrinfo),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            verifier.run_live_checks(
+                [no_fallback_row, private_ip_row], [mail_only_row], report, timeout=2, max_workers=2
+            )
+
+        domain_http_warnings = [w for w in report.warnings if "[LIVE DOMAIN HTTP]" in w]
+        self.assertFalse(
+            any("glr.pe" in w for w in domain_http_warnings),
+            f"Expected mail-only glr.pe with live fallback to suppress warning, got: {domain_http_warnings}",
+        )
+        self.assertTrue(
+            any(
+                "mailonly-nofb.example" in w and "DNS lookup failed" in w
+                for w in domain_http_warnings
+            ),
+            f"Expected DNS lookup warning for mail-only domain without fallback, got: {domain_http_warnings}",
+        )
+        self.assertTrue(
+            any(
+                "private-ssrf.example" in w and "Blocked non-public" in w
+                for w in domain_http_warnings
+            ),
+            f"Expected SSRF warning to remain for private-IP domain, got: {domain_http_warnings}",
+        )
 
 
 if __name__ == "__main__":
