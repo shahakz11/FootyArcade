@@ -1042,6 +1042,9 @@ async function runTests() {
             './es/offline.html': createMockResponse('<html>ES OFFLINE FALLBACK</html>', {
               status: 200,
             }),
+            './pt/offline.html': createMockResponse('<html>PT OFFLINE FALLBACK</html>', {
+              status: 200,
+            }),
           },
         },
       }
@@ -1050,13 +1053,17 @@ async function runTests() {
     // Cache both bare directory routes and query-parameterized manifest start_url variants
     const lobbyRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
-      urls: ['/?utm_source=pwa&utm_medium=homescreen', '/es/?utm_source=pwa&utm_medium=homescreen'],
+      urls: [
+        '/?utm_source=pwa&utm_medium=homescreen',
+        '/es/?utm_source=pwa&utm_medium=homescreen',
+        '/pt/?utm_source=pwa&utm_medium=homescreen',
+      ],
       dateKey: '2026-12-26',
     });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(lobbyRes.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 2,
-      totalCount: 2,
+      cachedCount: 3,
+      totalCount: 3,
       ready: true,
       dateKey: '2026-12-26',
     });
@@ -1071,12 +1078,20 @@ async function runTests() {
       'ES lobby route must be stored under canonical key https://playmaker.best/es/'
     );
     assert.ok(
+      cacheMap.has('https://playmaker.best/pt/'),
+      'PT lobby route must be stored under canonical key https://playmaker.best/pt/'
+    );
+    assert.ok(
       !cacheMap.has('https://playmaker.best/?utm_source=pwa&utm_medium=homescreen'),
       'EN lobby route cache key must strip query parameters'
     );
     assert.ok(
       !cacheMap.has('https://playmaker.best/es/?utm_source=pwa&utm_medium=homescreen'),
       'ES lobby route cache key must strip query parameters'
+    );
+    assert.ok(
+      !cacheMap.has('https://playmaker.best/pt/?utm_source=pwa&utm_medium=homescreen'),
+      'PT lobby route cache key must strip query parameters'
     );
 
     // Go offline and verify manifest start_url and bare directory navigations replay the cached lobbies
@@ -1099,6 +1114,16 @@ async function runTests() {
     assert.ok(
       esStartNav.response._body.includes('lobby:https://playmaker.best/es/'),
       `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
+    );
+
+    const ptStartNav = await harness.dispatchFetch(
+      'https://playmaker.best/pt/?utm_source=pwa&utm_medium=homescreen',
+      { mode: 'navigate', destination: 'document' }
+    );
+    assert.strictEqual(ptStartNav.response.status, 200);
+    assert.ok(
+      ptStartNav.response._body.includes('lobby:https://playmaker.best/pt/'),
+      `Expected cached PT lobby HTML for offline start_url, got ${ptStartNav.response._body}`
     );
 
     // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route and /games.json (56 URLs, including footy-gameplay-deferred.min.css and daily-scorecard-share-*.js)
@@ -1125,8 +1150,13 @@ async function runTests() {
         lobbySandbox.FootyLobby.FALLBACK_GAMES,
         'es'
       );
+      const ptPack = lobbySandbox.FootyLobby.buildDailyPackUrls(
+        lobbySandbox.FootyLobby.FALLBACK_GAMES,
+        'pt'
+      );
       assert.ok(enPack.includes('/'), `${relPath}: EN daily pack must include '/'`);
       assert.ok(!enPack.includes('/es/'), `${relPath}: EN daily pack must not include '/es/'`);
+      assert.ok(!enPack.includes('/pt/'), `${relPath}: EN daily pack must not include '/pt/'`);
       assert.ok(
         enPack.includes('/games.json'),
         `${relPath}: EN daily pack must include '/games.json'`
@@ -1146,6 +1176,7 @@ async function runTests() {
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
+      assert.ok(!esPack.includes('/pt/'), `${relPath}: ES daily pack must not include '/pt/'`);
       assert.ok(
         esPack.includes('/games.json'),
         `${relPath}: ES daily pack must include '/games.json'`
@@ -1163,10 +1194,48 @@ async function runTests() {
         56,
         `${relPath}: ES daily pack must contain 56 URLs, got ${esPack.length}`
       );
+      assert.ok(ptPack.includes('/pt/'), `${relPath}: PT daily pack must include '/pt/'`);
+      assert.ok(!ptPack.includes('/'), `${relPath}: PT daily pack must not include '/'`);
+      assert.ok(!ptPack.includes('/es/'), `${relPath}: PT daily pack must not include '/es/'`);
+      assert.ok(
+        ptPack.includes('/games.json'),
+        `${relPath}: PT daily pack must include '/games.json'`
+      );
+      assert.ok(
+        ptPack.some((u) => u.startsWith('/games/footy-i18n.pt.min.js')),
+        `${relPath}: PT daily pack must include footy-i18n.pt.min.js`
+      );
+      assert.ok(
+        !ptPack.some(
+          (u) =>
+            u.startsWith('/games/footy-i18n.en.min.js') ||
+            u.startsWith('/games/footy-i18n.es.min.js')
+        ),
+        `${relPath}: PT daily pack must not include EN or ES i18n bundles`
+      );
+      assert.ok(
+        ptPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
+        `${relPath}: PT daily pack must include footy-gameplay-deferred.min.css`
+      );
+      assert.ok(
+        ptPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: PT daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
+      for (const g of lobbySandbox.FootyLobby.FALLBACK_GAMES) {
+        assert.ok(
+          ptPack.includes(`/pt/games/${g.id}.html`),
+          `${relPath}: PT daily pack missing /pt/games/${g.id}.html`
+        );
+      }
+      assert.strictEqual(
+        ptPack.length,
+        56,
+        `${relPath}: PT daily pack must contain 56 URLs, got ${ptPack.length}`
+      );
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 55 localized URLs including /games.json'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches /, /es/, and /pt/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 56 localized URLs including /games.json'
     );
   }
 
@@ -1337,11 +1406,15 @@ async function runTests() {
     for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
       const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 
-      for (const lang of ['en', 'es']) {
-        const expectedIdleLabel = lang === 'es' ? 'Guardar Offline' : 'Save Offline';
-        const expectedSavingLabel = lang === 'es' ? 'Guardando...' : 'Saving...';
-        const expectedStorageSubstr = lang === 'es' ? 'almacenamiento' : 'storage';
-        const expectedRetrySubstr = lang === 'es' ? 'Inténtalo de nuevo' : 'try again';
+      for (const lang of ['en', 'es', 'pt']) {
+        const expectedIdleLabel =
+          lang === 'pt' ? 'Salvar Offline' : lang === 'es' ? 'Guardar Offline' : 'Save Offline';
+        const expectedSavingLabel =
+          lang === 'pt' ? 'Salvando...' : lang === 'es' ? 'Guardando...' : 'Saving...';
+        const expectedStorageSubstr =
+          lang === 'pt' ? 'armazenamento' : lang === 'es' ? 'almacenamiento' : 'storage';
+        const expectedRetrySubstr =
+          lang === 'pt' ? 'Tente novamente' : lang === 'es' ? 'Inténtalo de nuevo' : 'try again';
 
         const pillEl = createFakeEl('fa-hub-offline-pill');
         const stripEl = createFakeEl('fa-daily-progress-strip');
@@ -1452,8 +1525,12 @@ async function runTests() {
 
         vm.runInNewContext(lobbyCode, lobbySandbox, { filename: relPath });
 
-        // Initialize lobby and render daily strip containing #fa-hub-offline-pill
-        lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+        // Initialize lobby (or lightweight PT offline pill mount) containing #fa-hub-offline-pill
+        if (lang === 'pt') {
+          lobbySandbox.FootyLobby.initOfflinePackPill({ lang: 'pt' });
+        } else {
+          lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+        }
         await Promise.resolve();
         await Promise.resolve();
 
@@ -1615,14 +1692,42 @@ async function runTests() {
         assert.strictEqual(rejectPackEvents[0].payload.outcome_reason, 'security_error');
 
         // 10d. Returning visit with valid daily pack stamp emits cache_reuse once per session
+        //      and preserves cross-locale isolation (EN/ES stamps do not mark PT ready)
         trackedEvents.length = 0;
         const todayUtc = new Date().toISOString().slice(0, 10);
-        storage.set('footy_offline_pack_v1', JSON.stringify({ [lang]: `${lang}|90|${todayUtc}` }));
+        if (lang === 'pt') {
+          storage.set(
+            'footy_offline_pack_v1',
+            JSON.stringify({ en: `en|90|${todayUtc}`, es: `es|90|${todayUtc}` })
+          );
+          swReadyFactory = () => Promise.resolve({ active: { postMessage: () => {} } });
+          lobbySandbox.FootyLobby.initOfflinePackPill({ lang: 'pt' });
+          await new Promise((resolve) => setImmediate(resolve));
+          assert.strictEqual(
+            pillEl.getAttribute('data-offline-state'),
+            'save',
+            `${relPath}: EN/ES stamps must not mark PT-BR offline pack as ready`
+          );
+        }
+        storage.set(
+          'footy_offline_pack_v1',
+          JSON.stringify({
+            ...(lang === 'pt' ? { en: `en|90|${todayUtc}`, es: `es|90|${todayUtc}` } : {}),
+            [lang]: `${lang}|90|${todayUtc}`,
+          })
+        );
         swReadyFactory = () => Promise.resolve({ active: { postMessage: () => {} } });
-        lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
-        await new Promise((resolve) => setImmediate(resolve));
-        lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
-        await new Promise((resolve) => setImmediate(resolve));
+        if (lang === 'pt') {
+          lobbySandbox.FootyLobby.initOfflinePackPill({ lang: 'pt' });
+          await new Promise((resolve) => setImmediate(resolve));
+          lobbySandbox.FootyLobby.initOfflinePackPill({ lang: 'pt' });
+          await new Promise((resolve) => setImmediate(resolve));
+        } else {
+          lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+          await new Promise((resolve) => setImmediate(resolve));
+          lobbySandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: '' });
+          await new Promise((resolve) => setImmediate(resolve));
+        }
         const reuseEvents = trackedEvents.filter(
           (e) => e.name === 'offline_pack_ready' && e.payload?.trigger_source === 'cache_reuse'
         );
@@ -1639,7 +1744,7 @@ async function runTests() {
     }
 
     console.log(
-      '✓ 10. FootyLobby #fa-hub-offline-pill resets to clickable EN/ES idle state and emits error toasts on failure, timeout, and sw.ready rejection'
+      '✓ 10. FootyLobby #fa-hub-offline-pill resets to clickable EN/ES/PT idle state and emits error toasts on failure, timeout, and sw.ready rejection'
     );
   }
 
