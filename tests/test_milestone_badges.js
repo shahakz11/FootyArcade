@@ -546,6 +546,7 @@ async function runTests() {
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
     value: {
+      maxTouchPoints: 5,
       canShare: (p) => Boolean(p && Array.isArray(p.files) && p.files.length === 1),
       share: async (p) => {
         sharedPayload = p;
