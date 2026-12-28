@@ -503,11 +503,40 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         )
         self.assertGreater(sitemap_total, 0, "Expected non-zero canonical URLs in sitemaps")
 
-        # Accurate 8 League Hubs, 40 Club Hubs, 16 Nation Hubs, 180 dated answer archives (dynamic sitemap total), UEFA Europa League, FIFA World Cup / Mundial, Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
+        # Dynamically compute canonical hub counts from live directories
+        en_league_hub_count = sum(
+            1
+            for p in (REPO_ROOT / "leagues").iterdir()
+            if p.is_dir() and (p / "index.html").is_file()
+        )
+        es_league_hub_count = sum(
+            1
+            for p in (REPO_ROOT / "es" / "ligas").iterdir()
+            if p.is_dir() and (p / "index.html").is_file()
+        )
+        en_award_hub_count = sum(
+            1
+            for p in (REPO_ROOT / "awards").iterdir()
+            if p.is_dir() and (p / "index.html").is_file()
+        )
+        es_award_hub_count = sum(
+            1
+            for p in (REPO_ROOT / "es" / "premios").iterdir()
+            if p.is_dir() and (p / "index.html").is_file()
+        )
+        self.assertGreaterEqual(en_league_hub_count, 10)
+        self.assertEqual(en_league_hub_count, es_league_hub_count)
+        self.assertGreaterEqual(en_award_hub_count, 3)
+        self.assertEqual(en_award_hub_count, es_award_hub_count)
+
+        # Accurate dynamic League Hubs & Award Hubs, 40 Club Hubs, 16 Nation Hubs, 180 dated answer archives (dynamic sitemap total), PT-BR availability, consent-init ?league= regex, Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
         for stale_scale in (
             "98 bilingual",
             "7 LEAGUE HUBS",
             "7 League Hubs",
+            "8 LEAGUE HUBS",
+            "8 League Hubs",
+            "1 Award Hub",
             "568 canonical",
             "568 bilingual",
             "568 Canonical",
@@ -519,6 +548,9 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "98 páginas",
             "7 HUBS DE LIGA",
             "7 Hubs de Liga",
+            "8 HUBS DE LIGA",
+            "8 Hubs de Liga",
+            "1 Hub de Premios",
             "568 páginas",
             "568 Páginas",
         ):
@@ -527,10 +559,16 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             )
 
         for token in (
-            "8 LEAGUE HUBS",
+            f"{en_league_hub_count} LEAGUE HUBS",
+            f"{en_league_hub_count} League Hubs",
+            f"{en_award_hub_count} Award Hubs",
+            "Brazilian Portuguese",
+            '"Portuguese"',
+            "copa-libertadores|brasileirao",
             "UEFA Europa League",
             "FIFA World Cup",
-            f"{sitemap_total} canonical trilingual",
+            f"{sitemap_total} canonical",
+            f"{sitemap_total} canonical pages in English, Spanish, and Brazilian Portuguese",
             f"{sitemap_total} Canonical Pages",
             'hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"',
             "40 Club Hubs",
@@ -561,10 +599,16 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             self.assertIn(token, en_html, f"Missing {token!r} in marketing.html")
 
         for token in (
-            "8 HUBS DE LIGA",
+            f"{es_league_hub_count} HUBS DE LIGA",
+            f"{es_league_hub_count} Hubs de Liga",
+            f"{es_award_hub_count} Hubs de Premios",
+            "portugués de Brasil",
+            '"Portuguese"',
+            "copa-libertadores|brasileirao",
             "UEFA Europa League",
             "Mundial",
-            f"{sitemap_total} páginas canónicas trilingües",
+            f"{sitemap_total} páginas canónicas",
+            f"{sitemap_total} páginas canónicas en español, inglés y portugués de Brasil",
             f"{sitemap_total} Páginas Canónicas",
             'hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"',
             "40 Hubs de Club",
