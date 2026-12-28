@@ -130,7 +130,9 @@ export function bootstrapFootyRuntime(
     const q = global.location?.search || '';
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
+      /(?:^|[?&])utm_medium=(?:outreach_(?:email|social_dm|web_form)|shorts|reels|social)(?:&|$)/i.test(
+        q
+      )
     ) {
       onOutreach?.();
     }
