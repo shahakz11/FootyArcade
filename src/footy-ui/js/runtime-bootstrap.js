@@ -76,7 +76,7 @@ export function bootstrapFootyRuntime(
     global.FootyUI || {},
     {
       FootyAnnouncer,
-      announce: FootyAnnouncer.announce.bind(FootyAnnouncer),
+      announce: FootyAnnouncer.announce,
       FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
       initBypassAndLandmarks,
       FootyStorage,
@@ -140,10 +140,10 @@ export function bootstrapFootyRuntime(
     if (/web_push/.test(q)) ui.trackPushLanding?.(global);
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-    const sw = globalThis.navigator?.serviceWorker;
+    const sw = typeof navigator < 'u' && navigator.serviceWorker;
     if (sw) {
       const regSW = () => sw.register('/sw.js').catch(() => {});
-      if (d.readyState?.[0] === 'c') regSW();
+      if (d.readyState === 'complete') regSW();
       else global.addEventListener('load', regSW, { once: true });
     }
     onPwaInstall?.();
@@ -151,8 +151,8 @@ export function bootstrapFootyRuntime(
     runtimeState._initDelegatedAnalytics?.();
     onAfterBoot?.(daily);
   };
-  const rs = d.readyState?.[0];
-  if (rs === 'l' || (deferInteractive && rs === 'i')) {
+  const rs = d.readyState;
+  if (deferInteractive ? rs !== 'complete' : rs === 'loading') {
     d.addEventListener('DOMContentLoaded', boot);
   } else boot();
 }

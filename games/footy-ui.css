@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=157) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=158) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1742,7 +1742,8 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   opacity: 0.85;
   cursor: default;
 }
-html[lang=es] .fa-offline-pill {
+html[lang=es] .fa-offline-pill,
+html[lang^=pt] .fa-offline-pill {
   min-width: 8.5rem;
 }
 @media (max-width: 639px), (pointer: coarse) {
