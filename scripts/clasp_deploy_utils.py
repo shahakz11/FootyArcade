@@ -6,11 +6,14 @@ Shared constants and helper functions used by both `scripts/deploy_gas.py`
 (Playmaker backend) and `scripts/deploy_gas_outreach.py` (Outreach project).
 """
 
+import atexit
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -644,18 +647,127 @@ def prune_stale_deployments(
     return pruned
 
 
-def rollback_clasp_deployment(
-    cwd: str,
-    deployment_id: str,
-    prior_version: int,
-    reason: str = "post-deploy health check failed",
+def cleanup_head_snapshot(snapshot_dir: str | None) -> None:
+    """Remove a temporary @HEAD snapshot directory if it still exists."""
+    if snapshot_dir and os.path.isdir(snapshot_dir):
+        shutil.rmtree(snapshot_dir, ignore_errors=True)
+
+
+def snapshot_clasp_head(cwd: str, root_dir: str = ROOT_DIR) -> str:
+    """Snapshot the live remote @HEAD Apps Script files into an isolated temp workspace.
+
+    Copies ``.clasp.json`` (normalizing ``rootDir`` to ``"."``) and any
+    ``.claspignore`` from ``cwd`` into a fresh temporary directory, then runs
+    ``clasp pull``. Raises ``RuntimeError`` (and cleans up the temp directory)
+    if config preparation or ``clasp pull`` fails.
+    """
+    src_clasp_json = os.path.join(cwd, ".clasp.json")
+    if not os.path.isfile(src_clasp_json):
+        raise RuntimeError(f"Cannot snapshot @HEAD: .clasp.json missing at {src_clasp_json}")
+
+    snapshot_dir = tempfile.mkdtemp(prefix="clasp-head-snapshot-")
+    try:
+        with open(src_clasp_json, encoding="utf-8") as fh:
+            clasp_cfg = json.load(fh)
+        if not isinstance(clasp_cfg, dict):
+            raise RuntimeError(f"Invalid .clasp.json structure at {src_clasp_json}")
+        normalized_cfg = dict(clasp_cfg)
+        normalized_cfg["rootDir"] = "."
+        with open(os.path.join(snapshot_dir, ".clasp.json"), "w", encoding="utf-8") as fh:
+            json.dump(normalized_cfg, fh, indent=2)
+
+        src_claspignore = os.path.join(cwd, ".claspignore")
+        if os.path.isfile(src_claspignore):
+            shutil.copy2(src_claspignore, os.path.join(snapshot_dir, ".claspignore"))
+
+        pull_cmd = build_clasp_cmd(["pull"], root_dir=root_dir)
+        pull_res = subprocess.run(pull_cmd, cwd=snapshot_dir, capture_output=True, text=True)
+        if pull_res.returncode != 0:
+            detail = (pull_res.stderr or pull_res.stdout or "").strip()
+            raise RuntimeError(
+                f"clasp pull @HEAD snapshot failed (exit {pull_res.returncode}): {detail}"
+            )
+    except Exception:
+        cleanup_head_snapshot(snapshot_dir)
+        raise
+
+    atexit.register(cleanup_head_snapshot, snapshot_dir)
+    return snapshot_dir
+
+
+def restore_clasp_head(
+    snapshot_dir: str,
     deploy_label: str = "deployment",
     root_dir: str = ROOT_DIR,
 ) -> tuple[bool, str]:
-    """Roll back a pinned Web App deployment to its captured prior version via `-V`."""
-    if not isinstance(prior_version, int) or isinstance(prior_version, bool) or prior_version <= 0:
+    """Push a previously captured @HEAD snapshot back to the Apps Script project."""
+    if not snapshot_dir or not os.path.isdir(snapshot_dir):
+        msg = (
+            f"CRITICAL: Cannot restore @HEAD for {deploy_label}: "
+            f"snapshot directory missing ({snapshot_dir!r})."
+        )
+        print(f"::error::{msg}")
+        print(f"❌ {msg}")
+        return False, msg
+
+    snapshot_clasp_json = os.path.join(snapshot_dir, ".clasp.json")
+    if not os.path.isfile(snapshot_clasp_json):
+        msg = (
+            f"CRITICAL: Cannot restore @HEAD for {deploy_label}: "
+            f".clasp.json missing in snapshot directory {snapshot_dir!r}."
+        )
+        print(f"::error::{msg}")
+        print(f"❌ {msg}")
+        return False, msg
+
+    print(f"⏪ Restoring @HEAD for {deploy_label} from pre-deploy snapshot...")
+    push_cmd = build_clasp_cmd(["push", "-f"], root_dir=root_dir)
+    push_res = subprocess.run(push_cmd, cwd=snapshot_dir, capture_output=True, text=True)
+    if push_res.returncode != 0:
+        detail = (push_res.stderr or push_res.stdout or "").strip()
+        msg = f"CRITICAL: Failed to restore @HEAD for {deploy_label} via clasp push -f: {detail}"
+        print(f"::error::{msg}")
+        print(f"❌ {msg}")
+        return False, msg
+
+    if push_res.stdout.strip():
+        print(push_res.stdout.strip())
+    msg = f"Restored @HEAD for {deploy_label} from pre-deploy snapshot."
+    print(f"✅ {msg}")
+    return True, msg
+
+
+def rollback_clasp_deployment(
+    cwd: str,
+    deployment_id: str,
+    prior_version: int | None,
+    reason: str = "post-deploy health check failed",
+    deploy_label: str = "deployment",
+    root_dir: str = ROOT_DIR,
+    head_snapshot_dir: str | None = None,
+) -> tuple[bool, str]:
+    """Restore @HEAD (when snapshotted) and roll back a pinned deployment to ``prior_version``."""
+    has_valid_prior = (
+        isinstance(prior_version, int) and not isinstance(prior_version, bool) and prior_version > 0
+    )
+
+    head_ok = True
+    head_msg = ""
+    if head_snapshot_dir is not None:
+        head_ok, head_msg = restore_clasp_head(
+            snapshot_dir=head_snapshot_dir,
+            deploy_label=deploy_label,
+            root_dir=root_dir,
+        )
+
+    if not has_valid_prior:
         msg = f"Cannot roll back {deploy_label} {deployment_id}: invalid prior version {prior_version!r}."
         print(f"⚠️ {msg}")
+        if head_snapshot_dir is not None:
+            combined = f"{head_msg} {msg}"
+            if not head_ok:
+                print(f"::error::CRITICAL: Partial rollback failure: {combined}")
+            return False, combined
         return False, msg
 
     clean_reason = " ".join((reason or "post-deploy health check failed").split())[:120]
@@ -671,15 +783,32 @@ def rollback_clasp_deployment(
     res = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if res.returncode != 0:
         detail = (res.stderr or res.stdout or "").strip()
-        msg = f"Rollback of {deploy_label} {deployment_id} to @{prior_version} failed: {detail}"
-        print(f"❌ {msg}")
-        return False, msg
+        deploy_msg = (
+            f"CRITICAL: Rollback of {deploy_label} {deployment_id} to @{prior_version} "
+            f"failed: {detail}"
+        )
+        print(f"::error::{deploy_msg}")
+        print(f"❌ {deploy_msg}")
+        if head_snapshot_dir is not None:
+            return False, f"{head_msg} {deploy_msg}"
+        return False, deploy_msg
 
     if res.stdout.strip():
         print(res.stdout.strip())
-    msg = f"Rolled back {deploy_label} {deployment_id} to version @{prior_version}."
-    print(f"✅ {msg}")
-    return True, msg
+    deploy_msg = f"Rolled back {deploy_label} {deployment_id} to version @{prior_version}."
+    print(f"✅ {deploy_msg}")
+
+    if head_snapshot_dir is not None:
+        if not head_ok:
+            combined = (
+                f"CRITICAL: Partial rollback — {deploy_msg} However, @HEAD restoration failed: "
+                f"{head_msg}"
+            )
+            print(f"::error::{combined}")
+            print(f"❌ {combined}")
+            return False, combined
+        return True, f"{head_msg} {deploy_msg}"
+    return True, deploy_msg
 
 
 def run_clasp_push_and_deploy(
@@ -695,7 +824,7 @@ def run_clasp_push_and_deploy(
     allow_version_limit_override: bool = False,
     prune_stale: bool = False,
 ) -> dict:
-    """Inspect project quota/state, push Apps Script sources, and update the pinned deployment."""
+    """Inspect project quota/state, snapshot @HEAD, push sources, and update pinned deployment."""
     try:
         inspection = inspect_clasp_project(
             cwd=cwd,
@@ -720,10 +849,18 @@ def run_clasp_push_and_deploy(
             root_dir=root_dir,
         )
 
+    print(f"📸 Snapshotting remote @HEAD for {deploy_label} before push...")
+    try:
+        head_snapshot_dir = snapshot_clasp_head(cwd=cwd, root_dir=root_dir)
+    except RuntimeError as exc:
+        print(f"❌ Pre-deploy @HEAD snapshot failed (aborting before clasp push): {exc}")
+        sys.exit(1)
+
     print(f"📤 {push_label}")
     push_cmd = build_clasp_cmd(["push", "-f"], root_dir=root_dir)
     push_res = subprocess.run(push_cmd, cwd=cwd, capture_output=True, text=True)
     if push_res.returncode != 0:
+        cleanup_head_snapshot(head_snapshot_dir)
         print(f"❌ clasp push failed:\n{push_res.stderr or push_res.stdout}")
         sys.exit(push_res.returncode)
     if push_res.stdout.strip():
@@ -738,6 +875,14 @@ def run_clasp_push_and_deploy(
     deploy_res = subprocess.run(deploy_cmd, cwd=cwd, capture_output=True, text=True)
     if deploy_res.returncode != 0:
         print(f"❌ clasp deploy failed:\n{deploy_res.stderr or deploy_res.stdout}")
+        try:
+            restore_clasp_head(
+                snapshot_dir=head_snapshot_dir,
+                deploy_label=deploy_label,
+                root_dir=root_dir,
+            )
+        finally:
+            cleanup_head_snapshot(head_snapshot_dir)
         sys.exit(deploy_res.returncode)
     if deploy_res.stdout.strip():
         print(deploy_res.stdout.strip())
@@ -747,4 +892,5 @@ def run_clasp_push_and_deploy(
         "prior_version": inspection["prior_version"],
         "version_count": inspection["version_count"],
         "pruned_deployments": pruned_deployments,
+        "head_snapshot_dir": head_snapshot_dir,
     }
