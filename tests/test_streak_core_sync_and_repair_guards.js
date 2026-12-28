@@ -67,6 +67,7 @@ async function run() {
   );
   const {
     getArcadeStreakState,
+    recordArcadeDailyPlay,
     recordYesterdayRepair,
     computeArcadeStreakMetrics,
     readAllDailyGameRecords,
@@ -552,6 +553,61 @@ async function run() {
     assert.strictEqual(res15.arcadeStreakUpdate.freezeEarned, true);
     assert.strictEqual(res15.arcadeStreakUpdate.freezes, 1);
     assert.strictEqual(res15.arcadeStreakUpdate.lastEarnedAtStreak, 15);
+  });
+
+  // Hardened freeze redemption: recovers full pre-gap streak even if stored state.current was zeroed
+  test('recordArcadeDailyPlay recovers full streak when stored state.current is 0 with freezes > 0', () => {
+    const history = {};
+    for (let i = 2; i <= 11; i++) {
+      history[50 - i] = {
+        won: true,
+        outcome: 'win',
+        score: 5,
+        maxScore: 5,
+        date: shiftUtc(today, -i),
+      };
+    }
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 10,
+        won: 10,
+        streak: 10,
+        bestStreak: 10,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 48,
+        history,
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 0,
+        best: 10,
+        freezes: 1,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    const todayRes = recordArcadeDailyPlay(today);
+    assert.strictEqual(todayRes.freezeUsed, true, 'Must consume banked freeze on diff === 2');
+    assert.strictEqual(todayRes.freezes, 0);
+    assert.strictEqual(
+      todayRes.current,
+      11,
+      'Must recover 10-day streak from daily records and increment to 11'
+    );
+    assert.strictEqual(todayRes.best, 11);
+    assert.strictEqual(todayRes.lastEarnedAtStreak, 10);
+    assert.ok(todayRes.frozenDates.includes(d1));
+
+    const tomorrowRes = recordArcadeDailyPlay(shiftUtc(today, 1));
+    assert.strictEqual(tomorrowRes.current, 12);
+    assert.strictEqual(
+      tomorrowRes.lastEarnedAtStreak,
+      10,
+      'Next-day play must keep lastEarnedAtStreak at 10'
+    );
   });
 
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');
