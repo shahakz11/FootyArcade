@@ -13646,10 +13646,11 @@
   const REMINDER_PREFS_STORAGE_KEY = 'footy_v2_reminder_prefs';
   const DEFAULT_REMINDER_TIME = '09:00';
   const PUSH_API_ORIGIN = 'https://push.playmaker.best';
+  const PUSH_FETCH_TIMEOUT_MS = 8000;
   // Public VAPID applicationServerKey (base64url-encoded 65-byte uncompressed P-256 point).
-  // Override at runtime via window.__FA_VAPID_PUBLIC_KEY__ when deploying a custom push worker.
-  const PUSH_VAPID_PUBLIC_KEY =
-    'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+  // Supplied at runtime via window.__FA_VAPID_PUBLIC_KEY__ or fetched from GET /api/push/config.
+  const PUSH_VAPID_PUBLIC_KEY = '';
+  let _cachedVapidPublicKey = '';
   const REMINDER_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
   const REMINDER_DURATION_MINUTES = 15;
   const ICS_FILENAME = 'playmaker-daily-reminder.ics';
@@ -14038,7 +14039,31 @@
     return PUSH_API_ORIGIN;
   }
 
-  function _resolveVapidPublicKey(explicitKey) {
+  function _resolveTimeoutMs(explicitTimeoutMs) {
+    return Number.isFinite(explicitTimeoutMs) && explicitTimeoutMs > 0
+      ? explicitTimeoutMs
+      : PUSH_FETCH_TIMEOUT_MS;
+  }
+
+  async function _fetchWithTimeout(fetchFn, url, init = {}, timeoutMs = PUSH_FETCH_TIMEOUT_MS) {
+    const effectiveTimeout = _resolveTimeoutMs(timeoutMs);
+    if (typeof AbortController !== 'function') {
+      return await fetchFn(url, init);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      try {
+        controller.abort();
+      } catch (_) {}
+    }, effectiveTimeout);
+    try {
+      return await fetchFn(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function _resolveVapidPublicKey(explicitKey, opts = {}) {
     if (typeof explicitKey === 'string' && explicitKey.trim()) return explicitKey.trim();
     if (
       typeof window !== 'undefined' &&
@@ -14047,7 +14072,28 @@
     ) {
       return window.__FA_VAPID_PUBLIC_KEY__.trim();
     }
-    return PUSH_VAPID_PUBLIC_KEY;
+    if (_cachedVapidPublicKey) return _cachedVapidPublicKey;
+    if (PUSH_VAPID_PUBLIC_KEY) return PUSH_VAPID_PUBLIC_KEY;
+
+    const fetchFn = opts.fetchFn;
+    const apiOrigin = opts.apiOrigin || _resolvePushApiOrigin(opts.explicitApiOrigin);
+    if (fetchFn && !opts.skipNetwork) {
+      const res = await _fetchWithTimeout(
+        fetchFn,
+        `${apiOrigin}/api/push/config`,
+        { method: 'GET', headers: { Accept: 'application/json' } },
+        opts.timeoutMs
+      );
+      if (res && res.ok && typeof res.json === 'function') {
+        const data = await res.json();
+        const key = typeof data?.vapidPublicKey === 'string' ? data.vapidPublicKey.trim() : '';
+        if (key) {
+          _cachedVapidPublicKey = key;
+          return key;
+        }
+      }
+    }
+    return '';
   }
 
   function getPushSupportState() {
@@ -14152,20 +14198,6 @@
           return { ok: false, reason: 'sw_unavailable' };
         }
 
-        let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          const vapidKey = _resolveVapidPublicKey(opts.vapidPublicKey);
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidKey),
-          });
-        }
-
-        const serialized = _serializeSubscriptionKeys(sub);
-        if (!serialized.endpoint) {
-          return { ok: false, reason: 'subscription_invalid' };
-        }
-
         const timeZone = resolveLocalTimeZone(opts.timeZone) || 'UTC';
         const locale = lang;
         const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
@@ -14176,18 +14208,45 @@
               ? fetch
               : null;
 
-        if (fetchFn && !opts.skipNetwork) {
-          const res = await fetchFn(`${apiOrigin}/api/push/subscribe`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              endpoint: serialized.endpoint,
-              keys: serialized.keys,
-              time,
-              timeZone,
-              locale,
-            }),
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
+            apiOrigin,
+            fetchFn,
+            skipNetwork: opts.skipNetwork,
+            timeoutMs: opts.timeoutMs,
           });
+          if (!vapidKey) {
+            return { ok: false, reason: 'vapid_unavailable' };
+          }
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(vapidKey),
+          });
+        }
+
+        const serialized = _serializeSubscriptionKeys(sub);
+        if (!serialized.endpoint || !serialized.keys.p256dh || !serialized.keys.auth) {
+          return { ok: false, reason: 'subscription_invalid' };
+        }
+
+        if (fetchFn && !opts.skipNetwork) {
+          const res = await _fetchWithTimeout(
+            fetchFn,
+            `${apiOrigin}/api/push/subscribe`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                endpoint: serialized.endpoint,
+                keys: serialized.keys,
+                time,
+                timeZone,
+                locale,
+              }),
+            },
+            opts.timeoutMs
+          );
           if (!res || !res.ok) {
             return { ok: false, reason: 'api_error', status: res?.status || 0 };
           }
@@ -14218,6 +14277,9 @@
 
         return { ok: true, time, timeZone, locale, endpoint: serialized.endpoint, prefs };
       } catch (err) {
+        if (err?.name === 'AbortError') {
+          return { ok: false, reason: 'timeout', error: err?.message || 'Request timed out' };
+        }
         return { ok: false, reason: 'subscribe_failed', error: err?.message || String(err) };
       }
     })();
@@ -14241,37 +14303,76 @@
             : null;
 
       let serialized = {
-        endpoint: current.pushEndpoint || '',
+        endpoint: '',
         keys: { p256dh: '', auth: '' },
       };
+      let reg = null;
       try {
-        const reg = await _getPushRegistration();
+        reg = await _getPushRegistration();
         const sub = await reg?.pushManager?.getSubscription?.();
         if (sub) serialized = _serializeSubscriptionKeys(sub);
       } catch (_) {}
 
-      if (!serialized.endpoint) {
+      const hasValidKeys = (s) => Boolean(s?.endpoint && s?.keys?.p256dh && s?.keys?.auth);
+
+      // If subscription or encryption keys are missing (e.g. after clearing site data),
+      // attempt a clean re-subscription when permission is already granted.
+      if (
+        !hasValidKeys(serialized) &&
+        reg?.pushManager &&
+        typeof reg.pushManager.subscribe === 'function' &&
+        getPushSupportState().permission === 'granted'
+      ) {
+        try {
+          const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
+            apiOrigin,
+            fetchFn,
+            skipNetwork: opts.skipNetwork,
+            timeoutMs: opts.timeoutMs,
+          });
+          if (vapidKey) {
+            const resub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(vapidKey),
+            });
+            if (resub) serialized = _serializeSubscriptionKeys(resub);
+          }
+        } catch (_) {}
+      }
+
+      if (!hasValidKeys(serialized)) {
         setReminderPrefs({ time, timeZone });
-        return { ok: false, reason: 'missing_subscription' };
+        return {
+          ok: false,
+          reason: serialized.endpoint ? 'missing_subscription_keys' : 'missing_subscription',
+        };
       }
 
       if (fetchFn && !opts.skipNetwork) {
         try {
-          const res = await fetchFn(`${apiOrigin}/api/push/subscribe`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              endpoint: serialized.endpoint,
-              keys: serialized.keys,
-              time,
-              timeZone,
-              locale,
-            }),
-          });
+          const res = await _fetchWithTimeout(
+            fetchFn,
+            `${apiOrigin}/api/push/subscribe`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                endpoint: serialized.endpoint,
+                keys: serialized.keys,
+                time,
+                timeZone,
+                locale,
+              }),
+            },
+            opts.timeoutMs
+          );
           if (!res || !res.ok) {
             return { ok: false, reason: 'api_error', status: res?.status || 0 };
           }
         } catch (err) {
+          if (err?.name === 'AbortError') {
+            return { ok: false, reason: 'timeout', error: err?.message || 'Request timed out' };
+          }
           return { ok: false, reason: 'network_error', error: err?.message || String(err) };
         }
       }
@@ -14313,11 +14414,16 @@
 
       if (endpoint && fetchFn && !opts.skipNetwork) {
         try {
-          await fetchFn(`${apiOrigin}/api/push/unsubscribe`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ endpoint }),
-          });
+          await _fetchWithTimeout(
+            fetchFn,
+            `${apiOrigin}/api/push/unsubscribe`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ endpoint }),
+            },
+            opts.timeoutMs
+          );
         } catch (_) {}
       }
 

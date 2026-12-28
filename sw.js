@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v143';
+const CACHE_NAME = 'playmaker-v144';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,22 +20,22 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=143',
-  './games/footy-ui.min.css?v=143',
-  './games/fonts/material-symbols-outlined.woff2?v=143',
-  './games/footy-i18n-shell.en.min.js?v=143',
-  './games/footy-i18n-shell.es.min.js?v=143',
-  './games/footy-i18n-shell.pt.min.js?v=143',
-  './games/footy-shell.min.js?v=143',
-  './games/footy-ui.min.js?v=143',
+  './games/tailwind.min.css?v=144',
+  './games/footy-ui.min.css?v=144',
+  './games/fonts/material-symbols-outlined.woff2?v=144',
+  './games/footy-i18n-shell.en.min.js?v=144',
+  './games/footy-i18n-shell.es.min.js?v=144',
+  './games/footy-i18n-shell.pt.min.js?v=144',
+  './games/footy-shell.min.js?v=144',
+  './games/footy-ui.min.js?v=144',
   './games/chunks/chunk-4A6BD7OW.js',
   './games/chunks/chunk-D3XKXBKN.js',
   './games/chunks/chunk-RFQMYLL5.js',
   './games/chunks/chunk-W6CXWXHT.js',
   './games/chunks/delegated-analytics-X5SIQACC.js',
   './games/chunks/header-overflow-OFJ47HO4.js',
-  './games/footy-lobby.min.js?v=143',
-  './games/footy-sfx.min.js?v=143',
+  './games/footy-lobby.min.js?v=144',
+  './games/footy-sfx.min.js?v=144',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -221,7 +221,18 @@ const PUSH_DEFAULT_COPY = {
     body: 'Los 12 juegos diarios de fútbol ya están listos antes del reinicio 00:00 UTC.',
     url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
   },
+  pt: {
+    title: 'Playmaker · Desafios Diários ⚽',
+    body: 'Os 12 jogos diários de futebol já estão no ar antes do reinício às 00:00 UTC.',
+    url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
 };
+
+function normalizePushLocale(locale) {
+  if (locale === 'es') return 'es';
+  if (locale === 'pt') return 'pt';
+  return 'en';
+}
 
 function resolveSafePushUrl(rawUrl, locale) {
   const fallback =
@@ -256,7 +267,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const locale = payload && payload.locale === 'es' ? 'es' : 'en';
+  const locale = normalizePushLocale(payload && payload.locale);
   const defaults = PUSH_DEFAULT_COPY[locale] || PUSH_DEFAULT_COPY.en;
   const title =
     typeof payload.title === 'string' && payload.title.trim()
@@ -305,9 +316,9 @@ self.addEventListener('notificationclick', (event) => {
   }
 
   const data = (notification && notification.data) || {};
-  const locale = data.locale === 'es' ? 'es' : 'en';
+  const locale = normalizePushLocale(data.locale);
   const targetUrl = resolveSafePushUrl(data.url, locale);
-  const localePrefix = locale === 'es' ? '/es/' : '/';
+  const localePrefix = locale === 'es' ? '/es/' : locale === 'pt' ? '/pt/' : '/';
 
   const work = (async () => {
     if (self.clients && typeof self.clients.matchAll === 'function') {
@@ -328,7 +339,9 @@ self.addEventListener('notificationclick', (event) => {
         sameOrigin.find((client) => {
           try {
             const p = new URL(client.url).pathname;
-            return locale === 'es' ? p === '/es' || p.startsWith('/es/') : !p.startsWith('/es/');
+            if (locale === 'es') return p === '/es' || p.startsWith('/es/');
+            if (locale === 'pt') return p === '/pt' || p.startsWith('/pt/');
+            return p !== '/es' && !p.startsWith('/es/') && p !== '/pt' && !p.startsWith('/pt/');
           } catch {
             return false;
           }

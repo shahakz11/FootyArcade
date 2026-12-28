@@ -1,11 +1,41 @@
-// Playmaker Stateless Daily Web Push Reminders Worker (Cloudflare Workers + KV + Cron)
+// Playmaker Stateless Daily Web Push Reminders Worker (Cloudflare Workers + D1 + 15-min Cron)
 // Zero-PII design: stores only anonymous push endpoint, keys, local HH:MM, IANA timezone, and locale.
 
-import { sendWebPushNotification } from './vapid.js';
+import { base64UrlDecode, sendWebPushNotification } from './vapid.js';
 
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
+const IPV4_LITERAL_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const SUB_PREFIX = 'sub:';
 const DEFAULT_ALLOWED_ORIGINS = ['https://playmaker.best', 'https://www.playmaker.best'];
+const ALLOWED_EXACT_PUSH_HOSTS = new Set([
+  'fcm.googleapis.com',
+  'updates.push.services.mozilla.com',
+]);
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  '.push.services.mozilla.com',
+  '.push.apple.com',
+  '.notify.windows.com',
+];
+
+export const MAX_DISPATCHES_PER_TICK = 40;
+export const CATCHUP_WINDOW_MINUTES = 15;
+export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 20;
+export const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+const D1_PAGE_SIZE = 200;
+
+const _rateLimitStore = new Map();
+
+export function resetRateLimitStore() {
+  _rateLimitStore.clear();
+}
+
+export function normalizeLocale(locale) {
+  if (locale === 'es') return 'es';
+  if (locale === 'pt') return 'pt';
+  return 'en';
+}
 
 export function isValidTimeZone(tz) {
   if (typeof tz !== 'string' || !tz.trim() || tz.length > 80) return false;
@@ -17,20 +47,74 @@ export function isValidTimeZone(tz) {
   }
 }
 
+function isAllowedPushHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host || host.endsWith('.')) return false;
+  // Reject IPv4 and IPv6 literals explicitly
+  if (IPV4_LITERAL_RE.test(host) || host.includes(':') || host.startsWith('[')) {
+    return false;
+  }
+  if (ALLOWED_EXACT_PUSH_HOSTS.has(host)) return true;
+
+  for (const suffix of ALLOWED_PUSH_HOST_SUFFIXES) {
+    if (host.endsWith(suffix) && host.length > suffix.length) {
+      const subdomain = host.slice(0, host.length - suffix.length);
+      const labels = subdomain.split('.');
+      if (labels.length > 0 && labels.every((label) => DNS_LABEL_RE.test(label))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function isValidPushEndpoint(endpoint) {
   if (typeof endpoint !== 'string' || !endpoint.trim() || endpoint.length > 2048) return false;
   try {
     const u = new URL(endpoint.trim());
-    return u.protocol === 'https:';
+    if (u.protocol !== 'https:') return false;
+    if (u.username !== '' || u.password !== '') return false;
+    // Default HTTPS port (443) normalizes to '' in WHATWG URL
+    if (u.port !== '') return false;
+    if (!u.pathname || u.pathname === '/') return false;
+    return isAllowedPushHost(u.hostname);
   } catch {
     return false;
   }
 }
 
-export async function subscriptionStorageKey(endpoint) {
+export function isValidP256dh(p256dh) {
+  if (typeof p256dh !== 'string') return false;
+  const clean = p256dh.trim();
+  if (!clean || !BASE64URL_RE.test(clean)) return false;
+  try {
+    const bytes = base64UrlDecode(clean);
+    return bytes.length === 65 && bytes[0] === 0x04;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidAuthSecret(auth) {
+  if (typeof auth !== 'string') return false;
+  const clean = auth.trim();
+  if (!clean || !BASE64URL_RE.test(clean)) return false;
+  try {
+    const bytes = base64UrlDecode(clean);
+    return bytes.length === 16;
+  } catch {
+    return false;
+  }
+}
+
+export async function hashPushEndpoint(endpoint) {
   const bytes = new TextEncoder().encode(String(endpoint || '').trim());
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function subscriptionStorageKey(endpoint) {
+  const hex = await hashPushEndpoint(endpoint);
   return `${SUB_PREFIX}${hex}`;
 }
 
@@ -54,11 +138,53 @@ export function getLocalTimeParts(date, timeZone) {
   return {
     hhmm: `${hour}:${minute}`,
     dateKey: `${map.year}-${map.month}-${map.day}`,
+    minutesOfDay: Number(hour) * 60 + Number(minute),
   };
 }
 
+export function isDueInWindow(
+  now,
+  recordTime,
+  timeZone,
+  lastSentDate,
+  windowMinutes = CATCHUP_WINDOW_MINUTES
+) {
+  if (typeof recordTime !== 'string' || !HHMM_RE.test(recordTime)) {
+    return { due: false, dateKey: null };
+  }
+  const [targetH, targetM] = recordTime.split(':').map(Number);
+  const targetMinutes = targetH * 60 + targetM;
+  const current = getLocalTimeParts(now, timeZone);
+
+  let deltaMinutes = current.minutesOfDay - targetMinutes;
+  let deliveryDateKey = current.dateKey;
+
+  if (deltaMinutes < 0) {
+    const wrappedDelta = 1440 - targetMinutes + current.minutesOfDay;
+    if (wrappedDelta <= windowMinutes) {
+      deltaMinutes = wrappedDelta;
+      // Reminder belonged to the previous local calendar date before midnight rollover
+      const prevDate = new Date(
+        (now instanceof Date ? now.getTime() : Number(now)) - (wrappedDelta + 1) * 60_000
+      );
+      deliveryDateKey = getLocalTimeParts(prevDate, timeZone).dateKey;
+    } else {
+      return { due: false, dateKey: current.dateKey };
+    }
+  }
+
+  if (deltaMinutes < 0 || deltaMinutes > windowMinutes) {
+    return { due: false, dateKey: deliveryDateKey };
+  }
+  if (lastSentDate && lastSentDate === deliveryDateKey) {
+    return { due: false, dateKey: deliveryDateKey };
+  }
+  return { due: true, dateKey: deliveryDateKey };
+}
+
 export function buildNotificationPayload(locale) {
-  if (locale === 'es') {
+  const normalized = normalizeLocale(locale);
+  if (normalized === 'es') {
     return {
       locale: 'es',
       title: 'Playmaker · Retos Diarios ⚽',
@@ -67,6 +193,17 @@ export function buildNotificationPayload(locale) {
       badge: '/assets/favicon-192.png',
       tag: 'playmaker-daily-reminder',
       url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+    };
+  }
+  if (normalized === 'pt') {
+    return {
+      locale: 'pt',
+      title: 'Playmaker · Desafios Diários ⚽',
+      body: 'Os 12 jogos diários de futebol já estão no ar antes do reinício às 00:00 UTC.',
+      icon: '/assets/favicon-192.png',
+      badge: '/assets/favicon-192.png',
+      tag: 'playmaker-daily-reminder',
+      url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
     };
   }
   return {
@@ -80,13 +217,23 @@ export function buildNotificationPayload(locale) {
   };
 }
 
-function getCorsHeaders(request, env) {
-  const origin = request.headers.get('Origin') || '';
+function getAllowedOrigins(env) {
   const allowed = (env?.ALLOWED_ORIGINS || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const allowlist = allowed.length > 0 ? allowed : DEFAULT_ALLOWED_ORIGINS;
+  return allowed.length > 0 ? allowed : DEFAULT_ALLOWED_ORIGINS;
+}
+
+function isOriginAllowed(request, env) {
+  const origin = (request.headers.get('Origin') || '').trim();
+  if (!origin) return false;
+  return getAllowedOrigins(env).includes(origin);
+}
+
+function getCorsHeaders(request, env) {
+  const origin = (request.headers.get('Origin') || '').trim();
+  const allowlist = getAllowedOrigins(env);
   const allowOrigin = allowlist.includes(origin) ? origin : allowlist[0];
   return {
     'Access-Control-Allow-Origin': allowOrigin,
@@ -96,17 +243,61 @@ function getCorsHeaders(request, env) {
   };
 }
 
-function jsonResponse(body, status, corsHeaders) {
+function getClientIp(request) {
+  const cfIp = (request.headers.get('CF-Connecting-IP') || '').trim();
+  if (cfIp) return cfIp;
+  const xff = (request.headers.get('X-Forwarded-For') || '').trim();
+  if (xff) return xff.split(',')[0].trim() || 'unknown';
+  return 'unknown';
+}
+
+function checkRateLimit(request, env, nowMs = Date.now()) {
+  const maxRequests =
+    Number.isFinite(Number(env?.RATE_LIMIT_MAX_REQUESTS)) &&
+    Number(env?.RATE_LIMIT_MAX_REQUESTS) > 0
+      ? Number(env.RATE_LIMIT_MAX_REQUESTS)
+      : DEFAULT_RATE_LIMIT_MAX_REQUESTS;
+  const windowMs =
+    Number.isFinite(Number(env?.RATE_LIMIT_WINDOW_MS)) && Number(env?.RATE_LIMIT_WINDOW_MS) > 0
+      ? Number(env.RATE_LIMIT_WINDOW_MS)
+      : DEFAULT_RATE_LIMIT_WINDOW_MS;
+
+  const ip = getClientIp(request);
+  const windowStart = Math.floor(nowMs / windowMs) * windowMs;
+
+  if (_rateLimitStore.size > 1000) {
+    for (const [key, entry] of _rateLimitStore.entries()) {
+      if (entry.windowStart < windowStart) _rateLimitStore.delete(key);
+    }
+  }
+
+  const existing = _rateLimitStore.get(ip);
+  if (!existing || existing.windowStart !== windowStart) {
+    _rateLimitStore.set(ip, { windowStart, count: 1 });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  if (existing.count >= maxRequests) {
+    const retryAfterSec = Math.max(1, Math.ceil((windowStart + windowMs - nowMs) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
+  existing.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function jsonResponse(body, status, corsHeaders, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       ...corsHeaders,
+      ...extraHeaders,
     },
   });
 }
 
-export async function handleFetch(request, env) {
+export async function handleFetch(request, env, deps = {}) {
   const corsHeaders = getCorsHeaders(request, env);
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -115,6 +306,37 @@ export async function handleFetch(request, env) {
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/api/push/health') {
     return jsonResponse({ ok: true, service: 'playmaker-push-reminders' }, 200, corsHeaders);
+  }
+
+  if (request.method === 'GET' && url.pathname === '/api/push/config') {
+    const publicKey = typeof env?.VAPID_PUBLIC_KEY === 'string' ? env.VAPID_PUBLIC_KEY.trim() : '';
+    if (!publicKey) {
+      return jsonResponse({ ok: false, error: 'vapid_not_configured' }, 503, corsHeaders);
+    }
+    return jsonResponse({ ok: true, vapidPublicKey: publicKey }, 200, corsHeaders, {
+      'Cache-Control': 'public, max-age=300',
+    });
+  }
+
+  if (
+    request.method === 'POST' &&
+    (url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe')
+  ) {
+    if (!isOriginAllowed(request, env)) {
+      return jsonResponse({ ok: false, error: 'forbidden_origin' }, 403, corsHeaders);
+    }
+
+    const nowMs = typeof deps.now === 'function' ? deps.now() : Date.now();
+    const rate = checkRateLimit(request, env, nowMs);
+    if (!rate.allowed) {
+      return jsonResponse({ ok: false, error: 'rate_limited' }, 429, corsHeaders, {
+        'Retry-After': String(rate.retryAfterSec),
+      });
+    }
+
+    if (!env?.PUSH_DB) {
+      return jsonResponse({ ok: false, error: 'db_unavailable' }, 503, corsHeaders);
+    }
   }
 
   if (request.method === 'POST' && url.pathname === '/api/push/subscribe') {
@@ -130,9 +352,9 @@ export async function handleFetch(request, env) {
     const auth = typeof body?.keys?.auth === 'string' ? body.keys.auth.trim() : '';
     const time = typeof body?.time === 'string' ? body.time.trim() : '';
     const timeZone = typeof body?.timeZone === 'string' ? body.timeZone.trim() : '';
-    const locale = body?.locale === 'es' ? 'es' : 'en';
+    const locale = normalizeLocale(body?.locale);
 
-    if (!isValidPushEndpoint(endpoint) || !p256dh || !auth) {
+    if (!isValidPushEndpoint(endpoint) || !isValidP256dh(p256dh) || !isValidAuthSecret(auth)) {
       return jsonResponse({ ok: false, error: 'invalid_subscription' }, 400, corsHeaders);
     }
     if (!HHMM_RE.test(time)) {
@@ -142,28 +364,26 @@ export async function handleFetch(request, env) {
       return jsonResponse({ ok: false, error: 'invalid_timezone' }, 400, corsHeaders);
     }
 
-    const storageKey = await subscriptionStorageKey(endpoint);
-    const existingRaw = await env.PUSH_SUBSCRIPTIONS.get(storageKey);
-    let lastSentDate = null;
-    if (existingRaw) {
-      try {
-        lastSentDate = JSON.parse(existingRaw)?.lastSentDate || null;
-      } catch {
-        lastSentDate = null;
-      }
-    }
+    const endpointHash = await hashPushEndpoint(endpoint);
+    const updatedAt = new Date().toISOString();
 
-    // Store strictly anonymous subscription fields (zero PII)
-    const record = {
-      endpoint,
-      keys: { p256dh, auth },
-      time,
-      timeZone,
-      locale,
-      lastSentDate,
-      updatedAt: new Date().toISOString(),
-    };
-    await env.PUSH_SUBSCRIPTIONS.put(storageKey, JSON.stringify(record));
+    // Store strictly anonymous subscription fields (zero PII), preserving existing last_sent_date on updates.
+    await env.PUSH_DB.prepare(
+      `INSERT INTO push_subscriptions
+        (endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)
+       ON CONFLICT(endpoint_hash) DO UPDATE SET
+        endpoint = excluded.endpoint,
+        p256dh = excluded.p256dh,
+        auth = excluded.auth,
+        time = excluded.time,
+        time_zone = excluded.time_zone,
+        locale = excluded.locale,
+        updated_at = excluded.updated_at`
+    )
+      .bind(endpointHash, endpoint, p256dh, auth, time, timeZone, locale, updatedAt)
+      .run();
+
     return jsonResponse({ ok: true, time, timeZone, locale }, 200, corsHeaders);
   }
 
@@ -180,8 +400,11 @@ export async function handleFetch(request, env) {
       return jsonResponse({ ok: false, error: 'invalid_endpoint' }, 400, corsHeaders);
     }
 
-    const storageKey = await subscriptionStorageKey(endpoint);
-    await env.PUSH_SUBSCRIPTIONS.delete(storageKey);
+    const endpointHash = await hashPushEndpoint(endpoint);
+    await env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?')
+      .bind(endpointHash)
+      .run();
+
     return jsonResponse({ ok: true }, 200, corsHeaders);
   }
 
@@ -191,65 +414,132 @@ export async function handleFetch(request, env) {
 export async function handleScheduled(event, env, deps = {}) {
   const now = new Date(event?.scheduledTime || Date.now());
   const sendPush = typeof deps.sendPush === 'function' ? deps.sendPush : sendWebPushNotification;
+  const logger = deps.logger || console;
+  const batchLimit = Math.min(
+    MAX_DISPATCHES_PER_TICK,
+    Number.isFinite(Number(deps.batchLimit)) && Number(deps.batchLimit) > 0
+      ? Number(deps.batchLimit)
+      : MAX_DISPATCHES_PER_TICK
+  );
+  const windowMinutes =
+    Number.isFinite(Number(deps.windowMinutes)) && Number(deps.windowMinutes) >= 0
+      ? Number(deps.windowMinutes)
+      : CATCHUP_WINDOW_MINUTES;
+
   const vapid = {
-    subject: env.VAPID_SUBJECT || 'mailto:support@playmaker.best',
-    publicKey: env.VAPID_PUBLIC_KEY,
-    privateKey: env.VAPID_PRIVATE_KEY,
+    subject: env?.VAPID_SUBJECT || 'mailto:support@playmaker.best',
+    publicKey: env?.VAPID_PUBLIC_KEY,
+    privateKey: env?.VAPID_PRIVATE_KEY,
   };
 
-  let cursor = undefined;
-  const stats = { checked: 0, sent: 0, deleted: 0, failed: 0 };
+  const stats = { checked: 0, due: 0, dispatched: 0, sent: 0, deleted: 0, failed: 0 };
+  if (!env?.PUSH_DB) {
+    return stats;
+  }
 
-  do {
-    const page = await env.PUSH_SUBSCRIPTIONS.list({ prefix: SUB_PREFIX, cursor });
-    for (const keyInfo of page.keys || []) {
-      const raw = await env.PUSH_SUBSCRIPTIONS.get(keyInfo.name);
-      if (!raw) continue;
-      let record;
-      try {
-        record = JSON.parse(raw);
-      } catch {
-        continue;
-      }
+  const dueBatch = [];
+  let offset = 0;
+
+  while (dueBatch.length < batchLimit) {
+    const queryResult = await env.PUSH_DB.prepare(
+      `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date
+       FROM push_subscriptions
+       ORDER BY updated_at ASC, endpoint_hash ASC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(D1_PAGE_SIZE, offset)
+      .all();
+
+    const rows = Array.isArray(queryResult?.results) ? queryResult.results : [];
+    if (rows.length === 0) break;
+
+    for (const row of rows) {
       stats.checked += 1;
-
       if (
-        !record?.endpoint ||
-        !record?.keys?.p256dh ||
-        !record?.keys?.auth ||
-        !isValidTimeZone(record.timeZone)
+        !row?.endpoint_hash ||
+        !isValidPushEndpoint(row.endpoint) ||
+        !isValidP256dh(row.p256dh) ||
+        !isValidAuthSecret(row.auth) ||
+        !isValidTimeZone(row.time_zone)
       ) {
         continue;
       }
 
-      const { hhmm, dateKey } = getLocalTimeParts(now, record.timeZone);
-      if (hhmm !== record.time || record.lastSentDate === dateKey) {
-        continue;
-      }
+      const check = isDueInWindow(now, row.time, row.time_zone, row.last_sent_date, windowMinutes);
+      if (!check.due) continue;
 
-      const payload = buildNotificationPayload(record.locale);
-      try {
-        const result = await sendPush({
-          subscription: { endpoint: record.endpoint, keys: record.keys },
-          payload,
-          vapid,
-        });
-        if (result && (result.status === 404 || result.status === 410)) {
-          await env.PUSH_SUBSCRIPTIONS.delete(keyInfo.name);
-          stats.deleted += 1;
-        } else if (result && result.ok) {
-          record.lastSentDate = dateKey;
-          await env.PUSH_SUBSCRIPTIONS.put(keyInfo.name, JSON.stringify(record));
-          stats.sent += 1;
-        } else {
-          stats.failed += 1;
-        }
-      } catch {
+      stats.due += 1;
+      dueBatch.push({ row, dateKey: check.dateKey });
+      if (dueBatch.length >= batchLimit) break;
+    }
+
+    if (rows.length < D1_PAGE_SIZE) break;
+    offset += rows.length;
+  }
+
+  const writeStatements = [];
+  const updatedAt = now.toISOString();
+
+  for (const { row, dateKey } of dueBatch) {
+    const payload = buildNotificationPayload(row.locale);
+    stats.dispatched += 1;
+    try {
+      const result = await sendPush({
+        subscription: {
+          endpoint: row.endpoint,
+          keys: { p256dh: row.p256dh, auth: row.auth },
+        },
+        payload,
+        vapid,
+      });
+
+      if (result && (result.status === 404 || result.status === 410)) {
+        writeStatements.push(
+          env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
+            row.endpoint_hash
+          )
+        );
+        stats.deleted += 1;
+      } else if (result && result.ok) {
+        writeStatements.push(
+          env.PUSH_DB.prepare(
+            'UPDATE push_subscriptions SET last_sent_date = ?, updated_at = ? WHERE endpoint_hash = ?'
+          ).bind(dateKey, updatedAt, row.endpoint_hash)
+        );
+        stats.sent += 1;
+      } else {
+        const status = result ? result.status : 0;
+        logger.error(
+          JSON.stringify({
+            event: 'push_dispatch_failed',
+            endpoint_hash: row.endpoint_hash,
+            status,
+          })
+        );
         stats.failed += 1;
       }
+    } catch (err) {
+      logger.error(
+        JSON.stringify({
+          event: 'push_dispatch_error',
+          endpoint_hash: row.endpoint_hash,
+          status: 0,
+          error: err?.name || 'Error',
+        })
+      );
+      stats.failed += 1;
     }
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
+  }
+
+  if (writeStatements.length > 0) {
+    if (typeof env.PUSH_DB.batch === 'function') {
+      await env.PUSH_DB.batch(writeStatements);
+    } else {
+      for (const stmt of writeStatements) {
+        await stmt.run();
+      }
+    }
+  }
 
   return stats;
 }
