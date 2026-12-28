@@ -111,7 +111,11 @@ bootstrapFootyRuntime(
     ],
     [
       loadLeaderboard,
-      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,replayPendingDailyLeaderboardSync,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
+      'get$ApiUrl,sanitize$Nickname,normalize#Code,sanitize#Name,get$ParticipantId,get%Nickname,set%Nickname,getJoined#s,saveJoined#s,getSelected$Scope,setSelected$Scope,build#InviteUrl,build#ShareText,build#InviteText,normalizeDailyGameScore,collectToday%Entries,fetch%,submit%Scores,create#,join#,leave#,syncOptedInDailyScores,replayPending%Sync,build@Url,build@ShareText,build@InviteText,build@ScorecardPayload,share@RankText,share@RankWhatsApp,share#InviteWhatsApp,share@RankImage,inviteFriendsTo$,open%Modal,close%Modal,initLobby$,renderPostGame$Card,_reset%StateForTest'
+        .replace(/%/g, 'Daily$')
+        .replace(/@/g, 'Global$')
+        .replace(/#/g, 'PrivateLeague')
+        .replace(/\$/g, 'Leaderboard'),
     ],
   ],
   () => {
