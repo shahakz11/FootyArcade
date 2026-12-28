@@ -1049,9 +1049,12 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
         </section>
 
         <section aria-labelledby="pt-games-heading" class="space-y-4">
-            <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <h2 id="pt-games-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
-                <span class="font-mono text-xs text-accent">ARCADE COMPLETO PT-BR</span>
+                <div class="flex items-center gap-3 ml-auto">
+                    <button id="fa-hub-offline-pill" type="button" class="fa-offline-pill" data-offline-state="save" aria-live="polite" aria-busy="false"><svg width="12" height="12" stroke-width="2.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 12v6"/><path d="m9.5 15.5 2.5 2.5 2.5-2.5"/></svg><span>Salvar Offline</span></button>
+                    <span class="hidden sm:inline font-mono text-xs text-accent">ARCADE COMPLETO PT-BR</span>
+                </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 {game_cards_html}
@@ -1079,7 +1082,18 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
             </div>
         </section>
     </main>
-{footer_html}
+{
+        footer_html.replace(
+            "</body>",
+            f'''    <script src="../games/footy-lobby.min.js?v={ASSET_VERSION}"></script>
+    <script>
+        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.initOfflinePackPill === 'function') {{
+            FootyLobby.initOfflinePackPill({{ lang: 'pt' }});
+        }}
+    </script>
+</body>''',
+        )
+    }
 """
     out_path = os.path.join(root_dir, "pt", "index.html")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
