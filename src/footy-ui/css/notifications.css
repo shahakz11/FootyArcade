@@ -21,9 +21,10 @@
   color: var(--fa-text-primary);
   padding: 12px 24px;
   border-radius: 12px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-family: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', sans-serif;
+  font:
+    700 0.85rem 'Plus Jakarta Sans',
+    'Plus Jakarta Sans Fallback',
+    sans-serif;
   letter-spacing: 0.01em;
   box-shadow: var(--fa-strip-shadow);
   transition: opacity 0.2s ease;
