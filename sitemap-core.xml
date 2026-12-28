@@ -4063,6 +4063,7 @@
     <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/marketing.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/marketing.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/marketing.html"/>
   </url>
   <url>
@@ -4072,6 +4073,17 @@
     <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/marketing.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/marketing.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/marketing.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/marketing.html</loc>
+    <lastmod>2026-12-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/marketing.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/marketing.html"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/marketing.html"/>
   </url>
   <url>

@@ -4175,7 +4175,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("about.html", "es/about.html", "pt/about.html", "0.8"),
         ("contact.html", "es/contact.html", "pt/contact.html", "0.8"),
         ("report-bug.html", "es/report-bug.html", "pt/report-bug.html", "0.8"),
-        ("marketing.html", "es/marketing.html", None, "0.7"),
+        ("marketing.html", "es/marketing.html", "pt/marketing.html", "0.7"),
     ]
     for en_file, es_file, pt_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"

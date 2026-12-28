@@ -193,6 +193,15 @@ def load_played_with_puzzle(day: int | None = None, date_str: str | None = None)
 extract_puzzle_data = load_played_with_puzzle
 
 
+def _norm_lang(lang: str | None) -> str:
+    raw = (lang or "en").strip().lower().replace("_", "-")
+    if raw == "es" or raw.startswith("es-"):
+        return "es"
+    if raw == "pt" or raw.startswith("pt-"):
+        return "pt"
+    return "en"
+
+
 def calculate_adaptive_font_size(
     clues: list,
     max_width: int = CARD_TEXT_MAX_WIDTH,
@@ -212,7 +221,7 @@ def calculate_adaptive_font_size(
     if not clues:
         return base_size
 
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_lang(lang)
     effective_min = min_size
     shadow_clearance = max(0, int(shadow_offset))
     for size in range(base_size, effective_min - 1, -1):
@@ -224,6 +233,8 @@ def calculate_adaptive_font_size(
                 name = clue.get("teammate_name", "")
                 if norm_lang == "es":
                     text = f"Jugué {apps} partidos con {name}"
+                elif norm_lang == "pt":
+                    text = f"Joguei {apps} jogos com {name}"
                 else:
                     text = f"I played {apps} games with {name}"
             elif isinstance(clue, str):
@@ -262,9 +273,31 @@ class SocialCopy(dict):
 
 def generate_youtube_title(puzzle_data: dict, lang: str = "en") -> str:
     """Generates engaging YouTube Shorts title strictly < 95 characters."""
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_lang(lang)
     day = puzzle_data.get("chrono_pnum") or puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
+
+    if norm_lang == "pt":
+        day_prefix = f"QUEM SOU EU? #{day} | " if day else "QUEM SOU EU? | "
+        if len(steps) >= 5:
+            s4 = extract_player_surname(steps[3]["teammate_name"])
+            s5 = extract_player_surname(steps[4]["teammate_name"])
+            title = f"{day_prefix}Joguei com {s4} e {s5}... Me adivinha? ⚽️ #Shorts"
+        else:
+            title = (
+                f"QUEM SOU EU? #{day} ⚽️ Adivinhe o jogador com 5 companheiros! #Shorts"
+                if day
+                else "QUEM SOU EU? ⚽️ Adivinhe o jogador com 5 companheiros! #Shorts"
+            )
+        if len(title) >= 95:
+            title = (
+                f"QUEM SOU EU? #{day} ⚽️ Adivinhe o jogador com 5 companheiros! #Shorts"
+                if day
+                else "QUEM SOU EU? ⚽️ Adivinhe o jogador com 5 companheiros! #Shorts"
+            )
+        if len(title) >= 95:
+            title = f"QUEM SOU EU? #{day} ⚽️ #Shorts" if day else "QUEM SOU EU? ⚽️ #Shorts"
+        return title
 
     if norm_lang == "es":
         day_prefix = f"¿QUIÉN SOY? #{day} | " if day else "¿QUIÉN SOY? | "
@@ -317,7 +350,7 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     Generates high-converting platform social copy, YouTube Shorts title,
     comment CTA, and playmaker.best promo.
     """
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_lang(lang)
     day = puzzle_data.get("chrono_pnum") or puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
@@ -331,6 +364,39 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
         game_id="played_with",
         lang=norm_lang,
     )
+
+    if norm_lang == "pt":
+        clue_bullets = "\n".join(
+            [f"• Joguei {s['appearances_together']} jogos com {s['teammate_name']}" for s in steps]
+        )
+        header = f"QUEM SOU EU? #{day} ⚽️🤔" if day else "QUEM SOU EU? ⚽️🤔"
+        day_tag = f"#jogoucom_{day}" if day else "#jogoucom"
+        hashtags = [
+            day_tag,
+            "#jogoucom",
+            "#futebol",
+            "#quizdefutebol",
+            "#triviafutebol",
+            "#brasileirao",
+            "#premierleague",
+            "#championsleague",
+            "#laliga",
+            "#reels",
+            "#shorts",
+        ]
+        tags_str = " ".join(hashtags)
+        caption = (
+            f"{header}\n\n"
+            f"Joguei com esses 5 companheiros na minha carreira:\n"
+            f"{clue_bullets}\n\n"
+            f"Consegue adivinhar este jogador antes de olhar os comentários? 👇 Deixe seu palpite abaixo!\n\n"
+            f"🎮 Vença os {mode_count} quizzes diários de futebol hoje em {play_url} (link na bio)\n\n"
+            f"{tags_str}"
+        )
+        youtube_title = generate_youtube_title(puzzle_data, lang="pt")
+        return SocialCopy(
+            {"caption": caption, "youtube_title": youtube_title, "hashtags": hashtags}
+        )
 
     if norm_lang == "es":
         clue_bullets = "\n".join(
@@ -419,7 +485,7 @@ def _build_played_with_ui_overlay(
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
 
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_lang(lang)
     steps = puzzle_data.get("steps", [])
 
     # Clue ladder vertical centers (strictly inside SAFE_TOP..SAFE_BOTTOM & left of right rail)
@@ -500,12 +566,15 @@ def _build_played_with_ui_overlay(
     font_cta2 = get_font(30, bold=True, role="data")
 
     # Top Header (strictly below SAFE_TOP = 240)
-    header_text = "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST"
-    sub_text = (
-        "¿Puedes adivinar a este futbolista?"
-        if norm_lang == "es"
-        else "Can you name this mystery footballer?"
-    )
+    if norm_lang == "es":
+        header_text = "TEST DE FÚTBOL"
+        sub_text = "¿Puedes adivinar a este futbolista?"
+    elif norm_lang == "pt":
+        header_text = "TESTE DE FUTEBOL"
+        sub_text = "Consegue adivinhar este jogador?"
+    else:
+        header_text = "BALL KNOWLEDGE TEST"
+        sub_text = "Can you name this mystery footballer?"
     draw_text_with_outline_and_shadow(
         draw_ol,
         (WIDTH // 2, SAFE_TOP + 52),
@@ -539,6 +608,8 @@ def _build_played_with_ui_overlay(
                     clue_text = (
                         f"Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
                     )
+                elif norm_lang == "pt":
+                    clue_text = f"Joguei {s['appearances_together']} jogos com {s['teammate_name']}"
                 else:
                     clue_text = (
                         f"I played {s['appearances_together']} games with {s['teammate_name']}"
@@ -546,7 +617,7 @@ def _build_played_with_ui_overlay(
                 text_col = TEXT_CRISP_RGB
                 stroke_w = 5 if step_num == active_step else 4
             else:
-                if norm_lang == "es":
+                if norm_lang in ("es", "pt"):
                     clue_text = f"PISTA #{step_num} • BLOQUEADA"
                 else:
                     clue_text = f"CLUE #{step_num} • LOCKED"
@@ -565,19 +636,24 @@ def _build_played_with_ui_overlay(
                 shadow_offset=CLUE_SHADOW_OFFSET,
             )
 
-    # Hook Card Text ("WHO AM I?" / "¿QUIÉN SOY?")
+    # Hook Card Text ("WHO AM I?" / "¿QUIÉN SOY?" / "QUEM SOU EU?")
     if is_hook_active:
-        hook_font = get_font(82 if norm_lang == "es" else 84, bold=True, role="headline")
+        hook_font = get_font(82 if norm_lang in ("es", "pt") else 84, bold=True, role="headline")
         hook_col = DARK_EMERALD_RGB
         hook_stroke_w = 7
         hook_shadow = 10
     else:
-        hook_font = get_font(78 if norm_lang == "es" else 80, bold=True, role="headline")
+        hook_font = get_font(78 if norm_lang in ("es", "pt") else 80, bold=True, role="headline")
         hook_col = DARK_EMERALD_RGB
         hook_stroke_w = 6
         hook_shadow = 8
 
-    hook_label = "¿QUIÉN SOY?" if norm_lang == "es" else "WHO AM I?"
+    if norm_lang == "es":
+        hook_label = "¿QUIÉN SOY?"
+    elif norm_lang == "pt":
+        hook_label = "QUEM SOU EU?"
+    else:
+        hook_label = "WHO AM I?"
     draw_text_with_outline_and_shadow(
         draw_ol,
         (hook_cx, hook_cy),
@@ -591,16 +667,15 @@ def _build_played_with_ui_overlay(
     )
 
     # Secondary Call To Action (strictly above SAFE_BOTTOM = 1520 & left of SAFE_RIGHT = 920)
-    cta1_text = (
-        "Deja tu respuesta en comentarios"
-        if norm_lang == "es"
-        else "Drop your guess in the comments"
-    )
-    cta2_text = (
-        "PLAYMAKER.BEST/ES • QUIZZES DIARIOS"
-        if norm_lang == "es"
-        else "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES"
-    )
+    if norm_lang == "es":
+        cta1_text = "Deja tu respuesta en comentarios"
+        cta2_text = "PLAYMAKER.BEST/ES • QUIZZES DIARIOS"
+    elif norm_lang == "pt":
+        cta1_text = "Deixe seu palpite nos comentários"
+        cta2_text = "PLAYMAKER.BEST/PT • QUIZZES DIÁRIOS"
+    else:
+        cta1_text = "Drop your guess in the comments"
+        cta2_text = "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES"
     draw_text_with_outline_and_shadow(
         draw_ol,
         (content_cx, SAFE_BOTTOM - 220),
@@ -683,7 +758,7 @@ def render_played_with_frame(
         is_hook_active = True
         hook_frame = frame_idx - hook_start_frame
 
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_lang(lang)
     steps = puzzle_data.get("steps", [])
     if font_size is None:
         font_size = calculate_adaptive_font_size(
@@ -734,7 +809,7 @@ def render_played_with_video(
     - Mixes timeline SFX over curated music bed with 1.5s fade-out via build_audio_track
     - Returns output_path string
     """
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_lang(lang)
     if duration < 7.0 or duration > MAX_DURATION_SEC:
         raise ValueError(
             f"Target duration must be strictly between 7.0 and {MAX_DURATION_SEC:.1f} seconds, got {duration}"
@@ -827,8 +902,8 @@ def main():
         "--lang",
         type=str,
         default="en",
-        choices=["en", "es"],
-        help="Language for on-screen text and post metadata (en or es)",
+        choices=["en", "es", "pt"],
+        help="Language for on-screen text and post metadata (en, es, or pt)",
     )
     parser.add_argument(
         "--preview",
@@ -851,10 +926,11 @@ def main():
     print(f"\n📝 Caption:\n{social_copy['caption']}\n")
 
     if args.preview:
+        lang_suffix = f"_{args.lang}" if args.lang in ("es", "pt") else ""
         out_img = (
             args.output
             if (args.output and (args.output.endswith(".jpg") or args.output.endswith(".png")))
-            else f"preview_played_with{'_es' if args.lang == 'es' else ''}.jpg"
+            else f"preview_played_with{lang_suffix}.jpg"
         )
         bg_clip = (
             args.bg
@@ -881,7 +957,7 @@ def main():
     if not output_path:
         out_dir = os.path.join(BASE_DIR, "output")
         os.makedirs(out_dir, exist_ok=True)
-        lang_suffix = "_es" if args.lang == "es" else ""
+        lang_suffix = f"_{args.lang}" if args.lang in ("es", "pt") else ""
         output_path = os.path.join(
             out_dir, f"played_with_day_{puzzle['game_day']}{lang_suffix}.mp4"
         )

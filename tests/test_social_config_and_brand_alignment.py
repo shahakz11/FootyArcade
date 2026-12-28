@@ -570,6 +570,7 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             f"{sitemap_total} canonical",
             f"{sitemap_total} canonical pages in English, Spanish, and Brazilian Portuguese",
             f"{sitemap_total} Canonical Pages",
+            'hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"',
             "40 Club Hubs",
             "16 Nation Hubs",
             "180 dated answer archives",
@@ -609,6 +610,7 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             f"{sitemap_total} páginas canónicas",
             f"{sitemap_total} páginas canónicas en español, inglés y portugués de Brasil",
             f"{sitemap_total} Páginas Canónicas",
+            'hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"',
             "40 Hubs de Club",
             "16 Hubs de Selección",
             "180 archivos diarios",
@@ -692,6 +694,21 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         self.assertNotIn("Pass &amp; Play on 6 modes", en_guide)
         self.assertNotIn("Pasar y Jugar en 6 modos", es_guide)
 
+        pt_html = (REPO_ROOT / "pt" / "marketing.html").read_text(encoding="utf-8")
+        for token in (
+            '<html lang="pt-BR">',
+            'rel="canonical" href="https://playmaker.best/pt/marketing.html"',
+            'hreflang="en" href="https://playmaker.best/marketing.html"',
+            'hreflang="es" href="https://playmaker.best/es/marketing.html"',
+            'hreflang="pt-BR" href="https://playmaker.best/pt/marketing.html"',
+            "https://playmaker.best/assets/og/default-pt.png",
+            "press@playmaker.best",
+            f"{total_modes} modos",
+            f"{pnp_count} de {total_modes}",
+            'id="lang-switcher"',
+        ):
+            self.assertIn(token, pt_html, f"Missing {token!r} in pt/marketing.html")
+
 
 class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
     def test_spanish_youtube_reply_templates(self):
@@ -767,6 +784,104 @@ class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
         self.assertNotIn("https://", cleaned_es_tt)
         self.assertNotIn("utm_", cleaned_es_tt)
         self.assertNotIn("enlace en la bio", cleaned_es_tt.lower())
+
+
+class TestPortugueseSocialConfigAndCaptions(unittest.TestCase):
+    def test_portuguese_game_urls_display_domain_and_names(self):
+        self.assertEqual(social_config.get_display_domain("pt"), "playmaker.best/pt/")
+        self.assertEqual(social_config.get_display_domain("pt-BR"), "playmaker.best/pt/")
+        url = social_config.build_utm_url(
+            source="youtube",
+            medium="shorts",
+            game_id="played_with",
+            lang="pt",
+            content="pt",
+        )
+        qs = _assert_valid_utm_url(
+            self,
+            url,
+            expected_source="youtube",
+            expected_medium="shorts",
+            expected_path="/pt/games/played_with.html",
+        )
+        self.assertEqual(qs.get("utm_content"), ["pt"])
+        self.assertTrue(social_config.get_game_name("played_with", lang="pt"))
+        self.assertTrue(social_config.get_game_name("career_flight", lang="pt"))
+
+    def test_portuguese_youtube_reply_templates(self):
+        mode_count = social_config.get_active_mode_count()
+        for is_played_with in (False, True):
+            game_id = "played_with" if is_played_with else "player_chain"
+            templates = social_config.get_comment_reply_templates(
+                platform="youtube",
+                is_played_with=is_played_with,
+                game_id=game_id,
+                lang="pt",
+            )
+            self.assertEqual(len(templates), 5)
+            has_mode_count = False
+            for tmpl in templates:
+                rendered = tmpl.format(player="Kaká")
+                self.assertNotIn("link na bio", rendered.lower())
+                self.assertNotIn("link in bio", rendered.lower())
+                if str(mode_count) in rendered:
+                    has_mode_count = True
+                urls = URL_RE.findall(rendered)
+                self.assertTrue(urls, f"Portuguese YouTube reply missing direct URL: {rendered}")
+                qs = _assert_valid_utm_url(
+                    self,
+                    urls[0],
+                    expected_source="youtube",
+                    expected_medium="comment_reply",
+                    expected_path=f"/pt/games/{game_id}.html",
+                )
+                self.assertEqual(qs.get("utm_content"), ["pt"])
+            self.assertTrue(has_mode_count)
+
+    def test_portuguese_instagram_reply_templates_use_pt_path_and_bio_cta(self):
+        for is_played_with in (False, True):
+            templates = social_config.get_comment_reply_templates(
+                platform="instagram",
+                is_played_with=is_played_with,
+                game_id="played_with" if is_played_with else "player_chain",
+                lang="pt",
+            )
+            self.assertEqual(len(templates), 5)
+            joined = "\n".join(templates)
+            self.assertIn("playmaker.best/pt/", joined)
+            self.assertIn("link na bio", joined.lower())
+            self.assertNotIn("https://", joined)
+
+    def test_portuguese_instagram_and_tiktok_captions_emit_pt_clean_domain(self):
+        mode_count = social_config.get_active_mode_count()
+        ig_pt = instagram_uploader.build_instagram_caption(
+            "top_transfers", "Real Madrid", lang="pt"
+        )
+        self.assertIn(f"{mode_count} jogos diários grátis", ig_pt)
+        self.assertIn("playmaker.best/pt/", ig_pt)
+        self.assertIn("link na bio", ig_pt.lower())
+        self.assertNotIn("https://", ig_pt)
+        self.assertNotIn("utm_", ig_pt)
+        self.assertEqual(instagram_uploader._detect_instagram_post_lang(ig_pt), "pt")
+        self.assertEqual(auto_reply_comments.detect_comment_language("Kaká", ig_pt), "pt")
+
+        tt_pt = tiktok_uploader.build_tiktok_caption("top_transfers", "Real Madrid", lang="pt")
+        self.assertNotIn("link na bio", tt_pt.lower())
+        self.assertIn("#futebol", tt_pt)
+        self.assertIn("playmaker.best/pt/", tt_pt)
+        self.assertNotIn("https://", tt_pt)
+        self.assertNotIn("utm_", tt_pt)
+        self.assertEqual(auto_reply_comments.detect_comment_language("Kaká", tt_pt), "pt")
+
+        raw_pt_utm = (
+            "Jogue em https://playmaker.best/pt/games/top_transfers.html"
+            "?utm_source=instagram&utm_medium=reels&utm_content=pt (link na bio) #reels #futebol"
+        )
+        cleaned_pt_tt = tiktok_uploader.clean_tiktok_caption(raw_pt_utm, lang="pt")
+        self.assertIn("playmaker.best/pt/", cleaned_pt_tt)
+        self.assertNotIn("https://", cleaned_pt_tt)
+        self.assertNotIn("utm_", cleaned_pt_tt)
+        self.assertNotIn("link na bio", cleaned_pt_tt.lower())
 
 
 if __name__ == "__main__":

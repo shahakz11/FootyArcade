@@ -297,7 +297,9 @@ def get_or_extract_payload(
 
     payload_dir = workspace_root / "data" / "video_payloads"
     payload_filename = (
-        f"linemup_day_{day}_es.json" if norm_lang == "es" else f"linemup_day_{day}.json"
+        f"linemup_day_{day}_{norm_lang}.json"
+        if norm_lang in ("es", "pt")
+        else f"linemup_day_{day}.json"
     )
     payload_path = (payload_dir / payload_filename).resolve()
 
@@ -839,7 +841,7 @@ def render_linemup_short(
         else:
             out_path = out_path.resolve()
     else:
-        lang_suffix = "_es" if norm_lang == "es" else ""
+        lang_suffix = f"_{norm_lang}" if norm_lang in ("es", "pt") else ""
         out_path = (
             workspace_root / "output_shorts" / f"linemup_day_{resolved_day}{lang_suffix}.mp4"
         ).resolve()
@@ -1181,9 +1183,9 @@ def create_argument_parser() -> argparse.ArgumentParser:
         "--lang",
         type=str,
         default="en",
-        choices=["en", "es"],
+        choices=["en", "es", "pt"],
         dest="lang",
-        help="Content language for Remotion props and overlays (en or es)",
+        help="Content language for Remotion props and overlays (en, es, or pt)",
     )
     return parser
 

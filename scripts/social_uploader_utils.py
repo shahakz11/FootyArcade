@@ -16,12 +16,17 @@ GAME_DEDUP_PATTERNS = {
         "fichaje #1",
         "fichajes récord",
         "fichajes record",
+        "top transferências",
+        "contratação #1",
+        "contratações recordes",
     ),
     "transfer_destination": (
         "career path backwards",
         "transfer destination",
         "carrera de",
         "carrera del jugador misterioso",
+        "destino da transferência",
+        "carreira do jogador misterioso",
     ),
     "career_flight": (
         "career flight",
@@ -32,34 +37,46 @@ GAME_DEDUP_PATTERNS = {
         "ruta de vuelos",
         "mapa de vuelos",
         "¿dónde jugó?",
+        "rota de voos",
+        "mapa de voos",
+        "onde ele jogou?",
     ),
     "player_chain": (
         "player chain",
         "teammate chain",
         "cadena de compañeros",
         "cadena de jugadores",
+        "cadeia de jogadores",
+        "cadeia de companheiros",
     ),
     "club_connect": (
         "club connect",
         "which team all of these players transferred to",
         "a qué equipo ficharon",
+        "conexão de clubes",
+        "para qual time todos esses jogadores foram",
     ),
     "top_scorers": (
         "scored the most goals",
         "top scorers",
         "marcó más goles",
+        "marcou mais gols",
+        "artilheiros",
     ),
     "passport_fc": (
         "passport fc",
         "club passport",
         "pasaporte fc",
         "pasaporte de clubes",
+        "passaporte fc",
+        "passaporte de clubes",
     ),
     "h2h_carousel": (
         "prime vs prime",
         "who had the better career",
         "career numbers",
         "head to head",
+        "quem teve a melhor carreira",
     ),
     "played_with": (
         "who am i?",
@@ -70,6 +87,10 @@ GAME_DEDUP_PATTERNS = {
         "jugué con",
         "jugó con",
         "#jugocon",
+        "quem sou eu?",
+        "joguei com",
+        "jogou com",
+        "#jogoucom",
     ),
     "this_and_that": (
         "this & that",
@@ -79,6 +100,9 @@ GAME_DEDUP_PATTERNS = {
         "esto y aquello",
         "jugó en ambos",
         "#estoyaquello",
+        "isso e aquilo",
+        "jogou nos dois",
+        "#issoeaquilo",
     ),
     "linem_up": (
         "line'm up",
@@ -87,6 +111,8 @@ GAME_DEDUP_PATTERNS = {
         "who was better in their prime",
         "#linemup",
         "¿quién fue mejor en su prime",
+        "quem foi melhor no auge",
+        "#escalacao",
     ),
 }
 
@@ -141,8 +167,13 @@ def load_matchday_context_for_date(date_str=None, base_dir=None):
 
 
 def normalize_lang(lang="en"):
-    """Normalizes a language code to 'es' or 'en' (defaulting to 'en')."""
-    return "es" if str(lang or "").strip().lower() == "es" else "en"
+    """Normalizes a language code to 'en', 'es', or 'pt' (defaulting to 'en')."""
+    raw = str(lang or "").strip().replace("_", "-").lower()
+    if raw == "es" or raw.startswith("es-"):
+        return "es"
+    if raw == "pt" or raw.startswith("pt-"):
+        return "pt"
+    return "en"
 
 
 def build_ledger_key(date_str, game_id, lang="en"):

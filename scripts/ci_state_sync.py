@@ -985,10 +985,19 @@ def _parse_bool_flag(value: str | bool | None) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _normalize_slot_lang(lang: str | None) -> str:
+    raw = str(lang or "en").strip().lower().replace("_", "-")
+    if raw == "es" or raw.startswith("es-"):
+        return "es"
+    if raw == "pt" or raw.startswith("pt-"):
+        return "pt"
+    return raw or "en"
+
+
 def _format_slot_key(utc_date: str, mode: str, lang: str, game: str | None = None) -> str:
     norm_date = str(utc_date or "").strip()
     norm_mode = str(mode or "auto").strip().lower() or "auto"
-    norm_lang = str(lang or "en").strip().lower() or "en"
+    norm_lang = _normalize_slot_lang(lang)
     norm_game = str(game or "").strip().lower()
     if norm_game:
         return f"{norm_date}|{norm_mode}|{norm_lang}|{norm_game}"
@@ -1042,7 +1051,7 @@ def check_slot_ledger(
         else datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
     )
     norm_mode = str(mode or "auto").strip().lower() or "auto"
-    norm_lang = str(lang or "en").strip().lower() or "en"
+    norm_lang = _normalize_slot_lang(lang)
     norm_game = str(game or "").strip().lower()
     slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang, norm_game)
     slot_label = _format_slot_label(resolved_date, norm_mode, norm_lang, norm_game)
@@ -1173,7 +1182,7 @@ def record_slot_completion(
         else datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
     )
     norm_mode = str(mode or "auto").strip().lower() or "auto"
-    norm_lang = str(lang or "en").strip().lower() or "en"
+    norm_lang = _normalize_slot_lang(lang)
     norm_game = str(game or "").strip().lower()
     slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang, norm_game)
     slot_label = _format_slot_label(resolved_date, norm_mode, norm_lang, norm_game)
