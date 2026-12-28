@@ -768,6 +768,78 @@ for (const lang of ['en', 'es']) {
     assert.strictEqual(throwingKit.removeStorageItem('k', 'linem_up'), false);
   }
 
+  // 11. createPersistenceLifecycle.clearPendingLoss: guarded during active Pass & Play, allowed in solo
+  {
+    let pnpActive = false;
+    let clearCalls = 0;
+    let pendingFlag = true;
+    let pendingLossFinalized = 0;
+    const fakeStorage = {
+      saveInProgress() {},
+      getInProgress() {
+        return { step: 1, lives: 0, pendingLoss: pendingFlag };
+      },
+      clearPendingLoss(num, bit) {
+        clearCalls += 1;
+        assert.strictEqual(num, 99);
+        assert.strictEqual(bit, false);
+        if (!pendingFlag) return false;
+        pendingFlag = false;
+        return true;
+      },
+      getPuzzleResult() {
+        return null;
+      },
+    };
+    const { kit } = loadKit({
+      globals: {
+        FootyPassAndPlay: {
+          isActive: () => pnpActive,
+        },
+      },
+    });
+    const lc = kit.createPersistenceLifecycle({
+      storage: () => fakeStorage,
+      gameId: 'anyone_but',
+      puzzleNum: () => 99,
+      isBackInTime: () => false,
+      isGameOver: () => false,
+      buildState: () => ({ step: 1, lives: 0 }),
+      onRestoreInProgress: () => true,
+      onPendingLoss: () => {
+        pendingLossFinalized += 1;
+      },
+    });
+
+    // While Pass & Play is active, clearPendingLoss must return false and skip storage mutation
+    pnpActive = true;
+    assert.strictEqual(
+      lc.clearPendingLoss(),
+      false,
+      'clearPendingLoss must return false while Pass & Play is active'
+    );
+    assert.strictEqual(clearCalls, 0, 'store.clearPendingLoss must not be called during PnP');
+    assert.strictEqual(pendingFlag, true, 'solo pendingLoss flag must remain true during PnP');
+
+    // Returning to solo and restoring still enforces pending-loss finalization
+    pnpActive = false;
+    assert.strictEqual(lc.restore(), true);
+    assert.strictEqual(
+      pendingLossFinalized,
+      1,
+      'restore() must still invoke onPendingLoss after exiting Pass & Play'
+    );
+
+    // In solo mode, clearPendingLoss clears pendingLoss normally
+    assert.strictEqual(
+      lc.clearPendingLoss(),
+      true,
+      'clearPendingLoss must succeed in solo mode when pendingLoss is true'
+    );
+    assert.strictEqual(clearCalls, 1);
+    assert.strictEqual(pendingFlag, false);
+  }
+
   console.log('test_footy_engine_kit.js: all checks passed');
 })().catch((err) => {
   console.error(err);

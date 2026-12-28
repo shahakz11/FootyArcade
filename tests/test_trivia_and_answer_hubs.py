@@ -1126,7 +1126,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 f"{rel_path} must use fa-accent-cyan instead of text-[#00f0ff] on .fa-dlink date tags",
             )
             if "trivia" in rel_path:
-                for hue in ("green", "cyan", "amber"):
+                for hue in ("emerald", "cyan", "amber"):
                     self.assertIn(
                         f"fa-accent-{hue}",
                         html,

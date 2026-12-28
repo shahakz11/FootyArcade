@@ -289,13 +289,15 @@
       'wrong-guesses-container'
     );
     let livesCtrl, dropdown, modal, solveTimer;
+    const isPnp = () => Boolean(global.FootyEngineKit?.isPassAndPlayActive?.());
     const varLifecycle =
       FootyUI.createVarLifecycleController?.({
         isGameOver: () => gameOver,
         getLivesCtrl: () => livesCtrl,
         onEndGame: () => endGame(false),
         onPendingLossStart: () => savePendingLossProgress(),
-        onPendingLossClear: () => storage.clearPendingLoss?.(puzzleNum, isBackInTime),
+        onPendingLossClear: () =>
+          isPnp() ? false : storage.clearPendingLoss?.(puzzleNum, isBackInTime),
       }) || null;
 
     function getVarSessionKey(phase) {
@@ -386,7 +388,7 @@
     }
 
     function resetBoardState(nextData, nextNum, nextId, nextLives) {
-      if (varLifecycle) varLifecycle.clearPendingLoss();
+      if (varLifecycle) varLifecycle.clearPendingLoss({ preserveStorage: true });
       if (nextData) activeGameData = nextData;
       if (nextNum != null) puzzleNum = nextNum;
       if (nextId != null) puzzleId = nextId;
@@ -429,12 +431,12 @@
     }
 
     function saveCurrentProgress() {
-      if (gameOver || global.FootyEngineKit?.isPassAndPlayActive?.()) return;
+      if (gameOver || isPnp()) return;
       storage.saveInProgress(puzzleNum, buildProgressState(), isBackInTime);
     }
 
     function savePendingLossProgress() {
-      if (gameOver || global.FootyEngineKit?.isPassAndPlayActive?.()) return;
+      if (gameOver || isPnp()) return;
       const state = buildProgressState();
       if (typeof storage.markPendingLoss === 'function') {
         storage.markPendingLoss(puzzleNum, state, isBackInTime);
@@ -636,9 +638,7 @@
           `flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}`
         );
         outcomeDiv.id = `row-outcome-${i}`;
-        const pnpOwner = global.FootyEngineKit?.isPassAndPlayActive?.()
-          ? global.FootyPassAndPlay?.getOwner?.(i)
-          : null;
+        const pnpOwner = isPnp() ? global.FootyPassAndPlay?.getOwner?.(i) : null;
         if (pnpOwner && global.FootyPassAndPlay?.renderOwnerBadgeHtml) {
           outcomeDiv.innerHTML = global.FootyPassAndPlay.renderOwnerBadgeHtml(pnpOwner);
           outcomeDiv.classList.remove('hidden');
@@ -657,7 +657,7 @@
       const itemKey = item ? getItemKey(item, index) : null;
       if (!silent && !gameOver) {
         if (itemKey && revealedHints.has(itemKey)) return;
-        if (global.FootyEngineKit?.isPassAndPlayActive?.()) {
+        if (isPnp()) {
           const hintRes = global.FootyEngineKit?.consumePassAndPlayHint?.();
           if (hintRes && !hintRes.allowed) return;
         }
@@ -703,7 +703,7 @@
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
         const parts = item && config.getHintAnnouncementParts?.(item, lang === 'es');
         if (Array.isArray(parts)) FootyUI.announceHint(parts);
-        if (!global.FootyEngineKit?.isPassAndPlayActive?.()) {
+        if (!isPnp()) {
           const hintCtx = Array.isArray(parts) ? parts.filter(Boolean).join(' · ') : '';
           recordTimelineStep({
             action: 'hint',
@@ -749,7 +749,7 @@
           guessedPlayers.add(itemKey);
           revealRow(index, item.player_name, true);
           FootyUI.announceReveal(item.player_name, { type: 'player' });
-          if (global.FootyEngineKit?.isPassAndPlayActive?.()) {
+          if (isPnp()) {
             const boardExhausted = guessedPlayers.size >= getItems().length;
             const pnpRes = global.FootyEngineKit?.onReveal?.({
               slotId: index,
@@ -785,7 +785,7 @@
     }
 
     async function submitGuess() {
-      const pnpMode = Boolean(global.FootyEngineKit?.isPassAndPlayActive?.());
+      const pnpMode = isPnp();
       if (
         gameOver ||
         (!pnpMode &&
@@ -1201,7 +1201,7 @@
 
       $('fa-guess-panel').style.display = 'none';
 
-      if (global.FootyEngineKit?.isPassAndPlayActive?.()) {
+      if (isPnp()) {
         global.FootyEngineKit?.onMatchEnd?.({ reason: 'board_complete' });
         return;
       }
@@ -1337,7 +1337,7 @@
       if (FootyUI.syncPuzzleOverrides) {
         const bootPuzzleId = puzzleId;
         FootyUI.syncPuzzleOverrides(GAME_ID, bootPuzzleId, (overrides) => {
-          const pnpActive = global.FootyEngineKit?.isPassAndPlayActive?.();
+          const pnpActive = isPnp();
           if (puzzleId !== bootPuzzleId || pnpActive || gameOver) return;
           let changed = false;
           let evictedGuessed = false;

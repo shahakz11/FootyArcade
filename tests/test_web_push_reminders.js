@@ -25,11 +25,20 @@ const { pathToFileURL } = require('url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
 const FOOTY_I18N_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const FOOTY_LOBBY_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-lobby.js'), 'utf8');
 const REMINDERS_CODE = fs
   .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'reminders.js'), 'utf8')
   .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
   .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
 const SW_CODE = fs.readFileSync(path.join(REPO_ROOT, 'sw.js'), 'utf8');
+const { checkPushConfig, DUMMY_CODELAB_VAPID_KEY } = require(
+  path.join(REPO_ROOT, 'scripts', 'verify_push_config.js')
+);
+
+// Valid 65-byte uncompressed P-256 public key (0x04 || 64 bytes) for configured-push test cases.
+const TEST_VALID_VAPID_KEY = Buffer.concat([Buffer.from([0x04]), Buffer.alloc(64, 0x42)]).toString(
+  'base64url'
+);
 
 function makeValidP256dh(seed = 1) {
   const buf = Buffer.alloc(65, seed & 0xff);
@@ -429,6 +438,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     };
   };
 
+  const locationReplaceCalls = [];
   const windowObj = {
     location: {
       origin: 'https://playmaker.best',
@@ -437,7 +447,23 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
       search: opts.search || '',
       hash: '',
       href: `https://playmaker.best${pathname}${opts.search || ''}`,
+      replace(nextUrl) {
+        locationReplaceCalls.push(String(nextUrl));
+      },
     },
+    ...(opts.vapidPublicKey !== undefined
+      ? { __FA_VAPID_PUBLIC_KEY__: opts.vapidPublicKey }
+      : { __FA_VAPID_PUBLIC_KEY__: TEST_VALID_VAPID_KEY }),
+    ...(opts.pushApiUrl !== undefined ? { __FA_PUSH_API_URL__: opts.pushApiUrl } : {}),
+    ...(opts.dailyProgressSnapshot
+      ? {
+          FootyDailyProgress: {
+            getSnapshot() {
+              return opts.dailyProgressSnapshot;
+            },
+          },
+        }
+      : {}),
     matchMedia: (q) => ({
       matches: Boolean(opts.standalone && q.includes('standalone')),
     }),
@@ -516,6 +542,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     remindersApi,
     gtagCalls,
     fetchCalls,
+    locationReplaceCalls,
     NotificationMock,
     getRequestPermissionCalls: () => requestPermissionCalls,
   };
@@ -741,7 +768,79 @@ async function runTests() {
     assert.ok(progressEl.innerHTML.includes('Push · 09:00'));
   });
 
-  await test('Tracks daily_reminder_push_click once when landing with web_push UTM params', async () => {
+  await test('Fails closed when VAPID key is unconfigured or dummy codelab key, promoting calendar controls', async () => {
+    const remSrc = fs
+      .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'reminders.js'), 'utf8')
+      .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '')
+      .replace(/\bexport\s+(?=(?:function|const|let|var|class|async\s+function)\b)/g, '');
+
+    for (const badKey of ['', DUMMY_CODELAB_VAPID_KEY, 'not-a-valid-key']) {
+      const h = createClientHarness('/index.html', { vapidPublicKey: badKey });
+
+      // Direct unit check on getPushSupportState + enablePushReminders
+      const remSandbox = {
+        window: h.window,
+        document: h.document,
+        navigator: h.window.navigator,
+        localStorage: h.window.localStorage,
+        sessionStorage: h.window.sessionStorage,
+        Notification: h.NotificationMock,
+        PushManager: h.window.PushManager,
+        fetch: h.window.fetch,
+        URL,
+        URLSearchParams,
+        Uint8Array,
+        atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+        btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+        FootyAnnouncer: { announce() {} },
+        FootyI18n: h.window.FootyI18n,
+        trackEvent() {},
+        getActiveLang: () => 'en',
+        getLocale: () => 'en',
+        console: { log() {}, warn() {}, error() {} },
+      };
+      vm.runInNewContext(
+        `${remSrc}\nglobalThis.__rem = { getPushSupportState, enablePushReminders };`,
+        remSandbox,
+        { filename: 'reminders.js' }
+      );
+      const support = remSandbox.__rem.getPushSupportState();
+      assert.strictEqual(support.supported, false);
+      assert.strictEqual(support.reason, 'unconfigured');
+
+      const res = await remSandbox.__rem.enablePushReminders({ time: '09:00' });
+      assert.strictEqual(res.ok, false);
+      assert.strictEqual(res.reason, 'unconfigured');
+      assert.strictEqual(h.getRequestPermissionCalls(), 0, 'Must not prompt permission');
+      const pushFetchCalls = h.fetchCalls.filter(
+        (c) => String(c.url).includes('/api/push/') || String(c.url).includes('push.playmaker.best')
+      );
+      assert.strictEqual(pushFetchCalls.length, 0, 'Must not make failed push API requests');
+
+      // Full bundled Settings UI check
+      h.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+      assert.strictEqual(
+        h.document.getElementById('fa-toggle-push-reminders'),
+        null,
+        'Push toggle must be hidden when unconfigured'
+      );
+      assert.strictEqual(
+        h.document.getElementById('fa-push-status-bar'),
+        null,
+        'Push status bar must be hidden when unconfigured'
+      );
+      const icsBtn = h.document.getElementById('fa-reminder-ics-btn');
+      const gcalBtn = h.document.getElementById('fa-reminder-gcal-btn');
+      assert.ok(icsBtn, '.ics calendar button must remain visible');
+      assert.ok(gcalBtn, 'Google Calendar button must remain visible');
+      assert.ok(
+        icsBtn.classList.contains('fa-reminder-btn--primary'),
+        '.ics calendar button should be promoted to primary when push is unconfigured'
+      );
+    }
+  });
+
+  await test('Tracks daily_reminder_push_click once and routes ?next_unplayed=1 on EN/ES/PT lobbies', async () => {
     const h = createClientHarness('/index.html', {
       search:
         '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
@@ -749,6 +848,23 @@ async function runTests() {
     const clickEvents = h.gtagCalls.filter((c) => c.eventName === 'daily_reminder_push_click');
     assert.strictEqual(clickEvents.length, 1);
     assert.strictEqual(clickEvents[0].params.method, 'web_push');
+    assert.strictEqual(h.locationReplaceCalls.length, 0);
+
+    // PT lobby with next_unplayed=1 routes to next unplayed game preserving UTM params
+    const hPt = createClientHarness('/pt/', {
+      search:
+        '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push&next_unplayed=1',
+      dailyProgressSnapshot: {
+        played: 1,
+        total: 10,
+        nextUnplayed: { id: 'top_transfers', url: 'games/top_transfers.html' },
+      },
+    });
+    assert.strictEqual(hPt.locationReplaceCalls.length, 1);
+    assert.strictEqual(
+      hPt.locationReplaceCalls[0],
+      '/pt/games/top_transfers.html?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push'
+    );
   });
 
   await test('sw.js push handler renders localized EN, ES, and PT notifications safely', async () => {
@@ -798,7 +914,7 @@ async function runTests() {
     await waitP;
     assert.strictEqual(sw.shownNotifications.length, 3);
     assert.ok(sw.shownNotifications[2].title.includes('Desafios Diários'));
-    assert.ok(sw.shownNotifications[2].opts.body.includes('12 jogos diários'));
+    assert.ok(sw.shownNotifications[2].opts.body.includes('jogos diários'));
     assert.strictEqual(sw.shownNotifications[2].opts.data.locale, 'pt');
     assert.ok(
       sw.shownNotifications[2].opts.data.url.startsWith(
@@ -807,8 +923,8 @@ async function runTests() {
     );
   });
 
-  await test('sw.js notificationclick focuses existing matching tab (EN/ES/PT) or opens localized window', async () => {
-    // Case 1: existing ES tab -> focus & navigate
+  await test('sw.js notificationclick focuses active game tab without navigate, isolates PT/ES/EN, and routes lobbies/fresh opens to next_unplayed', async () => {
+    // Case 1: existing ES active game tab -> focus in place WITHOUT calling navigate()
     const sw1 = createSwHarness({
       clients: [{ url: 'https://playmaker.best/es/games/top_transfers.html' }],
     });
@@ -831,9 +947,39 @@ async function runTests() {
     await waitP;
     assert.strictEqual(closed, true);
     assert.strictEqual(sw1.focusedClients.length, 1);
+    assert.strictEqual(
+      sw1.navigatedClients.length,
+      0,
+      'Must NOT call navigate() on an active game tab'
+    );
     assert.strictEqual(sw1.openedWindows.length, 0);
 
-    // Case 2: existing EN and PT tabs -> PT notification focuses the /pt/ tab specifically
+    // Case 2: PT notification with only EN/ES tabs open -> opens fresh PT window with next_unplayed=1
+    const swPt = createSwHarness({
+      clients: [
+        { url: 'https://playmaker.best/games/top_transfers.html' },
+        { url: 'https://playmaker.best/es/' },
+      ],
+    });
+    swPt.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: {
+          locale: 'pt',
+          url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(swPt.focusedClients.length, 0, 'Must not focus EN/ES tab for PT click');
+    assert.strictEqual(swPt.openedWindows.length, 1);
+    assert.ok(swPt.openedWindows[0].startsWith('https://playmaker.best/pt/?utm_source=web_push'));
+    assert.ok(swPt.openedWindows[0].includes('next_unplayed=1'));
+
+    // Case 2b: existing EN and PT active game tabs -> PT notification focuses the /pt/ tab in place
     const swPtMatch = createSwHarness({
       clients: [
         { url: 'https://playmaker.best/games/top_transfers.html' },
@@ -858,10 +1004,13 @@ async function runTests() {
       swPtMatch.focusedClients[0],
       'https://playmaker.best/pt/games/top_transfers.html'
     );
+    assert.strictEqual(swPtMatch.navigatedClients.length, 0);
 
-    // Case 3: no open tabs for PT -> openWindow with /pt/
-    const swPtOpen = createSwHarness({ clients: [] });
-    swPtOpen.listeners.notificationclick({
+    // Case 3: existing PT lobby tab -> focuses and navigates to next_unplayed=1
+    const swPtLobby = createSwHarness({
+      clients: [{ url: 'https://playmaker.best/pt/' }],
+    });
+    swPtLobby.listeners.notificationclick({
       notification: {
         close() {},
         data: {
@@ -874,12 +1023,11 @@ async function runTests() {
       },
     });
     await waitP;
-    assert.strictEqual(swPtOpen.openedWindows.length, 1);
-    assert.ok(
-      swPtOpen.openedWindows[0].startsWith('https://playmaker.best/pt/?utm_source=web_push')
-    );
+    assert.strictEqual(swPtLobby.focusedClients.length, 1);
+    assert.strictEqual(swPtLobby.navigatedClients.length, 1);
+    assert.ok(swPtLobby.navigatedClients[0].to.includes('next_unplayed=1'));
 
-    // Case 4: no open tabs for EN -> openWindow
+    // Case 4: no open tabs -> openWindow with next_unplayed=1
     const sw2 = createSwHarness({ clients: [] });
     sw2.listeners.notificationclick({
       notification: {
@@ -896,6 +1044,118 @@ async function runTests() {
     await waitP;
     assert.strictEqual(sw2.openedWindows.length, 1);
     assert.ok(sw2.openedWindows[0].startsWith('https://playmaker.best/?utm_source=web_push'));
+    assert.ok(sw2.openedWindows[0].includes('next_unplayed=1'));
+  });
+
+  await test('Lobby reminder chip (#fa-hub-reminder-chip) is localized for PT', async () => {
+    const h = createClientHarness('/pt/', { vapidPublicKey: '' });
+    const strip = h.document.createElement('div');
+    strip.id = 'fa-daily-progress-strip';
+    h.document.body.appendChild(strip);
+    const sandbox = {
+      window: h.window,
+      self: h.window,
+      globalThis: h.window,
+      document: h.document,
+      navigator: h.window.navigator,
+      localStorage: h.window.localStorage,
+      sessionStorage: h.window.sessionStorage,
+      FootyUI: h.FootyUI,
+      FootyI18n: h.window.FootyI18n,
+      FootyDailyProgress: {
+        getSnapshot: () => ({ played: 0, total: 10, playedIds: [], nextUnplayed: null }),
+      },
+      URL,
+      URLSearchParams,
+      setTimeout,
+      clearTimeout,
+      console: { log() {}, warn() {}, error() {} },
+    };
+    h.window.FootyDailyProgress = sandbox.FootyDailyProgress;
+    vm.runInNewContext(FOOTY_LOBBY_CODE, sandbox, { filename: 'footy-lobby.js' });
+    h.window.FootyLobby.renderDailyProgressStrip({ lang: 'pt' });
+    const chip = h.document.getElementById('fa-hub-reminder-chip');
+    assert.ok(chip, '#fa-hub-reminder-chip must be rendered');
+    assert.strictEqual(chip.getAttribute('aria-label'), 'Lembrete diário');
+    assert.ok(strip.innerHTML.includes('Lembrete'), 'Chip label must be localized to Lembrete');
+  });
+
+  await test('verify_push_config guardrail enforces VAPID and Cloudflare provisioning checks', async () => {
+    const os = require('os');
+    const defaultCheck = checkPushConfig({ repoRoot: REPO_ROOT, env: {} });
+    assert.strictEqual(
+      defaultCheck.ok,
+      true,
+      `Default push config check failed: ${defaultCheck.errors.join('; ')}`
+    );
+
+    const dummyEnvCheck = checkPushConfig({
+      repoRoot: REPO_ROOT,
+      env: { PLAYMAKER_VAPID_PUBLIC_KEY: DUMMY_CODELAB_VAPID_KEY },
+    });
+    assert.strictEqual(dummyEnvCheck.ok, false, 'Must reject dummy codelab VAPID key in env');
+
+    const deployCheck = checkPushConfig({
+      repoRoot: REPO_ROOT,
+      requireWorkerProvisioned: true,
+      env: {},
+    });
+    assert.strictEqual(
+      deployCheck.ok,
+      true,
+      `Provisioned D1 wrangler.toml should pass deploy check: ${deployCheck.errors.join('; ')}`
+    );
+
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'push-cfg-'));
+    try {
+      const workerDir = path.join(tmpRoot, 'workers', 'push-reminders');
+      fs.mkdirSync(workerDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(workerDir, 'wrangler.toml'),
+        'name = "test"\nid = "REPLACE_WITH_KV_NAMESPACE_ID"\n',
+        'utf8'
+      );
+      const placeholderCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireWorkerProvisioned: true,
+        env: {},
+      });
+      assert.strictEqual(
+        placeholderCheck.ok,
+        false,
+        'Must fail worker deploy check when REPLACE_WITH_KV_NAMESPACE_ID is present'
+      );
+      assert.ok(
+        placeholderCheck.errors.some((e) => e.includes('REPLACE_WITH_KV_NAMESPACE_ID')),
+        'Error message should mention REPLACE_WITH_KV_NAMESPACE_ID'
+      );
+      assert.ok(
+        placeholderCheck.errors.some((e) => e.includes('PUSH_DB')),
+        'Error message should require [[d1_databases]] PUSH_DB binding'
+      );
+
+      fs.writeFileSync(
+        path.join(workerDir, 'wrangler.toml'),
+        'name = "test"\nroutes = [{ pattern = "push.playmaker.best", custom_domain = true }]\n[[d1_databases]]\nbinding = "PUSH_DB"\ndatabase_id = "REPLACE_WITH_D1_DATABASE_ID"\n',
+        'utf8'
+      );
+      const d1PlaceholderCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireWorkerProvisioned: true,
+        env: {},
+      });
+      assert.strictEqual(
+        d1PlaceholderCheck.ok,
+        false,
+        'Must fail worker deploy check when REPLACE_WITH_D1_DATABASE_ID is present'
+      );
+      assert.ok(
+        d1PlaceholderCheck.errors.some((e) => e.includes('REPLACE_WITH_D1_DATABASE_ID')),
+        'Error message should mention REPLACE_WITH_D1_DATABASE_ID'
+      );
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 
   await test('Client removes GoogleChromeLabs demo VAPID key, enforces AbortController timeouts, and guards empty keys on schedule update', async () => {
@@ -1538,7 +1798,9 @@ async function runTests() {
     });
     await waitP;
     assert.strictEqual(sw2.focusedClients.length, 0);
-    assert.deepStrictEqual(sw2.openedWindows, [`https://playmaker.best${ptUtmUrl}`]);
+    assert.deepStrictEqual(sw2.openedWindows, [
+      `https://playmaker.best${ptUtmUrl}&next_unplayed=1`,
+    ]);
 
     // Case 3: /es/ and /pt/ tabs precede root EN tab -> EN notification ignores /es/ and /pt/ and selects root tab
     const sw3 = createSwHarness({
@@ -1576,7 +1838,9 @@ async function runTests() {
     });
     await waitP;
     assert.strictEqual(sw4.focusedClients.length, 0);
-    assert.deepStrictEqual(sw4.openedWindows, [`https://playmaker.best${enUtmUrl}`]);
+    assert.deepStrictEqual(sw4.openedWindows, [
+      `https://playmaker.best${enUtmUrl}&next_unplayed=1`,
+    ]);
   });
 
   await test('Cloudflare Worker persists pt and pt-BR subscriptions and builds Portuguese Cron payloads', async () => {
