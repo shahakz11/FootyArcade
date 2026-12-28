@@ -51,14 +51,14 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=157"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=157"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=158"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=158"/>
     <link rel="modulepreload" href="../games/chunks/chunk-3IA7MFT2.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-S73564UI.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-VRX5JWLC.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=157" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=158" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=157"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=158"/>
     </noscript>
     <style>
         :root {
@@ -309,9 +309,12 @@
         </section>
 
         <section aria-labelledby="pt-games-heading" class="space-y-4">
-            <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <h2 id="pt-games-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
-                <span class="font-mono text-xs text-accent">ARCADE COMPLETO PT-BR</span>
+                <div class="flex items-center gap-3 ml-auto">
+                    <button id="fa-hub-offline-pill" type="button" class="fa-offline-pill" data-offline-state="save" aria-live="polite" aria-busy="false"><svg width="12" height="12" stroke-width="2.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 12v6"/><path d="m9.5 15.5 2.5 2.5 2.5-2.5"/></svg><span>Salvar Offline</span></button>
+                    <span class="hidden sm:inline font-mono text-xs text-accent">ARCADE COMPLETO PT-BR</span>
+                </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <a href="/pt/games/top_transfers.html" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/40 transition-all flex flex-col justify-between gap-4 group">
@@ -598,7 +601,13 @@
         <div class="fa-footer-links"><a href="/pt/">Arcade PT-BR</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/brasileirao/">Brasileirão Série A</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/brasil/">Seleção Brasileira</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/portugal/">Seleção de Portugal</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/flamengo/">Flamengo</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/palmeiras/">Palmeiras</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/benfica/">Benfica</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/porto/">FC Porto</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/sporting-cp/">Sporting CP</a></div>
         <div class="fa-footer-links"><a href="/pt/games/top_transfers.html">Top Transferências</a> <span aria-hidden="true">·</span> <a href="/pt/games/transfer_destination.html">Destino da Transferência</a> <span aria-hidden="true">·</span> <a href="/pt/games/top_scorers.html">Artilheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/club_connect.html">Conexão de Clubes</a> <span aria-hidden="true">·</span> <a href="/pt/games/player_chain.html">Cadeia de Jogadores</a> <span aria-hidden="true">·</span> <a href="/pt/games/played_with.html">Jogou Com</a> <span aria-hidden="true">·</span> <a href="/pt/games/passport_fc.html">Passaporte FC</a> <span aria-hidden="true">·</span> <a href="/pt/games/this_and_that.html">Isso e Aquilo</a> <span aria-hidden="true">·</span> <a href="/pt/games/anyone_but.html">Qualquer Um Menos</a> <span aria-hidden="true">·</span> <a href="/pt/games/linem_up.html">Escalação</a> <span aria-hidden="true">·</span> <a href="/pt/games/teammates.html">Companheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/more_or_less.html">Mais ou Menos</a></div>
     </footer>
-    <script defer src="../games/footy-i18n-shell.pt.min.js?v=157"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=157"></script>
+    <script defer src="../games/footy-i18n-shell.pt.min.js?v=158"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=158"></script>
+    <script src="../games/footy-lobby.min.js?v=158"></script>
+    <script>
+        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.initOfflinePackPill === 'function') {
+            FootyLobby.initOfflinePackPill({ lang: 'pt' });
+        }
+    </script>
 </body>
 </html>

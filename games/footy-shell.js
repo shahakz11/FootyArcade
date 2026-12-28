@@ -17038,7 +17038,7 @@
       global.FootyUI || {},
       {
         FootyAnnouncer,
-        announce: (...a) => FootyAnnouncer.announce(...a),
+        announce: FootyAnnouncer.announce,
         FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
         FootyStorage,
@@ -17114,7 +17114,7 @@
       onAfterBoot?.(daily);
     };
     const rs = d.readyState;
-    if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
+    if (deferInteractive ? rs !== 'complete' : rs === 'loading') {
       d.addEventListener('DOMContentLoaded', boot);
     } else boot();
   }
