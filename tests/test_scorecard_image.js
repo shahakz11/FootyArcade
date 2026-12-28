@@ -237,7 +237,7 @@ async function runTests() {
     assert.ok(canvasEs._texts.includes('RACHA DE 5 DÍAS'));
   }
 
-  // 5. exportScorecardBlob: navigator.canShare({ files }) -> navigator.share({ files })
+  // 5. exportScorecardBlob: mobile/touch navigator.canShare({ files }) -> navigator.share({ files })
   {
     let sharedPayload = null;
     let downloadCalled = false;
@@ -248,6 +248,8 @@ async function runTests() {
       text: 'Score 10/10',
       FileCtor: MockFile,
       navigatorObj: {
+        maxTouchPoints: 5,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148',
         canShare: (arg) => Array.isArray(arg?.files) && arg.files.length === 1,
         share: async (payload) => {
           sharedPayload = payload;
@@ -264,7 +266,7 @@ async function runTests() {
     assert.strictEqual(sharedPayload.files[0].type, 'image/png');
   }
 
-  // 6. exportScorecardBlob: AbortError cancellation does NOT fall back to download
+  // 6. exportScorecardBlob: AbortError cancellation on mobile does NOT fall back to download
   {
     let downloadCalled = false;
     const abortErr = new Error('User cancelled');
@@ -275,6 +277,7 @@ async function runTests() {
         filename: 'playmaker-test.png',
         FileCtor: MockFile,
         navigatorObj: {
+          maxTouchPoints: 5,
           canShare: () => true,
           share: async () => {
             throw abortErr;
@@ -308,6 +311,38 @@ async function runTests() {
     assert.strictEqual(res.method, 'image_download');
     assert.strictEqual(res.downloaded, true);
     assert.strictEqual(downloadedName, 'playmaker-daily-2026-12-22.png');
+  }
+
+  // 7b. exportScorecardBlob: Desktop non-touch skips navigator.share even when canShare({ files }) is true
+  {
+    let shareCalled = false;
+    let downloadedName = '';
+    const res = await scorecardMod.exportScorecardBlob(
+      { size: 1024, type: 'image/png' },
+      {
+        filename: 'playmaker-desktop-share-gate.png',
+        FileCtor: MockFile,
+        navigatorObj: {
+          maxTouchPoints: 0,
+          userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+          canShare: () => true,
+          share: async () => {
+            shareCalled = true;
+          },
+        },
+        windowObj: {
+          matchMedia: () => ({ matches: false }),
+        },
+        downloadImpl: (_blob, name) => {
+          downloadedName = name;
+          return true;
+        },
+      }
+    );
+    assert.strictEqual(shareCalled, false, 'Desktop non-touch must skip navigator.share');
+    assert.strictEqual(res.method, 'image_download');
+    assert.strictEqual(res.downloaded, true);
+    assert.strictEqual(downloadedName, 'playmaker-desktop-share-gate.png');
   }
 
   // 8. Bilingual i18n keys parity check in games/footy-i18n.js
@@ -1652,6 +1687,7 @@ async function runTests() {
       canvasFactory: factory,
       FileCtor: MockFile,
       navigatorObj: {
+        maxTouchPoints: 5,
         canShare: (arg) => Array.isArray(arg?.files) && arg.files.length === 1,
         share: async (payload) => {
           ocSharedPayload = payload;
@@ -1692,6 +1728,7 @@ async function runTests() {
       canvasFactory: factory,
       FileCtor: MockFile,
       navigatorObj: {
+        maxTouchPoints: 5,
         canShare: (arg) => Array.isArray(arg?.files) && arg.files.length === 1,
         share: async (payload) => {
           ocEsPayload = payload;
