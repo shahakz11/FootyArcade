@@ -614,7 +614,8 @@
   text-align: center;
   margin-top: 1rem;
 }
-:is(.fa-suggestions-leagues, .fa-suggestions-back) a {
+.fa-suggestions-leagues a,
+.fa-suggestions-back a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -634,7 +635,8 @@
   color: var(--fa-correct-hex);
 }
 @media (max-width: 640px), (pointer: coarse) {
-  :is(.fa-suggestions-leagues, .fa-suggestions-back) a {
+  .fa-suggestions-leagues a,
+  .fa-suggestions-back a {
     min-height: 44px;
     padding: 4px 8px;
   }
