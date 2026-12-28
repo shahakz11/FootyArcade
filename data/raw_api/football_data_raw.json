@@ -1606,7 +1606,7 @@
       },
       {
         "utcDate": "2026-12-26T12:30:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Aston Villa"
         },
@@ -1616,7 +1616,7 @@
       },
       {
         "utcDate": "2026-12-26T15:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Everton"
         },
@@ -1626,7 +1626,7 @@
       },
       {
         "utcDate": "2026-12-26T15:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Fulham"
         },
@@ -1636,7 +1636,7 @@
       },
       {
         "utcDate": "2026-12-26T15:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Ipswich Town"
         },
@@ -1646,7 +1646,7 @@
       },
       {
         "utcDate": "2026-12-26T15:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Tottenham Hotspur"
         },
@@ -1656,7 +1656,7 @@
       },
       {
         "utcDate": "2026-12-26T17:30:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Hull City"
         },
@@ -1666,7 +1666,7 @@
       },
       {
         "utcDate": "2026-12-26T20:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Newcastle United"
         },
@@ -1676,7 +1676,7 @@
       },
       {
         "utcDate": "2026-12-27T14:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Coventry City"
         },
@@ -1686,7 +1686,7 @@
       },
       {
         "utcDate": "2026-12-27T16:30:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Manchester United"
         },
@@ -1696,7 +1696,7 @@
       },
       {
         "utcDate": "2026-12-27T19:00:00Z",
-        "status": "SCHEDULED",
+        "status": "FINISHED",
         "homeTeam": {
           "name": "Crystal Palace"
         },
@@ -2305,13 +2305,23 @@
         }
       },
       {
-        "utcDate": "2027-02-06T15:00:00Z",
+        "utcDate": "2027-02-05T20:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Arsenal"
+          "name": "Leeds United"
         },
         "awayTeam": {
-          "name": "Liverpool"
+          "name": "AFC Bournemouth"
+        }
+      },
+      {
+        "utcDate": "2027-02-06T12:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Ipswich Town"
+        },
+        "awayTeam": {
+          "name": "Tottenham Hotspur"
         }
       },
       {
@@ -2338,56 +2348,6 @@
         "utcDate": "2027-02-06T15:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Everton"
-        },
-        "awayTeam": {
-          "name": "Newcastle United"
-        }
-      },
-      {
-        "utcDate": "2027-02-06T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Fulham"
-        },
-        "awayTeam": {
-          "name": "Manchester City"
-        }
-      },
-      {
-        "utcDate": "2027-02-06T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Ipswich Town"
-        },
-        "awayTeam": {
-          "name": "Tottenham Hotspur"
-        }
-      },
-      {
-        "utcDate": "2027-02-06T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Leeds United"
-        },
-        "awayTeam": {
-          "name": "AFC Bournemouth"
-        }
-      },
-      {
-        "utcDate": "2027-02-06T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Manchester United"
-        },
-        "awayTeam": {
-          "name": "Chelsea"
-        }
-      },
-      {
-        "utcDate": "2027-02-06T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
           "name": "Nottingham Forest"
         },
         "awayTeam": {
@@ -2405,7 +2365,47 @@
         }
       },
       {
-        "utcDate": "2027-02-10T20:00:00Z",
+        "utcDate": "2027-02-06T17:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Manchester United"
+        },
+        "awayTeam": {
+          "name": "Chelsea"
+        }
+      },
+      {
+        "utcDate": "2027-02-07T14:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Everton"
+        },
+        "awayTeam": {
+          "name": "Newcastle United"
+        }
+      },
+      {
+        "utcDate": "2027-02-07T14:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Fulham"
+        },
+        "awayTeam": {
+          "name": "Manchester City"
+        }
+      },
+      {
+        "utcDate": "2027-02-07T16:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Arsenal"
+        },
+        "awayTeam": {
+          "name": "Liverpool"
+        }
+      },
+      {
+        "utcDate": "2027-02-09T19:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Aston Villa"
@@ -2415,17 +2415,7 @@
         }
       },
       {
-        "utcDate": "2027-02-10T20:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Coventry City"
-        },
-        "awayTeam": {
-          "name": "Liverpool"
-        }
-      },
-      {
-        "utcDate": "2027-02-10T20:00:00Z",
+        "utcDate": "2027-02-09T19:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Crystal Palace"
@@ -2435,27 +2425,7 @@
         }
       },
       {
-        "utcDate": "2027-02-10T20:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Everton"
-        },
-        "awayTeam": {
-          "name": "Leeds United"
-        }
-      },
-      {
-        "utcDate": "2027-02-10T20:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Fulham"
-        },
-        "awayTeam": {
-          "name": "Nottingham Forest"
-        }
-      },
-      {
-        "utcDate": "2027-02-10T20:00:00Z",
+        "utcDate": "2027-02-09T19:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Hull City"
@@ -2465,17 +2435,7 @@
         }
       },
       {
-        "utcDate": "2027-02-10T20:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Ipswich Town"
-        },
-        "awayTeam": {
-          "name": "Arsenal"
-        }
-      },
-      {
-        "utcDate": "2027-02-10T20:00:00Z",
+        "utcDate": "2027-02-09T20:15:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Manchester United"
@@ -2485,7 +2445,37 @@
         }
       },
       {
-        "utcDate": "2027-02-10T20:00:00Z",
+        "utcDate": "2027-02-10T19:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Coventry City"
+        },
+        "awayTeam": {
+          "name": "Liverpool"
+        }
+      },
+      {
+        "utcDate": "2027-02-10T19:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Everton"
+        },
+        "awayTeam": {
+          "name": "Leeds United"
+        }
+      },
+      {
+        "utcDate": "2027-02-10T19:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Fulham"
+        },
+        "awayTeam": {
+          "name": "Nottingham Forest"
+        }
+      },
+      {
+        "utcDate": "2027-02-10T19:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Newcastle United"
@@ -2495,13 +2485,33 @@
         }
       },
       {
-        "utcDate": "2027-02-10T20:00:00Z",
+        "utcDate": "2027-02-10T20:15:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Tottenham Hotspur"
         },
         "awayTeam": {
           "name": "Manchester City"
+        }
+      },
+      {
+        "utcDate": "2027-02-11T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Ipswich Town"
+        },
+        "awayTeam": {
+          "name": "Arsenal"
+        }
+      },
+      {
+        "utcDate": "2027-02-20T12:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Arsenal"
+        },
+        "awayTeam": {
+          "name": "Fulham"
         }
       },
       {
@@ -2512,16 +2522,6 @@
         },
         "awayTeam": {
           "name": "Crystal Palace"
-        }
-      },
-      {
-        "utcDate": "2027-02-20T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Arsenal"
-        },
-        "awayTeam": {
-          "name": "Fulham"
         }
       },
       {
@@ -2538,16 +2538,6 @@
         "utcDate": "2027-02-20T15:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Brighton & Hove Albion"
-        },
-        "awayTeam": {
-          "name": "Tottenham Hotspur"
-        }
-      },
-      {
-        "utcDate": "2027-02-20T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
           "name": "Chelsea"
         },
         "awayTeam": {
@@ -2568,14 +2558,14 @@
         "utcDate": "2027-02-20T15:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Liverpool"
+          "name": "Sunderland"
         },
         "awayTeam": {
-          "name": "Hull City"
+          "name": "Everton"
         }
       },
       {
-        "utcDate": "2027-02-20T15:00:00Z",
+        "utcDate": "2027-02-20T17:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Manchester City"
@@ -2585,7 +2575,17 @@
         }
       },
       {
-        "utcDate": "2027-02-20T15:00:00Z",
+        "utcDate": "2027-02-21T14:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Liverpool"
+        },
+        "awayTeam": {
+          "name": "Hull City"
+        }
+      },
+      {
+        "utcDate": "2027-02-21T16:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Nottingham Forest"
@@ -2595,23 +2595,33 @@
         }
       },
       {
-        "utcDate": "2027-02-20T15:00:00Z",
+        "utcDate": "2027-02-22T20:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Sunderland"
+          "name": "Brighton & Hove Albion"
         },
         "awayTeam": {
-          "name": "Everton"
+          "name": "Tottenham Hotspur"
         }
       },
       {
-        "utcDate": "2027-02-27T15:00:00Z",
+        "utcDate": "2027-02-26T20:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Aston Villa"
+          "name": "Fulham"
         },
         "awayTeam": {
-          "name": "Chelsea"
+          "name": "Leeds United"
+        }
+      },
+      {
+        "utcDate": "2027-02-27T12:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Hull City"
+        },
+        "awayTeam": {
+          "name": "Manchester City"
         }
       },
       {
@@ -2648,40 +2658,10 @@
         "utcDate": "2027-02-27T15:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Fulham"
-        },
-        "awayTeam": {
-          "name": "Leeds United"
-        }
-      },
-      {
-        "utcDate": "2027-02-27T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Hull City"
-        },
-        "awayTeam": {
-          "name": "Manchester City"
-        }
-      },
-      {
-        "utcDate": "2027-02-27T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
           "name": "Ipswich Town"
         },
         "awayTeam": {
           "name": "Brighton & Hove Albion"
-        }
-      },
-      {
-        "utcDate": "2027-02-27T15:00:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Manchester United"
-        },
-        "awayTeam": {
-          "name": "Arsenal"
         }
       },
       {
@@ -2695,13 +2675,33 @@
         }
       },
       {
-        "utcDate": "2027-02-27T15:00:00Z",
+        "utcDate": "2027-02-27T17:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
           "name": "Tottenham Hotspur"
         },
         "awayTeam": {
           "name": "Liverpool"
+        }
+      },
+      {
+        "utcDate": "2027-02-28T14:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Aston Villa"
+        },
+        "awayTeam": {
+          "name": "Chelsea"
+        }
+      },
+      {
+        "utcDate": "2027-02-28T16:30:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Manchester United"
+        },
+        "awayTeam": {
+          "name": "Arsenal"
         }
       },
       {
@@ -3806,7 +3806,7 @@
       }
     ],
     "source": "espn",
-    "fetched_at": "2026-12-22T01:00:16Z"
+    "fetched_at": "2026-12-28T15:02:35Z"
   },
   "PD": {
     "competition": {
@@ -5664,16 +5664,6 @@
         }
       },
       {
-        "utcDate": "2027-01-09T17:30:00Z",
-        "status": "SCHEDULED",
-        "homeTeam": {
-          "name": "Valencia"
-        },
-        "awayTeam": {
-          "name": "Málaga"
-        }
-      },
-      {
         "utcDate": "2027-01-09T20:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
@@ -5701,6 +5691,16 @@
         },
         "awayTeam": {
           "name": "Real Betis"
+        }
+      },
+      {
+        "utcDate": "2027-01-10T15:15:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Valencia"
+        },
+        "awayTeam": {
+          "name": "Málaga"
         }
       },
       {
@@ -7615,7 +7615,7 @@
       }
     ],
     "source": "espn",
-    "fetched_at": "2026-12-22T01:00:14Z"
+    "fetched_at": "2026-12-28T15:02:34Z"
   },
   "SA": {
     "competition": {
@@ -9636,10 +9636,10 @@
         "utcDate": "2027-01-23T14:00:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Genoa"
+          "name": "Fiorentina"
         },
         "awayTeam": {
-          "name": "Parma"
+          "name": "Sassuolo"
         }
       },
       {
@@ -9676,10 +9676,10 @@
         "utcDate": "2027-01-24T11:30:00Z",
         "status": "SCHEDULED",
         "homeTeam": {
-          "name": "Fiorentina"
+          "name": "Genoa"
         },
         "awayTeam": {
-          "name": "Sassuolo"
+          "name": "Parma"
         }
       },
       {
@@ -11424,7 +11424,7 @@
       }
     ],
     "source": "espn",
-    "fetched_at": "2026-12-22T01:00:15Z"
+    "fetched_at": "2026-12-28T15:02:34Z"
   },
   "BL1": {
     "competition": {
@@ -14493,7 +14493,7 @@
       }
     ],
     "source": "espn",
-    "fetched_at": "2026-12-22T01:00:15Z"
+    "fetched_at": "2026-12-28T15:02:34Z"
   },
   "CL": {
     "competition": {
@@ -15942,7 +15942,7 @@
       }
     ],
     "source": "espn",
-    "fetched_at": "2026-12-22T01:00:14Z"
+    "fetched_at": "2026-12-28T15:02:33Z"
   },
   "FL1": {
     "competition": {
@@ -19011,7 +19011,7 @@
       }
     ],
     "source": "espn",
-    "fetched_at": "2026-12-22T01:00:16Z"
+    "fetched_at": "2026-12-28T15:02:35Z"
   },
   "EL": {
     "competition": {
