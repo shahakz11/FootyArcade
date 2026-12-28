@@ -642,7 +642,8 @@
     "ho_more": "More options",
     "ho_data": "Data info",
     "ho_puz": "Puzzle",
-    "ho_past": "Past"
+    "ho_past": "Past",
+    "png_preview_open_aria": "PNG Card Ready: Open scorecard preview"
   },
   "glossary": {
     "nationalities": {

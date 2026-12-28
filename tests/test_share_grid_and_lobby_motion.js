@@ -260,6 +260,8 @@ async function run() {
     const shareBtn = env.reg(makeMockEl('modal-share-btn', 'button'));
     shareRow.appendChild(shareBtn);
     card.appendChild(shareRow);
+    const emojiPreview = env.reg(makeMockEl('modal-emoji-preview', 'div'));
+    card.appendChild(emojiPreview);
     env.doc.body.appendChild(modal);
 
     const modalCtrl = new env.win.FootyUI.FootyModal({ modalId: 'result-modal' });
@@ -271,6 +273,7 @@ async function run() {
       score: 5,
       maxScore: 5,
       lives: 3,
+      emojiGrid: '🟢🟢🟢🟢🟢',
       isRestore: true,
     });
 
@@ -285,6 +288,38 @@ async function run() {
     assert.ok(
       xBtn.innerHTML.includes(lang === 'es' ? 'PUBLICAR EN X' : 'POST ON X'),
       `#modal-x-btn must render localized label for ${lang}`
+    );
+    assert.strictEqual(
+      xBtn.getAttribute('aria-label'),
+      null,
+      `#modal-x-btn must not set a conflicting aria-label override for ${lang} (WCAG SC 2.5.3)`
+    );
+    assert.ok(
+      xBtn.innerHTML.includes('aria-hidden="true"'),
+      `#modal-x-btn decorative SVG must retain aria-hidden="true" for ${lang}`
+    );
+
+    // WCAG 2.2 SC 2.5.3: .fa-png-ready-badge aria-label must start with separated visible label
+    const expectedPngAria =
+      lang === 'es'
+        ? 'Tarjeta PNG Lista: Abrir vista previa'
+        : 'PNG Card Ready: Open scorecard preview';
+    const expectedPngVisible =
+      lang === 'es'
+        ? '<span class="fa-png-ready-title">TARJETA PNG</span> <span class="fa-png-ready-sub">LISTA</span>'
+        : '<span class="fa-png-ready-title">PNG CARD</span> <span class="fa-png-ready-sub">READY</span>';
+    assert.ok(
+      emojiPreview.innerHTML.includes(`aria-label="${expectedPngAria}"`),
+      `.fa-png-ready-badge must set visible-prefix aria-label for ${lang}`
+    );
+    assert.ok(
+      emojiPreview.innerHTML.includes(expectedPngVisible),
+      `.fa-png-ready-badge must separate title and subtitle with a space for ${lang}`
+    );
+    assert.ok(
+      emojiPreview.innerHTML.includes('class="fa-png-mini-card" aria-hidden="true"') &&
+        emojiPreview.innerHTML.includes('<span class="fa-png-mini-score" data-score="5/5"></span>'),
+      `.fa-png-ready-badge decorative mini-card score must render via data-score for ${lang}`
     );
 
     const defaultCopyHtml = copyBtn.innerHTML;
