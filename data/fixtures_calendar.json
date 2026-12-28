@@ -3998,21 +3998,6 @@
   },
   {
     "date": "2027-02-06",
-    "clash_name": "Liverpool vs Arsenal",
-    "competition": "Premier League",
-    "home_club": "Arsenal",
-    "away_club": "Liverpool",
-    "hashtags": [
-      "#LIVARS",
-      "#Liverpool",
-      "#Arsenal",
-      "#PremierLeague"
-    ],
-    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-    "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
-  },
-  {
-    "date": "2027-02-06",
     "clash_name": "Manchester United vs Chelsea",
     "competition": "Premier League",
     "home_club": "Manchester United",
@@ -4056,6 +4041,21 @@
     ],
     "hook": "⚔️ LE CLASSIQUE SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE LE CLASSIQUE!"
+  },
+  {
+    "date": "2027-02-07",
+    "clash_name": "Liverpool vs Arsenal",
+    "competition": "Premier League",
+    "home_club": "Arsenal",
+    "away_club": "Liverpool",
+    "hashtags": [
+      "#LIVARS",
+      "#Liverpool",
+      "#Arsenal",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+    "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
   },
   {
     "date": "2027-02-07",
@@ -4362,35 +4362,6 @@
   },
   {
     "date": "2027-02-27",
-    "clash_name": "Aston Villa vs Chelsea",
-    "competition": "Premier League",
-    "home_club": "Aston Villa",
-    "away_club": "Chelsea",
-    "hashtags": [
-      "#AstonVilla",
-      "#Chelsea",
-      "#PremierLeague"
-    ],
-    "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
-  },
-  {
-    "date": "2027-02-27",
-    "clash_name": "Manchester United vs Arsenal",
-    "competition": "Premier League",
-    "home_club": "Manchester United",
-    "away_club": "Arsenal",
-    "hashtags": [
-      "#MUNARS",
-      "#MUFC",
-      "#Arsenal",
-      "#PremierLeague"
-    ],
-    "hook": "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!",
-    "hook_es": "⚔️ ¡ESPECIAL DE RIVALIDAD EN LA PREMIER!"
-  },
-  {
-    "date": "2027-02-27",
     "clash_name": "Tottenham vs Liverpool",
     "competition": "Premier League",
     "home_club": "Tottenham",
@@ -4445,6 +4416,35 @@
     ],
     "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
+  },
+  {
+    "date": "2027-02-28",
+    "clash_name": "Aston Villa vs Chelsea",
+    "competition": "Premier League",
+    "home_club": "Aston Villa",
+    "away_club": "Chelsea",
+    "hashtags": [
+      "#AstonVilla",
+      "#Chelsea",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
+  },
+  {
+    "date": "2027-02-28",
+    "clash_name": "Manchester United vs Arsenal",
+    "competition": "Premier League",
+    "home_club": "Manchester United",
+    "away_club": "Arsenal",
+    "hashtags": [
+      "#MUNARS",
+      "#MUFC",
+      "#Arsenal",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE RIVALIDAD EN LA PREMIER!"
   },
   {
     "date": "2027-02-28",
