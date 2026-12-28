@@ -5202,6 +5202,57 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             self.assertIn(usr_marker.lower(), captured["usr"].lower(), f"Mode {gid} user prompt")
             self.assertIn(gid, captured["sys"])
 
+    def test_top_scorers_prompt_spec_documents_big5_and_uefa_club_span_scope(self):
+        from scripts.verify_daily_puzzles import (
+            _TOP_SCORERS_PROMPT_SPEC,
+            cross_examine_fact_with_ai,
+        )
+
+        rules = _TOP_SCORERS_PROMPT_SPEC["rules"]
+        user_inst = _TOP_SCORERS_PROMPT_SPEC["user_instruction"]
+
+        for needle in (
+            "Big-5 top-flight leagues",
+            "UEFA Champions League",
+            "UEFA Europa League",
+            "Championship",
+            "2. Bundesliga",
+            "DFB-Pokal",
+            "domestic cups",
+        ):
+            self.assertIn(needle, rules)
+
+        self.assertIn("Big-5 top-flight leagues", user_inst)
+        self.assertIn("UEFA Champions League", user_inst)
+        self.assertIn("UEFA Europa League", user_inst)
+        self.assertIn(
+            "ignore excluded second-tier/lower-division and domestic-cup totals", user_inst
+        )
+
+        captured = {}
+
+        def _fake_call_ai_api(models, sys_p, usr_p, **kwargs):
+            captured["sys"] = sys_p
+            captured["usr"] = usr_p
+            return {
+                "all_factual": True,
+                "model_used": PRIMARY_AI_MODELS[0]["model"],
+                "notes": "ok",
+            }
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=_fake_call_ai_api):
+            res = cross_examine_fact_with_ai(
+                "top_scorers",
+                145,
+                "Top goalscorers for 1. FC Köln (2012–2026)",
+                "Anthony Modeste (64 goals)",
+            )
+
+        self.assertTrue(res.get("all_factual"))
+        self.assertIn("2. Bundesliga", captured["sys"])
+        self.assertIn("DFB-Pokal", captured["sys"])
+        self.assertIn("UEFA Europa League", captured["usr"])
+
     def test_multi_offset_1_to_3_populates_tier2_tasks_for_all_three_offsets(self):
         from scripts.verify_daily_puzzles import (
             build_tier2_tasks,

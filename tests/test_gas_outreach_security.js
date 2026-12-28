@@ -2431,29 +2431,29 @@ function runTests() {
       );
     }
 
-    // 2 * (pre-send SENDING claim flush + immediate post-send SENT flush) = 4 flushes
+    // Centralized lock-release flushes: 1 init + 3 blank-guard error locks + 2*(SENDING+SENT) = 8 flushes
     assert.strictEqual(
       flushEvents.length,
-      4,
-      'Expected pre-send SENDING claim flush and post-send SENT flush for each sent row'
+      8,
+      'Expected 1 flush per withOutreachWriteLock_ release (init + 3 blank errors + 2*(SENDING+SENT))'
     );
     assert.strictEqual(
       flushEvents[0].sentSoFar,
       0,
-      'First SENDING claim flush must occur immediately before 1st send'
+      'Initial lock flushes must occur before 1st send'
     );
     assert.strictEqual(
-      flushEvents[1].sentSoFar,
+      flushEvents[5].sentSoFar,
       1,
       'First SENT flush must occur immediately after 1st send'
     );
     assert.strictEqual(
-      flushEvents[2].sentSoFar,
+      flushEvents[6].sentSoFar,
       1,
       'Second SENDING claim flush must occur immediately before 2nd send'
     );
     assert.strictEqual(
-      flushEvents[3].sentSoFar,
+      flushEvents[7].sentSoFar,
       2,
       'Second SENT flush must occur immediately after 2nd send'
     );
@@ -3094,7 +3094,8 @@ function runTests() {
       assert.strictEqual(callOrder[1], 'detectAndMarkBounces');
       assert.ok(callOrder[2].startsWith('send:'));
       assert.strictEqual(sentEmails.length, 4);
-      assert.strictEqual(flushEvents.length, 8);
+      // 1 init lock + 4 * (pre-send SENDING + post-send SENT) = 9 lock-release flushes
+      assert.strictEqual(flushEvents.length, 9);
       assert.strictEqual(sleepCalls.length, 3);
       assert.ok(lockEvents.some((e) => e.action === 'tryLock' && e.acquired));
       assert.ok(lockEvents.some((e) => e.action === 'releaseLock'));

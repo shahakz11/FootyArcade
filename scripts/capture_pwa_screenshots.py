@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Deterministically capture light-theme PWA install screenshots for EN and ES lobbies.
+"""Deterministically capture light-theme PWA install screenshots for EN, ES, and PT lobbies.
 
 Serves the repository locally via ``LocalStaticServer`` and blocks all external
 requests via ``install_external_route_blocker`` so captures run offline and
 reproducibly without network flakiness. Pre-seeds ``playmaker_cookie_consent``
 to suppress the GDPR banner while leaving ``footy_v2_display_prefs`` unset so
-both ``index.html`` and ``es/index.html`` render the default ``#f8fafc`` light
-theme at exact manifest dimensions (``390x844`` narrow and ``1280x800`` wide).
+``index.html``, ``es/index.html``, and ``pt/index.html`` render the default
+``#f8fafc`` light theme at exact manifest dimensions (``390x844`` narrow and
+``1280x800`` wide).
 
 Usage:
     python3 scripts/capture_pwa_screenshots.py
@@ -48,6 +49,8 @@ CAPTURE_SPECS: tuple[CaptureSpec, ...] = (
     CaptureSpec("home-en-wide.png", "index.html", 1280, 800),
     CaptureSpec("home-es-narrow.png", "es/index.html", 390, 844),
     CaptureSpec("home-es-wide.png", "es/index.html", 1280, 800),
+    CaptureSpec("home-pt-narrow.png", "pt/index.html", 390, 844),
+    CaptureSpec("home-pt-wide.png", "pt/index.html", 1280, 800),
 )
 
 # Pre-seed cookie consent to suppress the consent banner while leaving
@@ -70,7 +73,7 @@ def _read_png_dimensions(path: Path) -> tuple[int, int]:
 
 
 def capture_pwa_screenshots(output_dir: Path | None = None) -> list[Path]:
-    """Capture all 4 EN/ES narrow and wide PWA screenshots into *output_dir*."""
+    """Capture all 6 EN/ES/PT narrow and wide PWA screenshots into *output_dir*."""
     target_dir = (output_dir or (REPO_ROOT / "assets" / "pwa")).resolve()
     target_dir.mkdir(parents=True, exist_ok=True)
 

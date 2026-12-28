@@ -29,6 +29,11 @@ Covers:
 11. Open #fa-png-preview-sheet live-rarity auto-refresh via pngPreviewSeq after
     deferred slotPicks hydration and light-theme WCAG contrast palette tokens
     on EN/ES 390x844 mobile.
+12. Post-game Turn-by-Turn Guess & Clue Timeline Drawer (#modal-guess-timeline)
+    collapsed-by-default toggle (aria-expanded), localized EN/PT-BR metrics,
+    and .fa-timeline-step rendering across Top-10 (/games/top_transfers.html,
+    /pt/games/top_transfers.html) and progressive-clue (/games/played_with.html)
+    modes, plus seeded legacy localStorage target spoiler sanitization.
 """
 
 from __future__ import annotations
@@ -83,6 +88,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         *,
         viewport: dict[str, int] | None = None,
         allowed_console_errors: tuple[str | re.Pattern[str], ...] | None = None,
+        wait_until: str = "networkidle",
     ):
         page, guard = self.open_isolated_page(
             viewport=viewport or {"width": 1280, "height": 860},
@@ -90,7 +96,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             allowed_console_errors=allowed_console_errors,
         )
         page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
-        page.goto(self.url_for(rel_path), wait_until="networkidle")
+        page.goto(self.url_for(rel_path), wait_until=wait_until)
         return page, guard
 
     def test_footy_dropdown_clear_button_and_two_step_escape(self):
@@ -2233,6 +2239,600 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         backup_restore_btn.click(timeout=5000)
 
         self.assert_no_page_errors(guard, "settings modal above cookie consent banner (mobile)")
+
+    def test_web_push_toggle_subscribe_and_unsubscribe_en_and_es(self):
+        """Settings #fa-toggle-push-reminders subscribes and unsubscribes via PushManager and posts expected JSON payloads."""
+        test_endpoint = "https://fcm.googleapis.com/fcm/send/e2e-test-sub-001"
+        test_p256dh = "BTestP256dhKeyValue1234567890"
+        test_auth = "TestAuthSecret1234"
+        push_stub_script = f"""
+        (() => {{
+            let currentPermission = 'default';
+            let activeSub = null;
+            const stubState = (window.__faPushE2E = {{
+                requestPermissionCalls: 0,
+                subscribeCalls: 0,
+                unsubscribeCalls: 0,
+                lastSubscribeOpts: null,
+            }});
+            if (typeof window.PushManager === 'undefined') {{
+                window.PushManager = function PushManager() {{}};
+            }}
+            const FakeNotification = function Notification() {{}};
+            Object.defineProperty(FakeNotification, 'permission', {{
+                configurable: true,
+                get: () => currentPermission,
+            }});
+            FakeNotification.requestPermission = () => {{
+                stubState.requestPermissionCalls += 1;
+                currentPermission = 'granted';
+                return Promise.resolve('granted');
+            }};
+            Object.defineProperty(window, 'Notification', {{
+                configurable: true,
+                writable: true,
+                value: FakeNotification,
+            }});
+            const fakePushManager = {{
+                getSubscription: () => Promise.resolve(activeSub),
+                subscribe: (opts) => {{
+                    stubState.subscribeCalls += 1;
+                    stubState.lastSubscribeOpts = {{
+                        userVisibleOnly: Boolean(opts && opts.userVisibleOnly),
+                        keyByteLength: opts && opts.applicationServerKey ? opts.applicationServerKey.byteLength : 0,
+                    }};
+                    activeSub = {{
+                        endpoint: {json.dumps(test_endpoint)},
+                        toJSON: () => ({{
+                            endpoint: {json.dumps(test_endpoint)},
+                            keys: {{
+                                p256dh: {json.dumps(test_p256dh)},
+                                auth: {json.dumps(test_auth)},
+                            }},
+                        }}),
+                        unsubscribe: () => {{
+                            stubState.unsubscribeCalls += 1;
+                            activeSub = null;
+                            return Promise.resolve(true);
+                        }},
+                    }};
+                    return Promise.resolve(activeSub);
+                }},
+            }};
+            const fakeReg = {{ pushManager: fakePushManager }};
+            Object.defineProperty(navigator, 'serviceWorker', {{
+                configurable: true,
+                value: {{
+                    controller: null,
+                    register: () => Promise.resolve(fakeReg),
+                    getRegistration: () => Promise.resolve(fakeReg),
+                    ready: Promise.resolve(fakeReg),
+                    addEventListener: () => {{}},
+                    removeEventListener: () => {{}},
+                }},
+            }});
+        }})();
+        """
+
+        cases = (
+            ("en", "/games/played_with.html", "Daily push active for"),
+            ("es", "/es/games/played_with.html", "Aviso diario activo a las"),
+        )
+        for lang, route, expected_active_fragment in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self.open_isolated_page(
+                    viewport={"width": 1280, "height": 860},
+                    accept_downloads=True,
+                )
+                subscribe_requests: list[dict] = []
+                unsubscribe_requests: list[dict] = []
+
+                def _handle_subscribe(route_obj):
+                    subscribe_requests.append(
+                        {
+                            "method": route_obj.request.method,
+                            "url": route_obj.request.url,
+                            "payload": route_obj.request.post_data_json,
+                        }
+                    )
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True}),
+                    )
+
+                def _handle_unsubscribe(route_obj):
+                    unsubscribe_requests.append(
+                        {
+                            "method": route_obj.request.method,
+                            "url": route_obj.request.url,
+                            "payload": route_obj.request.post_data_json,
+                        }
+                    )
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True}),
+                    )
+
+                page.route("**/api/push/subscribe", _handle_subscribe)
+                page.route("**/api/push/unsubscribe", _handle_unsubscribe)
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                page.add_init_script(push_stub_script)
+                page.goto(self.url_for(route), wait_until="networkidle")
+
+                page.locator("#fa-settings-btn").click()
+                page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
+
+                push_toggle = page.locator("#fa-toggle-push-reminders")
+                status_bar = page.locator("#fa-push-status-bar")
+                push_toggle.wait_for(state="visible", timeout=5000)
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertTrue(status_bar.is_hidden())
+
+                # Enable Web Push reminders
+                push_toggle.click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-toggle-push-reminders')?.getAttribute('aria-checked') === 'true'",
+                    timeout=5000,
+                )
+                status_bar.wait_for(state="visible", timeout=5000)
+                self.assertIn("is-active", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_active_fragment, status_bar.inner_text().strip())
+
+                self.assertEqual(len(subscribe_requests), 1)
+                self.assertEqual(subscribe_requests[0]["method"], "POST")
+                sub_payload = subscribe_requests[0]["payload"]
+                self.assertEqual(sub_payload["endpoint"], test_endpoint)
+                self.assertEqual(
+                    sub_payload["keys"],
+                    {"p256dh": test_p256dh, "auth": test_auth},
+                )
+                self.assertEqual(sub_payload["locale"], lang)
+                self.assertRegex(sub_payload["time"], r"^\d{2}:\d{2}$")
+                self.assertTrue(bool(sub_payload["timeZone"]))
+
+                stub_after_sub = page.evaluate("() => window.__faPushE2E")
+                self.assertEqual(stub_after_sub["requestPermissionCalls"], 1)
+                self.assertEqual(stub_after_sub["subscribeCalls"], 1)
+                self.assertTrue(stub_after_sub["lastSubscribeOpts"]["userVisibleOnly"])
+                self.assertGreater(stub_after_sub["lastSubscribeOpts"]["keyByteLength"], 0)
+
+                # Disable Web Push reminders
+                push_toggle.click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-toggle-push-reminders')?.getAttribute('aria-checked') === 'false'",
+                    timeout=5000,
+                )
+                status_bar.wait_for(state="hidden", timeout=5000)
+
+                self.assertEqual(len(unsubscribe_requests), 1)
+                self.assertEqual(unsubscribe_requests[0]["method"], "POST")
+                self.assertEqual(
+                    unsubscribe_requests[0]["payload"],
+                    {"endpoint": test_endpoint},
+                )
+                self.assertEqual(
+                    page.evaluate("() => window.__faPushE2E.unsubscribeCalls"),
+                    1,
+                )
+
+                self.assert_no_page_errors(guard, f"web push subscribe & unsubscribe ({lang})")
+
+    def test_web_push_permission_denied_renders_blocked_guidance_without_network_en_and_es(self):
+        """When Notification.permission === 'denied', #fa-push-status-bar shows localized blocked guidance and sends zero push API requests."""
+        denied_stub_script = """
+        (() => {
+            if (typeof window.PushManager === 'undefined') {
+                window.PushManager = function PushManager() {};
+            }
+            const FakeNotification = function Notification() {};
+            Object.defineProperty(FakeNotification, 'permission', {
+                configurable: true,
+                get: () => 'denied',
+            });
+            FakeNotification.requestPermission = () => Promise.resolve('denied');
+            Object.defineProperty(window, 'Notification', {
+                configurable: true,
+                writable: true,
+                value: FakeNotification,
+            });
+            const fakeReg = {
+                pushManager: {
+                    getSubscription: () => Promise.resolve(null),
+                    subscribe: () => Promise.reject(new Error('Should not subscribe when denied')),
+                },
+            };
+            Object.defineProperty(navigator, 'serviceWorker', {
+                configurable: true,
+                value: {
+                    controller: null,
+                    register: () => Promise.resolve(fakeReg),
+                    getRegistration: () => Promise.resolve(fakeReg),
+                    ready: Promise.resolve(fakeReg),
+                    addEventListener: () => {},
+                    removeEventListener: () => {},
+                },
+            });
+        })();
+        """
+
+        cases = (
+            (
+                "en",
+                "/games/played_with.html",
+                "Notifications are blocked in browser settings",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "Las notificaciones están bloqueadas en el navegador",
+            ),
+        )
+        for lang, route, expected_blocked_fragment in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self.open_isolated_page(
+                    viewport={"width": 1280, "height": 860},
+                    accept_downloads=True,
+                )
+                push_api_calls: list[str] = []
+
+                def _record_push_api(route_obj):
+                    push_api_calls.append(route_obj.request.url)
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True}),
+                    )
+
+                page.route("**/api/push/**", _record_push_api)
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                page.add_init_script(denied_stub_script)
+                page.goto(self.url_for(route), wait_until="networkidle")
+
+                page.locator("#fa-settings-btn").click()
+                page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
+
+                push_toggle = page.locator("#fa-toggle-push-reminders")
+                status_bar = page.locator("#fa-push-status-bar")
+                push_toggle.wait_for(state="visible", timeout=5000)
+                status_bar.wait_for(state="visible", timeout=5000)
+
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertIn("is-warn", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_blocked_fragment, status_bar.inner_text().strip())
+
+                # Clicking the toggle while permission is denied must keep it off and send zero API requests
+                push_toggle.click()
+                page.wait_for_function(
+                    "() => !document.getElementById('fa-toggle-push-reminders')?.hasAttribute('aria-busy')",
+                    timeout=5000,
+                )
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertIn("is-warn", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_blocked_fragment, status_bar.inner_text().strip())
+                self.assertEqual(
+                    push_api_calls,
+                    [],
+                    f"[{lang}] Expected zero /api/push/* network requests when permission is denied",
+                )
+
+                self.assert_no_page_errors(guard, f"web push permission denied ({lang})")
+
+    def _dismiss_how_to_play_if_visible(self, page) -> None:
+        """Dismiss the first-visit How-to-Play modal cleanly if it is open."""
+        for selector in ("#close-how-to-play-btn", "#close-how-to-play-btn2"):
+            btn = page.locator(selector)
+            if btn.count() > 0 and btn.first.is_visible():
+                btn.first.click()
+                page.locator("#how-to-play-modal").wait_for(state="hidden", timeout=5000)
+                return
+
+    def _assert_guess_timeline_drawer_interaction(
+        self,
+        page,
+        *,
+        route: str,
+        expected_metric_labels: tuple[str, str, str],
+        expected_step_substrings: tuple[str, ...],
+        min_steps: int = 1,
+    ) -> list[str]:
+        """Assert collapsed-by-default state, aria-expanded toggle, localized metrics, and step rows."""
+        result_modal = page.locator("#result-modal")
+        result_modal.wait_for(state="visible", timeout=5000)
+
+        timeline = page.locator("#modal-guess-timeline")
+        timeline.wait_for(state="visible", timeout=5000)
+
+        toggle_btn = page.locator("#modal-guess-timeline-toggle")
+        panel = page.locator("#modal-guess-timeline-panel")
+        metrics_row = page.locator("#modal-guess-timeline-metrics")
+
+        toggle_btn.wait_for(state="visible", timeout=5000)
+        metrics_row.wait_for(state="visible", timeout=5000)
+
+        self.assertEqual(
+            toggle_btn.get_attribute("aria-expanded"),
+            "false",
+            f"{route}: #modal-guess-timeline-toggle must start collapsed with aria-expanded='false'",
+        )
+        self.assertEqual(
+            panel.get_attribute("aria-hidden"),
+            "true",
+            f"{route}: #modal-guess-timeline-panel must start with aria-hidden='true'",
+        )
+        self.assertIsNotNone(
+            panel.get_attribute("inert"),
+            f"{route}: #modal-guess-timeline-panel must start inert while collapsed",
+        )
+
+        metrics_text = metrics_row.inner_text()
+        for label in expected_metric_labels:
+            self.assertIn(
+                label,
+                metrics_text,
+                f"{route}: expected localized metric label {label!r} in #modal-guess-timeline-metrics ({metrics_text!r})",
+            )
+
+        toggle_btn.scroll_into_view_if_needed()
+        toggle_btn.click()
+
+        self.assertEqual(
+            toggle_btn.get_attribute("aria-expanded"),
+            "true",
+            f"{route}: clicking #modal-guess-timeline-toggle must set aria-expanded='true'",
+        )
+        self.assertEqual(
+            panel.get_attribute("aria-hidden"),
+            "false",
+            f"{route}: expanding #modal-guess-timeline must set panel aria-hidden='false'",
+        )
+        self.assertIsNone(
+            panel.get_attribute("inert"),
+            f"{route}: expanding #modal-guess-timeline must remove inert from panel",
+        )
+
+        steps_locator = page.locator("#modal-guess-timeline-panel .fa-timeline-step")
+        steps_locator.first.wait_for(state="visible", timeout=5000)
+        step_texts = [
+            steps_locator.nth(i).inner_text().strip() for i in range(steps_locator.count())
+        ]
+        self.assertGreaterEqual(
+            len(step_texts),
+            min_steps,
+            f"{route}: expected at least {min_steps} .fa-timeline-step item(s), got {step_texts!r}",
+        )
+        for idx, text in enumerate(step_texts):
+            self.assertTrue(
+                bool(text),
+                f"{route}: .fa-timeline-step[{idx}] must render non-empty text",
+            )
+
+        joined_steps = "\n".join(step_texts)
+        for expected in expected_step_substrings:
+            self.assertIn(
+                expected,
+                joined_steps,
+                f"{route}: expected {expected!r} in rendered .fa-timeline-step text ({joined_steps!r})",
+            )
+        return step_texts
+
+    def test_guess_timeline_drawer_en_pt_and_played_with(self):
+        """#modal-guess-timeline toggles aria-expanded and renders localized metrics & steps across Top-10 (EN/PT-BR) and Played With."""
+        top_transfers_cases = (
+            ("en", "/games/top_transfers.html", ("Accuracy", "Hints Used", "Turning Point")),
+            ("pt", "/pt/games/top_transfers.html", ("Precisão", "Dicas usadas", "Momento chave")),
+        )
+        for lang, route, expected_labels in top_transfers_cases:
+            with self.subTest(mode="top_transfers", lang=lang, route=route):
+                page, guard = self._open_game_page(route, wait_until="load")
+                self._dismiss_how_to_play_if_visible(page)
+
+                first_player = page.evaluate(
+                    "() => (typeof DAILY_TRANSFER_GAME !== 'undefined' && DAILY_TRANSFER_GAME.transfers?.[0]?.player_name) || ''"
+                )
+                self.assertTrue(
+                    bool(first_player),
+                    f"{route}: DAILY_TRANSFER_GAME must expose a deterministic first player name",
+                )
+
+                guess_input = page.locator("#guess-input")
+                guess_input.wait_for(state="visible", timeout=5000)
+                guess_input.fill(first_player)
+                page.locator("#submit-btn").click()
+
+                page.wait_for_function(
+                    "() => Number(document.getElementById('score-counter')?.textContent || '0') >= 1",
+                    timeout=5000,
+                )
+
+                page.locator("#give-up-btn").click()
+                confirm_ok = page.locator("#fa-confirm-ok")
+                confirm_ok.wait_for(state="visible", timeout=5000)
+                confirm_ok.click()
+
+                self._assert_guess_timeline_drawer_interaction(
+                    page,
+                    route=route,
+                    expected_metric_labels=expected_labels,
+                    expected_step_substrings=(first_player,),
+                    min_steps=1,
+                )
+                self.assert_no_page_errors(guard, f"guess timeline drawer {route}")
+
+        with self.subTest(mode="played_with", lang="en", route="/games/played_with.html"):
+            route = "/games/played_with.html"
+            page, guard = self._open_game_page(route, wait_until="load")
+            self._dismiss_how_to_play_if_visible(page)
+
+            mystery_player = page.evaluate(
+                "() => (typeof DAILY_PLAYEDWITH_GAME !== 'undefined' && DAILY_PLAYEDWITH_GAME.mystery_player) || ''"
+            )
+            self.assertTrue(
+                bool(mystery_player),
+                f"{route}: DAILY_PLAYEDWITH_GAME must expose a deterministic mystery_player",
+            )
+
+            # Skip one clue first, then solve with the mystery player to exercise multi-step timeline rendering.
+            skip_btn = page.locator("#skip-clue-btn")
+            skip_btn.wait_for(state="visible", timeout=5000)
+            skip_btn.click()
+            confirm_ok = page.locator("#fa-confirm-ok")
+            confirm_ok.wait_for(state="visible", timeout=5000)
+            confirm_ok.click()
+
+            guess_input = page.locator("#guess-input")
+            guess_input.wait_for(state="visible", timeout=5000)
+            guess_input.fill(mystery_player)
+            page.locator("#submit-btn").click()
+
+            self._assert_guess_timeline_drawer_interaction(
+                page,
+                route=route,
+                expected_metric_labels=("Accuracy", "Clues Used", "Turning Point"),
+                expected_step_substrings=("Skipped to Clue 2", mystery_player),
+                min_steps=2,
+            )
+            self.assert_no_page_errors(guard, f"guess timeline drawer {route}")
+
+    def test_top_transfers_legacy_target_spoiler_sanitization(self):
+        """Legacy top_transfers localStorage guess steps with target are sanitized and never leak unguessed answers."""
+        route = "/games/top_transfers.html"
+        page, guard = self._open_game_page(route, wait_until="load")
+        self._dismiss_how_to_play_if_visible(page)
+        page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyStorage && typeof DAILY_TRANSFER_GAME !== 'undefined')"
+        )
+
+        seeded = page.evaluate(
+            """() => {
+                const meta = window.FootyUI.getActiveGameMetadata();
+                const puzzleNum = meta?.puzzleNum || (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1);
+                const transfers = DAILY_TRANSFER_GAME.transfers || [];
+                const unguessedPlayer = transfers[0]?.player_name || '';
+                const promptName = DAILY_TRANSFER_GAME.name || '';
+                const storage = new window.FootyUI.FootyStorage('top_transfers');
+                storage.saveInProgress(
+                    puzzleNum,
+                    {
+                        score: 0,
+                        lives: 4,
+                        guessedPlayers: [],
+                        manuallyRevealed: [],
+                        revealedHints: [],
+                        wrongGuesses: ['Legacy Wrong Guess'],
+                        guessHistory: [
+                            {
+                                step: 1,
+                                action: 'guess',
+                                outcome: 'wrong',
+                                label: 'Legacy Wrong Guess',
+                                context: 'Not in Top 10',
+                                livesLeft: 4,
+                                clueNum: 0,
+                                totalClues: transfers.length || 10,
+                                target: unguessedPlayer,
+                            },
+                            {
+                                step: 2,
+                                action: 'hint',
+                                outcome: 'revealed',
+                                label: 'Row 2 hint',
+                                context: 'Legacy prompt target',
+                                livesLeft: 4,
+                                clueNum: 2,
+                                totalClues: transfers.length || 10,
+                                target: promptName,
+                            },
+                        ],
+                    },
+                    false
+                );
+                return { puzzleNum, unguessedPlayer, promptName };
+            }"""
+        )
+        unguessed_player = seeded["unguessedPlayer"]
+        self.assertTrue(bool(unguessed_player), "Expected a non-empty unguessed player name")
+
+        # Reload so restoreInProgressState() hydrates and sanitizes the legacy in-progress history.
+        page.reload(wait_until="load")
+        self._dismiss_how_to_play_if_visible(page)
+        page.locator("#guess-input").wait_for(state="visible", timeout=5000)
+
+        # Active state check: row 0 stays redacted and the unguessed player name is not leaked visibly.
+        row0_name = page.locator("#row-0 .player-name")
+        self.assertTrue(
+            row0_name.evaluate("el => el.classList.contains('hidden')"),
+            "Row 0 player name must remain hidden in active state after restoring legacy storage",
+        )
+        visible_body_text = page.evaluate("() => document.body.innerText || ''")
+        self.assertNotIn(
+            unguessed_player,
+            visible_body_text,
+            f"Active board must not visibly leak unguessed target {unguessed_player!r}",
+        )
+
+        # Trigger a row hint so saveCurrentProgress() re-persists the sanitized in-progress guessHistory.
+        hint_btn_0 = page.locator("#hint-btn-0")
+        hint_btn_0.wait_for(state="visible", timeout=5000)
+        hint_btn_0.click()
+
+        sanitized_in_progress = page.evaluate(
+            """() => {
+                const raw = localStorage.getItem('footy_v2_top_transfers_inprogress');
+                return raw ? JSON.parse(raw)?.state?.guessHistory || [] : [];
+            }"""
+        )
+        self.assertGreaterEqual(len(sanitized_in_progress), 2)
+        for entry in sanitized_in_progress:
+            self.assertNotIn(
+                "target",
+                entry,
+                f"Sanitized in-progress guessHistory must strip legacy target property: {entry!r}",
+            )
+
+        # End the game and expand the Guess Timeline Drawer; legacy target must never render in timeline steps.
+        page.locator("#give-up-btn").click()
+        confirm_ok = page.locator("#fa-confirm-ok")
+        confirm_ok.wait_for(state="visible", timeout=5000)
+        confirm_ok.click()
+
+        step_texts = self._assert_guess_timeline_drawer_interaction(
+            page,
+            route=route,
+            expected_metric_labels=("Accuracy", "Hints Used", "Turning Point"),
+            expected_step_substrings=("Legacy Wrong Guess",),
+            min_steps=2,
+        )
+        self.assertEqual(
+            page.locator("#modal-guess-timeline-panel .fa-timeline-step-target").count(),
+            0,
+            "Sanitized Top-10 timeline steps must not render any .fa-timeline-step-target spoiler nodes",
+        )
+        joined_steps = "\n".join(step_texts)
+        self.assertNotIn(
+            unguessed_player,
+            joined_steps,
+            f"Rendered timeline steps must not leak unguessed target {unguessed_player!r}",
+        )
+
+        persisted_history = page.evaluate(
+            """(puzzleNum) => {
+                const raw = localStorage.getItem('footy_v2_top_transfers');
+                const parsed = raw ? JSON.parse(raw) : null;
+                return parsed?.history?.[String(puzzleNum)]?.guessHistory || [];
+            }""",
+            seeded["puzzleNum"],
+        )
+        self.assertGreaterEqual(len(persisted_history), 2)
+        for entry in persisted_history:
+            self.assertNotIn(
+                "target",
+                entry,
+                f"Persisted completed guessHistory must not retain legacy target: {entry!r}",
+            )
+
+        self.assert_no_page_errors(guard, "top_transfers legacy target spoiler sanitization")
 
 
 if __name__ == "__main__":

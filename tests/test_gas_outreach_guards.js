@@ -1153,6 +1153,141 @@ function runTests() {
     );
   }
 
+  // 9. doPost(action: repair_legacy_spanish_outreach_schema) supports dryRun + live repair + idempotency and onOpen() wires menu items
+  {
+    const legacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      '',
+      '',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      legacyHeader,
+      [
+        'READY',
+        'RedGol',
+        'Medio Deportivo',
+        'contacto@redgol.cl',
+        'Reto diario para RedGol',
+        'Hola equipo de RedGol,\n\nCuerpo de prueba',
+        '',
+        'Auto-discovered & MX-verified from redgol.cl',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+
+    const menuItems = [];
+    const env = loadSandbox({
+      sheets: { 'Outreach - Spanish': esSheet },
+      activeSheetName: 'Outreach - Spanish',
+      scriptProperties: { OUTREACH_API_TOKEN: VALID_TOKEN },
+    });
+    env.sandbox.SpreadsheetApp.getUi = () => ({
+      createMenu: () => {
+        const menu = {
+          addItem(label, fnName) {
+            menuItems.push({ label, fnName });
+            return menu;
+          },
+          addSeparator() {
+            return menu;
+          },
+          addToUi() {},
+        };
+        return menu;
+      },
+      alert: () => 'OK',
+      ButtonSet: { OK: 'OK' },
+    });
+
+    // Verify onOpen exposes repairLegacySpanishOutreachSchema
+    env.sandbox.onOpen();
+    assert.ok(
+      menuItems.some((m) => m.fnName === 'repairLegacySpanishOutreachSchema'),
+      'onOpen must expose repairLegacySpanishOutreachSchema'
+    );
+    assert.ok(
+      menuItems.some((m) => m.fnName === 'repairLegacySpanishOutreachSchemaDryRun'),
+      'onOpen must expose repairLegacySpanishOutreachSchemaDryRun'
+    );
+
+    // Dry-run via authenticated doPost
+    const dryResp = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'repair_legacy_spanish_outreach_schema',
+              dryRun: true,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(dryResp.status, 'ok');
+    assert.strictEqual(dryResp.result.dryRun, true);
+    assert.strictEqual(dryResp.result.headerMigrated, true);
+    assert.deepStrictEqual(Array.from(dryResp.result.shiftedRows), [2]);
+    // Header must remain unmodified after dryRun
+    assert.strictEqual(esSheet._rows[0][4], 'Subject');
+
+    // Live repair via authenticated doPost
+    const liveResp = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'repair_legacy_spanish_outreach_schema',
+              dryRun: false,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(liveResp.status, 'ok');
+    assert.strictEqual(liveResp.result.dryRun, false);
+    assert.strictEqual(liveResp.result.headerMigrated, true);
+    assert.deepStrictEqual(Array.from(liveResp.result.shiftedRows), [2]);
+    assert.strictEqual(esSheet._rows[0][4], 'Fallback Channel');
+    assert.strictEqual(esSheet._rows[1][6], 'Reto diario para RedGol');
+
+    // Second live call via doPost is idempotent (0 mutations)
+    const secondResp = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'repair_legacy_spanish_outreach_schema',
+              dryRun: false,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(secondResp.status, 'ok');
+    assert.strictEqual(secondResp.result.totalMutations, 0);
+
+    console.log(
+      '  ✓ doPost(action: repair_legacy_spanish_outreach_schema) supports dryRun, live repair, idempotency, and onOpen() menu wiring'
+    );
+  }
+
   console.log(
     '\n✅ All GAS outreach timeout, trigger, quota, and draft cleanup guard tests passed!'
   );

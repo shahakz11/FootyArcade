@@ -88,6 +88,14 @@ function createMockSheet(name, initialRows = []) {
     deleteRows: (startRow, howMany) => {
       rows.splice(startRow - 1, howMany);
     },
+    deleteColumn: (colPosition) => {
+      const idx = colPosition - 1;
+      for (let r = 0; r < rows.length; r++) {
+        if (idx < rows[r].length) {
+          rows[r].splice(idx, 1);
+        }
+      }
+    },
     setFrozenRows: () => {},
     autoResizeColumn: () => {},
     setColumnWidth: () => {},
@@ -156,6 +164,8 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
     sheets.set(name, createMockSheet(name, rows));
   }
   const cacheStore = new Map();
+  const cacheTtls = new Map();
+  const loggerMessages = [];
   const propStore = new Map([['SPREADSHEET_ID', 'ss_header_test_1']]);
   const v4Log = { get: [], batchGet: [], batchUpdate: [], append: [] };
 
@@ -241,12 +251,25 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
-        put: (k, v) => cacheStore.set(k, String(v)),
-        putAll: (map) => {
-          for (const [k, v] of Object.entries(map || {})) cacheStore.set(k, String(v));
+        put: (k, v, ttl) => {
+          cacheStore.set(k, String(v));
+          cacheTtls.set(k, ttl);
         },
-        remove: (k) => cacheStore.delete(k),
-        removeAll: (ks) => (ks || []).forEach((k) => cacheStore.delete(k)),
+        putAll: (map, ttl) => {
+          for (const [k, v] of Object.entries(map || {})) {
+            cacheStore.set(k, String(v));
+            cacheTtls.set(k, ttl);
+          }
+        },
+        remove: (k) => {
+          cacheStore.delete(k);
+          cacheTtls.delete(k);
+        },
+        removeAll: (ks) =>
+          (ks || []).forEach((k) => {
+            cacheStore.delete(k);
+            cacheTtls.delete(k);
+          }),
       }),
     },
     PropertiesService: {
@@ -286,6 +309,11 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
           return this._text;
         },
       }),
+    },
+    Logger: {
+      log: (msg) => {
+        loggerMessages.push(String(msg));
+      },
     },
   };
 
@@ -337,7 +365,18 @@ function createMainGasSandbox({ initialSheets = {}, enableSheetsV4 = true } = {}
     return JSON.parse(out.getContent());
   };
 
-  return { sandbox, doc, sheets, cacheStore, propStore, v4Log, post, get };
+  return {
+    sandbox,
+    doc,
+    sheets,
+    cacheStore,
+    cacheTtls,
+    propStore,
+    v4Log,
+    loggerMessages,
+    post,
+    get,
+  };
 }
 
 function createOutreachGasSandbox({ initialSheets = {}, timeZone = 'Asia/Jerusalem' } = {}) {
@@ -1234,6 +1273,396 @@ test('GAS Outreach: normalizeIsoDateOnly & computeNextActionDateIso handle Asia/
   );
   assert.strictEqual(sandbox.computeNextActionDateIso(fallBackEarlyMorningMs, 4), '2026-10-29');
   assert.strictEqual(sandbox.computeNextActionDateIso(fallBackEarlyMorningMs, 7), '2026-11-01');
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// 7. Legacy 8-column Outreach - Spanish header migration & collision-free row builder
+// ──────────────────────────────────────────────────────────────────────────
+test('GAS Outreach: migrateAndEnsureFollowUpHeaders_ upgrades legacy 8-col headers while preserving attribution N..R and buildOutreachRowFromHeaderMap_ avoids collisions', () => {
+  const canonicalHeaders = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+  const attributionHeaders = [
+    'Cookieless Landings',
+    'Consented Visits',
+    'Game Starts',
+    'Press Kit Downloads',
+    'Last Referral At',
+  ];
+
+  // Case A: Live Outreach - Spanish 8-col header + blank I..J + K..M follow-up + N..R attribution
+  {
+    const liveEsLegacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      '',
+      '',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+      ...attributionHeaders,
+    ];
+    const sampleRow = [
+      'SENT',
+      'FútbolFantasy',
+      'Alineaciones & Fantasy',
+      'admin@futbolfantasy.com',
+      'Asunto legacy',
+      'Hola equipo de FútbolFantasy,\n\nCuerpo del correo',
+      '2025-10-12T09:00:00.000Z',
+      'Successfully dispatched via Gmail',
+      '',
+      '',
+      'thr_ff_1',
+      1,
+      '2025-10-19',
+      14,
+      9,
+      21,
+      3,
+      '2025-10-15T12:00:00.000Z',
+    ];
+    const { sandbox, sheets } = createOutreachGasSandbox({
+      initialSheets: {
+        'Outreach - Spanish': [liveEsLegacyHeader, sampleRow],
+      },
+    });
+    const sheet = sheets.get('Outreach - Spanish');
+    const first = sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+    const snapshotAfterFirst = sheet._rows.map((r) => r.slice());
+    const second = sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+
+    assert.strictEqual(first.threadIdCol, 11);
+    assert.strictEqual(first.followupStageCol, 12);
+    assert.strictEqual(first.nextActionDateCol, 13);
+    assert.deepStrictEqual(second, first);
+    assert.deepStrictEqual(sheet._rows, snapshotAfterFirst);
+    assert.deepStrictEqual(sheet._rows[0].slice(0, 13), canonicalHeaders);
+    assert.deepStrictEqual(sheet._rows[0].slice(13, 18), attributionHeaders);
+    assert.deepStrictEqual(sheet._rows[1].slice(10, 13), ['thr_ff_1', 1, '2025-10-19']);
+    assert.deepStrictEqual(sheet._rows[1].slice(13, 18), [
+      14,
+      9,
+      21,
+      3,
+      '2025-10-15T12:00:00.000Z',
+    ]);
+  }
+
+  // Case B: Legacy 8-col header with attribution directly in cols I..M (9..13)
+  {
+    const compactLegacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      ...attributionHeaders,
+    ];
+    const compactRow = [
+      'SENT',
+      'Relevo',
+      'Medio Deportivo',
+      'redaccion@relevo.com',
+      'Asunto Relevo',
+      'Hola equipo de Relevo,\n\nCuerpo',
+      '2025-10-12T10:00:00.000Z',
+      'Sent',
+      7,
+      5,
+      11,
+      2,
+      '2025-10-14T10:00:00.000Z',
+    ];
+    const { sandbox, sheets } = createOutreachGasSandbox({
+      initialSheets: {
+        CompactLegacy: [compactLegacyHeader, compactRow],
+      },
+    });
+    const sheet = sheets.get('CompactLegacy');
+    sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+    assert.deepStrictEqual(sheet._rows[0].slice(0, 13), canonicalHeaders);
+    assert.deepStrictEqual(sheet._rows[0].slice(13, 18), attributionHeaders);
+    assert.deepStrictEqual(sheet._rows[1].slice(13, 18), [7, 5, 11, 2, '2025-10-14T10:00:00.000Z']);
+  }
+
+  // Case C: Legacy 8-col header with follow-up in I..K and attribution in L..P
+  {
+    const packedLegacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+      ...attributionHeaders,
+    ];
+    const packedRow = [
+      'SENT',
+      'Revista Panenka',
+      'Cultura',
+      'redaccion@panenka.org',
+      'Asunto Panenka',
+      'Hola equipo de Panenka,\n\nCuerpo',
+      '2025-10-12T11:00:00.000Z',
+      'Sent',
+      'thr_panenka_1',
+      1,
+      '2025-10-19',
+      3,
+      2,
+      5,
+      1,
+      '2025-10-13T11:00:00.000Z',
+    ];
+    const { sandbox, sheets } = createOutreachGasSandbox({
+      initialSheets: {
+        PackedLegacy: [packedLegacyHeader, packedRow],
+      },
+    });
+    const sheet = sheets.get('PackedLegacy');
+    sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+    assert.deepStrictEqual(sheet._rows[0].slice(0, 13), canonicalHeaders);
+    assert.deepStrictEqual(sheet._rows[0].slice(13, 18), attributionHeaders);
+    assert.deepStrictEqual(sheet._rows[1].slice(10, 13), ['thr_panenka_1', 1, '2025-10-19']);
+    assert.deepStrictEqual(sheet._rows[1].slice(13, 18), [3, 2, 5, 1, '2025-10-13T11:00:00.000Z']);
+  }
+
+  // Case D: buildOutreachRowFromHeaderMap_ never overwrites claimed columns when fallback headers are missing
+  {
+    const { sandbox } = createOutreachGasSandbox();
+    const legacyHeaderMap = {
+      status: 1,
+      'company / entity': 2,
+      category: 3,
+      'recipient email': 4,
+      subject: 5,
+      'email body': 6,
+      'sent timestamp': 7,
+      'notes / log': 8,
+      'thread id': 11,
+      'follow-up stage': 12,
+      'next action date': 13,
+    };
+    const builtRow = sandbox.buildOutreachRowFromHeaderMap_(
+      legacyHeaderMap,
+      {
+        status: 'READY',
+        company: 'RedGol',
+        category: 'Medio Deportivo',
+        email: 'contacto@redgol.cl',
+        fallbackChannel: 'Web Form / Direct',
+        fallbackUrl: 'https://redgol.cl/contacto',
+        subject: 'Reto diario para RedGol',
+        body: 'Hola equipo de RedGol,\n\nCuerpo del correo',
+        sentTimestamp: '',
+        notes: 'Auto-discovered from redgol.cl',
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      },
+      13
+    );
+    // Explicit headers land at their claimed indices (Subject=4, Email Body=5, Notes=7)
+    assert.strictEqual(builtRow[4], 'Reto diario para RedGol');
+    assert.strictEqual(builtRow[5], 'Hola equipo de RedGol,\n\nCuerpo del correo');
+    assert.strictEqual(builtRow[7], 'Auto-discovered from redgol.cl');
+    // Unmapped Fallback Channel & Fallback URL land in unoccupied slots (8 and 9), never colliding
+    assert.strictEqual(builtRow[8], 'Web Form / Direct');
+    assert.strictEqual(builtRow[9], 'https://redgol.cl/contacto');
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// 8. Sheets v4 header cache guards & Open Challenges blank col J safety
+// ──────────────────────────────────────────────────────────────────────────
+test('GAS Main: getCachedSheetHeadersForV4_ rejects expired/invalid header cache even when init key is warm and preserves live blank col J headers', () => {
+  const { sandbox, cacheStore, cacheTtls } = createMainGasSandbox({ enableSheetsV4: true });
+  const config = sandbox.getOpenChallengeSheetHeaderConfig_('Open_Challenges');
+  const initKey = sandbox.getOpenChallengeSheetInitCacheKey_('Open_Challenges');
+
+  // Warm init key without header cache -> must return null (no defaultHeaders fallback)
+  cacheStore.set(initKey, 'true');
+  assert.strictEqual(
+    sandbox.getCachedSheetHeadersForV4_(config, initKey),
+    null,
+    'Missing header cache with warm init key must return null'
+  );
+
+  // Invalid / unmigrated header cache (missing Max Score) -> must return null
+  cacheStore.set(
+    config.cacheKey,
+    JSON.stringify([
+      'Challenge ID',
+      'Created At',
+      'Game ID',
+      'Puzzle Number',
+      'League Slug',
+      'Creator Name',
+      'Creator Participant ID',
+      'Puzzle URL',
+      'Lang',
+      '',
+      'Match ID',
+      'Next Challenge ID',
+    ])
+  );
+  assert.strictEqual(
+    sandbox.getCachedSheetHeadersForV4_(config, initKey),
+    null,
+    'Cached headers missing required Max Score column must return null'
+  );
+
+  // Valid live headers including blank column J -> returned intact
+  const liveBlankColJHeaders = [
+    'Challenge ID',
+    'Created At',
+    'Game ID',
+    'Puzzle Number',
+    'League Slug',
+    'Creator Name',
+    'Creator Participant ID',
+    'Puzzle URL',
+    'Lang',
+    '',
+    'Match ID',
+    'Next Challenge ID',
+    'Max Score',
+  ];
+  cacheStore.set(config.cacheKey, JSON.stringify(liveBlankColJHeaders));
+  assert.deepStrictEqual(
+    sandbox.getCachedSheetHeadersForV4_(config, initKey),
+    liveBlankColJHeaders,
+    'Valid live headers with blank column J must be preserved verbatim'
+  );
+
+  // markOpenChallengeSheetInitialized_ refreshes both init and header cache TTLs when valid headers are passed
+  cacheTtls.clear();
+  sandbox.markOpenChallengeSheetInitialized_('Open_Challenges', liveBlankColJHeaders);
+  assert.strictEqual(cacheTtls.get(initKey), 21600);
+  assert.strictEqual(cacheTtls.get(config.cacheKey), 21600);
+  assert.deepStrictEqual(JSON.parse(cacheStore.get(config.cacheKey)), liveBlankColJHeaders);
+});
+
+test('GAS Main: parseOpenChallengeMetaRow_ uses missing-column sentinel for Max Score and repairOpenChallengesBlankHeaderColumn_ handles safe repair & abort', () => {
+  const unmigratedBlankJ = [
+    'Challenge ID',
+    'Created At',
+    'Game ID',
+    'Puzzle Number',
+    'League Slug',
+    'Creator Name',
+    'Creator Participant ID',
+    'Puzzle URL',
+    'Lang',
+    '',
+    'Match ID',
+    'Next Challenge ID',
+  ];
+  const { sandbox, sheets, cacheStore, loggerMessages } = createMainGasSandbox({
+    initialSheets: {
+      Open_Challenges: [
+        unmigratedBlankJ,
+        [
+          'oc_meta01',
+          '2026-12-23T00:00:00Z',
+          'top_transfers',
+          97,
+          '',
+          'Alex',
+          'p_alex_01',
+          'https://playmaker.best/games/top_transfers_p97.html',
+          'en',
+          '',
+          'match_m1',
+          '99',
+        ],
+      ],
+    },
+  });
+
+  const headerMap = sandbox.buildHeaderIndexMap_(unmigratedBlankJ);
+  const parsed = sandbox.parseOpenChallengeMetaRow_(
+    sheets.get('Open_Challenges')._rows[1],
+    'oc_meta01',
+    headerMap
+  );
+  assert.strictEqual(parsed.matchId, 'match_m1');
+  assert.strictEqual(
+    parsed.maxScore,
+    null,
+    'Unmigrated headerMap without max score must not read numeric column L as maxScore'
+  );
+  const parsedWithNextId = sandbox.parseOpenChallengeMetaRow_(
+    [
+      'oc_meta02',
+      '2026-12-23T00:00:00Z',
+      'top_transfers',
+      97,
+      '',
+      'Alex',
+      'p_alex_01',
+      'https://playmaker.best/games/top_transfers_p97.html',
+      'en',
+      '',
+      'match_m2',
+      'oc_next0002',
+    ],
+    'oc_meta02',
+    headerMap
+  );
+  assert.strictEqual(parsedWithNextId.nextChallengeId, 'oc_next0002');
+  assert.strictEqual(parsedWithNextId.maxScore, null);
+
+  // Safe repair deletes empty blank column J, appends Max Score, and clears caches
+  cacheStore.set('sheet_init_v1_open_challenges', 'true');
+  cacheStore.set('sheet_headers_v1_open_challenges', JSON.stringify(unmigratedBlankJ));
+  const repairRes = sandbox.repairOpenChallengesBlankHeaderColumn_();
+  assert.strictEqual(repairRes.status, 'repaired');
+  assert.strictEqual(repairRes.deleted, true);
+  assert.strictEqual(sheets.get('Open_Challenges')._rows[0][9], 'Match ID');
+  assert.strictEqual(sheets.get('Open_Challenges')._rows[0][10], 'Next Challenge ID');
+  assert.strictEqual(sheets.get('Open_Challenges')._rows[0][11], 'Max Score');
+  assert.strictEqual(cacheStore.has('sheet_init_v1_open_challenges'), false);
+  assert.strictEqual(cacheStore.has('sheet_headers_v1_open_challenges'), false);
+
+  // Re-insert blank col J with non-empty data -> repair aborts and logs affected row
+  const sheet = sheets.get('Open_Challenges');
+  sheet.insertColumnsBefore(10, 1);
+  sheet._rows[1][9] = 'corrupted_val';
+  const abortRes = sandbox.repairOpenChallengesBlankHeaderColumn_();
+  assert.strictEqual(abortRes.status, 'aborted');
+  assert.strictEqual(abortRes.deleted, false);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(abortRes.affectedRows)), [
+    { row: 2, value: 'corrupted_val' },
+  ]);
+  assert.ok(loggerMessages.some((m) => m.includes('corrupted_val')));
 });
 
 console.log(
