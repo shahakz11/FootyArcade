@@ -1366,6 +1366,263 @@ class TestCuratedMusicBedIntegration(unittest.TestCase):
         self.assertEqual(captured_pipe_kwargs[0].get("loop_audio"), False)
         self.assertEqual(captured_pipe_kwargs[0].get("audio_input"), master_wav)
 
+    def test_load_music_bed_loads_all_available_audio_pool_tracks(self):
+        import numpy as np
+        import audio_sfx
+        from scripts import audio_manager
+
+        tracks = audio_manager.get_all_available_audio()
+        self.assertGreater(len(tracks), 0)
+        extensions = {os.path.splitext(p)[1].lower() for p in tracks}
+        self.assertIn(".wav", extensions)
+        self.assertIn(".mp3", extensions)
+
+        target_samples = audio_sfx.SAMPLE_RATE * 5
+        for track_path in tracks:
+            with self.subTest(track=os.path.basename(track_path)):
+                bed = audio_sfx.load_music_bed(
+                    track_path, target_samples, sample_rate=audio_sfx.SAMPLE_RATE
+                )
+                self.assertIsNotNone(bed, f"Failed to load track: {track_path}")
+                self.assertEqual(bed.dtype, np.float32)
+                self.assertEqual(bed.shape, (target_samples,))
+                self.assertTrue(bed.flags.c_contiguous)
+                self.assertTrue(bed.flags.writeable)
+                self.assertTrue(np.all(np.isfinite(bed)))
+                rms = float(np.sqrt(np.mean(bed.astype(np.float64) ** 2)))
+                self.assertGreater(rms, 1e-3, f"Zero/near-zero RMS for {track_path}")
+
+    def test_build_audio_track_loads_mp3_loops_trims_and_resamples_without_fallback(self):
+        import subprocess
+        import imageio_ffmpeg
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        mp3_tracks = [
+            p
+            for p in os.listdir(os.path.join(BASE_DIR, "assets", "audio"))
+            if p.lower().endswith(".mp3")
+        ]
+        self.assertGreater(len(mp3_tracks), 0)
+        real_mp3 = os.path.join(BASE_DIR, "assets", "audio", sorted(mp3_tracks)[0])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Synthesize a 1.0s stereo 22.05 kHz WAV and encode it to MP3 via FFmpeg
+            src_wav = os.path.join(tmpdir, "stereo_22k.wav")
+            src_mp3 = os.path.join(tmpdir, "stereo_22k.mp3")
+            sr_in = 22050
+            t = np.linspace(0.0, 1.0, sr_in, endpoint=False, dtype=np.float32)
+            left = 0.5 * np.sin(2.0 * np.pi * 440.0 * t)
+            right = 0.5 * np.sin(2.0 * np.pi * 660.0 * t)
+            stereo = np.stack([left, right], axis=1)
+            wavfile.write(src_wav, sr_in, (stereo * 32767).astype(np.int16))
+
+            enc = subprocess.run(
+                [
+                    imageio_ffmpeg.get_ffmpeg_exe(),
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-i",
+                    src_wav,
+                    "-c:a",
+                    "libmp3lame",
+                    "-b:a",
+                    "128k",
+                    src_mp3,
+                ],
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(enc.returncode, 0, enc.stderr.decode("utf-8", errors="replace"))
+
+            with patch.object(
+                audio_sfx,
+                "generate_background_rhythm_bed",
+                wraps=audio_sfx.generate_background_rhythm_bed,
+            ) as spy_rhythm:
+                # 1) Looping + resampling: 2.5s output > 1.0s 22.05kHz stereo MP3
+                looped_out = os.path.join(tmpdir, "looped_mp3.wav")
+                audio_sfx.build_audio_track(
+                    [("whoosh", 0.2)],
+                    2.5,
+                    looped_out,
+                    music_bed_path=src_mp3,
+                    fade_out_sec=0.0,
+                )
+                sr_loop, data_loop = wavfile.read(looped_out)
+                self.assertEqual(sr_loop, audio_sfx.SAMPLE_RATE)
+                self.assertEqual(data_loop.ndim, 1)
+                self.assertEqual(len(data_loop), int(audio_sfx.SAMPLE_RATE * 3.0))
+                tail_rms = float(
+                    np.sqrt(
+                        np.mean((data_loop[int(1.8 * sr_loop) :].astype(np.float32) / 32768.0) ** 2)
+                    )
+                )
+                self.assertGreater(tail_rms, 0.01)
+
+                # 2) Trimming: 0.4s output < 1.0s MP3
+                trimmed_out = os.path.join(tmpdir, "trimmed_mp3.wav")
+                audio_sfx.build_audio_track(
+                    [],
+                    0.4,
+                    trimmed_out,
+                    music_bed_path=src_mp3,
+                    fade_out_sec=0.0,
+                )
+                sr_trim, data_trim = wavfile.read(trimmed_out)
+                self.assertEqual(sr_trim, audio_sfx.SAMPLE_RATE)
+                self.assertEqual(len(data_trim), int(audio_sfx.SAMPLE_RATE * 0.9))
+
+                # 3) Real asset-pool MP3 track builds without fallback
+                real_out = os.path.join(tmpdir, "real_mp3.wav")
+                audio_sfx.build_audio_track(
+                    [],
+                    1.5,
+                    real_out,
+                    music_bed_path=real_mp3,
+                    rng=np.random.default_rng(7),
+                )
+                self.assertEqual(spy_rhythm.call_count, 0)
+
+            proc_out = os.path.join(tmpdir, "proc.wav")
+            audio_sfx.build_audio_track(
+                [],
+                1.5,
+                proc_out,
+                music_bed_path=None,
+                rng=np.random.default_rng(7),
+            )
+            _, data_real = wavfile.read(real_out)
+            _, data_proc = wavfile.read(proc_out)
+            self.assertEqual(len(data_real), len(data_proc))
+            self.assertFalse(np.array_equal(data_real, data_proc))
+
+    def test_load_music_bed_wav_fast_path_and_ffmpeg_fallback(self):
+        import numpy as np
+        import audio_sfx
+
+        curated_wav = os.path.join(BASE_DIR, "assets", "audio", "track_pulse_phonk.wav")
+        self.assertTrue(os.path.exists(curated_wav))
+        target_samples = 4096
+
+        # Fast path: valid .wav should NOT spawn FFmpeg subprocess
+        with patch.object(audio_sfx, "_decode_audio_with_ffmpeg") as mock_ffmpeg:
+            bed = audio_sfx.load_music_bed(
+                curated_wav, target_samples, sample_rate=audio_sfx.SAMPLE_RATE
+            )
+            self.assertIsNotNone(bed)
+            self.assertEqual(bed.shape, (target_samples,))
+            mock_ffmpeg.assert_not_called()
+
+        # Fallback path: unsupported WAV encoding falls back to FFmpeg and succeeds
+        with patch.object(audio_sfx.wavfile, "read", side_effect=ValueError("unsupported codec")):
+            bed_fallback = audio_sfx.load_music_bed(
+                curated_wav, target_samples, sample_rate=audio_sfx.SAMPLE_RATE
+            )
+            self.assertIsNotNone(bed_fallback)
+            self.assertEqual(bed_fallback.dtype, np.float32)
+            self.assertEqual(bed_fallback.shape, (target_samples,))
+            self.assertTrue(bed_fallback.flags.c_contiguous)
+            self.assertTrue(bed_fallback.flags.writeable)
+            self.assertGreater(float(np.sqrt(np.mean(bed_fallback**2))), 1e-4)
+
+    def test_load_music_bed_handles_trailing_bytes_corrupt_mp3_and_ffmpeg_failures(self):
+        import subprocess
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            corrupt_mp3 = os.path.join(tmpdir, "corrupt.mp3")
+            with open(corrupt_mp3, "wb") as fh:
+                fh.write(b"NOT_AN_MP3_STREAM" * 100)
+
+            # 1) Corrupt MP3 returns None and build_audio_track falls back to procedural rhythm
+            self.assertIsNone(
+                audio_sfx.load_music_bed(corrupt_mp3, 1024, sample_rate=audio_sfx.SAMPLE_RATE)
+            )
+            base_out = os.path.join(tmpdir, "base.wav")
+            corrupt_out = os.path.join(tmpdir, "corrupt_out.wav")
+            with patch.object(
+                audio_sfx,
+                "generate_background_rhythm_bed",
+                wraps=audio_sfx.generate_background_rhythm_bed,
+            ) as spy_rhythm:
+                audio_sfx.build_audio_track(
+                    [], 1.0, base_out, music_bed_path=None, rng=np.random.default_rng(99)
+                )
+                audio_sfx.build_audio_track(
+                    [],
+                    1.0,
+                    corrupt_out,
+                    music_bed_path=corrupt_mp3,
+                    rng=np.random.default_rng(99),
+                )
+                self.assertEqual(spy_rhythm.call_count, 2)
+            _, d_base = wavfile.read(base_out)
+            _, d_corrupt = wavfile.read(corrupt_out)
+            self.assertTrue(np.array_equal(d_base, d_corrupt))
+
+            # 2) Trailing incomplete bytes (< 4-byte boundary) are trimmed cleanly
+            valid_pcm = np.array([0.25, -0.5, 0.75, -0.25], dtype="<f4").tobytes() + b"\xaa\xbb"
+            with patch.object(
+                audio_sfx.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["ffmpeg"], 0, valid_pcm, b""),
+            ):
+                bed = audio_sfx.load_music_bed(corrupt_mp3, 4, sample_rate=audio_sfx.SAMPLE_RATE)
+                self.assertIsNotNone(bed)
+                self.assertTrue(bed.flags.writeable)
+                self.assertTrue(bed.flags.c_contiguous)
+                np.testing.assert_allclose(bed, [0.25, -0.5, 0.75, -0.25], atol=1e-6)
+
+            # 3) FFmpeg non-zero exit code returns None
+            with patch.object(
+                audio_sfx.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["ffmpeg"], 1, b"", b"decode error"),
+            ):
+                self.assertIsNone(
+                    audio_sfx.load_music_bed(corrupt_mp3, 1024, sample_rate=audio_sfx.SAMPLE_RATE)
+                )
+
+            # 4) FFmpeg timeout returns None
+            with patch.object(
+                audio_sfx.subprocess,
+                "run",
+                side_effect=subprocess.TimeoutExpired(["ffmpeg"], 30),
+            ):
+                self.assertIsNone(
+                    audio_sfx.load_music_bed(corrupt_mp3, 1024, sample_rate=audio_sfx.SAMPLE_RATE)
+                )
+
+            # 5) Empty or <4 byte PCM stdout returns None
+            for short_stdout in (b"", b"\x00\x01\x02"):
+                with patch.object(
+                    audio_sfx.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess(["ffmpeg"], 0, short_stdout, b""),
+                ):
+                    self.assertIsNone(
+                        audio_sfx.load_music_bed(
+                            corrupt_mp3, 1024, sample_rate=audio_sfx.SAMPLE_RATE
+                        )
+                    )
+
+            # 6) Non-finite decoded samples (NaN / Inf) return None
+            bad_pcm = np.array([0.1, np.nan, np.inf, 0.2], dtype="<f4").tobytes()
+            with patch.object(
+                audio_sfx.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["ffmpeg"], 0, bad_pcm, b""),
+            ):
+                self.assertIsNone(
+                    audio_sfx.load_music_bed(corrupt_mp3, 4, sample_rate=audio_sfx.SAMPLE_RATE)
+                )
+
 
 class TestSharedShortPipelineHelpers(unittest.TestCase):
     def test_get_dim_overlay_caches_rgba_image(self):

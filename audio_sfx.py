@@ -160,11 +160,101 @@ def generate_background_rhythm_bed(total_duration, bpm=128, rng: np.random.Gener
     return bed
 
 
+def _decode_audio_with_ffmpeg(music_bed_path, sample_rate, *, timeout=30):
+    """
+    Decodes an audio file to a contiguous writable mono float32 array at `sample_rate`
+    by piping little-endian 32-bit PCM from FFmpeg.
+    """
+    target_sr = int(sample_rate)
+    if target_sr <= 0:
+        raise ValueError(f"Invalid sample_rate: {sample_rate}")
+
+    ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+    cmd = [
+        ffmpeg_exe,
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        os.fspath(music_bed_path),
+        "-f",
+        "f32le",
+        "-acodec",
+        "pcm_f32le",
+        "-ac",
+        "1",
+        "-ar",
+        str(target_sr),
+        "pipe:1",
+    ]
+    res = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False)
+    if res.returncode != 0:
+        stderr_msg = (
+            res.stderr.decode("utf-8", errors="replace").strip()
+            if isinstance(res.stderr, (bytes, bytearray))
+            else str(res.stderr or "").strip()
+        )
+        raise RuntimeError(
+            f"FFmpeg decode failed (exit {res.returncode})"
+            + (f": {stderr_msg}" if stderr_msg else "")
+        )
+
+    raw_bytes = res.stdout or b""
+    usable_bytes = len(raw_bytes) - (len(raw_bytes) % 4)
+    if usable_bytes <= 0:
+        raise ValueError("FFmpeg decoded empty PCM stream")
+
+    bed = np.frombuffer(raw_bytes[:usable_bytes], dtype="<f4").astype(np.float32, copy=True)
+    if bed.size == 0 or not np.all(np.isfinite(bed)):
+        raise ValueError("FFmpeg decoded empty or non-finite audio samples")
+
+    return np.ascontiguousarray(bed, dtype=np.float32)
+
+
+def _decode_wav_with_scipy(music_bed_path, sample_rate):
+    """Fast-path WAV loader using scipy.io.wavfile, returning mono float32 at `sample_rate`."""
+    src_sr, raw_data = wavfile.read(music_bed_path)
+    if src_sr <= 0 or raw_data is None or len(raw_data) == 0:
+        raise ValueError("Empty or invalid WAV stream")
+
+    if raw_data.dtype == np.int16:
+        bed = raw_data.astype(np.float32) / 32768.0
+    elif raw_data.dtype == np.int32:
+        bed = raw_data.astype(np.float32) / 2147483648.0
+    elif raw_data.dtype == np.uint8:
+        bed = (raw_data.astype(np.float32) - 128.0) / 128.0
+    else:
+        bed = raw_data.astype(np.float32)
+
+    if bed.ndim > 1:
+        bed = np.mean(bed, axis=1).astype(np.float32)
+
+    if len(bed) == 0:
+        raise ValueError("Empty WAV audio buffer")
+
+    target_sr = int(sample_rate)
+    if int(src_sr) != target_sr:
+        from scipy.signal import resample_poly
+
+        gcd = math.gcd(target_sr, int(src_sr))
+        up = target_sr // gcd
+        down = int(src_sr) // gcd
+        bed = resample_poly(bed, up, down).astype(np.float32)
+        if len(bed) == 0:
+            raise ValueError("Resampled WAV audio buffer is empty")
+
+    if not np.all(np.isfinite(bed)):
+        raise ValueError("WAV audio contains non-finite samples")
+
+    return bed
+
+
 def load_music_bed(music_bed_path, target_samples, *, sample_rate=SAMPLE_RATE):
     """
-    Loads a curated WAV music bed, converts to mono float32 in [-1.0, 1.0],
-    resamples cleanly to `sample_rate` (44.1 kHz) when needed, and loops or trims
-    to exact `target_samples`. Returns None when `music_bed_path` is missing or unreadable.
+    Loads a curated music bed (WAV, MP3, M4A, AAC, OGG, or other FFmpeg-supported
+    formats), converts to mono float32 in [-1.0, 1.0], resamples cleanly to
+    `sample_rate` (44.1 kHz) when needed, and loops or trims to exact `target_samples`.
+    Returns None when `music_bed_path` is missing or unreadable.
     """
     target_n = int(target_samples)
     if target_n <= 0:
@@ -173,34 +263,21 @@ def load_music_bed(music_bed_path, target_samples, *, sample_rate=SAMPLE_RATE):
         return None
 
     try:
-        src_sr, raw_data = wavfile.read(music_bed_path)
-        if src_sr <= 0 or raw_data is None or len(raw_data) == 0:
-            return None
+        target_sr = int(sample_rate)
+        if target_sr <= 0:
+            raise ValueError(f"Invalid sample_rate: {sample_rate}")
 
-        if raw_data.dtype == np.int16:
-            bed = raw_data.astype(np.float32) / 32768.0
-        elif raw_data.dtype == np.int32:
-            bed = raw_data.astype(np.float32) / 2147483648.0
-        elif raw_data.dtype == np.uint8:
-            bed = (raw_data.astype(np.float32) - 128.0) / 128.0
+        ext = os.path.splitext(os.fspath(music_bed_path))[1].lower()
+        if ext == ".wav":
+            try:
+                bed = _decode_wav_with_scipy(music_bed_path, target_sr)
+            except Exception:
+                bed = _decode_audio_with_ffmpeg(music_bed_path, target_sr)
         else:
-            bed = raw_data.astype(np.float32)
+            bed = _decode_audio_with_ffmpeg(music_bed_path, target_sr)
 
-        if bed.ndim > 1:
-            bed = np.mean(bed, axis=1).astype(np.float32)
-
-        if len(bed) == 0:
+        if bed is None or len(bed) == 0 or not np.all(np.isfinite(bed)):
             return None
-
-        if int(src_sr) != int(sample_rate):
-            from scipy.signal import resample_poly
-
-            gcd = math.gcd(int(sample_rate), int(src_sr))
-            up = int(sample_rate) // gcd
-            down = int(src_sr) // gcd
-            bed = resample_poly(bed, up, down).astype(np.float32)
-            if len(bed) == 0:
-                return None
 
         if len(bed) < target_n:
             reps = int(math.ceil(target_n / float(len(bed))))
@@ -208,7 +285,10 @@ def load_music_bed(music_bed_path, target_samples, *, sample_rate=SAMPLE_RATE):
         else:
             bed = bed[:target_n]
 
-        return np.ascontiguousarray(bed, dtype=np.float32)
+        result = np.ascontiguousarray(bed, dtype=np.float32)
+        if not result.flags.writeable:
+            result = result.copy()
+        return result
     except Exception as e:
         print(f"⚠️ Warning: Could not load curated music bed ({e}). Using procedural rhythm bed.")
         return None
@@ -261,7 +341,7 @@ def build_audio_track(
     rng: np.random.Generator | None = None,
 ):
     """
-    Builds a composite audio track from timeline SFX events and an optional curated WAV music bed:
+    Builds a composite audio track from timeline SFX events and an optional curated music bed:
     events = [
         ('tick_3', timestamp_sec),
         ('tick_2', timestamp_sec),
@@ -269,7 +349,8 @@ def build_audio_track(
         ('correct', timestamp_sec),
         ('wrong', timestamp_sec)
     ]
-    music_bed_path: Optional path to curated 44.1 kHz WAV music bed; falls back to
+    music_bed_path: Optional path to a curated music bed (WAV, MP3, M4A, AAC, OGG, etc.);
+        decoded and resampled to 44.1 kHz mono, falling back to
         `generate_background_rhythm_bed` when None, missing, or unreadable.
     fade_out_sec: Duration in seconds for the linear end fade-out ending at `total_duration`
         (clamped to `total_duration`, skipped when <= 0). Trailing buffer samples are zeroed.
@@ -286,7 +367,7 @@ def build_audio_track(
     whoosh_sound = generate_whoosh_sound(rng=rng)
     sub_drop_sound = generate_sub_drop_sound()
 
-    # Layer in curated WAV music bed (or fall back to procedural rhythm bed)
+    # Layer in curated music bed (or fall back to procedural rhythm bed)
     curated_bed = load_music_bed(music_bed_path, total_samples, sample_rate=SAMPLE_RATE)
     if curated_bed is not None:
         sfx_track += curated_bed * float(music_bed_gain)
