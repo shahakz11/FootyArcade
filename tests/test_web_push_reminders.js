@@ -25,7 +25,16 @@ const { pathToFileURL } = require('url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
 const FOOTY_I18N_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const FOOTY_LOBBY_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-lobby.js'), 'utf8');
 const SW_CODE = fs.readFileSync(path.join(REPO_ROOT, 'sw.js'), 'utf8');
+const { checkPushConfig, DUMMY_CODELAB_VAPID_KEY } = require(
+  path.join(REPO_ROOT, 'scripts', 'verify_push_config.js')
+);
+
+// Valid 65-byte uncompressed P-256 public key (0x04 || 64 bytes) for configured-push test cases.
+const TEST_VALID_VAPID_KEY = Buffer.concat([Buffer.from([0x04]), Buffer.alloc(64, 0x42)]).toString(
+  'base64url'
+);
 
 class FakeClassList {
   constructor(owner) {
@@ -306,6 +315,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     };
   };
 
+  const locationReplaceCalls = [];
   const windowObj = {
     location: {
       origin: 'https://playmaker.best',
@@ -314,7 +324,23 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
       search: opts.search || '',
       hash: '',
       href: `https://playmaker.best${pathname}${opts.search || ''}`,
+      replace(nextUrl) {
+        locationReplaceCalls.push(String(nextUrl));
+      },
     },
+    ...(opts.vapidPublicKey !== undefined
+      ? { __FA_VAPID_PUBLIC_KEY__: opts.vapidPublicKey }
+      : { __FA_VAPID_PUBLIC_KEY__: TEST_VALID_VAPID_KEY }),
+    ...(opts.pushApiUrl !== undefined ? { __FA_PUSH_API_URL__: opts.pushApiUrl } : {}),
+    ...(opts.dailyProgressSnapshot
+      ? {
+          FootyDailyProgress: {
+            getSnapshot() {
+              return opts.dailyProgressSnapshot;
+            },
+          },
+        }
+      : {}),
     matchMedia: (q) => ({
       matches: Boolean(opts.standalone && q.includes('standalone')),
     }),
@@ -369,6 +395,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     FootyUI: windowObj.FootyUI,
     gtagCalls,
     fetchCalls,
+    locationReplaceCalls,
     NotificationMock,
     getRequestPermissionCalls: () => requestPermissionCalls,
   };
@@ -594,7 +621,79 @@ async function runTests() {
     assert.ok(progressEl.innerHTML.includes('Push · 09:00'));
   });
 
-  await test('Tracks daily_reminder_push_click once when landing with web_push UTM params', async () => {
+  await test('Fails closed when VAPID key is unconfigured or dummy codelab key, promoting calendar controls', async () => {
+    const remSrc = fs
+      .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'reminders.js'), 'utf8')
+      .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '')
+      .replace(/\bexport\s+(?=(?:function|const|let|var|class|async\s+function)\b)/g, '');
+
+    for (const badKey of ['', DUMMY_CODELAB_VAPID_KEY, 'not-a-valid-key']) {
+      const h = createClientHarness('/index.html', { vapidPublicKey: badKey });
+
+      // Direct unit check on getPushSupportState + enablePushReminders
+      const remSandbox = {
+        window: h.window,
+        document: h.document,
+        navigator: h.window.navigator,
+        localStorage: h.window.localStorage,
+        sessionStorage: h.window.sessionStorage,
+        Notification: h.NotificationMock,
+        PushManager: h.window.PushManager,
+        fetch: h.window.fetch,
+        URL,
+        URLSearchParams,
+        Uint8Array,
+        atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+        btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+        FootyAnnouncer: { announce() {} },
+        FootyI18n: h.window.FootyI18n,
+        trackEvent() {},
+        getActiveLang: () => 'en',
+        getLocale: () => 'en',
+        console: { log() {}, warn() {}, error() {} },
+      };
+      vm.runInNewContext(
+        `${remSrc}\nglobalThis.__rem = { getPushSupportState, enablePushReminders };`,
+        remSandbox,
+        { filename: 'reminders.js' }
+      );
+      const support = remSandbox.__rem.getPushSupportState();
+      assert.strictEqual(support.supported, false);
+      assert.strictEqual(support.reason, 'unconfigured');
+
+      const res = await remSandbox.__rem.enablePushReminders({ time: '09:00' });
+      assert.strictEqual(res.ok, false);
+      assert.strictEqual(res.reason, 'unconfigured');
+      assert.strictEqual(h.getRequestPermissionCalls(), 0, 'Must not prompt permission');
+      const pushFetchCalls = h.fetchCalls.filter(
+        (c) => String(c.url).includes('/api/push/') || String(c.url).includes('push.playmaker.best')
+      );
+      assert.strictEqual(pushFetchCalls.length, 0, 'Must not make failed push API requests');
+
+      // Full bundled Settings UI check
+      h.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+      assert.strictEqual(
+        h.document.getElementById('fa-toggle-push-reminders'),
+        null,
+        'Push toggle must be hidden when unconfigured'
+      );
+      assert.strictEqual(
+        h.document.getElementById('fa-push-status-bar'),
+        null,
+        'Push status bar must be hidden when unconfigured'
+      );
+      const icsBtn = h.document.getElementById('fa-reminder-ics-btn');
+      const gcalBtn = h.document.getElementById('fa-reminder-gcal-btn');
+      assert.ok(icsBtn, '.ics calendar button must remain visible');
+      assert.ok(gcalBtn, 'Google Calendar button must remain visible');
+      assert.ok(
+        icsBtn.classList.contains('fa-reminder-btn--primary'),
+        '.ics calendar button should be promoted to primary when push is unconfigured'
+      );
+    }
+  });
+
+  await test('Tracks daily_reminder_push_click once and routes ?next_unplayed=1 on EN/ES/PT lobbies', async () => {
     const h = createClientHarness('/index.html', {
       search:
         '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
@@ -602,9 +701,26 @@ async function runTests() {
     const clickEvents = h.gtagCalls.filter((c) => c.eventName === 'daily_reminder_push_click');
     assert.strictEqual(clickEvents.length, 1);
     assert.strictEqual(clickEvents[0].params.method, 'web_push');
+    assert.strictEqual(h.locationReplaceCalls.length, 0);
+
+    // PT lobby with next_unplayed=1 routes to next unplayed game preserving UTM params
+    const hPt = createClientHarness('/pt/', {
+      search:
+        '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push&next_unplayed=1',
+      dailyProgressSnapshot: {
+        played: 1,
+        total: 10,
+        nextUnplayed: { id: 'top_transfers', url: 'games/top_transfers.html' },
+      },
+    });
+    assert.strictEqual(hPt.locationReplaceCalls.length, 1);
+    assert.strictEqual(
+      hPt.locationReplaceCalls[0],
+      '/pt/games/top_transfers.html?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push'
+    );
   });
 
-  await test('sw.js push handler renders localized EN and ES notifications safely', async () => {
+  await test('sw.js push handler renders localized EN, ES, and PT notifications safely', async () => {
     const sw = createSwHarness();
     assert.strictEqual(typeof sw.listeners.push, 'function');
 
@@ -640,10 +756,28 @@ async function runTests() {
         'https://playmaker.best/es/?utm_source=web_push'
       )
     );
+
+    // PT payload with unsafe external URL must be sanitized back to /pt/ and use Portuguese copy
+    sw.listeners.push({
+      data: { json: () => ({ locale: 'pt', url: 'https://evil.example/phish' }) },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw.shownNotifications.length, 3);
+    assert.ok(sw.shownNotifications[2].title.includes('Desafios Diários'));
+    assert.ok(sw.shownNotifications[2].opts.body.includes('jogos diários'));
+    assert.strictEqual(sw.shownNotifications[2].opts.data.locale, 'pt');
+    assert.ok(
+      sw.shownNotifications[2].opts.data.url.startsWith(
+        'https://playmaker.best/pt/?utm_source=web_push'
+      )
+    );
   });
 
-  await test('sw.js notificationclick focuses existing matching tab or opens new window', async () => {
-    // Case 1: existing ES tab -> focus & navigate
+  await test('sw.js notificationclick focuses active game tab without navigate, isolates PT/ES/EN, and routes lobbies/fresh opens to next_unplayed', async () => {
+    // Case 1: existing ES active game tab -> focus in place WITHOUT calling navigate()
     const sw1 = createSwHarness({
       clients: [{ url: 'https://playmaker.best/es/games/top_transfers.html' }],
     });
@@ -666,9 +800,60 @@ async function runTests() {
     await waitP;
     assert.strictEqual(closed, true);
     assert.strictEqual(sw1.focusedClients.length, 1);
+    assert.strictEqual(
+      sw1.navigatedClients.length,
+      0,
+      'Must NOT call navigate() on an active game tab'
+    );
     assert.strictEqual(sw1.openedWindows.length, 0);
 
-    // Case 2: no open tabs -> openWindow
+    // Case 2: PT notification with only EN/ES tabs open -> opens fresh PT window with next_unplayed=1
+    const swPt = createSwHarness({
+      clients: [
+        { url: 'https://playmaker.best/games/top_transfers.html' },
+        { url: 'https://playmaker.best/es/' },
+      ],
+    });
+    swPt.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: {
+          locale: 'pt',
+          url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(swPt.focusedClients.length, 0, 'Must not focus EN/ES tab for PT click');
+    assert.strictEqual(swPt.openedWindows.length, 1);
+    assert.ok(swPt.openedWindows[0].startsWith('https://playmaker.best/pt/?utm_source=web_push'));
+    assert.ok(swPt.openedWindows[0].includes('next_unplayed=1'));
+
+    // Case 3: existing PT lobby tab -> focuses and navigates to next_unplayed=1
+    const swPtLobby = createSwHarness({
+      clients: [{ url: 'https://playmaker.best/pt/' }],
+    });
+    swPtLobby.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: {
+          locale: 'pt',
+          url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(swPtLobby.focusedClients.length, 1);
+    assert.strictEqual(swPtLobby.navigatedClients.length, 1);
+    assert.ok(swPtLobby.navigatedClients[0].to.includes('next_unplayed=1'));
+
+    // Case 4: no open tabs -> openWindow with next_unplayed=1
     const sw2 = createSwHarness({ clients: [] });
     sw2.listeners.notificationclick({
       notification: {
@@ -685,6 +870,70 @@ async function runTests() {
     await waitP;
     assert.strictEqual(sw2.openedWindows.length, 1);
     assert.ok(sw2.openedWindows[0].startsWith('https://playmaker.best/?utm_source=web_push'));
+    assert.ok(sw2.openedWindows[0].includes('next_unplayed=1'));
+  });
+
+  await test('Lobby reminder chip (#fa-hub-reminder-chip) is localized for PT', async () => {
+    const h = createClientHarness('/pt/', { vapidPublicKey: '' });
+    const strip = h.document.createElement('div');
+    strip.id = 'fa-daily-progress-strip';
+    h.document.body.appendChild(strip);
+    const sandbox = {
+      window: h.window,
+      self: h.window,
+      globalThis: h.window,
+      document: h.document,
+      navigator: h.window.navigator,
+      localStorage: h.window.localStorage,
+      sessionStorage: h.window.sessionStorage,
+      FootyUI: h.FootyUI,
+      FootyI18n: h.window.FootyI18n,
+      FootyDailyProgress: {
+        getSnapshot: () => ({ played: 0, total: 10, playedIds: [], nextUnplayed: null }),
+      },
+      URL,
+      URLSearchParams,
+      setTimeout,
+      clearTimeout,
+      console: { log() {}, warn() {}, error() {} },
+    };
+    h.window.FootyDailyProgress = sandbox.FootyDailyProgress;
+    vm.runInNewContext(FOOTY_LOBBY_CODE, sandbox, { filename: 'footy-lobby.js' });
+    h.window.FootyLobby.renderDailyProgressStrip({ lang: 'pt' });
+    const chip = h.document.getElementById('fa-hub-reminder-chip');
+    assert.ok(chip, '#fa-hub-reminder-chip must be rendered');
+    assert.strictEqual(chip.getAttribute('aria-label'), 'Lembrete diário');
+    assert.ok(strip.innerHTML.includes('Lembrete'), 'Chip label must be localized to Lembrete');
+  });
+
+  await test('verify_push_config guardrail enforces VAPID and Cloudflare KV provisioning checks', async () => {
+    const defaultCheck = checkPushConfig({ repoRoot: REPO_ROOT, env: {} });
+    assert.strictEqual(
+      defaultCheck.ok,
+      true,
+      `Default push config check failed: ${defaultCheck.errors.join('; ')}`
+    );
+
+    const dummyEnvCheck = checkPushConfig({
+      repoRoot: REPO_ROOT,
+      env: { PLAYMAKER_VAPID_PUBLIC_KEY: DUMMY_CODELAB_VAPID_KEY },
+    });
+    assert.strictEqual(dummyEnvCheck.ok, false, 'Must reject dummy codelab VAPID key in env');
+
+    const deployCheck = checkPushConfig({
+      repoRoot: REPO_ROOT,
+      requireWorkerProvisioned: true,
+      env: {},
+    });
+    assert.strictEqual(
+      deployCheck.ok,
+      false,
+      'Must fail worker deploy check while REPLACE_WITH_KV_NAMESPACE_ID is present'
+    );
+    assert.ok(
+      deployCheck.errors.some((e) => e.includes('REPLACE_WITH_KV_NAMESPACE_ID')),
+      'Error message should mention REPLACE_WITH_KV_NAMESPACE_ID'
+    );
   });
 
   await test('Cloudflare Worker subscribe, unsubscribe, Cron matching, zero-PII, and 410 cleanup', async () => {
@@ -747,14 +996,35 @@ async function runTests() {
     });
     const res2 = await worker.handleFetch(req2, env);
     assert.strictEqual(res2.status, 200);
-    assert.strictEqual(kvStore.size, 2);
 
-    // Ensure zero PII stored in KV
+    const req3 = new Request('https://push.playmaker.best/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
+      body: JSON.stringify({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/active-pt',
+        keys: { p256dh: 'p256dh-pt', auth: 'auth-pt' },
+        time: '09:00',
+        timeZone: 'UTC',
+        locale: 'pt-BR',
+      }),
+    });
+    const res3 = await worker.handleFetch(req3, env);
+    assert.strictEqual(res3.status, 200);
+    assert.strictEqual(kvStore.size, 3);
+
+    // Ensure zero PII stored in KV and pt-BR normalized to pt
+    let foundPt = false;
     for (const raw of kvStore.values()) {
       assert.ok(!raw.includes('email'), 'KV record must never store email/PII');
+      const parsed = JSON.parse(raw);
+      if (parsed.endpoint.endsWith('active-pt')) {
+        assert.strictEqual(parsed.locale, 'pt');
+        foundPt = true;
+      }
     }
+    assert.strictEqual(foundPt, true, 'PT subscription record must be stored with locale=pt');
 
-    // Run Cron at 09:00 UTC -> sends EN (201) and deletes ES (410)
+    // Run Cron at 09:00 UTC -> sends EN (201) + PT (201) and deletes ES (410)
     const sentPayloads = [];
     const stats = await worker.handleScheduled(
       { scheduledTime: Date.parse('2026-12-27T09:00:00Z') },
@@ -769,10 +1039,16 @@ async function runTests() {
         },
       }
     );
-    assert.strictEqual(stats.checked, 2);
-    assert.strictEqual(stats.sent, 1);
+    assert.strictEqual(stats.checked, 3);
+    assert.strictEqual(stats.sent, 2);
     assert.strictEqual(stats.deleted, 1);
-    assert.strictEqual(kvStore.size, 1, 'HTTP 410 subscription must be auto-deleted from KV');
+    assert.strictEqual(kvStore.size, 2, 'HTTP 410 subscription must be auto-deleted from KV');
+
+    const ptSent = sentPayloads.find((p) => p.endpoint.endsWith('active-pt'));
+    assert.ok(ptSent, 'PT subscription must receive push payload');
+    assert.strictEqual(ptSent.payload.locale, 'pt');
+    assert.ok(ptSent.payload.title.includes('Desafios Diários'));
+    assert.ok(ptSent.payload.url.startsWith('/pt/?utm_source=web_push'));
 
     // Re-running Cron same minute must NOT double-send (lastSentDate dedupe)
     const stats2 = await worker.handleScheduled(
@@ -782,14 +1058,19 @@ async function runTests() {
     );
     assert.strictEqual(stats2.sent, 0, 'Must not send duplicate notification on same local date');
 
-    // Unsubscribe removes remaining record
-    const unsubReq = new Request('https://push.playmaker.best/api/push/unsubscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
-      body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/active-en' }),
-    });
-    const unsubRes = await worker.handleFetch(unsubReq, env);
-    assert.strictEqual(unsubRes.status, 200);
+    // Unsubscribe removes remaining records
+    for (const ep of [
+      'https://fcm.googleapis.com/fcm/send/active-en',
+      'https://fcm.googleapis.com/fcm/send/active-pt',
+    ]) {
+      const unsubReq = new Request('https://push.playmaker.best/api/push/unsubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
+        body: JSON.stringify({ endpoint: ep }),
+      });
+      const unsubRes = await worker.handleFetch(unsubReq, env);
+      assert.strictEqual(unsubRes.status, 200);
+    }
     assert.strictEqual(kvStore.size, 0);
   });
 

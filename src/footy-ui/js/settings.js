@@ -255,7 +255,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const formatActiveReminderBadge = (time) =>
     pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
   const pushSupport = getPushSupportState();
-  const isPushActive = Boolean(reminderPrefs.pushEnabled && pushSupport.permission !== 'denied');
+  const isPushConfigured = pushSupport.reason !== 'unconfigured';
+  const isPushActive = Boolean(
+    isPushConfigured &&
+    reminderPrefs.pushEnabled &&
+    pushSupport.supported &&
+    pushSupport.permission !== 'denied'
+  );
   const hasActiveReminder = Boolean(reminderPrefs.addedAt || isPushActive);
   const activeReminderBadgeText = hasActiveReminder
     ? formatActiveReminderBadge(reminderPrefs.time)
@@ -345,6 +351,26 @@ export function openSettingsModal(triggerEl, opts = {}) {
       ? 'fa-push-status-bar hidden'
       : `fa-push-status-bar is-${initialPushStatus.tone}`;
 
+  const pushSectionHtml = isPushConfigured
+    ? `<div class="fa-settings-row fa-push-row"><div class="fa-settings-copy">` +
+      `<span id="fa-setting-push-label" class="fa-settings-row-label">${esc(pushLabel)}</span>` +
+      `<span id="fa-setting-push-desc" class="fa-settings-row-desc">${esc(pushDesc)}</span>` +
+      `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}" aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
+      `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>`
+    : '';
+  const icsLabel = _sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics'));
+  const calendarControlsHtml = isPushConfigured
+    ? `<div class="fa-reminder-calendar-row">` +
+      `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
+      `<div class="fa-reminder-calendar-actions">` +
+      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_CALENDAR, 14, 'shrink-0')}<span>${esc(icsLabel)}</span></button>` +
+      `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>Google Calendar</span></a>` +
+      `</div></div>`
+    : `<div class="fa-reminder-actions">` +
+      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(icsLabel)}</span></button>` +
+      `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
+      `</div>`;
+
   modal.innerHTML =
     `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
     `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
@@ -385,21 +411,12 @@ export function openSettingsModal(triggerEl, opts = {}) {
     `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', 'DAILY REMINDERS'))}</h3>` +
     `<span id="fa-reminder-status-badge" class="fa-reminder-status-badge${hasActiveReminder ? '' : ' hidden'}" role="status" aria-live="polite">${hasActiveReminder ? `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(activeReminderBadgeText)}</span>` : ''}</span>` +
     `</div>` +
-    `<div class="fa-settings-row fa-push-row"><div class="fa-settings-copy">` +
-    `<span id="fa-setting-push-label" class="fa-settings-row-label">${esc(pushLabel)}</span>` +
-    `<span id="fa-setting-push-desc" class="fa-settings-row-desc">${esc(pushDesc)}</span>` +
-    `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}" aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
-    `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>` +
+    pushSectionHtml +
     `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
     `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', 'Daily Reminder Time'))}</label>` +
     `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
     `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
-    `<div class="fa-reminder-calendar-row">` +
-    `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
-    `<div class="fa-reminder-calendar-actions">` +
-    `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_CALENDAR, 14, 'shrink-0')}<span>${esc(_sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics')))}</span></button>` +
-    `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>Google Calendar</span></a>` +
-    `</div></div>` +
+    calendarControlsHtml +
     `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
     `<h3 class="fa-settings-section-title">${esc(backupTitle)}</h3>` +
     `<p class="fa-settings-row-desc fa-backup-desc">${esc(backupDesc)}</p>` +
@@ -510,7 +527,12 @@ export function openSettingsModal(triggerEl, opts = {}) {
   const refreshReminderStatus = (errorMsg = '') => {
     const latest = getReminderPrefs();
     const latestSupport = getPushSupportState();
-    const pushOn = Boolean(latest?.pushEnabled && latestSupport.permission !== 'denied');
+    const pushOn = Boolean(
+      latestSupport.reason !== 'unconfigured' &&
+      latest?.pushEnabled &&
+      latestSupport.supported &&
+      latestSupport.permission !== 'denied'
+    );
     const active = Boolean(latest?.addedAt || pushOn);
     if (pushToggleBtn) {
       pushToggleBtn.setAttribute('aria-checked', pushOn ? 'true' : 'false');
@@ -622,7 +644,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       if (nextTime !== lastCommittedTime) {
         lastCommittedTime = nextTime;
         trackEvent('daily_reminder_time_change', { value: nextTime, entry_source });
-        if (getReminderPrefs().pushEnabled) {
+        if (getReminderPrefs().pushEnabled && getPushSupportState().supported) {
           Promise.resolve(updatePushReminderSchedule({ time: nextTime, lang, entry_source }))
             .then(() => refreshReminderStatus())
             .catch(() => {});

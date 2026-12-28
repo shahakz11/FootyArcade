@@ -57,8 +57,16 @@ export function getLocalTimeParts(date, timeZone) {
   };
 }
 
+export function normalizeLocale(raw) {
+  const lower = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (lower === 'es' || lower.startsWith('es-') || lower.startsWith('es_')) return 'es';
+  if (lower === 'pt' || lower.startsWith('pt-') || lower.startsWith('pt_')) return 'pt';
+  return 'en';
+}
+
 export function buildNotificationPayload(locale) {
-  if (locale === 'es') {
+  const lang = normalizeLocale(locale);
+  if (lang === 'es') {
     return {
       locale: 'es',
       title: 'Playmaker · Retos Diarios ⚽',
@@ -67,6 +75,17 @@ export function buildNotificationPayload(locale) {
       badge: '/assets/favicon-192.png',
       tag: 'playmaker-daily-reminder',
       url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+    };
+  }
+  if (lang === 'pt') {
+    return {
+      locale: 'pt',
+      title: 'Playmaker · Desafios Diários ⚽',
+      body: 'Os 12 jogos diários de futebol já estão no ar antes do reinício às 00:00 UTC.',
+      icon: '/assets/favicon-192.png',
+      badge: '/assets/favicon-192.png',
+      tag: 'playmaker-daily-reminder',
+      url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
     };
   }
   return {
@@ -130,7 +149,7 @@ export async function handleFetch(request, env) {
     const auth = typeof body?.keys?.auth === 'string' ? body.keys.auth.trim() : '';
     const time = typeof body?.time === 'string' ? body.time.trim() : '';
     const timeZone = typeof body?.timeZone === 'string' ? body.timeZone.trim() : '';
-    const locale = body?.locale === 'es' ? 'es' : 'en';
+    const locale = normalizeLocale(body?.locale);
 
     if (!isValidPushEndpoint(endpoint) || !p256dh || !auth) {
       return jsonResponse({ ok: false, error: 'invalid_subscription' }, 400, corsHeaders);

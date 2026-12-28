@@ -18013,9 +18013,12 @@
   const DEFAULT_REMINDER_TIME = '09:00';
   const PUSH_API_ORIGIN = 'https://push.playmaker.best';
   // Public VAPID applicationServerKey (base64url-encoded 65-byte uncompressed P-256 point).
-  // Override at runtime via window.__FA_VAPID_PUBLIC_KEY__ when deploying a custom push worker.
-  const PUSH_VAPID_PUBLIC_KEY =
+  // Must be injected at build time (PLAYMAKER_VAPID_PUBLIC_KEY) or runtime (window.__FA_VAPID_PUBLIC_KEY__).
+  const PUSH_VAPID_PUBLIC_KEY = '';
+  // Known public Google Web Push Codelab key — rejected fail-closed so unconfigured builds never ship it.
+  const DUMMY_CODELAB_VAPID_KEY =
     'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+  const VAPID_BASE64URL_RE = /^[A-Za-z0-9_-]{20,}$/;
   const REMINDER_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
   const REMINDER_DURATION_MINUTES = 15;
   const ICS_FILENAME = 'playmaker-daily-reminder.ics';
@@ -18416,7 +18419,44 @@
     return PUSH_VAPID_PUBLIC_KEY;
   }
 
-  function getPushSupportState() {
+  function isValidVapidPublicKey(key) {
+    if (typeof key !== 'string') return false;
+    const trimmed = key.trim();
+    if (!trimmed || trimmed === DUMMY_CODELAB_VAPID_KEY) return false;
+    if (/^REPLACE_WITH_/i.test(trimmed)) return false;
+    return VAPID_BASE64URL_RE.test(trimmed);
+  }
+
+  function isValidPushApiOrigin(origin) {
+    if (typeof origin !== 'string' || !origin.trim()) return false;
+    try {
+      const parsed = new URL(origin.trim());
+      if (parsed.protocol === 'https:') return Boolean(parsed.hostname);
+      if (
+        parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+      ) {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  function getPushSupportState(opts = {}) {
+    const hasNotif = typeof Notification !== 'undefined';
+    const currentPermission = hasNotif ? Notification.permission || 'default' : 'unsupported';
+    const vapidKey = _resolveVapidPublicKey(opts?.vapidPublicKey);
+    const apiOrigin = _resolvePushApiOrigin(opts?.apiOrigin);
+    if (!isValidVapidPublicKey(vapidKey) || !isValidPushApiOrigin(apiOrigin)) {
+      return {
+        supported: false,
+        permission: currentPermission,
+        isIOSNonStandalone: false,
+        reason: 'unconfigured',
+      };
+    }
     if (isIOSNonStandalone()) {
       return {
         supported: false,
@@ -18425,7 +18465,6 @@
         reason: 'ios_not_standalone',
       };
     }
-    const hasNotif = typeof Notification !== 'undefined';
     const hasSw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
     const hasPush =
       typeof PushManager !== 'undefined' ||
@@ -18433,7 +18472,7 @@
     if (!hasNotif || !hasSw || !hasPush) {
       return {
         supported: false,
-        permission: hasNotif ? Notification.permission || 'default' : 'unsupported',
+        permission: currentPermission,
         isIOSNonStandalone: false,
         reason: 'unsupported',
       };
@@ -18472,7 +18511,14 @@
       const lang = _remLang(opts);
       const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
       const entrySource = _resolveEntrySource(opts);
-      const support = getPushSupportState();
+      const support = getPushSupportState({
+        vapidPublicKey: opts.vapidPublicKey,
+        apiOrigin: opts.apiOrigin,
+      });
+
+      if (support.reason === 'unconfigured') {
+        return { ok: false, reason: 'unconfigured' };
+      }
 
       if (support.isIOSNonStandalone) {
         const evParams = { method: 'web_push', reason: 'ios_not_standalone' };
@@ -18593,6 +18639,14 @@
     return (async () => {
       const current = getReminderPrefs();
       if (!current.pushEnabled) return { ok: false, reason: 'not_enabled' };
+
+      const support = getPushSupportState({
+        vapidPublicKey: opts.vapidPublicKey,
+        apiOrigin: opts.apiOrigin,
+      });
+      if (support.reason === 'unconfigured') {
+        return { ok: false, reason: 'unconfigured' };
+      }
 
       const lang = _remLang(opts);
       const time = normalizeReminderTime(opts.time ?? current.time);
@@ -18726,6 +18780,42 @@
           method: 'web_push',
           entry_source: 'push_notification',
         });
+      }
+
+      if (sp.get('next_unplayed') === '1') {
+        const pathname = String(global?.location?.pathname || '/');
+        const isLobbyPath = /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(pathname);
+        const progressApi =
+          typeof FootyDailyProgress !== 'undefined'
+            ? FootyDailyProgress
+            : global?.FootyUI?.FootyDailyProgress;
+        if (isLobbyPath && progressApi && typeof progressApi.getSnapshot === 'function') {
+          const snapshot = progressApi.getSnapshot({ lang: getLocale(), context: 'hub' });
+          const nextUrl = !snapshot?.allCompleted && snapshot?.nextGame?.url;
+          if (nextUrl && global?.location) {
+            const target = new URL(nextUrl, global.location.origin || 'https://playmaker.best');
+            for (const utmKey of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+              const val = sp.get(utmKey);
+              if (val && !target.searchParams.has(utmKey)) {
+                target.searchParams.set(utmKey, val);
+              }
+            }
+            const resolved = `${target.pathname}${target.search}${target.hash}`;
+            if (typeof global.location.replace === 'function') {
+              global.location.replace(resolved);
+            } else {
+              global.location.href = resolved;
+            }
+          } else if (typeof global?.history?.replaceState === 'function') {
+            sp.delete('next_unplayed');
+            const cleanQs = sp.toString();
+            global.history.replaceState(
+              null,
+              '',
+              `${pathname}${cleanQs ? `?${cleanQs}` : ''}${global.location?.hash || ''}`
+            );
+          }
+        }
       }
     } catch (_) {}
   }
@@ -19689,7 +19779,13 @@
     const formatActiveReminderBadge = (time) =>
       pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
     const pushSupport = getPushSupportState();
-    const isPushActive = Boolean(reminderPrefs.pushEnabled && pushSupport.permission !== 'denied');
+    const isPushConfigured = pushSupport.reason !== 'unconfigured';
+    const isPushActive = Boolean(
+      isPushConfigured &&
+      reminderPrefs.pushEnabled &&
+      pushSupport.supported &&
+      pushSupport.permission !== 'denied'
+    );
     const hasActiveReminder = Boolean(reminderPrefs.addedAt || isPushActive);
     const activeReminderBadgeText = hasActiveReminder
       ? formatActiveReminderBadge(reminderPrefs.time)
@@ -19779,6 +19875,26 @@
         ? 'fa-push-status-bar hidden'
         : `fa-push-status-bar is-${initialPushStatus.tone}`;
 
+    const pushSectionHtml = isPushConfigured
+      ? `<div class="fa-settings-row fa-push-row"><div class="fa-settings-copy">` +
+        `<span id="fa-setting-push-label" class="fa-settings-row-label">${esc(pushLabel)}</span>` +
+        `<span id="fa-setting-push-desc" class="fa-settings-row-desc">${esc(pushDesc)}</span>` +
+        `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}" aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
+        `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>`
+      : '';
+    const icsLabel = _sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics'));
+    const calendarControlsHtml = isPushConfigured
+      ? `<div class="fa-reminder-calendar-row">` +
+        `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
+        `<div class="fa-reminder-calendar-actions">` +
+        `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_CALENDAR, 14, 'shrink-0')}<span>${esc(icsLabel)}</span></button>` +
+        `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>Google Calendar</span></a>` +
+        `</div></div>`
+      : `<div class="fa-reminder-actions">` +
+        `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(icsLabel)}</span></button>` +
+        `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
+        `</div>`;
+
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
       `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_sKey('settings_title', pick('Settings', 'Ajustes', 'Configurações')))}</h2>` +
@@ -19819,21 +19935,12 @@
       `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', 'DAILY REMINDERS'))}</h3>` +
       `<span id="fa-reminder-status-badge" class="fa-reminder-status-badge${hasActiveReminder ? '' : ' hidden'}" role="status" aria-live="polite">${hasActiveReminder ? `${faIconSvg(_SETTINGS_ICON_CHECK, 12, 'shrink-0')}<span>${esc(activeReminderBadgeText)}</span>` : ''}</span>` +
       `</div>` +
-      `<div class="fa-settings-row fa-push-row"><div class="fa-settings-copy">` +
-      `<span id="fa-setting-push-label" class="fa-settings-row-label">${esc(pushLabel)}</span>` +
-      `<span id="fa-setting-push-desc" class="fa-settings-row-desc">${esc(pushDesc)}</span>` +
-      `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}" aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
-      `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>` +
+      pushSectionHtml +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
       `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_sKey('rem_lbl', 'Daily Reminder Time'))}</label>` +
       `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
       `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
-      `<div class="fa-reminder-calendar-row">` +
-      `<span class="fa-reminder-calendar-label">${esc(calendarOrLabel)}</span>` +
-      `<div class="fa-reminder-calendar-actions">` +
-      `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_CALENDAR, 14, 'shrink-0')}<span>${esc(_sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics')))}</span></button>` +
-      `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary fa-reminder-btn--compact">${faIconSvg(ICON_EXTERNAL_LINK, 14, 'shrink-0')}<span>Google Calendar</span></a>` +
-      `</div></div>` +
+      calendarControlsHtml +
       `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
       `<h3 class="fa-settings-section-title">${esc(backupTitle)}</h3>` +
       `<p class="fa-settings-row-desc fa-backup-desc">${esc(backupDesc)}</p>` +
@@ -19944,7 +20051,12 @@
     const refreshReminderStatus = (errorMsg = '') => {
       const latest = getReminderPrefs();
       const latestSupport = getPushSupportState();
-      const pushOn = Boolean(latest?.pushEnabled && latestSupport.permission !== 'denied');
+      const pushOn = Boolean(
+        latestSupport.reason !== 'unconfigured' &&
+        latest?.pushEnabled &&
+        latestSupport.supported &&
+        latestSupport.permission !== 'denied'
+      );
       const active = Boolean(latest?.addedAt || pushOn);
       if (pushToggleBtn) {
         pushToggleBtn.setAttribute('aria-checked', pushOn ? 'true' : 'false');
@@ -20056,7 +20168,7 @@
         if (nextTime !== lastCommittedTime) {
           lastCommittedTime = nextTime;
           trackEvent('daily_reminder_time_change', { value: nextTime, entry_source });
-          if (getReminderPrefs().pushEnabled) {
+          if (getReminderPrefs().pushEnabled && getPushSupportState().supported) {
             Promise.resolve(updatePushReminderSchedule({ time: nextTime, lang, entry_source }))
               .then(() => refreshReminderStatus())
               .catch(() => {});

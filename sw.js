@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v143';
+const CACHE_NAME = 'playmaker-v144';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,22 +20,22 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=143',
-  './games/footy-ui.min.css?v=143',
-  './games/fonts/material-symbols-outlined.woff2?v=143',
-  './games/footy-i18n-shell.en.min.js?v=143',
-  './games/footy-i18n-shell.es.min.js?v=143',
-  './games/footy-i18n-shell.pt.min.js?v=143',
-  './games/footy-shell.min.js?v=143',
-  './games/footy-ui.min.js?v=143',
+  './games/tailwind.min.css?v=144',
+  './games/footy-ui.min.css?v=144',
+  './games/fonts/material-symbols-outlined.woff2?v=144',
+  './games/footy-i18n-shell.en.min.js?v=144',
+  './games/footy-i18n-shell.es.min.js?v=144',
+  './games/footy-i18n-shell.pt.min.js?v=144',
+  './games/footy-shell.min.js?v=144',
+  './games/footy-ui.min.js?v=144',
   './games/chunks/chunk-4A6BD7OW.js',
   './games/chunks/chunk-D3XKXBKN.js',
   './games/chunks/chunk-RFQMYLL5.js',
   './games/chunks/chunk-W6CXWXHT.js',
   './games/chunks/delegated-analytics-X5SIQACC.js',
   './games/chunks/header-overflow-OFJ47HO4.js',
-  './games/footy-lobby.min.js?v=143',
-  './games/footy-sfx.min.js?v=143',
+  './games/footy-lobby.min.js?v=144',
+  './games/footy-sfx.min.js?v=144',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -221,11 +221,41 @@ const PUSH_DEFAULT_COPY = {
     body: 'Los 12 juegos diarios de fútbol ya están listos antes del reinicio 00:00 UTC.',
     url: '/es/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
   },
+  pt: {
+    title: 'Playmaker · Desafios Diários ⚽',
+    body: 'Os 12 jogos diários de futebol já estão no ar antes do reinício às 00:00 UTC.',
+    url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+  },
 };
 
+function normalizePushLocale(raw) {
+  const lower = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (lower === 'es' || lower.startsWith('es-') || lower.startsWith('es_')) return 'es';
+  if (lower === 'pt' || lower.startsWith('pt-') || lower.startsWith('pt_')) return 'pt';
+  return 'en';
+}
+
+function getPathnameLocale(pathname) {
+  const p = String(pathname || '/');
+  if (p === '/es' || p.startsWith('/es/')) return 'es';
+  if (p === '/pt' || p.startsWith('/pt/')) return 'pt';
+  return 'en';
+}
+
+function isActiveGameRoute(pathname) {
+  const p = String(pathname || '');
+  return /^\/(?:(?:es|pt)\/)?games\/[^/]+(?:\.html)?$/i.test(p);
+}
+
+function isLobbyRoute(pathname) {
+  const p = String(pathname || '/');
+  return /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(p);
+}
+
 function resolveSafePushUrl(rawUrl, locale) {
+  const lang = normalizePushLocale(locale);
   const fallback =
-    (PUSH_DEFAULT_COPY[locale] && PUSH_DEFAULT_COPY[locale].url) || PUSH_DEFAULT_COPY.en.url;
+    (PUSH_DEFAULT_COPY[lang] && PUSH_DEFAULT_COPY[lang].url) || PUSH_DEFAULT_COPY.en.url;
   const candidate = typeof rawUrl === 'string' && rawUrl.trim() ? rawUrl.trim() : fallback;
   try {
     const parsed = new URL(candidate, self.location.origin);
@@ -239,6 +269,19 @@ function resolveSafePushUrl(rawUrl, locale) {
     // Fall back to localized lobby URL below
   }
   return new URL(fallback, self.location.origin).href;
+}
+
+function buildPushLaunchUrl(rawUrl, locale) {
+  const safeHref = resolveSafePushUrl(rawUrl, locale);
+  try {
+    const parsed = new URL(safeHref);
+    if (isLobbyRoute(parsed.pathname) && !parsed.searchParams.has('next_unplayed')) {
+      parsed.searchParams.set('next_unplayed', '1');
+    }
+    return parsed.href;
+  } catch {
+    return safeHref;
+  }
 }
 
 self.addEventListener('push', (event) => {
@@ -256,7 +299,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const locale = payload && payload.locale === 'es' ? 'es' : 'en';
+  const locale = normalizePushLocale(payload && payload.locale);
   const defaults = PUSH_DEFAULT_COPY[locale] || PUSH_DEFAULT_COPY.en;
   const title =
     typeof payload.title === 'string' && payload.title.trim()
@@ -305,9 +348,9 @@ self.addEventListener('notificationclick', (event) => {
   }
 
   const data = (notification && notification.data) || {};
-  const locale = data.locale === 'es' ? 'es' : 'en';
-  const targetUrl = resolveSafePushUrl(data.url, locale);
-  const localePrefix = locale === 'es' ? '/es/' : '/';
+  const locale = normalizePushLocale(data.locale);
+  const launchUrl = buildPushLaunchUrl(data.url, locale);
+  const localePrefix = locale === 'es' ? '/es/' : locale === 'pt' ? '/pt/' : '/';
 
   const work = (async () => {
     if (self.clients && typeof self.clients.matchAll === 'function') {
@@ -324,20 +367,24 @@ self.addEventListener('notificationclick', (event) => {
             }
           })
         : [];
-      const matchingClient =
-        sameOrigin.find((client) => {
-          try {
-            const p = new URL(client.url).pathname;
-            return locale === 'es' ? p === '/es' || p.startsWith('/es/') : !p.startsWith('/es/');
-          } catch {
-            return false;
-          }
-        }) || sameOrigin[0];
+      const matchingClient = sameOrigin.find((client) => {
+        try {
+          return getPathnameLocale(new URL(client.url).pathname) === locale;
+        } catch {
+          return false;
+        }
+      });
 
       if (matchingClient) {
-        if (typeof matchingClient.navigate === 'function') {
+        let onActiveGame;
+        try {
+          onActiveGame = isActiveGameRoute(new URL(matchingClient.url).pathname);
+        } catch {
+          onActiveGame = false;
+        }
+        if (!onActiveGame && typeof matchingClient.navigate === 'function') {
           try {
-            await matchingClient.navigate(targetUrl);
+            await matchingClient.navigate(launchUrl);
           } catch {
             // Focus existing client even if navigate is unavailable or rejected
           }
@@ -350,7 +397,7 @@ self.addEventListener('notificationclick', (event) => {
     }
 
     if (self.clients && typeof self.clients.openWindow === 'function') {
-      return self.clients.openWindow(targetUrl || new URL(localePrefix, self.location.origin).href);
+      return self.clients.openWindow(launchUrl || buildPushLaunchUrl(localePrefix, locale));
     }
     return null;
   })();
