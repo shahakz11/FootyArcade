@@ -1515,7 +1515,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             r'<div\s+id="teammate-img-fallback"[^>]*class="([^"]+)"[^>]*>([\s\S]*?)</div>'
         )
         label_span_re = re.compile(
-            r'<span\s+class="([^"]+)">\s*(Portrait Unavailable|Retrato No Disponible)\s*</span>'
+            r'<span\s+class="([^"]+)">\s*(Portrait Unavailable|Retrato No Disponible|\{\{t\.tpl_portrait_unavailable\}\})\s*</span>'
         )
 
         paths = [
@@ -1545,7 +1545,13 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 span_classes,
                 f"Low-contrast opacity-70 found on #teammate-img-fallback label in {rel}",
             )
-            if rel.startswith(os.path.join("es", "games")):
+            if rel == os.path.join("templates", "teammates_template.html"):
+                self.assertEqual(
+                    label_match.group(2),
+                    "{{t.tpl_portrait_unavailable}}",
+                    f"Expected i18n template placeholder in {rel}",
+                )
+            elif rel.startswith(os.path.join("es", "games")):
                 self.assertEqual(
                     label_match.group(2),
                     "Retrato No Disponible",
