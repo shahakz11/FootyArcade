@@ -155,6 +155,9 @@ function _setInviteFeedback(msg, isError, lang) {
 
 const CLASSIFIED_LEADERBOARD_ERROR_CODES = new Set([
   'invalid_nickname',
+  'invalid_date',
+  'invalid_entries',
+  'invalid_participant',
   'http_error',
   'invalid_payload',
   'fetch_unavailable',
@@ -167,6 +170,8 @@ const CLASSIFIED_LEADERBOARD_ERROR_CODES = new Set([
   'invalid_league_code',
   'invalid_league_name',
 ]);
+
+const STALE_DATE_LEADERBOARD_ERROR_RE = /backfilling past or future dates is not allowed/i;
 
 function _scopeAnalyticsType(scope = _state.scope) {
   return scope && scope !== 'global' ? 'private_league' : 'global';
@@ -189,6 +194,7 @@ function _classifyLeaderboardError(res) {
   if (msg === 'Invalid response') return 'invalid_payload';
   if (msg === 'Fetch unavailable') return 'fetch_unavailable';
   if (msg === 'Network error') return 'network_error';
+  if (res.status === 'error' && STALE_DATE_LEADERBOARD_ERROR_RE.test(msg)) return 'invalid_date';
   return res.status === 'error' ? 'server_error' : 'network_error';
 }
 
@@ -1472,6 +1478,13 @@ function _isRetryableLeaderboardSyncFailure(res) {
   if (!res) return true;
   if (res.status === 'rate_limited' || res.retryable === true) return true;
   if (TERMINAL_LEADERBOARD_SYNC_ERROR_CODES.has(res.code)) return false;
+  if (
+    res.status === 'error' &&
+    !res.code &&
+    STALE_DATE_LEADERBOARD_ERROR_RE.test(String(res.message || ''))
+  ) {
+    return false;
+  }
   return res.status !== 'success';
 }
 
