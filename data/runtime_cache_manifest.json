@@ -1,5 +1,5 @@
 {
-  "assetVersion": "145",
+  "assetVersion": "146",
   "chunks": [
     "challenge-23EPLTR4.js",
     "chunk-2OY4PTTP.js",
@@ -9,6 +9,7 @@
     "chunk-D5AEM6ST.js",
     "chunk-GQ4XRFJW.js",
     "chunk-J344KZ37.js",
+    "chunk-JFYQQ6W5.js",
     "chunk-NWOGPJ3Z.js",
     "chunk-OHCYTIEW.js",
     "chunk-OS7GAGEE.js",
@@ -16,7 +17,6 @@
     "chunk-PKHNKD37.js",
     "chunk-QK4NWZEX.js",
     "chunk-W6CXWXHT.js",
-    "chunk-XSEADAC5.js",
     "chunk-Z7H34UFK.js",
     "consent-ui-ADNXNZFO.js",
     "daily-scorecard-share-TPHLRBTR.js",
@@ -26,19 +26,19 @@
     "gas-client-SAOPW2WM.js",
     "header-overflow-76EDY6NM.js",
     "leaderboard-BO6IMF33.js",
-    "modal-ZWVUCZW4.js",
+    "modal-TJD42JOL.js",
     "onboarding-2DK2CYMT.js",
     "pwa-WHLSK5VU.js",
     "scorecard-image-PWMFTZDC.js",
-    "settings-ZQIOX2QC.js",
+    "settings-3MCYU57I.js",
     "share-C6G3S6PB.js",
-    "stats-TNFR6SCE.js",
+    "stats-K6BMDMGV.js",
     "var-UBOEQRV2.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "1f84e8216d8ce26f",
-    "games/footy-shell.min.js": "0b0361eaca9ef105",
-    "games/footy-ui.min.css": "1a5d7e159019b177",
+    "games/footy-ui.min.js": "1c0a3192da66217b",
+    "games/footy-shell.min.js": "9465013c4f3b9707",
+    "games/footy-ui.min.css": "05f1a0c1cb92a764",
     "games/footy-ui-deferred.min.css": "47f166d89034820d",
     "games/footy-lobby-deferred.min.css": "ac62978593ab88d5",
     "games/footy-gameplay-deferred.min.css": "f1fd2b06d2d57434",
@@ -48,7 +48,7 @@
     "games/footy-i18n-shell.en.min.js": "20b75d4729ac8acc",
     "games/footy-i18n-shell.es.min.js": "da3b9508bf04140e",
     "games/footy-i18n-shell.pt.min.js": "6ad00c4c93b2ed76",
-    "games/footy-lobby.min.js": "8abb6efa1e5d9c78",
+    "games/footy-lobby.min.js": "2a22be780f9deaa1",
     "games/footy-permalink.min.js": "112bbc4280ad4771",
     "games/footy-league-mode.min.js": "cacdb9d971dd3c0c",
     "games/footy-league-hub.min.js": "6f7d867e776444cd",
@@ -58,5 +58,5 @@
     "games/footy-pass-and-play.min.js": "495d7960d0cb4508",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "ab382f29da0ca7fe"
+  "runtimeFingerprint": "fa90aa04c16aeca4"
 }

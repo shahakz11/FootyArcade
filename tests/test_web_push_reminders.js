@@ -25,7 +25,111 @@ const { pathToFileURL } = require('url');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
 const FOOTY_I18N_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const REMINDERS_CODE = fs
+  .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'reminders.js'), 'utf8')
+  .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
+  .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
 const SW_CODE = fs.readFileSync(path.join(REPO_ROOT, 'sw.js'), 'utf8');
+
+function makeValidP256dh(seed = 1) {
+  const buf = Buffer.alloc(65, seed & 0xff);
+  buf[0] = 0x04;
+  return buf.toString('base64url');
+}
+
+function makeValidAuth(seed = 7) {
+  const buf = Buffer.alloc(16, seed & 0xff);
+  return buf.toString('base64url');
+}
+
+const VALID_TEST_VAPID_PUBLIC_KEY = makeValidP256dh(42);
+const VALID_TEST_P256DH = makeValidP256dh(11);
+const VALID_TEST_AUTH = makeValidAuth(22);
+
+function createMockD1() {
+  const rows = new Map();
+
+  function runStatement(sql, params) {
+    const norm = sql.replace(/\s+/g, ' ').trim();
+    if (/^INSERT INTO push_subscriptions/i.test(norm)) {
+      const [endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, updated_at] = params;
+      const existing = rows.get(endpoint_hash);
+      rows.set(endpoint_hash, {
+        endpoint_hash,
+        endpoint,
+        p256dh,
+        auth,
+        time,
+        time_zone,
+        locale,
+        last_sent_date: existing ? existing.last_sent_date : null,
+        updated_at,
+      });
+      return { success: true };
+    }
+    if (/^DELETE FROM push_subscriptions WHERE endpoint_hash = \?/i.test(norm)) {
+      rows.delete(params[0]);
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET last_sent_date = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [last_sent_date, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.last_sent_date = last_sent_date;
+        existing.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+    throw new Error(`Unsupported mock D1 run SQL: ${norm}`);
+  }
+
+  function allStatement(sql, params) {
+    const norm = sql.replace(/\s+/g, ' ').trim();
+    if (/^SELECT .+ FROM push_subscriptions/i.test(norm)) {
+      const [limit, offset] = params;
+      const sorted = Array.from(rows.values()).sort((a, b) => {
+        if (a.updated_at !== b.updated_at) return a.updated_at < b.updated_at ? -1 : 1;
+        return a.endpoint_hash < b.endpoint_hash ? -1 : a.endpoint_hash > b.endpoint_hash ? 1 : 0;
+      });
+      return {
+        success: true,
+        results: sorted.slice(offset, offset + limit).map((r) => ({ ...r })),
+      };
+    }
+    throw new Error(`Unsupported mock D1 all SQL: ${norm}`);
+  }
+
+  return {
+    rows,
+    prepare(sql) {
+      return {
+        bind(...params) {
+          return {
+            _sql: sql,
+            _params: params,
+            async run() {
+              return runStatement(sql, params);
+            },
+            async all() {
+              return allStatement(sql, params);
+            },
+          };
+        },
+      };
+    },
+    async batch(statements) {
+      const results = [];
+      for (const stmt of statements) {
+        results.push(await stmt.run());
+      }
+      return results;
+    },
+  };
+}
 
 class FakeClassList {
   constructor(owner) {
@@ -243,16 +347,18 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
 
   const pushManager = {
     async getSubscription() {
+      if (opts.getSubscriptionThrows) throw new Error('getSubscription failed');
       return subscribedSub;
     },
     async subscribe(subscribeOpts) {
+      if (opts.subscribeThrows) throw new Error('subscribe failed');
       subscribedSub = {
         endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
         applicationServerKey: subscribeOpts.applicationServerKey,
         toJSON() {
           return {
             endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
-            keys: { p256dh: 'BTestP256dhKeyBase64Url', auth: 'TestAuthSecret123' },
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
           };
         },
         async unsubscribe() {
@@ -294,6 +400,23 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
 
   const fetchImpl = async (url, init) => {
     fetchCalls.push({ url, init });
+    if (typeof opts.customFetch === 'function') {
+      return await opts.customFetch(url, init);
+    }
+    if (String(url).endsWith('/api/push/config')) {
+      if (opts.configStatus && opts.configStatus >= 400) {
+        return { ok: false, status: opts.configStatus };
+      }
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return opts.noVapidConfig
+            ? { ok: true }
+            : { ok: true, vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY };
+        },
+      };
+    }
     if (opts.fetchStatus && opts.fetchStatus >= 400) {
       return { ok: false, status: opts.fetchStatus };
     }
@@ -329,9 +452,11 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     removeEventListener() {},
     setTimeout,
     clearTimeout,
+    AbortController,
     URL,
     URLSearchParams,
     fetch: fetchImpl,
+    ...(opts.windowVapidKey ? { __FA_VAPID_PUBLIC_KEY__: opts.windowVapidKey } : {}),
     ...(opts.noPushManager ? {} : { PushManager: function PushManager() {} }),
   };
 
@@ -345,6 +470,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     sessionStorage,
     Notification: NotificationMock,
     PushManager: opts.noPushManager ? undefined : windowObj.PushManager,
+    AbortController,
     fetch: fetchImpl,
     URL,
     URLSearchParams,
@@ -359,6 +485,26 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   vm.createContext(sandbox);
   vm.runInContext(FOOTY_I18N_CODE, sandbox, { filename: 'footy-i18n.js' });
   vm.runInContext(FOOTY_UI_CODE, sandbox, { filename: 'footy-ui.js' });
+  const remindersApi = vm.runInContext(
+    `(function() {
+      const getLocale = (l) => window.FootyUI.getLocale(l);
+      const getLocalePrefix = (l) => window.FootyUI.getLocalePrefix(l);
+      const getDisplayMode = () => (window.matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser');
+      const FootyAnnouncer = { announce: (m, p) => window.FootyUI.announce(m, p) };
+      const trackEvent = (n, p) => window.FootyUI.trackEvent(n, p);
+      const runtimeState = {};
+      ${REMINDERS_CODE}
+      return {
+        PUSH_VAPID_PUBLIC_KEY,
+        PUSH_FETCH_TIMEOUT_MS,
+        enablePushReminders,
+        updatePushReminderSchedule,
+        disablePushReminders,
+      };
+    })()`,
+    sandbox,
+    { filename: 'reminders.js' }
+  );
   if (opts.grantConsent !== false) {
     windowObj.FootyConsent?.setConsent?.('granted');
   }
@@ -367,6 +513,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     window: windowObj,
     document: doc,
     FootyUI: windowObj.FootyUI,
+    remindersApi,
     gtagCalls,
     fetchCalls,
     NotificationMock,
@@ -604,7 +751,7 @@ async function runTests() {
     assert.strictEqual(clickEvents[0].params.method, 'web_push');
   });
 
-  await test('sw.js push handler renders localized EN and ES notifications safely', async () => {
+  await test('sw.js push handler renders localized EN, ES, and PT notifications safely', async () => {
     const sw = createSwHarness();
     assert.strictEqual(typeof sw.listeners.push, 'function');
 
@@ -640,9 +787,27 @@ async function runTests() {
         'https://playmaker.best/es/?utm_source=web_push'
       )
     );
+
+    // PT payload renders Portuguese copy and sanitizes unsafe external URL back to /pt/
+    sw.listeners.push({
+      data: { json: () => ({ locale: 'pt', url: 'https://evil.example/phish' }) },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(sw.shownNotifications.length, 3);
+    assert.ok(sw.shownNotifications[2].title.includes('Desafios Diários'));
+    assert.ok(sw.shownNotifications[2].opts.body.includes('12 jogos diários'));
+    assert.strictEqual(sw.shownNotifications[2].opts.data.locale, 'pt');
+    assert.ok(
+      sw.shownNotifications[2].opts.data.url.startsWith(
+        'https://playmaker.best/pt/?utm_source=web_push'
+      )
+    );
   });
 
-  await test('sw.js notificationclick focuses existing matching tab or opens new window', async () => {
+  await test('sw.js notificationclick focuses existing matching tab (EN/ES/PT) or opens localized window', async () => {
     // Case 1: existing ES tab -> focus & navigate
     const sw1 = createSwHarness({
       clients: [{ url: 'https://playmaker.best/es/games/top_transfers.html' }],
@@ -668,7 +833,53 @@ async function runTests() {
     assert.strictEqual(sw1.focusedClients.length, 1);
     assert.strictEqual(sw1.openedWindows.length, 0);
 
-    // Case 2: no open tabs -> openWindow
+    // Case 2: existing EN and PT tabs -> PT notification focuses the /pt/ tab specifically
+    const swPtMatch = createSwHarness({
+      clients: [
+        { url: 'https://playmaker.best/games/top_transfers.html' },
+        { url: 'https://playmaker.best/pt/games/top_transfers.html' },
+      ],
+    });
+    swPtMatch.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: {
+          locale: 'pt',
+          url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(swPtMatch.focusedClients.length, 1);
+    assert.strictEqual(
+      swPtMatch.focusedClients[0],
+      'https://playmaker.best/pt/games/top_transfers.html'
+    );
+
+    // Case 3: no open tabs for PT -> openWindow with /pt/
+    const swPtOpen = createSwHarness({ clients: [] });
+    swPtOpen.listeners.notificationclick({
+      notification: {
+        close() {},
+        data: {
+          locale: 'pt',
+          url: '/pt/?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push',
+        },
+      },
+      waitUntil(p) {
+        waitP = p;
+      },
+    });
+    await waitP;
+    assert.strictEqual(swPtOpen.openedWindows.length, 1);
+    assert.ok(
+      swPtOpen.openedWindows[0].startsWith('https://playmaker.best/pt/?utm_source=web_push')
+    );
+
+    // Case 4: no open tabs for EN -> openWindow
     const sw2 = createSwHarness({ clients: [] });
     sw2.listeners.notificationclick({
       notification: {
@@ -687,110 +898,525 @@ async function runTests() {
     assert.ok(sw2.openedWindows[0].startsWith('https://playmaker.best/?utm_source=web_push'));
   });
 
-  await test('Cloudflare Worker subscribe, unsubscribe, Cron matching, zero-PII, and 410 cleanup', async () => {
+  await test('Client removes GoogleChromeLabs demo VAPID key, enforces AbortController timeouts, and guards empty keys on schedule update', async () => {
+    const remindersSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'reminders.js'),
+      'utf8'
+    );
+    assert.ok(
+      !remindersSrc.includes(
+        'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U'
+      ),
+      'Hardcoded GoogleChromeLabs demo VAPID key must be removed from reminders.js'
+    );
+
+    // 1. updatePushReminderSchedule must NEVER post empty keys when getSubscription() returns null and permission is not granted
+    const hEmpty = createClientHarness('/index.html', {
+      permission: 'default',
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/stale-endpoint',
+        timeZone: 'UTC',
+      },
+      initialSubscription: null,
+    });
+    const emptyRes = await hEmpty.remindersApi.updatePushReminderSchedule({ time: '14:00' });
+    assert.strictEqual(emptyRes.ok, false);
+    assert.strictEqual(emptyRes.reason, 'missing_subscription');
+    assert.strictEqual(
+      hEmpty.fetchCalls.filter((c) => c.url.endsWith('/api/push/subscribe')).length,
+      0,
+      'Must never POST empty keys to /api/push/subscribe'
+    );
+
+    // 2. updatePushReminderSchedule attempts clean re-subscription when permission is granted and site data was cleared
+    const hResub = createClientHarness('/pt/index.html', {
+      permission: 'granted',
+      windowVapidKey: VALID_TEST_VAPID_PUBLIC_KEY,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/old-endpoint',
+        timeZone: 'UTC',
+      },
+      initialSubscription: null,
+    });
+    const resubRes = await hResub.remindersApi.updatePushReminderSchedule({
+      time: '15:30',
+      lang: 'pt',
+    });
+    assert.strictEqual(resubRes.ok, true);
+    const resubPost = hResub.fetchCalls.find((c) => c.url.endsWith('/api/push/subscribe'));
+    assert.ok(resubPost, 'Re-subscribed schedule update must POST to /api/push/subscribe');
+    const resubBody = JSON.parse(resubPost.init.body);
+    assert.strictEqual(resubBody.keys.p256dh, VALID_TEST_P256DH);
+    assert.strictEqual(resubBody.keys.auth, VALID_TEST_AUTH);
+    assert.strictEqual(resubBody.locale, 'pt');
+    assert.ok(resubPost.init.signal, 'Push subscribe fetch must include AbortSignal');
+
+    // 3. AbortController timeout aborts hung requests cleanly in enable, update, and disable
+    const hungFetch = (_url, init = {}) =>
+      new Promise((_resolve, reject) => {
+        assert.ok(init.signal, 'Fetch call must pass AbortController signal');
+        init.signal.addEventListener('abort', () => {
+          const err = new Error('The operation was aborted');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+
+    const hTimeout = createClientHarness('/index.html', {
+      permission: 'granted',
+      windowVapidKey: VALID_TEST_VAPID_PUBLIC_KEY,
+      customFetch: hungFetch,
+    });
+    const enableTimeoutRes = await hTimeout.remindersApi.enablePushReminders({
+      time: '09:00',
+      timeoutMs: 20,
+    });
+    assert.strictEqual(enableTimeoutRes.ok, false);
+    assert.strictEqual(enableTimeoutRes.reason, 'timeout');
+
+    const hUpdateTimeout = createClientHarness('/index.html', {
+      permission: 'granted',
+      windowVapidKey: VALID_TEST_VAPID_PUBLIC_KEY,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+        timeZone: 'UTC',
+      },
+      initialSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+        toJSON: () => ({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+        }),
+        unsubscribe: async () => true,
+      },
+      customFetch: hungFetch,
+    });
+    const updateTimeoutRes = await hUpdateTimeout.remindersApi.updatePushReminderSchedule({
+      time: '10:00',
+      timeoutMs: 20,
+    });
+    assert.strictEqual(updateTimeoutRes.ok, false);
+    assert.strictEqual(updateTimeoutRes.reason, 'timeout');
+
+    const disableTimeoutRes = await hUpdateTimeout.remindersApi.disablePushReminders({
+      timeoutMs: 20,
+    });
+    assert.strictEqual(disableTimeoutRes.ok, true, 'Disable must complete cleanly even on timeout');
+  });
+
+  await test('wrangler.toml and GitHub Actions workflow configure D1, 15-min cron, and secret-driven Wrangler deploy', async () => {
+    const wranglerToml = fs.readFileSync(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'wrangler.toml'),
+      'utf8'
+    );
+    assert.ok(wranglerToml.includes('crons = ["*/15 * * * *"]'), 'Cron must be */15 * * * *');
+    assert.ok(wranglerToml.includes('[[d1_databases]]'), 'Must configure D1 database binding');
+    assert.ok(!wranglerToml.includes('kv_namespaces'), 'Must remove KV namespace binding');
+    assert.ok(!wranglerToml.includes('REPLACE_WITH_'), 'Must not contain placeholder IDs');
+
+    const migrationSql = fs.readFileSync(
+      path.join(
+        REPO_ROOT,
+        'workers',
+        'push-reminders',
+        'migrations',
+        '0001_create_push_subscriptions.sql'
+      ),
+      'utf8'
+    );
+    for (const col of [
+      'endpoint_hash',
+      'endpoint',
+      'p256dh',
+      'auth',
+      'time',
+      'time_zone',
+      'locale',
+      'last_sent_date',
+      'updated_at',
+    ]) {
+      assert.ok(migrationSql.includes(col), `Migration SQL must define column ${col}`);
+    }
+
+    const workflowYaml = fs.readFileSync(
+      path.join(REPO_ROOT, '.github', 'workflows', 'deploy_push_worker.yml'),
+      'utf8'
+    );
+    for (const token of [
+      'CLOUDFLARE_API_TOKEN',
+      'CLOUDFLARE_ACCOUNT_ID',
+      'CLOUDFLARE_D1_DATABASE_ID',
+      'VAPID_PUBLIC_KEY',
+      'VAPID_PRIVATE_KEY',
+      'd1 migrations apply',
+      'wrangler@4 deploy',
+    ]) {
+      assert.ok(workflowYaml.includes(token), `Workflow must include ${token}`);
+    }
+  });
+
+  await test('Cloudflare Worker D1 subscribe, config, unsubscribe, 15-min catch-up window, PT payload, zero-PII, error logging, and 410 cleanup', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best,https://www.playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // GET /api/push/config returns production VAPID public key
+    const cfgRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/config', {
+        method: 'GET',
+        headers: { Origin: 'https://playmaker.best' },
+      }),
+      env
+    );
+    assert.strictEqual(cfgRes.status, 200);
+    const cfgJson = await cfgRes.json();
+    assert.strictEqual(cfgJson.vapidPublicKey, VALID_TEST_VAPID_PUBLIC_KEY);
+
+    // Verify buildNotificationPayload('pt')
+    const ptPayload = worker.buildNotificationPayload('pt');
+    assert.strictEqual(ptPayload.locale, 'pt');
+    assert.ok(ptPayload.title.includes('Desafios Diários'));
+    assert.ok(ptPayload.url.startsWith('/pt/?utm_source=web_push'));
+
+    // Subscribe three anonymous endpoints (EN active, ES returning 410, PT returning 500 then succeeding)
+    const subscribe = (endpoint, locale, time = '09:00', extra = {}) =>
+      worker.handleFetch(
+        new Request('https://push.playmaker.best/api/push/subscribe', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'CF-Connecting-IP': '203.0.113.10',
+          },
+          body: JSON.stringify({
+            endpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time,
+            timeZone: 'UTC',
+            locale,
+            ...extra,
+          }),
+        }),
+        env
+      );
+
+    assert.strictEqual(
+      (
+        await subscribe('https://fcm.googleapis.com/fcm/send/active-en', 'en', '09:00', {
+          email: 'should-never-be-stored@example.com',
+        })
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      (await subscribe('https://updates.push.services.mozilla.com/wpush/v2/gone-es', 'es', '09:00'))
+        .status,
+      200
+    );
+    assert.strictEqual(
+      (await subscribe('https://web.push.apple.com/Qpt-sub-1', 'pt', '09:00')).status,
+      200
+    );
+    assert.strictEqual(db.rows.size, 3);
+
+    // Ensure zero PII stored in D1
+    for (const row of db.rows.values()) {
+      assert.ok(!JSON.stringify(row).includes('email'), 'D1 record must never store email/PII');
+    }
+
+    // Run Cron at 09:07 UTC (within 15-min catch-up window for 09:00):
+    // EN succeeds (201), ES returns 410 (deleted), PT returns 502 (logged with hash & status, zero PII)
+    const sentPayloads = [];
+    const errorLogs = [];
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:07:00Z') },
+      env,
+      {
+        logger: { error: (msg) => errorLogs.push(String(msg)) },
+        sendPush: async ({ subscription, payload }) => {
+          sentPayloads.push({ endpoint: subscription.endpoint, payload });
+          if (subscription.endpoint.endsWith('gone-es')) return { ok: false, status: 410 };
+          if (subscription.endpoint.includes('Qpt-sub-1')) return { ok: false, status: 502 };
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(stats.checked, 3);
+    assert.strictEqual(stats.sent, 1);
+    assert.strictEqual(stats.deleted, 1);
+    assert.strictEqual(stats.failed, 1);
+    assert.strictEqual(db.rows.size, 2, 'HTTP 410 subscription must be auto-deleted from D1');
+    assert.strictEqual(errorLogs.length, 1);
+    const parsedErr = JSON.parse(errorLogs[0]);
+    assert.strictEqual(parsedErr.status, 502);
+    assert.ok(
+      /^[0-9a-f]{64}$/.test(parsedErr.endpoint_hash),
+      'Error log must contain SHA-256 hash'
+    );
+    assert.ok(!errorLogs[0].includes('Qpt-sub-1'), 'Error log must never log raw endpoint');
+
+    // Re-running Cron at 09:12 UTC delivers PT (still inside 15-min window) and does NOT double-send EN
+    const secondSent = [];
+    const stats2 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:12:00Z') },
+      env,
+      {
+        sendPush: async ({ subscription, payload }) => {
+          secondSent.push({ endpoint: subscription.endpoint, payload });
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(stats2.sent, 1, 'Only unsent PT subscriber should be delivered on retry');
+    assert.strictEqual(secondSent[0].payload.locale, 'pt');
+    assert.ok(secondSent[0].payload.url.startsWith('/pt/?utm_source=web_push'));
+
+    // Midnight rollover catch-up: reminder at 23:55 delivered at 00:05 marks previous local date
+    const midnightCheck = worker.isDueInWindow(
+      new Date('2026-12-28T00:05:00Z'),
+      '23:55',
+      'UTC',
+      null,
+      15
+    );
+    assert.strictEqual(midnightCheck.due, true);
+    assert.strictEqual(midnightCheck.dateKey, '2026-12-27');
+
+    // Unsubscribe removes remaining EN record
+    const unsubReq = new Request('https://push.playmaker.best/api/push/unsubscribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://playmaker.best',
+        'CF-Connecting-IP': '203.0.113.10',
+      },
+      body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/active-en' }),
+    });
+    const unsubRes = await worker.handleFetch(unsubReq, env);
+    assert.strictEqual(unsubRes.status, 200);
+    assert.strictEqual(db.rows.size, 1);
+  });
+
+  await test('Cloudflare Worker batches 100 due subscriptions at <= 40 per tick (< 50 subrequests) and drains across ticks', async () => {
     const workerUrl = pathToFileURL(
       path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
     ).href;
     const worker = await import(workerUrl);
 
-    const kvStore = new Map();
+    const db = createMockD1();
     const env = {
       ALLOWED_ORIGINS: 'https://playmaker.best',
       VAPID_SUBJECT: 'mailto:support@playmaker.best',
-      VAPID_PUBLIC_KEY: 'BTestPub',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
       VAPID_PRIVATE_KEY: 'TestPriv',
-      PUSH_SUBSCRIPTIONS: {
-        async get(k) {
-          return kvStore.has(k) ? kvStore.get(k) : null;
-        },
-        async put(k, v) {
-          kvStore.set(k, v);
-        },
-        async delete(k) {
-          kvStore.delete(k);
-        },
-        async list({ prefix = '' } = {}) {
-          const keys = Array.from(kvStore.keys())
-            .filter((k) => k.startsWith(prefix))
-            .map((name) => ({ name }));
-          return { keys, list_complete: true };
-        },
-      },
+      PUSH_DB: db,
     };
 
-    // Subscribe two anonymous endpoints (one EN active, one ES that will return 410)
-    const req1 = new Request('https://push.playmaker.best/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
-      body: JSON.stringify({
-        endpoint: 'https://fcm.googleapis.com/fcm/send/active-en',
-        keys: { p256dh: 'p256dh-en', auth: 'auth-en' },
+    for (let i = 0; i < 100; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/sub-${String(i).padStart(3, '0')}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
         time: '09:00',
-        timeZone: 'UTC',
-        locale: 'en',
-        email: 'should-never-be-stored@example.com',
-      }),
-    });
-    const res1 = await worker.handleFetch(req1, env);
-    assert.strictEqual(res1.status, 200);
-
-    const req2 = new Request('https://push.playmaker.best/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
-      body: JSON.stringify({
-        endpoint: 'https://fcm.googleapis.com/fcm/send/gone-es',
-        keys: { p256dh: 'p256dh-es', auth: 'auth-es' },
-        time: '09:00',
-        timeZone: 'UTC',
-        locale: 'es',
-      }),
-    });
-    const res2 = await worker.handleFetch(req2, env);
-    assert.strictEqual(res2.status, 200);
-    assert.strictEqual(kvStore.size, 2);
-
-    // Ensure zero PII stored in KV
-    for (const raw of kvStore.values()) {
-      assert.ok(!raw.includes('email'), 'KV record must never store email/PII');
+        time_zone: 'UTC',
+        locale: i % 3 === 0 ? 'pt' : i % 3 === 1 ? 'es' : 'en',
+        last_sent_date: null,
+        updated_at: `2026-12-26T00:00:${String(i % 60).padStart(2, '0')}.${String(i).padStart(3, '0')}Z`,
+      });
     }
 
-    // Run Cron at 09:00 UTC -> sends EN (201) and deletes ES (410)
-    const sentPayloads = [];
-    const stats = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T09:00:00Z') },
-      env,
-      {
-        sendPush: async ({ subscription, payload }) => {
-          sentPayloads.push({ endpoint: subscription.endpoint, payload });
-          if (subscription.endpoint.endsWith('gone-es')) {
-            return { ok: false, status: 410 };
-          }
+    const deliveredEndpoints = new Set();
+    const runTick = async (isoTime) => {
+      let subrequests = 0;
+      const stats = await worker.handleScheduled({ scheduledTime: Date.parse(isoTime) }, env, {
+        sendPush: async ({ subscription }) => {
+          subrequests += 1;
+          deliveredEndpoints.add(subscription.endpoint);
           return { ok: true, status: 201 };
         },
-      }
-    );
-    assert.strictEqual(stats.checked, 2);
-    assert.strictEqual(stats.sent, 1);
-    assert.strictEqual(stats.deleted, 1);
-    assert.strictEqual(kvStore.size, 1, 'HTTP 410 subscription must be auto-deleted from KV');
+      });
+      assert.ok(subrequests <= 40, `Tick ${isoTime} exceeded 40 dispatches: ${subrequests}`);
+      assert.ok(subrequests < 50, `Tick ${isoTime} must stay under 50 subrequests: ${subrequests}`);
+      return { stats, subrequests };
+    };
 
-    // Re-running Cron same minute must NOT double-send (lastSentDate dedupe)
-    const stats2 = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T09:00:00Z') },
-      env,
-      { sendPush: async () => ({ ok: true, status: 201 }) }
-    );
-    assert.strictEqual(stats2.sent, 0, 'Must not send duplicate notification on same local date');
+    const t1 = await runTick('2026-12-27T09:00:00Z');
+    assert.strictEqual(t1.stats.sent, 40);
+    assert.strictEqual(t1.subrequests, 40);
 
-    // Unsubscribe removes remaining record
-    const unsubReq = new Request('https://push.playmaker.best/api/push/unsubscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
-      body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/active-en' }),
-    });
-    const unsubRes = await worker.handleFetch(unsubReq, env);
-    assert.strictEqual(unsubRes.status, 200);
-    assert.strictEqual(kvStore.size, 0);
+    const t2 = await runTick('2026-12-27T09:05:00Z');
+    assert.strictEqual(t2.stats.sent, 40);
+    assert.strictEqual(t2.subrequests, 40);
+
+    const t3 = await runTick('2026-12-27T09:10:00Z');
+    assert.strictEqual(t3.stats.sent, 20);
+    assert.strictEqual(t3.subrequests, 20);
+
+    const t4 = await runTick('2026-12-27T09:15:00Z');
+    assert.strictEqual(t4.stats.sent, 0);
+    assert.strictEqual(t4.subrequests, 0);
+
+    assert.strictEqual(
+      deliveredEndpoints.size,
+      100,
+      'All 100 unique subscribers must be drained across ticks within the catch-up window'
+    );
+  });
+
+  await test('Cloudflare Worker rejects arbitrary HTTPS endpoints, IP literals, bad origins, malformed keys, and rate-limits floods', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best,https://www.playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      RATE_LIMIT_MAX_REQUESTS: '3',
+      RATE_LIMIT_WINDOW_MS: '60000',
+      PUSH_DB: db,
+    };
+
+    const postSubscribe = (body, headers = {}, nowMs = 1_700_000_000_000) =>
+      worker.handleFetch(
+        new Request('https://push.playmaker.best/api/push/subscribe', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'CF-Connecting-IP': '198.51.100.1',
+            ...headers,
+          },
+          body: JSON.stringify(body),
+        }),
+        env,
+        { now: () => nowMs }
+      );
+
+    // 1. Disallowed and missing Origin headers -> HTTP 403
+    const badOriginRes = await postSubscribe(
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/ok',
+        keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+        time: '09:00',
+        timeZone: 'UTC',
+      },
+      { Origin: 'https://evil.example', 'CF-Connecting-IP': '198.51.100.2' }
+    );
+    assert.strictEqual(badOriginRes.status, 403);
+
+    const missingOriginRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.3' },
+        body: JSON.stringify({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/ok',
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '09:00',
+          timeZone: 'UTC',
+        }),
+      }),
+      env
+    );
+    assert.strictEqual(missingOriginRes.status, 403);
+
+    // 2. Arbitrary HTTPS domains, IP literals, userinfo, non-default ports -> HTTP 400
+    const badEndpoints = [
+      'https://evil.example/hook',
+      'https://fcm.googleapis.com.evil.example/fcm/send/1',
+      'https://127.0.0.1/fcm/send/1',
+      'https://[::1]/fcm/send/1',
+      'https://user:pass@fcm.googleapis.com/fcm/send/1',
+      'https://fcm.googleapis.com:8443/fcm/send/1',
+      'http://fcm.googleapis.com/fcm/send/1',
+      'https://fcm.googleapis.com/',
+    ];
+    for (let i = 0; i < badEndpoints.length; i++) {
+      const res = await postSubscribe(
+        {
+          endpoint: badEndpoints[i],
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '09:00',
+          timeZone: 'UTC',
+        },
+        { 'CF-Connecting-IP': `198.51.100.${10 + i}` }
+      );
+      assert.strictEqual(res.status, 400, `Expected HTTP 400 for endpoint ${badEndpoints[i]}`);
+    }
+    assert.strictEqual(db.rows.size, 0, 'Rejected endpoints must never be persisted');
+
+    // 3. Official push provider allowlist check
+    for (const good of [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://web.push.apple.com/Qabc',
+      'https://wns2-bl2p.notify.windows.com/w/?token=abc',
+    ]) {
+      assert.strictEqual(worker.isValidPushEndpoint(good), true, `Must allow ${good}`);
+    }
+
+    // 4. Malformed p256dh (wrong length or wrong prefix) and auth (wrong length) -> HTTP 400
+    const badPrefixP256dh = Buffer.alloc(65, 2);
+    badPrefixP256dh[0] = 0x03;
+    const malformedKeyPayloads = [
+      { p256dh: 'short-key', auth: VALID_TEST_AUTH },
+      { p256dh: badPrefixP256dh.toString('base64url'), auth: VALID_TEST_AUTH },
+      { p256dh: VALID_TEST_P256DH, auth: Buffer.alloc(12, 1).toString('base64url') },
+      { p256dh: '', auth: '' },
+    ];
+    for (let i = 0; i < malformedKeyPayloads.length; i++) {
+      const res = await postSubscribe(
+        {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/bad-key',
+          keys: malformedKeyPayloads[i],
+          time: '09:00',
+          timeZone: 'UTC',
+        },
+        { 'CF-Connecting-IP': `198.51.100.${50 + i}` }
+      );
+      assert.strictEqual(res.status, 400, `Expected HTTP 400 for malformed keys case ${i}`);
+    }
+
+    // 5. Per-IP fixed-window rate limiting -> 4th request within window returns HTTP 429
+    const validBody = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/rate-test',
+      keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+      time: '09:00',
+      timeZone: 'UTC',
+    };
+    const ipHeader = { 'CF-Connecting-IP': '198.51.100.99' };
+    assert.strictEqual((await postSubscribe(validBody, ipHeader, 1_700_000_000_000)).status, 200);
+    assert.strictEqual((await postSubscribe(validBody, ipHeader, 1_700_000_001_000)).status, 200);
+    assert.strictEqual((await postSubscribe(validBody, ipHeader, 1_700_000_002_000)).status, 200);
+    const limitedRes = await postSubscribe(validBody, ipHeader, 1_700_000_003_000);
+    assert.strictEqual(limitedRes.status, 429);
+    assert.ok(Number(limitedRes.headers.get('Retry-After')) >= 1);
+
+    // Next fixed window resets the counter
+    const nextWindowRes = await postSubscribe(validBody, ipHeader, 1_700_000_065_000);
+    assert.strictEqual(nextWindowRes.status, 200);
   });
 
   await test('sw.js push handler supports PT fallback copy and rejects protocol-relative icon/badge paths', async () => {
@@ -958,6 +1584,7 @@ async function runTests() {
       path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
     ).href;
     const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
 
     assert.strictEqual(worker.normalizeLocale('pt'), 'pt');
     assert.strictEqual(worker.normalizeLocale('pt-BR'), 'pt');
@@ -965,29 +1592,13 @@ async function runTests() {
     assert.strictEqual(worker.normalizeLocale('fr-FR'), 'en');
     assert.strictEqual(worker.normalizeLocale(null), 'en');
 
-    const kvStore = new Map();
+    const db = createMockD1();
     const env = {
       ALLOWED_ORIGINS: 'https://playmaker.best',
       VAPID_SUBJECT: 'mailto:support@playmaker.best',
-      VAPID_PUBLIC_KEY: 'BTestPub',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
       VAPID_PRIVATE_KEY: 'TestPriv',
-      PUSH_SUBSCRIPTIONS: {
-        async get(k) {
-          return kvStore.has(k) ? kvStore.get(k) : null;
-        },
-        async put(k, v) {
-          kvStore.set(k, v);
-        },
-        async delete(k) {
-          kvStore.delete(k);
-        },
-        async list({ prefix = '' } = {}) {
-          const keys = Array.from(kvStore.keys())
-            .filter((k) => k.startsWith(prefix))
-            .map((name) => ({ name }));
-          return { keys, list_complete: true };
-        },
-      },
+      PUSH_DB: db,
     };
 
     // Subscribe with locale: 'pt'
@@ -996,7 +1607,7 @@ async function runTests() {
       headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
       body: JSON.stringify({
         endpoint: 'https://fcm.googleapis.com/fcm/send/active-pt',
-        keys: { p256dh: 'p256dh-pt', auth: 'auth-pt' },
+        keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
         time: '08:30',
         timeZone: 'America/Sao_Paulo',
         locale: 'pt',
@@ -1013,7 +1624,7 @@ async function runTests() {
       headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
       body: JSON.stringify({
         endpoint: 'https://fcm.googleapis.com/fcm/send/active-pt-br',
-        keys: { p256dh: 'p256dh-pt-br', auth: 'auth-pt-br' },
+        keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
         time: '08:30',
         timeZone: 'America/Sao_Paulo',
         locale: 'pt-BR',
@@ -1024,9 +1635,9 @@ async function runTests() {
     const ptBrBody = await ptBrRes.json();
     assert.strictEqual(ptBrBody.locale, 'pt');
 
-    for (const raw of kvStore.values()) {
-      const parsed = JSON.parse(raw);
-      assert.strictEqual(parsed.locale, 'pt', 'KV must persist normalized locale "pt"');
+    assert.strictEqual(db.rows.size, 2);
+    for (const row of db.rows.values()) {
+      assert.strictEqual(row.locale, 'pt', 'D1 must persist normalized locale "pt"');
     }
 
     // Run Cron at 11:30 UTC (08:30 America/Sao_Paulo, UTC-3)
