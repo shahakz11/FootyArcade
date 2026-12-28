@@ -540,5 +540,64 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
     overflow-wrap: anywhere;
   }
 }
+.fa-streak-risk-cta-short {
+  display: none;
+}
+@media (max-width: 479px) {
+  #fa-streak-risk-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 6px 8px 10px;
+    margin-bottom: 0;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-copy {
+    padding-right: 0;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-title,
+  #fa-streak-risk-banner .fa-streak-risk-desc {
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-title {
+    font-size: 0.72rem;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-desc {
+    font-size: 0.65rem;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-actions {
+    width: auto;
+    flex-wrap: nowrap;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-dismiss {
+    position: static;
+    top: auto;
+    right: auto;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-actions > a,
+  #fa-streak-risk-banner .fa-streak-risk-actions > button:not(.fa-streak-risk-dismiss) {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-cta-full,
+  #fa-streak-risk-banner.fa-streak-risk-banner--comeback .fa-streak-risk-remind-cta {
+    display: none;
+  }
+  #fa-streak-risk-banner .fa-streak-risk-cta-short {
+    display: inline;
+  }
+}
 
 /* src/footy-ui/css/lobby-deferred.css */
