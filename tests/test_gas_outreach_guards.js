@@ -94,6 +94,11 @@ function createMockSheet(name, initialRows = []) {
     appendRow: (row) => {
       rows.push([...row]);
     },
+    deleteRow: (rowIndex) => {
+      if (rowIndex >= 1 && rowIndex <= rows.length) {
+        rows.splice(rowIndex - 1, 1);
+      }
+    },
     clearContents: () => {
       rows.length = 0;
     },
@@ -821,6 +826,207 @@ function runTests() {
 
     console.log(
       '  ✓ sendInitialEmailAndCaptureThreadId cleans up orphaned drafts and preserves original send errors'
+    );
+  }
+
+  // 8. Prospect hygiene: company sanitization, competitor blocking, no-email gating/capping, and cleanupDirtyProspectRows
+  {
+    const enSheet = createMockSheet('Outreach - English', [HEADERS]);
+    const esSheet = createMockSheet('Outreach - Spanish', [HEADERS]);
+    const env = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+    });
+
+    const ingestSummary = env.sandbox.ingestVerifiedProspects(
+      [
+        {
+          domain: 'fantasy.premierleague.com',
+          company:
+            '  \n  Fantasy Premier League, Official Fantasy Football Game of the Premier League\n  ',
+          email: 'partners@fantasy.premierleague.com',
+          mxVerified: true,
+          relevanceScore: 8,
+          isSpanish: false,
+        },
+        {
+          domain: 'oneseventynine.ai',
+          company: 'One Seventy Nine — AI Football Analytics for Modern Clubs',
+          email: 'hello@oneseventynine.ai',
+          mxVerified: true,
+          relevanceScore: 7,
+          isSpanish: false,
+        },
+        {
+          domain: 'talksport.com',
+          company: 'Home of Live Sport, Breaking Football News, Transfers & Opinion',
+          email: 'editorial@talksport.com',
+          mxVerified: true,
+          relevanceScore: 8,
+          isSpanish: false,
+        },
+        // Blocked competitors & institutional unions
+        {
+          domain: 'footygrid.com',
+          company: 'FootyGrid',
+          email: 'hi@footygrid.com',
+          mxVerified: true,
+          relevanceScore: 9,
+          isSpanish: false,
+        },
+        {
+          domain: 'whoareya.com',
+          company: 'Who Are Ya',
+          email: 'hi@whoareya.com',
+          mxVerified: true,
+          relevanceScore: 9,
+          isSpanish: false,
+        },
+        {
+          domain: 'fifpro.org',
+          company: 'FIFPRO',
+          email: 'press@fifpro.org',
+          mxVerified: true,
+          relevanceScore: 9,
+          isSpanish: false,
+        },
+        // Bare homepage no-email lead -> dropped
+        {
+          domain: 'barehomepage.example',
+          company: 'Bare Homepage',
+          email: '',
+          contactForm: 'https://barehomepage.example/',
+          socials: {},
+          mxVerified: false,
+          relevanceScore: 5,
+          isSpanish: false,
+        },
+        // Contact-form-only no-email leads -> routed to PENDING_REVIEW up to cap (3)
+        {
+          domain: 'form1.example',
+          company: 'Form One',
+          email: '',
+          contactForm: 'https://form1.example/contact',
+          mxVerified: false,
+          relevanceScore: 5,
+          isSpanish: false,
+        },
+        {
+          domain: 'form2.example',
+          company: 'Form Two',
+          email: '',
+          socials: { twitter: 'https://x.com/form2' },
+          mxVerified: false,
+          relevanceScore: 5,
+          isSpanish: false,
+        },
+        {
+          domain: 'form3.example',
+          company: 'Form Three',
+          email: '',
+          contactForm: 'https://form3.example/contacto',
+          mxVerified: false,
+          relevanceScore: 5,
+          isSpanish: true,
+        },
+        {
+          domain: 'form4-capped.example',
+          company: 'Form Four Capped',
+          email: '',
+          contactForm: 'https://form4-capped.example/contact',
+          mxVerified: false,
+          relevanceScore: 5,
+          isSpanish: false,
+        },
+      ],
+      false
+    );
+
+    assert.strictEqual(ingestSummary.insertedReady, 3);
+    assert.strictEqual(ingestSummary.insertedPendingReview, 3);
+    assert.strictEqual(ingestSummary.insertedNeedsFallback, 0);
+    assert.strictEqual(ingestSummary.rejectedInvalid, 3);
+    assert.strictEqual(ingestSummary.rejectedNoContact, 2);
+
+    const fplRow = enSheet._rows.find((r) => r[3] === 'partners@fantasy.premierleague.com');
+    assert.ok(fplRow);
+    assert.strictEqual(fplRow[1], 'Fantasy Premier League');
+    assert.ok(!/[\r\n]/.test(fplRow[6]), 'Subject must not contain newlines');
+    assert.ok(fplRow[7].includes('utm_source=fantasy_premier_league'));
+
+    const osnRow = enSheet._rows.find((r) => r[3] === 'hello@oneseventynine.ai');
+    assert.ok(osnRow);
+    assert.strictEqual(osnRow[1], 'One Seventy Nine');
+    assert.ok(!osnRow[6].includes('—'), 'Subject must not contain em-dash tagline');
+    assert.ok(osnRow[7].includes('utm_source=one_seventy_nine'));
+
+    const tsRow = enSheet._rows.find((r) => r[3] === 'editorial@talksport.com');
+    assert.ok(tsRow);
+    assert.strictEqual(tsRow[1], 'Talksport');
+    assert.ok(tsRow[1].length <= 40);
+
+    // Direct prospectAndAddDomain also blocks competitors
+    const blockedDirect = env.sandbox.prospectAndAddDomain('https://www.footygrid.com', false);
+    assert.strictEqual(blockedDirect.success, false);
+    assert.strictEqual(blockedDirect.blocked, true);
+
+    // Test cleanupDirtyProspectRows dry-run and apply modes without touching SENT/REPLIED/BOUNCED/UNSUBSCRIBED
+    const cleanEnSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      ['SENT', 'Sent Partner — Keep', 'Media', 'ok@sent.com', '', 'https://sent.com', 'S', 'B', '2026-10-01', ''],
+      ['REPLIED', 'Replied Partner', 'Media', 'ok@footygrid.com', '', 'https://footygrid.com', 'S', 'B', '2026-10-01', ''],
+      ['BOUNCED', 'Bounced Partner', 'Media', 'ok@bounced.com', '', 'https://bounced.com', 'S', 'B', '2026-10-01', ''],
+      ['UNSUBSCRIBED', 'OptOut Partner', 'Media', 'ok@optout.com', '', 'https://optout.com', 'S', 'B', '2026-10-01', ''],
+      ['READY', '  \nFantasy Premier League, Official Fantasy Football Game\n', 'Fantasy', 'media@fantasy.premierleague.com', 'Web Form', 'https://fantasy.premierleague.com', 'Dirty \n Subject', 'Dirty Body', '', 'Auto'],
+      ['READY', 'FootyGrid', 'Trivia', 'hi@footygrid.com', 'Web Form', 'https://footygrid.com', 'Pitch', 'Body', '', 'Auto'],
+      ['NEEDS_FALLBACK', 'Lantern Podcasts', 'Creator', '', 'Web Form / Direct', 'https://lanternpodcasts.com', 'Pitch', 'Body', '', 'Auto'],
+      ['NEEDS_FALLBACK', 'Bare Site', 'Media', '', 'Web Form / Direct', 'https://baresite.example', 'Pitch', 'Body', '', 'Auto'],
+      ['NEEDS_FALLBACK', 'Good Form', 'Media', '', 'Web Form / Direct', 'https://goodform.example/contact', 'Pitch', 'Body', '', 'Auto'],
+    ]);
+    const cleanEsSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      ['READY', 'El Orden Mundial', 'Media', 'hola@elordenmundial.com', 'Web Form', 'https://elordenmundial.com', 'Pitch', 'Body', '', 'Auto'],
+      ['NEEDS_FALLBACK', 'FutGrid', 'Trivia', '', 'Web Form', 'https://futgrid.com', 'Pitch', 'Body', '', 'Auto'],
+    ]);
+    const cleanEnv = loadSandbox({
+      sheets: {
+        'Outreach - English': cleanEnSheet,
+        'Outreach - Spanish': cleanEsSheet,
+      },
+    });
+
+    const dryReport = cleanEnv.sandbox.cleanupDirtyProspectRows({ dryRun: true });
+    assert.strictEqual(dryReport.dryRun, true);
+    assert.strictEqual(dryReport.protectedSkipped, 4);
+    assert.strictEqual(dryReport.repaired.length, 1);
+    assert.strictEqual(dryReport.reclassified.length, 1);
+    assert.strictEqual(dryReport.removed.length, 5);
+    // Dry-run must not mutate sheets
+    assert.strictEqual(cleanEnSheet._rows.length, 10);
+    assert.strictEqual(cleanEsSheet._rows.length, 3);
+
+    const applyReport = cleanEnv.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(applyReport.dryRun, false);
+    assert.strictEqual(applyReport.protectedSkipped, 4);
+    assert.strictEqual(cleanEnSheet._rows.length, 7); // header + 4 protected + 1 repaired + 1 reclassified
+    assert.strictEqual(cleanEsSheet._rows.length, 1); // header only
+    // Protected SENT row untouched
+    assert.strictEqual(cleanEnSheet._rows[1][0], 'SENT');
+    assert.strictEqual(cleanEnSheet._rows[1][1], 'Sent Partner — Keep');
+    // Repaired READY row has clean company & subject
+    const repairedRow = cleanEnSheet._rows.find((r) => r[3] === 'media@fantasy.premierleague.com');
+    assert.ok(repairedRow);
+    assert.strictEqual(repairedRow[1], 'Fantasy Premier League');
+    assert.ok(!/[\r\n]/.test(repairedRow[6]));
+    // Reclassified row moved to PENDING_REVIEW
+    const reclassRow = cleanEnSheet._rows.find((r) => String(r[5]).includes('goodform.example/contact'));
+    assert.ok(reclassRow);
+    assert.strictEqual(reclassRow[0], 'PENDING_REVIEW');
+
+    console.log(
+      '  ✓ ingestVerifiedProspects & cleanupDirtyProspectRows enforce brand sanitization, competitor blocklist, no-email gating, and sent-history protection'
     );
   }
 

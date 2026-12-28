@@ -2738,8 +2738,17 @@ function runTests() {
                   domain: 'blockedprefix.com',
                   company: '=SUM(1,2)',
                   email: 'support@blockedprefix.com',
+                  contactForm: 'https://blockedprefix.com/contact',
                   mxVerified: true,
                   relevanceScore: 6,
+                  isSpanish: false,
+                },
+                {
+                  domain: 'bare-no-contact.com',
+                  company: 'Bare No Contact',
+                  email: '',
+                  mxVerified: false,
+                  relevanceScore: 5,
                   isSpanish: false,
                 },
                 {
@@ -2783,8 +2792,9 @@ function runTests() {
 
     assert.strictEqual(ingestRes.status, 'ok');
     assert.strictEqual(ingestRes.result.insertedReady, 1);
-    assert.strictEqual(ingestRes.result.insertedPendingReview, 2);
-    assert.strictEqual(ingestRes.result.insertedNeedsFallback, 1);
+    assert.strictEqual(ingestRes.result.insertedPendingReview, 3);
+    assert.strictEqual(ingestRes.result.insertedNeedsFallback, 0);
+    assert.strictEqual(ingestRes.result.rejectedNoContact, 1);
     assert.strictEqual(ingestRes.result.skippedDuplicate, 1);
     assert.strictEqual(ingestRes.result.skippedSuppressed, 1);
     assert.strictEqual(ingestRes.result.rejectedInvalid, 2);
@@ -2844,7 +2854,7 @@ function runTests() {
 
     const blockedRow = enSheet._rows.find((r) => String(r[5] || '').includes('blockedprefix.com'));
     assert.ok(blockedRow);
-    assert.strictEqual(blockedRow[0], 'NEEDS_FALLBACK');
+    assert.strictEqual(blockedRow[0], 'PENDING_REVIEW');
     assert.strictEqual(
       blockedRow[3],
       '',
