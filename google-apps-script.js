@@ -551,7 +551,29 @@ function acquireSheetWriteLock_(timeoutMs) {
 }
 
 /**
- * Safely releases a lock handle acquired via acquireSheetWriteLock_(), swallowing
+ * Flushes pending SpreadsheetApp mutations immediately when available, swallowing
+ * transient flush errors with a warning so lock release never fails or leaks depth.
+ */
+function safeSpreadsheetFlush_(contextLabel) {
+  if (
+    typeof SpreadsheetApp !== 'undefined' &&
+    SpreadsheetApp &&
+    typeof SpreadsheetApp.flush === 'function'
+  ) {
+    try {
+      SpreadsheetApp.flush();
+      return true;
+    } catch (flushErr) {
+      console.warn((contextLabel || 'Sheet write') + ' SpreadsheetApp.flush() failed:', flushErr);
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Safely releases a lock handle acquired via acquireSheetWriteLock_(), flushing
+ * pending SpreadsheetApp writes on the outermost lock release and swallowing
  * release errors with a warning so handler responses never fail after a write.
  */
 function releaseSheetWriteLock_(lockHandle, contextLabel) {
@@ -561,6 +583,13 @@ function releaseSheetWriteLock_(lockHandle, contextLabel) {
     lockHandle.lock &&
     typeof lockHandle.lock.releaseLock === 'function'
   ) {
+    try {
+      if (activeSheetWriteLockDepth_ === 1) {
+        safeSpreadsheetFlush_(contextLabel);
+      }
+    } catch (flushErr) {
+      console.warn((contextLabel || 'Sheet write') + ' flush failed:', flushErr);
+    }
     try {
       lockHandle.lock.releaseLock();
     } catch (releaseErr) {
@@ -12051,7 +12080,8 @@ function selectRecentBenchmarkRecords_(records, maxPerGame) {
  */
 function runDailyBenchmarkRollup(options) {
   const opts = options && typeof options === 'object' ? options : {};
-  const forceFullScan = Boolean(opts.forceFullScan);
+  const destructiveReplace = Boolean(opts.destructiveReplace);
+  const forceFullScan = Boolean(opts.forceFullScan) || destructiveReplace;
   const timer = createExecutionTimer_();
   const doc = getActiveSpreadsheetAndPersistId_();
   const rollup = computeDailyBenchmarkRollup_(doc, {
@@ -12161,16 +12191,66 @@ function runDailyBenchmarkRollup(options) {
         );
       }
     } else {
-      const rows = rollup.records.map((rec) => buildDailyBenchmarkSheetRow_(rec));
-      replaceSummarySheetTable_(
-        doc,
-        DAILY_BENCHMARKS_SHEET_NAME,
-        DAILY_BENCHMARKS_HEADERS,
-        rows,
-        '#00f0ff'
-      );
-      finalPuzzleCount = rows.length;
-      updatedRowCount = rows.length;
+      const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
+      const summarySheet = doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME);
+      const summaryLastRow =
+        summarySheet && typeof summarySheet.getLastRow === 'function'
+          ? summarySheet.getLastRow()
+          : 0;
+      const canPreserveExisting =
+        !destructiveReplace && Boolean(summarySheet && summaryLastRow >= 2);
+      let wroteViaPreserveUpsert = false;
+
+      if (canPreserveExisting) {
+        if (rollup.records.length > 0) {
+          const fullScanKeys = rollup.records.map((rec) => rec.gameId + '|' + rec.puzzleNum);
+          const lookup = readTargetedDailyBenchmarkRows_(summarySheet, spreadsheetId, fullScanKeys);
+          if (lookup.ok) {
+            const updates = [];
+            const appends = [];
+            for (let i = 0; i < rollup.records.length; i++) {
+              const rec = rollup.records[i];
+              const key = rec.gameId + '|' + rec.puzzleNum;
+              const existing = lookup.existingByKey[key];
+              if (existing) {
+                updates.push({
+                  rowNum: existing.rowNum,
+                  values: buildDailyBenchmarkSheetRow_(rec),
+                });
+              } else {
+                appends.push(buildDailyBenchmarkSheetRow_(rec));
+              }
+            }
+            upsertDailyBenchmarkRows_(summarySheet, spreadsheetId, updates, appends);
+            updatedRowCount = updates.length;
+            appendedRowCount = appends.length;
+            finalPuzzleCount = lookup.existingDataRowCount + appends.length;
+            wroteViaPreserveUpsert = true;
+          }
+        } else if (
+          hasExactDailyBenchmarkHeaders_(readDailyBenchmarkHeaderRow_(summarySheet, spreadsheetId))
+        ) {
+          updatedRowCount = 0;
+          appendedRowCount = 0;
+          finalPuzzleCount = summaryLastRow - 1;
+          wroteViaPreserveUpsert = true;
+        }
+      }
+
+      if (!wroteViaPreserveUpsert) {
+        const rows = rollup.records.map((rec) => buildDailyBenchmarkSheetRow_(rec));
+        replaceSummarySheetTable_(
+          doc,
+          DAILY_BENCHMARKS_SHEET_NAME,
+          DAILY_BENCHMARKS_HEADERS,
+          rows,
+          '#00f0ff'
+        );
+        finalPuzzleCount = rows.length;
+        updatedRowCount = rows.length;
+        appendedRowCount = 0;
+      }
+
       writeDailyBenchmarkWatermark_(
         rollup.lastProcessedRow,
         rollup.boundaryFingerprint,
@@ -12233,10 +12313,15 @@ function runDailyBenchmarkRollup(options) {
 
 /**
  * Operator recovery entrypoint: forces a full rebuild of Daily_Puzzle_Benchmarks
- * from Events row 2 and resets the persisted watermark metadata.
+ * from Events row 2 and resets the persisted watermark metadata. Preserves historical
+ * rows older than the retained Events window unless { destructiveReplace: true } is passed.
  */
-function rebuildDailyBenchmarksFull() {
-  return runDailyBenchmarkRollup({ forceFullScan: true });
+function rebuildDailyBenchmarksFull(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  return runDailyBenchmarkRollup({
+    forceFullScan: true,
+    destructiveReplace: Boolean(opts.destructiveReplace),
+  });
 }
 
 /**
@@ -12813,6 +12898,8 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
       }
       sheet.deleteRows(2 + keptRows.length, expiredCount);
     }
+
+    safeSpreadsheetFlush_('Events retention prune');
 
     const newBenchmarkWatermark = Math.max(1, benchmarkWatermark - expiredCount);
     const newOutreachWatermark = Math.max(1, outreachWatermark - expiredCount);
