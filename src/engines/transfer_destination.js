@@ -513,6 +513,7 @@ FootyUI.bootGamePermalink(
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
       initialLives: INITIAL_LIVES,
+      supportsHints: false,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
