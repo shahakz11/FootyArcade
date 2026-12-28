@@ -1129,6 +1129,30 @@ async function runTests() {
         placeholderCheck.errors.some((e) => e.includes('REPLACE_WITH_KV_NAMESPACE_ID')),
         'Error message should mention REPLACE_WITH_KV_NAMESPACE_ID'
       );
+      assert.ok(
+        placeholderCheck.errors.some((e) => e.includes('PUSH_DB')),
+        'Error message should require [[d1_databases]] PUSH_DB binding'
+      );
+
+      fs.writeFileSync(
+        path.join(workerDir, 'wrangler.toml'),
+        'name = "test"\nroutes = [{ pattern = "push.playmaker.best", custom_domain = true }]\n[[d1_databases]]\nbinding = "PUSH_DB"\ndatabase_id = "REPLACE_WITH_D1_DATABASE_ID"\n',
+        'utf8'
+      );
+      const d1PlaceholderCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireWorkerProvisioned: true,
+        env: {},
+      });
+      assert.strictEqual(
+        d1PlaceholderCheck.ok,
+        false,
+        'Must fail worker deploy check when REPLACE_WITH_D1_DATABASE_ID is present'
+      );
+      assert.ok(
+        d1PlaceholderCheck.errors.some((e) => e.includes('REPLACE_WITH_D1_DATABASE_ID')),
+        'Error message should mention REPLACE_WITH_D1_DATABASE_ID'
+      );
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }

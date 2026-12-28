@@ -103,6 +103,8 @@ function createPwaVmHarness(options = {}) {
   const announcements = [];
   const dialogOpens = [];
   const dialogCloses = [];
+  let dialogOpenFlag = false;
+  const runtimeState = {};
   const swRegistrations = [];
   const windowListeners = {};
   const timeouts = [];
@@ -132,6 +134,19 @@ function createPwaVmHarness(options = {}) {
       tagName: String(tag || 'DIV').toUpperCase(),
       id,
       className: '',
+      style: {},
+      classList: {
+        _set: new Set(),
+        add(...cls) {
+          cls.forEach((c) => this._set.add(c));
+        },
+        remove(...cls) {
+          cls.forEach((c) => this._set.delete(c));
+        },
+        contains(c) {
+          return this._set.has(c);
+        },
+      },
       _attrs: {},
       setAttribute(k, v) {
         this._attrs[k] = String(v);
@@ -295,15 +310,21 @@ function createPwaVmHarness(options = {}) {
         : 'browser',
     FootyDialog: {
       open(overlay, opts) {
+        dialogOpenFlag = true;
         dialogOpens.push({ overlay, opts });
       },
       close(overlay) {
+        dialogOpenFlag = false;
         dialogCloses.push(overlay);
+      },
+      isOpen() {
+        return dialogOpenFlag;
       },
       getFocusableElements() {
         return [];
       },
     },
+    runtimeState,
     moveFocusSafely() {
       return null;
     },
@@ -381,6 +402,10 @@ function createPwaVmHarness(options = {}) {
     announcements,
     dialogOpens,
     dialogCloses,
+    runtimeState,
+    setDialogOpen(open) {
+      dialogOpenFlag = Boolean(open);
+    },
     loadPwaModule,
     dispatchWindowEvent,
     setNow(ms) {
@@ -1020,7 +1045,154 @@ async function runTests() {
     );
   }
 
-  // 11. Throwing/rejecting install prompts and missing userChoice outcome
+  // 11. Modal-open guard defers #fa-pwa-banner-wrap on FootyDialog.isOpen(), #result-modal,
+  //     #fa-settings-modal, and #fa-cookie-consent-banner, then mounts after footy:dialog-change
+  {
+    const h = createPwaVmHarness({
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
+    h.exports.initPWAInstall(true);
+
+    // (a) FootyDialog.isOpen() blocks mountPWABanner and queues it
+    h.setDialogOpen(true);
+    h.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Banner must not mount while FootyDialog.isOpen() is true'
+    );
+    assert.strictEqual(
+      h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      0,
+      'Deferred banner must not fire pwa_banner_shown while modal is open'
+    );
+
+    // Closing dialog fires footy:dialog-change -> schedules settle timer
+    h.setDialogOpen(false);
+    h.dispatchWindowEvent('footy:dialog-change');
+    const firstSettle = h.timeouts.find((t) => t.delay === 300);
+    assert.ok(firstSettle, 'footy:dialog-change must schedule settle timer');
+
+    // Re-opening another dialog during settle cancels the pending settle timer
+    h.setDialogOpen(true);
+    h.dispatchWindowEvent('footy:dialog-change');
+    assert.ok(
+      h.clearedTimeouts.has(firstSettle.id),
+      'Opening another dialog during settle must cancel pending settle timer'
+    );
+
+    // Closing again schedules a fresh settle timer and mounts banner cleanly
+    h.setDialogOpen(false);
+    h.dispatchWindowEvent('footy:dialog-change');
+    const secondSettle = h.timeouts.filter((t) => t.delay === 300).pop();
+    assert.ok(secondSettle && secondSettle.id !== firstSettle.id);
+    secondSettle.fn();
+    assert.ok(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      'Queued banner must mount after footy:dialog-change and settle delay'
+    );
+    assert.strictEqual(
+      h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      1,
+      'pwa_banner_shown must fire once when deferred banner finally mounts'
+    );
+
+    // (b) #result-modal, #fa-settings-modal, and #fa-cookie-consent-banner each block banner mounting
+    for (const blockerId of ['result-modal', 'fa-settings-modal', 'fa-cookie-consent-banner']) {
+      const hb = createPwaVmHarness({ readyState: 'complete' });
+      const blocker = hb.doc.createElement('div');
+      blocker.id = blockerId;
+      hb.doc.body.appendChild(blocker);
+      hb.exports.renderPWABanner();
+      assert.strictEqual(
+        hb.doc.getElementById('fa-pwa-banner-wrap'),
+        null,
+        `Banner must not mount while #${blockerId} is open`
+      );
+      blocker.classList.add('hidden');
+      hb.dispatchWindowEvent('footy:dialog-change');
+      const st = hb.timeouts.find((t) => t.delay === 300);
+      assert.ok(st, `Closing #${blockerId} + footy:dialog-change should schedule settle timer`);
+      st.fn();
+      assert.ok(
+        hb.doc.getElementById('fa-pwa-banner-wrap'),
+        `Banner must mount after #${blockerId} hides and settle delay completes`
+      );
+    }
+
+    console.log(
+      '✓ 11. Modal-open guard defers #fa-pwa-banner-wrap across all modals and mounts cleanly on footy:dialog-change'
+    );
+  }
+
+  // 12. Synchronous puzzle-completion race protection (storage.recordResult -> runtimeState._pc before FootyModal.show)
+  {
+    const h = createPwaVmHarness({
+      readyState: 'complete',
+      initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+    });
+    h.exports.initPWAInstall(true);
+    assert.strictEqual(
+      typeof h.runtimeState._pc,
+      'function',
+      'initPWAInstall must bind runtimeState._pc to handlePuzzleCompleted'
+    );
+
+    // Buffer a deferredInstallPrompt while a modal is open, then simulate a later puzzle completion
+    h.setDialogOpen(true);
+    h.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    h.setDialogOpen(false);
+
+    // Simulate synchronous storage.recordResult() invoking runtimeState._pc() right BEFORE #result-modal opens
+    h.runtimeState._pc();
+    assert.strictEqual(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'handlePuzzleCompleted must defer past the current turn instead of mounting synchronously'
+    );
+
+    // Immediately in the same turn, FootyModal.show() opens #result-modal
+    const resultModal = h.doc.createElement('div');
+    resultModal.id = 'result-modal';
+    h.doc.body.appendChild(resultModal);
+    h.setDialogOpen(true);
+
+    // When the short puzzle-completion defer timer fires, #result-modal is already open -> stays queued
+    const puzzleTimer = h.timeouts.find((t) => t.delay === 150);
+    assert.ok(puzzleTimer, 'handlePuzzleCompleted should schedule short defer timer');
+    puzzleTimer.fn();
+    assert.strictEqual(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Deferred puzzle completion must NOT mount banner while #result-modal is open'
+    );
+
+    // Closing #result-modal dispatches footy:dialog-change and mounts banner cleanly
+    resultModal.classList.add('hidden');
+    h.setDialogOpen(false);
+    h.dispatchWindowEvent('footy:dialog-change');
+    const settleTimer = h.timeouts.find((t) => t.delay === 300);
+    assert.ok(settleTimer, 'Closing #result-modal must trigger settle timer');
+    settleTimer.fn();
+    assert.ok(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      'Banner must mount cleanly after #result-modal closes'
+    );
+    console.log(
+      '✓ 12. Synchronous puzzle-completion race protection defers handlePuzzleCompleted until #result-modal closes'
+    );
+  }
+
+  // 13. Throwing/rejecting install prompts and missing userChoice outcome
   {
     const unhandled = [];
     const onUnhandled = (reason) => unhandled.push(reason);
@@ -1029,7 +1201,7 @@ async function runTests() {
       const expectedGuidance =
         'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
 
-      // 11a. Banner install click: synchronous prompt() throw, rejecting prompt(), rejecting userChoice
+      // 13a. Banner install click: synchronous prompt() throw, rejecting prompt(), rejecting userChoice
       const bannerCases = [
         {
           label: 'throwing prompt()',
@@ -1259,7 +1431,7 @@ async function runTests() {
       process.removeListener('unhandledRejection', onUnhandled);
     }
     console.log(
-      '✓ 11. Throwing/rejecting banner and manual install prompts show fallback guidance without unhandled rejections'
+      '✓ 13. Throwing/rejecting banner and manual install prompts show fallback guidance without unhandled rejections'
     );
   }
 

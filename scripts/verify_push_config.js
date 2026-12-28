@@ -10,8 +10,10 @@
  *     Google Web Push Codelab dummy VAPID key as `PUSH_VAPID_PUBLIC_KEY`.
  *  2. `firebase.json` CSP `connect-src` retains `https://push.playmaker.best`.
  *  3. With `--require-worker-provisioned` (used before deploying the Cloudflare
- *     Worker), `workers/push-reminders/wrangler.toml` must not contain
- *     `REPLACE_WITH_KV_NAMESPACE_ID` and must bind `push.playmaker.best`.
+ *     Worker), `workers/push-reminders/wrangler.toml` must declare the D1
+ *     database binding (`[[d1_databases]]` + `binding = "PUSH_DB"`), must not
+ *     contain unprovisioned KV/D1 placeholders, and must bind
+ *     `push.playmaker.best`.
  */
 
 const fs = require('node:fs');
@@ -21,6 +23,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const DUMMY_CODELAB_VAPID_KEY =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 const KV_PLACEHOLDER = 'REPLACE_WITH_KV_NAMESPACE_ID';
+const D1_PLACEHOLDER = 'REPLACE_WITH_D1_DATABASE_ID';
 
 const DEFAULT_VAPID_ASSIGNMENT_RE =
   /(?:export\s+)?(?:const|let|var)\s+PUSH_VAPID_PUBLIC_KEY\s*=\s*(['"`])([^'"`]*)\1/;
@@ -84,7 +87,17 @@ function checkPushConfig({
       const toml = fs.readFileSync(wranglerPath, 'utf8');
       if (toml.includes(KV_PLACEHOLDER)) {
         errors.push(
-          `workers/push-reminders/wrangler.toml still contains placeholder "${KV_PLACEHOLDER}". Provision a Cloudflare KV namespace before deploying.`
+          `workers/push-reminders/wrangler.toml still contains stale placeholder "${KV_PLACEHOLDER}". Configure Cloudflare D1 (PUSH_DB) before deploying.`
+        );
+      }
+      if (toml.includes(D1_PLACEHOLDER)) {
+        errors.push(
+          `workers/push-reminders/wrangler.toml still contains placeholder "${D1_PLACEHOLDER}". Provision the Cloudflare D1 database before deploying.`
+        );
+      }
+      if (!/\[\[d1_databases\]\]/.test(toml) || !/binding\s*=\s*["']PUSH_DB["']/.test(toml)) {
+        errors.push(
+          'workers/push-reminders/wrangler.toml must declare [[d1_databases]] with binding = "PUSH_DB".'
         );
       }
       if (!toml.includes('push.playmaker.best')) {
@@ -121,6 +134,7 @@ if (require.main === module) {
 module.exports = {
   DUMMY_CODELAB_VAPID_KEY,
   KV_PLACEHOLDER,
+  D1_PLACEHOLDER,
   checkPushConfig,
   main,
 };
