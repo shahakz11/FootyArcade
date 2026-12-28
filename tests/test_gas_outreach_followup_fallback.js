@@ -3732,6 +3732,455 @@ function runTests() {
     );
   }
 
+  // 15. Header-based collectFallbackLeads (Spanish, shifted, partial, headerless) & auto-refresh Fallback Queue
+  //     across sendWeeklyFallbackDigest, runDailyOutreachPipeline, and ingestVerifiedProspects/refreshFallbackQueueTab_
+  {
+    const EXPECTED_QUEUE_HEADERS = [
+      'Tab',
+      'Row',
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Channel Type',
+      'Playmaker UTM URL',
+      'Ready-to-Paste Copy',
+    ];
+
+    // 15a: Spanish-layout (Subject/Email Body in cols E/F without Fallback Channel/URL) & shifted/partial headers
+    {
+      const spanishLayoutHeaders = [
+        'Status',
+        'Company / Entity',
+        'Category',
+        'Recipient Email',
+        'Subject',
+        'Email Body',
+        'Sent Timestamp',
+        'Notes / Log',
+      ];
+      const shiftedEnHeaders = [
+        'Notes / Log',
+        'Fallback URL / Handle',
+        'Company / Entity',
+        'Status',
+        'Fallback Channel',
+        'Email Body',
+      ];
+      const esSheet = createMockSheet('Outreach - Spanish', [
+        spanishLayoutHeaders,
+        [
+          'NEEDS_FALLBACK',
+          'Fútbol Al Día',
+          'Medio Deportivo',
+          '',
+          'Propuesta Playmaker para Fútbol Al Día',
+          'Hola equipo, prueba: https://playmaker.best/es/?utm_source=futbol_al_dia&utm_medium=outreach_email&utm_campaign=partner_outreach_es',
+          '2026-12-20T10:00:00.000Z',
+          'Sin correo público verificado',
+        ],
+      ]);
+      const enSheet = createMockSheet('Outreach - English', [
+        shiftedEnHeaders,
+        [
+          'Hard bounce 550',
+          'https://x.com/pitchsidepod',
+          'Pitchside Pod',
+          'BOUNCED',
+          'X DM',
+          'Try Playmaker: https://playmaker.best/?utm_source=pitchside_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+        ],
+      ]);
+      const { sandbox } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      });
+
+      const collected = sandbox.collectFallbackLeads();
+      assert.strictEqual(collected.total, 2);
+      assert.strictEqual(collected.bouncedCount, 1);
+      assert.strictEqual(collected.needsFallbackCount, 1);
+
+      const esItem = collected.items.find((i) => i.company === 'Fútbol Al Día');
+      assert.ok(esItem, 'Spanish-layout NEEDS_FALLBACK lead must be collected');
+      assert.strictEqual(
+        esItem.fallbackChannel,
+        '',
+        'Must not read col E Subject as fallbackChannel'
+      );
+      assert.strictEqual(esItem.fallbackUrl, '', 'Must not read col F Email Body as fallbackUrl');
+      assert.strictEqual(esItem.sentTimestamp, '2026-12-20T10:00:00.000Z');
+      assert.strictEqual(esItem.notes, 'Sin correo público verificado');
+      assert.ok(
+        esItem.playmakerUrl.includes('utm_source=futbol_al_dia') &&
+          esItem.playmakerUrl.includes('utm_medium=outreach_web_form'),
+        'Spanish Email Body in col F must still supply UTM URL rewritten to outreach_web_form'
+      );
+
+      const enItem = collected.items.find((i) => i.company === 'Pitchside Pod');
+      assert.ok(enItem, 'Shifted-header EN BOUNCED lead must be collected');
+      assert.strictEqual(enItem.category, '', 'Missing Category header must return empty string');
+      assert.strictEqual(
+        enItem.sentTimestamp,
+        '',
+        'Missing Sent Timestamp header must return empty string'
+      );
+      assert.strictEqual(enItem.fallbackChannel, 'X DM');
+      assert.strictEqual(enItem.fallbackUrl, 'https://x.com/pitchsidepod');
+      assert.strictEqual(enItem.notes, 'Hard bounce 550');
+      assert.strictEqual(enItem.channelType, 'social_dm');
+      assert.ok(
+        enItem.playmakerUrl.includes('utm_source=pitchside_pod') &&
+          enItem.playmakerUrl.includes('utm_medium=outreach_social_dm')
+      );
+    }
+
+    // 15b: Headerless row 1 falls back to canonical HEADERS positions; recognized headers without Status safely skips tab
+    {
+      const headerlessEn = createMockSheet('Outreach - English', [
+        ['', '', '', '', '', '', '', '', '', ''],
+        [
+          'BOUNCED',
+          'Canonical Fallback FC',
+          'Blog',
+          'bad@canonical.example',
+          'Web Contact',
+          'https://canonical.example/contact',
+          'Subject',
+          'Play: https://playmaker.best/?utm_source=canonical_fc&utm_medium=outreach_email',
+          '2026-12-21T09:00:00.000Z',
+          '550 user unknown',
+        ],
+      ]);
+      const noStatusEs = createMockSheet('Outreach - Spanish', [
+        ['Company / Entity', 'Category'],
+        ['No Status Co', 'Podcast'],
+      ]);
+      const { sandbox } = loadSandbox({
+        sheets: { 'Outreach - English': headerlessEn, 'Outreach - Spanish': noStatusEs },
+      });
+
+      const collected = sandbox.collectFallbackLeads();
+      assert.strictEqual(collected.total, 1);
+      assert.strictEqual(collected.items[0].company, 'Canonical Fallback FC');
+      assert.strictEqual(collected.items[0].fallbackChannel, 'Web Contact');
+      assert.strictEqual(collected.items[0].fallbackUrl, 'https://canonical.example/contact');
+      assert.strictEqual(collected.items[0].sentTimestamp, '2026-12-21T09:00:00.000Z');
+      assert.strictEqual(collected.items[0].notes, '550 user unknown');
+    }
+
+    // 15c: sendWeeklyFallbackDigest auto-refreshes Fallback Queue, clears stale rows when total === 0,
+    //      and logs warning without aborting digest send on lock contention
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'NEEDS_FALLBACK',
+          'Corner Flag Media',
+          'Editorial',
+          '',
+          'Web Form',
+          'https://cornerflag.example/contact',
+          'Pitch',
+          'Try https://playmaker.best/?utm_source=corner_flag&utm_medium=outreach_email',
+          '',
+          'No public email',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const { sandbox, sheets, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      });
+
+      const digestRes = sandbox.sendWeeklyFallbackDigest();
+      assert.strictEqual(digestRes.sent, true);
+      assert.strictEqual(digestRes.total, 1);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.ok(
+        sheets['Fallback Queue'],
+        'sendWeeklyFallbackDigest must create/refresh Fallback Queue'
+      );
+      assert.deepStrictEqual(sheets['Fallback Queue']._rows[0], EXPECTED_QUEUE_HEADERS);
+      assert.strictEqual(sheets['Fallback Queue']._rows.length, 2);
+      assert.strictEqual(sheets['Fallback Queue']._rows[1][3], 'Corner Flag Media');
+
+      // Mark lead FALLBACK_SENT -> next sendWeeklyFallbackDigest must clear stale Fallback Queue rows
+      enSheet._rows[1][0] = 'FALLBACK_SENT';
+      const zeroRes = sandbox.sendWeeklyFallbackDigest();
+      assert.strictEqual(zeroRes.sent, false);
+      assert.strictEqual(zeroRes.reason, 'no_fallback_leads');
+      assert.strictEqual(zeroRes.total, 0);
+      assert.deepStrictEqual(sheets['Fallback Queue']._rows[0], EXPECTED_QUEUE_HEADERS);
+      assert.strictEqual(
+        sheets['Fallback Queue']._rows.length,
+        1,
+        'Zero-lead weekly digest must clear stale Fallback Queue data rows'
+      );
+
+      // Lock contention during sendWeeklyFallbackDigest logs a warning and still sends the email
+      enSheet._rows[1][0] = 'BOUNCED';
+      const lockedDigestEnv = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        lockAvailable: false,
+      });
+      const lockedDigestRes = lockedDigestEnv.sandbox.sendWeeklyFallbackDigest();
+      assert.strictEqual(
+        lockedDigestRes.sent,
+        true,
+        'Lock contention on queue refresh must not abort weekly fallback digest email'
+      );
+      assert.strictEqual(lockedDigestEnv.sentEmails.length, 1);
+      assert.ok(
+        lockedDigestEnv.logMessages.some((m) =>
+          m.includes('Weekly fallback digest warning: could not refresh "Fallback Queue"')
+        ),
+        'Lock contention must log a warning'
+      );
+    }
+
+    // 15d: runDailyOutreachPipeline auto-refreshes Fallback Queue on !autoSendEnabled,
+    //      circuitBreaker.tripped, and normal completion (including stale-row cleanup & lock warning)
+    {
+      // !autoSendEnabled path with NEEDS_FALLBACK row
+      const enDisabled = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'NEEDS_FALLBACK',
+          'Touchline Daily',
+          'Newsletter',
+          '',
+          'Twitter DM',
+          'https://x.com/touchlinedaily',
+          'Pitch',
+          'Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esDisabled = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const disabledEnv = loadSandbox({
+        sheets: { 'Outreach - English': enDisabled, 'Outreach - Spanish': esDisabled },
+        scriptProperties: { OUTREACH_AUTO_SEND_ENABLED: 'false' },
+      });
+      const disabledRes = disabledEnv.sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(disabledRes.autoSendEnabled, false);
+      assert.strictEqual(disabledRes.stoppedReason, 'auto_send_disabled');
+      assert.ok(
+        disabledEnv.sheets['Fallback Queue'],
+        'runDailyOutreachPipeline (!autoSendEnabled) must populate Fallback Queue'
+      );
+      assert.strictEqual(disabledEnv.sheets['Fallback Queue']._rows.length, 2);
+      assert.strictEqual(disabledEnv.sheets['Fallback Queue']._rows[1][3], 'Touchline Daily');
+
+      // circuitBreaker.tripped path (high bounce rate: 2 BOUNCED / 3 dispatched >= 15%)
+      const recentIso = new Date().toISOString();
+      const enBreaker = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'BOUNCED',
+          'Bounce One',
+          'Blog',
+          'b1@example.com',
+          'Web',
+          'https://b1.example',
+          'S',
+          'B',
+          recentIso,
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'BOUNCED',
+          'Bounce Two',
+          'Blog',
+          'b2@example.com',
+          'Web',
+          'https://b2.example',
+          'S',
+          'B',
+          recentIso,
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'SENT',
+          'Sent OK',
+          'Blog',
+          'ok@example.com',
+          'Web',
+          'https://ok.example',
+          'S',
+          'B',
+          recentIso,
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esBreaker = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const breakerEnv = loadSandbox({
+        sheets: { 'Outreach - English': enBreaker, 'Outreach - Spanish': esBreaker },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_BOUNCE_MIN_SAMPLE: '3',
+          OUTREACH_BOUNCE_RATE_MAX_PCT: '15',
+        },
+      });
+      const breakerRes = breakerEnv.sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(breakerRes.stoppedReason, 'bounce_circuit_breaker');
+      assert.ok(
+        breakerEnv.sheets['Fallback Queue'],
+        'runDailyOutreachPipeline (circuitBreaker.tripped) must populate Fallback Queue'
+      );
+      assert.strictEqual(breakerEnv.sheets['Fallback Queue']._rows.length, 3);
+
+      // Normal completion path clears stale Fallback Queue rows when 0 fallback leads remain
+      const enClean = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'FALLBACK_SENT',
+          'Resolved Co',
+          'Blog',
+          '',
+          'Web',
+          'https://resolved.example',
+          'S',
+          'B',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esClean = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const staleQueue = createMockSheet('Fallback Queue', [
+        EXPECTED_QUEUE_HEADERS,
+        [
+          'Outreach - English',
+          2,
+          'NEEDS_FALLBACK',
+          'Resolved Co',
+          'Blog',
+          'Web',
+          'https://resolved.example',
+          'web_form',
+          'https://playmaker.best/',
+          'copy',
+        ],
+      ]);
+      const cleanEnv = loadSandbox({
+        sheets: {
+          'Outreach - English': enClean,
+          'Outreach - Spanish': esClean,
+          'Fallback Queue': staleQueue,
+        },
+        scriptProperties: { OUTREACH_AUTO_SEND_ENABLED: 'true' },
+      });
+      const cleanRes = cleanEnv.sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(cleanRes.autoSendEnabled, true);
+      assert.strictEqual(
+        staleQueue._rows.length,
+        1,
+        'runDailyOutreachPipeline must clear stale Fallback Queue rows when 0 fallback leads remain'
+      );
+
+      // Lock contention on runDailyOutreachPipeline logs warning without throwing
+      const lockedPipeEnv = loadSandbox({
+        sheets: { 'Outreach - English': enDisabled, 'Outreach - Spanish': esDisabled },
+        scriptProperties: { OUTREACH_AUTO_SEND_ENABLED: 'false' },
+        lockAvailable: false,
+      });
+      const lockedPipeRes = lockedPipeEnv.sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(lockedPipeRes.stoppedReason, 'auto_send_disabled');
+      assert.ok(
+        lockedPipeEnv.logMessages.some((m) =>
+          m.includes('Daily outreach pipeline warning: could not refresh "Fallback Queue"')
+        ),
+        'Lock contention in runDailyOutreachPipeline must log a warning'
+      );
+    }
+
+    // 15e: refreshFallbackQueueTab_(ss, { skipLock: true }) does not acquire ScriptLock;
+    //      ingestVerifiedProspects() keeps single ScriptLock acquisition and intact return shape
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'NEEDS_FALLBACK',
+          'Already Queued FC',
+          'Podcast',
+          '',
+          'X DM',
+          'https://x.com/alreadyqueued',
+          'Pitch',
+          'Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const { sandbox, sheets, lockEvents, flushCalls } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      });
+
+      const refreshed = sandbox.refreshFallbackQueueTab_(null, { skipLock: true });
+      assert.strictEqual(refreshed.total, 1);
+      assert.strictEqual(
+        lockEvents.length,
+        0,
+        'refreshFallbackQueueTab_ with skipLock: true must never acquire ScriptLock'
+      );
+      assert.ok(flushCalls.length >= 1, 'refreshFallbackQueueTab_ must flush spreadsheet writes');
+      assert.strictEqual(sheets['Fallback Queue']._rows.length, 2);
+      assert.strictEqual(sheets['Fallback Queue']._rows[1][3], 'Already Queued FC');
+
+      const ingestRes = sandbox.ingestVerifiedProspects(
+        [
+          {
+            domain: 'newpitch.example',
+            company: 'New Pitch FC',
+            email: 'tips@newpitch.example',
+            mxVerified: true,
+            relevanceScore: 5,
+            isSpanish: false,
+          },
+        ],
+        false
+      );
+      assert.strictEqual(ingestRes.insertedReady, 1);
+      assert.strictEqual(ingestRes.insertedNeedsFallback, 0);
+      assert.strictEqual(
+        lockEvents.filter((e) => e.action === 'tryLock').length,
+        1,
+        'ingestVerifiedProspects must acquire ScriptLock exactly once'
+      );
+      assert.strictEqual(
+        lockEvents.filter((e) => e.action === 'releaseLock').length,
+        1,
+        'ingestVerifiedProspects must release ScriptLock exactly once'
+      );
+    }
+
+    console.log(
+      '  ✓ Header-based collectFallbackLeads (Spanish, shifted, partial, headerless), auto-refresh Fallback Queue in weekly/daily/ingest flows, stale-row cleanup, and lock resilience verified'
+    );
+  }
+
   console.log('\n✅ All GAS outreach 7-day follow-up & fallback digest tests passed!');
 }
 

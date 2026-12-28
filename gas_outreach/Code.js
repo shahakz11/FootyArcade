@@ -1115,12 +1115,14 @@ function getSheetLastColumnSafe_(sheet) {
 /**
  * Reads row 1 headers of a sheet and returns a map of normalized header name -> 1-based column index.
  */
-function readSheetHeaderIndexMap_(sheet) {
+function readSheetHeaderIndexMap_(sheet, maxCols) {
   const headerToCol = {};
   if (!sheet || sheet.getLastRow() === 0) {
     return headerToCol;
   }
-  const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+  const sheetLastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+  const lastCol =
+    typeof maxCols === 'number' && maxCols > 0 ? Math.min(sheetLastCol, maxCols) : sheetLastCol;
   const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
   for (let i = 0; i < headerRow.length; i++) {
     const norm = normalizeSheetHeader_(headerRow[i]);
@@ -8267,6 +8269,10 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
       safeSpreadsheetFlush();
     }
 
+    if (summary.insertedNeedsFallback > 0) {
+      refreshFallbackQueueTab_(ss, { skipLock: true });
+    }
+
     return summary;
   } finally {
     lock.releaseLock();
@@ -8790,6 +8796,7 @@ function runDailyOutreachPipeline() {
   const autoSendEnabled = getConfiguredBoolProperty(AUTO_SEND_ENABLED_PROPERTY, false);
 
   if (!autoSendEnabled) {
+    maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
     const remainingQuota = MailApp.getRemainingDailyQuota();
     Logger.log(
       'Daily outreach pipeline complete (auto-send disabled). Unsubscribed: ' +
@@ -8818,6 +8825,7 @@ function runDailyOutreachPipeline() {
 
   const circuitBreaker = evaluateBounceCircuitBreaker(ss, bounces.bounced || 0);
   if (circuitBreaker.tripped) {
+    maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
     const remainingQuota = MailApp.getRemainingDailyQuota();
     Logger.log(
       'Daily outreach pipeline PAUSED by bounce circuit breaker (' +
@@ -8917,6 +8925,8 @@ function runDailyOutreachPipeline() {
   } else {
     batch = sendDailyBilingualBatch(startTimeMs, remainingDailyCap);
   }
+
+  maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
 
   Logger.log(
     'Daily outreach pipeline complete. Sent: ' +
@@ -9956,7 +9966,9 @@ function buildFallbackCopyForLead(lead) {
  * Collects all BOUNCED and NEEDS_FALLBACK rows across both English and Spanish outreach tabs
  * with generated localized fallback copy.
  */
-function collectFallbackLeads(ss) {
+function collectFallbackLeads(ss, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const skipEmailBody = opts.skipEmailBody === true;
   const targetSs = ss || getTargetSpreadsheet();
   const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
   const byTab = Object.create(null);
@@ -9965,54 +9977,137 @@ function collectFallbackLeads(ss) {
   let needsFallbackCount = 0;
   const senderName = getConfiguredStringProperty(SENDER_NAME_PROPERTY) || 'Playmaker Team';
 
+  const requiredHeaderNames = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+  ];
+
   for (let t = 0; t < tabs.length; t++) {
     const tabName = tabs[t];
     byTab[tabName] = [];
     const sheet = targetSs.getSheetByName(tabName);
     if (!sheet) continue;
 
-    const isSpanish = tabName === OUTREACH_TAB_ES;
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) continue;
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) continue;
 
-    const headerToCol = Object.create(null);
-    const headerRow = data[0] || [];
-    let hasAnyHeader = false;
-    for (let c = 0; c < headerRow.length; c++) {
-      const norm = normalizeSheetHeader_(headerRow[c]);
-      if (norm && !headerToCol[norm]) {
-        headerToCol[norm] = c + 1;
-        hasAnyHeader = true;
+    const isSpanish = tabName === OUTREACH_TAB_ES;
+    const sheetLastCol = getSheetLastColumnSafe_(sheet);
+    let headerToCol = readSheetHeaderIndexMap_(sheet, HEADERS.length);
+    if (sheetLastCol > HEADERS.length) {
+      let missingAny = false;
+      for (let h = 0; h < requiredHeaderNames.length; h++) {
+        if (!headerToCol[normalizeSheetHeader_(requiredHeaderNames[h])]) {
+          missingAny = true;
+          break;
+        }
+      }
+      if (missingAny) {
+        headerToCol = readSheetHeaderIndexMap_(sheet);
       }
     }
 
-    const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
-    const companyCol = headerToCol[normalizeSheetHeader_('Company / Entity')] || 2;
-    const categoryCol = headerToCol[normalizeSheetHeader_('Category')] || 3;
-    const fallbackChannelCol =
-      headerToCol[normalizeSheetHeader_('Fallback Channel')] || (hasAnyHeader ? null : 5);
-    const fallbackUrlCol =
-      headerToCol[normalizeSheetHeader_('Fallback URL / Handle')] || (hasAnyHeader ? null : 6);
-    const emailBodyCol =
-      headerToCol[normalizeSheetHeader_('Email Body')] || (hasAnyHeader ? null : 8);
+    let hasRecognizedHeader = false;
+    for (let h = 0; h < HEADERS.length; h++) {
+      if (headerToCol[normalizeSheetHeader_(HEADERS[h])]) {
+        hasRecognizedHeader = true;
+        break;
+      }
+    }
 
-    for (let r = 1; r < data.length; r++) {
-      const row = data[r];
-      const status = String(row[statusCol - 1] || '')
+    const resolveCol = (headerName, canonicalCol) => {
+      const mapped = headerToCol[normalizeSheetHeader_(headerName)];
+      if (mapped) return mapped;
+      return hasRecognizedHeader ? null : canonicalCol;
+    };
+
+    const statusCol = resolveCol('Status', 1);
+    if (!statusCol) continue;
+    const companyCol = resolveCol('Company / Entity', 2);
+    const categoryCol = resolveCol('Category', 3);
+    const fallbackChannelCol = resolveCol('Fallback Channel', 5);
+    const fallbackUrlCol = resolveCol('Fallback URL / Handle', 6);
+    const emailBodyCol = skipEmailBody ? null : resolveCol('Email Body', 8);
+    const sentTimestampCol = resolveCol('Sent Timestamp', 9);
+    const notesCol = resolveCol('Notes / Log', 10);
+
+    const statusValues = sheet.getRange(2, statusCol, lastRow - 1, 1).getValues() || [];
+    const matchedRows = [];
+    for (let r = 0; r < statusValues.length; r++) {
+      const status = String((statusValues[r] && statusValues[r][0]) || '')
         .trim()
         .toUpperCase();
-      if (status !== 'BOUNCED' && status !== 'NEEDS_FALLBACK') continue;
+      if (status === 'BOUNCED' || status === 'NEEDS_FALLBACK') {
+        matchedRows.push({ rowIndex: r + 2, status: status });
+      }
+    }
+    if (matchedRows.length === 0) continue;
 
+    const neededCols = [];
+    const candidateCols = [
+      companyCol,
+      categoryCol,
+      fallbackChannelCol,
+      fallbackUrlCol,
+      emailBodyCol,
+      sentTimestampCol,
+      notesCol,
+    ];
+    for (let c = 0; c < candidateCols.length; c++) {
+      const col = candidateCols[c];
+      if (col && neededCols.indexOf(col) === -1) {
+        neededCols.push(col);
+      }
+    }
+    neededCols.sort((a, b) => a - b);
+
+    const colSpans = [];
+    let spanIdx = 0;
+    while (spanIdx < neededCols.length) {
+      const startCol = neededCols[spanIdx];
+      let endCol = startCol;
+      while (spanIdx + 1 < neededCols.length && neededCols[spanIdx + 1] === endCol + 1) {
+        spanIdx++;
+        endCol = neededCols[spanIdx];
+      }
+      colSpans.push({ startCol: startCol, width: endCol - startCol + 1 });
+      spanIdx++;
+    }
+
+    for (let m = 0; m < matchedRows.length; m++) {
+      const matched = matchedRows[m];
+      const status = matched.status;
       if (status === 'BOUNCED') bouncedCount++;
       else needsFallbackCount++;
 
-      const company = String(row[companyCol - 1] || '').trim();
-      const category = String(row[categoryCol - 1] || '').trim();
+      const cellByCol = Object.create(null);
+      for (let s = 0; s < colSpans.length; s++) {
+        const span = colSpans[s];
+        const spanRow =
+          (sheet.getRange(matched.rowIndex, span.startCol, 1, span.width).getValues() || [])[0] ||
+          [];
+        for (let offset = 0; offset < span.width; offset++) {
+          cellByCol[span.startCol + offset] = spanRow[offset];
+        }
+      }
+
+      const company = companyCol ? String(cellByCol[companyCol] || '').trim() : '';
+      const category = categoryCol ? String(cellByCol[categoryCol] || '').trim() : '';
       const fallbackChannel = fallbackChannelCol
-        ? String(row[fallbackChannelCol - 1] || '').trim()
+        ? String(cellByCol[fallbackChannelCol] || '').trim()
         : '';
-      const fallbackUrl = fallbackUrlCol ? String(row[fallbackUrlCol - 1] || '').trim() : '';
-      const emailBody = emailBodyCol ? String(row[emailBodyCol - 1] || '') : '';
+      const fallbackUrl = fallbackUrlCol ? String(cellByCol[fallbackUrlCol] || '').trim() : '';
+      const emailBody = emailBodyCol ? String(cellByCol[emailBodyCol] || '') : '';
+      const sentTimestamp = sentTimestampCol
+        ? String(cellByCol[sentTimestampCol] || '').trim()
+        : '';
+      const notes = notesCol ? String(cellByCol[notesCol] || '').trim() : '';
 
       const generated = buildFallbackCopyForLead({
         company: company,
@@ -10026,13 +10121,15 @@ function collectFallbackLeads(ss) {
 
       const entry = {
         tabName: tabName,
-        rowIndex: r + 1,
+        rowIndex: matched.rowIndex,
         status: status,
         language: isSpanish ? 'ES' : 'EN',
         company: company,
         category: category,
         fallbackChannel: fallbackChannel,
         fallbackUrl: fallbackUrl,
+        sentTimestamp: sentTimestamp,
+        notes: notes,
         channelType: generated.channelType,
         playmakerUrl: generated.playmakerUrl,
         subject: generated.subject,
@@ -10054,59 +10151,116 @@ function collectFallbackLeads(ss) {
 }
 
 /**
+ * Headless helper: writes/refreshes the 'Fallback Queue' tab with every BOUNCED and
+ * NEEDS_FALLBACK lead across both tabs and ready-to-paste EN/ES copy.
+ * Supports pre-collected leads ({ collected }) and callers that already hold ScriptLock ({ skipLock: true }).
+ */
+function refreshFallbackQueueTab_(ss, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const targetSs = ss || getTargetSpreadsheet();
+  const skipLock = opts.skipLock === true;
+  const lockWaitMs =
+    typeof opts.lockWaitMs === 'number' && Number.isFinite(opts.lockWaitMs) && opts.lockWaitMs >= 0
+      ? opts.lockWaitMs
+      : INGEST_LOCK_WAIT_MS;
+  const contextLabel = opts.contextLabel || 'refresh fallback queue';
+
+  const writeQueue = () => {
+    const collectedLeads =
+      opts.collected && Array.isArray(opts.collected.items)
+        ? opts.collected
+        : collectFallbackLeads(targetSs);
+
+    let queueSheet = targetSs.getSheetByName(FALLBACK_QUEUE_TAB);
+    if (!queueSheet) {
+      queueSheet = targetSs.insertSheet(FALLBACK_QUEUE_TAB);
+    } else if (typeof queueSheet.clearContents === 'function') {
+      queueSheet.clearContents();
+    }
+
+    const queueHeaders = [
+      'Tab',
+      'Row',
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Channel Type',
+      'Playmaker UTM URL',
+      'Ready-to-Paste Copy',
+    ];
+    const rows = [queueHeaders];
+    for (let i = 0; i < collectedLeads.items.length; i++) {
+      const item = collectedLeads.items[i];
+      rows.push(
+        sanitizeRow([
+          item.tabName,
+          item.rowIndex,
+          item.status,
+          item.company,
+          item.category,
+          item.fallbackChannel,
+          item.fallbackUrl,
+          item.channelType,
+          item.playmakerUrl,
+          item.copyText,
+        ])
+      );
+    }
+    queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
+    safeSpreadsheetFlush();
+    return collectedLeads;
+  };
+
+  if (skipLock) {
+    return writeQueue();
+  }
+  return withOutreachWriteLock_(lockWaitMs, contextLabel, writeQueue);
+}
+
+/**
+ * Best-effort Fallback Queue refresh used by runDailyOutreachPipeline() whenever time budget
+ * remains and either new hard bounces occurred, fallback leads exist, or the queue tab has stale rows.
+ * Logs a warning on lock contention or transient errors instead of aborting pipeline reporting.
+ */
+function maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces) {
+  if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    return;
+  }
+  try {
+    const targetSs = ss || getTargetSpreadsheet();
+    const collected = collectFallbackLeads(targetSs, { skipEmailBody: true });
+    const queueSheet = targetSs.getSheetByName(FALLBACK_QUEUE_TAB);
+    const queueHasStaleRows = Boolean(
+      queueSheet && typeof queueSheet.getLastRow === 'function' && queueSheet.getLastRow() > 1
+    );
+    const hasNewBounces = Boolean(bounces && bounces.bounced > 0);
+    if (hasNewBounces || collected.total > 0 || queueHasStaleRows) {
+      refreshFallbackQueueTab_(targetSs, {
+        collected: collected,
+        contextLabel: 'daily outreach pipeline fallback queue refresh',
+      });
+    }
+  } catch (refreshErr) {
+    Logger.log(
+      'Daily outreach pipeline warning: could not refresh "' +
+        FALLBACK_QUEUE_TAB +
+        '" tab: ' +
+        refreshErr
+    );
+  }
+}
+
+/**
  * 📋 Sheets menu action: writes/refreshes the 'Fallback Queue' tab with every BOUNCED and
  * NEEDS_FALLBACK lead across both tabs and ready-to-paste EN/ES copy, then displays a summary.
  */
 function openFallbackCopySummary() {
-  const collected = withOutreachWriteLock_(
-    INGEST_LOCK_WAIT_MS,
-    'open fallback copy summary',
-    () => {
-      const ss = getTargetSpreadsheet();
-      const collectedLeads = collectFallbackLeads(ss);
-
-      let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
-      if (!queueSheet) {
-        queueSheet = ss.insertSheet(FALLBACK_QUEUE_TAB);
-      } else if (typeof queueSheet.clearContents === 'function') {
-        queueSheet.clearContents();
-      }
-
-      const queueHeaders = [
-        'Tab',
-        'Row',
-        'Status',
-        'Company / Entity',
-        'Category',
-        'Fallback Channel',
-        'Fallback URL / Handle',
-        'Channel Type',
-        'Playmaker UTM URL',
-        'Ready-to-Paste Copy',
-      ];
-      const rows = [queueHeaders];
-      for (let i = 0; i < collectedLeads.items.length; i++) {
-        const item = collectedLeads.items[i];
-        rows.push(
-          sanitizeRow([
-            item.tabName,
-            item.rowIndex,
-            item.status,
-            item.company,
-            item.category,
-            item.fallbackChannel,
-            item.fallbackUrl,
-            item.channelType,
-            item.playmakerUrl,
-            item.copyText,
-          ])
-        );
-      }
-      queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
-      safeSpreadsheetFlush();
-      return collectedLeads;
-    }
-  );
+  const ss = getTargetSpreadsheet();
+  const collected = refreshFallbackQueueTab_(ss, {
+    contextLabel: 'open fallback copy summary',
+  });
 
   showUiAlertIfAvailable(
     'Fallback Copy Summary Ready',
@@ -10193,6 +10347,20 @@ function formatWeeklyFallbackDigestBody(collected) {
 function sendWeeklyFallbackDigest() {
   const ss = getTargetSpreadsheet();
   const collected = collectFallbackLeads(ss);
+
+  try {
+    refreshFallbackQueueTab_(ss, {
+      collected: collected,
+      contextLabel: 'weekly fallback digest queue refresh',
+    });
+  } catch (refreshErr) {
+    Logger.log(
+      'Weekly fallback digest warning: could not refresh "' +
+        FALLBACK_QUEUE_TAB +
+        '" tab: ' +
+        refreshErr
+    );
+  }
 
   if (collected.total === 0) {
     Logger.log('Weekly fallback digest skipped: no BOUNCED or NEEDS_FALLBACK leads found.');
