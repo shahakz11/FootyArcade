@@ -270,9 +270,7 @@
 /* src/footy-ui/css/consent.css */
 .fa-consent-banner {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: auto 0 0;
   z-index: var(--fa-z-consent, 90);
   width: 100%;
   max-width: 780px;
@@ -283,7 +281,7 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--fa-border-default);
-  border-bottom: none;
+  border-bottom: 0;
   border-radius: 16px 16px 0 0;
   box-shadow: var(--fa-strip-shadow);
   animation: fa-banner-in 0.25s ease-out;
@@ -311,7 +309,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1;
   text-align: left;
 }
 .fa-consent-icon {
@@ -463,13 +461,10 @@
 .fa-suggestions-header > h3 {
   margin: 0;
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: inherit;
 }
 .fa-suggestions-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 1fr;
   gap: 12px;
 }
 @media (min-width: 640px) {
@@ -496,6 +491,7 @@
     color 0.2s,
     transform 0.2s,
     box-shadow 0.2s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   box-sizing: border-box;
 }
@@ -572,7 +568,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-:is(.fa-suggestion-badge-new, .fa-suggestion-badge-solved, .fa-suggestion-badge-partial, .fa-suggestion-badge-inprogress, .fa-suggestion-badge-failed, .fa-suggestion-badge-played) {
+.fa-suggestion-badges > span {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -585,8 +581,8 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   flex-shrink: 0;
-  background: rgba(var(--_b), 0.12);
-  border: 1px solid rgba(var(--_b), 0.35);
+  background: rgba(var(--sb-r), 0.12);
+  border: 1px solid rgba(var(--sb-r), 0.35);
 }
 .fa-suggestion-badge-new {
   color: var(--fa-badge-new-text);
@@ -595,20 +591,20 @@
 }
 .fa-suggestion-badge-solved {
   color: var(--fa-correct-hex);
-  --_b: var(--fa-correct-rgb);
+  --sb-r: var(--fa-correct-rgb);
 }
 .fa-suggestion-badge-partial {
   color: var(--fa-partial-text);
-  --_b: var(--fa-partial-rgb);
+  --sb-r: var(--fa-partial-rgb);
 }
 .fa-suggestion-badge-inprogress {
   color: var(--fa-in-progress-text);
-  --_b: var(--fa-in-progress-rgb);
+  --sb-r: var(--fa-in-progress-rgb);
 }
 .fa-suggestion-badge-failed,
 .fa-suggestion-badge-played {
   color: var(--fa-error-hex);
-  --_b: var(--fa-error-rgb);
+  --sb-r: var(--fa-error-rgb);
 }
 .fa-suggestions-back {
   text-align: center;
