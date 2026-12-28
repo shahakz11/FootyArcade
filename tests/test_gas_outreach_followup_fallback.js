@@ -3250,6 +3250,488 @@ function runTests() {
     );
   }
 
+  // 14. Header-aware collectFallbackLeads, 85-row live Outreach - Spanish repair (dryRun + live + idempotency),
+  //     blocked READY dispatch recovery, and company/domain send suppression
+  {
+    const LEGACY_8_ES_HEADER = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      '',
+      '',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+      ...ATTRIBUTION_HEADERS,
+    ];
+
+    const makeLegacy8Row = ({
+      status,
+      company,
+      category,
+      email,
+      subject,
+      body,
+      sentTimestamp = '',
+      notes = '',
+      colJ = '',
+      threadId = '',
+      followupStage = '',
+      nextActionDate = '',
+      attr = [0, 0, 0, 0, ''],
+    }) => [
+      status,
+      company,
+      category,
+      email,
+      subject,
+      body,
+      sentTimestamp,
+      notes,
+      '',
+      colJ,
+      threadId,
+      followupStage,
+      nextActionDate,
+      ...attr,
+    ];
+
+    const makeCanonical18Row = ({
+      status,
+      company,
+      category,
+      email,
+      fallbackChannel,
+      fallbackUrl,
+      subject,
+      body,
+      sentTimestamp = '',
+      notes = '',
+      threadId = '',
+      followupStage = '',
+      nextActionDate = '',
+      attr = [0, 0, 0, 0, ''],
+    }) => [
+      status,
+      company,
+      category,
+      email,
+      fallbackChannel,
+      fallbackUrl,
+      subject,
+      body,
+      sentTimestamp,
+      notes,
+      threadId,
+      followupStage,
+      nextActionDate,
+      ...attr,
+    ];
+
+    // Build an 85-row Outreach - Spanish snapshot matching live production corruption:
+    // - Row 1: Legacy 8-column header + blank I..J + K..M follow-up + N..R attribution
+    // - Rows 2..15 (14 rows): Legacy 8-column historical SENT rows (Oct 12), including the 4 duplicated partners
+    // - Rows 16..76 (61 rows): Aligned canonical rows (including Dec 27 duplicates of the 4 partners)
+    // - Rows 77, 78, 84, 85 (4 rows): Legacy 8-column blocked READY/ERROR leads (RedGol, Dale Albo, Futbol Total, El Orden Mundial)
+    // - Rows 79..83 (5 rows): Legacy 8-column NEEDS_FALLBACK leads
+    const snapshotRows = [LEGACY_8_ES_HEADER];
+
+    const oct12Partners = [
+      { company: 'FútbolFantasy', email: 'admin@futbolfantasy.com', threadId: 'thr_oct_ff' },
+      { company: 'BeSoccer', email: 'info@besoccer.com', threadId: 'thr_oct_bs' },
+      { company: 'Relevo', email: 'redaccion@relevo.com', threadId: 'thr_oct_rel' },
+      { company: 'Revista Panenka', email: 'redaccion@panenka.org', threadId: 'thr_oct_pan' },
+    ];
+
+    // Rows 2..15 (14 legacy 8-col SENT rows)
+    for (let idx = 0; idx < 14; idx++) {
+      const partner =
+        idx < oct12Partners.length
+          ? oct12Partners[idx]
+          : {
+              company: `Medio Histórico ${idx + 1}`,
+              email: `redaccion@historico${idx + 1}.es`,
+              threadId: `thr_oct_${idx + 1}`,
+            };
+      snapshotRows.push(
+        makeLegacy8Row({
+          status: 'SENT',
+          company: partner.company,
+          category: 'Medio Deportivo',
+          email: partner.email,
+          subject: `Propuesta editorial para ${partner.company}`,
+          body: `Hola equipo de ${partner.company},\n\nCreamos Playmaker (https://playmaker.best/es/).`,
+          sentTimestamp: '2025-10-12T10:00:00.000Z',
+          notes: 'Successfully dispatched via Gmail',
+          threadId: partner.threadId,
+          followupStage: 1,
+          nextActionDate: '2025-10-19',
+          attr: [idx + 1, idx, idx * 2, 1, '2025-10-15T00:00:00.000Z'],
+        })
+      );
+    }
+
+    // Rows 16..76 (61 canonical aligned rows; first 4 are the Dec 27 duplicates of the 4 partners)
+    const dec27Duplicates = [
+      {
+        company: 'FútbolFantasy',
+        email: 'futbolfantasy@gmail.com',
+        fallbackChannel: 'X DM',
+        fallbackUrl: 'https://x.com/futbolfantasy',
+      },
+      {
+        company: 'BeSoccer / Resultados de Fútbol',
+        email: 'sponsoring@besoccer.com',
+        fallbackChannel: 'X DM',
+        fallbackUrl: 'https://x.com/besoccer_ES',
+      },
+      {
+        company: 'Relevo (Vocento)',
+        email: 'redaccion_rel@relevo.com',
+        fallbackChannel: 'Web Publicidad',
+        fallbackUrl: 'https://www.relevo.com/publicidad/',
+      },
+      {
+        company: 'Revista Panenka',
+        email: 'publicidad@panenka.org',
+        fallbackChannel: 'X DM',
+        fallbackUrl: 'https://x.com/RevistaPanenka',
+      },
+    ];
+    for (let idx = 0; idx < 61; idx++) {
+      if (idx < dec27Duplicates.length) {
+        const dup = dec27Duplicates[idx];
+        snapshotRows.push(
+          makeCanonical18Row({
+            status: 'SENT',
+            company: dup.company,
+            category: 'Medio Deportivo',
+            email: dup.email,
+            fallbackChannel: dup.fallbackChannel,
+            fallbackUrl: dup.fallbackUrl,
+            subject: `Reto diario para ${dup.company}`,
+            body: `Hola equipo de ${dup.company},\n\nNuevo reto en https://playmaker.best/es/.`,
+            sentTimestamp: '2025-12-27T10:00:00.000Z',
+            notes: 'Successfully dispatched via daily auto-send',
+            threadId: `thr_dec_${idx + 1}`,
+            followupStage: 1,
+            nextActionDate: '2026-01-03',
+            attr: [5, 3, 2, 0, '2025-12-28T00:00:00.000Z'],
+          })
+        );
+      } else {
+        snapshotRows.push(
+          makeCanonical18Row({
+            status: 'SENT',
+            company: `Partner Canónico ${idx + 1}`,
+            category: 'Blog Fútbol',
+            email: `editor@canonico${idx + 1}.es`,
+            fallbackChannel: 'X DM',
+            fallbackUrl: `https://x.com/canonico${idx + 1}`,
+            subject: `Reto diario para Partner Canónico ${idx + 1}`,
+            body: `Hola equipo de Partner Canónico ${idx + 1},\n\nVisita https://playmaker.best/es/.`,
+            sentTimestamp: '2025-11-15T10:00:00.000Z',
+            notes: 'Successfully dispatched via Gmail',
+            threadId: `thr_can_${idx + 1}`,
+            followupStage: 2,
+            nextActionDate: '',
+            attr: [2, 1, 1, 0, '2025-11-16T00:00:00.000Z'],
+          })
+        );
+      }
+    }
+
+    // Rows 77 & 78: Blocked READY/ERROR leads (RedGol, Dale Albo)
+    snapshotRows.push(
+      makeLegacy8Row({
+        status: 'ERROR',
+        company: 'RedGol',
+        category: 'Medio Deportivo',
+        email: 'contacto@redgol.cl',
+        subject: 'Reto diario de fútbol para RedGol',
+        body: 'Hola equipo de RedGol,\n\nPlaymaker ofrece retos diarios en https://playmaker.best/es/.',
+        notes: 'Auto-discovered & MX-verified (discovery, score=4) from redgol.cl',
+        colJ: 'Blocked send: blank email subject',
+      })
+    );
+    snapshotRows.push(
+      makeLegacy8Row({
+        status: 'READY',
+        company: 'Dale Albo',
+        category: 'Medio Deportivo',
+        email: 'redaccion@dalealbo.cl',
+        subject: 'Reto diario de fútbol para Dale Albo',
+        body: 'Hola equipo de Dale Albo,\n\nPlaymaker ofrece retos diarios en https://playmaker.best/es/.',
+        notes: 'Auto-discovered & MX-verified (discovery, score=3) from dalealbo.cl',
+      })
+    );
+
+    // Rows 79..83: 5 legacy 8-col NEEDS_FALLBACK leads
+    const fallbackDomains = [
+      { company: 'Sphera Sports', domain: 'spherasports.com' },
+      { company: 'Migrantes del Balón', domain: 'migrantesdelbalon.com' },
+      { company: 'Fútbol Táctico', domain: 'futboltactico.com' },
+      { company: 'Planeta Fútbol', domain: 'planetafutbol.es' },
+      { company: 'El Enganche', domain: 'elenganche.es' },
+    ];
+    for (const fb of fallbackDomains) {
+      snapshotRows.push(
+        makeLegacy8Row({
+          status: 'NEEDS_FALLBACK',
+          company: fb.company,
+          category: 'Blog Fútbol',
+          email: '',
+          subject: `Propuesta de reto diario para ${fb.company}`,
+          body: `Hola equipo de ${fb.company},\n\nDescubre Playmaker en https://playmaker.best/es/?utm_source=${fb.domain}.`,
+          notes: `Auto-discovered (discovery) from ${fb.domain} — No verified public email`,
+        })
+      );
+    }
+
+    // Rows 84 & 85: Blocked READY/ERROR leads (Futbol Total, El Orden Mundial)
+    snapshotRows.push(
+      makeLegacy8Row({
+        status: 'ERROR',
+        company: 'Futbol Total',
+        category: 'Medio Deportivo',
+        email: 'contacto@futboltotal.com.mx',
+        subject: 'Reto diario de fútbol para Futbol Total',
+        body: 'Hola equipo de Futbol Total,\n\nPlaymaker ofrece retos diarios en https://playmaker.best/es/.',
+        notes: 'Auto-discovered & MX-verified (discovery, score=4) from futboltotal.com.mx',
+        colJ: 'Blocked send: blank email subject',
+      })
+    );
+    snapshotRows.push(
+      makeLegacy8Row({
+        status: 'READY',
+        company: 'El Orden Mundial',
+        category: 'Cultura & Análisis',
+        email: 'redaccion@elordenmundial.com',
+        subject: 'Reto diario de fútbol para El Orden Mundial',
+        body: 'Hola equipo de El Orden Mundial,\n\nPlaymaker ofrece retos diarios en https://playmaker.best/es/.',
+        notes: 'Auto-discovered & MX-verified (discovery, score=3) from elordenmundial.com',
+      })
+    );
+
+    assert.strictEqual(
+      snapshotRows.length,
+      85,
+      'Snapshot must contain header + 84 data rows (85 total)'
+    );
+
+    const esSheet = createMockSheet('Outreach - Spanish', snapshotRows, {
+      supportInsertColumns: true,
+    });
+    const enSheet = createMockSheet('Outreach - English', [FULL_HEADERS]);
+    const { sandbox, draftSends } = loadSandbox({
+      sheets: {
+        'Outreach - Spanish': esSheet,
+        'Outreach - English': enSheet,
+      },
+      activeSheetName: 'Outreach - Spanish',
+      remainingQuota: 100,
+    });
+
+    // 14a: Header-aware collectFallbackLeads on unmigrated legacy 8-col tab NEVER reads subjects/bodies as fallback metadata
+    const preRepairFallback = sandbox.collectFallbackLeads();
+    assert.strictEqual(preRepairFallback.needsFallbackCount, 5);
+    for (const item of preRepairFallback.items) {
+      assert.strictEqual(
+        item.fallbackChannel,
+        '',
+        'Unmigrated legacy tab must not read Subject col E as fallbackChannel'
+      );
+      assert.strictEqual(
+        item.fallbackUrl,
+        '',
+        'Unmigrated legacy tab must not read Email Body col F as fallbackUrl'
+      );
+    }
+
+    // 14b: Dry-run reports exact legacy rows (2..15 and 77..85), untouched (16..76), 4 duplicate pairs, and ZERO writes
+    const expectedShifted = [
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 77, 78, 79, 80, 81, 82, 83, 84, 85,
+    ];
+    const dryRes = sandbox.repairLegacySpanishOutreachSchema({
+      dryRun: true,
+      suppressAlert: true,
+    });
+    assert.strictEqual(dryRes.dryRun, true);
+    assert.strictEqual(dryRes.headerMigrated, true);
+    assert.deepStrictEqual(Array.from(dryRes.shiftedRows), expectedShifted);
+    assert.strictEqual(dryRes.untouchedRows.length, 61);
+    assert.strictEqual(dryRes.untouchedRows[0], 16);
+    assert.strictEqual(dryRes.untouchedRows[dryRes.untouchedRows.length - 1], 76);
+    assert.strictEqual(dryRes.reconciledDuplicates.length, 4);
+    assert.strictEqual(esSheet._writeLog.length, 0, 'dryRun must perform zero sheet writes');
+
+    // 14c: Live repair aligns rows, preserves cols K..M and N..R, reconciles 4 duplicate pairs without deleting rows
+    const liveRes = sandbox.repairLegacySpanishOutreachSchema({
+      dryRun: false,
+      suppressAlert: true,
+    });
+    assert.strictEqual(liveRes.dryRun, false);
+    assert.strictEqual(liveRes.headerMigrated, true);
+    assert.deepStrictEqual(Array.from(liveRes.shiftedRows), expectedShifted);
+    assert.strictEqual(liveRes.untouchedRows.length, 61);
+    assert.strictEqual(liveRes.reconciledDuplicates.length, 4);
+    assert.strictEqual(esSheet._rows.length, 85, 'Zero rows may be deleted during deduplication');
+    assert.deepStrictEqual(esSheet._rows[0].slice(0, 13), FULL_HEADERS);
+    assert.deepStrictEqual(esSheet._rows[0].slice(13, 18), ATTRIBUTION_HEADERS);
+
+    // Verify historical Oct 12 row 2 preserved Thread ID/Stage/Next Action Date + Attribution N..R
+    assert.strictEqual(esSheet._rows[1][0], 'SENT');
+    assert.strictEqual(esSheet._rows[1][6], 'Propuesta editorial para FútbolFantasy');
+    assert.ok(esSheet._rows[1][7].startsWith('Hola equipo de FútbolFantasy'));
+    assert.strictEqual(esSheet._rows[1][8], '2025-10-12T10:00:00.000Z');
+    assert.deepStrictEqual(esSheet._rows[1].slice(10, 13), ['thr_oct_ff', 1, '2025-10-19']);
+    assert.deepStrictEqual(esSheet._rows[1].slice(13, 18), [
+      1,
+      0,
+      0,
+      1,
+      '2025-10-15T00:00:00.000Z',
+    ]);
+
+    // Verify all 4 Dec 27 duplicate rows (rows 16..19 -> indices 15..18) are marked SKIP with audit notes & cleared Next Action Date
+    for (let idx = 15; idx <= 18; idx++) {
+      assert.strictEqual(
+        esSheet._rows[idx][0],
+        'SKIP',
+        `Duplicate row ${idx + 1} must be marked SKIP`
+      );
+      assert.ok(
+        String(esSheet._rows[idx][9]).includes('Duplicate partner reconciled'),
+        `Duplicate row ${idx + 1} must carry audit note`
+      );
+      assert.strictEqual(
+        esSheet._rows[idx][12],
+        '',
+        `Duplicate row ${idx + 1} must clear Next Action Date to prevent follow-ups`
+      );
+      assert.strictEqual(
+        esSheet._rows[idx][8],
+        '2025-12-27T10:00:00.000Z',
+        `Duplicate row ${idx + 1} must preserve historical Sent Timestamp`
+      );
+      assert.deepStrictEqual(
+        esSheet._rows[idx].slice(13, 18),
+        [5, 3, 2, 0, '2025-12-28T00:00:00.000Z'],
+        `Duplicate row ${idx + 1} must preserve attribution cols N..R`
+      );
+    }
+
+    // 14d: Immediate second run reports zero changes and performs zero sheet writes (idempotency)
+    const writesAfterFirstRun = esSheet._writeLog.length;
+    const secondRes = sandbox.repairLegacySpanishOutreachSchema({
+      dryRun: false,
+      suppressAlert: true,
+    });
+    assert.strictEqual(secondRes.headerMigrated, false);
+    assert.strictEqual(secondRes.shiftedRows.length, 0);
+    assert.strictEqual(secondRes.reconciledDuplicates.length, 0);
+    assert.strictEqual(secondRes.totalMutations, 0);
+    assert.strictEqual(
+      esSheet._writeLog.length,
+      writesAfterFirstRun,
+      'Second run must perform zero sheet writes'
+    );
+
+    // 14e: collectFallbackLeads on repaired snapshot reads valid fallback metadata for rows 79..83
+    const postRepairFallback = sandbox.collectFallbackLeads();
+    assert.strictEqual(postRepairFallback.needsFallbackCount, 5);
+    assert.deepStrictEqual(
+      Array.from(postRepairFallback.items, (it) => it.rowIndex),
+      [79, 80, 81, 82, 83]
+    );
+    for (let i = 0; i < fallbackDomains.length; i++) {
+      assert.strictEqual(postRepairFallback.items[i].fallbackChannel, 'Web Form / Direct');
+      assert.strictEqual(
+        postRepairFallback.items[i].fallbackUrl,
+        `https://${fallbackDomains[i].domain}`
+      );
+      assert.ok(
+        !postRepairFallback.items[i].fallbackChannel.includes('Propuesta'),
+        'Fallback channel must never contain email subject'
+      );
+    }
+
+    // 14f: batchSendActiveTabOutreach dispatches rows 77, 78, 84, 85 cleanly with 0 blank-subject errors
+    const sendRes = sandbox.batchSendActiveTabOutreach('Outreach - Spanish');
+    assert.strictEqual(sendRes.sent, 4, 'All 4 unblocked READY leads must dispatch cleanly');
+    assert.strictEqual(sendRes.errors, 0, 'Zero blank-subject errors allowed after repair');
+    assert.deepStrictEqual(
+      draftSends.map((d) => d.recipient),
+      [
+        'contacto@redgol.cl',
+        'redaccion@dalealbo.cl',
+        'contacto@futboltotal.com.mx',
+        'redaccion@elordenmundial.com',
+      ]
+    );
+
+    // 14g: dispatchInitialOutreachRow_ suppresses new email for already-contacted partner (company & domain)
+    //      while allowing unrelated gmail.com lead to send
+    esSheet.appendRow(
+      makeCanonical18Row({
+        status: 'READY',
+        company: 'FútbolFantasy',
+        category: 'Fantasy',
+        email: 'nuevo.futbolfantasy@gmail.com',
+        fallbackChannel: 'X DM',
+        fallbackUrl: 'https://x.com/futbolfantasy',
+        subject: 'Dup FF',
+        body: 'Hola FútbolFantasy',
+      })
+    );
+    esSheet.appendRow(
+      makeCanonical18Row({
+        status: 'READY',
+        company: 'BeSoccer New Desk',
+        category: 'Scores',
+        email: 'press@besoccer.com',
+        fallbackChannel: 'X DM',
+        fallbackUrl: 'https://x.com/besoccer_ES',
+        subject: 'Dup BeSoccer',
+        body: 'Hola BeSoccer',
+      })
+    );
+    esSheet.appendRow(
+      makeCanonical18Row({
+        status: 'READY',
+        company: 'Podcast Independiente Sur',
+        category: 'Podcast',
+        email: 'podcastsur@gmail.com',
+        fallbackChannel: 'X DM',
+        fallbackUrl: 'https://x.com/podcastsur',
+        subject: 'Reto diario para Podcast Independiente Sur',
+        body: 'Hola equipo de Podcast Independiente Sur,\n\nhttps://playmaker.best/es/',
+      })
+    );
+
+    const suppressedRes = sandbox.batchSendActiveTabOutreach('Outreach - Spanish');
+    assert.strictEqual(
+      suppressedRes.skipped,
+      2,
+      'Company-matched & domain-matched duplicates must be skipped'
+    );
+    assert.strictEqual(suppressedRes.sent, 1, 'Unrelated gmail.com lead must still send');
+    assert.strictEqual(esSheet._rows[85][0], 'SKIP');
+    assert.ok(String(esSheet._rows[85][9]).includes('duplicate partner (company)'));
+    assert.strictEqual(esSheet._rows[86][0], 'SKIP');
+    assert.ok(String(esSheet._rows[86][9]).includes('duplicate partner (domain)'));
+    assert.strictEqual(esSheet._rows[87][0], 'SENT');
+
+    console.log(
+      '  ✓ 85-row Outreach - Spanish repair (dryRun + live + idempotency), header-aware collectFallbackLeads, 4-lead send recovery, and company/domain suppression verified'
+    );
+  }
+
   console.log('\n✅ All GAS outreach 7-day follow-up & fallback digest tests passed!');
 }
 
