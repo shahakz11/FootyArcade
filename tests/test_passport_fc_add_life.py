@@ -7,9 +7,11 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class TestPassportFcAddLife(unittest.TestCase):
     def test_passport_fc_template_add_life_wiring(self):
         """Verify passport_fc template and engine contain button, onChange toggle, and click handler."""
+        from scripts.i18n_locale import render_template_i18n
+
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
         with open(template_path, encoding="utf-8") as f:
-            content = f.read()
+            content = render_template_i18n(f.read(), "en")
         with open(
             os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js"), encoding="utf-8"
         ) as f:

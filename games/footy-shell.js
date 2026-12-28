@@ -148,15 +148,14 @@
     const loc = typeof window < 'u' && window.location;
     if (!loc) return false;
     const { hostname: h, pathname: p } = loc;
-    if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
-      loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
-      return true;
-    }
-    if (p.startsWith('/templates/') || p.includes('_template.html')) {
-      loc.replace('https://playmaker.best/');
-      return true;
-    }
-    return false;
+    const dest =
+      h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com'
+        ? `${p}${loc.search}${loc.hash}`
+        : p.startsWith('/templates/') || p.includes('_template.html')
+          ? '/'
+          : '';
+    if (dest) loc.replace(`https://playmaker.best${dest}`);
+    return Boolean(dest);
   }
 
   const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
@@ -177,6 +176,8 @@
       return 'en';
     }
   };
+
+  const resolveActiveLocale = getLocale;
 
   const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
   const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
@@ -225,17 +226,17 @@
     '#059669': '#34d399',
     '#10b981': '#34d399',
     '#ff6699': '#ff94b8',
+    '#f97316': '#fb923c',
+    '#c084fc': '#d8b4fe',
+    '#fb7185': '#fda4af',
   };
 
   function initAccentColor(hex) {
-    const normalized = String(hex || '')
-      .trim()
-      .toLowerCase();
-    const resolved = DARK_ACCESSIBLE_ACCENT_HEX[normalized] || hex;
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16));
+    const resolved = DARK_ACCESSIBLE_ACCENT_HEX[`${hex || ''}`.trim().toLowerCase()] || hex;
+    const rgb = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16)).join(',');
     const st = document.documentElement.style;
-    st.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
-    st.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
+    st.setProperty('--fa-accent-rgb', rgb);
+    st.setProperty('--fa-accent-glow', `rgba(${rgb},0.25)`);
   }
 
   // ────────────────────────────────────────────────────────
@@ -246,10 +247,8 @@
   }
 
   function formatSolveTime(sec) {
-    const s = Math.round(Number(sec));
-    return Number.isFinite(s) && s > 0
-      ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-      : '';
+    const s = Math.round(+sec);
+    return s > 0 && Number.isFinite(s) ? `${(s / 60) | 0}:${`${s % 60}`.padStart(2, '0')}` : '';
   }
 
   /**
@@ -279,9 +278,7 @@
   const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
 
   function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
-    const c = className ? ` class="${className}"` : '';
-    const s = style ? ` style="${style}"` : '';
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${c}${s} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${className ? ` class="${className}"` : ''}${style ? ` style="${style}"` : ''} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
   }
 
   function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
@@ -423,15 +420,6 @@
     return n;
   }
 
-  function _syncSettingsSwitchStates(prefs) {
-    const c = _normalizePrefs(prefs);
-    [
-      ['dark-theme', c.theme === 'dark'],
-      ['high-contrast', c.contrast === 'high'],
-      ['sound-effects', c.sound !== 'off'],
-    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
-  }
-
   let _sfxS;
   function playSfx(cue) {
     if (getDisplayPrefs().sound === 'off') return;
@@ -453,7 +441,11 @@
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch {}
     applyDisplayPrefs(next);
-    _syncSettingsSwitchStates(next);
+    [
+      ['dark-theme', next.theme === 'dark'],
+      ['high-contrast', next.contrast === 'high'],
+      ['sound-effects', next.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
     try {
       const type = 'footy:display-prefs-changed';
       const detail = { ...next };
@@ -465,41 +457,31 @@
   }
 
   const isPendingLeagueLoad = (gameId) => {
-    if (typeof window > 'u' || window.FootyLeagueMode?.active) return false;
-    const { search, pathname } = window.location || {};
+    if (typeof window > 'u') return false;
     const lm = window.FootyLeagueMode;
-    return Boolean(
-      lm?.parseLeagueParams
-        ? lm.parseLeagueParams(search, pathname, gameId)
-        : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
-    );
+    if (lm?.active) return false;
+    const { search: s, pathname: p } = window.location || {};
+    return !!(lm?.parseLeagueParams
+      ? lm.parseLeagueParams(s, p, gameId)
+      : window.FootyUI?.hasPendingLeagueParam?.(s, p, gameId));
   };
 
   const isLeagueLoadInFlight = (gameId) =>
     typeof window < 'u' &&
-    (window.FootyLeagueMode
-      ? Boolean(window.FootyLeagueMode.pendingLoad)
-      : isPendingLeagueLoad(gameId));
+    (window.FootyLeagueMode ? !!window.FootyLeagueMode.pendingLoad : isPendingLeagueLoad(gameId));
 
   function remapEmojiGrid(gridStr) {
     if (!gridStr) return '';
-    const prefs = getDisplayPrefs();
-    let out = String(gridStr);
-    if (prefs.contrast === 'high') {
-      out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-    }
-    if (prefs.theme === 'light') {
-      out = out.replace(/⬛/g, '⬜');
-    }
-    return out;
+    const p = getDisplayPrefs();
+    let out = `${gridStr}`;
+    if (p.contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+    return p.theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
   }
 
   function buildEmojiGrid(score, maxScore, won, isPartial = false) {
     let out = '';
-    for (let i = 0; i < maxScore; i++) {
-      if (i && i % 5 === 0) out += '\n';
-      out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
-    }
+    for (let i = 0; i < maxScore; i++)
+      out += (i && i % 5 === 0 ? '\n' : '') + (i < score ? '🟩' : isPartial ? '🟨' : '⬛');
     return remapEmojiGrid(out);
   }
 
@@ -1822,11 +1804,27 @@
   }
 
   // ── Module: src/footy-ui/js/accessibility.js ──
-  // Accessible live-region announcer, modal dialog controller, and focus preservation
+  // Accessible live-region announcer, focus primitives, and bypass landmarks
 
   const _doc = () => (typeof document < 'u' ? document : null);
   const _attr = (el, k) => el?.getAttribute?.(k);
   const _setAttr = (el, k, v) => el?.setAttribute?.(k, v);
+
+  const _dlg = () => runtimeState._footyDialog;
+  const FootyDialogProxy = {
+    open: (el, o) =>
+      _dlg()
+        ? _dlg().open(el, o)
+        : (runtimeState._loadDialog?.().then((m) => m?.FootyDialog?.open(el, o)) ?? null),
+    close: (el, o) => (_dlg() ? _dlg().close(el, o) : false),
+    focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
+    setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
+    isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
+    getStack: () => (_dlg() ? _dlg().getStack() : []),
+    getFocusableElements: (c) => (_dlg() ? _dlg().getFocusableElements(c) : []),
+    focusSafely: (el) => focusSafely(el),
+    isElementVisible: (el, b) => (_dlg() ? _dlg().isElementVisible(el, b) : false),
+  };
 
   // ────────────────────────────────────────────────────────
   // 1.5. FootyAnnouncer — Centralized ARIA Live-Region Utility (WCAG 2.2 4.1.3)
@@ -1976,10 +1974,145 @@
     };
   })();
 
-  const FootyDialog = (() => {
-    const FOCUSABLE_SELECTOR =
-      'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
+  function focusSafely(el) {
+    if (!el?.focus) return false;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      try {
+        el.focus();
+      } catch (_err) {
+        return false;
+      }
+    }
+    return true;
+  }
 
+  function showGuessError(msg, elOrId = 'error-message') {
+    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+    if (el) {
+      el.textContent = msg;
+      el.classList?.remove('hidden');
+    }
+    FootyAnnouncer.announce(msg, 'assertive');
+    return msg;
+  }
+
+  // ────────────────────────────────────────────────────────
+  // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
+  // ────────────────────────────────────────────────────────
+  function initBypassAndLandmarks() {
+    const doc = _doc();
+    if (!doc?.body) return { skipLink: null, main: null, nav: null };
+
+    const skipLabel = uiT('skip_to_main', 'Skip to main content');
+    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
+    const ensureTab = (el) => {
+      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
+        _setAttr(el, 'tabindex', '-1');
+    };
+
+    const main = doc.querySelector?.('main') || null;
+    const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
+    if (main) ensureTab(main);
+
+    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    if (main && !skipLink && typeof doc.createElement === 'function') {
+      skipLink = $el('a');
+      skipLink.className = 'fa-skip-link';
+      _setAttr(skipLink, 'href', `#${targetId}`);
+      skipLink.textContent = skipLabel;
+      skipLink.addEventListener?.('click', (e) => {
+        const target = $id(targetId) || doc.querySelector?.('main');
+        if (!target) return;
+        e?.preventDefault?.();
+        ensureTab(target);
+        focusSafely(target);
+        scrollToElement(target, { block: 'start' });
+      });
+      if (doc.body.insertBefore) doc.body.insertBefore(skipLink, doc.body.firstChild || null);
+      else doc.body.prepend?.(skipLink);
+    }
+
+    let nav = null;
+    const header = doc.querySelector?.('header') || null;
+    if (header) {
+      nav =
+        _attr(header, 'role') === 'navigation'
+          ? header
+          : header.querySelector?.('nav, [role="navigation"]') || null;
+      if (!nav) {
+        const isNavCandidate = (el) =>
+          Boolean(
+            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
+          );
+        let navTarget =
+          header.querySelector?.('.fa-game-header-controls') ||
+          Array.from(header.children || [])
+            .reverse()
+            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
+          null;
+        if (!navTarget) {
+          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
+          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
+        }
+        if (navTarget?.setAttribute) {
+          _setAttr(navTarget, 'role', 'navigation');
+          _setAttr(navTarget, 'aria-label', navLabel);
+          nav = navTarget;
+        }
+      }
+    }
+
+    return { skipLink, main, nav };
+  }
+
+  // ── Module: src/footy-ui/js/dialog.js ──
+  // Accessible modal dialog controller (WCAG 2.2) — loaded lazily by modal modules
+
+  const FOCUSABLE_SELECTOR =
+    'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
+
+  function isElementVisible(el, boundary) {
+    if (!el || el.disabled || el.hasAttribute?.('hidden')) return false;
+
+    let cur = el;
+    while (cur && cur !== boundary) {
+      if (
+        cur.classList?.contains?.('hidden') ||
+        cur.hasAttribute?.('hidden') ||
+        cur.getAttribute?.('aria-hidden') === 'true' ||
+        cur.style?.display === 'none' ||
+        cur.style?.visibility === 'hidden'
+      ) {
+        return false;
+      }
+      if (
+        typeof window !== 'undefined' &&
+        window.getComputedStyle &&
+        typeof HTMLElement !== 'undefined' &&
+        cur instanceof HTMLElement
+      ) {
+        const cs = window.getComputedStyle(cur);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+      }
+      cur = cur.parentNode;
+    }
+    return true;
+  }
+
+  function getFocusableElements(container) {
+    if (!container?.querySelectorAll) return [];
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (el) =>
+        el &&
+        !el.disabled &&
+        el.getAttribute?.('tabindex') !== '-1' &&
+        isElementVisible(el, container)
+    );
+  }
+
+  const FootyDialog = (() => {
     const SKIP_INERT_TAGS = new Set('SCRIPT,STYLE,LINK,META,TEMPLATE,NOSCRIPT'.split(','));
     const stack = [];
     const savedSiblingStates = new Map();
@@ -1987,75 +2120,22 @@
     let boundKeydownDoc = null;
 
     function supportsInert() {
-      return typeof HTMLElement < 'u' && 'inert' in HTMLElement.prototype;
-    }
-
-    function isElementVisible(el, boundary) {
-      if (!el || el.disabled || el.hasAttribute?.('hidden')) return false;
-
-      let cur = el;
-      while (cur && cur !== boundary) {
-        if (
-          cur.classList?.contains?.('hidden') ||
-          cur.hasAttribute?.('hidden') ||
-          _attr(cur, 'aria-hidden') === 'true' ||
-          cur.style?.display === 'none' ||
-          cur.style?.visibility === 'hidden'
-        ) {
-          return false;
-        }
-        if (
-          typeof window < 'u' &&
-          window.getComputedStyle &&
-          typeof HTMLElement < 'u' &&
-          cur instanceof HTMLElement
-        ) {
-          const cs = window.getComputedStyle(cur);
-          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
-        }
-        cur = cur.parentNode;
-      }
-      return true;
-    }
-
-    function getFocusableElements(container, sel = FOCUSABLE_SELECTOR) {
-      if (!container?.querySelectorAll) return [];
-      return Array.from(container.querySelectorAll(sel)).filter(
-        (el) =>
-          el &&
-          !el.disabled &&
-          el.isConnected !== false &&
-          _attr(el, 'tabindex') !== '-1' &&
-          isElementVisible(el, container)
-      );
-    }
-
-    function focusSafely(el) {
-      if (!el?.focus) return false;
-      try {
-        el.focus({ preventScroll: true });
-      } catch {
-        try {
-          el.focus();
-        } catch {
-          return false;
-        }
-      }
-      return true;
+      return typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
     }
 
     function getBodyRoot(el) {
-      const b = _doc()?.body;
-      if (!el || !b) return null;
+      if (!el || typeof document === 'undefined' || !document.body) return null;
       let cur = el;
-      while (cur?.parentNode && cur.parentNode !== b) cur = cur.parentNode;
-      return cur?.parentNode === b ? cur : null;
+      while (cur?.parentNode && cur.parentNode !== document.body) {
+        cur = cur.parentNode;
+      }
+      return cur?.parentNode === document.body ? cur : null;
     }
 
     function applyInertToSibling(sibling) {
       if (!sibling) return;
       if (supportsInert()) sibling.inert = true;
-      else _setAttr(sibling, 'aria-hidden', 'true');
+      else sibling.setAttribute?.('aria-hidden', 'true');
     }
 
     function restoreSiblingState(sibling, state) {
@@ -2070,33 +2150,37 @@
     }
 
     function syncBackgroundInert() {
-      const b = _doc()?.body;
-      if (!b) return;
-      const bodyChildren = Array.from(b.children || []);
+      if (typeof document === 'undefined' || !document.body) return;
+      const bodyChildren = Array.from(document.body.children || []);
 
       if (stack.length === 0) {
-        savedSiblingStates.forEach((state, sibling) => restoreSiblingState(sibling, state));
+        savedSiblingStates.forEach((state, sibling) => {
+          restoreSiblingState(sibling, state);
+        });
         savedSiblingStates.clear();
         return;
       }
 
-      const topRoot = getBodyRoot(stack[stack.length - 1].el);
+      const topEntry = stack[stack.length - 1];
+      const topRoot = getBodyRoot(topEntry.el);
 
       bodyChildren.forEach((child) => {
         if (!child) return;
+        const tag = (child.tagName || '').toUpperCase();
+        if (SKIP_INERT_TAGS.has(tag)) return;
         if (
-          SKIP_INERT_TAGS.has((child.tagName || '').toUpperCase()) ||
           child.id === 'fa-toast-container' ||
           child.id === 'fa-cookie-consent-banner' ||
           child.id === FootyAnnouncer.POLITE_ID ||
           child.id === FootyAnnouncer.ASSERTIVE_ID ||
-          child.classList?.contains('fa-toast')
+          (child.classList && child.classList.contains('fa-toast'))
         )
           return;
 
         if (child === topRoot) {
-          if (savedSiblingStates.has(child))
+          if (savedSiblingStates.has(child)) {
             restoreSiblingState(child, savedSiblingStates.get(child));
+          }
           return;
         }
 
@@ -2104,7 +2188,7 @@
           savedSiblingStates.set(child, {
             hadInertAttr: !!child.hasAttribute?.('inert'),
             prevInert: Boolean(child.inert),
-            prevAriaHidden: _attr(child, 'aria-hidden') ?? null,
+            prevAriaHidden: child.getAttribute?.('aria-hidden') ?? null,
           });
         }
         applyInertToSibling(child);
@@ -2115,7 +2199,7 @@
       if (!el?.setAttribute) return;
       el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
-      let labelledBy = opts?.labelledBy || _attr(el, 'aria-labelledby')?.trim() || null;
+      let labelledBy = opts?.labelledBy || el.getAttribute?.('aria-labelledby')?.trim() || null;
       if (!labelledBy) {
         const heading = el.querySelector?.('h1, h2, h3, h4, h5, h6');
         if (heading) {
@@ -2127,7 +2211,7 @@
     }
 
     const focusDialogEl = (entry) => {
-      if (_attr(entry.el, 'tabindex') === null) {
+      if (entry.el.getAttribute?.('tabindex') === null) {
         entry.el.setAttribute('tabindex', '-1');
         entry.addedTabIndex = true;
       }
@@ -2135,6 +2219,7 @@
     };
 
     function handleKeydown(e) {
+      if (stack.length === 0) return;
       const top = stack[stack.length - 1];
       if (!top?.el) return;
 
@@ -2148,7 +2233,7 @@
 
       if (e.key === 'Tab') {
         const focusables = getFocusableElements(top.el);
-        if (!focusables.length) {
+        if (focusables.length === 0) {
           e.preventDefault?.();
           focusDialogEl(top);
           return;
@@ -2156,8 +2241,10 @@
 
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
-        const active = _doc()?.activeElement || null;
-        if (active === (e.shiftKey ? first : last) || !(active && top.el.contains?.(active))) {
+        const active = typeof document !== 'undefined' ? document.activeElement : null;
+        const inside = Boolean(active && top.el.contains?.(active));
+
+        if (active === (e.shiftKey ? first : last) || !inside) {
           e.preventDefault?.();
           focusSafely(e.shiftKey ? last : first);
         }
@@ -2165,14 +2252,18 @@
     }
 
     function ensureKeydownBound() {
-      const d = _doc();
-      if (!d?.addEventListener || boundKeydownDoc === d) return;
+      if (
+        typeof document === 'undefined' ||
+        !document.addEventListener ||
+        boundKeydownDoc === document
+      )
+        return;
       if (boundKeydownDoc) {
         stack.length = 0;
         savedSiblingStates.clear();
       }
-      d.addEventListener('keydown', handleKeydown);
-      boundKeydownDoc = d;
+      document.addEventListener('keydown', handleKeydown);
+      boundKeydownDoc = document;
     }
 
     function resolveInitialFocus(el, initialFocus) {
@@ -2205,9 +2296,10 @@
           if (opts[k] !== undefined) entry[k] = opts[k];
         }
       } else {
+        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
         entry = {
           el,
-          triggerEl: opts.triggerEl || _doc()?.activeElement || null,
+          triggerEl: opts.triggerEl || activeEl || null,
           dismissible: opts.dismissible !== false,
           onRequestClose: typeof opts.onRequestClose === 'function' ? opts.onRequestClose : null,
           onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
@@ -2254,7 +2346,7 @@
       if (
         opts?.restoreFocus !== false &&
         trigger &&
-        trigger !== _doc()?.body &&
+        trigger !== (typeof document !== 'undefined' && document.body) &&
         trigger.isConnected !== false &&
         !trigger.disabled &&
         trigger.focus
@@ -2295,78 +2387,71 @@
     };
   })();
 
-  // ────────────────────────────────────────────────────────
-  // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
-  // ────────────────────────────────────────────────────────
+  runtimeState._footyDialog = FootyDialog;
+  if (typeof window !== 'undefined' && window.FootyUI) {
+    window.FootyUI.FootyDialog = FootyDialog;
+  }
+
+  function setFieldInvalid(field, errorId, isInvalid) {
+    if (!field) return;
+    const fn = isInvalid ? 'setAttribute' : 'removeAttribute';
+    field[fn]?.('aria-invalid', 'true');
+    if (!isInvalid || errorId) field[fn]?.('aria-describedby', errorId);
+  }
+
   function isElementFocusableTarget(el) {
     return Boolean(
       el?.focus &&
       el.isConnected !== false &&
       !el.disabled &&
-      FootyDialog.isElementVisible(el, _doc()?.body || null)
+      isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
     );
   }
 
   function resolveFocusElement(candidate) {
     if (!candidate || typeof candidate !== 'string') return candidate || null;
     try {
-      return _doc()?.querySelector?.(candidate) || null;
-    } catch {
+      return typeof document !== 'undefined' ? document.querySelector?.(candidate) || null : null;
+    } catch (_) {
       return null;
     }
   }
 
   function queryContainerFocusables(container, itemSelector) {
+    if (!container) return [];
+    if (!itemSelector || !container.querySelectorAll) return getFocusableElements(container);
     try {
-      return container
-        ? FootyDialog.getFocusableElements(container, itemSelector || undefined)
-        : [];
-    } catch {
+      return Array.from(container.querySelectorAll(itemSelector)).filter(
+        (el) =>
+          el &&
+          !el.disabled &&
+          el.isConnected !== false &&
+          el.getAttribute?.('tabindex') !== '-1' &&
+          isElementVisible(el, container)
+      );
+    } catch (_) {
       return [];
     }
   }
 
-  /**
-   * Safely moves keyboard focus to the first connected, visible, focusable candidate
-   * without triggering viewport scroll jumps (uses FootyDialog.focusSafely).
-   *
-   * @param {Element|string|Array<Element|string>|null} target
-   * @param {string|Array<Element|string>} [fallbackSelectors=['#guess-input']]
-   * @returns {Element|null} The element that received focus, or null if none succeeded.
-   */
   function moveFocusSafely(target, fallbackSelectors) {
     const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
     const fallbacks = fallbackSelectors === undefined ? ['#guess-input'] : toArr(fallbackSelectors);
     for (const cand of [...toArr(target), ...fallbacks]) {
       const el = resolveFocusElement(cand);
-      if (el && isElementFocusableTarget(el) && FootyDialog.focusSafely(el)) return el;
+      if (el && isElementFocusableTarget(el) && focusSafely(el)) return el;
     }
     return null;
   }
 
-  /**
-   * Runs a DOM mutation (hiding, disabling, or replacing controls via innerHTML) while
-   * preserving logical keyboard focus order when the activated trigger or container held focus.
-   *
-   * @param {Element|string|null} triggerEl
-   * @param {Function} mutationFn
-   * @param {object} [options]
-   * @param {Element|string} [options.container]
-   * @param {string} [options.itemSelector]
-   * @param {Element|string|Function} [options.preferredTarget]
-   * @param {string|Array<Element|string>} [options.fallbackSelectors=['#guess-input']]
-   * @param {boolean} [options.force=false]
-   * @returns {*} The return value of mutationFn.
-   */
   function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     if (typeof mutationFn !== 'function') return undefined;
     const opts = options || {};
-    const doc = _doc();
+    const doc = typeof document !== 'undefined' ? document : null;
     const resolvedTrigger = resolveFocusElement(triggerEl);
     const resolvedContainer = resolveFocusElement(opts.container);
     const activeBefore = doc?.activeElement || null;
     const tryFocus = (el) => Boolean(el && moveFocusSafely(el, []));
-    const isNotBody = (el) => el && el !== doc.body && el !== doc.documentElement;
 
     const triggerHeldFocus = Boolean(
       resolvedTrigger &&
@@ -2374,22 +2459,28 @@
       (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
     );
     const containerHeldFocus = Boolean(
-      resolvedContainer && isNotBody(activeBefore) && resolvedContainer.contains?.(activeBefore)
+      resolvedContainer &&
+      activeBefore &&
+      activeBefore !== doc.body &&
+      activeBefore !== doc.documentElement &&
+      resolvedContainer.contains?.(activeBefore)
     );
     if (!opts.force && !triggerHeldFocus && !containerHeldFocus) return mutationFn();
 
-    let prevIndex = -1,
-      nextSiblingEl = null,
-      prevSiblingEl = null;
+    let prevIndex = -1;
+    let nextSiblingEl = null;
+    let prevSiblingEl = null;
 
     if (resolvedContainer) {
       const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
       const needle = resolvedTrigger || activeBefore;
       prevIndex = preList.indexOf(needle);
-      if (prevIndex === -1 && activeBefore && activeBefore !== needle)
+      if (prevIndex === -1 && activeBefore && activeBefore !== needle) {
         prevIndex = preList.indexOf(activeBefore);
-      if (prevIndex === -1 && needle)
+      }
+      if (prevIndex === -1 && needle) {
         prevIndex = preList.findIndex((item) => item.contains?.(needle));
+      }
       if (prevIndex >= 0) {
         nextSiblingEl = preList[prevIndex + 1] || null;
         prevSiblingEl = preList[prevIndex - 1] || null;
@@ -2397,16 +2488,20 @@
     }
 
     const result = mutationFn();
+
     if (FootyDialog.isOpen()) return result;
 
     const activeAfter = doc?.activeElement || null;
     if (
-      isNotBody(activeAfter) &&
+      activeAfter &&
+      activeAfter !== doc.body &&
+      activeAfter !== doc.documentElement &&
       activeAfter !== resolvedTrigger &&
       activeAfter !== activeBefore &&
       isElementFocusableTarget(activeAfter)
-    )
+    ) {
       return result;
+    }
 
     if (opts.preferredTarget) {
       const preferred =
@@ -2421,10 +2516,11 @@
       if (trySib(nextSiblingEl)) return result;
       const postList = queryContainerFocusables(postContainer, opts.itemSelector);
       if (
-        postList.length &&
+        postList.length > 0 &&
         tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0])
-      )
+      ) {
         return result;
+      }
       if (trySib(prevSiblingEl)) return result;
     }
 
@@ -2433,92 +2529,6 @@
       opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input']
     );
     return result;
-  }
-
-  function setFieldInvalid(field, errorId, isInvalid) {
-    if (!field) return;
-    const fn = isInvalid ? 'setAttribute' : 'removeAttribute';
-    field[fn]?.('aria-invalid', 'true');
-    if (!isInvalid || errorId) field[fn]?.('aria-describedby', errorId);
-  }
-
-  function showGuessError(msg, elOrId = 'error-message') {
-    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-    if (el) {
-      el.textContent = msg;
-      el.classList?.remove('hidden');
-    }
-    FootyAnnouncer.announce(msg, 'assertive');
-    return msg;
-  }
-
-  // ────────────────────────────────────────────────────────
-  // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
-  // ────────────────────────────────────────────────────────
-  function initBypassAndLandmarks() {
-    const doc = _doc();
-    if (!doc?.body) return { skipLink: null, main: null, nav: null };
-
-    const skipLabel = uiT('skip_to_main', 'Skip to main content');
-    const navLabel = uiT('nav_primary_aria', 'Primary navigation');
-    const ensureTab = (el) => {
-      if (!el.hasAttribute?.('tabindex') && _attr(el, 'tabindex') == null)
-        _setAttr(el, 'tabindex', '-1');
-    };
-
-    const main = doc.querySelector?.('main') || null;
-    const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
-    if (main) ensureTab(main);
-
-    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
-    if (main && !skipLink && typeof doc.createElement === 'function') {
-      skipLink = $el('a');
-      skipLink.className = 'fa-skip-link';
-      _setAttr(skipLink, 'href', `#${targetId}`);
-      skipLink.textContent = skipLabel;
-      skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || doc.querySelector?.('main');
-        if (!target) return;
-        e?.preventDefault?.();
-        ensureTab(target);
-        FootyDialog.focusSafely(target);
-        scrollToElement(target, { block: 'start' });
-      });
-      if (doc.body.insertBefore) doc.body.insertBefore(skipLink, doc.body.firstChild || null);
-      else doc.body.prepend?.(skipLink);
-    }
-
-    let nav = null;
-    const header = doc.querySelector?.('header') || null;
-    if (header) {
-      nav =
-        _attr(header, 'role') === 'navigation'
-          ? header
-          : header.querySelector?.('nav, [role="navigation"]') || null;
-      if (!nav) {
-        const isNavCandidate = (el) =>
-          Boolean(
-            el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
-          );
-        let navTarget =
-          header.querySelector?.('.fa-game-header-controls') ||
-          Array.from(header.children || [])
-            .reverse()
-            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
-          null;
-        if (!navTarget) {
-          const langSwitcher = header.querySelector?.('#lang-switcher') || null;
-          if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
-        }
-        if (navTarget?.setAttribute) {
-          _setAttr(navTarget, 'role', 'navigation');
-          _setAttr(navTarget, 'aria-label', navLabel);
-          nav = navTarget;
-        }
-      }
-    }
-
-    return { skipLink, main, nav };
   }
 
   // ── Module: src/footy-ui/js/notifications.js ──
@@ -4455,6 +4465,158 @@
     },
   });
 
+  // ── Module: src/footy-ui/js/consent-ui.js ──
+  // Secondary GDPR Cookie Consent Banner UI — loaded lazily when banner is shown
+
+  const BANNER_ID = 'fa-cookie-consent-banner';
+
+  function _setMetrics(h, open) {
+    if (typeof document === 'undefined') return;
+    document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
+    document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
+  }
+
+  function _syncBannerMetrics(ctx, banner) {
+    if (!banner || typeof document === 'undefined') return;
+    const rect = banner.getBoundingClientRect?.();
+    const heightPx = Math.ceil(
+      rect?.height > 0
+        ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+          ? Math.max(rect.height, window.innerHeight - rect.top)
+          : rect.height
+        : Math.max(0, banner.offsetHeight || 0)
+    );
+    _setMetrics(heightPx, true);
+  }
+
+  function _clearBannerMetrics(ctx) {
+    _setMetrics(0, false);
+    if (ctx._resizeHandler && typeof window !== 'undefined') {
+      window.removeEventListener?.('resize', ctx._resizeHandler);
+      ctx._resizeHandler = null;
+    }
+  }
+
+  function _focusNoScroll(el) {
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      el.focus();
+    }
+  }
+
+  function _focusAndScrollBanner(banner, opts) {
+    if (!banner || !opts?.focus) return;
+    const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
+    const target =
+      ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) || ids.map($id).find(Boolean);
+    if (target?.focus) _focusNoScroll(target);
+  }
+
+  function showConsentBanner(ctx, options = {}) {
+    const opts = options || {};
+    const existing = $id(BANNER_ID);
+    if (existing) {
+      if (ctx._hideTimer) {
+        clearTimeout(ctx._hideTimer);
+        ctx._hideTimer = null;
+      }
+      existing.style.opacity = '';
+      existing.style.transform = '';
+      _syncBannerMetrics(ctx, existing);
+      _focusAndScrollBanner(existing, opts);
+      return;
+    }
+
+    const banner = $el('div');
+    banner.id = BANNER_ID;
+    banner.className = 'fa-consent-banner';
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-labelledby', 'fa-consent-title');
+
+    const prefix = getLocalePrefix();
+    const link = (p, label) =>
+      `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
+    const btnCls =
+      'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
+
+    banner.innerHTML =
+      `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
+      `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
+      `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
+      `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
+      `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
+      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
+      `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
+
+    document.body?.appendChild?.(banner);
+
+    _syncBannerMetrics(ctx, banner);
+    const syncLive = () => {
+      const liveBanner = $id(BANNER_ID);
+      if (liveBanner) _syncBannerMetrics(ctx, liveBanner);
+    };
+    banner.addEventListener?.(
+      'animationend',
+      () => {
+        if (!ctx._hideTimer && $id(BANNER_ID) === banner) {
+          _syncBannerMetrics(ctx, banner);
+        }
+      },
+      { once: true }
+    );
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame?.(syncLive);
+      if (ctx._resizeHandler) window.removeEventListener?.('resize', ctx._resizeHandler);
+      ctx._resizeHandler = syncLive;
+      window.addEventListener?.('resize', syncLive);
+    }
+
+    $id('fa-consent-accept')?.addEventListener('click', () => ctx.setConsent('granted'));
+    $id('fa-consent-decline')?.addEventListener('click', () => ctx.setConsent('denied'));
+
+    _focusAndScrollBanner(banner, opts);
+  }
+
+  function hideConsentBanner(ctx) {
+    const el = $id(BANNER_ID);
+    const triggerEl = ctx._lastTriggerEl;
+    ctx._lastTriggerEl = null;
+    _clearBannerMetrics(ctx);
+
+    if (el) {
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
+        try {
+          triggerEl.focus();
+        } catch (e) {}
+      } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
+        const mainEl = document.querySelector?.('main');
+        if (mainEl?.focus) {
+          if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
+            mainEl.setAttribute('tabindex', '-1');
+          }
+          _focusNoScroll(mainEl);
+        }
+      }
+
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(16px)';
+      if (ctx._hideTimer) clearTimeout(ctx._hideTimer);
+      ctx._hideTimer = setTimeout(() => {
+        ctx._hideTimer = null;
+        el.remove?.();
+      }, 200);
+    }
+  }
+
+  const consentUi = {
+    showBanner: showConsentBanner,
+    hideBanner: hideConsentBanner,
+  };
+
+  runtimeState._consentUi = consentUi;
+
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
 
@@ -4472,8 +4634,6 @@
       });
     }
   }
-
-  const BANNER_ID = 'fa-cookie-consent-banner';
 
   const FootyConsent = {
     STORAGE_KEY: 'playmaker_cookie_consent',
@@ -4541,142 +4701,19 @@
     _hideTimer: null,
     _resizeHandler: null,
 
-    _setMetrics(h, open) {
-      if (typeof document > 'u') return;
-      document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
-      document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
-    },
-
-    _syncBannerMetrics(banner) {
-      if (!banner || typeof document > 'u') return;
-      const rect = banner.getBoundingClientRect?.();
-      const heightPx = Math.ceil(
-        rect?.height > 0
-          ? typeof window < 'u' && window.innerHeight > 0 && typeof rect.top === 'number'
-            ? Math.max(rect.height, window.innerHeight - rect.top)
-            : rect.height
-          : Math.max(0, banner.offsetHeight || 0)
-      );
-      this._setMetrics(heightPx, true);
-    },
-
-    _clearBannerMetrics() {
-      this._setMetrics(0, false);
-      if (this._resizeHandler && typeof window < 'u') {
-        window.removeEventListener?.('resize', this._resizeHandler);
-        this._resizeHandler = null;
-      }
-    },
-
     showBanner(options = {}) {
-      const opts = options || {};
-      const existing = $id(BANNER_ID);
-      if (existing) {
-        if (this._hideTimer) {
-          clearTimeout(this._hideTimer);
-          this._hideTimer = null;
-        }
-        existing.style.opacity = existing.style.transform = '';
-        this._syncBannerMetrics(existing);
-        this._focusAndScrollBanner(existing, opts);
+      if (runtimeState._consentUi) {
+        runtimeState._consentUi.showBanner(this, options);
         return;
       }
-
-      const banner = $el('div');
-      banner.id = BANNER_ID;
-      banner.className = 'fa-consent-banner';
-      banner.setAttribute('role', 'region');
-      banner.setAttribute('aria-labelledby', 'fa-consent-title');
-
-      const prefix = getLocalePrefix();
-      const link = (p, label) =>
-        `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
-      const btnCls =
-        'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
-
-      banner.innerHTML =
-        `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
-        `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-        `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
-        `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-        `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
-        `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
-        `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
-
-      document.body?.appendChild?.(banner);
-
-      this._syncBannerMetrics(banner);
-      const syncLive = () => {
-        const liveBanner = $id(BANNER_ID);
-        if (liveBanner) this._syncBannerMetrics(liveBanner);
-      };
-      banner.addEventListener?.(
-        'animationend',
-        () => {
-          if (!this._hideTimer && $id(BANNER_ID) === banner) {
-            this._syncBannerMetrics(banner);
-          }
-        },
-        { once: true }
-      );
-      if (typeof window < 'u') {
-        window.requestAnimationFrame?.(syncLive);
-        if (this._resizeHandler) window.removeEventListener?.('resize', this._resizeHandler);
-        window.addEventListener?.('resize', (this._resizeHandler = syncLive));
-      }
-
-      $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
-      $id('fa-consent-decline')?.addEventListener('click', () => this.setConsent('denied'));
-
-      this._focusAndScrollBanner(banner, opts);
-    },
-
-    _focusNoScroll(el) {
-      try {
-        el.focus({ preventScroll: true });
-      } catch {
-        el.focus();
-      }
-    },
-
-    _focusAndScrollBanner(banner, opts) {
-      if (!banner || !opts?.focus) return;
-      const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
-      const target =
-        ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) ||
-        ids.map($id).find(Boolean);
-      if (target?.focus) this._focusNoScroll(target);
+      return runtimeState
+        ._loadConsentUi?.()
+        .then((m) => m?.showConsentBanner?.(this, options))
+        .catch(() => {});
     },
 
     hideBanner() {
-      const el = $id(BANNER_ID);
-      const triggerEl = this._lastTriggerEl;
-      this._lastTriggerEl = null;
-      this._clearBannerMetrics();
-
-      if (el) {
-        const activeEl = typeof document < 'u' ? document.activeElement : null;
-        if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
-          try {
-            triggerEl.focus();
-          } catch {}
-        } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
-          const mainEl = document.querySelector?.('main');
-          if (mainEl?.focus) {
-            if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex'))
-              mainEl.setAttribute('tabindex', '-1');
-            this._focusNoScroll(mainEl);
-          }
-        }
-
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(16px)';
-        if (this._hideTimer) clearTimeout(this._hideTimer);
-        this._hideTimer = setTimeout(() => {
-          this._hideTimer = null;
-          el.remove?.();
-        }, 200);
-      }
+      runtimeState._consentUi?.hideBanner(this);
     },
 
     bindSettingsTriggers() {
@@ -7549,7 +7586,7 @@
       if (context === 'game') {
         return `${/^\/(?:[a-z]{2}\/ligas|leagues)\//i.test(winPath()) ? `${prefix}/games/` : ''}${file}${suffix}`;
       }
-      return `${context === 'hub' ? 'games/' : `${prefix || '..'}/games/`}${file}${suffix}`;
+      return `${prefix}/games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
@@ -15994,7 +16031,7 @@
       {
         FootyAnnouncer,
         announce: (...a) => FootyAnnouncer.announce(...a),
-        FootyDialog,
+        FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
         FootyStorage,
         initAccentColor,

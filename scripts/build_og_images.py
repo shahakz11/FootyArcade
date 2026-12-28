@@ -365,13 +365,37 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             "Artilheiros",
             "Adivinhe os 10 maiores artilheiros das principais ligas e torneios desde 2012.",
         ),
-        "linem_up": (
-            "Escalação",
-            "Monte os 11 titulares de partidas clássicas da Liga dos Campeões, Copas e grandes ligas.",
+        "club_connect": (
+            "Conexão de Clubes",
+            "Cinco jogadores contratados pelo mesmo clube misterioso. Adivinhe o clube antes das 5 pistas.",
+        ),
+        "player_chain": (
+            "Cadeia de Jogadores",
+            "Adivinhe o Jogador Misterioso do Dia conectando uma cadeia progressiva de clubes de carreira.",
+        ),
+        "played_with": (
+            "Jogou Com",
+            "Cinco companheiros revelados por jogos juntos do 20º ao #1. Descubra o craque misterioso.",
         ),
         "passport_fc": (
             "Passaporte FC",
             "Complete 4 níveis de nacionalidades verificadas por um clube gigante do futebol mundial.",
+        ),
+        "this_and_that": (
+            "Isso e Aquilo",
+            "Nomeie todos os jogadores que cumprem ambas as condições na grade diária de futebol.",
+        ),
+        "anyone_but": (
+            "Qualquer Um Menos",
+            "Trivia inversa: preencha 3 tabelas de critérios evitando sempre o craque excluído do dia.",
+        ),
+        "linem_up": (
+            "Escalação",
+            "Monte os 11 titulares de partidas clássicas da Liga dos Campeões, Copas e grandes ligas.",
+        ),
+        "teammates": (
+            "Companheiros",
+            "Identifique 10 companheiros do craque do dia por retratos oficiais e clubes compartilhados.",
         ),
         "more_or_less": (
             "Mais ou Menos",
@@ -379,7 +403,7 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
         ),
     }
 
-    # 2. All 12 live game modes in EN & ES + 6 pilot modes in PT-BR
+    # 2. All 12 live game modes in EN, ES & PT-BR
     for g in live_games:
         gid = g["id"]
         accent = g.get("accentHex") or "#39ff14"

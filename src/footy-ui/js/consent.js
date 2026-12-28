@@ -1,14 +1,5 @@
 // GDPR Cookie Consent & Google Consent Mode v2
-import {
-  $id,
-  $el,
-  getLocalePrefix,
-  uiT,
-  _tKey,
-  faIconSvg,
-  ICON_COOKIE,
-  isLeagueLoadInFlight,
-} from './core.js';
+import { _tKey, isLeagueLoadInFlight } from './core.js';
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
 import {
@@ -38,8 +29,6 @@ function updateGtagConsent(status) {
     });
   }
 }
-
-const BANNER_ID = 'fa-cookie-consent-banner';
 
 export const FootyConsent = {
   STORAGE_KEY: 'playmaker_cookie_consent',
@@ -107,141 +96,19 @@ export const FootyConsent = {
   _hideTimer: null,
   _resizeHandler: null,
 
-  _setMetrics(h, open) {
-    if (typeof document > 'u') return;
-    document.documentElement?.style?.setProperty?.('--fa-consent-height', `${h}px`);
-    document.body?.classList?.[open ? 'add' : 'remove']?.('fa-consent-open');
-  },
-
-  _syncBannerMetrics(banner) {
-    if (!banner || typeof document > 'u') return;
-    const rect = banner.getBoundingClientRect?.();
-    const heightPx = Math.ceil(
-      rect?.height > 0
-        ? typeof window < 'u' && window.innerHeight > 0 && typeof rect.top === 'number'
-          ? Math.max(rect.height, window.innerHeight - rect.top)
-          : rect.height
-        : Math.max(0, banner.offsetHeight || 0)
-    );
-    this._setMetrics(heightPx, true);
-  },
-
-  _clearBannerMetrics() {
-    this._setMetrics(0, false);
-    if (this._resizeHandler && typeof window < 'u') {
-      window.removeEventListener?.('resize', this._resizeHandler);
-      this._resizeHandler = null;
-    }
-  },
-
   showBanner(options = {}) {
-    const opts = options || {};
-    const existing = $id(BANNER_ID);
-    if (existing) {
-      if (this._hideTimer) {
-        clearTimeout(this._hideTimer);
-        this._hideTimer = null;
-      }
-      existing.style.opacity = existing.style.transform = '';
-      this._syncBannerMetrics(existing);
-      this._focusAndScrollBanner(existing, opts);
+    if (runtimeState._consentUi) {
+      runtimeState._consentUi.showBanner(this, options);
       return;
     }
-
-    const banner = $el('div');
-    banner.id = BANNER_ID;
-    banner.className = 'fa-consent-banner';
-    banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-labelledby', 'fa-consent-title');
-
-    const prefix = getLocalePrefix();
-    const link = (p, label) =>
-      `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
-    const btnCls =
-      'fa-consent-btn rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer';
-
-    banner.innerHTML =
-      `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
-      `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-      `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
-      `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-      `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
-      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
-      `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
-
-    document.body?.appendChild?.(banner);
-
-    this._syncBannerMetrics(banner);
-    const syncLive = () => {
-      const liveBanner = $id(BANNER_ID);
-      if (liveBanner) this._syncBannerMetrics(liveBanner);
-    };
-    banner.addEventListener?.(
-      'animationend',
-      () => {
-        if (!this._hideTimer && $id(BANNER_ID) === banner) {
-          this._syncBannerMetrics(banner);
-        }
-      },
-      { once: true }
-    );
-    if (typeof window < 'u') {
-      window.requestAnimationFrame?.(syncLive);
-      if (this._resizeHandler) window.removeEventListener?.('resize', this._resizeHandler);
-      window.addEventListener?.('resize', (this._resizeHandler = syncLive));
-    }
-
-    $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
-    $id('fa-consent-decline')?.addEventListener('click', () => this.setConsent('denied'));
-
-    this._focusAndScrollBanner(banner, opts);
-  },
-
-  _focusNoScroll(el) {
-    try {
-      el.focus({ preventScroll: true });
-    } catch {
-      el.focus();
-    }
-  },
-
-  _focusAndScrollBanner(banner, opts) {
-    if (!banner || !opts?.focus) return;
-    const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
-    const target =
-      ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) || ids.map($id).find(Boolean);
-    if (target?.focus) this._focusNoScroll(target);
+    return runtimeState
+      ._loadConsentUi?.()
+      .then((m) => m?.showConsentBanner?.(this, options))
+      .catch(() => {});
   },
 
   hideBanner() {
-    const el = $id(BANNER_ID);
-    const triggerEl = this._lastTriggerEl;
-    this._lastTriggerEl = null;
-    this._clearBannerMetrics();
-
-    if (el) {
-      const activeEl = typeof document < 'u' ? document.activeElement : null;
-      if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
-        try {
-          triggerEl.focus();
-        } catch {}
-      } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
-        const mainEl = document.querySelector?.('main');
-        if (mainEl?.focus) {
-          if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex'))
-            mainEl.setAttribute('tabindex', '-1');
-          this._focusNoScroll(mainEl);
-        }
-      }
-
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(16px)';
-      if (this._hideTimer) clearTimeout(this._hideTimer);
-      this._hideTimer = setTimeout(() => {
-        this._hideTimer = null;
-        el.remove?.();
-      }, 200);
-    }
+    runtimeState._consentUi?.hideBanner(this);
   },
 
   bindSettingsTriggers() {

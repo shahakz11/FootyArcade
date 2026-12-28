@@ -53,23 +53,29 @@
 | **Compañeros** | Sin límite (10 rondas) | https://playmaker.best/es/games/teammates.html |
 | **Más o Menos** | 5 Vidas | https://playmaker.best/es/games/more_or_less.html |
 
-## Modos Diários Piloto (Português PT-BR)
+## Modos de Jogo Diários (Português PT-BR)
 
-| Modo de Jogo | Formato | URL Direta |
+| Modo de Jogo | Vidas | URL Direta |
 |---|:---:|---|
 | **Top Transferências** | 5 Vidas | https://playmaker.best/pt/games/top_transfers.html |
 | **Destino da Transferência** | 5 Vidas | https://playmaker.best/pt/games/transfer_destination.html |
-| **Artilheiros** | 5 Vidas | https://playmaker.best/pt/games/top_scorers.html |
-| **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
+| **Artilheiros** | 6 Vidas | https://playmaker.best/pt/games/top_scorers.html |
+| **Conexão de Clubes** | 3 Vidas | https://playmaker.best/pt/games/club_connect.html |
+| **Cadeia de Jogadores** | 5 Vidas | https://playmaker.best/pt/games/player_chain.html |
+| **Jogou Com** | 5 Vidas | https://playmaker.best/pt/games/played_with.html |
 | **Passaporte FC** | 5 Vidas | https://playmaker.best/pt/games/passport_fc.html |
-| **Mais ou Menos** | 10 Rodadas | https://playmaker.best/pt/games/more_or_less.html |
+| **Isso e Aquilo** | 5 Vidas | https://playmaker.best/pt/games/this_and_that.html |
+| **Qualquer Um Menos** | 5 Vidas | https://playmaker.best/pt/games/anyone_but.html |
+| **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
+| **Companheiros** | Ilimitado | https://playmaker.best/pt/games/teammates.html |
+| **Mais ou Menos** | 5 Vidas | https://playmaker.best/pt/games/more_or_less.html |
 
 ## Key Facts, Social Features & Verification
 - **Data & Freshness:** Official senior club appearances, transfers, and goalscoring records since 1990 from verified Transfermarkt snapshots through June 2026 (junio de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial review: December 2026 (diciembre de 2026). Built-in VAR appeal workflow validates disputed records.
 - **Access & Privacy:** 100% free with zero sign-up or paywalls; streaks, stats, and progress stay in browser localStorage.
 - **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points/day). Daily Community Benchmarks show today's community win rate, average score, and Top X% percentile.
 - **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings.
-- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) comparing each guess against live community picks.
+- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) vs. live community picks.
 - **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer).
-- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play (Pasar y Jugar) across 12 modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less) with configurable lives (3/5/7), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, Turn-by-Turn timeline recap, and result-modal cross-game switcher. Open Challenge links support live group leaderboards up to 200 entries.
+- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play (Pasar y Jugar) across all 12 modes with configurable lives (3/5/7), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, session series counter, Turn-by-Turn timeline recap, and cross-game switcher. Open Challenge supports live group leaderboards up to 200 entries.
 - **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, Canvas 2D PNG scorecards, synchronized 00:00 UTC daily resets, a playable 7-day game archive, and 90 EN / 90 ES dated answer archives in https://playmaker.best/sitemap-archive.xml.

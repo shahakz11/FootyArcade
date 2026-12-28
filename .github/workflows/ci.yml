@@ -78,6 +78,7 @@ jobs:
             tests/test_passport_fc_add_life.py \
             tests/test_club_id_collision_guard.py \
             tests/test_passport_fc_disambiguation.py \
+            tests/test_locale_registry_and_templates.py \
             tests/test_passport_fc_frontend.py \
             tests/test_passport_fc_pool_visibility.py \
             tests/test_pipeline_expansion_and_copy.py \

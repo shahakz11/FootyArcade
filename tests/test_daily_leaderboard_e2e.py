@@ -2679,26 +2679,15 @@ Object.defineProperty(navigator, 'clipboard', {
                 retry_btn = lb_card.locator(".fa-modal-lb-retry-btn")
                 self.assertTrue(retry_btn.is_visible())
                 self.assertEqual(retry_btn.inner_text().strip(), expected_retry)
-                page.evaluate(
-                    "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
-                )
                 page.wait_for_function(
                     """() => {
-                        const modal = document.getElementById('result-modal');
-                        const card = modal ? modal.querySelector('.fa-modal-card') : null;
-                        if (!modal || !card) return false;
-                        const anims = [
-                            ...(typeof modal.getAnimations === 'function' ? modal.getAnimations({ subtree: true }) : []),
-                            ...(typeof card.getAnimations === 'function' ? card.getAnimations() : []),
-                        ];
-                        if (anims.some((a) => a.playState === 'running' || a.playState === 'pending')) {
+                        const card = document.querySelector('#result-modal .fa-modal-card');
+                        if (!card) return true;
+                        if (card.getAnimations && card.getAnimations().some((a) => a.playState === 'running')) {
                             return false;
                         }
-                        const settled = (el) => {
-                            const tf = getComputedStyle(el).transform;
-                            return tf === 'none' || tf === 'matrix(1, 0, 0, 1, 0, 0)';
-                        };
-                        return settled(modal) && settled(card);
+                        const t = getComputedStyle(card).transform;
+                        return !t || t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
                     }""",
                     timeout=5000,
                 )

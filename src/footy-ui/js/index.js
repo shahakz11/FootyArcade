@@ -38,13 +38,8 @@ import {
 } from './normalization.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyCatalog } from './catalog.js';
-import {
-  FootyAnnouncer,
-  FootyDialog,
-  moveFocusSafely,
-  preserveFocusOnRemoval,
-  showGuessError,
-} from './accessibility.js';
+import { FootyAnnouncer, showGuessError } from './accessibility.js';
+import { moveFocusSafely, preserveFocusOnRemoval } from './focus-handoff.js';
 import { notifyLoadError } from './notifications.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import {
@@ -106,6 +101,8 @@ const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
+runtimeState._loadDialog = _once(() => import('./dialog.js'));
+runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 (runtimeState._st = runtimeState._st || {}).l = loadModal;
 
 function FootyModal(cfg) {
@@ -117,7 +114,7 @@ function FootyModal(cfg) {
     const el = $id(c.modalId || 'result-modal');
     if (el) {
       el.classList?.add('hidden');
-      FootyDialog.close(el);
+      window.FootyUI?.FootyDialog?.close?.(el);
     }
   };
   this.resetTracking = () => ((preTracked = false), impl?.resetTracking());

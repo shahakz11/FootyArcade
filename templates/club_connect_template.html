@@ -50,18 +50,18 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=138"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=138"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-BMILMMUF.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-DE63SHDM.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-Q3DSOL6J.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=138" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=143"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=143"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-4A6BD7OW.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-D3XKXBKN.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-RFQMYLL5.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=143" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=138"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=143"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=138" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=143" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=138"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=143"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
     <style>
@@ -238,23 +238,23 @@
         <!-- Game Intro -->
         <section class="text-center space-y-1.5 sm:space-y-3">
             <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
-                <h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>CLUB CONNECT</span> <span class="fa-h1-mod">· Daily Football Club Quiz</span></h1>
+                <h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>{{t.tpl_club_connect}}</span> <span class="fa-h1-mod">{{t.tpl_daily_football_club_quiz}}</span></h1>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_prev}}</span>
                     </a>
-                    <span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
+                    <span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>{{t.tpl_puzzle_hash}}0</span>
+                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" {{t.tpl_title_play_newer_today_s_puzzle}}>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_next}}</span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
             </div>
-            <p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Guess the Football &amp; Soccer Club Quiz</p>
+            <p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">{{t.tpl_daily_guess_the_football_soccer_club_quiz}}</p>
             <h2 class="font-title text-xs sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Which Club Signed All 5 Players?</h2>
             <p class="hidden sm:block text-on-surface-variant text-sm max-w-lg mx-auto">
-                Players are revealed one by one — cheapest signing first. Guess the mystery club after each reveal. Wrong answer = next player unlocks &amp; 1 life lost.
+                {{t.tpl_players_are_revealed_one_by_one_cheapest_s}}
             </p>
         </section>
 
@@ -272,23 +272,23 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
                         <span class="material-symbols-outlined fill-current" id="fa-heart-icon" aria-hidden="true">favorite</span>
-                        <span class="font-mono text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span id="lives-counter">3</span></span>
+                        <span class="font-mono text-sm font-bold uppercase tracking-wider">{{t.tpl_lives}}<span id="lives-counter">3</span></span>
                     </div>
                     <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> {{t.tpl_1_life}}
                     </button>
                     <button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> {{t.tpl_give_up}}
                     </button>
-                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" title="Local 2-Player Pass &amp; Play">
-                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span> Pass &amp; Play
+                    <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" {{t.tpl_title_local_2_player_pass_play}}>
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span>{{t.tpl_pass_play}}
                     </button>
                 </div>
             </div>
         </section>
 
         <!-- Player Cards Grid -->
-        <section class="relative z-10" aria-label="Revealed player cards">
+        <section class="relative z-10" {{t.tpl_aria_label_revealed_player_cards}}>
             <div id="cards-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 min-h-[334px] sm:min-h-[150px]">
                 <div class="fa-skeleton min-h-[150px]"></div>
             </div>
@@ -297,32 +297,32 @@
         <!-- Guess Input -->
         <section class="max-w-md mx-auto space-y-3 relative z-20">
             <div class="space-y-1.5" id="fa-guess-panel">
-                <label for="guess-input" data-i18n="label_guess_club" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess club</label>
+                <label for="guess-input" data-i18n="label_guess_club" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">{{t.tpl_guess_club}}</label>
                 <div class="flex gap-2">
                     <div class="flex-grow relative">
                         <input
                             id="guess-input"
                             class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all"
-                            placeholder="Type club name..."
+                            {{t.tpl_placeholder_type_club_name}}
                             type="text"
                             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
                         />
                         <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
                     </div>
-                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">{{t.tpl_guess}}</button>
                 </div>
             </div>
-            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">Please select a club from the dropdown.</div>
+            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">{{t.tpl_please_select_a_club_from_the_dropdown}}</div>
         </section>
 
         <!-- Wrong Guesses Feed -->
         <section id="wrong-guesses-section" class="max-w-md mx-auto space-y-2 hidden">
-            <h3 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">INCORRECT GUESSES</h3>
+            <h3 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">{{t.tpl_incorrect_guesses}}</h3>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
 
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-        <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
+        <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" {{t.tpl_aria_label_game_guide_and_more_challenges}}>
             <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
             <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -487,34 +487,34 @@
 
     <!-- How To Play Modal -->
     <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-on-background font-title">Goal:</strong> Identify the single mystery club that signed all 5 featured footballers.</p>
-                <p><strong class="text-on-background font-title">1. Sequential Clues:</strong> Players are revealed one by one in order of transfer fee, from the bargain signing up to the record transfer.</p>
-                <p><strong class="text-on-background font-title">2. Guessing the Club:</strong> After each reveal, type and submit the club you believe signed all currently visible players.</p>
-                <p><strong class="text-on-background font-title">3. Card Hints:</strong> Click the lightbulb on any revealed player card to uncover the club they were signed from and their transfer fee.</p>
-                <p><strong class="text-on-background font-title">4. Lives &amp; Penalties:</strong> You start with 3 lives. Incorrect guesses deduct 1 life and automatically unlock the next player clue to help you connect the dots.</p>
-                <p><strong class="text-on-background font-title">5. Winning:</strong> Correctly identify the mystery club at any stage before lives run out to claim victory!</p>
-                <p><strong class="text-on-background font-title">6. Database Scope:</strong> Covers official senior transfers and signings across European and international football.</p>
+                {{t.tpl_goal_identify_the_single_mystery_club_that}}
+                {{t.tpl_1_sequential_clues_players_are_revealed_on}}
+                {{t.tpl_2_guessing_the_club_after_each_reveal_type}}
+                {{t.tpl_3_card_hints_click_the_lightbulb_on_any_re}}
+                {{t.tpl_4_lives_penalties_you_start_with_3_lives_i}}
+                {{t.tpl_5_winning_correctly_identify_the_mystery_c}}
+                {{t.tpl_6_database_scope_covers_official_senior_tr}}
             
     <!-- /PARTIAL:how_to_play_modal -->
 
     <!-- End Game Modal -->
-    <!-- PARTIAL:result_modal title="CONNECTED!" score_label="Guessed In" score_id="modal-guessed-in" score_initial="—" -->
+    <!-- PARTIAL:result_modal title="{{t.tpl_connected}}" score_label="{{t.tpl_modal_guessed_in}}" score_id="modal-guessed-in" score_initial="—" -->
     <!-- SLOT:extra -->
             <!-- Answer reveal in modal -->
             <div id="modal-answer-block" class="hidden bg-black/30 border border-accent/20 rounded-2xl p-4 space-y-1">
-                <span id="modal-answer-label" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">THE MYSTERY CLUB WAS</span>
+                <span id="modal-answer-label" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">{{t.tpl_the_mystery_club_was}}</span>
                 <span id="modal-club-name" class="font-headline text-2xl sm:text-3xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">—</span>
             </div>
     <!-- /SLOT:extra -->
     <!-- /PARTIAL:result_modal -->
 
     <!-- Shared Playmaker JS library -->
-    <script defer src="../games/footy-i18n.en.min.js?v=138"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=138"></script>
-    <script defer src="../games/footy-permalink.min.js?v=138"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=143"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=143"></script>
+    <script defer src="../games/footy-permalink.min.js?v=143"></script>
 
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=138"></script>
-<script defer src="../games/engines/club_connect.min.js?v=138"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=143"></script>
+<script defer src="../games/engines/club_connect.min.js?v=143"></script>
 </body>
 </html>

@@ -7,12 +7,23 @@ const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const TOKENS_CSS_PATH = path.join(REPO_ROOT, 'src', 'footy-ui', 'css', 'tokens-and-base.css');
+const CORE_JS_PATH = path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'core.js');
+const GAMES_JSON_PATH = path.join(REPO_ROOT, 'games.json');
+const LINEM_UP_JS_PATH = path.join(REPO_ROOT, 'src', 'engines', 'linem_up.js');
 
 const WCAG_AA_NORMAL_TEXT = 4.5;
 
 // Elevated modal/tab surfaces in stats-modal.css and settings.css (dark theme)
 const STATS_HEADER_SURFACE = [39, 51, 69]; // #273345 (.fa-stats-subtitle backdrop)
 const STATS_TAB_TRACK_SURFACE = [48, 60, 78]; // #303c4e (inactive .fa-lobby-view-tab backdrop)
+
+// Tailwind v3 amber palette RGBs used by the Line'm Up captain (C) badge
+const TAILWIND_AMBER_RGB = {
+  'amber-300': [252, 211, 77], // #fcd34d
+  'amber-400': [251, 191, 36], // #fbbf24
+  'amber-500': [245, 158, 11], // #f59e0b
+  'amber-800': [146, 64, 14], // #92400e
+};
 
 function extractCssBlock(css, selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -226,17 +237,201 @@ function validateDarkThemeTokens(css) {
   return pairs.length;
 }
 
+function parseDarkAccentMap(coreJs) {
+  const match = coreJs.match(/const\s+DARK_ACCESSIBLE_ACCENT_HEX\s*=\s*\{([\s\S]*?)\};/m);
+  assert.ok(match, 'Expected DARK_ACCESSIBLE_ACCENT_HEX map in src/footy-ui/js/core.js');
+  const map = new Map();
+  const entryRegex = /['"](#[0-9a-f]{6})['"]\s*:\s*['"](#[0-9a-f]{6})['"]/gi;
+  let entry;
+  while ((entry = entryRegex.exec(match[1])) !== null) {
+    map.set(entry[1].toLowerCase(), entry[2].toLowerCase());
+  }
+  return map;
+}
+
+function validateGameAccents(games, darkAccentMap, tokensCss, { checkTemplates = true } = {}) {
+  const darkBlock = extractCssBlock(tokensCss, ":root[data-theme='dark']");
+  const tokens = parseCustomProperties(darkBlock);
+  const bgRgb = parseRgbTriplet(tokens.get('--fa-bg-rgb'), '--fa-bg-rgb');
+  const surfaceRgb = parseRgbTriplet(tokens.get('--fa-surface-rgb'), '--fa-surface-rgb');
+  const accentBtnTextRgb = parseRgbTriplet(
+    tokens.get('--fa-accent-btn-text'),
+    '--fa-accent-btn-text'
+  );
+
+  // Header language switcher container uses bg-white/5 over --fa-bg-rgb (#0f172a)
+  const headerPillContainer = compositeAlpha([255, 255, 255], 0.05, bgRgb);
+  const remappedGames = new Set(['played_with', 'this_and_that', 'more_or_less']);
+  const failures = [];
+  let checked = 0;
+
+  assert.equal(games.length, 12, `Expected 12 daily games in games.json, got ${games.length}`);
+
+  for (const game of games) {
+    const rawHex = String(game.accentHex || '')
+      .trim()
+      .toLowerCase();
+    const resolvedHex = darkAccentMap.get(rawHex) || rawHex;
+    const resolvedRgb = parseRgbTriplet(resolvedHex, `${game.id}.accentHex`);
+
+    // 1. Active language pill: text-accent over bg-accent/20 on header bg-white/5
+    const activePillBg = compositeAlpha(resolvedRgb, 0.2, headerPillContainer);
+    const pillRatio = contrastRatio(resolvedRgb, activePillBg);
+    checked++;
+    if (pillRatio < WCAG_AA_NORMAL_TEXT) {
+      failures.push(
+        `${game.id} active language pill (${resolvedHex} on ${formatRgb(activePillBg)}): ${pillRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT}:1)`
+      );
+    }
+
+    // 2. Button ink (#020617) on resolved accent
+    const btnRatio = contrastRatio(accentBtnTextRgb, resolvedRgb);
+    checked++;
+    if (btnRatio < WCAG_AA_NORMAL_TEXT) {
+      failures.push(
+        `${game.id} button ink (${formatRgb(accentBtnTextRgb)} on ${resolvedHex}): ${btnRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT}:1)`
+      );
+    }
+
+    // 3. Remapped games also pass over --fa-surface-rgb and match inline template :root defaults
+    if (remappedGames.has(game.id)) {
+      const surfacePillBg = compositeAlpha(resolvedRgb, 0.2, surfaceRgb);
+      const surfacePillRatio = contrastRatio(resolvedRgb, surfacePillBg);
+      checked++;
+      if (surfacePillRatio < WCAG_AA_NORMAL_TEXT) {
+        failures.push(
+          `${game.id} surface pill (${resolvedHex} on ${formatRgb(surfacePillBg)}): ${surfacePillRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT}:1)`
+        );
+      }
+
+      if (checkTemplates && game.templateFile) {
+        const tplPath = path.join(REPO_ROOT, 'templates', game.templateFile);
+        const tplHtml = fs.readFileSync(tplPath, 'utf8');
+        const rootMatch = tplHtml.match(/:root\s*\{[\s\S]*?--fa-accent-rgb:\s*([^;]+);/m);
+        assert.ok(
+          rootMatch,
+          `Expected inline :root --fa-accent-rgb in templates/${game.templateFile}`
+        );
+        const inlineRgb = parseRgbTriplet(rootMatch[1], `${game.templateFile}:--fa-accent-rgb`);
+        assert.deepEqual(
+          inlineRgb,
+          resolvedRgb,
+          `templates/${game.templateFile} inline --fa-accent-rgb (${inlineRgb.join(', ')}) must match DARK_ACCESSIBLE_ACCENT_HEX resolved RGB (${resolvedRgb.join(', ')})`
+        );
+      }
+    }
+  }
+
+  assert.equal(
+    failures.length,
+    0,
+    `Dark-theme game accent WCAG 2.2 AA contrast violations detected:\n  - ${failures.join('\n  - ')}`
+  );
+
+  return checked;
+}
+
+function parseTailwindAmberBg(classToken) {
+  const match = classToken.match(/^(?:dark:)?bg-(amber-\d+)\/(\d+)$/);
+  assert.ok(match, `Expected Tailwind amber alpha background class, got "${classToken}"`);
+  const rgb = TAILWIND_AMBER_RGB[match[1]];
+  assert.ok(rgb, `Unknown Tailwind amber color "${match[1]}"`);
+  return { rgb, alpha: Number.parseInt(match[2], 10) / 100 };
+}
+
+function parseTailwindAmberText(classToken) {
+  const match = classToken.match(/^(?:dark:)?text-(amber-\d+)$/);
+  assert.ok(match, `Expected Tailwind amber text class, got "${classToken}"`);
+  const rgb = TAILWIND_AMBER_RGB[match[1]];
+  assert.ok(rgb, `Unknown Tailwind amber color "${match[1]}"`);
+  return rgb;
+}
+
+function validateLinemUpCaptainBadge(linemUpJs, tokensCss) {
+  const badgeMatch = linemUpJs.match(
+    /p\.team_captain\s*\?\s*'<span class="([^"]+)">\(C\)<\/span>'/
+  );
+  assert.ok(badgeMatch, "Expected Line'm Up captain (C) badge markup in src/engines/linem_up.js");
+  const classes = badgeMatch[1].split(/\s+/);
+
+  const lightTextClass = classes.find((c) => /^text-amber-\d+$/.test(c));
+  const lightBgClass = classes.find((c) => /^bg-amber-\d+\/\d+$/.test(c));
+  const darkTextClass = classes.find((c) => /^dark:text-amber-\d+$/.test(c));
+  const darkBgClass = classes.find((c) => /^dark:bg-amber-\d+\/\d+$/.test(c));
+
+  assert.ok(
+    lightTextClass && lightBgClass,
+    'Missing light-mode amber classes on captain (C) badge'
+  );
+  assert.ok(darkTextClass && darkBgClass, 'Missing dark-mode amber classes on captain (C) badge');
+
+  const lightRootBlock = extractCssBlock(tokensCss, ':root');
+  const lightTokens = parseCustomProperties(lightRootBlock);
+  const darkBlock = extractCssBlock(tokensCss, ":root[data-theme='dark']");
+  const darkTokens = parseCustomProperties(darkBlock);
+
+  const lightSurfaceHigh = parseRgbTriplet(
+    lightTokens.get('--fa-surface-high-rgb'),
+    'light --fa-surface-high-rgb'
+  );
+  const darkSurfaceHigh = parseRgbTriplet(
+    darkTokens.get('--fa-surface-high-rgb'),
+    'dark --fa-surface-high-rgb'
+  );
+
+  const lightFg = parseTailwindAmberText(lightTextClass);
+  const lightBgSpec = parseTailwindAmberBg(lightBgClass);
+  const lightCompositeBg = compositeAlpha(lightBgSpec.rgb, lightBgSpec.alpha, lightSurfaceHigh);
+  const lightRatio = contrastRatio(lightFg, lightCompositeBg);
+
+  const darkFg = parseTailwindAmberText(darkTextClass);
+  const darkBgSpec = parseTailwindAmberBg(darkBgClass);
+  const darkCompositeBg = compositeAlpha(darkBgSpec.rgb, darkBgSpec.alpha, darkSurfaceHigh);
+  const darkRatio = contrastRatio(darkFg, darkCompositeBg);
+
+  const failures = [];
+  if (lightRatio < WCAG_AA_NORMAL_TEXT) {
+    failures.push(
+      `Light captain (C) badge (${formatRgb(lightFg)} on ${formatRgb(lightCompositeBg)}): ${lightRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT}:1)`
+    );
+  }
+  if (darkRatio < WCAG_AA_NORMAL_TEXT) {
+    failures.push(
+      `Dark captain (C) badge (${formatRgb(darkFg)} on ${formatRgb(darkCompositeBg)}): ${darkRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT}:1)`
+    );
+  }
+
+  assert.equal(
+    failures.length,
+    0,
+    `Line'm Up captain (C) badge WCAG 2.2 AA contrast violations detected:\n  - ${failures.join('\n  - ')}`
+  );
+
+  return 2;
+}
+
 // 1. Validate committed tokens-and-base.css passes all dark-theme contrast guardrails
 const tokensCss = fs.readFileSync(TOKENS_CSS_PATH, 'utf8');
 const checkedCount = validateDarkThemeTokens(tokensCss);
 
-// 2. Ensure light-mode guard and high-contrast blocks remain intact
+// 2. Validate all 12 daily game accents (over header bg-white/5 + bg-accent/20 & button ink #020617)
+const coreJs = fs.readFileSync(CORE_JS_PATH, 'utf8');
+const darkAccentMap = parseDarkAccentMap(coreJs);
+const gamesList = JSON.parse(fs.readFileSync(GAMES_JSON_PATH, 'utf8'));
+const checkedGameAccents = validateGameAccents(gamesList, darkAccentMap, tokensCss);
+
+// 3. Validate Line'm Up captain (C) badge in both Dark and Light modes
+const linemUpJs = fs.readFileSync(LINEM_UP_JS_PATH, 'utf8');
+const checkedCaptainPairs = validateLinemUpCaptainBadge(linemUpJs, tokensCss);
+
+// 4. Ensure light-mode guard and high-contrast blocks remain intact
 const lightGuardBlock = extractCssBlock(tokensCss, ":root:not([data-theme='dark'])");
 assert.match(lightGuardBlock, /--fa-accent-rgb:\s*6,\s*95,\s*70\s*!important;/);
 const highContrastBlock = extractCssBlock(tokensCss, ":root[data-contrast='high']");
 assert.match(highContrastBlock, /--fa-accent-rgb:\s*140,\s*45,\s*11\s*!important;/);
 
-// 3. Negative tests: verify guardrail catches missing --fa-accent-rgb and sub-4.5:1 regressions
+// 5. Negative tests: verify guardrail catches missing --fa-accent-rgb, sub-4.5:1 tokens,
+//    unmapped failing game accents, and regressed captain (C) badge classes
 const missingAccentCss = tokensCss.replace(/^\s*--fa-accent-rgb:\s*52,\s*211,\s*153;\s*$/m, '');
 assert.throws(
   () => validateDarkThemeTokens(missingAccentCss),
@@ -273,6 +468,25 @@ assert.throws(
   'Guardrail must fail when dark --fa-accent-pink regresses to #ff6699 (< 4.5:1 on tinted pill)'
 );
 
+for (const unmappedHex of ['#f97316', '#c084fc', '#fb7185']) {
+  const regressedMap = new Map(darkAccentMap);
+  regressedMap.delete(unmappedHex);
+  assert.throws(
+    () => validateGameAccents(gamesList, regressedMap, tokensCss, { checkTemplates: false }),
+    /contrast violations detected/,
+    `Guardrail must fail when ${unmappedHex} is omitted from DARK_ACCESSIBLE_ACCENT_HEX`
+  );
+}
+
+const regressedCaptainJs = linemUpJs
+  .replace('dark:text-amber-300', 'dark:text-amber-400')
+  .replace('dark:bg-amber-400/15', 'dark:bg-amber-400/20');
+assert.throws(
+  () => validateLinemUpCaptainBadge(regressedCaptainJs, tokensCss),
+  /captain \(C\) badge WCAG 2\.2 AA contrast violations detected/,
+  'Guardrail must fail when captain (C) badge regresses to dark:text-amber-400 + dark:bg-amber-400/20 (4.18:1)'
+);
+
 console.log(
-  `PASS: Dark-theme WCAG 2.2 AA contrast guardrail verified ${checkedCount} token pairings and 4 negative regression checks.`
+  `PASS: Dark-theme WCAG 2.2 AA contrast guardrail verified ${checkedCount} token pairings, ${checkedGameAccents} game accent checks across ${gamesList.length} games, ${checkedCaptainPairs} captain badge pairings, and 8 negative regression checks.`
 );

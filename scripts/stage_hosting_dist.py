@@ -1552,7 +1552,7 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
 
 
 def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
-    """Verify the 16 PT-BR pilot URL groups, 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
+    """Verify all 22 PT-BR trilingual URL groups (12 daily modes + home + 2 LatAm hubs + 7 Lusophone hubs), 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
     if not (dist_dir / "pt" / "games").is_dir():
         return []
 

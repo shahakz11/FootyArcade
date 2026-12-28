@@ -453,7 +453,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    pt_pilot_urls = 16  # PT-BR home (1) + 6 pilot games + 2 LatAm hubs + 7 Lusophone entity hubs
+    pt_pilot_urls = 22  # PT-BR home (1) + 12 daily games + 2 LatAm hubs + 7 Lusophone entity hubs
     core_urls = (
         home_urls
         + live_game_urls
@@ -516,7 +516,6 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     review_es = get_editorial_review_date(lang="es")
     dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
     pnp_modes_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
-    pnp_modes_en_str = format_localized_list(pnp_modes_en, lang="en")
 
     curated_entity_dir_urls = " | ".join(
         f"{SITE_URL}{path}"
@@ -557,54 +556,51 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Core Guides (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
         f"- **Trivia Bank & Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES dated pages):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
         f"- **Full Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
-        "",
-        "## Daily Game Modes (English)",
-        "",
-        "| Game Mode | Lives | Direct URL |",
-        "|---|:---:|---|",
     ]
+    try:
+        from scripts.i18n_locale import load_locales_registry
+    except ImportError:
+        from i18n_locale import load_locales_registry
 
-    for g in live_games:
-        gid = g["id"]
-        lives_str = format_lives_label(g, lang="en")
-        lines.append(f"| **{g['name']}** | {lives_str} | {SITE_URL}/games/{gid}.html |")
-
-    lines.extend(
-        [
-            "",
-            "## Modos de Juego Diarios (Español)",
-            "",
-            "| Modo de Juego | Vidas | URL Directa |",
-            "|---|:---:|---|",
-        ]
+    locales_reg = (
+        load_locales_registry(os.path.join(root_dir, "data", "locales.json") if root_dir else None)
+        if root_dir and os.path.exists(os.path.join(root_dir, "data", "locales.json"))
+        else load_locales_registry()
     )
+    games_by_id = {g["id"]: g for g in live_games}
 
-    for g in live_games:
-        gid = g["id"]
-        lives_str = format_lives_label(g, lang="es")
-        lines.append(f"| **{g['name_es']}** | {lives_str} | {SITE_URL}/es/games/{gid}.html |")
-
-    pt_pilot_rows = [
-        ("top_transfers", "Top Transferências", "5 Vidas"),
-        ("transfer_destination", "Destino da Transferência", "5 Vidas"),
-        ("top_scorers", "Artilheiros", "5 Vidas"),
-        ("linem_up", "Escalação", "5 Vidas"),
-        ("passport_fc", "Passaporte FC", "5 Vidas"),
-        ("more_or_less", "Mais ou Menos", "10 Rodadas"),
-    ]
-    lines.extend(
-        [
-            "",
-            "## Modos Diários Piloto (Português PT-BR)",
-            "",
-            "| Modo de Jogo | Formato | URL Direta |",
-            "|---|:---:|---|",
-            *[
-                f"| **{pt_name}** | {fmt} | {SITE_URL}/pt/games/{gid}.html |"
-                for gid, pt_name, fmt in pt_pilot_rows
-            ],
-        ]
-    )
+    for loc_entry in locales_reg.get("locales", ()):
+        loc_code = loc_entry["code"]
+        llms_cfg = loc_entry.get("llms", {})
+        url_prefix = loc_entry.get("urlPrefix", "")
+        active_ids = set(loc_entry.get("activeGames", ()))
+        game_names = llms_cfg.get("gameNames", {})
+        section_heading = llms_cfg.get(
+            "sectionHeading", f"## Daily Game Modes ({loc_code.upper()})"
+        )
+        mode_col = llms_cfg.get("modeColumn", "Game Mode")
+        lives_col = llms_cfg.get("livesColumn", "Lives")
+        url_col = llms_cfg.get("urlColumn", "Direct URL")
+        lines.extend(
+            [
+                "",
+                section_heading,
+                "",
+                f"| {mode_col} | {lives_col} | {url_col} |",
+                "|---|:---:|---|",
+            ]
+        )
+        ordered_gids = [g["id"] for g in live_games if g["id"] in active_ids]
+        for gid in ordered_gids:
+            g = games_by_id[gid]
+            if loc_code == "en":
+                gname = g["name"]
+            elif loc_code == "es":
+                gname = g.get("name_es", g["name"])
+            else:
+                gname = game_names.get(gid) or g.get(f"name_{loc_code}") or g["name"]
+            lives_str = format_lives_label(g, lang=loc_code)
+            lines.append(f"| **{gname}** | {lives_str} | {SITE_URL}{url_prefix}/games/{gid}.html |")
 
     lines.extend(
         [
@@ -635,8 +631,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                 "`?league=CODE` invite links, and daily or weekly standings."
             ),
             (
-                "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers "
-                "(Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) comparing each guess against live community picks."
+                "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and tiers "
+                "(Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) vs. live community picks."
             ),
             (
                 "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges across 5 categories "
@@ -644,9 +640,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             ),
             (
                 "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
-                f"(Pasar y Jugar) across {len(pnp_modes_en)} modes ({pnp_modes_en_str}) with configurable lives (3/5/7), "
-                "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, "
-                "Turn-by-Turn timeline recap, and result-modal cross-game switcher. Open Challenge links support live group leaderboards up to 200 entries."
+                f"(Pasar y Jugar) across all {len(pnp_modes_en)} modes with configurable lives (3/5/7), "
+                "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, session series counter, "
+                "Turn-by-Turn timeline recap, and cross-game switcher. Open Challenge supports live group leaderboards up to 200 entries."
             ),
             (
                 "- **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, "
@@ -663,6 +659,143 @@ def render_llms_txt(games, root_dir=None, build_date=None):
 def write_llms_txt(games, root_dir, build_date=None):
     out_path = os.path.join(root_dir, "llms.txt")
     content = render_llms_txt(games, root_dir=root_dir, build_date=build_date)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return out_path
+
+
+def render_robots_txt(root_dir=None):
+    """Deterministically renders robots.txt from data/locales.json so all active locales stay in sync."""
+    try:
+        from scripts.i18n_locale import load_locales_registry
+    except ImportError:
+        from i18n_locale import load_locales_registry
+
+    locales_path = os.path.join(root_dir, "data", "locales.json") if root_dir else None
+    registry = (
+        load_locales_registry(locales_path)
+        if locales_path and os.path.exists(locales_path)
+        else load_locales_registry()
+    )
+    locales = registry.get("locales", ())
+
+    manifest_allows = [entry["manifestPath"] for entry in locales if entry.get("manifestPath")]
+    game_wildcard_allows = [f"{entry.get('urlPrefix', '')}/games/*.html$" for entry in locales]
+    transfer_dest_allows = [
+        f"{entry.get('urlPrefix', '')}/games/transfer_destination.html$"
+        for entry in locales
+        if "transfer_destination" in entry.get("activeGames", ())
+    ]
+
+    hub_allows = []
+    seen_hub = set(manifest_allows + game_wildcard_allows + transfer_dest_allows)
+    for entry in locales:
+        for pat in entry.get("robotsAllow", ()):
+            if pat not in seen_hub:
+                seen_hub.add(pat)
+                hub_allows.append(pat)
+
+    ai_allows = []
+    seen_ai = set()
+    for entry in locales:
+        for pat in entry.get("robotsAiAllow", ()):
+            if pat not in seen_ai:
+                seen_ai.add(pat)
+                ai_allows.append(pat)
+
+    disallow_params = [
+        "/*?c=",
+        "/*&c=",
+        "/*?challenge=",
+        "/*&challenge=",
+        "/*?league=",
+        "/*&league=",
+        "/*?d=",
+        "/*&d=",
+        "/*?utm_",
+        "/*&utm_",
+        "/*?oc=",
+        "/*&oc=",
+        "/*?mode=",
+        "/*&mode=",
+        "/*?p=",
+        "/*&p=",
+    ]
+    disallow_internal = [
+        "/templates/",
+        "/data/",
+        "/reports/",
+        "/mockups/",
+        "/video_engine/",
+        "/gas/",
+        "/gas_outreach/",
+        "/docs/",
+        "/scripts/",
+        "/*.csv$",
+        "/*.py$",
+        "/*.ipynb$",
+        "/*.pkl$",
+    ]
+
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "",
+        "# Allow PWA manifests, game list JSON, and llms.txt / llms-full.txt for search engines and AI crawlers",
+        *[f"Allow: {p}" for p in manifest_allows],
+        "Allow: /games.json",
+        "Allow: /games.json?*",
+        "Allow: /llms.txt",
+        "Allow: /llms-full.txt",
+        *[f"Allow: {p}" for p in game_wildcard_allows],
+        "",
+        "# Explicitly allow canonical game endpoints, league hubs, evergreen guides, trivia banks, and answer hubs",
+        *[f"Allow: {p}" for p in transfer_dest_allows],
+        *[f"Allow: {p}" for p in hub_allows],
+        "",
+        "# Block parameterized challenge, league, day, share, and UTM URL variants to preserve crawl budget",
+        *[f"Disallow: {p}" for p in disallow_params],
+        "",
+        "# Block internal build artifacts and non-public directories from crawling",
+        *[f"Disallow: {p}" for p in disallow_internal],
+        "",
+        "# ── AI Search Engine Crawlers (Explicitly Allowed for GEO Citations) ──",
+        "User-agent: GPTBot",
+        "User-agent: OAI-SearchBot",
+        "User-agent: ChatGPT-User",
+        "User-agent: ClaudeBot",
+        "User-agent: Claude-SearchBot",
+        "User-agent: Claude-User",
+        "User-agent: PerplexityBot",
+        "User-agent: Perplexity-User",
+        "User-agent: Applebot-Extended",
+        "User-agent: Google-Extended",
+        "Allow: /",
+        "Allow: /llms.txt$",
+        "Allow: /llms-full.txt$",
+        *[f"Allow: {p}" for p in ai_allows],
+        *[f"Disallow: {p}" for p in disallow_params],
+        *[f"Disallow: {p}" for p in disallow_internal],
+        "",
+        "# ── Bulk Training Crawlers ──",
+        "User-agent: CCBot",
+        "Disallow: /",
+        "",
+        "User-agent: anthropic-ai",
+        "Disallow: /",
+        "",
+        "User-agent: Bytespider",
+        "Disallow: /",
+        "",
+        f"Sitemap: {SITE_URL}/sitemap.xml",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_robots_txt(root_dir):
+    out_path = os.path.join(root_dir, "robots.txt")
+    content = render_robots_txt(root_dir=root_dir)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(content)
     return out_path
@@ -1733,7 +1866,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Arcade Diário PT-BR:** {SITE_URL}/pt/",
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-            f"- **6 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
             f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
@@ -1982,6 +2115,38 @@ PT_PILOT_GAME_META = {
         ),
         "coverage": "Registros oficiais de artilharia do Transfermarkt desde 2012/13 (atualizado até junho de 2026).",
     },
+    "club_connect": {
+        "name": "Conexão de Clubes",
+        "tagline": "5 jogadores, 1 clube contratou todos. Adivinhe o clube misterioso.",
+        "format": "5 cartas de jogadores reveladas da contratação mais barata à mais cara",
+        "article": (
+            "Conexão de Clubes revela até 5 contratações em ordem crescente de valor em euros (€) "
+            "para você descobrir qual único clube misterioso contratou todos eles antes de perder "
+            "suas 3 vidas."
+        ),
+        "coverage": "Transferências definitivas verificadas no Transfermarkt (atualizado até junho de 2026).",
+    },
+    "player_chain": {
+        "name": "Cadeia de Jogadores",
+        "tagline": "Adivinhe o Jogador Misterioso conectando uma cadeia crescente de clubes.",
+        "format": "Escada progressiva de clubes de carreira com dicas e vitória instantânea",
+        "article": (
+            "Cadeia de Jogadores desafia você a nomear jogadores que atuaram em todos os clubes "
+            "visíveis da cadeia progressiva para desbloquear pistas e descobrir o Jogador "
+            "Misterioso do Dia."
+        ),
+        "coverage": "Históricos de clubes profissionais e transferências verificados no Transfermarkt (junho de 2026).",
+    },
+    "played_with": {
+        "name": "Jogou Com",
+        "tagline": "5 companheiros revelados por jogos juntos. Adivinhe o craque misterioso.",
+        "format": "5 cartas de companheiros do 20º ao #1 com mais partidas juntos",
+        "article": (
+            "Jogou Com apresenta 5 companheiros de equipe ordenados do 20º ao #1 com mais jogos "
+            "oficiais juntos pelo mesmo clube para você deduzir quem é o jogador misterioso do dia."
+        ),
+        "coverage": "Partidas oficiais juntos por clubes desde 2012 verificadas no Transfermarkt (junho de 2026).",
+    },
     "linem_up": {
         "name": "Escalação",
         "tagline": "Monte os 11 titulares de uma partida histórica.",
@@ -2003,6 +2168,39 @@ PT_PILOT_GAME_META = {
             "1990, culminando no nível O Unicórnio."
         ),
         "coverage": "Nacionalidade FIFA principal e jogos oficiais desde 1990 no Transfermarkt (junho de 2026).",
+    },
+    "this_and_that": {
+        "name": "Isso e Aquilo",
+        "tagline": "Nomeie todos os jogadores que cumprem ambas as regras na grade.",
+        "format": "Grade de interseção com dois critérios simultâneos e dicas",
+        "article": (
+            "Isso e Aquilo é a grade diária de interseção do Playmaker onde você precisa listar "
+            "todos os jogadores que satisfazem duas condições simultâneas de clubes, seleções, "
+            "ligas ou títulos."
+        ),
+        "coverage": "Elencos, nacionalidades e títulos verificados no Transfermarkt e Wikidata (junho de 2026).",
+    },
+    "anyone_but": {
+        "name": "Qualquer Um Menos",
+        "tagline": "Trivia inversa: preencha 3 tabelas evitando o craque excluído.",
+        "format": "Matriz de 3 tabelas simultâneas com combos multi-acerto",
+        "article": (
+            "Qualquer Um Menos é o desafio diário de trivia inversa do Playmaker: complete três "
+            "tabelas de critérios ao mesmo tempo usando palpites combinados, evitando sempre o "
+            "craque excluído do dia."
+        ),
+        "coverage": "Carreiras, clubes e marcas verificadas no Transfermarkt desde 1990 (junho de 2026).",
+    },
+    "teammates": {
+        "name": "Companheiros",
+        "tagline": "Identifique 10 companheiros do craque do dia por fotos e clubes.",
+        "format": "10 rodadas de fotos do maior ao menor valor de mercado máximo",
+        "article": (
+            "Companheiros desafia você a reconhecer 10 ex-companheiros do craque do dia em 10 "
+            "rodadas progressivas por retratos oficiais, com dicas de clubes compartilhados, "
+            "jogos juntos e posição."
+        ),
+        "coverage": "Retratos oficiais, valores de mercado e jogos juntos verificados no Transfermarkt.",
     },
     "more_or_less": {
         "name": "Mais ou Menos",
@@ -3826,7 +4024,8 @@ def sync_game_template(
 
 
 def generate_all_geo_surfaces(games, root_dir, build_date=None):
-    """Regenerates llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from games.json."""
+    """Regenerates robots.txt, llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from data/locales.json and games.json."""
+    robots_path = write_robots_txt(root_dir)
     llms_path = write_llms_txt(games, root_dir, build_date=build_date)
     llms_full_path = write_llms_full_txt(games, root_dir, build_date=build_date)
     en_home = sync_homepage(
@@ -3836,6 +4035,7 @@ def generate_all_geo_surfaces(games, root_dir, build_date=None):
         games, os.path.join(root_dir, "es", "index.html"), lang="es", build_date=build_date
     )
     outputs = {
+        "robots": robots_path,
         "llms": llms_path,
         "llms_full": llms_full_path,
         "en_home": en_home,

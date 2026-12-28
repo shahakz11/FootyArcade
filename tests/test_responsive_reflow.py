@@ -161,16 +161,21 @@ class TestResponsiveReflow(unittest.TestCase):
                 self.assertIn("py-0.5", classes, f"{rel} #{badge_id} missing py-0.5")
 
             # Shortened placeholder text
+            rendered_html = html
+            if rel.startswith("templates/"):
+                from scripts.i18n_locale import render_template_i18n
+
+                rendered_html = render_template_i18n(html, "en")
             if rel.startswith("es/"):
                 self.assertIn(
                     'placeholder="Escribe un futbolista..."',
-                    html,
+                    rendered_html,
                     f"{rel} missing shortened ES placeholder",
                 )
             else:
                 self.assertIn(
                     'placeholder="Type footballer name..."',
-                    html,
+                    rendered_html,
                     f"{rel} missing shortened EN placeholder",
                 )
 
