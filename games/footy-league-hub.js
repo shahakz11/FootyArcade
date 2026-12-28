@@ -48,6 +48,7 @@
     '#f59e0b': 'amber',
     '#a3e635': 'lime',
     '#e879f9': 'fuchsia',
+    '#0ea5e9': 'sky',
     '#38bdf8': 'sky',
     '#f97316': 'orange',
     '#10b981': 'emerald',
