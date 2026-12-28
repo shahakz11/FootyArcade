@@ -12,8 +12,9 @@
  *    status: 'error', code: 'lock_timeout', and retryable: true while preserving
  *    existing message text.
  * 3. analytics.js replayOfflineTelemetryQueue preserves queued events when delivery
- *    fails or throws, drops corrupt JSON safely, clears the key after delivery
- *    succeeds, and attaches AbortController signals with no-cors + keepalive.
+ *    fails or throws, drops corrupt JSON safely, clears confirmed chunks after
+ *    delivery succeeds, enforces in-flight and cross-tab locking, and attaches
+ *    AbortController signals with cors + keepalive.
  * 4. outreach-referral.js attaches AbortController signal with no-cors + keepalive.
  * 5. syncPuzzleOverrides prunes expired and excess (>20) fa_overrides_* pairs.
  * 6. _writeJoinedOpenChallenge caps fa_oc_joined_* keys at 25 while preserving
@@ -626,7 +627,7 @@ async function runTests() {
       'Corrupt JSON queue must be removed safely'
     );
 
-    // 7d. Delivery succeeds -> queue cleared, signal + no-cors + keepalive verified
+    // 7d. Delivery succeeds -> queue cleared, signal + cors + keepalive verified
     let capturedAnalyticsInit = null;
     const envSuccess = createFootyUiSandbox({
       initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
@@ -641,9 +642,20 @@ async function runTests() {
       null,
       'Queue must be cleared after replay delivery succeeds'
     );
+    assert.strictEqual(
+      envSuccess.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+      null,
+      'Replay lease must be cleared after replay settles'
+    );
     assert.ok(capturedAnalyticsInit?.signal, 'Analytics beacon fetch must attach AbortSignal');
-    assert.strictEqual(capturedAnalyticsInit?.mode, 'no-cors');
+    assert.strictEqual(capturedAnalyticsInit?.mode, 'cors');
     assert.strictEqual(capturedAnalyticsInit?.keepalive, true);
+    const wireEvents = JSON.parse(capturedAnalyticsInit.body).events;
+    assert.strictEqual(
+      wireEvents.some((e) => '_oqId' in e || '_oqRaw' in e),
+      false,
+      'Internal replay metadata must be stripped from serialized batch envelope'
+    );
 
     // 7e. Outreach referral attaches AbortSignal with no-cors + keepalive
     let capturedOutreachInit = null;
@@ -660,8 +672,334 @@ async function runTests() {
     assert.strictEqual(capturedOutreachInit?.mode, 'no-cors');
     assert.strictEqual(capturedOutreachInit?.credentials, 'omit');
     assert.strictEqual(capturedOutreachInit?.keepalive, true);
+
+    // 7f. Concurrent replayOfflineTelemetryQueue deduplication while in-flight
+    {
+      let resolveFetch;
+      let fetchCalls = 0;
+      const envConcurrent = createFootyUiSandbox({
+        initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+        fetchImpl: () => {
+          fetchCalls++;
+          return new Promise((resolve) => {
+            resolveFetch = resolve;
+          });
+        },
+      });
+      assert.strictEqual(fetchCalls, 1, 'Initial replay must dispatch 1 fetch');
+      assert.ok(
+        envConcurrent.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+        'Replay lease must be held while fetch is in flight'
+      );
+      const secondCount = envConcurrent.FootyUI.replayOfflineTelemetryQueue();
+      assert.strictEqual(secondCount, 0, 'Concurrent replay while in-flight must return 0');
+      assert.strictEqual(fetchCalls, 1, 'Concurrent replay must not duplicate fetch requests');
+      resolveFetch({ ok: true, status: 200, text: async () => '{"status":"success"}' });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        envConcurrent.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        null,
+        'Queue must clear once in-flight replay succeeds'
+      );
+      assert.strictEqual(
+        envConcurrent.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+        null,
+        'Replay lease must be released after in-flight replay settles'
+      );
+    }
+
+    // 7g. Cross-tab localStorage lease blocks active replay; expired lease allows takeover
+    {
+      let blockedFetches = 0;
+      const activeLock = JSON.stringify({ token: 'other_tab_lock', exp: Date.now() + 10000 });
+      const envBlocked = createFootyUiSandbox({
+        initialLocalStorage: {
+          playmaker_offline_telemetry_queue: validQueue,
+          playmaker_offline_telemetry_replay_lock: activeLock,
+        },
+        fetchImpl: async () => {
+          blockedFetches++;
+          return { ok: true, status: 200, text: async () => '{"status":"success"}' };
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(blockedFetches, 0, 'Active cross-tab lease must block replay');
+      assert.strictEqual(
+        envBlocked.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        validQueue,
+        'Blocked tab must leave queue untouched'
+      );
+      assert.strictEqual(
+        envBlocked.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+        activeLock,
+        'Blocked tab must not overwrite active cross-tab lease'
+      );
+
+      // Expired lease allows takeover
+      envBlocked.localStorage.setItem(
+        'playmaker_offline_telemetry_replay_lock',
+        JSON.stringify({ token: 'stale_tab_lock', exp: Date.now() - 1000 })
+      );
+      const replayed = envBlocked.FootyUI.replayOfflineTelemetryQueue();
+      assert.strictEqual(replayed, 1, 'Expired lease must allow replay takeover');
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(blockedFetches, 1, 'Takeover replay must dispatch 1 fetch');
+      assert.strictEqual(
+        envBlocked.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        null,
+        'Takeover replay must clear queue on success'
+      );
+      assert.strictEqual(
+        envBlocked.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+        null,
+        'Takeover replay must release lease after settling'
+      );
+    }
+
+    // 7h. In-flight persistOfflineQ preservation & live event isolation
+    {
+      let resolveFirst;
+      const dispatchedBatches = [];
+      const envInFlight = createFootyUiSandbox({
+        initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+        fetchImpl: (_u, init) => {
+          dispatchedBatches.push(JSON.parse(init.body));
+          if (dispatchedBatches.length === 1) {
+            return new Promise((resolve) => {
+              resolveFirst = resolve;
+            });
+          }
+          return Promise.reject(new Error('live drop during replay'));
+        },
+      });
+      assert.strictEqual(dispatchedBatches.length, 1);
+      // Fire a live event while replay fetch is in flight; its fetch fails so persistOfflineQ appends it
+      envInFlight.FootyUI.trackEvent('share', { method: 'copy', useBeacon: false });
+      envInFlight.FootyUI.flushAnalyticsBatch();
+      await new Promise((r) => setImmediate(r));
+      // Live event must NOT be tagged as offline replay (should carry active page gameId)
+      const liveBatch = dispatchedBatches[1];
+      assert.ok(liveBatch, 'Live batch should have been dispatched');
+      const liveShare = liveBatch.events.find((e) => e.eventName === 'share');
+      assert.strictEqual(
+        liveShare?.gameId,
+        'top_transfers',
+        'Live event fired during async replay must keep active page gameId'
+      );
+      // Now resolve the replay fetch
+      resolveFirst({ ok: true, status: 200, text: async () => '{"status":"success"}' });
+      await new Promise((r) => setImmediate(r));
+      const remaining = JSON.parse(
+        envInFlight.localStorage.getItem('playmaker_offline_telemetry_queue') || '[]'
+      );
+      assert.strictEqual(
+        remaining.some((e) => e.eventName === 'offline_fallback_shown'),
+        false,
+        'Confirmed replayed event must be pruned from queue'
+      );
+      assert.strictEqual(
+        remaining.some((e) => e.eventName === 'share' && typeof e._oqId === 'string'),
+        true,
+        'In-flight event appended by persistOfflineQ must be preserved with _oqId'
+      );
+    }
+
+    // 7i. Partial multi-chunk failure removes only confirmed chunk and avoids duplicates on retry
+    {
+      const sixtyItems = Array.from({ length: 60 }, (_, i) => ({
+        eventName: 'guess',
+        params: { step: i + 1 },
+        timestamp: recentTs,
+        gameId: 'top_transfers',
+        puzzleNum: 10,
+        puzzleId: 1000,
+        url: 'https://playmaker.best/games/top_transfers.html',
+        locale: 'en',
+        ...(i % 2 === 0 ? { _oqId: `seeded_id_${i}` } : {}),
+      }));
+      let chunkCall = 0;
+      const chunkBatches = [];
+      const envMulti = createFootyUiSandbox({
+        initialLocalStorage: { playmaker_offline_telemetry_queue: JSON.stringify(sixtyItems) },
+        fetchImpl: async (_u, init) => {
+          chunkCall++;
+          chunkBatches.push(JSON.parse(init.body).events);
+          if (chunkCall === 1) {
+            return { ok: true, status: 200, text: async () => '{"status":"success"}' };
+          }
+          if (chunkCall === 2) {
+            return { ok: false, status: 500, text: async () => 'Internal Server Error' };
+          }
+          return { ok: true, status: 200, text: async () => '{"status":"success"}' };
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(chunkCall, 2, '60 items must split into 2 chunks (50 + 10)');
+      assert.strictEqual(chunkBatches[0].length, 50);
+      assert.strictEqual(chunkBatches[1].length, 10);
+      assert.strictEqual(
+        chunkBatches.flat().some((e) => '_oqId' in e || '_oqRaw' in e),
+        false,
+        'Wire events must never include _oqId or _oqRaw'
+      );
+      const afterPartial = JSON.parse(
+        envMulti.localStorage.getItem('playmaker_offline_telemetry_queue') || '[]'
+      );
+      assert.strictEqual(
+        afterPartial.length,
+        10,
+        'Only the 10 failed chunk items must remain after chunk 1 succeeds and chunk 2 fails'
+      );
+      assert.deepStrictEqual(
+        afterPartial.map((e) => e.params.step),
+        Array.from({ length: 10 }, (_, i) => 51 + i),
+        'Remaining items must be the exact 10 items from the failed second chunk'
+      );
+      assert.strictEqual(
+        envMulti.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+        null,
+        'Replay lease must be released after partial failure settles'
+      );
+      // Retry replays only the 10 remaining items (plus any buffered live page_view)
+      const retried = envMulti.FootyUI.replayOfflineTelemetryQueue();
+      assert.strictEqual(retried, 10, 'Retry must replay only the 10 remaining items');
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(chunkCall, 3);
+      assert.deepStrictEqual(
+        chunkBatches[2].filter((e) => e.eventName === 'guess').map((e) => e.step),
+        Array.from({ length: 10 }, (_, i) => 51 + i),
+        'Retry batch must deliver only the 10 previously failed items without duplicating chunk 1'
+      );
+      assert.strictEqual(
+        envMulti.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        null,
+        'Queue must be cleared once final chunk succeeds'
+      );
+    }
+
+    // 7j. HTTP 429, HTTP 500, and Apps Script error/lock_timeout/retryable responses retain queue
+    for (const errCase of [
+      {
+        label: 'HTTP 429',
+        res: { ok: false, status: 429, text: async () => '{"status":"error"}' },
+      },
+      { label: 'HTTP 500', res: { ok: false, status: 500, text: async () => 'Server Error' } },
+      {
+        label: 'GAS lock_timeout',
+        res: {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              status: 'error',
+              code: 'lock_timeout',
+              retryable: true,
+              message: 'Document lock timeout',
+            }),
+        },
+      },
+      {
+        label: 'GAS status=error',
+        res: {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ status: 'error', message: 'Invalid payload' }),
+        },
+      },
+      {
+        label: 'GAS retryable=true',
+        res: {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ retryable: true }),
+        },
+      },
+    ]) {
+      const envErr = createFootyUiSandbox({
+        initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+        fetchImpl: async () => errCase.res,
+      });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        envErr.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        validQueue,
+        `${errCase.label}: queue must be retained on failed delivery`
+      );
+      assert.strictEqual(
+        envErr.localStorage.getItem('playmaker_offline_telemetry_replay_lock'),
+        null,
+        `${errCase.label}: replay lease must be released after failed delivery`
+      );
+    }
+
+    // 7k. status: 'ignored' and lightweight { ok: true } mock responses count as delivered
+    for (const okCase of [
+      {
+        label: 'status=ignored',
+        res: {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ status: 'ignored', written: 0 }),
+        },
+      },
+      { label: 'lightweight ok:true mock', res: { ok: true } },
+    ]) {
+      const envOk = createFootyUiSandbox({
+        initialLocalStorage: { playmaker_offline_telemetry_queue: validQueue },
+        fetchImpl: async () => okCase.res,
+      });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        envOk.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        null,
+        `${okCase.label}: queue must be cleared as delivered`
+      );
+    }
+
+    // 7l. Consent changing to denied mid-replay keeps queue deleted even if remaining items exist
+    {
+      let resolveFirst;
+      const twoChunks = Array.from({ length: 55 }, (_, i) => ({
+        eventName: 'guess',
+        params: { step: i + 1 },
+        timestamp: recentTs,
+        gameId: 'top_transfers',
+        puzzleNum: 10,
+        puzzleId: 1000,
+        url: 'https://playmaker.best/games/top_transfers.html',
+        locale: 'en',
+        _oqId: `deny_id_${i}`,
+      }));
+      let calls = 0;
+      const envDenyMid = createFootyUiSandbox({
+        initialLocalStorage: { playmaker_offline_telemetry_queue: JSON.stringify(twoChunks) },
+        fetchImpl: () => {
+          calls++;
+          if (calls === 1) {
+            return new Promise((resolve) => {
+              resolveFirst = resolve;
+            });
+          }
+          return Promise.resolve({ ok: false, status: 500, text: async () => 'fail' });
+        },
+      });
+      envDenyMid.FootyUI.FootyConsent.setConsent('denied');
+      assert.strictEqual(
+        envDenyMid.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        null,
+        'Denying consent must clear queue immediately'
+      );
+      resolveFirst({ ok: true, status: 200, text: async () => '{"status":"success"}' });
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        envDenyMid.localStorage.getItem('playmaker_offline_telemetry_queue'),
+        null,
+        'Settling in-flight replay after consent denial must not write remaining items back'
+      );
+    }
+
     console.log(
-      '✓ 7. replayOfflineTelemetryQueue is non-destructive, drops corrupt JSON, and beacon callers enforce timeouts'
+      '✓ 7. replayOfflineTelemetryQueue enforces locking, per-chunk cleanup, CORS response validation, and beacon timeouts'
     );
   }
 

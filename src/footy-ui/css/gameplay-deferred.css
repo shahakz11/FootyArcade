@@ -40,8 +40,8 @@
   /* Dropdown & autocomplete tokens */
   --fa-dropdown-bg: #1e293b;
   --fa-dropdown-text: #f8fafc;
-  --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.12);
-  --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.2);
+  --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb), 0.12);
+  --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb), 0.2);
   --fa-dropdown-border: rgba(148, 163, 184, 0.18);
   --fa-dropdown-badge-bg: rgba(148, 163, 184, 0.12);
   --fa-dropdown-badge-text: #cbd5e1;
@@ -51,11 +51,11 @@
 
   /* Rarity Badge Theme Tokens (Dark) */
   --fa-rarity-pick-bg: #0f172a;
-  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.55);
-  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb), 0.55);
+  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb));
   --fa-rarity-rarest-bg: #0f172a;
-  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.72);
-  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb), 0.72);
+  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb));
   --fa-rarity-popular-bg: #1e293b;
   --fa-rarity-popular-border: rgba(148, 163, 184, 0.28);
   --fa-rarity-popular-text: #cbd5e1;
@@ -69,7 +69,6 @@
   --fa-rarity-rarest-bg: #ffedd5;
   --fa-rarity-rarest-border: #8c2d0b;
   --fa-rarity-rarest-text: #7c2d12;
-  --fa-rarity-popular-bg: #f1f5f9;
   --fa-rarity-popular-border: rgba(15, 23, 42, 0.4);
   --fa-rarity-popular-text: #1e293b;
 }

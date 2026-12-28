@@ -1739,7 +1739,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         (
             "easy",
             "NIVEL FÁCIL" if is_es else "EASY TIER",
-            "#10b981",
+            "#059669",
             "Fichajes récord, Botas de Oro, compañeros #1 y clásicos inolvidables."
             if is_es
             else "Club & nationality record fees, Golden Boot winners, #1 teammates, and iconic clashes.",
