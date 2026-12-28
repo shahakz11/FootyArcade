@@ -1936,4 +1936,153 @@ test('persists repair_available in Lobby/Stats and renders compact post-game mod
   }
 });
 
+// ────────────────────────────────────────────────────────
+// 8. Backup restore during freeze_ready gap preserves recoverable streak
+// ────────────────────────────────────────────────────────
+test('restoreBackup preserves freeze_ready streak in both replace and merge modes across freeze play and next-day play', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(today, -1);
+  const d2 = shift(today, -2);
+  const tomorrow = shift(today, 1);
+
+  const buildHistory = (startOffset, length) => {
+    const history = {};
+    for (let i = 0; i < length; i++) {
+      const pNum = 100 - i;
+      history[pNum] = {
+        won: true,
+        score: 5,
+        maxScore: 5,
+        date: shift(today, -(startOffset + i)),
+      };
+    }
+    return history;
+  };
+
+  const makeFreezeReadyPayload = () => ({
+    v: 1,
+    app: 'playmaker',
+    exportedAt: `${today}T12:00:00.000Z`,
+    keys: {
+      footy_v2_top_transfers: {
+        played: 10,
+        won: 10,
+        streak: 10,
+        bestStreak: 10,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 100,
+        history: buildHistory(2, 10),
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 10,
+        best: 10,
+        freezes: 1,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    },
+  });
+
+  for (const mode of ['replace', 'merge']) {
+    const initialStore =
+      mode === 'merge'
+        ? {
+            footy_v2_arcade_streak: JSON.stringify({
+              version: 1,
+              current: 0,
+              best: 3,
+              freezes: 0,
+              lastPlayedDate: shift(today, -20),
+              lastEarnedAtStreak: 0,
+              frozenDates: [],
+              repairedDates: [],
+            }),
+          }
+        : {};
+    const h = createHarness({ initialStore });
+    const res = h.FootyUI.restoreBackup(makeFreezeReadyPayload(), { mode });
+    assert.strictEqual(res.ok, true, `${mode} restore must succeed`);
+
+    const stored = h.FootyUI.getArcadeStreakState();
+    assert.strictEqual(
+      stored.current,
+      10,
+      `${mode} restore during freeze_ready gap must persist recoverable streak 10`
+    );
+    assert.strictEqual(stored.freezes, 1);
+    assert.strictEqual(stored.lastPlayedDate, d2);
+    assert.strictEqual(stored.lastEarnedAtStreak, 10);
+
+    // UI metrics must still show currentArcadeStreak: 0 with freeze_ready until today is played
+    const prePlayMetrics = h.FootyUI.computeArcadeStreakMetrics(
+      [JSON.parse(h.localStore.get('footy_v2_top_transfers'))],
+      today
+    );
+    assert.strictEqual(prePlayMetrics.currentArcadeStreak, 0);
+    assert.strictEqual(prePlayMetrics.comebackStatus, 'freeze_ready');
+    assert.strictEqual(prePlayMetrics.recoverableStreak, 10);
+
+    // Playing today consumes the freeze and continues the streak to 11
+    const todayPlay = h.FootyUI.recordArcadeDailyPlay(today);
+    assert.strictEqual(todayPlay.freezeUsed, true, `${mode}: today play must consume freeze`);
+    assert.strictEqual(todayPlay.freezes, 0);
+    assert.strictEqual(todayPlay.current, 11, `${mode}: streak must continue from 10 to 11`);
+    assert.strictEqual(todayPlay.best, 11);
+    assert.strictEqual(todayPlay.lastEarnedAtStreak, 10);
+    assert.ok(todayPlay.frozenDates.includes(d1));
+
+    // Playing tomorrow continues to 12 and keeps lastEarnedAtStreak intact at 10
+    const nextDayPlay = h.FootyUI.recordArcadeDailyPlay(tomorrow);
+    assert.strictEqual(nextDayPlay.freezeUsed, false);
+    assert.strictEqual(nextDayPlay.current, 12);
+    assert.strictEqual(nextDayPlay.best, 12);
+    assert.strictEqual(
+      nextDayPlay.lastEarnedAtStreak,
+      10,
+      `${mode}: next-day play must preserve lastEarnedAtStreak`
+    );
+  }
+
+  // Edge case: repair_available (diff === 2, freezes === 0) must still persist current as 0
+  const hRepair = createHarness();
+  const repairPayload = makeFreezeReadyPayload();
+  repairPayload.keys.footy_v2_arcade_streak.freezes = 0;
+  assert.strictEqual(hRepair.FootyUI.restoreBackup(repairPayload, { mode: 'replace' }).ok, true);
+  assert.strictEqual(
+    hRepair.FootyUI.getArcadeStreakState().current,
+    0,
+    'repair_available restore must save current as 0'
+  );
+
+  // Edge case: frozen_grace (yesterday already frozen) persists gapStreak and does not spend a second freeze
+  const hGrace = createHarness();
+  const gracePayload = makeFreezeReadyPayload();
+  gracePayload.keys.footy_v2_arcade_streak.frozenDates = [d1];
+  assert.strictEqual(hGrace.FootyUI.restoreBackup(gracePayload, { mode: 'replace' }).ok, true);
+  assert.strictEqual(hGrace.FootyUI.getArcadeStreakState().current, 10);
+  const gracePlay = hGrace.FootyUI.recordArcadeDailyPlay(today);
+  assert.strictEqual(gracePlay.freezeUsed, false, 'frozen_grace must not spend a second freeze');
+  assert.strictEqual(gracePlay.freezes, 1);
+  assert.strictEqual(gracePlay.current, 11);
+
+  // Edge case: diff > 2 resets streak to 1 and lastEarnedAtStreak to 0 without spending a freeze
+  const hBroken = createHarness();
+  assert.strictEqual(
+    hBroken.FootyUI.restoreBackup(makeFreezeReadyPayload(), { mode: 'replace' }).ok,
+    true
+  );
+  const brokenPlay = hBroken.FootyUI.recordArcadeDailyPlay(tomorrow);
+  assert.strictEqual(brokenPlay.freezeUsed, false, 'diff > 2 must not spend a freeze');
+  assert.strictEqual(brokenPlay.freezes, 1);
+  assert.strictEqual(brokenPlay.current, 1);
+  assert.strictEqual(brokenPlay.lastEarnedAtStreak, 0);
+});
+
 console.log(`\nAll ${passed} streak freeze, repair, backup, alert, and milestone tests passed!`);
