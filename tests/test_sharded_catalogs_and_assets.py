@@ -853,27 +853,30 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # (dropdown.css, gameplay.css, leaderboard reflow, and mobile hint/skip touch targets
         # live in games/footy-gameplay-deferred.min.css; shared .fa-streak-risk-* rules are
         # consolidated in src/footy-ui/css/streak-risk-banner.css inside
-        # games/footy-ui-deferred.min.css with a 12,500 B raw / 3,100 B gz9 cap)
+        # games/footy-ui-deferred.min.css; cap raised from 12,500 B raw / 3,100 B gz9 to
+        # 13,500 B raw / 3,300 B gz9 for Editorial Sports high-contrast overrides in PR #1167)
         deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
         deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
         self.assertLessEqual(
             deferred_raw_bytes,
-            12500,
-            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 12,500 B budget: {deferred_raw_bytes} B",
+            13500,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 13,500 B budget: {deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             deferred_gz_bytes,
-            3100,
-            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 3,100 B budget: {deferred_gz_bytes} B",
+            3300,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 3,300 B budget: {deferred_gz_bytes} B",
         )
         gameplay_deferred_raw_bytes = len(gameplay_deferred_min_css.encode("utf-8"))
         gameplay_deferred_gz_bytes = len(
             gzip.compress(gameplay_deferred_min_css.encode("utf-8"), compresslevel=9)
         )
+        # Gameplay deferred CSS budget (raw cap raised from 12,500 B to 13,000 B for
+        # high-contrast .fa-post-game-next-cta[data-cta-mode='resume'] styles in PR #1167)
         self.assertLessEqual(
             gameplay_deferred_raw_bytes,
-            12500,
-            f"Gameplay deferred games/footy-gameplay-deferred.min.css raw size exceeded 12,500 B budget: {gameplay_deferred_raw_bytes} B",
+            13000,
+            f"Gameplay deferred games/footy-gameplay-deferred.min.css raw size exceeded 13,000 B budget: {gameplay_deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             gameplay_deferred_gz_bytes,
