@@ -1260,4 +1260,398 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   );
 }
 
+// ── Test 10: pruneEventsRetentionTab_ flushes SpreadsheetApp before Sheets.Spreadsheets.Values.get ──
+{
+  const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+  const oldTs1 = new Date(nowMs - 45 * DAY_MS).toISOString();
+  const oldTs2 = new Date(nowMs - 40 * DAY_MS).toISOString();
+  const freshTs1 = new Date(nowMs - 3 * DAY_MS).toISOString();
+  const freshTs2 = new Date(nowMs - 1 * DAY_MS).toISOString();
+
+  for (const scenario of ['contiguous', 'out_of_order']) {
+    const initialEvents =
+      scenario === 'contiguous'
+        ? [
+            makeEventsHeader(),
+            makeEventRow({
+              ts: oldTs1,
+              gameId: 'passport_fc',
+              puzzleNum: 10,
+              score: 6,
+              maxScore: 6,
+              won: true,
+              outcome: 'win',
+              solveTimeSec: 30,
+            }),
+            makeEventRow({
+              ts: oldTs2,
+              gameId: 'passport_fc',
+              puzzleNum: 11,
+              score: 5,
+              maxScore: 6,
+              won: true,
+              outcome: 'win',
+              solveTimeSec: 35,
+            }),
+            makeEventRow({
+              ts: freshTs1,
+              gameId: 'passport_fc',
+              puzzleNum: 50,
+              score: 6,
+              maxScore: 6,
+              won: true,
+              outcome: 'win',
+              solveTimeSec: 40,
+            }),
+            makeEventRow({
+              ts: freshTs2,
+              gameId: 'club_connect',
+              puzzleNum: 51,
+              score: 4,
+              maxScore: 6,
+              won: false,
+              outcome: 'loss',
+              solveTimeSec: 55,
+            }),
+          ]
+        : [
+            makeEventsHeader(),
+            makeEventRow({
+              ts: freshTs1,
+              gameId: 'passport_fc',
+              puzzleNum: 50,
+              score: 6,
+              maxScore: 6,
+              won: true,
+              outcome: 'win',
+              solveTimeSec: 40,
+            }),
+            makeEventRow({
+              ts: oldTs1,
+              gameId: 'passport_fc',
+              puzzleNum: 10,
+              score: 6,
+              maxScore: 6,
+              won: true,
+              outcome: 'win',
+              solveTimeSec: 30,
+            }),
+            makeEventRow({
+              ts: oldTs2,
+              gameId: 'passport_fc',
+              puzzleNum: 11,
+              score: 5,
+              maxScore: 6,
+              won: true,
+              outcome: 'win',
+              solveTimeSec: 35,
+            }),
+            makeEventRow({
+              ts: freshTs2,
+              gameId: 'club_connect',
+              puzzleNum: 51,
+              score: 4,
+              maxScore: 6,
+              won: false,
+              outcome: 'loss',
+              solveTimeSec: 55,
+            }),
+          ];
+
+    const env = createGasEnv({
+      initialSheets: { Events: initialEvents },
+      initialProperties: { OUTREACH_ROLLUP_EVENTS_WATERMARK: '5' },
+      enableSheetsV4: true,
+    });
+    const eventsSheet = env.sheetsMap.get('Events');
+
+    // Simulate Google Sheets REST server state that only reflects SpreadsheetApp mutations after flush()
+    let committedServerRows = eventsSheet.getRows();
+    const timeline = [];
+
+    const origDeleteRows = eventsSheet.deleteRows.bind(eventsSheet);
+    eventsSheet.deleteRows = (rowPos, howMany) => {
+      timeline.push({ op: 'deleteRows', rowPos, howMany });
+      return origDeleteRows(rowPos, howMany);
+    };
+
+    const origGetRange = eventsSheet.getRange.bind(eventsSheet);
+    eventsSheet.getRange = (sr, sc, nr, nc) => {
+      const range = origGetRange(sr, sc, nr, nc);
+      const origSetValues = range.setValues.bind(range);
+      range.setValues = (vals) => {
+        timeline.push({ op: 'setValues', sr, sc, nr, nc });
+        return origSetValues(vals);
+      };
+      return range;
+    };
+
+    env.sandbox.SpreadsheetApp.flush = () => {
+      timeline.push({ op: 'flush' });
+      committedServerRows = eventsSheet.getRows();
+    };
+
+    env.sandbox.Sheets.Spreadsheets.Values.get = (spreadsheetId, range) => {
+      timeline.push({ op: 'v4.get', range });
+      const headerMatch = range.match(/^'Events'!1:1$/);
+      if (headerMatch) {
+        return { range, values: [committedServerRows[0] ? committedServerRows[0].slice() : []] };
+      }
+      const cellMatch = range.match(/^'Events'!([A-Z]+)(\d+):[A-Z]+(\d+)$/);
+      if (cellMatch) {
+        const colIdx = a1LettersToColIndex(cellMatch[1]);
+        const rowNum = parseInt(cellMatch[2], 10);
+        const row = committedServerRows[rowNum - 1] || [];
+        const val = row[colIdx] !== undefined ? row[colIdx] : '';
+        return { range, values: [[val]] };
+      }
+      return { range, values: [] };
+    };
+
+    // Initial benchmark rollup sets watermark to row 5
+    env.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(env.propsStore.BENCHMARK_ROLLUP_EVENTS_WATERMARK, '5');
+
+    // Clear timeline and prune expired rows
+    timeline.length = 0;
+    const pruneRes = env.sandbox.pruneEventsRetentionTab_(env.doc, nowMs, null);
+    assert.strictEqual(pruneRes.prunedRows, 2, `${scenario}: must prune 2 expired rows`);
+    assert.strictEqual(pruneRes.benchmarkWatermark, 3, `${scenario}: watermark must shift 5 -> 3`);
+
+    const lastDeleteIdx = timeline.map((e) => e.op).lastIndexOf('deleteRows');
+    const firstV4GetIdx = timeline.findIndex((e) => e.op === 'v4.get');
+    const flushBetweenIdx = timeline.findIndex(
+      (e, idx) => e.op === 'flush' && idx > lastDeleteIdx && idx < firstV4GetIdx
+    );
+    assert.ok(lastDeleteIdx !== -1, `${scenario}: expected deleteRows call`);
+    assert.ok(firstV4GetIdx !== -1, `${scenario}: expected Sheets.Spreadsheets.Values.get call`);
+    assert.ok(
+      flushBetweenIdx !== -1,
+      `${scenario}: SpreadsheetApp.flush() must run after deleteRows/setValues and before Sheets.Spreadsheets.Values.get (timeline: ${JSON.stringify(timeline)})`
+    );
+
+    // Verify stored boundary fingerprint matches the post-prune row 3 (freshTs2, game_end)
+    const wmMeta = JSON.parse(env.propsStore.DAILY_BENCHMARK_ROLLUP_WATERMARK_V1);
+    assert.strictEqual(wmMeta.lastProcessedRow, 3);
+    assert.strictEqual(wmMeta.boundaryTimestamp, freshTs2);
+    assert.strictEqual(wmMeta.boundaryEventName, 'game_end');
+
+    // Next incremental rollup with 1 new event must stay incremental (no false mismatch!)
+    const newerTs = new Date(nowMs).toISOString();
+    eventsSheet.appendRawRow(
+      makeEventRow({
+        ts: newerTs,
+        gameId: 'club_connect',
+        puzzleNum: 51,
+        score: 6,
+        maxScore: 6,
+        won: true,
+        outcome: 'win',
+        solveTimeSec: 42,
+      })
+    );
+    committedServerRows = eventsSheet.getRows();
+    const incRes = env.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(
+      incRes.incremental,
+      true,
+      `${scenario}: post-prune rollup must stay incremental without boundary mismatch`
+    );
+    assert.strictEqual(incRes.watermark, 4);
+  }
+
+  console.log(
+    '  ✓ pruneEventsRetentionTab_ flushes SpreadsheetApp after deleteRows/setValues and before Sheets.Spreadsheets.Values.get boundary read'
+  );
+}
+
+// ── Test 11: Non-incremental runDailyBenchmarkRollup preserves historical benchmarks older than 30 days ──
+{
+  const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+  const freshTs1 = new Date(nowMs - 5 * DAY_MS).toISOString();
+  const freshTs2 = new Date(nowMs - 2 * DAY_MS).toISOString();
+  const freshTs3 = new Date(nowMs - 1 * DAY_MS).toISOString();
+
+  const benchmarkHeaders = [
+    'Game ID',
+    'Puzzle Number',
+    'Sample Count',
+    'Win Count',
+    'Partial Count',
+    'Loss Count',
+    'Score Sum',
+    'Max Score',
+    'Solve Time Sum',
+    'Solve Time Count',
+    'Score Histogram JSON',
+    'Slot Picks JSON',
+    'Updated At',
+  ];
+
+  const historicalRow1 = [
+    'passport_fc',
+    10,
+    42,
+    30,
+    7,
+    5,
+    210,
+    6,
+    1800,
+    40,
+    '{"6":30,"4":7,"0":5}',
+    '{}',
+    '2026-04-15T00:00:00.000Z',
+  ];
+  const historicalRow2 = [
+    'top_scorers',
+    12,
+    19,
+    11,
+    3,
+    5,
+    130,
+    10,
+    950,
+    18,
+    '{"10":11}',
+    '{}',
+    '2026-04-20T00:00:00.000Z',
+  ];
+  const staleRecentRow = [
+    'passport_fc',
+    50,
+    1,
+    1,
+    0,
+    0,
+    6,
+    6,
+    40,
+    1,
+    '{"6":1}',
+    '{}',
+    '2026-06-10T00:00:00.000Z',
+  ];
+
+  const env = createGasEnv({
+    initialSheets: {
+      Events: [
+        makeEventsHeader(),
+        makeEventRow({
+          ts: freshTs1,
+          gameId: 'passport_fc',
+          puzzleNum: 50,
+          score: 6,
+          maxScore: 6,
+          won: true,
+          outcome: 'win',
+          solveTimeSec: 40,
+        }),
+        makeEventRow({
+          ts: freshTs2,
+          gameId: 'passport_fc',
+          puzzleNum: 50,
+          score: 4,
+          maxScore: 6,
+          won: false,
+          outcome: 'partial',
+          solveTimeSec: 60,
+        }),
+        makeEventRow({
+          ts: freshTs3,
+          gameId: 'club_connect',
+          puzzleNum: 51,
+          score: 5,
+          maxScore: 6,
+          won: true,
+          outcome: 'win',
+          solveTimeSec: 35,
+        }),
+      ],
+      Daily_Puzzle_Benchmarks: [benchmarkHeaders, historicalRow1, historicalRow2, staleRecentRow],
+    },
+    // Intentionally omit watermark to force a non-incremental full-scan fallback
+  });
+
+  const benchSheet = env.sheetsMap.get('Daily_Puzzle_Benchmarks');
+  let getDataRangeCalls = 0;
+  benchSheet.getDataRange = () => {
+    getDataRangeCalls++;
+    throw new Error('getDataRange() must not be called on Daily_Puzzle_Benchmarks');
+  };
+
+  const fallbackRes = env.sandbox.runDailyBenchmarkRollup();
+  assert.strictEqual(
+    fallbackRes.incremental,
+    false,
+    'Missing watermark must trigger full-scan fallback'
+  );
+  assert.strictEqual(
+    getDataRangeCalls,
+    0,
+    'Full-scan preserve path must never call getDataRange()'
+  );
+  assert.strictEqual(
+    benchSheet.getDeleteRowsCalls().length,
+    0,
+    'Non-incremental fallback must never delete historical benchmark rows'
+  );
+  assert.strictEqual(fallbackRes.updatedRows, 1, 'Expected 1 existing recent row updated in place');
+  assert.strictEqual(fallbackRes.appendedRows, 1, 'Expected 1 new recent row appended');
+  assert.strictEqual(
+    fallbackRes.puzzleCount,
+    4,
+    'Expected 2 historical + 1 updated + 1 appended = 4 rows'
+  );
+
+  const rowsAfter = benchSheet.getRows();
+  assert.strictEqual(rowsAfter.length, 5, 'Header + 4 puzzle rows expected');
+  assert.deepStrictEqual(
+    rowsAfter[1],
+    historicalRow1,
+    'Historical passport_fc #10 row older than 30 days must remain untouched'
+  );
+  assert.deepStrictEqual(
+    rowsAfter[2],
+    historicalRow2,
+    'Historical top_scorers #12 row older than 30 days must remain untouched'
+  );
+  // Row 3 (passport_fc #50) must be recomputed from retained Events (2 plays, NOT merged to 3!)
+  assert.strictEqual(rowsAfter[3][0], 'passport_fc');
+  assert.strictEqual(Number(rowsAfter[3][1]), 50);
+  assert.strictEqual(
+    Number(rowsAfter[3][2]),
+    2,
+    'Retained puzzle must be recomputed accurately without double counting'
+  );
+  assert.strictEqual(
+    Number(rowsAfter[3][6]),
+    10,
+    'Score sum for retained puzzle must be 6 + 4 = 10'
+  );
+  // Row 4 (club_connect #51) must be appended
+  assert.strictEqual(rowsAfter[4][0], 'club_connect');
+  assert.strictEqual(Number(rowsAfter[4][1]), 51);
+  assert.strictEqual(Number(rowsAfter[4][2]), 1);
+
+  // Explicit opt-in destructiveReplace: true still allows operators to intentionally wipe/replace the table
+  const wipeRes = env.sandbox.rebuildDailyBenchmarksFull({ destructiveReplace: true });
+  assert.strictEqual(wipeRes.incremental, false);
+  assert.strictEqual(
+    wipeRes.puzzleCount,
+    2,
+    'destructiveReplace: true must replace table with only retained Events puzzles'
+  );
+  assert.strictEqual(
+    benchSheet.getRows().length,
+    3,
+    'Header + 2 retained puzzles after destructiveReplace'
+  );
+
+  console.log(
+    '  ✓ Non-incremental runDailyBenchmarkRollup preserves historical >30d benchmarks while updating/appending retained puzzles (and supports opt-in destructiveReplace)'
+  );
+}
+
 console.log('✅ All GAS Retention Compaction, Time Guards & Incremental Rollup Tests passed!');

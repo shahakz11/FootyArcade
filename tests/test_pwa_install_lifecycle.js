@@ -100,6 +100,7 @@ function createPwaVmHarness(options = {}) {
 
   const trackedEvents = [];
   const toastMessages = [];
+  const announcements = [];
   const dialogOpens = [];
   const dialogCloses = [];
   const swRegistrations = [];
@@ -315,7 +316,11 @@ function createPwaVmHarness(options = {}) {
     trackEvent(name, params) {
       trackedEvents.push({ name, params });
     },
-    FootyAnnouncer: { announce() {} },
+    FootyAnnouncer: {
+      announce(msg, politeness) {
+        announcements.push({ msg, politeness });
+      },
+    },
     consumeBufferedInstallPrompt: () => null,
     peekBufferedInstallPrompt: () => null,
     hasCompletedAnyPuzzleInStorage,
@@ -373,6 +378,7 @@ function createPwaVmHarness(options = {}) {
     clearedTimeouts,
     trackedEvents,
     toastMessages,
+    announcements,
     dialogOpens,
     dialogCloses,
     loadPwaModule,
@@ -1011,6 +1017,249 @@ async function runTests() {
 
     console.log(
       '✓ 10. First-visit deferral, 1-puzzle unlock, buffered prompt retention, and manual install trigger verified'
+    );
+  }
+
+  // 11. Throwing/rejecting install prompts and missing userChoice outcome
+  {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const expectedGuidance =
+        'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
+
+      // 11a. Banner install click: synchronous prompt() throw, rejecting prompt(), rejecting userChoice
+      const bannerCases = [
+        {
+          label: 'throwing prompt()',
+          makeEvent: () => ({
+            preventDefault() {},
+            prompt() {
+              throw new Error('prompt failed synchronously');
+            },
+            userChoice: Promise.resolve({ outcome: 'accepted' }),
+          }),
+        },
+        {
+          label: 'rejecting prompt()',
+          makeEvent: () => ({
+            preventDefault() {},
+            prompt() {
+              return Promise.reject(new Error('prompt promise rejected'));
+            },
+            userChoice: Promise.resolve({ outcome: 'accepted' }),
+          }),
+        },
+        {
+          label: 'rejecting userChoice',
+          makeEvent: () => {
+            let rejectChoice;
+            const userChoice = new Promise((_resolve, reject) => {
+              rejectChoice = reject;
+            });
+            return {
+              preventDefault() {},
+              prompt() {
+                rejectChoice(new Error('userChoice rejected'));
+              },
+              userChoice,
+            };
+          },
+        },
+      ];
+
+      for (const tc of bannerCases) {
+        const h = createPwaVmHarness({
+          readyState: 'complete',
+          initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+        });
+        h.exports.initPWAInstall(true);
+        h.dispatchWindowEvent('beforeinstallprompt', tc.makeEvent());
+        assert.ok(
+          h.doc.getElementById('fa-pwa-banner-wrap'),
+          `Banner must mount before testing ${tc.label}`
+        );
+
+        await h.doc.getElementById('fa-pwa-btn-install').click();
+
+        assert.strictEqual(
+          h.toastMessages.length,
+          1,
+          `Banner ${tc.label} must display fallback guidance toast`
+        );
+        assert.strictEqual(h.toastMessages[0], expectedGuidance);
+        assert.deepStrictEqual(
+          h.announcements,
+          [{ msg: expectedGuidance, politeness: 'polite' }],
+          `Banner ${tc.label} must announce fallback guidance politely`
+        );
+        assert.strictEqual(
+          h.doc.getElementById('fa-pwa-banner-wrap'),
+          null,
+          `Banner ${tc.label} must remove banner`
+        );
+        assert.strictEqual(
+          h.localStorage.getItem('playmaker_pwa_dismissed'),
+          null,
+          `Banner ${tc.label} must not set 7-day dismissal cooldown`
+        );
+        assert.strictEqual(
+          h.trackedEvents.some((e) => e.name === 'pwa_prompt_dismissed'),
+          false,
+          `Banner ${tc.label} must not fire pwa_prompt_dismissed`
+        );
+
+        // Lock reset: a subsequent beforeinstallprompt can mount and accept cleanly
+        let retryPromptCalls = 0;
+        h.dispatchWindowEvent('beforeinstallprompt', {
+          preventDefault() {},
+          prompt() {
+            retryPromptCalls += 1;
+          },
+          userChoice: Promise.resolve({ outcome: 'accepted' }),
+        });
+        assert.ok(
+          h.doc.getElementById('fa-pwa-banner-wrap'),
+          `Banner must remount on retry after ${tc.label}`
+        );
+        await h.doc.getElementById('fa-pwa-btn-install').click();
+        assert.strictEqual(retryPromptCalls, 1, `Retry after ${tc.label} must invoke prompt()`);
+        assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+      }
+
+      // 11b. Banner userChoice resolving without an outcome property
+      {
+        const h = createPwaVmHarness({
+          readyState: 'complete',
+          initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+        });
+        h.exports.initPWAInstall(true);
+        h.dispatchWindowEvent('beforeinstallprompt', {
+          preventDefault() {},
+          prompt() {},
+          userChoice: Promise.resolve(undefined),
+        });
+        await h.doc.getElementById('fa-pwa-btn-install').click();
+        assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+        assert.strictEqual(h.toastMessages.length, 0);
+      }
+
+      // 11c. triggerManualPWAInstall: synchronous throw, rejecting prompt(), rejecting userChoice
+      const manualCases = [
+        {
+          label: 'throwing prompt()',
+          makeEvent: () => ({
+            preventDefault() {},
+            prompt() {
+              throw new Error('manual prompt throw');
+            },
+            userChoice: Promise.resolve({ outcome: 'accepted' }),
+          }),
+        },
+        {
+          label: 'rejecting prompt()',
+          makeEvent: () => ({
+            preventDefault() {},
+            prompt() {
+              return Promise.reject(new Error('manual prompt reject'));
+            },
+            userChoice: Promise.resolve({ outcome: 'accepted' }),
+          }),
+        },
+        {
+          label: 'rejecting userChoice',
+          makeEvent: () => {
+            let rejectChoice;
+            const userChoice = new Promise((_resolve, reject) => {
+              rejectChoice = reject;
+            });
+            return {
+              preventDefault() {},
+              prompt() {
+                rejectChoice(new Error('manual userChoice reject'));
+              },
+              userChoice,
+            };
+          },
+        },
+      ];
+
+      for (const tc of manualCases) {
+        const h = createPwaVmHarness({ readyState: 'complete' });
+        h.exports.initPWAInstall(true);
+        h.dispatchWindowEvent('beforeinstallprompt', tc.makeEvent());
+
+        const res = await h.exports.triggerManualPWAInstall({
+          entrySource: 'settings_install_row',
+        });
+        assert.strictEqual(
+          res.status,
+          'fallback_toast',
+          `Manual ${tc.label} must resolve to { status: 'fallback_toast' }`
+        );
+        assert.strictEqual(
+          h.toastMessages.length,
+          1,
+          `Manual ${tc.label} must show fallback guidance toast`
+        );
+        assert.strictEqual(h.toastMessages[0], expectedGuidance);
+        assert.deepStrictEqual(
+          h.announcements,
+          [{ msg: expectedGuidance, politeness: 'polite' }],
+          `Manual ${tc.label} must announce fallback guidance politely`
+        );
+        assert.strictEqual(
+          h.localStorage.getItem('playmaker_pwa_dismissed'),
+          null,
+          `Manual ${tc.label} must not set dismissal cooldown`
+        );
+        assert.strictEqual(
+          h.trackedEvents.some((e) => e.name === 'pwa_prompt_dismissed'),
+          false,
+          `Manual ${tc.label} must not fire pwa_prompt_dismissed`
+        );
+
+        // Lock reset: manualPrompting must be false so a subsequent retry is not blocked as 'busy'
+        let retryCalls = 0;
+        h.dispatchWindowEvent('beforeinstallprompt', {
+          preventDefault() {},
+          prompt() {
+            retryCalls += 1;
+          },
+          userChoice: Promise.resolve({ outcome: 'accepted' }),
+        });
+        const retryRes = await h.exports.triggerManualPWAInstall({
+          entrySource: 'settings_install_row',
+        });
+        assert.strictEqual(retryCalls, 1, `Manual retry after ${tc.label} must invoke prompt()`);
+        assert.strictEqual(retryRes.status, 'accepted');
+      }
+
+      // 11d. triggerManualPWAInstall userChoice resolving without an outcome property
+      {
+        const h = createPwaVmHarness({ readyState: 'complete' });
+        h.exports.initPWAInstall(true);
+        h.dispatchWindowEvent('beforeinstallprompt', {
+          preventDefault() {},
+          prompt() {},
+          userChoice: Promise.resolve({}),
+        });
+        const res = await h.exports.triggerManualPWAInstall();
+        assert.strictEqual(res.status, 'dismissed');
+      }
+
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        unhandled.length,
+        0,
+        `Expected zero unhandled rejections, got: ${unhandled.map(String).join('; ')}`
+      );
+    } finally {
+      process.removeListener('unhandledRejection', onUnhandled);
+    }
+    console.log(
+      '✓ 11. Throwing/rejecting banner and manual install prompts show fallback guidance without unhandled rejections'
     );
   }
 

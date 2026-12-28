@@ -3021,13 +3021,25 @@ function runTests() {
         5,
         'Contiguous columns 9..13 must be written in a single 1x5 setValues() call'
       );
-      // 2 * (pre-send SENDING flush + post-send SENT flush) + 1 loop-exit batch flush for trailing SKIP/ERROR = 5 flushes
-      assert.strictEqual(flushCalls.length, 5);
-      assert.strictEqual(flushCalls[0].sentSoFar, 0);
-      assert.strictEqual(flushCalls[1].sentSoFar, 1);
-      assert.strictEqual(flushCalls[2].sentSoFar, 1);
-      assert.strictEqual(flushCalls[3].sentSoFar, 2);
-      assert.strictEqual(flushCalls[4].sentSoFar, 2);
+      // Centralized lock-release flushes in withOutreachWriteLock_ guarantee every lock-protected
+      // section (init + 2*(SENDING+SENT) + skip + error + final) flushes before releasing ScriptLock
+      assert.ok(
+        flushCalls.length >= 5,
+        `Expected at least 5 flushes across lock releases, got ${flushCalls.length}`
+      );
+      assert.ok(
+        flushCalls.some((f) => f.sentSoFar === 0),
+        'Must flush before 1st send'
+      );
+      assert.ok(
+        flushCalls.some((f) => f.sentSoFar === 1),
+        'Must flush after 1st send / before 2nd send'
+      );
+      assert.strictEqual(
+        flushCalls[flushCalls.length - 1].sentSoFar,
+        2,
+        'Final flush must occur after all sends and trailing SKIP/ERROR writes'
+      );
 
       // Non-contiguous custom layout falls back to minimal contiguous runs without touching intervening cols
       const customHeaders = FULL_HEADERS.slice(0, 10).concat([

@@ -405,6 +405,19 @@ async function runTests() {
       assert.strictEqual(esFallback.response._body, 'live:./es/offline.html');
     }
 
+    // Offline uncached /pt and /pt/... routes -> ./pt/offline.html
+    for (const ptUrl of [
+      'https://playmaker.best/pt',
+      'https://playmaker.best/pt/games/uncached.html',
+    ]) {
+      const ptFallback = await harness.dispatchFetch(ptUrl, {
+        mode: 'navigate',
+        destination: 'document',
+      });
+      assert.strictEqual(ptFallback.response.status, 200);
+      assert.strictEqual(ptFallback.response._body, 'live:./pt/offline.html');
+    }
+
     // If offline fallback itself is absent from cache, return HTTP 503 plain text
     harness.cachesByName.get(activeCacheName).delete('./offline.html');
     const bare503 = await harness.dispatchFetch('https://playmaker.best/games/missing.html', {
@@ -413,8 +426,16 @@ async function runTests() {
     });
     assert.strictEqual(bare503.response.status, 503);
     assert.strictEqual(bare503.response._body, 'Offline');
+
+    harness.cachesByName.get(activeCacheName).delete('./pt/offline.html');
+    const ptBare503 = await harness.dispatchFetch('https://playmaker.best/pt/games/missing.html', {
+      mode: 'navigate',
+      destination: 'document',
+    });
+    assert.strictEqual(ptBare503.response.status, 503);
+    assert.strictEqual(ptBare503.response._body, 'Offline');
     console.log(
-      '✓ 3. sw.js HTML navigation handles Network-First, replay, EN/ES fallback, and 503'
+      '✓ 3. sw.js HTML navigation handles Network-First, replay, EN/ES/PT fallback, and 503'
     );
   }
 
