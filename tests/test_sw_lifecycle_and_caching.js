@@ -1163,6 +1163,44 @@ async function runTests() {
         56,
         `${relPath}: ES daily pack must contain 56 URLs, got ${esPack.length}`
       );
+
+      const ptPack = lobbySandbox.FootyLobby.buildDailyPackUrls(
+        lobbySandbox.FootyLobby.FALLBACK_GAMES,
+        'pt'
+      );
+      assert.ok(ptPack.includes('/pt/'), `${relPath}: PT daily pack must include '/pt/'`);
+      assert.ok(!ptPack.includes('/'), `${relPath}: PT daily pack must not include '/'`);
+      assert.ok(!ptPack.includes('/es/'), `${relPath}: PT daily pack must not include '/es/'`);
+      assert.ok(
+        ptPack.includes('/pt/games/top_transfers.html'),
+        `${relPath}: PT daily pack must include '/pt/games/top_transfers.html'`
+      );
+      assert.ok(
+        ptPack.some((u) => u.startsWith('/games/footy-i18n.pt.min.js')),
+        `${relPath}: PT daily pack must include footy-i18n.pt.min.js`
+      );
+      assert.ok(
+        !ptPack.some((u) => u.startsWith('/games/footy-i18n.en.min.js')),
+        `${relPath}: PT daily pack must not include footy-i18n.en.min.js`
+      );
+      assert.strictEqual(
+        ptPack.length,
+        56,
+        `${relPath}: PT daily pack must contain 56 URLs, got ${ptPack.length}`
+      );
+      const ptToastGeneric = lobbySandbox.FootyLobby.getOfflinePackErrorToast('pt', 'network');
+      const ptToastQuota = lobbySandbox.FootyLobby.getOfflinePackErrorToast(
+        'pt',
+        'QuotaExceededError'
+      );
+      assert.ok(
+        ptToastGeneric.includes('Não foi possível salvar sem conexão'),
+        `${relPath}: PT offline pack error toast must be localized in Portuguese`
+      );
+      assert.ok(
+        ptToastQuota.includes('armazenamento do navegador'),
+        `${relPath}: PT quota error toast must reference browser storage in Portuguese`
+      );
     }
 
     console.log(

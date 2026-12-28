@@ -430,10 +430,19 @@
     return /quota|security|storage|notallowed/i.test(String(err || ''));
   }
 
+  function normalizeLobbyLang(lang) {
+    return lang === 'es' ? 'es' : lang === 'pt' ? 'pt' : 'en';
+  }
+
   function getOfflinePackErrorToast(lang, err) {
-    return lang === 'es'
-      ? `No se pudo guardar sin conexión. ${isOfflineStorageError(err) ? 'Revisa el almacenamiento del navegador.' : 'Inténtalo de nuevo.'}`
-      : `Couldn't save offline. ${isOfflineStorageError(err) ? 'Check browser storage settings or free space.' : 'Please try again.'}`;
+    const l = normalizeLobbyLang(lang);
+    if (l === 'es') {
+      return `No se pudo guardar sin conexión. ${isOfflineStorageError(err) ? 'Revisa el almacenamiento del navegador.' : 'Inténtalo de nuevo.'}`;
+    }
+    if (l === 'pt') {
+      return `Não foi possível salvar sem conexão. ${isOfflineStorageError(err) ? 'Verifique o armazenamento do navegador ou libere espaço.' : 'Tente novamente.'}`;
+    }
+    return `Couldn't save offline. ${isOfflineStorageError(err) ? 'Check browser storage settings or free space.' : 'Please try again.'}`;
   }
 
   function resolveAssetVersion() {
@@ -481,17 +490,18 @@
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
   function buildDailyPackUrls(games, lang) {
-    const l = lang === 'es' ? 'es' : 'en';
+    const l = normalizeLobbyLang(lang);
+    const prefix = l === 'en' ? '' : `/${l}`;
     const v = resolveAssetVersion();
     const q = v ? `?v=${encodeURIComponent(v)}` : '';
     const urls = [];
     const seen = new Set();
     const add = (u) => u && !seen.has(u) && (seen.add(u), urls.push(u));
-    add(l === 'es' ? '/es/' : '/');
+    add(prefix ? `${prefix}/` : '/');
     add('/games.json');
     (Array.isArray(games) && games.length ? games : FALLBACK_GAMES).forEach((g) => {
       if (!g?.id || g.status === 'coming_soon') return;
-      add(`${l === 'es' ? '/es' : ''}/games/${g.id}.html`);
+      add(`${prefix}/games/${g.id}.html`);
       add(`/games/engines/${g.id}.min.js${q}`);
     });
     [
@@ -526,7 +536,7 @@
       const p = JSON.parse(String(global.localStorage?.getItem?.(OFFLINE_PACK_KEY) || '').trim());
       if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
       const m = {};
-      for (const k of ['en', 'es']) if (typeof p[k] === 'string' && p[k]) m[k] = p[k];
+      for (const k of ['en', 'es', 'pt']) if (typeof p[k] === 'string' && p[k]) m[k] = p[k];
       return m;
     } catch (_) {
       return {};
@@ -534,19 +544,19 @@
   }
   function writeOfflinePackStamp(l, v, dateKey = getUtcTodayStr()) {
     try {
-      const k = l === 'es' ? 'es' : 'en',
+      const k = normalizeLobbyLang(l),
         m = readOfflinePackMap();
       m[k] = packStamp(k, v, dateKey);
       global.localStorage?.setItem?.(OFFLINE_PACK_KEY, JSON.stringify(m));
     } catch (_) {}
   }
   const isPackReady = (l, v, dateKey = getUtcTodayStr()) => {
-    const k = l === 'es' ? 'es' : 'en';
+    const k = normalizeLobbyLang(l);
     return readOfflinePackMap()[k] === packStamp(k, v, dateKey);
   };
 
   function syncOfflinePackStateForToday(lang) {
-    const l = lang === 'es' ? 'es' : offlinePackState.lang === 'es' ? 'es' : 'en',
+    const l = normalizeLobbyLang(lang || offlinePackState.lang),
       v = resolveAssetVersion(),
       today = getUtcTodayStr(),
       s = offlinePackState,
@@ -564,12 +574,27 @@
   }
 
   const getOfflinePillMeta = (st, lang) => {
-    const isEs = lang === 'es';
+    const l = normalizeLobbyLang(lang);
     return st === 'ready'
-      ? [isEs ? 'Listo Sin Conexión' : 'Offline Ready', CLOUD_CHECK_SVG, true, false]
+      ? [
+          l === 'es' ? 'Listo Sin Conexión' : l === 'pt' ? 'Pronto Offline' : 'Offline Ready',
+          CLOUD_CHECK_SVG,
+          true,
+          false,
+        ]
       : st === 'saving'
-        ? [isEs ? 'Guardando...' : 'Saving...', CLOUD_SAVE_SVG, false, true]
-        : [isEs ? 'Guardar Offline' : 'Save Offline', CLOUD_SAVE_SVG, false, false];
+        ? [
+            l === 'es' ? 'Guardando...' : l === 'pt' ? 'Salvando...' : 'Saving...',
+            CLOUD_SAVE_SVG,
+            false,
+            true,
+          ]
+        : [
+            l === 'es' ? 'Guardar Offline' : l === 'pt' ? 'Salvar Offline' : 'Save Offline',
+            CLOUD_SAVE_SVG,
+            false,
+            false,
+          ];
   };
 
   function syncOfflinePillDom(lang) {
@@ -589,7 +614,7 @@
   function scheduleDailyOfflinePrefetch(getGames, lang) {
     const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
     if (!sw?.ready) return;
-    const l = lang === 'es' ? 'es' : 'en';
+    const l = normalizeLobbyLang(lang);
     const v = resolveAssetVersion();
     const initialDateKey = getUtcTodayStr();
     offlinePackState = {
@@ -1039,7 +1064,8 @@
   function resolveLobbyComebackCtaTarget(comebackStatus, opts) {
     if (!comebackStatus || comebackStatus === 'none') return null;
     const cfg = opts || {},
-      prefix = cfg.lang === 'es' ? '/es/games/' : '/games/',
+      langCode = normalizeLobbyLang(cfg.lang),
+      prefix = langCode === 'en' ? '/games/' : `/${langCode}/games/`,
       snapshot = cfg.snapshot || null,
       statsByGameId = cfg.statsByGameId || null,
       registry = ui()?.GAMES_REGISTRY || [],
@@ -2517,8 +2543,8 @@
 
   function loadGames(config) {
     const opts = config || {};
-    const lang = opts.lang === 'es' ? 'es' : 'en';
-    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const lang = normalizeLobbyLang(opts.lang);
+    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'en' ? 'games.json' : '../games.json');
     const revalidateCatalog = opts.revalidateCatalog === true;
     const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
 
@@ -2905,10 +2931,10 @@
 
   function init(config) {
     const opts = config || {};
-    const lang = opts.lang === 'es' ? 'es' : 'en';
-    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const lang = normalizeLobbyLang(opts.lang);
+    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'en' ? 'games.json' : '../games.json');
     const accentColor = opts.accentColor || '#059669';
-    if (lang === 'es' && typeof FootyI18n !== 'undefined') FootyI18n.setLang?.('es');
+    if (lang !== 'en' && typeof FootyI18n !== 'undefined') FootyI18n.setLang?.(lang);
     const applyAccent = () => {
       if (typeof ui()?.initAccentColor === 'function') {
         ui().initAccentColor(accentColor);
@@ -2944,6 +2970,7 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     buildDailyPackUrls,
+    getOfflinePackErrorToast,
     DAILY_PACK_LAZY_CHUNKS,
     shouldAutoPrefetchDailyPack,
     getCatalogSignature,

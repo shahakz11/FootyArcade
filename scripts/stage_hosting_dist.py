@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, UTC
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -1134,9 +1135,9 @@ def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
 _ANSWERS_HUB_DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _LIVE_PUZZLE_NUMBER_RE = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b")
 _HTML_INTERNAL_HREF_RE = re.compile(r'href="(/[^"]*)"')
-_PERMALINK_HREF_RE = re.compile(r"^/(es/)?games/([a-z0-9_]+)_p(\d+)\.html$")
+_PERMALINK_HREF_RE = re.compile(r"^/((?:es|pt)/)?games/([a-z0-9_]+)_p(\d+)\.html$")
 _CARD_ARTICLE_RE = re.compile(r'<article\b[^>]*class="fa-acard"[^>]*>.*?</article>', flags=re.S)
-_CARD_LIVE_GAME_RE = re.compile(r'href="/(?:es/)?games/([a-z0-9_]+)\.html"')
+_CARD_LIVE_GAME_RE = re.compile(r'href="/(?:(?:es|pt)/)?games/([a-z0-9_]+)\.html"')
 _CARD_PUZZLE_NUM_RE = re.compile(r"\b(?:PUZZLE|RETO)\s+#(\d+)\b")
 
 
@@ -1575,6 +1576,80 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
     return errors
 
 
+_PT_BANNED_ENGLISH_CHROME_RE = re.compile(
+    r"\b("
+    r"How to Play|HOW TO PLAY|Give Up|GIVE UP|GOT IT|Play Past Puzzles|"
+    r"INCORRECT GUESSES|RECORD SIGNINGS|TOP 10 SCORERS|GUESS ANY MISSING|"
+    r"CHUTAR ANY MISSING|CHUTAR THE MYSTERY|MATCH COMPLETED|GAME CONCLUÍDO|"
+    r"LINEUPS SOLVED|THE PLAYER WAS|ANCHOR CLUB|ROUND BREAKDOWN|FINAL SCORE|"
+    r"Daily Football Clube Quiz|Daily Guess the Football|Daily Guess the Jogador|"
+    r"Guess the Mystery Jogador|Mystery Jogador of the Day|Which Club Signed All 5 Players|"
+    r"Jogadors are revealed|Sequential Clues|Guessing the Clube|Instant Win|"
+    r"Per-Round Hints|The Nacionalidade Ladder|Pular this step if stuck|"
+    r"Full Career Path & Answers|Top Modern Era Signings|Top Scorers per League|"
+    r"Hint: Nacionalidade|Hint: Posição|Hint: Shared Clubes|Shared Clube\(s\)|"
+    r"Lives:|Revealed:|PUZZLE #|TOP TRANSFERS|TRANSFER DESTINATION|TOP SCORERS|"
+    r"LIN'EM UP|PASSPORT FC|MORE OR LESS|Prev|Next"
+    r")\b"
+)
+_PT_BANNED_EXACT_BUTTONS = frozenset({"GUESS", "SUBMIT", "SHARE", "SUMMARY", "Prev", "Next"})
+
+
+class _PtBodyChromeScanner(HTMLParser):
+    """Extracts visible body text nodes and user-facing attributes outside scripts/styles."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_body = False
+        self.skip_stack: list[str] = []
+        self.texts: list[str] = []
+        self.attrs: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t == "body":
+            self.in_body = True
+        if t in ("script", "style", "svg", "noscript"):
+            self.skip_stack.append(t)
+            return
+        if not self.in_body or self.skip_stack:
+            return
+        for k, v in attrs:
+            if k in ("placeholder", "aria-label", "title", "alt") and v and v.strip():
+                self.attrs.append((k, v.strip()))
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if self.skip_stack and self.skip_stack[-1] == t:
+            self.skip_stack.pop()
+
+    def handle_data(self, data: str) -> None:
+        if not self.in_body or self.skip_stack:
+            return
+        cleaned = re.sub(r"\s+", " ", data).strip()
+        if cleaned:
+            self.texts.append(cleaned)
+
+
+def _find_pt_english_chrome_leaks(html_text: str) -> list[str]:
+    """Return a list of leaked English UI chrome matches in a PT-BR HTML document."""
+    scanner = _PtBodyChromeScanner()
+    scanner.feed(html_text)
+    leaks: list[str] = []
+    for text in scanner.texts:
+        if text in _PT_BANNED_EXACT_BUTTONS:
+            leaks.append(text)
+            continue
+        m = _PT_BANNED_ENGLISH_CHROME_RE.search(text)
+        if m:
+            leaks.append(m.group(0))
+    for _attr, val in scanner.attrs:
+        m = _PT_BANNED_ENGLISH_CHROME_RE.search(val)
+        if m:
+            leaks.append(m.group(0))
+    return leaks
+
+
 def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
     """Verify all 22 PT-BR trilingual URL groups (12 daily modes + home + 2 LatAm hubs + 7 Lusophone hubs), 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
     if not (dist_dir / "pt" / "games").is_dir():
@@ -1864,6 +1939,27 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
                             errors.append(
                                 f"PT-BR pilot og:image exceeds 150 KB ({og_file.stat().st_size} bytes): {og_rel}"
                             )
+
+    # Validate all PT-BR today pages and 7-day archive pages (_d1 through _d7) for existence,
+    # lang="pt-BR", and zero English UI chrome leaks.
+    for gid in PT_PILOT_GAME_IDS:
+        pt_game_routes = [f"/pt/games/{gid}.html"] + [
+            f"/pt/games/{gid}_d{day}.html" for day in range(1, 8)
+        ]
+        for rel_route in pt_game_routes:
+            page_file = _dist_file_for_route(rel_route)
+            if not page_file.is_file():
+                errors.append(f"Missing PT-BR game/archive page in dist/: {rel_route}")
+                continue
+            html_text = page_file.read_text(encoding="utf-8", errors="ignore")
+            if '<html lang="pt-BR"' not in html_text:
+                errors.append(f'PT-BR game/archive page missing <html lang="pt-BR">: {rel_route}')
+            leaks = _find_pt_english_chrome_leaks(html_text)
+            if leaks:
+                sample = ", ".join(dict.fromkeys(leaks[:5]))
+                errors.append(
+                    f"PT-BR game/archive page leaks English UI chrome ({sample}): {rel_route}"
+                )
 
     allowed_pt_pilot_canonicals = {
         f"{SITE_URL}{rel_path}" for group in trilingual_groups for rel_path in group
