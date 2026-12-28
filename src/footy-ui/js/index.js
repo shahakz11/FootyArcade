@@ -66,7 +66,7 @@ import {
   trackEvent,
   bindGameStartListeners,
 } from './analytics.js';
-import { initGameSuggestions } from './daily-progress.js';
+import { initGameSuggestions, initDailyRolloverBanner } from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
@@ -391,6 +391,7 @@ bootstrapFootyRuntime(
     if (daily) {
       autoInitChallenge();
       initGameSuggestions();
+      initDailyRolloverBanner();
     }
   },
   true

@@ -1273,8 +1273,9 @@ export function FootyModal(cfg, facade) {
     };
     const statusByGameId = new Map();
     let dailySnapshot = null;
+    let rolledOver = false;
     const snapshotOpts = () => ({
-      ...(isArchivePath ? {} : { excludeGameId: activeGameId }),
+      ...(isArchivePath || rolledOver ? {} : { excludeGameId: activeGameId }),
       context: 'game',
       lang,
       ...(statusByGameId.size ? { statusByGameId } : {}),
@@ -1743,28 +1744,33 @@ export function FootyModal(cfg, facade) {
 
     // Arcade Streak, Freeze Count, & Milestone Detection (3, 7, 14, 30, 50, 100 days)
     let arcadeStreakMilestone = null;
-    if (modalCard) {
-      const lastUpdate = getLastArcadeStreakUpdate();
+    const renderArcadeStreakRow = ({ isRollover = false } = {}) => {
+      if (!modalCard) return;
+      const lastUpdate = isRollover ? null : getLastArcadeStreakUpdate();
       const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
-      const curArcade = Number.isFinite(opts.arcadeStreak)
-        ? Number(opts.arcadeStreak)
-        : Math.max(metrics.currentArcadeStreak, lastUpdate?.current || 0);
+      const curArcade =
+        !isRollover && Number.isFinite(opts.arcadeStreak)
+          ? Number(opts.arcadeStreak)
+          : Math.max(metrics.currentArcadeStreak, lastUpdate?.current || 0);
       const bestArcade = Math.max(metrics.bestArcadeStreak, curArcade);
-      const freezes = Number.isFinite(opts.streakFreezes)
-        ? Number(opts.streakFreezes)
-        : (lastUpdate?.freezes ?? metrics.freezes);
+      const freezes =
+        !isRollover && Number.isFinite(opts.streakFreezes)
+          ? Number(opts.streakFreezes)
+          : (lastUpdate?.freezes ?? metrics.freezes);
       const maxFreezes = metrics.maxFreezes || 2;
-      arcadeStreakMilestone =
-        Number.isFinite(opts.arcadeStreakMilestone) &&
-        STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
-          ? Number(opts.arcadeStreakMilestone)
-          : lastUpdate &&
-              !lastUpdate.alreadyCounted &&
-              STREAK_MILESTONES.includes(lastUpdate.milestone)
-            ? lastUpdate.milestone
-            : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
-              ? curArcade
-              : null;
+      if (!isRollover) {
+        arcadeStreakMilestone =
+          Number.isFinite(opts.arcadeStreakMilestone) &&
+          STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+            ? Number(opts.arcadeStreakMilestone)
+            : lastUpdate &&
+                !lastUpdate.alreadyCounted &&
+                STREAK_MILESTONES.includes(lastUpdate.milestone)
+              ? lastUpdate.milestone
+              : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
+                ? curArcade
+                : null;
+      }
 
       const showModalRepairStrip = Boolean(
         metrics.comebackStatus === 'repair_available' &&
@@ -1888,7 +1894,8 @@ export function FootyModal(cfg, facade) {
 
       // Legacy duplicate streak milestone node is consolidated into #fa-modal-milestone-banner
       $id('modal-streak-milestone')?.remove?.();
-    }
+    };
+    renderArcadeStreakRow({ isRollover: false });
 
     const toFiniteNum = (v) => {
       if (v === undefined || v === null || v === '') return null;
@@ -4006,6 +4013,14 @@ export function FootyModal(cfg, facade) {
               ? `<button type="button" id="fa-modal-reminder-active" class="fa-modal-reminder-btn fa-modal-reminder-active">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(activeReminderText)}</span></button>`
               : `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
+            const rolloverRefreshHtml =
+              rolledOver && !isArchivePath && !activeLeague
+                ? `<div id="fa-modal-rollover-banner" class="fa-modal-rollover-banner" role="status">` +
+                  `<span class="fa-modal-rollover-title">${escapeStatsHtml(uiT('rollover_title', "Today's new puzzle is live!"))}</span>` +
+                  `<button type="button" id="fa-modal-rollover-refresh-btn" class="fa-modal-rollover-refresh-btn">${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</button>` +
+                  `</div>`
+                : '';
+
             if (isDailySweep) {
               const segCount = Math.max(1, snapshot.total || 12);
               const sweepSegmentsHtml = Array.from(
@@ -4013,6 +4028,7 @@ export function FootyModal(cfg, facade) {
                 () => '<span class="fa-modal-sweep-seg" aria-hidden="true"></span>'
               ).join('');
               progressEl.innerHTML =
+                rolloverRefreshHtml +
                 `<div class="fa-modal-daily-progress-header fa-modal-sweep-header">` +
                 `<div class="fa-modal-daily-progress-meta">` +
                 `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
@@ -4021,6 +4037,7 @@ export function FootyModal(cfg, facade) {
                 `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
             } else {
               progressEl.innerHTML =
+                rolloverRefreshHtml +
                 `<div class="fa-modal-daily-progress-header">` +
                 `<div class="fa-modal-daily-progress-meta">` +
                 `<span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
@@ -4028,6 +4045,14 @@ export function FootyModal(cfg, facade) {
                 `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
                 `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
             }
+
+            qId(progressEl, 'fa-modal-rollover-refresh-btn')?.addEventListener?.('click', () => {
+              trackEvent('daily_rollover_modal_refresh', {
+                from_game: activeGameId || 'unknown',
+                locale: snapshot.locale,
+              });
+              window.location?.reload?.();
+            });
 
             const timerEl = qId(progressEl, 'fa-modal-reset-timer');
             if (timerEl) {
@@ -4037,11 +4062,13 @@ export function FootyModal(cfg, facade) {
                 },
                 1000,
                 () => {
+                  rolledOver = true;
                   statusByGameId.clear();
                   dailySnapshot = null;
+                  renderArcadeStreakRow({ isRollover: true });
                   renderDailyProgressSection(null);
                   ensurePostGameBar({
-                    activeGameId,
+                    activeGameId: null,
                     isArchivePath,
                     activeLeague,
                     leagueApi,
@@ -4050,7 +4077,7 @@ export function FootyModal(cfg, facade) {
                     getActiveLobbyState,
                   });
                   try {
-                    initGameSuggestions({ currentGame: activeGameId });
+                    initGameSuggestions({ currentGame: null });
                   } catch (_) {}
                 }
               );
@@ -4083,7 +4110,7 @@ export function FootyModal(cfg, facade) {
               );
 
             const dailyCta = resolveNextGameCta({
-              activeGameId,
+              activeGameId: rolledOver ? null : activeGameId,
               isArchivePath,
               activeLeague: null,
               leagueApi,

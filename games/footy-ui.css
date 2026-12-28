@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=150) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=151) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1764,6 +1764,136 @@ html[lang=es] .fa-offline-pill {
 [data-contrast=high] .fa-offline-pill:not(.is-ready) {
   border-color: var(--fa-border-strong);
   color: var(--fa-text-strong);
+}
+.fa-rollover-banner {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 auto 0.85rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(5, 150, 105, 0.45);
+  border-left: 4px solid #059669;
+  background: rgba(5, 150, 105, 0.1);
+  color: var(--fa-text-strong);
+}
+.fa-rollover-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.fa-rollover-banner-title {
+  font-family: var(--fa-font-display, "Barlow Condensed", sans-serif);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: #065f46;
+}
+.fa-rollover-banner-desc {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--fa-text-primary);
+}
+.fa-rollover-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.4rem;
+}
+.fa-rollover-banner-cta,
+.fa-rollover-banner-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.fa-rollover-banner-cta {
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  border: 1px solid #047857;
+  background: #059669;
+  color: #ffffff;
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+.fa-rollover-banner-cta:hover {
+  filter: brightness(1.06);
+}
+.fa-rollover-banner-cta:active {
+  transform: scale(0.98);
+}
+.fa-rollover-banner-dismiss {
+  min-width: 44px;
+  border-radius: 0.55rem;
+  border: 0;
+  background: transparent;
+  color: var(--fa-text-muted);
+}
+.fa-rollover-banner-dismiss:hover {
+  color: var(--fa-text-strong);
+  background: var(--fa-surface-subtle-hover-bg);
+}
+.fa-rollover-banner-cta:focus-visible,
+.fa-rollover-banner-dismiss:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 5, 150, 105));
+  outline-offset: 2px;
+}
+:root[data-theme=dark] .fa-rollover-banner {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.5);
+  border-left-color: #10b981;
+}
+:root[data-theme=dark] .fa-rollover-banner-title {
+  color: #6ee7b7;
+}
+:root[data-theme=dark] .fa-rollover-banner-cta {
+  border-color: #10b981;
+  background: #10b981;
+  color: #022c22;
+}
+:root[data-contrast=high] .fa-rollover-banner {
+  border-width: 2px;
+  border-left-width: 5px;
+}
+@media (max-width: 639px) {
+  .fa-rollover-banner {
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    padding: 0.65rem 0.8rem;
+  }
+  .fa-rollover-banner-copy {
+    padding-right: 2.75rem;
+  }
+  .fa-rollover-banner-dismiss {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+  }
+  .fa-rollover-banner-actions {
+    width: 100%;
+  }
+  .fa-rollover-banner-cta {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 /* src/footy-ui/css/feedback-and-focus.css */
