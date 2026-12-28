@@ -924,6 +924,11 @@ function runTests() {
       'file:///etc/passwd',
       'https://user@fotmob.com/',
       'https://fotmob.com:8080/',
+      'https://fotmob.com:8443/',
+      'http://fotmob.com:443/',
+      'https://fotmob.com:80/',
+      'https://fotmob.com:/',
+      'http://[::1]:80/',
     ];
 
     for (const target of blockedTargets) {
@@ -959,6 +964,107 @@ function runTests() {
     }
     console.log(
       `  ✓ All ${blockedTargets.length} SSRF/cross-domain redirect targets are rejected before fetching`
+    );
+  }
+
+  // 7b. Explicit scheme-default ports (:443 on https, :80 on http) are stripped and allowed;
+  //     mismatched, bare, empty, and non-standard ports are rejected
+  {
+    const { sandbox, fetchedUrls } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      urlFetchHandler: (url) => {
+        if (url === 'http://fotmob.com') {
+          return {
+            getResponseCode: () => 301,
+            getHeaders: () => ({ Location: 'http://www.fotmob.com:80/news' }),
+            getContentText: () => '',
+          };
+        }
+        if (url === 'http://www.fotmob.com/news') {
+          return {
+            getResponseCode: () => 301,
+            getHeaders: () => ({ Location: 'https://www.fotmob.com:443/contact' }),
+            getContentText: () => '',
+          };
+        }
+        return {
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () => '<html><body>ok</body></html>',
+        };
+      },
+    });
+
+    assert.strictEqual(
+      sandbox.validateAndNormalizeDomain('https://www.fotmob.com:443/'),
+      'fotmob.com'
+    );
+    assert.strictEqual(sandbox.validateAndNormalizeDomain('http://fotmob.com:80'), 'fotmob.com');
+    for (const badDom of [
+      'fotmob.com:443',
+      'fotmob.com:80',
+      'http://fotmob.com:443',
+      'https://fotmob.com:80',
+      'https://fotmob.com:',
+      'https://fotmob.com:8443',
+      'http://[::1]:80',
+      'https://user@fotmob.com:443',
+    ]) {
+      assert.throws(
+        () => sandbox.validateAndNormalizeDomain(badDom),
+        /Dominio inválido/,
+        `Expected validateAndNormalizeDomain to reject ${badDom}`
+      );
+    }
+
+    const parsedHttps = sandbox.parseHttpUrl('https://www.fotmob.com:443/contact?x=1');
+    assert.strictEqual(parsedHttps.authority, 'www.fotmob.com');
+    assert.strictEqual(parsedHttps.baseUrl, 'https://www.fotmob.com');
+    assert.strictEqual(parsedHttps.normalizedUrl, 'https://www.fotmob.com/contact?x=1');
+
+    const parsedHttp = sandbox.parseHttpUrl('http://fotmob.com:80/news');
+    assert.strictEqual(parsedHttp.authority, 'fotmob.com');
+    assert.strictEqual(parsedHttp.normalizedUrl, 'http://fotmob.com/news');
+
+    assert.strictEqual(sandbox.parseHttpUrl('http://fotmob.com:443/'), null);
+    assert.strictEqual(sandbox.parseHttpUrl('https://fotmob.com:80/'), null);
+    assert.strictEqual(sandbox.parseHttpUrl('https://fotmob.com:/'), null);
+    assert.strictEqual(sandbox.parseHttpUrl('http://[::1]:80/'), null);
+    assert.strictEqual(sandbox.parseHttpUrl('https://fotmob.com:8443/'), null);
+
+    assert.strictEqual(
+      sandbox.isAllowedSameSiteRedirectTarget('https://www.fotmob.com:443/contact', 'fotmob.com'),
+      true
+    );
+    assert.strictEqual(
+      sandbox.isAllowedSameSiteRedirectTarget('http://fotmob.com:80/news', 'fotmob.com'),
+      true
+    );
+    assert.strictEqual(
+      sandbox.isAllowedSameSiteRedirectTarget('http://fotmob.com:443/news', 'fotmob.com'),
+      false
+    );
+    assert.strictEqual(
+      sandbox.isAllowedSameSiteRedirectTarget('https://fotmob.com:80/news', 'fotmob.com'),
+      false
+    );
+
+    const redirResult = sandbox.fetchWithBoundedSameSiteRedirects(
+      'http://fotmob.com',
+      'fotmob.com',
+      {}
+    );
+    assert.strictEqual(redirResult.abortedReason, null);
+    assert.strictEqual(redirResult.statusCode, 200);
+    assert.strictEqual(redirResult.finalUrl, 'https://www.fotmob.com/contact');
+    assert.strictEqual(redirResult.baseUrl, 'https://www.fotmob.com');
+    assert.deepStrictEqual(fetchedUrls, [
+      'http://fotmob.com',
+      'http://www.fotmob.com/news',
+      'https://www.fotmob.com/contact',
+    ]);
+    console.log(
+      '  ✓ Scheme-default ports (:443 on https, :80 on http) are stripped across domain/URL/redirect validators'
     );
   }
 
