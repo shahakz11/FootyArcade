@@ -472,7 +472,7 @@
     'modal-O5EOXL6E.js',
     'onboarding-OFVKFZPC.js',
     'settings-FGXLZH4C.js',
-    'share-76AEC7RS.js',
+    'share-V3MJAS4U.js',
     'stats-IAVKPAJH.js',
     'var-NLQYRD2S.js',
   ];

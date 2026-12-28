@@ -48,13 +48,13 @@ const _loadI18n = (kind, check) =>
       done = 1;
       clearTimeout(t);
       s.remove?.();
-      (ok === 1 && (!check || check()) ? res : rej)(_i18n());
+      (ok === 1 && (!check || check()) ? res : rej)();
     };
     const t = setTimeout(end, 3e3);
     s.src = ex
       ? ex.replace('i18n-shell.', `i18n-${kind}.`)
       : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
-    s.async = true;
+    s.async = 1;
     s.onload = () => end(1);
     s.onerror = end;
     d.head.appendChild(s);
@@ -71,17 +71,15 @@ const _ensureI18n = async () => {
   )
     await _loadModals().catch(_noop);
 };
-const _open = (load, fn, err = notifyLoadError) =>
-  Promise.all([load(), _ensureI18n()]).then(([m]) => fn(m), err);
+const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
+const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, err);
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
-const loadLeaderboard = _once(() =>
-  Promise.all([import('./leaderboard.js'), _ensureI18n()]).then(([m]) => m)
-);
+const loadLeaderboard = _once(() => _withI18n(import('./leaderboard.js')));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
 const mountSettingsTrigger = () =>
@@ -119,7 +117,7 @@ bootstrapFootyRuntime(
   () => {
     const d = _g.document;
     if (!runtimeState.delegatedTriggers && d) {
-      runtimeState.delegatedTriggers = true;
+      runtimeState.delegatedTriggers = 1;
       d.addEventListener?.('click', (e) => {
         const t = e?.target;
         const el = (t?.closest ? t : t?.parentNode)?.closest?.(

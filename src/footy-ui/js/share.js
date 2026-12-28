@@ -52,16 +52,22 @@ const _emojiGrid = (o, outcome) =>
     ? remapEmojiGrid(o.customEmojiGrid)
     : buildEmojiGrid(o.score ?? 0, o.maxScore ?? 10, !!o.won, outcome === 'partial');
 const _rarityTier = (o) => o.rarityTier || (o.rarityTierKey ? _tKey(o.rarityTierKey, '') : '');
+const _w = () => (typeof window < 'u' ? window : null);
+const _low = (v) =>
+  String(v || '')
+    .trim()
+    .toLowerCase();
 const _activeLeague = (gameId, rawPath) => {
-  const active = typeof window < 'u' ? window.FootyLeagueMode?.active : null;
-  const path = rawPath ?? (typeof window < 'u' ? window.location?.pathname || '' : '');
+  const w = _w();
+  const active = w?.FootyLeagueMode?.active || null;
+  const path = rawPath ?? (w?.location?.pathname || '');
   return active?.slug &&
     !/_(?:p|d)\d+\.html$/i.test(path) &&
     (!active.gameId || !gameId || active.gameId === gameId)
     ? active
     : null;
 };
-const _challengeApi = () => (typeof window < 'u' ? window.FootyUI?._challengeApi : null);
+const _challengeApi = () => _w()?.FootyUI?._challengeApi || null;
 const _lastShareAt = {};
 const _throttle = (k) => {
   const now = Date.now();
@@ -70,8 +76,9 @@ const _throttle = (k) => {
   return false;
 };
 function _defaultBaseUrl() {
-  if (typeof window > 'u' || !window.location) return `${_PLAYMAKER_ORIGIN}/`;
-  const { hostname: h, pathname: p, search = '', href } = window.location;
+  const loc = _w()?.location;
+  if (!loc) return `${_PLAYMAKER_ORIGIN}/`;
+  const { hostname: h, pathname: p, search = '', href } = loc;
   return h === 'playmaker.best' || h === 'www.playmaker.best' || !p || p === '/'
     ? href
     : _PLAYMAKER_ORIGIN + (p.startsWith('/') ? p : '/' + p) + search;
@@ -122,14 +129,13 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     const resolvedPuzzleNum = resolvePuzzleNum(parsed.pathname);
     const isSameOriginOrLocal =
       /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(parsed.hostname) ||
-      (typeof window < 'u' && parsed.hostname === window.location?.hostname);
+      parsed.hostname === _w()?.location?.hostname;
 
     const psp = parsed.searchParams;
-    const isPassAndPlayMode = (psp.get('mode') || '').trim().toLowerCase() === 'pass-and-play';
-    const queryLeague = (psp.get('league') || '').trim().toLowerCase();
+    const isPassAndPlayMode = _low(psp.get('mode')) === 'pass-and-play';
+    const queryLeague = _low(psp.get('league'));
     const activeLeague = _activeLeague(resolvedGameId, parsed.pathname);
-    const leagueSlug =
-      queryLeague || (activeLeague ? String(activeLeague.slug).trim().toLowerCase() : '');
+    const leagueSlug = queryLeague || _low(activeLeague?.slug);
 
     let targetUrl;
     if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
@@ -256,7 +262,7 @@ function _resolveRawShareUrl(opts) {
     const parsed = new URL(raw, _PLAYMAKER_ORIGIN);
     parsed.searchParams.set('mode', 'pass-and-play');
     if (opts.passAndPlay.packSlug && !parsed.searchParams.get('league')) {
-      parsed.searchParams.set('league', String(opts.passAndPlay.packSlug).trim().toLowerCase());
+      parsed.searchParams.set('league', _low(opts.passAndPlay.packSlug));
     }
     return parsed.toString();
   } catch (_) {
@@ -490,9 +496,9 @@ export function buildShareText(rawOpts, source) {
           : t('Historic Lineup', 'Alineación Histórica', 'Escalação Histórica'));
       subLine = `🏆 ${clash}`;
       statusLine = sbu(
-        allFound('STARTERS', 'TITULARES', 'TITULARES'),
+        allFound('STARTERS', 'TITULARES'),
         surv('LINEUP', 'ALINEACIÓN', 'ESCALAÇÃO'),
-        t('starters solved', 'titulares acertados', 'titulares acertados')
+        t('starters solved', 'titulares acertados')
       );
       break;
     }
