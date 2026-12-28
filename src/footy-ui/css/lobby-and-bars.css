@@ -233,24 +233,80 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
     margin-bottom: 10px;
   }
   .fa-filter-meta {
-    gap: 4px 6px;
+    flex-wrap: nowrap;
+    gap: 4px;
   }
   .fa-lobby-heading {
-    font-size: 0.65rem;
-    letter-spacing: 0.06em;
+    font-size: 0.625rem;
+    letter-spacing: 0.04em;
+    min-width: 0;
   }
   .fa-filter-meta-controls {
-    gap: 6px;
+    gap: 5px;
+    flex-shrink: 0;
   }
   .fa-filter-toggle {
-    padding: 4px 9px;
-    gap: 4px;
-    font-size: 0.69rem;
+    padding: 4px 8px;
+    gap: 3px;
+    font-size: 0.68rem;
     white-space: nowrap;
   }
   .fa-filter-count {
     font-size: 0.62rem;
     white-space: nowrap;
+  }
+  .fa-filter-count[data-compact-count] {
+    font-size: 0;
+  }
+  .fa-filter-count[data-compact-count]::after {
+    content: attr(data-compact-count);
+    font-size: 0.64rem;
+  }
+}
+@media (max-width: 360px) {
+  .fa-lobby-filters {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .fa-lobby-heading {
+    font-size: 0.575rem;
+    letter-spacing: 0.02em;
+  }
+  .fa-filter-meta-controls {
+    gap: 4px;
+  }
+  .fa-filter-toggle {
+    padding: 4px 6px;
+    font-size: 0.64rem;
+  }
+  .fa-filter-count[data-compact-count]::after {
+    font-size: 0.58rem;
+  }
+  .fa-card-primary-link {
+    padding: 12px 14px 10px;
+  }
+  .fa-card-primary-link > .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.45rem;
+  }
+  .fa-lobby-card-icon {
+    font-size: 1.5rem;
+    padding: 6px;
+  }
+  .fa-card-primary-link p.fa-wrap-card-copy {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.78rem;
+    line-height: 1.3;
+  }
+  .fa-card-format-cue {
+    margin-top: 4px;
+    font-size: 0.65rem;
+  }
+  .fa-card-primary-link > div:last-child {
+    padding-top: 8px;
+    margin-top: 8px;
   }
 }
 .fa-filter-check {
