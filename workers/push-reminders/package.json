@@ -1,5 +1,9 @@
 {
   "name": "playmaker-push-reminders",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "check:deploy": "node ../../scripts/verify_push_config.js --require-worker-provisioned",
+    "deploy": "npm run check:deploy && wrangler deploy"
+  }
 }

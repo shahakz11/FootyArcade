@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v148';
+const CACHE_NAME = 'playmaker-v149';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,22 +20,22 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=148',
-  './games/footy-ui.min.css?v=148',
-  './games/fonts/material-symbols-outlined.woff2?v=148',
-  './games/footy-i18n-shell.en.min.js?v=148',
-  './games/footy-i18n-shell.es.min.js?v=148',
-  './games/footy-i18n-shell.pt.min.js?v=148',
-  './games/footy-shell.min.js?v=148',
-  './games/footy-ui.min.js?v=148',
+  './games/tailwind.min.css?v=149',
+  './games/footy-ui.min.css?v=149',
+  './games/fonts/material-symbols-outlined.woff2?v=149',
+  './games/footy-i18n-shell.en.min.js?v=149',
+  './games/footy-i18n-shell.es.min.js?v=149',
+  './games/footy-i18n-shell.pt.min.js?v=149',
+  './games/footy-shell.min.js?v=149',
+  './games/footy-ui.min.js?v=149',
   './games/chunks/chunk-HMEQKLQJ.js',
   './games/chunks/chunk-SUFWFO6K.js',
   './games/chunks/chunk-W6CXWXHT.js',
   './games/chunks/chunk-Z7EGFPSG.js',
   './games/chunks/delegated-analytics-EZAFEYLV.js',
   './games/chunks/header-overflow-C67Z5V3N.js',
-  './games/footy-lobby.min.js?v=148',
-  './games/footy-sfx.min.js?v=148',
+  './games/footy-lobby.min.js?v=149',
+  './games/footy-sfx.min.js?v=149',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -253,6 +253,16 @@ function matchesPushLocalePath(pathname, locale) {
   });
 }
 
+function isActiveGameRoute(pathname) {
+  const p = String(pathname || '');
+  return /^\/(?:(?:es|pt)\/)?games\/[^/]+(?:\.html)?$/i.test(p);
+}
+
+function isLobbyRoute(pathname) {
+  const p = String(pathname || '/');
+  return /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(p);
+}
+
 function resolveSafePushAssetPath(rawPath, fallback = DEFAULT_PUSH_ICON) {
   if (typeof rawPath !== 'string') return fallback;
   const candidate = rawPath.trim();
@@ -293,6 +303,19 @@ function resolveSafePushUrl(rawUrl, locale) {
     // Fall back to localized lobby URL below
   }
   return new URL(fallback, self.location.origin).href;
+}
+
+function buildPushLaunchUrl(rawUrl, locale) {
+  const safeHref = resolveSafePushUrl(rawUrl, locale);
+  try {
+    const parsed = new URL(safeHref);
+    if (isLobbyRoute(parsed.pathname) && !parsed.searchParams.has('next_unplayed')) {
+      parsed.searchParams.set('next_unplayed', '1');
+    }
+    return parsed.href;
+  } catch {
+    return safeHref;
+  }
 }
 
 self.addEventListener('push', (event) => {
@@ -354,7 +377,7 @@ self.addEventListener('notificationclick', (event) => {
 
   const data = (notification && notification.data) || {};
   const locale = normalizePushLocale(data.locale);
-  const targetUrl = resolveSafePushUrl(data.url, locale);
+  const launchUrl = buildPushLaunchUrl(data.url, locale);
   const localePrefix = (PUSH_DEFAULT_COPY[locale] && PUSH_DEFAULT_COPY[locale].prefix) || '/';
 
   const work = (async () => {
@@ -382,9 +405,15 @@ self.addEventListener('notificationclick', (event) => {
       });
 
       if (matchingClient) {
-        if (typeof matchingClient.navigate === 'function') {
+        let onActiveGame;
+        try {
+          onActiveGame = isActiveGameRoute(new URL(matchingClient.url).pathname);
+        } catch {
+          onActiveGame = false;
+        }
+        if (!onActiveGame && typeof matchingClient.navigate === 'function') {
           try {
-            await matchingClient.navigate(targetUrl);
+            await matchingClient.navigate(launchUrl);
           } catch {
             // Focus existing client even if navigate is unavailable or rejected
           }
@@ -397,7 +426,7 @@ self.addEventListener('notificationclick', (event) => {
     }
 
     if (self.clients && typeof self.clients.openWindow === 'function') {
-      return self.clients.openWindow(targetUrl || new URL(localePrefix, self.location.origin).href);
+      return self.clients.openWindow(launchUrl || buildPushLaunchUrl(localePrefix, locale));
     }
     return null;
   })();

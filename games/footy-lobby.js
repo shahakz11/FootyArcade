@@ -464,18 +464,18 @@
     'chunk-FTBIFRXP.js',
     'chunk-G2RUMSTS.js',
     'chunk-GQ4XRFJW.js',
+    'chunk-IY4Q3YRO.js',
     'chunk-J344KZ37.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-PKO3CQG5.js',
-    'chunk-W62CVRSJ.js',
     'chunk-Z7H34UFK.js',
     'daily-scorecard-share-74WAI6VI.js',
-    'modal-QYNNE6EV.js',
+    'modal-VNYXRFID.js',
     'onboarding-OHTHAQ3N.js',
-    'settings-HBIAKOP4.js',
+    'settings-OW5E6V3S.js',
     'share-WMZHNZ5Y.js',
-    'stats-WFXMQPS3.js',
+    'stats-AWRBNIHG.js',
     'var-SHGPNL3K.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1399,7 +1399,7 @@
 
   function renderDailyProgressStrip(opts) {
     const cfg = opts || {};
-    const lang = cfg.lang === 'es' ? 'es' : 'en';
+    const lang = cfg.lang === 'es' ? 'es' : cfg.lang === 'pt' ? 'pt' : 'en';
     const isEs = lang === 'es';
     const strip =
       typeof document !== 'undefined' ? document.getElementById('fa-daily-progress-strip') : null;
@@ -1640,9 +1640,12 @@
         : 'save';
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
+    const reminderChipLabel = lang === 'pt' ? 'Lembrete' : isEs ? 'Aviso' : 'Remind';
+    const reminderChipAriaLabel =
+      lang === 'pt' ? 'Lembrete diário' : isEs ? 'Aviso diario' : 'Remind me daily';
     const reminderChipHtml = hasActiveReminderLocal()
       ? ''
-      : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${isEs ? 'Aviso diario' : 'Remind me daily'}"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${isEs ? 'Aviso' : 'Remind'}</span></button>`;
+      : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${reminderChipAriaLabel}"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${reminderChipLabel}</span></button>`;
 
     strip.classList?.[snapshot.allCompleted ? 'add' : 'remove']?.('is-daily-sweep');
     strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}${badgeChipHtml}${reminderChipHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
