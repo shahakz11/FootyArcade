@@ -210,7 +210,8 @@ function createHarness({
     body,
     documentElement: { lang: 'en', style: { setProperty() {} } },
     head: makeEl('head'),
-    getElementById: (id) => elementsById.get(id) || strip.querySelector(`#${id}`) || null,
+    getElementById: (id) =>
+      elementsById.get(id) || body.querySelector(`#${id}`) || strip.querySelector(`#${id}`) || null,
     createElement: (tag) => makeEl(tag),
     createDocumentFragment: () => ({
       _isFragment: true,
@@ -1294,6 +1295,251 @@ async function run() {
 
     console.log(
       '✓ 9. Offline pack stays manual-only on boot, resets on UTC rollover and version bump, and emits offline_pack_save_click + offline_pack_ready'
+    );
+  }
+
+  // 10. 4-day-old suspended tab with window.PUZZLE_DATE records under historical date and leaves hasPlayedToday() false
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-24T10:00:00.000Z',
+    });
+    env.sandbox.window.GAME_ID = 'top_transfers';
+    env.sandbox.window.PUZZLE_NUMBER = 151;
+    env.sandbox.window.PUZZLE_DATE = '2026-12-20';
+    const st = new env.FootyUI.FootyStorage('top_transfers');
+    st.recordResult(151, true, 5, 5, false, 'win');
+
+    const raw = JSON.parse(env.sandbox.localStorage.getItem('footy_v2_top_transfers'));
+    assert.strictEqual(
+      raw.history['151'].date,
+      '2026-12-20',
+      '4-day-old suspended tab with window.PUZZLE_DATE must record under stamped historical date'
+    );
+    assert.strictEqual(
+      st.hasPlayedToday(),
+      false,
+      'Completing a 4-day-old suspended tab must leave hasPlayedToday() === false'
+    );
+    console.log(
+      '✓ 10. 4-day-old suspended tab honors window.PUZZLE_DATE and leaves hasPlayedToday() false'
+    );
+  }
+
+  // 11. Shared rollover banner appears on 00:00 UTC rollover and visibilitychange, dismisses cleanly, and is suppressed on archive/league routes
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    env.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    let refreshClicks = 0;
+    const stopBanner = env.FootyUI.FootyDailyProgress.initRolloverBanner({
+      container: env.sandbox.document.body,
+      onRefresh: () => {
+        refreshClicks++;
+      },
+    });
+    assert.strictEqual(
+      env.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      null,
+      'Rollover banner must not show before 00:00 UTC'
+    );
+
+    // Cross 00:00 UTC and tick interval
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+    const banner = env.sandbox.document.body.querySelector('#fa-daily-rollover-banner');
+    assert.ok(banner, 'Rollover banner must appear on live game page after 00:00 UTC');
+    assert.strictEqual(banner.getAttribute('data-stamped-date'), '2026-12-23');
+    assert.strictEqual(banner.getAttribute('data-live-date'), '2026-12-24');
+
+    // Clicking refresh button triggers callback without automatic reload
+    assert.strictEqual(refreshClicks, 0, 'Must never auto-reload mid-game');
+    const refreshBtn = banner.querySelector('#fa-rollover-refresh-btn');
+    assert.ok(refreshBtn, 'Rollover banner must include refresh button');
+    refreshBtn.click();
+    assert.strictEqual(refreshClicks, 1, 'Clicking refresh CTA must trigger reload handler');
+
+    // Archive route (_d1.html) must suppress rollover banner
+    const archiveEnv = createHarness({
+      pathname: '/games/top_transfers_d1.html',
+      nowIso: '2026-12-24T00:05:00.000Z',
+    });
+    archiveEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const stopArchive = archiveEnv.FootyUI.FootyDailyProgress.initRolloverBanner({
+      container: archiveEnv.sandbox.document.body,
+    });
+    assert.strictEqual(
+      archiveEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      null,
+      'Archive _d{N}.html pages must never show rollover banner'
+    );
+    stopArchive();
+
+    // League pack route (?league=premier_league) must suppress rollover banner
+    const leagueEnv = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-24T00:05:00.000Z',
+    });
+    leagueEnv.sandbox.window.location.search = '?league=premier_league';
+    leagueEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const stopLeague = leagueEnv.FootyUI.FootyDailyProgress.initRolloverBanner({
+      container: leagueEnv.sandbox.document.body,
+    });
+    assert.strictEqual(
+      leagueEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      null,
+      'League pack pages must never show rollover banner'
+    );
+    stopLeague();
+    stopBanner();
+
+    // visibilitychange on a stale tab must show rollover banner immediately
+    const visEnv = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T12:00:00.000Z',
+    });
+    visEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const stopVis = visEnv.FootyUI.FootyDailyProgress.initRolloverBanner({
+      container: visEnv.sandbox.document.body,
+    });
+    assert.strictEqual(
+      visEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      null
+    );
+    visEnv.setNowIso('2026-12-27T08:00:00.000Z');
+    visEnv.sandbox.document.visibilityState = 'visible';
+    visEnv.dispatchDocEvent('visibilitychange');
+    assert.ok(
+      visEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      'visibilitychange returning to a 4-day-old stale tab must show rollover banner'
+    );
+    stopVis();
+
+    console.log(
+      '✓ 11. Rollover banner triggers on 00:00 UTC + visibilitychange and stays excluded on archive/league pages'
+    );
+  }
+
+  // 12. Open Result Modal un-hides activeGameId, refreshes #modal-arcade-streak-row, and surfaces refresh button at 00:00 UTC
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(150, true, 5, 5, false, 'win');
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 150,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+    });
+
+    const progressEl = env.elements.modalCard.querySelector('#fa-modal-daily-progress');
+    assert.ok(progressEl.innerHTML.includes('1 / 12'));
+    assert.strictEqual(
+      progressEl.innerHTML.includes('fa-modal-rollover-refresh-btn'),
+      false,
+      'Refresh button must not show before midnight rollover'
+    );
+
+    // Cross 00:00 UTC while modal is open
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+
+    assert.ok(progressEl.innerHTML.includes('0 / 12'));
+    assert.ok(
+      progressEl.innerHTML.includes('id="fa-modal-rollover-refresh-btn"'),
+      'Result Modal must surface #fa-modal-rollover-refresh-btn after 00:00 UTC rollover'
+    );
+    const arcadeRow = env.elements.modalCard.querySelector('#modal-arcade-streak-row');
+    assert.ok(
+      arcadeRow && arcadeRow.innerHTML.includes('modal-arcade-streak-val'),
+      'Result Modal must refresh #modal-arcade-streak-row after 00:00 UTC rollover'
+    );
+    modal.hide();
+    console.log(
+      '✓ 12. Open Result Modal refreshes #modal-arcade-streak-row and surfaces refresh CTA at 00:00 UTC'
+    );
+  }
+
+  // 13. Open Lobby and Game Stats Modals re-render daily progress and streak state at 00:00 UTC
+  {
+    const env = createHarness({
+      pathname: '/index.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    // Seed 3-day streak ending 2026-12-23
+    env.sandbox.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 3,
+        won: 3,
+        streak: 3,
+        bestStreak: 3,
+        lastPlayedDate: '2026-12-23',
+        lastPuzzleNum: 150,
+        history: {
+          148: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' },
+          149: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' },
+          150: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-23' },
+        },
+      })
+    );
+    env.sandbox.localStorage.setItem(
+      'footy_v2_arcade_streak',
+      JSON.stringify({
+        version: 1,
+        current: 3,
+        best: 3,
+        freezes: 0,
+        lastPlayedDate: '2026-12-23',
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      })
+    );
+
+    // 13a. Lobby Stats Modal
+    env.FootyUI.openStatsModal('lobby');
+    const statsModal = env.sandbox.document.body.querySelector('#stats-modal');
+    assert.ok(statsModal, 'Stats modal must be mounted');
+    assert.strictEqual(
+      statsModal.innerHTML.includes('id="stats-streak-risk-banner"'),
+      false,
+      'At-risk banner must not show before midnight when played today'
+    );
+
+    env.setNowIso('2026-12-24T00:00:02.000Z');
+    env.tickIntervals();
+    assert.ok(
+      statsModal.innerHTML.includes('id="stats-streak-risk-banner"'),
+      'Lobby Stats Modal must re-render and show at-risk streak banner after 00:00 UTC rollover'
+    );
+    env.FootyUI.closeStatsModal();
+
+    // 13b. Single-game Stats Modal
+    env.setNowIso('2026-12-23T23:59:58.000Z');
+    env.FootyUI.openStatsModal('top_transfers');
+    assert.strictEqual(
+      statsModal.innerHTML.includes('class="fa-stats-footer"'),
+      true,
+      'Game Stats Modal footer must be visible when played today'
+    );
+    env.setNowIso('2026-12-24T00:00:02.000Z');
+    env.tickIntervals();
+    assert.ok(
+      statsModal.innerHTML.includes('class="fa-stats-footer hidden"'),
+      'Game Stats Modal must re-render and hide played-today footer after 00:00 UTC rollover'
+    );
+    env.FootyUI.closeStatsModal();
+
+    console.log(
+      '✓ 13. Open Lobby and Game Stats Modals re-render daily stats and at-risk banners at 00:00 UTC'
     );
   }
 

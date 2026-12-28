@@ -71,7 +71,11 @@ import {
   shouldAutoOpenHowToPlay,
   initHowToPlay,
 } from './onboarding.js';
-import { initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
+import {
+  initGameSuggestions,
+  autoInitSuggestions,
+  initDailyRolloverBanner,
+} from './daily-progress.js';
 import {
   buildDailyScorecardUrl,
   buildDailyScorecardText,
@@ -390,6 +394,7 @@ function initFootyUIRuntime(global) {
           })
           .catch(() => _challengeApi);
         autoInitSuggestions();
+        initDailyRolloverBanner();
       }
     },
     Boolean(document.currentScript?.defer)
