@@ -259,13 +259,46 @@ export function recordArcadeDailyPlay(referenceDate) {
   }
 
   const diff = state.lastPlayedDate ? udiff(state.lastPlayedDate, today) : null;
-  if (state.lastPlayedDate === today || (diff !== null && diff < 0)) {
+  if (state.lastPlayedDate === today) {
     return _emit(state, {
       alreadyCounted: true,
-      milestone:
-        state.lastPlayedDate === today && STREAK_MILESTONES.includes(state.current)
-          ? state.current
-          : null,
+      milestone: STREAK_MILESTONES.includes(state.current) ? state.current : null,
+    });
+  }
+  if (diff !== null && diff < 0) {
+    const prevCurrent = state.current;
+    const prevBest = state.best;
+    let freezeRefunded = false;
+    if (state.frozenDates.includes(today)) {
+      state.frozenDates = state.frozenDates.filter((d) => d !== today);
+      freezeRefunded = _addFreeze(state);
+    }
+    const records = [...readAllDailyGameRecords(), { lastPlayedDate: today, history: {} }];
+    const metrics = computeArcadeStreakMetrics(records, state.lastPlayedDate, state);
+    state.current = Math.max(prevCurrent, metrics.currentArcadeStreak);
+    state.best = Math.max(prevBest, metrics.bestArcadeStreak, state.current);
+    const freezeEarned = state.current > prevCurrent && _awardFreeze(state, true);
+    const changed =
+      state.current > prevCurrent || state.best > prevBest || freezeEarned || freezeRefunded;
+    if (!changed) {
+      return _emit(state, {
+        alreadyCounted: true,
+        milestone: null,
+      });
+    }
+    const saved = saveArcadeStreakState(state);
+    if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
+    const milestone =
+      saved.current > prevCurrent
+        ? STREAK_MILESTONES.includes(saved.current)
+          ? saved.current
+          : [...STREAK_MILESTONES].reverse().find((m) => m > prevBest && m <= saved.current) || null
+        : null;
+    return _emit(saved, {
+      alreadyCounted: saved.current === prevCurrent && !freezeEarned && !freezeRefunded,
+      freezeEarned,
+      freezeRefunded,
+      milestone,
     });
   }
 

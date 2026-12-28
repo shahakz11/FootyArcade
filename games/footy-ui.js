@@ -6726,13 +6726,47 @@
     }
 
     const diff = state.lastPlayedDate ? udiff(state.lastPlayedDate, today) : null;
-    if (state.lastPlayedDate === today || (diff !== null && diff < 0)) {
+    if (state.lastPlayedDate === today) {
       return _emit(state, {
         alreadyCounted: true,
-        milestone:
-          state.lastPlayedDate === today && STREAK_MILESTONES.includes(state.current)
-            ? state.current
-            : null,
+        milestone: STREAK_MILESTONES.includes(state.current) ? state.current : null,
+      });
+    }
+    if (diff !== null && diff < 0) {
+      const prevCurrent = state.current;
+      const prevBest = state.best;
+      let freezeRefunded = false;
+      if (state.frozenDates.includes(today)) {
+        state.frozenDates = state.frozenDates.filter((d) => d !== today);
+        freezeRefunded = _addFreeze(state);
+      }
+      const records = [...readAllDailyGameRecords(), { lastPlayedDate: today, history: {} }];
+      const metrics = computeArcadeStreakMetrics(records, state.lastPlayedDate, state);
+      state.current = Math.max(prevCurrent, metrics.currentArcadeStreak);
+      state.best = Math.max(prevBest, metrics.bestArcadeStreak, state.current);
+      const freezeEarned = state.current > prevCurrent && _awardFreeze(state, true);
+      const changed =
+        state.current > prevCurrent || state.best > prevBest || freezeEarned || freezeRefunded;
+      if (!changed) {
+        return _emit(state, {
+          alreadyCounted: true,
+          milestone: null,
+        });
+      }
+      const saved = saveArcadeStreakState(state);
+      if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
+      const milestone =
+        saved.current > prevCurrent
+          ? STREAK_MILESTONES.includes(saved.current)
+            ? saved.current
+            : [...STREAK_MILESTONES].reverse().find((m) => m > prevBest && m <= saved.current) ||
+              null
+          : null;
+      return _emit(saved, {
+        alreadyCounted: saved.current === prevCurrent && !freezeEarned && !freezeRefunded,
+        freezeEarned,
+        freezeRefunded,
+        milestone,
       });
     }
 
@@ -7017,9 +7051,23 @@
       const winDate =
         (isStr(win?.PUZZLE_DATE) && win.PUZZLE_DATE) ||
         (typeof PUZZLE_DATE < 'u' && isStr(PUZZLE_DATE) ? PUZZLE_DATE : '');
+      if (winDate && parseUtcDate(winDate) !== null) {
+        const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
+        const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
+        const n = Number(puzzleNum);
+        const numMatches =
+          !Number.isFinite(winPuzzleNum) ||
+          winPuzzleNum <= 0 ||
+          !Number.isFinite(n) ||
+          n <= 0 ||
+          Math.floor(n) === Math.floor(winPuzzleNum);
+        if ((!winGameId || winGameId === gameId) && numMatches) {
+          return winDate;
+        }
+      }
       const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
       if (!derived) return today;
-      if (winDate && derived === winDate) return derived;
+      if (winDate && parseUtcDate(winDate) !== null && derived === winDate) return derived;
       const offset = utcDayDiff(derived, today);
       return offset !== null && offset >= 0 && offset <= 3 ? derived : today;
     };
@@ -12053,8 +12101,157 @@
       startUtcCountdown,
       resolveGameUrl,
       resolveHubUrl,
+      initRolloverBanner: (opts) => initDailyRolloverBanner(opts),
     };
   })();
+
+  const ROLLOVER_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
+  let stopDailyRolloverMonitor = null;
+
+  /* global IS_BACK_IN_TIME */
+  function isLiveDailyGameRoute() {
+    if (typeof window > 'u' || typeof document > 'u') return false;
+    const loc = window.location || {};
+    const pathname = String(loc.pathname || '');
+    const search = String(loc.search || '');
+    if (!pathname.includes('/games/')) return false;
+    if (/_d\d+\.html$/i.test(pathname)) return false;
+    if (
+      window.IS_BACK_IN_TIME === true ||
+      (typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true)
+    ) {
+      return false;
+    }
+    if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
+    return true;
+  }
+
+  function readStampedPuzzleDate(explicitDate) {
+    if (typeof explicitDate === 'string' && ROLLOVER_ISO_DATE_RE.test(explicitDate)) {
+      return explicitDate;
+    }
+    const winDate =
+      (typeof window < 'u' && typeof window.PUZZLE_DATE === 'string' && window.PUZZLE_DATE) ||
+      (typeof PUZZLE_DATE < 'u' && typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+    return winDate && ROLLOVER_ISO_DATE_RE.test(winDate) ? winDate : '';
+  }
+
+  function initDailyRolloverBanner(opts = {}) {
+    if (typeof stopDailyRolloverMonitor === 'function') {
+      try {
+        stopDailyRolloverMonitor();
+      } catch (_) {}
+      stopDailyRolloverMonitor = null;
+    }
+    if (typeof document > 'u' || typeof window > 'u') return () => {};
+    const explicitStamped = readStampedPuzzleDate(opts.puzzleDate);
+    const mainEl = opts.container || document.querySelector?.('main') || null;
+    if (!opts.force && (!isLiveDailyGameRoute() || (!explicitStamped && !mainEl))) {
+      $id('fa-daily-rollover-banner')?.remove?.();
+      return () => {};
+    }
+
+    const stampedDate = explicitStamped || todayStr();
+    let dismissedForDate = '';
+
+    const removeBanner = () => {
+      const existing = $id('fa-daily-rollover-banner');
+      if (existing) {
+        if (typeof existing.remove === 'function') existing.remove();
+        else existing.parentNode?.removeChild?.(existing);
+      }
+    };
+
+    const renderBanner = (liveDate) => {
+      if ($id('fa-daily-rollover-banner')) return;
+      const title = uiT('rollover_title', "Today's new puzzle is live!");
+      const desc = uiT('rollover_desc', "Refresh to play today's daily puzzle.");
+      const ctaLabel = uiT('rollover_cta', "Play Today's Puzzle");
+      const dismissAria = uiT('rollover_dismiss', 'Dismiss');
+
+      const banner = $el('aside');
+      banner.id = 'fa-daily-rollover-banner';
+      banner.className = 'fa-rollover-banner';
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
+      banner.setAttribute('data-stamped-date', stampedDate);
+      banner.setAttribute('data-live-date', liveDate);
+      banner.innerHTML =
+        `<div class="fa-rollover-banner-copy">` +
+        `<strong class="fa-rollover-banner-title">${escapeStatsHtml(title)}</strong>` +
+        `<span class="fa-rollover-banner-desc">${escapeStatsHtml(desc)}</span>` +
+        `</div>` +
+        `<div class="fa-rollover-banner-actions">` +
+        `<button type="button" id="fa-rollover-refresh-btn" class="fa-rollover-banner-cta">${faIconSvg(ICON_REFRESH, 15, 'shrink-0')}<span>${escapeStatsHtml(ctaLabel)}</span></button>` +
+        `<button type="button" id="fa-rollover-dismiss-btn" class="fa-rollover-banner-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${faIconSvg(ICON_CLOSE, 16, 'shrink-0')}</button>` +
+        `</div>`;
+
+      const refreshBtn = banner.querySelector?.('#fa-rollover-refresh-btn');
+      refreshBtn?.addEventListener?.('click', () => {
+        trackEvent('daily_rollover_banner_refresh', {
+          stamped_date: stampedDate,
+          live_date: liveDate,
+          locale: getLocale(),
+        });
+        if (typeof opts.onRefresh === 'function') {
+          opts.onRefresh(liveDate, stampedDate);
+        } else {
+          window.location?.reload?.();
+        }
+      });
+
+      const dismissBtn = banner.querySelector?.('#fa-rollover-dismiss-btn');
+      dismissBtn?.addEventListener?.('click', () => {
+        dismissedForDate = liveDate;
+        removeBanner();
+      });
+
+      const mountTarget = opts.container || document.querySelector?.('main') || document.body;
+      if (mountTarget?.insertBefore) {
+        mountTarget.insertBefore(banner, mountTarget.firstChild || null);
+      } else {
+        mountTarget?.appendChild?.(banner);
+      }
+    };
+
+    const checkRollover = () => {
+      if (!opts.force && !isLiveDailyGameRoute()) {
+        removeBanner();
+        return false;
+      }
+      const liveDate = todayStr();
+      if (liveDate > stampedDate && dismissedForDate !== liveDate) {
+        renderBanner(liveDate);
+        return true;
+      }
+      return false;
+    };
+
+    checkRollover();
+
+    const stopCountdown = FootyDailyProgress.startUtcCountdown(
+      null,
+      typeof opts.intervalMs === 'number' ? opts.intervalMs : 1000,
+      () => {
+        checkRollover();
+      }
+    );
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkRollover();
+      }
+    };
+    document.addEventListener?.('visibilitychange', onVisibilityChange);
+
+    const stop = () => {
+      stopCountdown?.();
+      document.removeEventListener?.('visibilitychange', onVisibilityChange);
+    };
+    stopDailyRolloverMonitor = stop;
+    return stop;
+  }
 
   let stopSuggestionsRollover = null;
 
@@ -16728,7 +16925,7 @@
   // ────────────────────────────────────────────────────────
   const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
   const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-  let statsCountdownInterval = null;
+  let stopStatsCountdownFn = null;
   let statsBenchmarkSeq = 0;
   let activeStatsGameId = null;
   let lobbyModalState = null;
@@ -16958,9 +17155,11 @@
   const statsSvg = (sz, sw, d) => faIconSvg(d, sz, '', '', sw);
 
   function stopStatsCountdown() {
-    if (statsCountdownInterval !== null) {
-      clearInterval(statsCountdownInterval);
-      statsCountdownInterval = null;
+    if (typeof stopStatsCountdownFn === 'function') {
+      try {
+        stopStatsCountdownFn();
+      } catch (_) {}
+      stopStatsCountdownFn = null;
     }
   }
 
@@ -17730,37 +17929,54 @@
     modal._faLobbySetView = setLobbyView;
 
     stopStatsCountdown();
-    statsCountdownInterval = setInterval(() => {
-      const timerEl = $id('stats-countdown-timer');
-      if (timerEl) {
-        timerEl.textContent = formatTimeUntilNextUtcDay();
-      } else {
-        stopStatsCountdown();
+    stopStatsCountdownFn = FootyDailyProgress.startUtcCountdown(
+      (formatted) => {
+        const timerEl =
+          $id('stats-countdown-timer') || modal.querySelector?.('#stats-countdown-timer');
+        if (timerEl) {
+          timerEl.textContent = formatted;
+        } else {
+          stopStatsCountdown();
+        }
+      },
+      1000,
+      () => {
+        if (!modal.classList?.contains?.('hidden') && activeStatsGameId === 'lobby') {
+          const currentView = lobbyModalState?.activeView || initialView;
+          const selectedGameId = lobbyModalState?.isDrillDown
+            ? lobbyModalState.selectedGameId
+            : null;
+          openLobbyStatsModal(triggerEl, { ...opts, view: currentView, _isRolloverRefresh: true });
+          if (selectedGameId) {
+            modal._faLobbySelectGame?.(selectedGameId);
+          }
+        } else {
+          stopStatsCountdown();
+        }
       }
-    }, 1000);
-    if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
-      statsCountdownInterval.unref();
-    }
+    );
 
     modal.classList.remove('hidden');
-    FootyDialog.open(modal, {
-      triggerEl: triggerEl || $id('stats-btn') || $id('lobby-stats-btn'),
-      labelledBy: 'stats-modal-title',
-      onRequestClose: closeStatsModal,
-    });
-    const entrySource =
-      opts?.entrySource ||
-      opts?.entry_source ||
-      triggerEl?._faEntrySourceOverride ||
-      triggerEl?.dataset?.entrySource ||
-      triggerEl?.getAttribute?.('data-entry-source') ||
-      (triggerEl?.id && triggerEl.id !== 'stats-btn' ? triggerEl.id : '') ||
-      '';
-    trackEvent('stats_modal_open', {
-      game_id: 'lobby',
-      target: initialView,
-      ...(entrySource ? { entry_source: entrySource } : {}),
-    });
+    if (!opts?._isRolloverRefresh) {
+      FootyDialog.open(modal, {
+        triggerEl: triggerEl || $id('stats-btn') || $id('lobby-stats-btn'),
+        labelledBy: 'stats-modal-title',
+        onRequestClose: closeStatsModal,
+      });
+      const entrySource =
+        opts?.entrySource ||
+        opts?.entry_source ||
+        triggerEl?._faEntrySourceOverride ||
+        triggerEl?.dataset?.entrySource ||
+        triggerEl?.getAttribute?.('data-entry-source') ||
+        (triggerEl?.id && triggerEl.id !== 'stats-btn' ? triggerEl.id : '') ||
+        '';
+      trackEvent('stats_modal_open', {
+        game_id: 'lobby',
+        target: initialView,
+        ...(entrySource ? { entry_source: entrySource } : {}),
+      });
+    }
   }
 
   function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -17872,31 +18088,41 @@
 
     stopStatsCountdown();
     if (showDailyFooter) {
-      statsCountdownInterval = setInterval(() => {
-        const timerEl = $id('stats-countdown-timer');
-        if (timerEl) {
-          timerEl.textContent = formatTimeUntilNextUtcDay();
-        } else {
-          stopStatsCountdown();
+      stopStatsCountdownFn = FootyDailyProgress.startUtcCountdown(
+        (formatted) => {
+          const timerEl =
+            $id('stats-countdown-timer') || modal.querySelector?.('#stats-countdown-timer');
+          if (timerEl) {
+            timerEl.textContent = formatted;
+          } else {
+            stopStatsCountdown();
+          }
+        },
+        1000,
+        () => {
+          if (!modal.classList?.contains?.('hidden') && activeStatsGameId === gameId) {
+            openStatsModal(gameId, triggerEl, { ...opts, _isRolloverRefresh: true });
+          } else {
+            stopStatsCountdown();
+          }
         }
-      }, 1000);
-      if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
-        statsCountdownInterval.unref();
-      }
+      );
     }
 
     modal.classList.remove('hidden');
-    FootyDialog.open(modal, {
-      triggerEl: triggerEl || $id('stats-btn'),
-      labelledBy: 'stats-modal-title',
-      onRequestClose: closeStatsModal,
-    });
-    const entrySource =
-      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
-    trackEvent('stats_modal_open', {
-      game_id: gameId,
-      ...(entrySource ? { entry_source: entrySource } : {}),
-    });
+    if (!opts?._isRolloverRefresh) {
+      FootyDialog.open(modal, {
+        triggerEl: triggerEl || $id('stats-btn'),
+        labelledBy: 'stats-modal-title',
+        onRequestClose: closeStatsModal,
+      });
+      const entrySource =
+        opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+      trackEvent('stats_modal_open', {
+        game_id: gameId,
+        ...(entrySource ? { entry_source: entrySource } : {}),
+      });
+    }
 
     const benchReqSeq = ++statsBenchmarkSeq;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
@@ -30067,8 +30293,9 @@
       };
       const statusByGameId = new Map();
       let dailySnapshot = null;
+      let rolledOver = false;
       const snapshotOpts = () => ({
-        ...(isArchivePath ? {} : { excludeGameId: activeGameId }),
+        ...(isArchivePath || rolledOver ? {} : { excludeGameId: activeGameId }),
         context: 'game',
         lang,
         ...(statusByGameId.size ? { statusByGameId } : {}),
@@ -30541,28 +30768,33 @@
 
       // Arcade Streak, Freeze Count, & Milestone Detection (3, 7, 14, 30, 50, 100 days)
       let arcadeStreakMilestone = null;
-      if (modalCard) {
-        const lastUpdate = getLastArcadeStreakUpdate();
+      const renderArcadeStreakRow = ({ isRollover = false } = {}) => {
+        if (!modalCard) return;
+        const lastUpdate = isRollover ? null : getLastArcadeStreakUpdate();
         const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
-        const curArcade = Number.isFinite(opts.arcadeStreak)
-          ? Number(opts.arcadeStreak)
-          : Math.max(metrics.currentArcadeStreak, lastUpdate?.current || 0);
+        const curArcade =
+          !isRollover && Number.isFinite(opts.arcadeStreak)
+            ? Number(opts.arcadeStreak)
+            : Math.max(metrics.currentArcadeStreak, lastUpdate?.current || 0);
         const bestArcade = Math.max(metrics.bestArcadeStreak, curArcade);
-        const freezes = Number.isFinite(opts.streakFreezes)
-          ? Number(opts.streakFreezes)
-          : (lastUpdate?.freezes ?? metrics.freezes);
+        const freezes =
+          !isRollover && Number.isFinite(opts.streakFreezes)
+            ? Number(opts.streakFreezes)
+            : (lastUpdate?.freezes ?? metrics.freezes);
         const maxFreezes = metrics.maxFreezes || 2;
-        arcadeStreakMilestone =
-          Number.isFinite(opts.arcadeStreakMilestone) &&
-          STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
-            ? Number(opts.arcadeStreakMilestone)
-            : lastUpdate &&
-                !lastUpdate.alreadyCounted &&
-                STREAK_MILESTONES.includes(lastUpdate.milestone)
-              ? lastUpdate.milestone
-              : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
-                ? curArcade
-                : null;
+        if (!isRollover) {
+          arcadeStreakMilestone =
+            Number.isFinite(opts.arcadeStreakMilestone) &&
+            STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+              ? Number(opts.arcadeStreakMilestone)
+              : lastUpdate &&
+                  !lastUpdate.alreadyCounted &&
+                  STREAK_MILESTONES.includes(lastUpdate.milestone)
+                ? lastUpdate.milestone
+                : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
+                  ? curArcade
+                  : null;
+        }
 
         const showModalRepairStrip = Boolean(
           metrics.comebackStatus === 'repair_available' &&
@@ -30686,7 +30918,8 @@
 
         // Legacy duplicate streak milestone node is consolidated into #fa-modal-milestone-banner
         $id('modal-streak-milestone')?.remove?.();
-      }
+      };
+      renderArcadeStreakRow({ isRollover: false });
 
       const toFiniteNum = (v) => {
         if (v === undefined || v === null || v === '') return null;
@@ -32836,6 +33069,14 @@
                 ? `<button type="button" id="fa-modal-reminder-active" class="fa-modal-reminder-btn fa-modal-reminder-active">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(activeReminderText)}</span></button>`
                 : `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
+              const rolloverRefreshHtml =
+                rolledOver && !isArchivePath && !activeLeague
+                  ? `<div id="fa-modal-rollover-banner" class="fa-modal-rollover-banner" role="status">` +
+                    `<span class="fa-modal-rollover-title">${escapeStatsHtml(uiT('rollover_title', "Today's new puzzle is live!"))}</span>` +
+                    `<button type="button" id="fa-modal-rollover-refresh-btn" class="fa-modal-rollover-refresh-btn">${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</button>` +
+                    `</div>`
+                  : '';
+
               if (isDailySweep) {
                 const segCount = Math.max(1, snapshot.total || 12);
                 const sweepSegmentsHtml = Array.from(
@@ -32843,6 +33084,7 @@
                   () => '<span class="fa-modal-sweep-seg" aria-hidden="true"></span>'
                 ).join('');
                 progressEl.innerHTML =
+                  rolloverRefreshHtml +
                   `<div class="fa-modal-daily-progress-header fa-modal-sweep-header">` +
                   `<div class="fa-modal-daily-progress-meta">` +
                   `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
@@ -32851,6 +33093,7 @@
                   `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
               } else {
                 progressEl.innerHTML =
+                  rolloverRefreshHtml +
                   `<div class="fa-modal-daily-progress-header">` +
                   `<div class="fa-modal-daily-progress-meta">` +
                   `<span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
@@ -32858,6 +33101,14 @@
                   `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
                   `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
               }
+
+              qId(progressEl, 'fa-modal-rollover-refresh-btn')?.addEventListener?.('click', () => {
+                trackEvent('daily_rollover_modal_refresh', {
+                  from_game: activeGameId || 'unknown',
+                  locale: snapshot.locale,
+                });
+                window.location?.reload?.();
+              });
 
               const timerEl = qId(progressEl, 'fa-modal-reset-timer');
               if (timerEl) {
@@ -32867,11 +33118,13 @@
                   },
                   1000,
                   () => {
+                    rolledOver = true;
                     statusByGameId.clear();
                     dailySnapshot = null;
+                    renderArcadeStreakRow({ isRollover: true });
                     renderDailyProgressSection(null);
                     ensurePostGameBar({
-                      activeGameId,
+                      activeGameId: null,
                       isArchivePath,
                       activeLeague,
                       leagueApi,
@@ -32880,7 +33133,7 @@
                       getActiveLobbyState,
                     });
                     try {
-                      initGameSuggestions({ currentGame: activeGameId });
+                      initGameSuggestions({ currentGame: null });
                     } catch (_) {}
                   }
                 );
@@ -32915,7 +33168,7 @@
                 );
 
               const dailyCta = resolveNextGameCta({
-                activeGameId,
+                activeGameId: rolledOver ? null : activeGameId,
                 isArchivePath,
                 activeLeague: null,
                 leagueApi,
@@ -33683,6 +33936,7 @@
             })
             .catch(() => _challengeApi);
           autoInitSuggestions();
+          initDailyRolloverBanner();
         }
       },
       Boolean(document.currentScript?.defer)

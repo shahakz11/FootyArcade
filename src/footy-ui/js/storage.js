@@ -158,9 +158,23 @@ export function FootyStorage(gameId, opts) {
     const winDate =
       (isStr(win?.PUZZLE_DATE) && win.PUZZLE_DATE) ||
       (typeof PUZZLE_DATE < 'u' && isStr(PUZZLE_DATE) ? PUZZLE_DATE : '');
+    if (winDate && parseUtcDate(winDate) !== null) {
+      const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
+      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
+      const n = Number(puzzleNum);
+      const numMatches =
+        !Number.isFinite(winPuzzleNum) ||
+        winPuzzleNum <= 0 ||
+        !Number.isFinite(n) ||
+        n <= 0 ||
+        Math.floor(n) === Math.floor(winPuzzleNum);
+      if ((!winGameId || winGameId === gameId) && numMatches) {
+        return winDate;
+      }
+    }
     const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
     if (!derived) return today;
-    if (winDate && derived === winDate) return derived;
+    if (winDate && parseUtcDate(winDate) !== null && derived === winDate) return derived;
     const offset = utcDayDiff(derived, today);
     return offset !== null && offset >= 0 && offset <= 3 ? derived : today;
   };

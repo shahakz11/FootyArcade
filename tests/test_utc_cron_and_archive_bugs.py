@@ -1159,6 +1159,56 @@ class TestDay7PermalinkBridge(unittest.TestCase):
                     self.assertIn('aria-disabled="true"', tag)
                     self.assertNotIn(f'href="{gid}_p0.html"', tag)
 
+    def test_strip_patterns_remove_stale_puzzle_date_declarations_for_all_12_games(self):
+        games = _active_games()
+        self.assertEqual(len(games), 12)
+        sample = (
+            '<script id="daily-game-data">\n'
+            "        const PUZZLE_NUMBER    = 150;\n"
+            "        const PUZZLE_ID        = 150;\n"
+            '        const PUZZLE_DATE      = "2026-12-20";\n'
+            "        window.PUZZLE_DATE     = PUZZLE_DATE;\n"
+            "        const IS_BACK_IN_TIME  = false;\n"
+            "</script>"
+        )
+        for game_cfg in games:
+            gid = game_cfg["id"]
+            patterns = fetch_daily.STRIP_PATTERNS.get(gid, [])
+            stripped = sample
+            for pat in patterns:
+                stripped = re.sub(pat, "", stripped)
+            self.assertNotIn(
+                "PUZZLE_DATE",
+                stripped,
+                f"STRIP_PATTERNS[{gid!r}] must remove both const PUZZLE_DATE and window.PUZZLE_DATE",
+            )
+
+    def test_all_12_compiled_games_emit_valid_iso_puzzle_date_across_locales(self):
+        games = _active_games()
+        self.assertEqual(len(games), 12)
+        iso_const_re = re.compile(r'const\s+PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})";')
+        win_assign_re = re.compile(r"window\.PUZZLE_DATE\s*=\s*PUZZLE_DATE;")
+
+        for game_cfg in games:
+            gid = game_cfg["id"]
+            for rel_dir in (
+                REPO_ROOT / "games",
+                REPO_ROOT / "es" / "games",
+                REPO_ROOT / "pt" / "games",
+            ):
+                for filename in (f"{gid}.html", f"{gid}_d1.html"):
+                    path = rel_dir / filename
+                    self.assertTrue(path.is_file(), f"Missing compiled {path}")
+                    html = path.read_text(encoding="utf-8")
+                    self.assertIsNotNone(
+                        iso_const_re.search(html),
+                        f"{path} must emit const PUZZLE_DATE = 'YYYY-MM-DD';",
+                    )
+                    self.assertIsNotNone(
+                        win_assign_re.search(html),
+                        f"{path} must emit window.PUZZLE_DATE = PUZZLE_DATE;",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,16 @@
 // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
-import { $id, getLocale, getLocalePrefix, todayStr, uiT, _tKey } from './core.js';
+import {
+  $el,
+  $id,
+  ICON_CLOSE,
+  escapeStatsHtml,
+  faIconSvg,
+  getLocale,
+  getLocalePrefix,
+  todayStr,
+  uiT,
+  _tKey,
+} from './core.js';
 import { GAMES_REGISTRY, getGamePuzzleNum, isNewGame } from './registry.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
@@ -192,8 +203,157 @@ export const FootyDailyProgress = (() => {
     startUtcCountdown,
     resolveGameUrl,
     resolveHubUrl,
+    initRolloverBanner: (opts) => initDailyRolloverBanner(opts),
   };
 })();
+
+const ROLLOVER_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
+let stopDailyRolloverMonitor = null;
+
+/* global IS_BACK_IN_TIME */
+function isLiveDailyGameRoute() {
+  if (typeof window > 'u' || typeof document > 'u') return false;
+  const loc = window.location || {};
+  const pathname = String(loc.pathname || '');
+  const search = String(loc.search || '');
+  if (!pathname.includes('/games/')) return false;
+  if (/_d\d+\.html$/i.test(pathname)) return false;
+  if (
+    window.IS_BACK_IN_TIME === true ||
+    (typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true)
+  ) {
+    return false;
+  }
+  if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
+  return true;
+}
+
+function readStampedPuzzleDate(explicitDate) {
+  if (typeof explicitDate === 'string' && ROLLOVER_ISO_DATE_RE.test(explicitDate)) {
+    return explicitDate;
+  }
+  const winDate =
+    (typeof window < 'u' && typeof window.PUZZLE_DATE === 'string' && window.PUZZLE_DATE) ||
+    (typeof PUZZLE_DATE < 'u' && typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+  return winDate && ROLLOVER_ISO_DATE_RE.test(winDate) ? winDate : '';
+}
+
+export function initDailyRolloverBanner(opts = {}) {
+  if (typeof stopDailyRolloverMonitor === 'function') {
+    try {
+      stopDailyRolloverMonitor();
+    } catch (_) {}
+    stopDailyRolloverMonitor = null;
+  }
+  if (typeof document > 'u' || typeof window > 'u') return () => {};
+  const explicitStamped = readStampedPuzzleDate(opts.puzzleDate);
+  const mainEl = opts.container || document.querySelector?.('main') || null;
+  if (!opts.force && (!isLiveDailyGameRoute() || (!explicitStamped && !mainEl))) {
+    $id('fa-daily-rollover-banner')?.remove?.();
+    return () => {};
+  }
+
+  const stampedDate = explicitStamped || todayStr();
+  let dismissedForDate = '';
+
+  const removeBanner = () => {
+    const existing = $id('fa-daily-rollover-banner');
+    if (existing) {
+      if (typeof existing.remove === 'function') existing.remove();
+      else existing.parentNode?.removeChild?.(existing);
+    }
+  };
+
+  const renderBanner = (liveDate) => {
+    if ($id('fa-daily-rollover-banner')) return;
+    const title = uiT('rollover_title', "Today's new puzzle is live!");
+    const desc = uiT('rollover_desc', "Refresh to play today's daily puzzle.");
+    const ctaLabel = uiT('rollover_cta', "Play Today's Puzzle");
+    const dismissAria = uiT('rollover_dismiss', 'Dismiss');
+
+    const banner = $el('aside');
+    banner.id = 'fa-daily-rollover-banner';
+    banner.className = 'fa-rollover-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    banner.setAttribute('data-stamped-date', stampedDate);
+    banner.setAttribute('data-live-date', liveDate);
+    banner.innerHTML =
+      `<div class="fa-rollover-banner-copy">` +
+      `<strong class="fa-rollover-banner-title">${escapeStatsHtml(title)}</strong>` +
+      `<span class="fa-rollover-banner-desc">${escapeStatsHtml(desc)}</span>` +
+      `</div>` +
+      `<div class="fa-rollover-banner-actions">` +
+      `<button type="button" id="fa-rollover-refresh-btn" class="fa-rollover-banner-cta">${faIconSvg(ICON_REFRESH, 15, 'shrink-0')}<span>${escapeStatsHtml(ctaLabel)}</span></button>` +
+      `<button type="button" id="fa-rollover-dismiss-btn" class="fa-rollover-banner-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${faIconSvg(ICON_CLOSE, 16, 'shrink-0')}</button>` +
+      `</div>`;
+
+    const refreshBtn = banner.querySelector?.('#fa-rollover-refresh-btn');
+    refreshBtn?.addEventListener?.('click', () => {
+      trackEvent('daily_rollover_banner_refresh', {
+        stamped_date: stampedDate,
+        live_date: liveDate,
+        locale: getLocale(),
+      });
+      if (typeof opts.onRefresh === 'function') {
+        opts.onRefresh(liveDate, stampedDate);
+      } else {
+        window.location?.reload?.();
+      }
+    });
+
+    const dismissBtn = banner.querySelector?.('#fa-rollover-dismiss-btn');
+    dismissBtn?.addEventListener?.('click', () => {
+      dismissedForDate = liveDate;
+      removeBanner();
+    });
+
+    const mountTarget = opts.container || document.querySelector?.('main') || document.body;
+    if (mountTarget?.insertBefore) {
+      mountTarget.insertBefore(banner, mountTarget.firstChild || null);
+    } else {
+      mountTarget?.appendChild?.(banner);
+    }
+  };
+
+  const checkRollover = () => {
+    if (!opts.force && !isLiveDailyGameRoute()) {
+      removeBanner();
+      return false;
+    }
+    const liveDate = todayStr();
+    if (liveDate > stampedDate && dismissedForDate !== liveDate) {
+      renderBanner(liveDate);
+      return true;
+    }
+    return false;
+  };
+
+  checkRollover();
+
+  const stopCountdown = FootyDailyProgress.startUtcCountdown(
+    null,
+    typeof opts.intervalMs === 'number' ? opts.intervalMs : 1000,
+    () => {
+      checkRollover();
+    }
+  );
+
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      checkRollover();
+    }
+  };
+  document.addEventListener?.('visibilitychange', onVisibilityChange);
+
+  const stop = () => {
+    stopCountdown?.();
+    document.removeEventListener?.('visibilitychange', onVisibilityChange);
+  };
+  stopDailyRolloverMonitor = stop;
+  return stop;
+}
 
 let stopSuggestionsRollover = null;
 
