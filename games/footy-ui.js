@@ -25955,13 +25955,15 @@
     const text = cfg.text || '';
 
     const nav = cfg.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+    const win = cfg.windowObj || (typeof window !== 'undefined' ? window : null);
     const FileCtor = cfg.FileCtor || (typeof File !== 'undefined' ? File : null);
 
     if (
       nav &&
       typeof nav.share === 'function' &&
       typeof nav.canShare === 'function' &&
-      typeof FileCtor === 'function'
+      typeof FileCtor === 'function' &&
+      isMobileOrTouchDevice(nav, win)
     ) {
       let file = null;
       try {
@@ -28010,6 +28012,7 @@
       text: customText || shareText,
       canvasFactory: opts.canvasFactory,
       navigatorObj: opts.navigatorObj,
+      windowObj: opts.windowObj,
       FileCtor: opts.FileCtor,
       downloadImpl: opts.downloadImpl,
     });
@@ -28157,6 +28160,7 @@
       text: built.text,
       canvasFactory: opts.canvasFactory,
       navigatorObj: opts.navigatorObj,
+      windowObj: opts.windowObj,
       FileCtor: opts.FileCtor,
       downloadImpl: opts.downloadImpl,
     });
