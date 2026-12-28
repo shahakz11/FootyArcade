@@ -1,4 +1,5 @@
 {
+  "version": 1,
   "routes": {
     "about.html": {
       "lastmod": "2026-12-28",
@@ -185,8 +186,8 @@
       "sha256": "dbd0f73c7c56fb8520da880e5414c45255eda6fdf53028337b101db4127a6684"
     },
     "contact.html": {
-      "lastmod": "2026-12-28",
-      "sha256": "3b9ab4ae29fca2f7ca0c9d9322082c316d97e612909b8bc188f9828c4455b774"
+      "sha256": "6fed136a09a504c83e3ceaa3cb00cdee79bcbb25f72bcea4aafc52bc4727ebb7",
+      "lastmod": "2026-12-28"
     },
     "es/about.html": {
       "lastmod": "2026-12-28",
@@ -357,8 +358,8 @@
       "sha256": "5d7eed004fea6152f1e4977a01b227ed150d5a5981017ca158a90c272138520c"
     },
     "es/contact.html": {
-      "lastmod": "2026-12-28",
-      "sha256": "01728f6c7e76bd49910a0c7ff01027459c965435395c74d592abb3404d569195"
+      "sha256": "aa8f3f1c0cd3ea39d7f950b2bbb38e768297b947e059aebd1b1fd2bf1a9b6eca",
+      "lastmod": "2026-12-28"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
       "lastmod": "2026-12-28",
@@ -1589,8 +1590,8 @@
       "sha256": "0c3c5b021711c7282fa6612aa94a037685048acecc23107eb82b834ce486e070"
     },
     "pt/contact.html": {
-      "lastmod": "2026-12-28",
-      "sha256": "724543a380d4fffc48701e2c5c6c09a778fc7685259f75e6f0f77d725511d44c"
+      "sha256": "12edac27ea6c36febdf08aeb5e8ba0e9adcc13f906bc88fd147e59a8bdbee55d",
+      "lastmod": "2026-12-28"
     },
     "pt/ligas/brasileirao/index.html": {
       "lastmod": "2026-12-28",
@@ -1632,6 +1633,5 @@
       "lastmod": "2026-12-28",
       "sha256": "5c408031bc97552df49b9a4152f241f92e3e9de28924c6342bc4ca1b0f577849"
     }
-  },
-  "version": 1
+  }
 }
