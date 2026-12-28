@@ -1676,6 +1676,215 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 finally:
                     context.close()
 
+    def test_var_provisional_loss_persists_across_reload_and_suppressed_in_pass_and_play(
+        self,
+    ) -> None:
+        """Provisional VAR loss flushes on pagehide across real page.reload(), and Pass & Play suppresses VAR triggers."""
+        # Part 1: Solo game provisional VAR loss flushes via pagehide on real page.reload()
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(
+                COOKIE_CONSENT_INIT_SCRIPT
+                + "\nlocalStorage.setItem('footy_v2_club_connect_htp_seen', '1');"
+            )
+            page.goto(self.url_for("games/club_connect.html"), wait_until="networkidle")
+
+            puzzle_info = page.evaluate(
+                """() => {
+                    const meta = window.FootyUI?.getActiveGameMetadata?.() || {};
+                    const data = typeof DAILY_CLUBCONNECT_GAME !== 'undefined' ? DAILY_CLUBCONNECT_GAME : {};
+                    const excluded = new Set(
+                        [data.club, ...(Array.isArray(data.accepted_clubs) ? data.accepted_clubs : [])]
+                            .filter(Boolean)
+                            .map((c) => String(c).trim().toLowerCase())
+                    );
+                    const candidates = [
+                        'Arsenal',
+                        'Ajax',
+                        'Benfica',
+                        'Porto',
+                        'Celtic',
+                        'Sevilla',
+                        'Valencia',
+                        'Napoli',
+                    ];
+                    const wrongClubs = candidates.filter((c) => !excluded.has(c.toLowerCase()));
+                    return {
+                        puzzleNum: meta.puzzleNum || 1,
+                        wrongClubs: wrongClubs.slice(0, 3),
+                    };
+                }"""
+            )
+            puzzle_key = str(puzzle_info["puzzleNum"])
+            wrong_clubs = puzzle_info["wrongClubs"]
+            self.assertEqual(len(wrong_clubs), 3, f"Expected 3 wrong clubs, got {wrong_clubs!r}")
+
+            def _submit_solo_guess(club: str) -> None:
+                guess_input = page.locator("#guess-input")
+                expect(guess_input).to_be_visible(timeout=5000)
+                guess_input.fill(club)
+                page.locator("#submit-btn").click()
+
+            # Exhaust first 2 lives -> 1 life remains
+            _submit_solo_guess(wrong_clubs[0])
+            expect(page.locator("#lives-counter")).to_have_text("2", timeout=5000)
+            _submit_solo_guess(wrong_clubs[1])
+            expect(page.locator("#lives-counter")).to_have_text("1", timeout=5000)
+
+            # Final-life wrong guess triggers provisional VAR deferral without ending the match yet
+            _submit_solo_guess(wrong_clubs[2])
+            expect(page.locator("#fa-feedback-var-btn")).to_be_visible(timeout=5000)
+            expect(page.locator('.fa-feedback-backdrop[data-var-defer="true"]')).to_be_visible(
+                timeout=5000
+            )
+            expect(page.locator("#result-modal")).to_be_hidden(timeout=5000)
+
+            pre_reload_storage = page.evaluate(
+                """({ pNum, pKey }) => {
+                    const rawMain = localStorage.getItem('footy_v2_club_connect');
+                    const parsedMain = rawMain ? JSON.parse(rawMain) : {};
+                    const rawIp = localStorage.getItem('footy_v2_club_connect_inprogress');
+                    const parsedIp = rawIp ? JSON.parse(rawIp) : null;
+                    const storage = new window.FootyUI.FootyStorage('club_connect');
+                    return {
+                        pendingLossRaw: Boolean(parsedIp?.state?.pendingLoss),
+                        pendingLossApi: Boolean(storage.hasPendingLoss(pNum, false)),
+                        hasHistoryResult: Boolean(parsedMain.history?.[pKey]),
+                    };
+                }""",
+                {"pNum": puzzle_info["puzzleNum"], "pKey": puzzle_key},
+            )
+            self.assertTrue(
+                pre_reload_storage["pendingLossRaw"],
+                f"Expected raw localStorage pendingLoss=true before reload, got {pre_reload_storage!r}",
+            )
+            self.assertTrue(
+                pre_reload_storage["pendingLossApi"],
+                f"Expected FootyStorage.hasPendingLoss()=true before reload, got {pre_reload_storage!r}",
+            )
+            self.assertFalse(
+                pre_reload_storage["hasHistoryResult"],
+                f"Expected loss not yet finalized before reload, got {pre_reload_storage!r}",
+            )
+
+            # Real Chromium reload fires pagehide/beforeunload -> flushPendingLoss() persists the loss
+            page.reload(wait_until="networkidle")
+
+            post_reload_storage = page.evaluate(
+                """({ pNum, pKey }) => {
+                    const rawMain = localStorage.getItem('footy_v2_club_connect');
+                    const parsedMain = rawMain ? JSON.parse(rawMain) : {};
+                    const rawIp = localStorage.getItem('footy_v2_club_connect_inprogress');
+                    const storage = new window.FootyUI.FootyStorage('club_connect');
+                    return {
+                        historyEntry: parsedMain.history?.[pKey] || null,
+                        inProgressRaw: rawIp,
+                        pendingLossApi: Boolean(storage.hasPendingLoss(pNum, false)),
+                    };
+                }""",
+                {"pNum": puzzle_info["puzzleNum"], "pKey": puzzle_key},
+            )
+            history_entry = post_reload_storage["historyEntry"]
+            self.assertIsNotNone(
+                history_entry,
+                f"Expected flushed loss in localStorage history[{puzzle_key}] after reload",
+            )
+            self.assertFalse(history_entry.get("won"))
+            self.assertEqual(history_entry.get("outcome"), "loss")
+            self.assertIsNone(
+                post_reload_storage["inProgressRaw"],
+                "Expected footy_v2_club_connect_inprogress to be cleared after reload flush",
+            )
+            self.assertFalse(
+                post_reload_storage["pendingLossApi"],
+                "Expected FootyStorage.hasPendingLoss()=false after reload flush",
+            )
+
+            expect(page.locator("#lives-counter")).to_have_text("0", timeout=5000)
+            expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+
+            guard.assert_no_errors(context="VAR provisional loss pagehide reload persistence")
+        finally:
+            context.close()
+
+        # Part 2: Pass & Play mode suppresses VAR triggers on wrong guesses
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("games/club_connect.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+
+            ls_before = page.evaluate(
+                "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+            )
+
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-turn-0")).to_have_text("ALEX'S TURN", timeout=5000)
+
+            wrong_club = page.evaluate(
+                """() => {
+                    const data = typeof DAILY_CLUBCONNECT_GAME !== 'undefined' ? DAILY_CLUBCONNECT_GAME : {};
+                    const excluded = new Set(
+                        [data.club, ...(Array.isArray(data.accepted_clubs) ? data.accepted_clubs : [])]
+                            .filter(Boolean)
+                            .map((c) => String(c).trim().toLowerCase())
+                    );
+                    return ['Arsenal', 'Ajax', 'Benfica', 'Porto', 'Celtic', 'Sevilla'].find(
+                        (c) => !excluded.has(c.toLowerCase())
+                    ) || '';
+                }"""
+            )
+            self.assertTrue(wrong_club)
+
+            page.locator("#guess-input").fill(wrong_club)
+            page.locator("#submit-btn").click()
+
+            expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
+            self.assertEqual(
+                page.locator("#fa-feedback-var-btn").count(),
+                0,
+                "Pass & Play must suppress #fa-feedback-var-btn on wrong guesses",
+            )
+            self.assertEqual(
+                page.locator('.fa-feedback-backdrop[data-var-defer="true"]').count(),
+                0,
+                "Pass & Play must not open deferred VAR feedback cards",
+            )
+            self.assertEqual(
+                page.locator(".fa-var-modal-backdrop").count(),
+                0,
+                "Pass & Play must not open VAR modal",
+            )
+
+            page.locator("#fa-pnp-exit-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+            ls_after = page.evaluate(
+                "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+            )
+            self.assertEqual(
+                ls_after,
+                ls_before,
+                "Pass & Play wrong-guess turn must not mutate solo localStorage",
+            )
+
+            guard.assert_no_errors(context="VAR suppressed during Pass & Play turns")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
