@@ -202,7 +202,9 @@ def format_platform_cta_url(
     if normalized_platform == "youtube":
         normalized_lang = normalize_lang(lang)
         resolved_content = (
-            content if content is not None else (normalized_lang if normalized_lang in ("es", "pt") else None)
+            content
+            if content is not None
+            else (normalized_lang if normalized_lang in ("es", "pt") else None)
         )
         return build_utm_url(
             source="youtube",
@@ -232,16 +234,10 @@ def strip_playmaker_urls_to_display_domain(text: str, lang: str | None = None) -
         parts = urlsplit(raw_url)
         path_lower = (parts.path or "").lower()
         query_lower = (parts.query or "").lower()
-        if (
-            path_lower.startswith("/pt/")
-            or path_lower == "/pt"
-            or "utm_content=pt" in query_lower
-        ):
+        if path_lower.startswith("/pt/") or path_lower == "/pt" or "utm_content=pt" in query_lower:
             target_lang = "pt"
         elif (
-            path_lower.startswith("/es/")
-            or path_lower == "/es"
-            or "utm_content=es" in query_lower
+            path_lower.startswith("/es/") or path_lower == "/es" or "utm_content=es" in query_lower
         ):
             target_lang = "es"
         else:

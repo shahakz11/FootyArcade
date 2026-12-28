@@ -448,9 +448,7 @@ def render_career_step_card(
     font_sub = get_font(22, bold=False, role="data")
     draw.text(
         (center_x, 58),
-        "TRASPASADO DESDE"
-        if is_es
-        else ("TRANSFERIDO DE" if is_pt else "TRANSFERRED FROM"),
+        "TRASPASADO DESDE" if is_es else ("TRANSFERIDO DE" if is_pt else "TRANSFERRED FROM"),
         fill=rgba(MUTED_SLATE_RGB, 255),
         font=font_sub,
         anchor="mm",

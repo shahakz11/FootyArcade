@@ -367,10 +367,7 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
 
     if norm_lang == "pt":
         clue_bullets = "\n".join(
-            [
-                f"• Joguei {s['appearances_together']} jogos com {s['teammate_name']}"
-                for s in steps
-            ]
+            [f"• Joguei {s['appearances_together']} jogos com {s['teammate_name']}" for s in steps]
         )
         header = f"QUEM SOU EU? #{day} ⚽️🤔" if day else "QUEM SOU EU? ⚽️🤔"
         day_tag = f"#jogoucom_{day}" if day else "#jogoucom"
@@ -612,9 +609,7 @@ def _build_played_with_ui_overlay(
                         f"Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
                     )
                 elif norm_lang == "pt":
-                    clue_text = (
-                        f"Joguei {s['appearances_together']} jogos com {s['teammate_name']}"
-                    )
+                    clue_text = f"Joguei {s['appearances_together']} jogos com {s['teammate_name']}"
                 else:
                     clue_text = (
                         f"I played {s['appearances_together']} games with {s['teammate_name']}"

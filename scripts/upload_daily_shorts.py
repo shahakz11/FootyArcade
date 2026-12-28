@@ -1431,9 +1431,7 @@ async def process_all_games(
                         lang=norm_lang,
                     )
                     if norm_lang == "pt":
-                        custom_yt_title = (
-                            f"{clash_name}: Quem foi MELHOR no auge? ⚔️ #Shorts"
-                        )
+                        custom_yt_title = f"{clash_name}: Quem foi MELHOR no auge? ⚔️ #Shorts"
                         custom_yt_desc = (
                             f"⚔️ ESCALAÇÃO #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
                             f"8 duelos titulares no auge! Quem foi melhor no seu melhor momento?\n"
@@ -1461,9 +1459,7 @@ async def process_all_games(
                             f"#reels #futebol #quizdefutebol #triviafutebol #brasileirao #playmaker #linemup #championsleague"
                         )
                     elif norm_lang == "es":
-                        custom_yt_title = (
-                            f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
-                        )
+                        custom_yt_title = f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
                         custom_yt_desc = (
                             f"⚔️ ALINÉALOS #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
                             f"¡8 duelos titulares en su mejor momento! ¿Quién fue mejor en su prime?\n"

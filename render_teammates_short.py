@@ -477,11 +477,7 @@ def generate_social_copy(
     teammates = puzzle_data.get("teammates", [])
     idx = max(0, min(len(teammates) - 1, round_num - 1))
     tm = teammates[idx] if teammates else {}
-    default_clubs = (
-        "grandes clubes"
-        if norm_lang in ("es", "pt")
-        else "top clubs"
-    )
+    default_clubs = "grandes clubes" if norm_lang in ("es", "pt") else "top clubs"
     clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or default_clubs
 
     from scripts.social_config import format_platform_cta_url
@@ -517,8 +513,7 @@ def generate_social_copy(
             f"Clube(s) em comum: {clubs}\n"
             f"Dificuldade: Rodada {round_num}/10\n\n"
             f"Acertou antes de o cronômetro zerar? 👇 Deixe sua pontuação abaixo!\n\n"
-            f"🎮 Jogue as 10 rodadas diárias em {play_url} (link na bio)\n\n"
-            + " ".join(hashtags)
+            f"🎮 Jogue as 10 rodadas diárias em {play_url} (link na bio)\n\n" + " ".join(hashtags)
         )
         return {
             "youtube_title": title,
@@ -937,9 +932,7 @@ def render_teammates_frame(
         else ("Jogador Desconhecido" if norm_lang == "pt" else "Unknown Player")
     )
     same_club_label = (
-        "Mismo Club"
-        if norm_lang == "es"
-        else ("Mesmo Clube" if norm_lang == "pt" else "Same Club")
+        "Mismo Club" if norm_lang == "es" else ("Mesmo Clube" if norm_lang == "pt" else "Same Club")
     )
     tm_name = tm.get("name", unknown_label)
     shared_clubs = tm.get("shared_clubs", [])

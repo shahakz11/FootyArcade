@@ -1283,9 +1283,7 @@ def render_flight_frame(
             "MAPA DE VUELOS • PLAYMAKER"
             if norm_lang == "es"
             else (
-                "MAPA DE VOOS • PLAYMAKER"
-                if norm_lang == "pt"
-                else "CAREER FLIGHT MAP • PLAYMAKER"
+                "MAPA DE VOOS • PLAYMAKER" if norm_lang == "pt" else "CAREER FLIGHT MAP • PLAYMAKER"
             )
         )
         pill_border = DARK_EMERALD_RGB
@@ -1576,7 +1574,9 @@ def render_flight_frame(
         if norm_lang == "es":
             cta_bar_text = f"¿LO ADIVINASTE? JUEGA EL RETO DE HOY EN {get_cta_display_url('es', uppercase=True)}"
         elif norm_lang == "pt":
-            cta_bar_text = f"ACERTOU? JOGUE O DESAFIO DE HOJE EM {get_cta_display_url('pt', uppercase=True)}"
+            cta_bar_text = (
+                f"ACERTOU? JOGUE O DESAFIO DE HOJE EM {get_cta_display_url('pt', uppercase=True)}"
+            )
         else:
             cta_bar_text = f"DID YOU GUESS IT? PLAY TODAY'S PUZZLE ON {get_cta_display_url('en', uppercase=True)}"
         draw.text(

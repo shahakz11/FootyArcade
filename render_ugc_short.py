@@ -364,11 +364,7 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     _fit_and_draw(
         "Deja el tuyo en comentarios"
         if norm_lang == "es"
-        else (
-            "Deixe o seu nos comentários"
-            if norm_lang == "pt"
-            else "Drop yours in the comments"
-        ),
+        else ("Deixe o seu nos comentários" if norm_lang == "pt" else "Drop yours in the comments"),
         SAFE_BOTTOM - 240,
         max_size=40,
         min_size=24,

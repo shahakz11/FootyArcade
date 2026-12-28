@@ -710,10 +710,18 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         self.assertEqual(normalize_lang("en"), "en")
         self.assertEqual(normalize_lang("fr"), "en")
 
-        self.assertEqual(build_ledger_key("2026-12-28", "played_with", lang="en"), "2026-12-28_played_with")
-        self.assertEqual(build_ledger_key("2026-12-28", "played_with", lang="es"), "2026-12-28_played_with_es")
-        self.assertEqual(build_ledger_key("2026-12-28", "played_with", lang="pt"), "2026-12-28_played_with_pt")
-        self.assertEqual(build_ledger_key("2026-12-28", "played_with", lang="pt-BR"), "2026-12-28_played_with_pt")
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="en"), "2026-12-28_played_with"
+        )
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="es"), "2026-12-28_played_with_es"
+        )
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="pt"), "2026-12-28_played_with_pt"
+        )
+        self.assertEqual(
+            build_ledger_key("2026-12-28", "played_with", lang="pt-BR"), "2026-12-28_played_with_pt"
+        )
 
         self.assertIn("quem sou eu?", GAME_DEDUP_PATTERNS["played_with"])
         self.assertIn("rota de voos", GAME_DEDUP_PATTERNS["career_flight"])

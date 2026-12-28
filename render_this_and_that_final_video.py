@@ -589,7 +589,9 @@ def prepare_stadium_html(
         '<html lang="en">', f'<html lang="{"pt-BR" if norm_lang == "pt" else norm_lang}">', 1
     )
     html = html.replace("{header_prompt}", copy["header_prompt"])
-    html = html.replace("{connector_and}", "Y" if norm_lang == "es" else ("E" if norm_lang == "pt" else "&"))
+    html = html.replace(
+        "{connector_and}", "Y" if norm_lang == "es" else ("E" if norm_lang == "pt" else "&")
+    )
     html = html.replace(
         "{footer_cta_text}",
         format_footer_cta_text(final_remaining, lang=norm_lang)

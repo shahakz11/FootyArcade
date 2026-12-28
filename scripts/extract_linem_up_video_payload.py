@@ -787,7 +787,9 @@ class LineUpVideoExtractor:
         a_zone = a["zone"]
 
         is_puzzle = h["is_hidden_starter"] or a["is_hidden_starter"]
-        puzzle_tag = (" (OCULTO)" if norm_lang in ("es", "pt") else " (MISSING)") if is_puzzle else ""
+        puzzle_tag = (
+            (" (OCULTO)" if norm_lang in ("es", "pt") else " (MISSING)") if is_puzzle else ""
+        )
 
         def _localize(base_label: str) -> str:
             if norm_lang == "es":
@@ -881,7 +883,9 @@ class LineUpVideoExtractor:
                 if (is_es or is_pt)
                 else f"+{format_currency_eur(diff)} peak value"
             )
-            criterion = "Valor Máximo de Mercado" if (is_es or is_pt) else "Career Peak Market Value"
+            criterion = (
+                "Valor Máximo de Mercado" if (is_es or is_pt) else "Career Peak Market Value"
+            )
         elif right_val > left_val:
             selected_side = "right"
             winner = player_right
@@ -891,7 +895,9 @@ class LineUpVideoExtractor:
                 if (is_es or is_pt)
                 else f"+{format_currency_eur(diff)} peak value"
             )
-            criterion = "Valor Máximo de Mercado" if (is_es or is_pt) else "Career Peak Market Value"
+            criterion = (
+                "Valor Máximo de Mercado" if (is_es or is_pt) else "Career Peak Market Value"
+            )
         else:
             # Tied on peak market value: compare career total goals + assists
             left_ga = player_left.get("career_goals", 0) + player_left.get("career_assists", 0)

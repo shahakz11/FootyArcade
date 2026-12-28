@@ -2344,9 +2344,10 @@ def detect_comment_language(comment_text, caption_or_title="", matched_player=No
         if not player_tokens:
             return "pt"
         for raw_word in re.findall(r"[^\s]+", raw_comment):
-            if any(ch in raw_word for ch in ("ã", "õ", "ç", "Ã", "Õ", "Ç")) and normalize_text(
-                raw_word
-            ) not in player_tokens:
+            if (
+                any(ch in raw_word for ch in ("ã", "õ", "ç", "Ã", "Õ", "Ç"))
+                and normalize_text(raw_word) not in player_tokens
+            ):
                 return "pt"
 
     norm_comment = normalize_text(raw_comment)

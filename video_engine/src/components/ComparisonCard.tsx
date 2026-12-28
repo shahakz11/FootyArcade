@@ -98,7 +98,11 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
 
   const name =
     player.name ||
-    (lang === 'es' ? 'Jugador desconocido' : lang === 'pt' ? 'Jogador desconhecido' : 'Unknown Player');
+    (lang === 'es'
+      ? 'Jugador desconocido'
+      : lang === 'pt'
+        ? 'Jogador desconhecido'
+        : 'Unknown Player');
   const initials = getPlayerInitials(name);
   const formattedStat = getPlayerFormattedValue(player);
   const crestPath = player.club_crest || '';
@@ -443,7 +447,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            {criterion || (lang === 'es' ? 'Valor Máximo' : lang === 'pt' ? 'Valor Máximo' : 'Career Peak')}
+            {criterion ||
+              (lang === 'es' ? 'Valor Máximo' : lang === 'pt' ? 'Valor Máximo' : 'Career Peak')}
           </span>
           <span
             style={{
