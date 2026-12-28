@@ -1167,9 +1167,22 @@ function runTests() {
       false,
       'Spanish social DM fallback must not contain Castilian vosotros: ' + dmEsCopy.copyText
     );
+    const countHubDirs = (relDir) => {
+      const fullDir = path.join(REPO_ROOT, relDir);
+      return fs
+        .readdirSync(fullDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && fs.existsSync(path.join(fullDir, d.name, 'index.html')))
+        .length;
+    };
+    const enLeagueHubCount = countHubDirs('leagues');
+    const esLeagueHubCount = countHubDirs('es/ligas');
+    const enAwardHubCount = countHubDirs('awards');
+    const esAwardHubCount = countHubDirs('es/premios');
+
     assert.ok(dmEsCopy.copyText.includes('¿Les gustaría'));
     assert.ok(dmEsCopy.copyText.includes('su comunidad'));
-    assert.ok(dmEsCopy.copyText.includes('8 Hubs de Liga'));
+    assert.ok(dmEsCopy.copyText.includes(`${esLeagueHubCount} Hubs de Liga`));
+    assert.ok(dmEsCopy.copyText.includes(`${esAwardHubCount} Hubs de Premios`));
     assert.ok(dmEsCopy.copyText.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos'));
 
     assert.strictEqual(
@@ -1179,7 +1192,8 @@ function runTests() {
     );
     assert.ok(webEsEntry.copyText.includes('Les escribimos'));
     assert.ok(webEsEntry.copyText.includes('Pueden probarlo'));
-    assert.ok(webEsEntry.copyText.includes('8 Hubs de Liga'));
+    assert.ok(webEsEntry.copyText.includes(`${esLeagueHubCount} Hubs de Liga`));
+    assert.ok(webEsEntry.copyText.includes(`${esAwardHubCount} Hubs de Premios`));
     assert.ok(webEsEntry.copyText.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos'));
 
     const dmEnCopy = sandbox.buildFallbackCopyForLead({
@@ -1191,7 +1205,8 @@ function runTests() {
         'Try: https://playmaker.best/?utm_source=footy_creator&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
       isSpanish: false,
     });
-    assert.ok(dmEnCopy.copyText.includes('8 League Hubs'));
+    assert.ok(dmEnCopy.copyText.includes(`${enLeagueHubCount} League Hubs`));
+    assert.ok(dmEnCopy.copyText.includes(`${enAwardHubCount} Award Hubs`));
     assert.ok(dmEnCopy.copyText.includes('2-Player Pass & Play across 12 of 12 modes'));
 
     const webEnCopy = sandbox.buildFallbackCopyForLead({
@@ -1203,16 +1218,44 @@ function runTests() {
         'Try: https://playmaker.best/?utm_source=matchday_blog&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
       isSpanish: false,
     });
-    assert.ok(webEnCopy.copyText.includes('8 League Hubs'));
+    assert.ok(webEnCopy.copyText.includes(`${enLeagueHubCount} League Hubs`));
+    assert.ok(webEnCopy.copyText.includes(`${enAwardHubCount} Award Hubs`));
     assert.ok(webEnCopy.copyText.includes('2-Player Pass & Play across 12 of 12 modes'));
 
     const followUpEn = sandbox.buildFollowUpReplyBody('Matchday Blog', false, null, 'a@b.com');
-    assert.ok(followUpEn.includes('8 League Hubs'));
+    assert.ok(followUpEn.includes(`${enLeagueHubCount} League Hubs`));
+    assert.ok(followUpEn.includes(`${enAwardHubCount} Award Hubs`));
     assert.ok(followUpEn.includes('2-Player Pass & Play across 12 of 12 modes'));
 
     const followUpEs = sandbox.buildFollowUpReplyBody('Diario Gol', true, null, 'a@b.es');
-    assert.ok(followUpEs.includes('8 Hubs de Liga'));
+    assert.ok(followUpEs.includes(`${esLeagueHubCount} Hubs de Liga`));
+    assert.ok(followUpEs.includes(`${esAwardHubCount} Hubs de Premios`));
     assert.ok(followUpEs.includes('Pasar y Jugar (2 jugadores) en 12 de 12 modos'));
+
+    const dmPtCopy = sandbox.buildFallbackCopyForLead({
+      company: 'Trivela',
+      category: 'Mídia Esportiva (Brasil)',
+      fallbackChannel: 'Instagram DM',
+      fallbackUrl: 'https://instagram.com/trivela',
+      emailBody:
+        'Confira: https://playmaker.best/pt/ligas/brasileirao/?utm_source=trivela&utm_medium=outreach_email&utm_campaign=partner_outreach_pt',
+      language: 'pt',
+    });
+    assert.strictEqual(dmPtCopy.channelType, 'social_dm');
+    assert.ok(dmPtCopy.playmakerUrl.includes('utm_medium=outreach_social_dm'));
+    assert.ok(dmPtCopy.playmakerUrl.includes('/pt/'));
+    assert.ok(dmPtCopy.copyText.includes(`${enLeagueHubCount} Hubs de Liga`));
+    assert.ok(dmPtCopy.copyText.includes(`${enAwardHubCount} Hubs de Premiações`));
+
+    const followUpPt = sandbox.buildFollowUpReplyBody(
+      'Trivela',
+      'pt',
+      null,
+      'contato@trivela.com.br'
+    );
+    assert.ok(followUpPt.includes('/pt/'));
+    assert.ok(followUpPt.includes('partner_outreach_pt'));
+    assert.ok(followUpPt.includes('LGPD'));
 
     // Default email UTM builder must remain outreach_email
     const defaultEmailUrl = sandbox.buildPlaymakerUtmUrl(
