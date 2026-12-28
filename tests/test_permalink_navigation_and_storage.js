@@ -774,6 +774,61 @@ async function run() {
     assert.deepStrictEqual(launched2.gameData, { grid: 'custom-p10' });
   });
 
+  await test('footy-route-prefetch preserves HTTP 503 as offline and 404 as unavailable when online', async () => {
+    const PREFETCH_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+
+    // 1. HTTP 503 from head prefetcher while navigator.onLine === true -> offline recovery with retry
+    const env503 = createSandbox({ pathname: '/games/played_with_p1.html' });
+    env503.sandbox.navigator.onLine = true;
+    env503.sandbox.fetch = async () => ({ ok: false, status: 503 });
+    vm.runInContext(PREFETCH_CODE, env503.sandbox);
+    assert.ok(
+      env503.sandbox.__faRoutePrefetch,
+      'Prefetcher must populate window.__faRoutePrefetch'
+    );
+    let started503 = false;
+    await env503.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'played_with',
+        embeddedData: { mystery_player: 'Today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      () => {
+        started503 = true;
+      }
+    );
+    assert.strictEqual(started503, false);
+    assert.strictEqual(env503.sandbox.__faRoutePrefetch, null);
+    assert.ok(env503.mainEl.children[0].innerHTML.includes('id="fa-permalink-retry"'));
+    assert.ok(env503.mainEl.children[0].innerHTML.includes("Puzzle #1 isn't available offline"));
+
+    // 2. HTTP 404 from head prefetcher while navigator.onLine === true -> unavailable without retry
+    const env404 = createSandbox({ pathname: '/games/played_with_p2.html' });
+    env404.sandbox.navigator.onLine = true;
+    env404.sandbox.fetch = async () => ({ ok: false, status: 404 });
+    vm.runInContext(PREFETCH_CODE, env404.sandbox);
+    let started404 = false;
+    await env404.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'played_with',
+        embeddedData: { mystery_player: 'Today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      () => {
+        started404 = true;
+      }
+    );
+    assert.strictEqual(started404, false);
+    assert.strictEqual(env404.sandbox.__faRoutePrefetch, null);
+    assert.ok(env404.mainEl.children[0].innerHTML.includes('Puzzle #2 could not be found'));
+    assert.ok(!env404.mainEl.children[0].innerHTML.includes('fa-permalink-retry'));
+  });
+
   await test('FootyUI runtime merges via Object.assign and preserves pre-existing footy-permalink methods', () => {
     const backBtn = makeElement('A');
     const frontBtn = makeElement('A');
