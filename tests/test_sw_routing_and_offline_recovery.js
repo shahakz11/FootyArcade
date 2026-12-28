@@ -25,6 +25,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const SW_CODE = fs.readFileSync(path.join(REPO_ROOT, 'sw.js'), 'utf8');
 const OFFLINE_EN_HTML = fs.readFileSync(path.join(REPO_ROOT, 'offline.html'), 'utf8');
 const OFFLINE_ES_HTML = fs.readFileSync(path.join(REPO_ROOT, 'es', 'offline.html'), 'utf8');
+const OFFLINE_PT_HTML = fs.readFileSync(path.join(REPO_ROOT, 'pt', 'offline.html'), 'utf8');
 
 function createResponse(body, init = {}) {
   return {
@@ -350,6 +351,7 @@ async function runTests() {
     );
     assert.ok(store.has('./offline.html'), './offline.html must be cached');
     assert.ok(store.has('./es/offline.html'), './es/offline.html must be cached');
+    assert.ok(store.has('./pt/offline.html'), './pt/offline.html must be cached');
     assert.strictEqual(store.has('./games.json'), false, './games.json must not be precached');
     assert.strictEqual(
       fetchedAssets.includes('./games.json'),
@@ -366,7 +368,7 @@ async function runTests() {
   }
 
   // 2. Critical precache failure rejects install and never calls self.skipWaiting()
-  for (const criticalAsset of ['./offline.html', './es/offline.html']) {
+  for (const criticalAsset of ['./offline.html', './es/offline.html', './pt/offline.html']) {
     const harness = createSwHarness(async (asset) => {
       if (asset === criticalAsset) {
         return createResponse('Server Error', { status: 500 });
@@ -704,6 +706,53 @@ async function runTests() {
     assert.strictEqual(esQueue[0].puzzleId, 0);
     assert.strictEqual(esQueue[0].url, 'https://playmaker.best/es/offline.html');
 
+    // PT with cached /pt/ lobby (and without /games.json in CacheStorage): keeps #lobby-btn visible,
+    // renders Portuguese titles with recovery UTM, and records pt-BR telemetry
+    const ptRes = await runOfflinePageScript(OFFLINE_PT_HTML, {
+      cachedUrls: [
+        'https://playmaker.best/pt/',
+        'https://playmaker.best/pt/games/top_transfers.html',
+        'https://playmaker.best/pt/games/club_connect_p9.html',
+        'https://playmaker.best/pt/games/top_scorers_d1.html',
+      ],
+      gamesCatalog: null,
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+      href: 'https://playmaker.best/pt/offline.html',
+    });
+    assert.strictEqual(
+      ptRes.getGamesJsonMatchCalls(),
+      0,
+      'pt/offline.html must resolve titles from inline map without calling ca.match("/games.json")'
+    );
+    assert.strictEqual(ptRes.lobbyBtn.hidden, false, 'PT cached lobby button must remain visible');
+    assert.strictEqual(ptRes.cachedWrap.hidden, false, 'PT cached games section must be visible');
+    assert.strictEqual(ptRes.cachedList.children.length, 3, 'PT must list all PT cached games');
+    assert.strictEqual(
+      ptRes.cachedList.children[0].href,
+      `/pt/games/top_transfers.html${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      ptRes.cachedList.children[0].children[0].textContent,
+      'Maiores Transferências'
+    );
+    assert.strictEqual(
+      ptRes.cachedList.children[1].href,
+      `/pt/games/club_connect.html${RECOVERY_QS}`
+    );
+    assert.strictEqual(ptRes.cachedList.children[1].children[0].textContent, 'Conexão de Clubes');
+    assert.strictEqual(
+      ptRes.cachedList.children[2].href,
+      `/pt/games/top_scorers_d1.html${RECOVERY_QS}`
+    );
+    assert.strictEqual(ptRes.cachedList.children[2].children[0].textContent, 'Maiores Artilheiros');
+    const ptQueue = JSON.parse(ptRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(ptQueue[0].locale, 'pt-BR');
+    assert.strictEqual(ptQueue[0].display_mode, 'browser');
+    assert.strictEqual(ptQueue[0].gameId, 'offline');
+    assert.strictEqual(ptQueue[0].puzzleNum, 0);
+    assert.strictEqual(ptQueue[0].puzzleId, 0);
+    assert.strictEqual(ptQueue[0].url, 'https://playmaker.best/pt/offline.html');
+
     // EN archive suffix grouping: _d1-_d7 and combined _dN_pM archive entries map to base game IDs
     // with localized titles, prefer canonical daily routes when present, never create duplicates,
     // and never emit archive slugs in to_game
@@ -986,11 +1035,73 @@ async function runTests() {
     assert.strictEqual(esLeagueQueue[0].params.cached_game_count, 4);
     assert.strictEqual(esLeagueQueue[1].params.to_game, 'mundial/transfer_destination');
 
+    const ptLeagueRes = await runOfflinePageScript(OFFLINE_PT_HTML, {
+      cachedUrls: [
+        'https://playmaker.best/pt/ligas/index.html',
+        'https://playmaker.best/pt/ligas/brasileirao/',
+        'https://playmaker.best/pt/ligas/brasileirao/index.html',
+        'https://playmaker.best/pt/ligas/copa-libertadores/',
+        'https://playmaker.best/pt/ligas/copa-libertadores/index.html',
+        'https://playmaker.best/pt/ligas/brasileirao/maiores-transferencias/',
+        'https://playmaker.best/pt/ligas/brasileirao/maiores-transferencias/index.html',
+        'https://playmaker.best/pt/ligas/copa-libertadores/conexao-de-clubes/',
+        'https://playmaker.best/pt/ligas/copa-do-mundo/destino-da-transferencia/',
+        'https://playmaker.best/pt/ligas/world-cup/escalacao-historica/index.html',
+        'https://playmaker.best/pt/ligas/copa-do-mundo/conexao-de-clubes/',
+        'https://playmaker.best/pt/ligas/world-cup/conexao-de-clubes/',
+        'https://playmaker.best/pt/ligas/brasileirao/top-fichajes/',
+        'https://playmaker.best/leagues/la-liga/top-transfers/',
+      ],
+      gamesCatalog: null,
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+      href: 'https://playmaker.best/pt/offline.html',
+    });
+    assert.strictEqual(ptLeagueRes.cachedWrap.hidden, false);
+    assert.strictEqual(ptLeagueRes.cachedList.children.length, 4);
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[0].href,
+      `/pt/ligas/brasileirao/maiores-transferencias/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[0].children[0].textContent,
+      'Brasileirão Série A · Maiores Transferências'
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[1].href,
+      `/pt/ligas/copa-libertadores/conexao-de-clubes/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[1].children[0].textContent,
+      'Copa Libertadores · Conexão de Clubes'
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[2].href,
+      `/pt/ligas/copa-do-mundo/destino-da-transferencia/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[2].children[0].textContent,
+      'Copa do Mundo · Destino da Transferência'
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[3].href,
+      `/pt/ligas/world-cup/escalacao-historica/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      ptLeagueRes.cachedList.children[3].children[0].textContent,
+      'Copa do Mundo · Escalação Histórica'
+    );
+    ptLeagueRes.cachedList.children[0].click();
+    const ptLeagueQueue = JSON.parse(ptLeagueRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(ptLeagueQueue[0].locale, 'pt-BR');
+    assert.strictEqual(ptLeagueQueue[0].params.cached_game_count, 4);
+    assert.strictEqual(ptLeagueQueue[1].params.to_game, 'brasileirao/top_transfers');
+
     // 6. SW offline canonical matching preserves manifest UTM URLs
     const swHarness = createSwHarness(() => Promise.reject(new Error('offline')));
     const swCache = new Map([
       ['https://playmaker.best/', createResponse('<html>EN Lobby</html>', { status: 200 })],
       ['https://playmaker.best/es/', createResponse('<html>ES Lobby</html>', { status: 200 })],
+      ['https://playmaker.best/pt/', createResponse('<html>PT Lobby</html>', { status: 200 })],
       [
         'https://playmaker.best/games/top_transfers.html',
         createResponse('<html>Top Transfers</html>', { status: 200 }),
@@ -999,11 +1110,16 @@ async function runTests() {
         'https://playmaker.best/es/games/top_transfers.html',
         createResponse('<html>Top Fichajes</html>', { status: 200 }),
       ],
+      [
+        'https://playmaker.best/pt/games/top_transfers.html',
+        createResponse('<html>Maiores Transferências</html>', { status: 200 }),
+      ],
     ]);
     swHarness.cachesByName.set(activeCacheName, swCache);
     for (const [utmUrl, expectedBody] of [
       ['https://playmaker.best/?utm_source=pwa&utm_medium=homescreen', '<html>EN Lobby</html>'],
       ['https://playmaker.best/es/?utm_source=pwa&utm_medium=homescreen', '<html>ES Lobby</html>'],
+      ['https://playmaker.best/pt/?utm_source=pwa&utm_medium=homescreen', '<html>PT Lobby</html>'],
       [
         'https://playmaker.best/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers',
         '<html>Top Transfers</html>',
@@ -1011,6 +1127,10 @@ async function runTests() {
       [
         'https://playmaker.best/es/games/top_transfers.html?utm_source=offline_fallback&utm_medium=cached_game',
         '<html>Top Fichajes</html>',
+      ],
+      [
+        'https://playmaker.best/pt/games/top_transfers.html?utm_source=offline_fallback&utm_medium=cached_game',
+        '<html>Maiores Transferências</html>',
       ],
     ]) {
       const r = await swHarness.dispatchFetch(utmUrl, {

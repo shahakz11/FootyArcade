@@ -4552,6 +4552,11 @@ function withOutreachSendLock_(options, callback) {
   try {
     outcome = callback();
   } finally {
+    try {
+      safeSpreadsheetFlush();
+    } catch (flushErr) {
+      Logger.log('withOutreachSendLock_ flush failed: ' + flushErr);
+    }
     lock.releaseLock();
   }
   return outcome;
@@ -4588,6 +4593,16 @@ function withOutreachWriteLock_(waitMs, contextLabel, callback) {
   try {
     return callback();
   } finally {
+    try {
+      safeSpreadsheetFlush();
+    } catch (flushErr) {
+      Logger.log(
+        'withOutreachWriteLock_ (' +
+          (contextLabel || 'outreach sheet write') +
+          ') flush failed: ' +
+          flushErr
+      );
+    }
     lock.releaseLock();
   }
 }
@@ -5350,7 +5365,6 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
           context.complianceConfig
         );
         writeRowCellsBatched_(sheet, rowItem.rowIndex, [{ col: 1, value: 'SENDING' }]);
-        safeSpreadsheetFlush();
         applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
           status: 'SENDING',
         });
@@ -5437,7 +5451,6 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
             }
           }
           writeRowCellsBatched_(sheet, rowItem.rowIndex, cellUpdates);
-          safeSpreadsheetFlush();
         });
       },
       ledgerEntry: {
@@ -5512,7 +5525,6 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
             existingNotes ? existingNotes + ' | ' + sanitizedErrNote : sanitizedErrNote
           );
           writeRowCellsBatched_(sheet, rowItem.rowIndex, [{ col: 10, value: mergedNote }]);
-          safeSpreadsheetFlush();
           applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
             status: liveErrStatus,
             notes: mergedNote,
@@ -5522,7 +5534,6 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
             { col: 1, value: 'ERROR' },
             { col: 10, value: sanitizedErrNote },
           ]);
-          safeSpreadsheetFlush();
           applyOutreachSnapshotRowMutation_(snapshot, snapshotTabName, rowItem.rowIndex, {
             status: 'ERROR',
             notes: sanitizedErrNote,
@@ -6461,8 +6472,6 @@ function scanRepliesAndOptOuts(startTimeMs, pipelineSnapshot) {
     clearOutreachPipelineSnapshot_(pipelineSnapshot);
     const lockSnapshot = pipelineSnapshot || createOutreachPipelineSnapshot_(ss);
     try {
-      let anyTabModified = false;
-
       tabs.forEach((tabName) => {
         const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, lockSnapshot);
         if (!tabSnapshot || !tabSnapshot.sheet || tabSnapshot.rows.length === 0) return;
@@ -6519,13 +6528,9 @@ function scanRepliesAndOptOuts(startTimeMs, pipelineSnapshot) {
             invalidateOutreachTabSnapshot_(lockSnapshot, tabName);
             throw writeErr;
           }
-          anyTabModified = true;
         }
       });
 
-      if (anyTabModified || Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
-        safeSpreadsheetFlush();
-      }
       if (totalUnsubscribed > 0 || totalReplied > 0) {
         bumpOutreachSuppressionVersion_();
       }
@@ -6666,8 +6671,6 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
     clearOutreachPipelineSnapshot_(pipelineSnapshot);
     const lockSnapshot = pipelineSnapshot || createOutreachPipelineSnapshot_(ss);
     try {
-      let anyTabModified = false;
-
       tabs.forEach((tabName) => {
         const tabSnapshot = getOutreachTabMetadataSnapshot_(ss, tabName, lockSnapshot);
         if (!tabSnapshot || !tabSnapshot.sheet || tabSnapshot.rows.length === 0) return;
@@ -6735,11 +6738,9 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
         try {
           if (dirtyStatusUpdates.length > 0) {
             writeColumnCellUpdatesBatched_(sheet, 1, dirtyStatusUpdates);
-            anyTabModified = true;
           }
           if (dirtyNotesUpdates.length > 0) {
             writeColumnCellUpdatesBatched_(sheet, 10, dirtyNotesUpdates);
-            anyTabModified = true;
           }
         } catch (writeErr) {
           invalidateOutreachTabSnapshot_(lockSnapshot, tabName);
@@ -6747,9 +6748,6 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
         }
       });
 
-      if (anyTabModified || Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
-        safeSpreadsheetFlush();
-      }
       if (totalBouncedFound > 0) {
         bumpOutreachSuppressionVersion_();
       }
@@ -8468,7 +8466,6 @@ function sendDueFollowUps(options) {
                             { col: followUpCols.nextActionDateCol, value: '' },
                           ]);
                         }
-                        safeSpreadsheetFlush();
                       }
                     );
                   },
