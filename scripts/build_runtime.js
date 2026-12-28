@@ -2254,7 +2254,7 @@ const GAMEPLAY_ONLY_KEYS = new Set([
 function extractI18nKeysFromFiles(filePaths, bilingualKeys) {
   const keys = new Set();
   const callRe =
-    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
+    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btrLeaderboard|\b_t|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
   for (const filePath of filePaths) {
     if (!fs.existsSync(filePath)) continue;
     const src = fs.readFileSync(filePath, 'utf8');

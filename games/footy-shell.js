@@ -160,18 +160,38 @@
 
   const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
   const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+  const _LOCALE_META = {
+    en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
+    es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
+    pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+  };
+
+  const normalizeLocale = (l) => {
+    if (
+      typeof FootyI18n < 'u' &&
+      FootyI18n.normalizeLocale &&
+      l !== undefined &&
+      l !== null &&
+      l !== ''
+    ) {
+      return FootyI18n.normalizeLocale(l);
+    }
+    const c = _nl(l);
+    return _LOCALE_META[c] ? c : 'en';
+  };
 
   const getLocale = (l) => {
-    if ((l = _nl(l))) return l;
+    if (l !== undefined && l !== null && l !== '') return normalizeLocale(l);
     const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
-    if (g && g !== 'en') return g;
+    if (g && g !== 'en' && _LOCALE_META[g]) return g;
     const p =
       (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
       (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
       g;
-    if (p) return p;
+    if (p && _LOCALE_META[p]) return p;
     try {
-      return (typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'))) || 'en';
+      const stored = typeof localStorage < 'u' ? _nl(localStorage.getItem('footy_lang')) : '';
+      return _LOCALE_META[stored] ? stored : 'en';
     } catch {
       return 'en';
     }
@@ -179,7 +199,31 @@
 
   const resolveActiveLocale = getLocale;
 
-  const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
+  const getLocaleMeta = (l) => {
+    const code = getLocale(l);
+    return (
+      (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(code)) ||
+      _LOCALE_META[code] ||
+      _LOCALE_META.en
+    );
+  };
+
+  const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
+  const getLocaleDomain = (l) => getLocaleMeta(l).domain;
+  const getIntlLocale = (l) => getLocaleMeta(l).intlLocale;
+  const pickLocale = (map, l) => {
+    if (!map || typeof map !== 'object') return '';
+    const code = getLocale(l);
+    return map[code] ?? map.en ?? '';
+  };
+  const formatLocaleNumber = (val, l) => {
+    const n = Number(val) || 0;
+    try {
+      return n.toLocaleString(getIntlLocale(l));
+    } catch {
+      return String(n);
+    }
+  };
   const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
   const isSpanishLocale = () =>
     typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';
@@ -8868,13 +8912,7 @@
   }
 
   function _fmtNum(n, lang) {
-    const num = Number(n) || 0;
-    try {
-      const l = _getLang(lang);
-      return num.toLocaleString(l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-ES' : 'en-US');
-    } catch (_) {
-      return String(num);
-    }
+    return formatLocaleNumber(n, _getLang(lang));
   }
 
   function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
@@ -8892,7 +8930,6 @@
 
   function buildGlobalLeaderboardShareText(snapshot, opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
     const isWeekly = period === 'weekly';
     const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
@@ -8906,41 +8943,65 @@
 
     const pts = _fmtNum(me.totalPoints, lang);
     const games = `${me.gamesCompleted}/${maxGames}`;
-    const periodLabel = isWeekly
-      ? isEs
-        ? 'Clasificación Semanal'
-        : 'Weekly Leaderboard'
-      : isEs
-        ? 'Clasificación Diaria'
-        : 'Daily Leaderboard';
-    const headline = isEs ? `🏆 Playmaker · ${periodLabel}` : `🏆 Playmaker · ${periodLabel}`;
-    const statsLine = isEs
-      ? `Puesto #${me.rank} · ${pts} pts (${games} juegos)`
-      : `Ranked #${me.rank} · ${pts} pts (${games} games)`;
-    const ctaLine = isEs ? '¿Puedes superar mi puesto global?' : 'Can you beat my global rank?';
+    const periodLabel = pickLocale(
+      isWeekly
+        ? {
+            en: 'Weekly Leaderboard',
+            es: 'Clasificación Semanal',
+            pt: 'Classificação Semanal',
+          }
+        : {
+            en: 'Daily Leaderboard',
+            es: 'Clasificación Diaria',
+            pt: 'Classificação Diária',
+          },
+      lang
+    );
+    const headline = `🏆 Playmaker · ${periodLabel}`;
+    const statsLine = pickLocale(
+      {
+        en: `Ranked #${me.rank} · ${pts} pts (${games} games)`,
+        es: `Puesto #${me.rank} · ${pts} pts (${games} juegos)`,
+        pt: `Posição #${me.rank} · ${pts} pts (${games} jogos)`,
+      },
+      lang
+    );
+    const ctaLine = pickLocale(
+      {
+        en: 'Can you beat my global rank?',
+        es: '¿Puedes superar mi puesto global?',
+        pt: 'Você consegue superar minha posição global?',
+      },
+      lang
+    );
     return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
   }
 
   function buildGlobalLeaderboardInviteText(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const period = opts.period === 'weekly' ? 'weekly' : 'daily';
     const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
-    return isEs
-      ? `⚽ ¡Compite conmigo en los 12 juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`
-      : `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`;
+    return pickLocale(
+      {
+        en: `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`,
+        es: `⚽ ¡Compite conmigo en los 12 juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`,
+        pt: `⚽ Jogue os 12 desafios diários de futebol no Playmaker e suba na Classificação Global!\n🔗 ${url}`,
+      },
+      lang
+    );
   }
 
   function buildPrivateLeagueShareText(snapshot, league, opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
     const isWeekly = period === 'weekly';
     const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
     const me = opts.me || snapshot?.me;
     const code = normalizePrivateLeagueCode(league?.code || snapshot?.league?.code || opts.scope);
     const leagueName =
-      sanitizePrivateLeagueName(league?.name || snapshot?.league?.name) || code || 'Private League';
+      sanitizePrivateLeagueName(league?.name || snapshot?.league?.name) ||
+      code ||
+      pickLocale({ en: 'Private League', es: 'Liga Privada', pt: 'Liga Privada' }, lang);
     const utmSource = opts.utmSource || 'copy';
     const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, period);
 
@@ -8950,31 +9011,58 @@
 
     const pts = _fmtNum(me.totalPoints, lang);
     const games = `${me.gamesCompleted}/${maxGames}`;
-    const periodLabel = isWeekly ? (isEs ? 'Semanal' : 'Weekly') : isEs ? 'Diaria' : 'Daily';
+    const periodLabel = pickLocale(
+      isWeekly
+        ? { en: 'Weekly', es: 'Semanal', pt: 'Semanal' }
+        : { en: 'Daily', es: 'Diaria', pt: 'Diária' },
+      lang
+    );
     const headline = `🏆 Playmaker · ${leagueName} (${periodLabel})`;
-    const statsLine = isEs
-      ? `Puesto #${me.rank} · ${pts} pts (${games} juegos)`
-      : `Ranked #${me.rank} · ${pts} pts (${games} games)`;
+    const statsLine = pickLocale(
+      {
+        en: `Ranked #${me.rank} · ${pts} pts (${games} games)`,
+        es: `Puesto #${me.rank} · ${pts} pts (${games} juegos)`,
+        pt: `Posição #${me.rank} · ${pts} pts (${games} jogos)`,
+      },
+      lang
+    );
     const ctaLine = code
-      ? isEs
-        ? `Únete con el código ${code} — ¿puedes superarme?`
-        : `Join with code ${code} — can you beat my rank?`
-      : isEs
-        ? '¿Puedes superar mi puesto en la liga?'
-        : 'Can you beat my league rank?';
+      ? pickLocale(
+          {
+            en: `Join with code ${code} — can you beat my rank?`,
+            es: `Únete con el código ${code} — ¿puedes superarme?`,
+            pt: `Entre com o código ${code} — consegue superar minha posição?`,
+          },
+          lang
+        )
+      : pickLocale(
+          {
+            en: 'Can you beat my league rank?',
+            es: '¿Puedes superar mi puesto en la liga?',
+            pt: 'Consegue superar minha posição na liga?',
+          },
+          lang
+        );
     return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
   }
 
   function buildPrivateLeagueInviteText(league, opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const code = normalizePrivateLeagueCode(league?.code || opts.scope);
-    const leagueName = sanitizePrivateLeagueName(league?.name) || code || 'Private League';
+    const leagueName =
+      sanitizePrivateLeagueName(league?.name) ||
+      code ||
+      pickLocale({ en: 'Private League', es: 'Liga Privada', pt: 'Liga Privada' }, lang);
     const utmSource = opts.utmSource || 'invite';
     const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, 'invite');
-    return isEs
-      ? `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los 12 retos diarios de fútbol — código: ${code}\n🔗 ${url}`
-      : `⚽ Join my Playmaker private league "${leagueName}"! Play all 12 daily football trivia games — code: ${code}\n🔗 ${url}`;
+    return pickLocale(
+      {
+        en: `⚽ Join my Playmaker private league "${leagueName}"! Play all 12 daily football trivia games — code: ${code}\n🔗 ${url}`,
+        es: `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los 12 retos diarios de fútbol — código: ${code}\n🔗 ${url}`,
+        pt: `⚽ Entre na minha liga privada "${leagueName}" no Playmaker! Jogue os 12 desafios diários de futebol — código: ${code}\n🔗 ${url}`,
+      },
+      lang
+    );
   }
 
   function _resolveShareContext(opts = {}) {
@@ -9086,7 +9174,6 @@
 
   async function shareGlobalLeaderboardRankText(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const ctx = _resolveShareContext(opts);
     const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
@@ -9128,9 +9215,14 @@
         });
     const title = isPrivate
       ? `Playmaker · ${league.name}`
-      : isEs
-        ? 'Playmaker · Clasificación Global'
-        : 'Playmaker · Global Leaderboard';
+      : pickLocale(
+          {
+            en: 'Playmaker · Global Leaderboard',
+            es: 'Playmaker · Clasificación Global',
+            pt: 'Playmaker · Classificação Global',
+          },
+          lang
+        );
     const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'text', shareSurface);
 
     const res = await executeWebShareOrCopy({
@@ -9265,7 +9357,6 @@
 
   async function shareGlobalLeaderboardRankImage(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const ctx = _resolveShareContext(opts);
     const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
@@ -9286,9 +9377,20 @@
       : `playmaker-leaderboard-${period}-${dateTag}.png`;
     const title = isPrivate
       ? `Playmaker · ${league.name}`
-      : isEs
-        ? `Playmaker · Clasificación ${period === 'weekly' ? 'Semanal' : 'Diaria'}`
-        : `Playmaker · ${period === 'weekly' ? 'Weekly' : 'Daily'} Leaderboard`;
+      : pickLocale(
+          period === 'weekly'
+            ? {
+                en: 'Playmaker · Weekly Leaderboard',
+                es: 'Playmaker · Clasificación Semanal',
+                pt: 'Playmaker · Classificação Semanal',
+              }
+            : {
+                en: 'Playmaker · Daily Leaderboard',
+                es: 'Playmaker · Clasificación Diaria',
+                pt: 'Playmaker · Classificação Diária',
+              },
+          lang
+        );
     const text = isPrivate
       ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'image' })
       : buildGlobalLeaderboardShareText(snapshot, {
@@ -9361,7 +9463,6 @@
 
   async function inviteFriendsToLeaderboard(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const ctx = _resolveShareContext(opts);
     const { period, isPrivate, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
@@ -9386,9 +9487,14 @@
       : buildGlobalLeaderboardInviteText({ lang, period, url: clipboardUrl });
     const title = isPrivate
       ? `Playmaker · ${league.name}`
-      : isEs
-        ? 'Playmaker · Juegos Diarios de Fútbol'
-        : 'Playmaker · Daily Football Games';
+      : pickLocale(
+          {
+            en: 'Playmaker · Daily Football Games',
+            es: 'Playmaker · Juegos Diarios de Fútbol',
+            pt: 'Playmaker · Jogos Diários de Futebol',
+          },
+          lang
+        );
     const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'invite', shareSurface);
 
     const res = await executeWebShareOrCopy({

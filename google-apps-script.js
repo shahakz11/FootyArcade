@@ -43,6 +43,16 @@ function authorizeScript() {
   Logger.log('UrlFetchApp authorized successfully! Response code: ' + res.getResponseCode());
 }
 
+const SUPPORTED_LOCALES_ = ['en', 'es', 'pt'];
+
+function normalizeSupportedLocale_(rawLocale) {
+  const code = String(rawLocale || '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 2);
+  return SUPPORTED_LOCALES_.indexOf(code) !== -1 ? code : 'en';
+}
+
 const CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
 const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
 const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
@@ -9619,11 +9629,7 @@ function handleOutreachReferral(payload) {
   const utcDate = ISO_UTC_DATE_RE.test(rawDate) ? rawDate : nowIso.slice(0, 10);
   const utmCampaign = normalizeOutreachSlug_(payload.utm_campaign || payload.utmCampaign);
   const utmContent = normalizeOutreachSlug_(payload.utm_content || payload.utmContent);
-  const rawLocale = String(payload.locale || 'en')
-    .trim()
-    .toLowerCase()
-    .slice(0, 8);
-  const locale = rawLocale === 'es' ? 'es' : 'en';
+  const locale = normalizeSupportedLocale_(payload.locale);
   const routePath = normalizeOutreachPath_(payload.path);
   const referralFields = {
     utcDate: utcDate,
@@ -14441,7 +14447,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId, headerMap) {
       unquoteSheetCell_(row[creatorPidIdx])
     ),
     puzzleUrl: unquoteSheetCell_(row[puzzleUrlIdx]),
-    lang: unquoteSheetCell_(row[langIdx]) === 'es' ? 'es' : 'en',
+    lang: normalizeSupportedLocale_(unquoteSheetCell_(row[langIdx])),
     matchId:
       row.length > matchIdIdx
         ? sanitizeOpenChallengeMatchId_(unquoteSheetCell_(row[matchIdIdx]))
@@ -15003,12 +15009,7 @@ function handleCreateOpenChallenge_(payload) {
     .replace(/[^a-z0-9_-]/g, '')
     .slice(0, 40);
   const matchId = sanitizeOpenChallengeMatchId_(payload.matchId);
-  const lang =
-    String(payload.lang || '')
-      .trim()
-      .toLowerCase() === 'es'
-      ? 'es'
-      : 'en';
+  const lang = normalizeSupportedLocale_(payload.lang);
   const validatedPuzzleUrl = validateOpenChallengePuzzleUrl_(payload.puzzleUrl);
   if (!validatedPuzzleUrl.valid) {
     return jsonResponse_({ status: 'error', message: 'Invalid puzzleUrl' });
