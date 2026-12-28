@@ -2525,17 +2525,27 @@
       initialFocus?.focus?.();
     };
     if (dialog) {
-      const res = dialog.open(backdrop, { initialFocus, triggerEl, onRequestClose: onClose });
+      const openOpts = { initialFocus, triggerEl, onRequestClose: onClose };
+      const res = dialog.open(backdrop, openOpts);
       if (res && typeof res.then === 'function') {
         bindFallback();
+        const onPendingFocusIn = (e) => {
+          if (e?.target && e.target !== backdrop && backdrop.contains?.(e.target)) {
+            openOpts.initialFocus = e.target;
+          }
+        };
+        backdrop.addEventListener?.('focusin', onPendingFocusIn);
         res.then(
           () => {
             clearFallbackKeyHandler(which);
+            backdrop.removeEventListener?.('focusin', onPendingFocusIn);
             if (backdrop.isConnected === false || !backdrop.parentNode) {
               getFootyDialog()?.close(backdrop, { restoreFocus: false });
             }
           },
-          () => {}
+          () => {
+            backdrop.removeEventListener?.('focusin', onPendingFocusIn);
+          }
         );
       }
     } else {
