@@ -1236,6 +1236,230 @@ test('GAS Outreach: normalizeIsoDateOnly & computeNextActionDateIso handle Asia/
   assert.strictEqual(sandbox.computeNextActionDateIso(fallBackEarlyMorningMs, 7), '2026-11-01');
 });
 
+// ──────────────────────────────────────────────────────────────────────────
+// 7. Legacy 8-column Outreach - Spanish header migration & collision-free row builder
+// ──────────────────────────────────────────────────────────────────────────
+test('GAS Outreach: migrateAndEnsureFollowUpHeaders_ upgrades legacy 8-col headers while preserving attribution N..R and buildOutreachRowFromHeaderMap_ avoids collisions', () => {
+  const canonicalHeaders = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+  const attributionHeaders = [
+    'Cookieless Landings',
+    'Consented Visits',
+    'Game Starts',
+    'Press Kit Downloads',
+    'Last Referral At',
+  ];
+
+  // Case A: Live Outreach - Spanish 8-col header + blank I..J + K..M follow-up + N..R attribution
+  {
+    const liveEsLegacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      '',
+      '',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+      ...attributionHeaders,
+    ];
+    const sampleRow = [
+      'SENT',
+      'FútbolFantasy',
+      'Alineaciones & Fantasy',
+      'admin@futbolfantasy.com',
+      'Asunto legacy',
+      'Hola equipo de FútbolFantasy,\n\nCuerpo del correo',
+      '2025-10-12T09:00:00.000Z',
+      'Successfully dispatched via Gmail',
+      '',
+      '',
+      'thr_ff_1',
+      1,
+      '2025-10-19',
+      14,
+      9,
+      21,
+      3,
+      '2025-10-15T12:00:00.000Z',
+    ];
+    const { sandbox, sheets } = createOutreachGasSandbox({
+      initialSheets: {
+        'Outreach - Spanish': [liveEsLegacyHeader, sampleRow],
+      },
+    });
+    const sheet = sheets.get('Outreach - Spanish');
+    const first = sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+    const snapshotAfterFirst = sheet._rows.map((r) => r.slice());
+    const second = sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+
+    assert.strictEqual(first.threadIdCol, 11);
+    assert.strictEqual(first.followupStageCol, 12);
+    assert.strictEqual(first.nextActionDateCol, 13);
+    assert.deepStrictEqual(second, first);
+    assert.deepStrictEqual(sheet._rows, snapshotAfterFirst);
+    assert.deepStrictEqual(sheet._rows[0].slice(0, 13), canonicalHeaders);
+    assert.deepStrictEqual(sheet._rows[0].slice(13, 18), attributionHeaders);
+    assert.deepStrictEqual(sheet._rows[1].slice(10, 13), ['thr_ff_1', 1, '2025-10-19']);
+    assert.deepStrictEqual(sheet._rows[1].slice(13, 18), [
+      14,
+      9,
+      21,
+      3,
+      '2025-10-15T12:00:00.000Z',
+    ]);
+  }
+
+  // Case B: Legacy 8-col header with attribution directly in cols I..M (9..13)
+  {
+    const compactLegacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      ...attributionHeaders,
+    ];
+    const compactRow = [
+      'SENT',
+      'Relevo',
+      'Medio Deportivo',
+      'redaccion@relevo.com',
+      'Asunto Relevo',
+      'Hola equipo de Relevo,\n\nCuerpo',
+      '2025-10-12T10:00:00.000Z',
+      'Sent',
+      7,
+      5,
+      11,
+      2,
+      '2025-10-14T10:00:00.000Z',
+    ];
+    const { sandbox, sheets } = createOutreachGasSandbox({
+      initialSheets: {
+        CompactLegacy: [compactLegacyHeader, compactRow],
+      },
+    });
+    const sheet = sheets.get('CompactLegacy');
+    sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+    assert.deepStrictEqual(sheet._rows[0].slice(0, 13), canonicalHeaders);
+    assert.deepStrictEqual(sheet._rows[0].slice(13, 18), attributionHeaders);
+    assert.deepStrictEqual(sheet._rows[1].slice(13, 18), [7, 5, 11, 2, '2025-10-14T10:00:00.000Z']);
+  }
+
+  // Case C: Legacy 8-col header with follow-up in I..K and attribution in L..P
+  {
+    const packedLegacyHeader = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+      ...attributionHeaders,
+    ];
+    const packedRow = [
+      'SENT',
+      'Revista Panenka',
+      'Cultura',
+      'redaccion@panenka.org',
+      'Asunto Panenka',
+      'Hola equipo de Panenka,\n\nCuerpo',
+      '2025-10-12T11:00:00.000Z',
+      'Sent',
+      'thr_panenka_1',
+      1,
+      '2025-10-19',
+      3,
+      2,
+      5,
+      1,
+      '2025-10-13T11:00:00.000Z',
+    ];
+    const { sandbox, sheets } = createOutreachGasSandbox({
+      initialSheets: {
+        PackedLegacy: [packedLegacyHeader, packedRow],
+      },
+    });
+    const sheet = sheets.get('PackedLegacy');
+    sandbox.migrateAndEnsureFollowUpHeaders_(sheet);
+    assert.deepStrictEqual(sheet._rows[0].slice(0, 13), canonicalHeaders);
+    assert.deepStrictEqual(sheet._rows[0].slice(13, 18), attributionHeaders);
+    assert.deepStrictEqual(sheet._rows[1].slice(10, 13), ['thr_panenka_1', 1, '2025-10-19']);
+    assert.deepStrictEqual(sheet._rows[1].slice(13, 18), [3, 2, 5, 1, '2025-10-13T11:00:00.000Z']);
+  }
+
+  // Case D: buildOutreachRowFromHeaderMap_ never overwrites claimed columns when fallback headers are missing
+  {
+    const { sandbox } = createOutreachGasSandbox();
+    const legacyHeaderMap = {
+      status: 1,
+      'company / entity': 2,
+      category: 3,
+      'recipient email': 4,
+      subject: 5,
+      'email body': 6,
+      'sent timestamp': 7,
+      'notes / log': 8,
+      'thread id': 11,
+      'follow-up stage': 12,
+      'next action date': 13,
+    };
+    const builtRow = sandbox.buildOutreachRowFromHeaderMap_(
+      legacyHeaderMap,
+      {
+        status: 'READY',
+        company: 'RedGol',
+        category: 'Medio Deportivo',
+        email: 'contacto@redgol.cl',
+        fallbackChannel: 'Web Form / Direct',
+        fallbackUrl: 'https://redgol.cl/contacto',
+        subject: 'Reto diario para RedGol',
+        body: 'Hola equipo de RedGol,\n\nCuerpo del correo',
+        sentTimestamp: '',
+        notes: 'Auto-discovered from redgol.cl',
+        threadId: '',
+        followupStage: '',
+        nextActionDate: '',
+      },
+      13
+    );
+    // Explicit headers land at their claimed indices (Subject=4, Email Body=5, Notes=7)
+    assert.strictEqual(builtRow[4], 'Reto diario para RedGol');
+    assert.strictEqual(builtRow[5], 'Hola equipo de RedGol,\n\nCuerpo del correo');
+    assert.strictEqual(builtRow[7], 'Auto-discovered from redgol.cl');
+    // Unmapped Fallback Channel & Fallback URL land in unoccupied slots (8 and 9), never colliding
+    assert.strictEqual(builtRow[8], 'Web Form / Direct');
+    assert.strictEqual(builtRow[9], 'https://redgol.cl/contacto');
+  }
+});
+
 console.log(
   `\n✓ All ${passed} header lookup, outreach migration, and TZ calendar math tests passed!`
 );
