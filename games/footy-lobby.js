@@ -272,6 +272,7 @@
       },
       unplayedOnly: 'Unplayed only',
       showingCount: (shown, total) => `Showing ${shown} of ${total}`,
+      compactCount: (shown, total) => `${shown}/${total}`,
       emptyTitle: 'No challenges match these filters.',
       emptySubtitle: "You've completed all challenges in this view.",
       resetFilters: 'Reset filters',
@@ -308,6 +309,7 @@
       },
       unplayedOnly: 'Solo sin jugar',
       showingCount: (shown, total) => `Mostrando ${shown} de ${total}`,
+      compactCount: (shown, total) => `${shown} de ${total}`,
       emptyTitle: 'No hay retos que coincidan con estos filtros.',
       emptySubtitle: 'Ya completaste todos los retos de esta vista.',
       resetFilters: 'Restablecer filtros',
@@ -1233,6 +1235,9 @@
             null,
             lang
           );
+      const shortCtaText = isRepair
+        ? tr('streak_comeback_repair_cta_short', isEs ? 'Reparar' : 'Repair', null, lang)
+        : tr('streak_comeback_play_cta_short', isEs ? 'Jugar' : 'Play', null, lang);
       comebackTarget = resolveLobbyComebackCtaTarget(comebackStatus, {
         lang,
         snapshot,
@@ -1240,8 +1245,24 @@
       });
       const ctaHref = comebackTarget?.href || `${isEs ? '/es' : ''}/games/top_transfers.html`;
 
-      titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> ${titleText}`;
-      actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}">${ctaText}</a>${remindBtnHtml}`;
+      const shortTitleText = isRepair
+        ? isEs
+          ? `Racha de ${displayStreak} días reparable`
+          : `${displayStreak}-day streak repairable`
+        : isEs
+          ? `Racha de ${displayStreak} días protegida`
+          : `${displayStreak}-day streak protected`;
+      const shortResetLabel = resetLabel.replace(/\s*\([^)]*\)$/, '');
+      const shortDescText = isRepair
+        ? isEs
+          ? `1 puzzle de ayer · ${shortResetLabel}`
+          : `1 yesterday puzzle · ${shortResetLabel}`
+        : isEs
+          ? `1 juego hoy · ${shortResetLabel}`
+          : `1 game today · ${shortResetLabel}`;
+      titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> <span class="fa-streak-risk-cta-full">${titleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
+      descHtml = `<span class="fa-streak-risk-cta-full">${descHtml}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
+      actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}" aria-label="${ctaText}"><span class="fa-streak-risk-cta-full">${ctaText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortCtaText}</span></a>${remindBtnHtml}`;
     } else {
       banner.className = 'fa-streak-risk-banner mb-3';
       banner.removeAttribute?.('data-comeback-status');
@@ -2002,6 +2023,11 @@
     if (nodes.countEl.textContent !== showingLabel) {
       nodes.countEl.textContent = showingLabel;
     }
+    const compactLabel =
+      typeof copy.compactCount === 'function'
+        ? copy.compactCount(shownCount, totalCount)
+        : `${shownCount}/${totalCount}`;
+    setAttr(nodes.countEl, 'data-compact-count', compactLabel);
 
     if (!isMounted || langChanged) {
       syncFilterPillsOverflow(filterEl);
