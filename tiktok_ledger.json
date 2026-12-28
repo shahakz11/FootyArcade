@@ -466,5 +466,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-28_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-28",
+    "lang": "en",
+    "posted_at": "2026-12-28T14:04:46.579645+00:00",
+    "publish_id": "v_inbox_file~v2.7724355468088461318",
+    "target_name": "Miguel Almir\u00f3n",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }

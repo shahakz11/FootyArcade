@@ -102,10 +102,11 @@
       "clip_hd_passing_drill.mp4",
       "clip_wikimedia_norway_italy_june_2025_a_15_cropped.mp4",
       "clip_wikimedia_fc_salzburg_gegen_liverpool_fc_uefa_champions_le.mp4",
-      "clip_wikimedia_fifa_world_cup_trophy_ank_kumar_infosys_limited.mp4"
+      "clip_wikimedia_fifa_world_cup_trophy_ank_kumar_infosys_limited.mp4",
+      "clip_wikimedia_jorgen_strand_larsen_france_v_norway_26_june_26.mp4"
     ],
-    "last_selected": "clip_wikimedia_fifa_world_cup_trophy_ank_kumar_infosys_limited.mp4",
-    "last_selected_at": "2026-12-27T18:45:04.946733+00:00",
+    "last_selected": "clip_wikimedia_jorgen_strand_larsen_france_v_norway_26_june_26.mp4",
+    "last_selected_at": "2026-12-28T14:03:23.611292+00:00",
     "procedural_cycle_number": 1,
     "procedural_used": [
       "clip_procedural_tunnel_glow_rise.mp4",
@@ -285,6 +286,17 @@
     "history": [
       {
         "date": "2026-12-27T18:45:04.946733+00:00",
+        "game": "played_with"
+      }
+    ]
+  },
+  "clip_wikimedia_jorgen_strand_larsen_france_v_norway_26_june_26.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-28T14:03:23.611292+00:00",
+    "last_game": "played_with",
+    "history": [
+      {
+        "date": "2026-12-28T14:03:23.611292+00:00",
         "game": "played_with"
       }
     ]
