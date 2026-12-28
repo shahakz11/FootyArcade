@@ -2245,8 +2245,10 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         test_endpoint = "https://fcm.googleapis.com/fcm/send/e2e-test-sub-001"
         test_p256dh = "BTestP256dhKeyValue1234567890"
         test_auth = "TestAuthSecret1234"
+        test_vapid_key = "BEJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI"
         push_stub_script = f"""
         (() => {{
+            window.__FA_VAPID_PUBLIC_KEY__ = {json.dumps(test_vapid_key)};
             let currentPermission = 'default';
             let activeSub = null;
             const stubState = (window.__faPushE2E = {{
@@ -2423,6 +2425,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         """When Notification.permission === 'denied', #fa-push-status-bar shows localized blocked guidance and sends zero push API requests."""
         denied_stub_script = """
         (() => {
+            window.__FA_VAPID_PUBLIC_KEY__ = 'BEJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI';
             if (typeof window.PushManager === 'undefined') {
                 window.PushManager = function PushManager() {};
             }
