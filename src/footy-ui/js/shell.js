@@ -121,25 +121,24 @@ bootstrapFootyRuntime(
       d.addEventListener?.('click', (e) => {
         const t = e?.target;
         const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
+          '#fa-feedback-btn,[data-action=open-feedback],#lobby-stats-btn,[data-action=open-lobby-stats],[data-action=open-trophy-shelf]'
         );
         if (!el) return;
         const { id, dataset: ds } = el,
           ga = (k) => el.getAttribute?.(k),
           a = ga('data-action'),
-          tr = a === 'open-trophy-shelf',
-          lb = id === 'lobby-stats-btn';
-        if (lb || a === 'open-lobby-stats' || tr) {
-          e.preventDefault?.();
-          const view = tr ? 'trophies' : ds?.view,
-            entrySource =
-              ds?.entrySource ||
-              ga('data-entry-source') ||
-              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`);
-          return _openLobbyStats(el, { ...(view && { view }), entrySource });
-        }
-        if (id !== 'fa-feedback-btn') e.preventDefault?.();
-        _open(loadFeedback, (m) => m.openFeedback(el));
+          fb = id === 'fa-feedback-btn';
+        if (!fb) e.preventDefault?.();
+        if (fb || a?.[5] === 'f') return _open(loadFeedback, (m) => m.openFeedback(el));
+        const tr = a?.[5] === 't',
+          view = tr ? 'trophies' : ds?.view,
+          entrySource =
+            ds?.entrySource ||
+            ga('data-entry-source') ||
+            (tr
+              ? 'trophy_shelf_trigger'
+              : `lobby_stats_${id === 'lobby-stats-btn' ? 'btn' : 'trigger'}`);
+        _openLobbyStats(el, { ...(view && { view }), entrySource });
       });
     }
   },

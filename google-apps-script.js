@@ -111,6 +111,7 @@ const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
   outreach_web_form: true,
+  shorts: true,
   reels: true,
   social: true,
 };

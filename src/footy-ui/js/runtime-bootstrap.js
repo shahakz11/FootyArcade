@@ -130,7 +130,9 @@ export function bootstrapFootyRuntime(
     const q = global.location?.search || '';
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(q)
+      /(?:^|[?&])utm_medium=(?:outreach_(?:email|social_dm|web_form)|shorts|reels|social)(?:&|$)/i.test(
+        q
+      )
     ) {
       onOutreach?.();
     }
@@ -138,7 +140,7 @@ export function bootstrapFootyRuntime(
     if (/web_push/.test(q)) ui.trackPushLanding?.(global);
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-    const sw = typeof navigator < 'u' && navigator.serviceWorker;
+    const sw = globalThis.navigator?.serviceWorker;
     if (sw) {
       const regSW = () => sw.register('/sw.js').catch(() => {});
       if (d.readyState === 'complete') regSW();

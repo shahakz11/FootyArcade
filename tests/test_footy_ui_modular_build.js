@@ -78,13 +78,12 @@ const EXPECTED_CRITICAL_CSS_PARTIALS = [
 const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'deferred-tokens.css',
   'notifications.css',
-  'streak-risk-banner.css',
   'consent.css',
   'below-the-fold-reflow.css',
   'suggestions.css',
 ];
 
-const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['streak-risk-banner.css', 'lobby-secondary.css'];
 
 const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css'];
 
@@ -99,6 +98,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
   'stats-modal.css',
   'modal-daily-progress.css',
   'modal-leaderboard-card.css',
+  'post-game-bar.css',
   'onboarding.css',
   'settings.css',
   'challenge.css',
@@ -107,6 +107,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
 
 const EXPECTED_CSS_PARTIALS = [
   'index.css',
+  'lobby-critical.css',
   'deferred.css',
   'lobby-deferred.css',
   'gameplay-deferred.css',
@@ -1126,8 +1127,8 @@ async function verifyFootyUiApiParity() {
       isEsm ? runEsmBootScenario(bundle, opts) : runCompatBootScenario(bundle, opts);
 
     // (a) Direct /sw.js registration (exactly once, no double registration via initPWAInstall(true))
-    // (b1) Without utm_medium=outreach_email, outreach referral ping is NOT sent
-    const noOutreach = runBoot({ pathname, search: '?utm_medium=social' });
+    // (b1) With unsupported utm_medium values (organic, cpc, social_share), outreach referral ping is NOT sent
+    const noOutreach = runBoot({ pathname, search: '?utm_medium=organic&utm_source=google' });
     assert.deepStrictEqual(
       noOutreach.swCalls,
       ['/sw.js'],
@@ -1139,22 +1140,49 @@ async function verifyFootyUiApiParity() {
     assert.strictEqual(
       noOutreachPings.length,
       0,
-      `${bundle}: must not fire outreach referral landing without utm_medium=outreach_email`
+      `${bundle}: must not fire outreach referral landing for utm_medium=organic`
     );
 
-    // (b2) With utm_medium=outreach_email and null consent, outreach referral ping IS sent once
-    const withOutreach = runBoot({
-      pathname,
-      search: '?utm_medium=outreach_email&utm_source=newsletter',
-    });
-    const outreachPings = withOutreach.fetchCalls.filter((c) =>
-      String(c.body).includes('outreach_referral')
-    );
-    assert.strictEqual(
-      outreachPings.length,
-      1,
-      `${bundle}: must fire outreach referral landing once when utm_medium=outreach_email and consent is null`
-    );
+    for (const unsupportedSearch of [
+      '?utm_medium=cpc&utm_source=google_ads',
+      '?utm_medium=social_share&utm_source=whatsapp',
+    ]) {
+      const skipped = runBoot({ pathname, search: unsupportedSearch });
+      const skippedPings = skipped.fetchCalls.filter((c) =>
+        String(c.body).includes('outreach_referral')
+      );
+      assert.strictEqual(
+        skippedPings.length,
+        0,
+        `${bundle}: must not fire outreach referral landing for ${unsupportedSearch}`
+      );
+    }
+
+    // (b2) With supported outreach/video/social utm_medium and null consent, outreach referral ping IS sent once
+    for (const [medium, source] of [
+      ['outreach_email', 'newsletter'],
+      ['shorts', 'youtube'],
+      ['reels', 'instagram'],
+      ['social', 'tiktok'],
+    ]) {
+      const withOutreach = runBoot({
+        pathname,
+        search: `?utm_medium=${medium}&utm_source=${source}`,
+      });
+      const outreachPings = withOutreach.fetchCalls.filter((c) =>
+        String(c.body).includes('outreach_referral')
+      );
+      assert.strictEqual(
+        outreachPings.length,
+        1,
+        `${bundle}: must fire outreach referral landing once when utm_medium=${medium} and consent is null`
+      );
+      assert.strictEqual(
+        JSON.parse(outreachPings[0].body).utm_medium,
+        medium,
+        `${bundle}: outreach referral payload must record utm_medium=${medium}`
+      );
+    }
   }
 
   // (c) page_view league-load gating (!pendingLeague && !hasActiveLeague) in FootyUI bundles
