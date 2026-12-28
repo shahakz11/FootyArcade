@@ -59,7 +59,7 @@ jobs:
           CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
         run: |
           set -euo pipefail
-          node -e '
+          node - <<'NODE'
             const fs = require("fs");
             const dbId = process.env.CLOUDFLARE_D1_DATABASE_ID.trim();
             const raw = fs.readFileSync("wrangler.toml", "utf8");
@@ -73,7 +73,7 @@ jobs:
               );
               fs.writeFileSync("wrangler.toml", updated, "utf8");
             }
-          '
+          NODE
 
       - name: Apply Cloudflare D1 migrations
         working-directory: workers/push-reminders
