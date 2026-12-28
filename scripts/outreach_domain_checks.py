@@ -136,10 +136,11 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 def validate_and_normalize_domain(raw_domain: str) -> str:
     """Validates and normalizes a raw domain input against a strict public FQDN allowlist.
 
-    Mirrors validateAndNormalizeDomain() in gas_outreach/Code.js: strips scheme,
-    trailing slashes, and leading www., then rejects empty values, lengths over 253,
-    credentials, ports, query/fragment delimiters, whitespace, IPv4/IPv6 literals,
-    localhost, and private suffixes.
+    Mirrors validateAndNormalizeDomain() in gas_outreach/Code.js: strips scheme
+    (and matching scheme-default port :80/:443 when a scheme is present), trailing
+    slashes, and leading www., then rejects empty values, lengths over 253,
+    credentials, non-default or schemeless ports, query/fragment delimiters,
+    whitespace, IPv4/IPv6 literals, localhost, and private suffixes.
     """
     if not isinstance(raw_domain, str):
         raise ValueError(f"Invalid domain: {raw_domain!r}")
@@ -148,9 +149,18 @@ def validate_and_normalize_domain(raw_domain: str) -> str:
     if not trimmed:
         raise ValueError("Invalid domain: empty value")
 
+    scheme_match = re.match(r"^(https?)://", trimmed, flags=re.IGNORECASE)
+    scheme = scheme_match.group(1).lower() if scheme_match else ""
     domain = re.sub(r"^https?://", "", trimmed, flags=re.IGNORECASE)
-    domain = re.sub(r"/+$", "", domain)
-    domain = re.sub(r"^www\.", "", domain, flags=re.IGNORECASE).lower()
+    domain = re.sub(r"/+$", "", domain).lower()
+
+    if scheme and "@" not in domain and "[" not in domain and "]" not in domain and ":" in domain:
+        host, _sep, port = domain.partition(":")
+        default_port = "443" if scheme == "https" else "80"
+        if host and port == default_port:
+            domain = host
+
+    domain = re.sub(r"^www\.", "", domain, flags=re.IGNORECASE)
 
     if (
         not domain
@@ -190,21 +200,32 @@ def _is_public_ip(ip_str: str) -> bool:
     )
 
 
-def _resolves_to_public_ips(host: str) -> bool:
-    """Resolves host via DNS and fails closed unless every returned IP is public."""
+def classify_host_dns(host: str) -> str:
+    """Resolves host via DNS and classifies it as 'public', 'dns_error', or 'non_public'.
+
+    Returns:
+      - 'public': DNS returned one or more addresses and every address is globally routable.
+      - 'dns_error': DNS lookup failed (e.g. socket.gaierror / OSError) or returned no A/AAAA records.
+      - 'non_public': DNS returned at least one private, loopback, link-local, or otherwise non-public IP.
+    """
     try:
         addr_infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     except OSError:
-        return False
+        return "dns_error"
 
     if not addr_infos:
-        return False
+        return "dns_error"
 
     for info in addr_infos:
         sockaddr = info[4]
         if not sockaddr or not _is_public_ip(sockaddr[0]):
-            return False
-    return True
+            return "non_public"
+    return "public"
+
+
+def _resolves_to_public_ips(host: str) -> bool:
+    """Resolves host via DNS and fails closed unless every returned IP is public."""
+    return classify_host_dns(host) == "public"
 
 
 def parse_public_http_url(
@@ -212,8 +233,9 @@ def parse_public_http_url(
 ) -> tuple[str, str, str] | None:
     """Validates an http(s) URL against public FQDN and optional same-site rules.
 
+    Accepts and strips explicit scheme-default ports (:443 for https, :80 for http).
     Rejects non-http(s) schemes, control characters, embedded credentials,
-    explicit/non-standard ports, IP literals, localhost, and private suffixes.
+    non-standard/mismatched/empty ports, IP literals, localhost, and private suffixes.
     Returns (normalized_url_without_fragment, canonical_base_url, host) or None.
     """
     if not isinstance(url, str):
@@ -228,8 +250,22 @@ def parse_public_http_url(
         return None
 
     netloc = parsed.netloc.strip().lower()
-    if not netloc or parsed.username is not None or parsed.password is not None or ":" in netloc:
+    if (
+        not netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or "@" in netloc
+        or "[" in netloc
+        or "]" in netloc
+    ):
         return None
+
+    if ":" in netloc:
+        host, _sep, port = netloc.partition(":")
+        default_port = "443" if scheme == "https" else "80"
+        if not host or port != default_port:
+            return None
+        netloc = host
 
     try:
         normalized_apex = validate_and_normalize_domain(netloc)

@@ -388,5 +388,109 @@ class TestSharedHtmlEmailExtractor(unittest.TestCase):
         )
 
 
+class TestDefaultPortStrippingAndDnsClassification(unittest.TestCase):
+    def test_parse_public_http_url_strips_matching_scheme_default_ports(self):
+        cases = [
+            (
+                "https://depor.pe:443/futbol/?ref=1#top",
+                None,
+                ("https://depor.pe/futbol/?ref=1", "https://depor.pe", "depor.pe"),
+            ),
+            (
+                "https://www.sporcle.com:443/",
+                "sporcle.com",
+                ("https://www.sporcle.com/", "https://www.sporcle.com", "www.sporcle.com"),
+            ),
+            (
+                "http://levelup.com:80/contacto",
+                "levelup.com",
+                ("http://levelup.com/contacto", "http://levelup.com", "levelup.com"),
+            ),
+            (
+                "HTTP://WWW.LEVELUP.COM:80",
+                "levelup.com",
+                ("http://www.levelup.com", "http://www.levelup.com", "www.levelup.com"),
+            ),
+        ]
+        for raw_url, expected_apex, expected in cases:
+            with self.subTest(url=raw_url):
+                self.assertEqual(odc.parse_public_http_url(raw_url, expected_apex), expected)
+
+    def test_parse_public_http_url_rejects_non_standard_mismatched_and_malformed_ports(self):
+        rejected = (
+            "https://example.com:8443/contact",
+            "http://example.com:8080/contact",
+            "http://example.com:443/contact",
+            "https://example.com:80/contact",
+            "https://example.com:/contact",
+            "http://example.com:/contact",
+            "https://example.com:0443/contact",
+            "https://example.com:443:443/contact",
+            "http://[::1]:80/secret",
+            "https://[::1]:443/secret",
+            "https://user:pass@example.com:443/contact",
+            "https://user@example.com:443/contact",
+            "http://127.0.0.1:80/secret",
+            "https://127.0.0.1:443/secret",
+            "http://localhost:80/admin",
+        )
+        for bad_url in rejected:
+            with self.subTest(url=bad_url):
+                self.assertIsNone(odc.parse_public_http_url(bad_url))
+
+    def test_validate_and_normalize_domain_default_ports_require_matching_scheme(self):
+        self.assertEqual(
+            odc.validate_and_normalize_domain("https://www.depor.pe:443/"),
+            "depor.pe",
+        )
+        self.assertEqual(
+            odc.validate_and_normalize_domain("http://levelup.com:80"),
+            "levelup.com",
+        )
+        for bad_domain in (
+            "depor.pe:443",
+            "levelup.com:80",
+            "http://depor.pe:443",
+            "https://levelup.com:80",
+            "https://depor.pe:",
+            "https://depor.pe:8443",
+            "http://levelup.com:8080",
+            "http://[::1]:80",
+            "https://user@depor.pe:443",
+            "http://127.0.0.1:80",
+        ):
+            with self.subTest(domain=bad_domain):
+                with self.assertRaises(ValueError):
+                    odc.validate_and_normalize_domain(bad_domain)
+
+    def test_classify_host_dns_separates_dns_errors_from_non_public_ips(self):
+        import socket
+
+        with mock.patch(
+            "socket.getaddrinfo",
+            return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))],
+        ):
+            self.assertEqual(odc.classify_host_dns("public.example"), "public")
+            self.assertTrue(odc._resolves_to_public_ips("public.example"))
+
+        with mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("No address")):
+            self.assertEqual(odc.classify_host_dns("glr.pe"), "dns_error")
+            self.assertFalse(odc._resolves_to_public_ips("glr.pe"))
+
+        with mock.patch("socket.getaddrinfo", return_value=[]):
+            self.assertEqual(odc.classify_host_dns("empty.example"), "dns_error")
+            self.assertFalse(odc._resolves_to_public_ips("empty.example"))
+
+        for ip in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "::1", "::ffff:127.0.0.1"):
+            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+            with self.subTest(ip=ip):
+                with mock.patch(
+                    "socket.getaddrinfo",
+                    return_value=[(family, socket.SOCK_STREAM, 6, "", (ip, 0))],
+                ):
+                    self.assertEqual(odc.classify_host_dns("private.example"), "non_public")
+                    self.assertFalse(odc._resolves_to_public_ips("private.example"))
+
+
 if __name__ == "__main__":
     unittest.main()
