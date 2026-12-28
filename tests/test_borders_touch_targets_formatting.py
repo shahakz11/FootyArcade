@@ -387,15 +387,16 @@ console.log('PASS');
 
     def test_shared_mobile_gameplay_and_lobby_touch_targets(self):
         css = read_file("games/footy-ui.css")
+        lobby_css = read_file("games/footy-lobby-critical.css")
 
         # .fa-filter-toggle aligns with .fa-filter-chip at 36px on desktop
-        toggle_base = re.search(r"\}\s*\.fa-filter-toggle\s*\{([^}]+)\}", css)
+        toggle_base = re.search(r"\}\s*\.fa-filter-toggle\s*\{([^}]+)\}", lobby_css)
         self.assertIsNotNone(toggle_base, ".fa-filter-toggle base rule missing")
         self.assertIn("min-height: 36px", toggle_base.group(1))
 
         # Lobby filter chips and toggle raise to 44px on mobile / coarse pointers
         self.assertRegex(
-            css,
+            lobby_css,
             r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[^@]*\.fa-filter-chip,\s*\.fa-filter-toggle\s*\{[^}]*min-height:\s*44px",
         )
 
