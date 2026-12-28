@@ -2625,7 +2625,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     body="",
                 ),
             )
-            page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
+            page.goto(f"{self.base_url}/pt/about.html", wait_until="networkidle")
             page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
 
             page.locator("#fa-settings-btn").click()
