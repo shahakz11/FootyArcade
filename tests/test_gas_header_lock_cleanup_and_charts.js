@@ -873,4 +873,320 @@ console.log('▶ Running GAS Header Lock, Events Cleanup, Outreach & Chart Repai
   );
 }
 
+// ── Test 7: tryAppendRowsViaSheetsV4_ respects Events maintenance write-freeze flag ──
+{
+  const env = createGasEnv({
+    sheets: {
+      Events: createMockSheet([]),
+    },
+  });
+  const cfg = env.ctx.getEventsSheetHeaderConfig_();
+  env.sheets.Events._rows.push(cfg.defaultHeaders.slice());
+  env.cacheStore.set(cfg.cacheKey, JSON.stringify(cfg.defaultHeaders));
+  env.cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify('test-spreadsheet-id'));
+
+  let v4AppendCalls = 0;
+  env.ctx.Sheets = {
+    Spreadsheets: {
+      Values: {
+        append: () => {
+          v4AppendCalls++;
+          return { updates: { updatedRows: 1 } };
+        },
+        get: () => ({ values: [cfg.defaultHeaders.slice()] }),
+      },
+    },
+  };
+
+  // 7a. While Events maintenance write freeze is active, tryAppendRowsViaSheetsV4_ must return { ok: false, written: 0 }
+  env.ctx.setEventsMaintenanceWriteFreeze_('unit_test', 360);
+  assert.strictEqual(env.ctx.isEventsMaintenanceWriteFreezeActive_(), true);
+
+  const directFrozen = env.ctx.tryAppendRowsViaSheetsV4_(
+    'Events',
+    cfg,
+    () => [cfg.defaultHeaders.map(() => '')],
+    'unit_test'
+  );
+  assert.strictEqual(
+    directFrozen.ok,
+    false,
+    'tryAppendRowsViaSheetsV4_ must bypass v4 append while Events maintenance freeze is active'
+  );
+  assert.strictEqual(directFrozen.written, 0);
+  assert.strictEqual(v4AppendCalls, 0);
+
+  // handleAnalyticsBatch_ must fall back to acquireSheetWriteLock_ + SpreadsheetApp when frozen
+  const batchFrozen = JSON.parse(
+    env.ctx
+      .handleAnalyticsBatch_({
+        type: 'analytics_batch',
+        events: [
+          {
+            eventName: 'game_start',
+            gameId: 'top_transfers',
+            url: 'https://playmaker.best/games/top_transfers.html',
+          },
+        ],
+      })
+      .getContent()
+  );
+  assert.strictEqual(batchFrozen.status, 'success');
+  assert.strictEqual(batchFrozen.written, 1);
+  assert.strictEqual(v4AppendCalls, 0, 'Sheets v4 append must not run during maintenance freeze');
+  assert.strictEqual(
+    env.getLockStats().docLockAcquires,
+    1,
+    'Frozen handleAnalyticsBatch_ must fall back to acquireSheetWriteLock_'
+  );
+
+  // 7b. Expired freeze payload must not block Sheets v4 permanently
+  env.cacheStore.set(
+    'events_maintenance_write_freeze_v1',
+    JSON.stringify({
+      active: true,
+      reason: 'stale_crash',
+      startedAtMs: Date.now() - 600000,
+      expiresAtMs: Date.now() - 1000,
+    })
+  );
+  assert.strictEqual(env.ctx.isEventsMaintenanceWriteFreezeActive_(), false);
+
+  const directAfterExpiry = env.ctx.tryAppendRowsViaSheetsV4_(
+    'Events',
+    cfg,
+    () => [cfg.defaultHeaders.map(() => '')],
+    'unit_test'
+  );
+  assert.strictEqual(directAfterExpiry.ok, true);
+  assert.strictEqual(directAfterExpiry.written, 1);
+  assert.strictEqual(v4AppendCalls, 1);
+
+  // 7c. Clearing freeze explicitly also restores v4 fast path
+  env.ctx.setEventsMaintenanceWriteFreeze_('unit_test', 360);
+  env.ctx.clearEventsMaintenanceWriteFreeze_();
+  assert.strictEqual(env.ctx.isEventsMaintenanceWriteFreezeActive_(), false);
+
+  console.log(
+    '  ✓ tryAppendRowsViaSheetsV4_ returns { ok: false, written: 0 } during Events maintenance freeze and forces locked fallback'
+  );
+}
+
+// ── Test 8: deduplicateEventsSheetColumns timeout budget, partial: true, cache clear & write-freeze cleanup ──
+{
+  const headersWithDups = [
+    'Timestamp',
+    'Event Name',
+    'Game ID',
+    'Display Mode',
+    'Display Mode',
+    'UTM Term',
+    'UTM Term',
+  ];
+  const makeRow = (ts, dmDup, utmDup) => [ts, 'game_start', 'top_transfers', '', dmDup, '', utmDup];
+
+  // 8a. Timer expires during merge_chunks: exits early with partial: true, deletes 0 columns, clears freeze in finally
+  const chunkSheet = createMockSheet([
+    headersWithDups,
+    makeRow('2026-12-27T10:00:00.000Z', 'compact', 'term1'),
+    makeRow('2026-12-27T10:05:00.000Z', 'full', 'term2'),
+  ]);
+  const envChunkTimeout = createGasEnv({ sheets: { Events: chunkSheet } });
+  let chunkChecks = 0;
+  let freezeObservedDuringMerge = false;
+  const origGetRange = chunkSheet.getRange.bind(chunkSheet);
+  chunkSheet.getRange = (r, c, nr, nc) => {
+    if (r === 2) {
+      freezeObservedDuringMerge = envChunkTimeout.ctx.isEventsMaintenanceWriteFreezeActive_();
+    }
+    return origGetRange(r, c, nr, nc);
+  };
+  const chunkRes = envChunkTimeout.ctx.deduplicateEventsSheetColumns({
+    dryRun: false,
+    chunkSize: 1,
+    timer: {
+      isExpired: () => {
+        chunkChecks++;
+        return chunkChecks > 1; // Allow chunk 1, expire before chunk 2
+      },
+    },
+  });
+  assert.strictEqual(chunkRes.status, 'success');
+  assert.strictEqual(chunkRes.partial, true);
+  assert.strictEqual(chunkRes.partialStage, 'merge_chunks');
+  assert.strictEqual(chunkRes.chunksProcessed, 1);
+  assert.strictEqual(chunkRes.columnsDeleted, 0);
+  assert.strictEqual(chunkRes.remainingDuplicateColumns, 2);
+  assert.strictEqual(
+    freezeObservedDuringMerge,
+    true,
+    'Maintenance write freeze must be active while deduplicateEventsSheetColumns runs'
+  );
+  assert.strictEqual(
+    envChunkTimeout.ctx.isEventsMaintenanceWriteFreezeActive_(),
+    false,
+    'Maintenance write freeze must be cleared in finally after partial chunk timeout'
+  );
+  assert.strictEqual(envChunkTimeout.getLockStats().docLockHeld, false);
+
+  // 8b. Timer expires mid-way through delete_columns: exits with partial: true, clears header cache & freeze in finally
+  const delSheet = createMockSheet([
+    headersWithDups,
+    makeRow('2026-12-27T10:00:00.000Z', 'compact', 'term1'),
+  ]);
+  const envDelTimeout = createGasEnv({ sheets: { Events: delSheet } });
+  const evCacheKey = envDelTimeout.ctx.getEventsSheetHeaderConfig_().cacheKey;
+  envDelTimeout.cacheStore.set(evCacheKey, JSON.stringify(headersWithDups));
+
+  let freezeObservedDuringDelete = false;
+  let cachePresentDuringDelete = true;
+  const origDeleteCol = delSheet.deleteColumn.bind(delSheet);
+  delSheet.deleteColumn = (colPos) => {
+    freezeObservedDuringDelete = envDelTimeout.ctx.isEventsMaintenanceWriteFreezeActive_();
+    cachePresentDuringDelete = envDelTimeout.cacheStore.has(evCacheKey);
+    origDeleteCol(colPos);
+    // Simulate another process re-populating cache mid-run to verify finally invalidates it again
+    envDelTimeout.cacheStore.set(evCacheKey, JSON.stringify(headersWithDups));
+  };
+
+  let delChecks = 0;
+  const delRes = envDelTimeout.ctx.deduplicateEventsSheetColumns({
+    dryRun: false,
+    chunkSize: 10,
+    timer: {
+      isExpired: () => {
+        delChecks++;
+        // Check 1: chunk 1 (false), Check 2: first deleteColumn (false), Check 3: second deleteColumn (true)
+        return delChecks >= 3;
+      },
+    },
+  });
+  assert.strictEqual(delRes.status, 'success');
+  assert.strictEqual(delRes.partial, true);
+  assert.strictEqual(delRes.partialStage, 'delete_columns');
+  assert.strictEqual(delRes.columnsDeleted, 1);
+  assert.strictEqual(delRes.remainingDuplicateColumns, 1);
+  assert.strictEqual(delRes.uniqueColumnsAfter, 6);
+  assert.strictEqual(delRes.cacheCleared, true);
+  assert.strictEqual(freezeObservedDuringDelete, true);
+  assert.strictEqual(
+    cachePresentDuringDelete,
+    false,
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be cleared before first deleteColumn'
+  );
+  assert.strictEqual(
+    envDelTimeout.cacheStore.has(evCacheKey),
+    false,
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be cleared again in finally after partial deletion'
+  );
+  assert.strictEqual(
+    envDelTimeout.ctx.isEventsMaintenanceWriteFreezeActive_(),
+    false,
+    'Maintenance write freeze must be cleared in finally after partial deletion'
+  );
+  assert.strictEqual(envDelTimeout.getLockStats().docLockHeld, false);
+
+  console.log(
+    '  ✓ deduplicateEventsSheetColumns exits early with partial: true on timer expiry and clears cache & freeze in finally'
+  );
+}
+
+// ── Test 9: repairAnalyticsCharts preserves blank/non-date Chart2 rows & guards formula-driven Col H ──
+{
+  // 9a. Chart2 with blank and non-date rows between date rows: formulas must target exact sheetRow
+  const sparseChart2 = createMockSheet([
+    ['', '', '', '', '', '', 'Date', 'Unique Visitors', '7-Day Moving Average'],
+    ['', '', '', '', '', '', '2026-12-10', 10, ''], // row 2
+    ['', '', '', '', '', '', '', '', ''], // row 3 (blank)
+    ['', '', '', '', '', '', '2026-12-11', 20, ''], // row 4
+    ['', '', '', '', '', '', 'Section Total', 999, 'KEEP_ME'], // row 5 (non-date)
+    ['', '', '', '', '', '', '2026-12-12', 30, ''], // row 6
+    ['', '', '', '', '', '', '2026-12-13', 40, ''], // row 7
+  ]);
+
+  const envSparse = createGasEnv({
+    sheets: { '[Chart2] Visitor & Session Stats': sparseChart2 },
+  });
+  const sparseRes = envSparse.ctx.repairAnalyticsCharts({ dryRun: false });
+  assert.strictEqual(sparseRes.status, 'success');
+  assert.strictEqual(sparseRes.chart2.dateRowCount, 4);
+  assert.strictEqual(sparseRes.chart2.formulasRestored, 4);
+
+  // Verify exact sheetRow formula targets (rows 2, 4, 6, 7)
+  assert.strictEqual(
+    sparseChart2._formulas.get('2:9'),
+    '=IF(G2="","",AVERAGE(H2:H2))',
+    'Row 2 must receive moving average formula'
+  );
+  assert.strictEqual(
+    sparseChart2._formulas.get('4:9'),
+    '=IF(G4="","",AVERAGE(H2:H4))',
+    'Row 4 must receive moving average formula at its exact sheetRow'
+  );
+  assert.strictEqual(
+    sparseChart2._formulas.get('6:9'),
+    '=IF(G6="","",AVERAGE(H2:H6))',
+    'Row 6 must receive moving average formula at its exact sheetRow'
+  );
+  assert.strictEqual(
+    sparseChart2._formulas.get('7:9'),
+    '=IF(G7="","",AVERAGE(H2:H7))',
+    'Row 7 must receive moving average formula at its exact sheetRow'
+  );
+
+  // Blank row 3 and non-date row 5 must NOT be overwritten
+  assert.strictEqual(sparseChart2._formulas.has('3:9'), false, 'Blank row 3 must remain untouched');
+  assert.strictEqual(sparseChart2._rows[2][8], '', 'Blank row 3 value must remain blank');
+  assert.strictEqual(
+    sparseChart2._formulas.has('5:9'),
+    false,
+    'Non-date row 5 must not have a moving average formula written'
+  );
+  assert.strictEqual(
+    sparseChart2._rows[4][8],
+    'KEEP_ME',
+    'Non-date row 5 existing cell value must be preserved'
+  );
+
+  // 9b. Formula-driven Column H (Unique Visitors) with backfillMissingDates: true must NOT overwrite Col H formulas
+  const formulaVisitorsChart2 = createMockSheet([
+    ['', '', '', '', '', '', 'Date', 'Unique Visitors', '7-Day Moving Average'],
+    ['', '', '', '', '', '', '2026-11-24', 3, ''], // row 2
+    ['', '', '', '', '', '', '2026-12-16', 2, ''], // row 3 (21-day gap)
+  ]);
+  const colHFormulaRow2 = '=COUNTIFS(Events!$A$2:$A,G2)';
+  const colHFormulaRow3 = '=COUNTIFS(Events!$A$2:$A,G3)';
+  formulaVisitorsChart2._formulas.set('2:8', colHFormulaRow2);
+  formulaVisitorsChart2._formulas.set('3:8', colHFormulaRow3);
+
+  const envFormulaH = createGasEnv({
+    sheets: { '[Chart2] Visitor & Session Stats': formulaVisitorsChart2 },
+  });
+  const formulaHRes = envFormulaH.ctx.repairAnalyticsCharts({
+    dryRun: false,
+    backfillMissingDates: true,
+  });
+  assert.strictEqual(formulaHRes.status, 'success');
+  assert.strictEqual(formulaHRes.chart2.backfilledDateCount, 0);
+  assert.strictEqual(
+    formulaHRes.chart2.backfillSkippedReason,
+    'formula_driven_visitors_column',
+    'Formula-driven Column H must skip static backfill'
+  );
+  assert.strictEqual(
+    formulaVisitorsChart2._stats.setValuesCalls,
+    0,
+    'Must not call setValues on Column G or Column H when Column H is formula-driven'
+  );
+  assert.strictEqual(formulaVisitorsChart2._formulas.get('2:8'), colHFormulaRow2);
+  assert.strictEqual(formulaVisitorsChart2._formulas.get('3:8'), colHFormulaRow3);
+  assert.strictEqual(formulaHRes.chart2.formulasRestored, 2);
+  assert.strictEqual(formulaVisitorsChart2._formulas.get('2:9'), '=IF(G2="","",AVERAGE(H2:H2))');
+  assert.strictEqual(formulaVisitorsChart2._formulas.get('3:9'), '=IF(G3="","",AVERAGE(H2:H3))');
+
+  console.log(
+    '  ✓ repairAnalyticsCharts writes Chart2 formulas to exact sheetRow targets and preserves formula-driven Column H'
+  );
+}
+
 console.log('✅ All GAS Header Lock, Events Cleanup, Outreach & Chart Repair Tests passed!');
