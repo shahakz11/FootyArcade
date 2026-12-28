@@ -7,14 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       language:
-        description: 'Target outreach language(s): both, en, or es'
+        description: 'Target outreach language(s): all (en+es+pt), both (en+es), en, es, or pt'
         required: false
-        default: 'both'
+        default: 'all'
         type: choice
         options:
+          - all
           - both
           - en
           - es
+          - pt
       max_prospects:
         description: 'Maximum verified prospects per language (1-50)'
         required: false
@@ -57,7 +59,7 @@ jobs:
             tests/test_outreach_prospector.py \
             tests/test_verify_outreach_leads.py
 
-      - name: Discover, verify, and ingest bilingual football prospects
+      - name: Discover, verify, and ingest multilingual football prospects
         env:
           OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
           OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
@@ -65,9 +67,9 @@ jobs:
           INPUT_MAX_PROSPECTS: ${{ github.event.inputs.max_prospects }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
-          LANG_VAL="${INPUT_LANGUAGE:-both}"
+          LANG_VAL="${INPUT_LANGUAGE:-all}"
           case "$LANG_VAL" in
-            both|en|es) ;;
+            all|both|en|es|pt) ;;
             *)
               echo "❌ Invalid language input: '$LANG_VAL'" >&2
               exit 1
@@ -270,6 +272,7 @@ jobs:
                           f"| Status | {'OK' if data.get('ok', False) else 'FAILED'} |",
                           f"| English READY leads | {int(data.get('en_count', 0))} |",
                           f"| Spanish READY leads | {int(data.get('es_count', 0))} |",
+                          f"| Portuguese READY leads | {int(data.get('pt_count', 0))} |",
                           f"| Domains MX/HTTP checked | {int(data.get('mx_checked', 0))} |",
                           f"| Fallback URLs checked | {int(data.get('fallback_urls_checked', 0))} |",
                           f"| playmaker.best URLs checked | {int(data.get('playmaker_urls_checked', 0))} |",
