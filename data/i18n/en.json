@@ -643,7 +643,24 @@
     "ho_data": "Data info",
     "ho_puz": "Puzzle",
     "ho_past": "Past",
-    "png_preview_open_aria": "PNG Card Ready: Open scorecard preview"
+    "png_preview_open_aria": "PNG Card Ready: Open scorecard preview",
+    "png_preview_title": "YOUR SHARE CARD",
+    "png_preview_loading": "Rendering PNG scorecard…",
+    "png_save_btn": "SAVE PNG",
+    "png_share_btn": "SHARE IMAGE",
+    "png_preview_close": "Close PNG preview",
+    "lb_share_copied": "Rank copied! Share it with friends.",
+    "lb_invite_copied": "Invite link copied! Send it to friends.",
+    "lb_share_error": "Could not copy right now. Please try again.",
+    "lb_png_error": "Could not create PNG card right now.",
+    "lb_png_saved": "Rank PNG saved!",
+    "lb_png_creating": "Creating...",
+    "lb_share_rank": "Share My Rank",
+    "lb_share_wa_aria": "WhatsApp: Share your rank",
+    "lb_share_png": "PNG Card",
+    "lb_share_png_aria": "Download or share 1080x1080 rank image",
+    "lb_invite_friends": "Invite Friends",
+    "lb_share_group_aria": "Share and invite actions"
   },
   "glossary": {
     "nationalities": {

@@ -643,7 +643,24 @@
     "ho_data": "Info de dados",
     "ho_puz": "Desafio",
     "ho_past": "Anterior",
-    "png_preview_open_aria": "Cartão PNG Pronto: Abrir pré-visualização"
+    "png_preview_open_aria": "Cartão PNG Pronto: Abrir pré-visualização",
+    "png_preview_title": "SEU CARTÃO PARA COMPARTILHAR",
+    "png_preview_loading": "Gerando cartão PNG…",
+    "png_save_btn": "SALVAR PNG",
+    "png_share_btn": "COMPARTILHAR IMAGEM",
+    "png_preview_close": "Fechar pré-visualização PNG",
+    "lb_share_copied": "Posição copiada! Compartilhe com amigos.",
+    "lb_invite_copied": "Link de convite copiado! Envie para seus amigos.",
+    "lb_share_error": "Não foi possível copiar agora. Tente novamente.",
+    "lb_png_error": "Não foi possível criar o cartão PNG agora.",
+    "lb_png_saved": "Cartão PNG salvo!",
+    "lb_png_creating": "Criando...",
+    "lb_share_rank": "Compartilhar Posição",
+    "lb_share_wa_aria": "WhatsApp: Compartilhar sua posição",
+    "lb_share_png": "Cartão PNG",
+    "lb_share_png_aria": "Baixar ou compartilhar imagem 1080x1080 da sua posição",
+    "lb_invite_friends": "Convidar Amigos",
+    "lb_share_group_aria": "Ações de compartilhamento e convite"
   },
   "glossary": {
     "positions": {

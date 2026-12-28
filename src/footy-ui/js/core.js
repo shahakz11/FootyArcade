@@ -79,18 +79,38 @@ export function enforceCanonicalDomain() {
 
 const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
 const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+const _LOCALE_META = {
+  en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
+  es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
+  pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+};
+
+export const normalizeLocale = (l) => {
+  if (
+    typeof FootyI18n < 'u' &&
+    FootyI18n.normalizeLocale &&
+    l !== undefined &&
+    l !== null &&
+    l !== ''
+  ) {
+    return FootyI18n.normalizeLocale(l);
+  }
+  const c = _nl(l);
+  return _LOCALE_META[c] ? c : 'en';
+};
 
 export const getLocale = (l) => {
-  if ((l = _nl(l))) return l;
+  if (l !== undefined && l !== null && l !== '') return normalizeLocale(l);
   const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
-  if (g && g !== 'en') return g;
+  if (g && g !== 'en' && _LOCALE_META[g]) return g;
   const p =
     (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
     (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
     g;
-  if (p) return p;
+  if (p && _LOCALE_META[p]) return p;
   try {
-    return (typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'))) || 'en';
+    const stored = typeof localStorage < 'u' ? _nl(localStorage.getItem('footy_lang')) : '';
+    return _LOCALE_META[stored] ? stored : 'en';
   } catch {
     return 'en';
   }
@@ -98,7 +118,31 @@ export const getLocale = (l) => {
 
 export const resolveActiveLocale = getLocale;
 
-export const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
+export const getLocaleMeta = (l) => {
+  const code = getLocale(l);
+  return (
+    (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(code)) ||
+    _LOCALE_META[code] ||
+    _LOCALE_META.en
+  );
+};
+
+export const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
+export const getLocaleDomain = (l) => getLocaleMeta(l).domain;
+export const getIntlLocale = (l) => getLocaleMeta(l).intlLocale;
+export const pickLocale = (map, l) => {
+  if (!map || typeof map !== 'object') return '';
+  const code = getLocale(l);
+  return map[code] ?? map.en ?? '';
+};
+export const formatLocaleNumber = (val, l) => {
+  const n = Number(val) || 0;
+  try {
+    return n.toLocaleString(getIntlLocale(l));
+  } catch {
+    return String(n);
+  }
+};
 export const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
 export const isSpanishLocale = () =>
   typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';

@@ -160,18 +160,38 @@
 
   const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
   const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+  const _LOCALE_META = {
+    en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
+    es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
+    pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+  };
+
+  const normalizeLocale = (l) => {
+    if (
+      typeof FootyI18n < 'u' &&
+      FootyI18n.normalizeLocale &&
+      l !== undefined &&
+      l !== null &&
+      l !== ''
+    ) {
+      return FootyI18n.normalizeLocale(l);
+    }
+    const c = _nl(l);
+    return _LOCALE_META[c] ? c : 'en';
+  };
 
   const getLocale = (l) => {
-    if ((l = _nl(l))) return l;
+    if (l !== undefined && l !== null && l !== '') return normalizeLocale(l);
     const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
-    if (g && g !== 'en') return g;
+    if (g && g !== 'en' && _LOCALE_META[g]) return g;
     const p =
       (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
       (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
       g;
-    if (p) return p;
+    if (p && _LOCALE_META[p]) return p;
     try {
-      return (typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'))) || 'en';
+      const stored = typeof localStorage < 'u' ? _nl(localStorage.getItem('footy_lang')) : '';
+      return _LOCALE_META[stored] ? stored : 'en';
     } catch {
       return 'en';
     }
@@ -179,7 +199,31 @@
 
   const resolveActiveLocale = getLocale;
 
-  const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
+  const getLocaleMeta = (l) => {
+    const code = getLocale(l);
+    return (
+      (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(code)) ||
+      _LOCALE_META[code] ||
+      _LOCALE_META.en
+    );
+  };
+
+  const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
+  const getLocaleDomain = (l) => getLocaleMeta(l).domain;
+  const getIntlLocale = (l) => getLocaleMeta(l).intlLocale;
+  const pickLocale = (map, l) => {
+    if (!map || typeof map !== 'object') return '';
+    const code = getLocale(l);
+    return map[code] ?? map.en ?? '';
+  };
+  const formatLocaleNumber = (val, l) => {
+    const n = Number(val) || 0;
+    try {
+      return n.toLocaleString(getIntlLocale(l));
+    } catch {
+      return String(n);
+    }
+  };
   const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
   const isSpanishLocale = () =>
     typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';
@@ -12749,13 +12793,7 @@
   }
 
   function _fmtNum(n, lang) {
-    const num = Number(n) || 0;
-    try {
-      const l = _getLang(lang);
-      return num.toLocaleString(l === 'pt' ? 'pt-BR' : l === 'es' ? 'es-ES' : 'en-US');
-    } catch (_) {
-      return String(num);
-    }
+    return formatLocaleNumber(n, _getLang(lang));
   }
 
   function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
@@ -12773,7 +12811,6 @@
 
   function buildGlobalLeaderboardShareText(snapshot, opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
     const isWeekly = period === 'weekly';
     const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
@@ -12787,41 +12824,65 @@
 
     const pts = _fmtNum(me.totalPoints, lang);
     const games = `${me.gamesCompleted}/${maxGames}`;
-    const periodLabel = isWeekly
-      ? isEs
-        ? 'Clasificación Semanal'
-        : 'Weekly Leaderboard'
-      : isEs
-        ? 'Clasificación Diaria'
-        : 'Daily Leaderboard';
-    const headline = isEs ? `🏆 Playmaker · ${periodLabel}` : `🏆 Playmaker · ${periodLabel}`;
-    const statsLine = isEs
-      ? `Puesto #${me.rank} · ${pts} pts (${games} juegos)`
-      : `Ranked #${me.rank} · ${pts} pts (${games} games)`;
-    const ctaLine = isEs ? '¿Puedes superar mi puesto global?' : 'Can you beat my global rank?';
+    const periodLabel = pickLocale(
+      isWeekly
+        ? {
+            en: 'Weekly Leaderboard',
+            es: 'Clasificación Semanal',
+            pt: 'Classificação Semanal',
+          }
+        : {
+            en: 'Daily Leaderboard',
+            es: 'Clasificación Diaria',
+            pt: 'Classificação Diária',
+          },
+      lang
+    );
+    const headline = `🏆 Playmaker · ${periodLabel}`;
+    const statsLine = pickLocale(
+      {
+        en: `Ranked #${me.rank} · ${pts} pts (${games} games)`,
+        es: `Puesto #${me.rank} · ${pts} pts (${games} juegos)`,
+        pt: `Posição #${me.rank} · ${pts} pts (${games} jogos)`,
+      },
+      lang
+    );
+    const ctaLine = pickLocale(
+      {
+        en: 'Can you beat my global rank?',
+        es: '¿Puedes superar mi puesto global?',
+        pt: 'Você consegue superar minha posição global?',
+      },
+      lang
+    );
     return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
   }
 
   function buildGlobalLeaderboardInviteText(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const period = opts.period === 'weekly' ? 'weekly' : 'daily';
     const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
-    return isEs
-      ? `⚽ ¡Compite conmigo en los 12 juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`
-      : `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`;
+    return pickLocale(
+      {
+        en: `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`,
+        es: `⚽ ¡Compite conmigo en los 12 juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`,
+        pt: `⚽ Jogue os 12 desafios diários de futebol no Playmaker e suba na Classificação Global!\n🔗 ${url}`,
+      },
+      lang
+    );
   }
 
   function buildPrivateLeagueShareText(snapshot, league, opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
     const isWeekly = period === 'weekly';
     const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
     const me = opts.me || snapshot?.me;
     const code = normalizePrivateLeagueCode(league?.code || snapshot?.league?.code || opts.scope);
     const leagueName =
-      sanitizePrivateLeagueName(league?.name || snapshot?.league?.name) || code || 'Private League';
+      sanitizePrivateLeagueName(league?.name || snapshot?.league?.name) ||
+      code ||
+      pickLocale({ en: 'Private League', es: 'Liga Privada', pt: 'Liga Privada' }, lang);
     const utmSource = opts.utmSource || 'copy';
     const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, period);
 
@@ -12831,31 +12892,58 @@
 
     const pts = _fmtNum(me.totalPoints, lang);
     const games = `${me.gamesCompleted}/${maxGames}`;
-    const periodLabel = isWeekly ? (isEs ? 'Semanal' : 'Weekly') : isEs ? 'Diaria' : 'Daily';
+    const periodLabel = pickLocale(
+      isWeekly
+        ? { en: 'Weekly', es: 'Semanal', pt: 'Semanal' }
+        : { en: 'Daily', es: 'Diaria', pt: 'Diária' },
+      lang
+    );
     const headline = `🏆 Playmaker · ${leagueName} (${periodLabel})`;
-    const statsLine = isEs
-      ? `Puesto #${me.rank} · ${pts} pts (${games} juegos)`
-      : `Ranked #${me.rank} · ${pts} pts (${games} games)`;
+    const statsLine = pickLocale(
+      {
+        en: `Ranked #${me.rank} · ${pts} pts (${games} games)`,
+        es: `Puesto #${me.rank} · ${pts} pts (${games} juegos)`,
+        pt: `Posição #${me.rank} · ${pts} pts (${games} jogos)`,
+      },
+      lang
+    );
     const ctaLine = code
-      ? isEs
-        ? `Únete con el código ${code} — ¿puedes superarme?`
-        : `Join with code ${code} — can you beat my rank?`
-      : isEs
-        ? '¿Puedes superar mi puesto en la liga?'
-        : 'Can you beat my league rank?';
+      ? pickLocale(
+          {
+            en: `Join with code ${code} — can you beat my rank?`,
+            es: `Únete con el código ${code} — ¿puedes superarme?`,
+            pt: `Entre com o código ${code} — consegue superar minha posição?`,
+          },
+          lang
+        )
+      : pickLocale(
+          {
+            en: 'Can you beat my league rank?',
+            es: '¿Puedes superar mi puesto en la liga?',
+            pt: 'Consegue superar minha posição na liga?',
+          },
+          lang
+        );
     return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
   }
 
   function buildPrivateLeagueInviteText(league, opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const code = normalizePrivateLeagueCode(league?.code || opts.scope);
-    const leagueName = sanitizePrivateLeagueName(league?.name) || code || 'Private League';
+    const leagueName =
+      sanitizePrivateLeagueName(league?.name) ||
+      code ||
+      pickLocale({ en: 'Private League', es: 'Liga Privada', pt: 'Liga Privada' }, lang);
     const utmSource = opts.utmSource || 'invite';
     const url = opts.url || buildPrivateLeagueInviteUrl(code, lang, utmSource, 'invite');
-    return isEs
-      ? `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los 12 retos diarios de fútbol — código: ${code}\n🔗 ${url}`
-      : `⚽ Join my Playmaker private league "${leagueName}"! Play all 12 daily football trivia games — code: ${code}\n🔗 ${url}`;
+    return pickLocale(
+      {
+        en: `⚽ Join my Playmaker private league "${leagueName}"! Play all 12 daily football trivia games — code: ${code}\n🔗 ${url}`,
+        es: `⚽ ¡Únete a mi liga privada "${leagueName}" en Playmaker! Juega los 12 retos diarios de fútbol — código: ${code}\n🔗 ${url}`,
+        pt: `⚽ Entre na minha liga privada "${leagueName}" no Playmaker! Jogue os 12 desafios diários de futebol — código: ${code}\n🔗 ${url}`,
+      },
+      lang
+    );
   }
 
   function _resolveShareContext(opts = {}) {
@@ -12967,7 +13055,6 @@
 
   async function shareGlobalLeaderboardRankText(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const ctx = _resolveShareContext(opts);
     const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
@@ -13009,9 +13096,14 @@
         });
     const title = isPrivate
       ? `Playmaker · ${league.name}`
-      : isEs
-        ? 'Playmaker · Clasificación Global'
-        : 'Playmaker · Global Leaderboard';
+      : pickLocale(
+          {
+            en: 'Playmaker · Global Leaderboard',
+            es: 'Playmaker · Clasificación Global',
+            pt: 'Playmaker · Classificação Global',
+          },
+          lang
+        );
     const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'text', shareSurface);
 
     const res = await executeWebShareOrCopy({
@@ -13146,7 +13238,6 @@
 
   async function shareGlobalLeaderboardRankImage(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const ctx = _resolveShareContext(opts);
     const { period, isPrivate, snapshot, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
@@ -13167,9 +13258,20 @@
       : `playmaker-leaderboard-${period}-${dateTag}.png`;
     const title = isPrivate
       ? `Playmaker · ${league.name}`
-      : isEs
-        ? `Playmaker · Clasificación ${period === 'weekly' ? 'Semanal' : 'Diaria'}`
-        : `Playmaker · ${period === 'weekly' ? 'Weekly' : 'Daily'} Leaderboard`;
+      : pickLocale(
+          period === 'weekly'
+            ? {
+                en: 'Playmaker · Weekly Leaderboard',
+                es: 'Playmaker · Clasificación Semanal',
+                pt: 'Playmaker · Classificação Semanal',
+              }
+            : {
+                en: 'Playmaker · Daily Leaderboard',
+                es: 'Playmaker · Clasificación Diaria',
+                pt: 'Playmaker · Classificação Diária',
+              },
+          lang
+        );
     const text = isPrivate
       ? buildPrivateLeagueShareText(snapshot, league, { lang, period, url, utmSource: 'image' })
       : buildGlobalLeaderboardShareText(snapshot, {
@@ -13242,7 +13344,6 @@
 
   async function inviteFriendsToLeaderboard(opts = {}) {
     const lang = _getLang(opts.lang);
-    const isEs = lang === 'es';
     const ctx = _resolveShareContext(opts);
     const { period, isPrivate, league } = ctx;
     const shareSurface = opts.shareSurface || 'lb_card';
@@ -13267,9 +13368,14 @@
       : buildGlobalLeaderboardInviteText({ lang, period, url: clipboardUrl });
     const title = isPrivate
       ? `Playmaker · ${league.name}`
-      : isEs
-        ? 'Playmaker · Juegos Diarios de Fútbol'
-        : 'Playmaker · Daily Football Games';
+      : pickLocale(
+          {
+            en: 'Playmaker · Daily Football Games',
+            es: 'Playmaker · Juegos Diarios de Fútbol',
+            pt: 'Playmaker · Jogos Diários de Futebol',
+          },
+          lang
+        );
     const analyticsMeta = _buildShareAnalyticsMeta(ctx, 'invite', shareSurface);
 
     const res = await executeWebShareOrCopy({
@@ -23981,6 +24087,53 @@
   const FONT_BODY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif";
   const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace";
 
+  const _SC_LOCALE_META = {
+    en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
+    es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
+    pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+  };
+
+  function _scNormLang(raw, legacyIsEs) {
+    if (typeof raw === 'boolean') return raw ? 'es' : 'en';
+    if (raw === undefined || raw === null || raw === '') {
+      if (legacyIsEs === true) return 'es';
+      const g = typeof globalThis !== 'undefined' ? globalThis.FootyI18n?.getLang?.() : '';
+      const gc = typeof g === 'string' ? g.trim().toLowerCase().slice(0, 2) : '';
+      return _SC_LOCALE_META[gc] ? gc : 'en';
+    }
+    if (
+      typeof globalThis !== 'undefined' &&
+      typeof globalThis.FootyI18n?.normalizeLocale === 'function'
+    ) {
+      return globalThis.FootyI18n.normalizeLocale(raw);
+    }
+    const c = String(raw).trim().toLowerCase().slice(0, 2);
+    return _SC_LOCALE_META[c] ? c : 'en';
+  }
+
+  function _scLocaleMeta(lang) {
+    const code = _scNormLang(lang);
+    return (
+      (typeof globalThis !== 'undefined' && globalThis.FootyI18n?.getLocaleMeta?.(code)) ||
+      _SC_LOCALE_META[code] ||
+      _SC_LOCALE_META.en
+    );
+  }
+
+  function _scPick(map, lang) {
+    const code = _scNormLang(lang);
+    return map[code] ?? map.en ?? '';
+  }
+
+  function _scFmtNum(val, lang) {
+    const v = Math.max(0, Math.round(Number(val) || 0));
+    try {
+      return v.toLocaleString(_scLocaleMeta(lang).intlLocale);
+    } catch (_) {
+      return String(v);
+    }
+  }
+
   function getScorecardPalette(prefs) {
     const theme = prefs?.theme === 'dark' ? 'dark' : 'light';
     const high = prefs?.contrast === 'high';
@@ -24219,7 +24372,8 @@
     ctx.restore();
   }
 
-  function drawFooter(ctx, palette, promptText, isEs = false) {
+  function drawFooter(ctx, palette, promptText, lang = 'en') {
+    const meta = _scLocaleMeta(lang);
     ctx.save();
     ctx.strokeStyle = palette.panelBorder;
     ctx.lineWidth = 2;
@@ -24232,12 +24386,12 @@
     ctx.textBaseline = 'middle';
     ctx.font = `600 24px ${FONT_BODY}`;
     ctx.fillStyle = palette.textMuted;
-    ctx.fillText(fitText(ctx, promptText, isEs ? 540 : 560), 96, CARD_SIZE - 104);
+    ctx.fillText(fitText(ctx, promptText, meta.code === 'en' ? 560 : 540), 96, CARD_SIZE - 104);
 
     ctx.textAlign = 'right';
     ctx.font = `700 26px ${FONT_MONO}`;
     ctx.fillStyle = palette.accent;
-    ctx.fillText(isEs ? 'playmaker.best/es' : 'playmaker.best', CARD_SIZE - 96, CARD_SIZE - 104);
+    ctx.fillText(meta.domain, CARD_SIZE - 96, CARD_SIZE - 104);
     ctx.restore();
   }
 
@@ -24248,18 +24402,22 @@
     return Number.isFinite(n) ? n : null;
   }
 
-  function formatRarestPickLine(raw, isEs) {
+  function formatRarestPickLine(raw, lang = 'en') {
     if (!raw) return '';
+    const prefix = _scPick(
+      { en: 'RAREST PICK', es: 'ELECCIÓN MÁS RARA', pt: 'ESCOLHA MAIS RARA' },
+      lang
+    );
     if (typeof raw === 'string') {
       const name = raw.trim();
-      return name ? `${isEs ? 'ELECCIÓN MÁS RARA' : 'RAREST PICK'}: ${name}` : '';
+      return name ? `${prefix}: ${name}` : '';
     }
     if (typeof raw === 'object') {
       const name = String(raw.name || '').trim();
       if (!name) return '';
       const weight = parseFiniteNumber(raw.weight ?? raw.pct ?? raw.pickPct);
       const pctSuffix = weight !== null && weight > 0 ? ` (${Math.round(weight)}%)` : '';
-      return `${isEs ? 'ELECCIÓN MÁS RARA' : 'RAREST PICK'}: ${name}${pctSuffix}`;
+      return `${prefix}: ${name}${pctSuffix}`;
     }
     return '';
   }
@@ -24325,14 +24483,14 @@
 
   function initScorecardCanvas(data, canvasFactory) {
     const opts = data || {};
-    const isEs = opts.lang === 'es';
+    const lang = _scNormLang(opts.lang);
     const palette = getScorecardPalette(opts.displayPrefs);
     const canvas = createCanvasElement(canvasFactory);
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       throw new Error('Could not initialize Canvas 2D context');
     }
-    return { opts, isEs, palette, canvas, ctx };
+    return { opts, lang, palette, canvas, ctx };
   }
 
   function drawPill(ctx, cfg) {
@@ -24383,12 +24541,12 @@
     return cursorY + advanceY;
   }
 
-  function formatPuzzleLabel(opts, isEs) {
+  function formatPuzzleLabel(opts, lang) {
     return resolveScorecardPuzzleLabel({
       puzzleLabel: opts.puzzleLabel,
       puzzleNum: opts.puzzleNum,
       leagueName: opts.leagueName,
-      isEs,
+      lang,
     });
   }
 
@@ -24399,11 +24557,11 @@
     ctx.textBaseline = 'middle';
     ctx.font = `800 ${cfg.size}px ${FONT_DISPLAY}`;
     ctx.fillStyle = palette.textPrimary;
-    const gameTitle = fitText(
-      ctx,
-      String(cfg.gameName || (cfg.isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
-      860
+    const fallbackTitle = _scPick(
+      { en: 'PLAYMAKER', es: 'TRIVIA DE FÚTBOL', pt: 'TRIVIA DE FUTEBOL' },
+      cfg.lang ?? cfg.isEs
     );
+    const gameTitle = fitText(ctx, String(cfg.gameName || fallbackTitle).toUpperCase(), 860);
     ctx.fillText(gameTitle, CARD_SIZE / 2, y + cfg.size / 2 + 1);
     y += cfg.step;
 
@@ -24496,7 +24654,7 @@
   }
 
   function renderGameScorecardCanvas(data, canvasFactory) {
-    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     drawPitchBackground(ctx, palette);
 
@@ -24504,7 +24662,7 @@
     const puzzleTag =
       Number.isInteger(puzzleNum) && puzzleNum > 0
         ? `#${puzzleNum}`
-        : opts.dateStr || (isEs ? 'DIARIO' : 'DAILY');
+        : opts.dateStr || _scPick({ en: 'DAILY', es: 'DIARIO', pt: 'DIÁRIO' }, lang);
     drawBrandHeader(ctx, palette, puzzleTag);
 
     let cursorY = 192;
@@ -24521,7 +24679,7 @@
     // Game Title + Optional Subtitle
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: opts.gameName,
-      isEs,
+      lang,
       y: cursorY,
       size: 66,
       step: 76,
@@ -24536,16 +24694,10 @@
     const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const outcomeLabel =
       outcome === 'win'
-        ? isEs
-          ? '¡VICTORIA!'
-          : 'VICTORY!'
+        ? _scPick({ en: 'VICTORY!', es: '¡VICTORIA!', pt: 'VITÓRIA!' }, lang)
         : outcome === 'partial'
-          ? isEs
-            ? '¡GRAN ESFUERZO!'
-            : 'SOLID EFFORT!'
-          : isEs
-            ? 'FIN DEL JUEGO'
-            : 'GAME OVER';
+          ? _scPick({ en: 'SOLID EFFORT!', es: '¡GRAN ESFUERZO!', pt: 'BOM ESFORÇO!' }, lang)
+          : _scPick({ en: 'GAME OVER', es: 'FIN DEL JUEGO', pt: 'FIM DE JOGO' }, lang);
     const outcomeColor =
       outcome === 'win'
         ? palette.tileWin
@@ -24577,7 +24729,7 @@
     const rows = parseEmojiGridRows(opts.emojiGrid);
     const parsedRarity = parseFiniteNumber(opts.rarityScore);
     const hasRarity = parsedRarity !== null;
-    const rarestPickLine = formatRarestPickLine(opts.rarestPick, isEs);
+    const rarestPickLine = formatRarestPickLine(opts.rarestPick, lang);
     const hasRarestPick = Boolean(rarestPickLine);
     const gridPanelHeight =
       hasRarity && hasRarestPick
@@ -24629,11 +24781,11 @@
     // Optional Rarity Badge (with live indicator & rarest pick) for open-answer modes
     if (hasRarity || hasRarestPick) {
       const roundedRarity = hasRarity ? Math.round(parsedRarity) : null;
-      const rarityLabel = isEs ? 'RAREZA' : 'RARITY SCORE';
+      const rarityLabel = _scPick({ en: 'RARITY SCORE', es: 'RAREZA', pt: 'RARIDADE' }, lang);
       const tierSuffix = opts.rarityTier ? ` · ${String(opts.rarityTier).toUpperCase()}` : '';
       const sampleCount = parseFiniteNumber(opts.liveSampleCount);
       const liveSuffix = opts.isLiveRarity
-        ? ` · ${isEs ? 'EN VIVO' : 'LIVE'}${sampleCount !== null && sampleCount > 0 ? ` (${Math.round(sampleCount)})` : ''}`
+        ? ` · ${_scPick({ en: 'LIVE', es: 'EN VIVO', pt: 'AO VIVO' }, lang)}${sampleCount !== null && sampleCount > 0 ? ` (${Math.round(sampleCount)})` : ''}`
         : '';
       const rarityText = hasRarity
         ? `${rarityLabel}: ${roundedRarity}${tierSuffix}${liveSuffix}`
@@ -24694,38 +24846,38 @@
     const primaryStat = lowerIsBetter
       ? outcome === 'loss'
         ? {
-            label: isEs ? 'RESULTADO' : 'RESULT',
-            value: isEs ? 'FALLADO' : 'MISSED',
+            label: _scPick({ en: 'RESULT', es: 'RESULTADO', pt: 'RESULTADO' }, lang),
+            value: _scPick({ en: 'MISSED', es: 'FALLADO', pt: 'PERDIDO' }, lang),
             color: palette.statusLossText,
           }
         : {
-            label: isEs ? 'PISTAS' : 'CLUES',
+            label: _scPick({ en: 'CLUES', es: 'PISTAS', pt: 'DICAS' }, lang),
             value: `${score}/${maxScore}`,
             color: palette.accent,
           }
       : {
-          label: isEs ? 'PUNTOS' : 'SCORE',
+          label: _scPick({ en: 'SCORE', es: 'PUNTOS', pt: 'PONTOS' }, lang),
           value: `${score}/${maxScore}`,
           color: palette.accent,
         };
     const stats = [primaryStat];
     if (hasLives) {
       stats.push({
-        label: isEs ? 'VIDAS' : 'LIVES',
+        label: _scPick({ en: 'LIVES', es: 'VIDAS', pt: 'VIDAS' }, lang),
         value: `${lives}`,
         color: palette.textPrimary,
       });
     }
     if (timeStr) {
       stats.push({
-        label: isEs ? 'TIEMPO' : 'TIME',
+        label: _scPick({ en: 'TIME', es: 'TIEMPO', pt: 'TEMPO' }, lang),
         value: timeStr,
         color: palette.textPrimary,
       });
     }
     if (streak > 0) {
       stats.push({
-        label: isEs ? 'RACHA' : 'STREAK',
+        label: _scPick({ en: 'STREAK', es: 'RACHA', pt: 'SEQUÊNCIA' }, lang),
         value: `${streak}`,
         color: palette.streakText,
       });
@@ -24752,22 +24904,29 @@
       ctx.textBaseline = 'middle';
       ctx.font = statValFont;
       ctx.fillStyle = stat.color;
-      ctx.fillText(stat.value, cx, statsY + 42);
+      ctx.fillText(fitText(ctx, stat.value, colW - 20), cx, statsY + 42);
 
       ctx.font = `700 17px ${FONT_MONO}`;
       ctx.fillStyle = palette.textMuted;
-      ctx.fillText(stat.label, cx, statsY + 80);
+      ctx.fillText(fitText(ctx, stat.label, colW - 18), cx, statsY + 80);
     });
     ctx.restore();
 
-    const challengePrompt = isEs ? '¿Puedes superar mi puntuación?' : 'Can you beat my score?';
-    drawFooter(ctx, palette, challengePrompt, isEs);
+    const challengePrompt = _scPick(
+      {
+        en: 'Can you beat my score?',
+        es: '¿Puedes superar mi puntuación?',
+        pt: 'Consegue superar minha pontuação?',
+      },
+      lang
+    );
+    drawFooter(ctx, palette, challengePrompt, lang);
 
     return canvas;
   }
 
   function renderDailyScorecardCanvas(data, canvasFactory) {
-    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     drawPitchBackground(ctx, palette);
     drawBrandHeader(ctx, palette, opts.dateStr || new Date().toISOString().slice(0, 10));
@@ -24778,7 +24937,15 @@
     ctx.textBaseline = 'middle';
     ctx.font = `800 58px ${FONT_DISPLAY}`;
     ctx.fillStyle = palette.textPrimary;
-    ctx.fillText(isEs ? 'RESUMEN DIARIO' : 'DAILY SCORECARD', CARD_SIZE / 2, 212);
+    ctx.fillText(
+      fitText(
+        ctx,
+        _scPick({ en: 'DAILY SCORECARD', es: 'RESUMEN DIARIO', pt: 'RESUMO DIÁRIO' }, lang),
+        860
+      ),
+      CARD_SIZE / 2,
+      212
+    );
 
     const games = Array.isArray(opts.games) ? opts.games.slice(0, 12) : [];
     const total = opts.total || games.length || 12;
@@ -24789,16 +24956,26 @@
     const arcadeStreak = Number(opts.arcadeStreak) || 0;
 
     // Completion + Streak pills
-    const compText = isEs ? `${completed}/${total} COMPLETADOS` : `${completed}/${total} COMPLETED`;
+    const compText = _scPick(
+      {
+        en: `${completed}/${total} COMPLETED`,
+        es: `${completed}/${total} COMPLETADOS`,
+        pt: `${completed}/${total} CONCLUÍDOS`,
+      },
+      lang
+    );
     const streakText =
       arcadeStreak > 0
         ? arcadeStreak === 1
-          ? isEs
-            ? 'RACHA DE 1 DÍA'
-            : '1-DAY STREAK'
-          : isEs
-            ? `RACHA DE ${arcadeStreak} DÍAS`
-            : `${arcadeStreak}-DAY STREAK`
+          ? _scPick({ en: '1-DAY STREAK', es: 'RACHA DE 1 DÍA', pt: 'SEQUÊNCIA DE 1 DIA' }, lang)
+          : _scPick(
+              {
+                en: `${arcadeStreak}-DAY STREAK`,
+                es: `RACHA DE ${arcadeStreak} DÍAS`,
+                pt: `SEQUÊNCIA DE ${arcadeStreak} DIAS`,
+              },
+              lang
+            )
         : '';
 
     ctx.font = `700 22px ${FONT_MONO}`;
@@ -24859,7 +25036,7 @@
         border: palette.tileWinBorder,
         markColor: palette.pillTextWin,
         labelColor: palette.statusWinText,
-        label: isEs ? 'RESUELTO' : 'SOLVED',
+        label: _scPick({ en: 'SOLVED', es: 'RESUELTO', pt: 'RESOLVIDO' }, lang),
         mark: '✓',
       },
       partial: {
@@ -24867,7 +25044,7 @@
         border: palette.tilePartialBorder,
         markColor: palette.pillTextPartial,
         labelColor: palette.statusPartialText,
-        label: isEs ? 'PARCIAL' : 'PARTIAL',
+        label: _scPick({ en: 'PARTIAL', es: 'PARCIAL', pt: 'PARCIAL' }, lang),
         mark: '⚡',
       },
       loss: {
@@ -24875,7 +25052,7 @@
         border: palette.tileLossBorder,
         markColor: palette.pillTextLoss,
         labelColor: palette.statusLossText,
-        label: isEs ? 'FALLADO' : 'MISSED',
+        label: _scPick({ en: 'MISSED', es: 'FALLADO', pt: 'PERDIDO' }, lang),
         mark: '✕',
       },
       unplayed: {
@@ -24883,7 +25060,7 @@
         border: palette.tileEmptyBorder,
         markColor: palette.textPrimary,
         labelColor: palette.textMuted,
-        label: isEs ? 'PENDIENTE' : 'UNPLAYED',
+        label: _scPick({ en: 'UNPLAYED', es: 'PENDIENTE', pt: 'PENDENTE' }, lang),
         mark: '—',
       },
     };
@@ -24939,8 +25116,15 @@
     drawFooter(
       ctx,
       palette,
-      isEs ? '12 juegos diarios de fútbol' : '12 daily football trivia games',
-      isEs
+      _scPick(
+        {
+          en: '12 daily football trivia games',
+          es: '12 juegos diarios de fútbol',
+          pt: '12 jogos diários de futebol',
+        },
+        lang
+      ),
+      lang
     );
 
     return canvas;
@@ -25070,8 +25254,10 @@
     puzzleLabel = '',
     puzzleNum,
     leagueName = '',
+    lang,
     isEs = false,
   } = {}) {
+    const resolvedLang = _scNormLang(lang, isEs);
     const cleanLeague = String(leagueName || '').trim();
     let customLabel = String(puzzleLabel || '').trim();
     if (customLabel && cleanLeague) {
@@ -25093,29 +25279,44 @@
 
     if (hasLeague) {
       if (hasValidNum) {
-        return isEs ? `Reto #${num}` : `Puzzle #${num}`;
+        return _scPick(
+          { en: `Puzzle #${num}`, es: `Reto #${num}`, pt: `Desafio #${num}` },
+          resolvedLang
+        );
       }
-      return isEs ? 'Reto del Pack' : 'Pack Puzzle';
+      return _scPick(
+        { en: 'Pack Puzzle', es: 'Reto del Pack', pt: 'Desafio do Pacote' },
+        resolvedLang
+      );
     }
 
     if (hasValidNum) {
-      return isEs ? `Reto Diario #${num}` : `Daily Puzzle #${num}`;
+      return _scPick(
+        { en: `Daily Puzzle #${num}`, es: `Reto Diario #${num}`, pt: `Desafio Diário #${num}` },
+        resolvedLang
+      );
     }
-    return isEs ? 'Reto Diario' : 'Daily Puzzle';
+    return _scPick({ en: 'Daily Puzzle', es: 'Reto Diario', pt: 'Desafio Diário' }, resolvedLang);
   }
   function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
-    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     const p1Raw = opts.p1 || {};
     const p2Raw = opts.p2 || {};
     const p1 = {
-      name: cleanName(p1Raw.name, isEs ? 'Jugador 1' : 'Player 1'),
+      name: cleanName(
+        p1Raw.name,
+        _scPick({ en: 'Player 1', es: 'Jugador 1', pt: 'Jogador 1' }, lang)
+      ),
       score: Number(p1Raw.score) || 0,
       lives: Number(p1Raw.lives) || 0,
       maxLives: Number(p1Raw.maxLives) || Number(opts.livesPerPlayer) || 5,
     };
     const p2 = {
-      name: cleanName(p2Raw.name, isEs ? 'Jugador 2' : 'Player 2'),
+      name: cleanName(
+        p2Raw.name,
+        _scPick({ en: 'Player 2', es: 'Jugador 2', pt: 'Jogador 2' }, lang)
+      ),
       score: Number(p2Raw.score) || 0,
       lives: Number(p2Raw.lives) || 0,
       maxLives: Number(p2Raw.maxLives) || Number(opts.livesPerPlayer) || 5,
@@ -25141,7 +25342,11 @@
     const drawFill = isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(245, 158, 11, 0.18)';
 
     drawPitchBackground(ctx, palette);
-    drawBrandHeader(ctx, palette, isEs ? '2J PASAR Y JUGAR' : '2P PASS & PLAY');
+    drawBrandHeader(
+      ctx,
+      palette,
+      _scPick({ en: '2P PASS & PLAY', es: '2J PASAR Y JUGAR', pt: '2J PASSA E JOGA' }, lang)
+    );
 
     let cursorY = 188;
 
@@ -25155,17 +25360,22 @@
 
     // Game Title + Puzzle Label (+ optional Shot Clock metadata)
     const shotClockSeconds = Number(opts.shotClockSeconds) || 0;
-    const puzzleSub = formatPuzzleLabel(opts, isEs);
+    const puzzleSub = formatPuzzleLabel(opts, lang);
     const shotClockLabel =
       shotClockSeconds > 0
-        ? isEs
-          ? `Reloj ${shotClockSeconds}s`
-          : `Shot Clock ${shotClockSeconds}s`
+        ? _scPick(
+            {
+              en: `Shot Clock ${shotClockSeconds}s`,
+              es: `Reloj ${shotClockSeconds}s`,
+              pt: `Relógio ${shotClockSeconds}s`,
+            },
+            lang
+          )
         : '';
     const headerSub = shotClockLabel ? `${puzzleSub} · ${shotClockLabel}` : puzzleSub;
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: opts.gameName,
-      isEs,
+      lang,
       y: cursorY,
       size: 62,
       step: 72,
@@ -25178,12 +25388,15 @@
     // Winner / Draw Banner
     const winnerName = winnerIndex === 0 ? p1.name : winnerIndex === 1 ? p2.name : '';
     const bannerText = isDraw
-      ? isEs
-        ? '¡EMPATE!'
-        : "IT'S A DRAW!"
-      : isEs
-        ? `¡GANA ${winnerName.toUpperCase()}!`
-        : `${winnerName.toUpperCase()} WINS!`;
+      ? _scPick({ en: "IT'S A DRAW!", es: '¡EMPATE!', pt: 'EMPATE!' }, lang)
+      : _scPick(
+          {
+            en: `${winnerName.toUpperCase()} WINS!`,
+            es: `¡GANA ${winnerName.toUpperCase()}!`,
+            pt: `${winnerName.toUpperCase()} VENCEU!`,
+          },
+          lang
+        );
     const bannerAccent = isDraw ? drawAccent : winnerIndex === 0 ? p1Accent : p2Accent;
     const bannerFill = isDraw ? drawFill : winnerIndex === 0 ? p1Fill : p2Fill;
 
@@ -25207,13 +25420,23 @@
     const tiebreaker = !isDraw ? String(opts.tiebreaker || 'none') : 'none';
     const tiebreakerLabel =
       tiebreaker === 'lives'
-        ? isEs
-          ? 'DESEMPATE: MÁS VIDAS RESTANTES'
-          : 'TIE-BREAKER: MORE LIVES LEFT'
+        ? _scPick(
+            {
+              en: 'TIE-BREAKER: MORE LIVES LEFT',
+              es: 'DESEMPATE: MÁS VIDAS RESTANTES',
+              pt: 'DESEMPATE: MAIS VIDAS RESTANTES',
+            },
+            lang
+          )
         : tiebreaker === 'hints'
-          ? isEs
-            ? 'DESEMPATE: MENOS PISTAS USADAS'
-            : 'TIE-BREAKER: FEWER HINTS USED'
+          ? _scPick(
+              {
+                en: 'TIE-BREAKER: FEWER HINTS USED',
+                es: 'DESEMPATE: MENOS PISTAS USADAS',
+                pt: 'DESEMPATE: MENOS DICAS USADAS',
+              },
+              lang
+            )
           : '';
     if (tiebreakerLabel) {
       ctx.save();
@@ -25238,21 +25461,22 @@
       return {
         win,
         tag: win
-          ? isEs
-            ? 'GANADOR'
-            : 'WINNER'
+          ? _scPick({ en: 'WINNER', es: 'GANADOR', pt: 'VENCEDOR' }, lang)
           : isDraw
-            ? isEs
-              ? 'EMPATE'
-              : 'DRAW'
+            ? _scPick({ en: 'DRAW', es: 'EMPATE', pt: 'EMPATE' }, lang)
             : entry.fallbackTag,
         name: entry.data.name,
         score: String(entry.data.score),
         scoreSize: 92,
         lines: [
-          isEs
-            ? `Vidas: ${entry.data.lives}/${entry.data.maxLives}`
-            : `Lives: ${entry.data.lives}/${entry.data.maxLives}`,
+          _scPick(
+            {
+              en: `Lives: ${entry.data.lives}/${entry.data.maxLives}`,
+              es: `Vidas: ${entry.data.lives}/${entry.data.maxLives}`,
+              pt: `Vidas: ${entry.data.lives}/${entry.data.maxLives}`,
+            },
+            lang
+          ),
         ],
         fill: entry.fill,
         border: entry.border,
@@ -25286,9 +25510,9 @@
     const sDraws = Number(series?.draws) || 0;
     if (sP1 + sP2 + sDraws > 0) {
       const seriesY = cursorY + cardH + 26;
-      const seriesLabel = isEs
-        ? `SERIE: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}E` : ''}`
-        : `SERIES: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}D` : ''}`;
+      const seriesPrefix = _scPick({ en: 'SERIES', es: 'SERIE', pt: 'SÉRIE' }, lang);
+      const drawUnit = _scPick({ en: 'D', es: 'E', pt: 'E' }, lang);
+      const seriesLabel = `${seriesPrefix}: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}${drawUnit}` : ''}`;
       drawPill(ctx, {
         text: seriesLabel,
         maxTextW: 780,
@@ -25308,15 +25532,22 @@
     drawFooter(
       ctx,
       palette,
-      isEs ? 'Duelo Local 2 Jugadores · Pasar y Jugar' : '2-Player Local Match · Pass & Play',
-      isEs
+      _scPick(
+        {
+          en: '2-Player Local Match · Pass & Play',
+          es: 'Duelo Local 2 Jugadores · Pasar y Jugar',
+          pt: 'Duelo Local 2 Jogadores · Passa e Joga',
+        },
+        lang
+      ),
+      lang
     );
 
     return canvas;
   }
 
   function renderH2HScorecardCanvas(data, canvasFactory) {
-    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     const verdict = opts.verdict === 'win' || opts.verdict === 'loss' ? opts.verdict : 'tie';
     const tieBreaker =
@@ -25360,8 +25591,11 @@
       };
     };
 
-    const you = normalizeSide(youRaw, isEs ? 'Tú' : 'You');
-    const challenger = normalizeSide(chRaw, isEs ? 'Amigo' : 'Friend');
+    const you = normalizeSide(youRaw, _scPick({ en: 'You', es: 'Tú', pt: 'Você' }, lang));
+    const challenger = normalizeSide(
+      chRaw,
+      _scPick({ en: 'Friend', es: 'Amigo', pt: 'Amigo' }, lang)
+    );
 
     const isLight = palette.theme === 'light';
     const winFill = isLight ? 'rgba(21, 128, 61, 0.12)' : 'rgba(34, 197, 94, 0.16)';
@@ -25387,7 +25621,11 @@
             };
 
     drawPitchBackground(ctx, palette);
-    drawBrandHeader(ctx, palette, isEs ? 'DUELO AMIGO' : 'FRIEND H2H');
+    drawBrandHeader(
+      ctx,
+      palette,
+      _scPick({ en: 'FRIEND H2H', es: 'DUELO AMIGO', pt: 'DUELO AMIGO' }, lang)
+    );
 
     let cursorY = 180;
 
@@ -25398,11 +25636,11 @@
     // Game Title + Puzzle Label
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: opts.gameName,
-      isEs,
+      lang,
       y: cursorY,
       size: 58,
       step: 66,
-      sub: formatPuzzleLabel(opts, isEs),
+      sub: formatPuzzleLabel(opts, lang),
       subFont: `700 22px ${FONT_MONO}`,
       subY: 12,
       subStep: 42,
@@ -25412,24 +25650,34 @@
     const chUpper = challenger.name.toUpperCase();
     const bannerText =
       verdict === 'tie'
-        ? isEs
-          ? '¡EMPATE!'
-          : "IT'S A TIE!"
+        ? _scPick({ en: "IT'S A TIE!", es: '¡EMPATE!', pt: 'EMPATE!' }, lang)
         : verdict === 'win'
           ? challenger.hasCustomName
-            ? isEs
-              ? `¡SUPERASTE A ${chUpper}!`
-              : `YOU BEAT ${chUpper}!`
-            : isEs
-              ? '¡GANASTE EL RETO!'
-              : 'YOU WON THE CHALLENGE!'
+            ? _scPick(
+                {
+                  en: `YOU BEAT ${chUpper}!`,
+                  es: `¡SUPERASTE A ${chUpper}!`,
+                  pt: `VOCÊ VENCEU ${chUpper}!`,
+                },
+                lang
+              )
+            : _scPick(
+                {
+                  en: 'YOU WON THE CHALLENGE!',
+                  es: '¡GANASTE EL RETO!',
+                  pt: 'VOCÊ VENCEU O DESAFIO!',
+                },
+                lang
+              )
           : challenger.hasCustomName
-            ? isEs
-              ? `¡GANA ${chUpper}!`
-              : `${chUpper} WINS!`
-            : isEs
-              ? '¡TE SUPERARON!'
-              : 'CHALLENGER WINS!';
+            ? _scPick(
+                { en: `${chUpper} WINS!`, es: `¡GANA ${chUpper}!`, pt: `${chUpper} VENCEU!` },
+                lang
+              )
+            : _scPick(
+                { en: 'CHALLENGER WINS!', es: '¡TE SUPERARON!', pt: 'O DESAFIANTE VENCEU!' },
+                lang
+              );
 
     drawPill(ctx, {
       text: bannerText,
@@ -25453,19 +25701,20 @@
       const tbLabel =
         tieBreaker === 'rarity'
           ? verdict === 'win'
-            ? isEs
-              ? 'GANADO POR RAREZA'
-              : 'WON ON RARITY'
-            : isEs
-              ? 'PERDIDO POR RAREZA'
-              : 'LOST ON RARITY'
+            ? _scPick(
+                { en: 'WON ON RARITY', es: 'GANADO POR RAREZA', pt: 'VENCEU NA RARIDADE' },
+                lang
+              )
+            : _scPick(
+                { en: 'LOST ON RARITY', es: 'PERDIDO POR RAREZA', pt: 'PERDEU NA RARIDADE' },
+                lang
+              )
           : verdict === 'win'
-            ? isEs
-              ? 'GANADO POR TIEMPO'
-              : 'WON ON TIME'
-            : isEs
-              ? 'PERDIDO POR TIEMPO'
-              : 'LOST ON TIME';
+            ? _scPick({ en: 'WON ON TIME', es: 'GANADO POR TIEMPO', pt: 'VENCEU NO TEMPO' }, lang)
+            : _scPick(
+                { en: 'LOST ON TIME', es: 'PERDIDO POR TIEMPO', pt: 'PERDEU NO TEMPO' },
+                lang
+              );
 
       drawPill(ctx, {
         text: tbLabel,
@@ -25492,43 +25741,43 @@
       {
         side: you,
         win: verdict === 'win',
-        fallbackTag: isEs ? 'TÚ' : 'YOU',
+        fallbackTag: _scPick({ en: 'YOU', es: 'TÚ', pt: 'VOCÊ' }, lang),
         border: palette.tileWinBorder,
         fill: palette.highContrast ? hcWinFill : winFill,
       },
       {
         side: challenger,
         win: verdict === 'loss',
-        fallbackTag: isEs ? 'RIVAL' : 'CHALLENGER',
+        fallbackTag: _scPick({ en: 'CHALLENGER', es: 'RIVAL', pt: 'RIVAL' }, lang),
         border: palette.tileLossBorder,
         fill: lossFill,
       },
     ].map((entry) => {
       const lines = [];
       if (entry.side.showLives) {
-        lines.push(isEs ? `Vidas: ${entry.side.lives}` : `Lives: ${entry.side.lives}`);
+        lines.push(
+          `${_scPick({ en: 'Lives', es: 'Vidas', pt: 'Vidas' }, lang)}: ${entry.side.lives}`
+        );
       }
       if (entry.side.rarityScore !== null) {
         lines.push(
-          isEs ? `Rareza: ${entry.side.rarityScore}` : `Rarity: ${entry.side.rarityScore}`
+          `${_scPick({ en: 'Rarity', es: 'Rareza', pt: 'Raridade' }, lang)}: ${entry.side.rarityScore}`
         );
       }
       if (entry.side.solveTimeSec !== null) {
         const formattedTime = formatTimeSec(entry.side.solveTimeSec);
         if (formattedTime) {
-          lines.push(isEs ? `Tiempo: ${formattedTime}` : `Time: ${formattedTime}`);
+          lines.push(
+            `${_scPick({ en: 'Time', es: 'Tiempo', pt: 'Tempo' }, lang)}: ${formattedTime}`
+          );
         }
       }
       return {
         win: entry.win,
         tag: entry.win
-          ? isEs
-            ? 'GANADOR'
-            : 'WINNER'
+          ? _scPick({ en: 'WINNER', es: 'GANADOR', pt: 'VENCEDOR' }, lang)
           : verdict === 'tie'
-            ? isEs
-              ? 'EMPATE'
-              : 'TIE'
+            ? _scPick({ en: 'TIE', es: 'EMPATE', pt: 'EMPATE' }, lang)
             : entry.fallbackTag,
         name: entry.side.name,
         score: entry.side.scoreText,
@@ -25562,15 +25811,22 @@
     drawFooter(
       ctx,
       palette,
-      isEs ? 'Reto Amigo · ¿Puedes superarlo?' : 'Friend Challenge · Can you beat it?',
-      isEs
+      _scPick(
+        {
+          en: 'Friend Challenge · Can you beat it?',
+          es: 'Reto Amigo · ¿Puedes superarlo?',
+          pt: 'Desafio Amigo · Consegue superar?',
+        },
+        lang
+      ),
+      lang
     );
 
     return canvas;
   }
 
   function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
-    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     const isLight = palette.theme === 'light';
     const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
@@ -25593,7 +25849,10 @@
       const timeStr = String(row?.timeText || '').trim() || formatTimeSec(row?.solveTimeSec) || '—';
       return {
         rank,
-        playerName: cleanName(row?.playerName || row?.name, isEs ? 'Jugador' : 'Player'),
+        playerName: cleanName(
+          row?.playerName || row?.name,
+          _scPick({ en: 'Player', es: 'Jugador', pt: 'Jogador' }, lang)
+        ),
         scoreText,
         outcome,
         timeStr,
@@ -25647,7 +25906,11 @@
       })();
 
     drawPitchBackground(ctx, palette);
-    drawBrandHeader(ctx, palette, isEs ? 'RETO ABIERTO' : 'OPEN CHALLENGE');
+    drawBrandHeader(
+      ctx,
+      palette,
+      _scPick({ en: 'OPEN CHALLENGE', es: 'RETO ABIERTO', pt: 'DESAFIO ABERTO' }, lang)
+    );
 
     let cursorY = 176;
 
@@ -25656,14 +25919,21 @@
     }
 
     // Game Title + Puzzle Label + Creator Subtitle
-    const puzzleLabel = formatPuzzleLabel(opts, isEs);
+    const puzzleLabel = formatPuzzleLabel(opts, lang);
     const creatorClean = cleanName(opts.creatorName, '');
     const subtitle = creatorClean
-      ? `${puzzleLabel} · ${isEs ? `Creado por ${creatorClean}` : `Created by ${creatorClean}`}`
+      ? `${puzzleLabel} · ${_scPick(
+          {
+            en: `Created by ${creatorClean}`,
+            es: `Creado por ${creatorClean}`,
+            pt: `Criado por ${creatorClean}`,
+          },
+          lang
+        )}`
       : puzzleLabel;
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: opts.gameName,
-      isEs,
+      lang,
       y: cursorY,
       size: 54,
       step: 60,
@@ -25681,9 +25951,18 @@
     const metricW = Math.floor((stripW - metricGap * 2) / 3);
     const metricH = 82;
     const metrics = [
-      { val: String(totalPlayers), lbl: isEs ? 'JUGADORES' : 'PLAYERS' },
-      { val: `${solvedPct}%`, lbl: isEs ? 'RESUELTOS' : 'SOLVED' },
-      { val: bestTimeStr, lbl: isEs ? 'MEJOR TIEMPO' : 'BEST TIME' },
+      {
+        val: String(totalPlayers),
+        lbl: _scPick({ en: 'PLAYERS', es: 'JUGADORES', pt: 'JOGADORES' }, lang),
+      },
+      {
+        val: `${solvedPct}%`,
+        lbl: _scPick({ en: 'SOLVED', es: 'RESUELTOS', pt: 'RESOLVIDOS' }, lang),
+      },
+      {
+        val: bestTimeStr,
+        lbl: _scPick({ en: 'BEST TIME', es: 'MEJOR TIEMPO', pt: 'MELHOR TEMPO' }, lang),
+      },
     ];
 
     metrics.forEach((m, i) => {
@@ -25732,7 +26011,14 @@
       ctx.fillText(
         fitText(
           ctx,
-          isEs ? 'ESPERANDO LA PRIMERA PUNTUACIÓN' : 'WAITING FOR THE FIRST SCORE',
+          _scPick(
+            {
+              en: 'WAITING FOR THE FIRST SCORE',
+              es: 'ESPERANDO LA PRIMERA PUNTUACIÓN',
+              pt: 'AGUARDANDO A PRIMEIRA PONTUAÇÃO',
+            },
+            lang
+          ),
           stripW - 64
         ),
         CARD_SIZE / 2,
@@ -25744,9 +26030,14 @@
       ctx.fillText(
         fitText(
           ctx,
-          isEs
-            ? 'Comparte este reto para competir en la clasificación grupal'
-            : 'Share this challenge to start the group leaderboard',
+          _scPick(
+            {
+              en: 'Share this challenge to start the group leaderboard',
+              es: 'Comparte este reto para competir en la clasificación grupal',
+              pt: 'Compartilhe este desafio para começar o placar do grupo',
+            },
+            lang
+          ),
           stripW - 80
         ),
         CARD_SIZE / 2,
@@ -25755,7 +26046,14 @@
 
       if (challengeCode) {
         drawPill(ctx, {
-          text: isEs ? `CÓDIGO: ${challengeCode}` : `CODE: ${challengeCode}`,
+          text: _scPick(
+            {
+              en: `CODE: ${challengeCode}`,
+              es: `CÓDIGO: ${challengeCode}`,
+              pt: `CÓDIGO: ${challengeCode}`,
+            },
+            lang
+          ),
           font: `700 22px ${FONT_MONO}`,
           padX: 48,
           minW: 220,
@@ -25866,13 +26164,9 @@
         // Player Name + Optional YOU / HOST Pill
         const nameX = stripX + 26 + rankPillW;
         const badgeLabel = isMe
-          ? isEs
-            ? 'TÚ'
-            : 'YOU'
+          ? _scPick({ en: 'YOU', es: 'TÚ', pt: 'VOCÊ' }, lang)
           : row.isHost
-            ? isEs
-              ? 'ANFITRIÓN'
-              : 'HOST'
+            ? _scPick({ en: 'HOST', es: 'ANFITRIÓN', pt: 'ANFITRIÃO' }, lang)
             : '';
         const badgeReserve = badgeLabel ? (badgeLabel.length > 4 ? 124 : 78) : 0;
         const maxNameW = Math.max(120, scoreBadgeX - nameX - 20 - badgeReserve);
@@ -25928,20 +26222,30 @@
     }
 
     const footerPrompt = challengeCode
-      ? isEs
-        ? `Código ${challengeCode} · Únete al Reto Abierto`
-        : `Code ${challengeCode} · Join the Open Challenge`
-      : isEs
-        ? 'Reto Abierto · ¿Puedes liderar la tabla?'
-        : 'Open Challenge · Can you top the board?';
+      ? _scPick(
+          {
+            en: `Code ${challengeCode} · Join the Open Challenge`,
+            es: `Código ${challengeCode} · Únete al Reto Abierto`,
+            pt: `Código ${challengeCode} · Entre no Desafio Aberto`,
+          },
+          lang
+        )
+      : _scPick(
+          {
+            en: 'Open Challenge · Can you top the board?',
+            es: 'Reto Abierto · ¿Puedes liderar la tabla?',
+            pt: 'Desafio Aberto · Consegue liderar o placar?',
+          },
+          lang
+        );
 
-    drawFooter(ctx, palette, footerPrompt, isEs);
+    drawFooter(ctx, palette, footerPrompt, lang);
 
     return canvas;
   }
 
   function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
-    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
     const isLight = palette.theme === 'light';
     const isWeekly = opts.period === 'weekly';
     const maxGames =
@@ -25951,14 +26255,7 @@
           ? 84
           : 12;
 
-    const fmtPts = (n) => {
-      const v = Math.max(0, Math.round(Number(n) || 0));
-      try {
-        return v.toLocaleString(isEs ? 'es-ES' : 'en-US');
-      } catch (_) {
-        return String(v);
-      }
-    };
+    const fmtPts = (n) => _scFmtNum(n, lang);
 
     const normalizeEntry = (row, fallbackRank) => {
       const rank =
@@ -25971,7 +26268,7 @@
         rank,
         nickname: cleanName(
           row?.nickname || row?.playerName || row?.name,
-          isEs ? 'Jugador' : 'Player'
+          _scPick({ en: 'Player', es: 'Jugador', pt: 'Jogador' }, lang)
         ),
         gamesCompleted,
         totalPoints,
@@ -26006,7 +26303,11 @@
           .slice(0, 6)
       : '';
     const leagueName = rawLeague?.name
-      ? cleanName(rawLeague.name, leagueCode || (isEs ? 'Liga Privada' : 'Private League'))
+      ? cleanName(
+          rawLeague.name,
+          leagueCode ||
+            _scPick({ en: 'Private League', es: 'Liga Privada', pt: 'Liga Privada' }, lang)
+        )
       : leagueCode;
     const isPrivateLeague = Boolean(leagueCode || leagueName);
     const memberCount = Number.isFinite(Number(rawLeague?.memberCount))
@@ -26019,50 +26320,88 @@
       palette,
       isPrivateLeague
         ? isWeekly
-          ? isEs
-            ? 'LIGA PRIVADA · SEMANAL'
-            : 'PRIVATE LEAGUE · WEEKLY'
-          : isEs
-            ? 'LIGA PRIVADA · DIARIA'
-            : 'PRIVATE LEAGUE · DAILY'
+          ? _scPick(
+              {
+                en: 'PRIVATE LEAGUE · WEEKLY',
+                es: 'LIGA PRIVADA · SEMANAL',
+                pt: 'LIGA PRIVADA · SEMANAL',
+              },
+              lang
+            )
+          : _scPick(
+              {
+                en: 'PRIVATE LEAGUE · DAILY',
+                es: 'LIGA PRIVADA · DIARIA',
+                pt: 'LIGA PRIVADA · DIÁRIA',
+              },
+              lang
+            )
         : isWeekly
-          ? isEs
-            ? 'CLASIFICACIÓN SEMANAL'
-            : 'WEEKLY LEADERBOARD'
-          : isEs
-            ? 'CLASIFICACIÓN DIARIA'
-            : 'DAILY LEADERBOARD'
+          ? _scPick(
+              {
+                en: 'WEEKLY LEADERBOARD',
+                es: 'CLASIFICACIÓN SEMANAL',
+                pt: 'CLASSIFICAÇÃO SEMANAL',
+              },
+              lang
+            )
+          : _scPick(
+              {
+                en: 'DAILY LEADERBOARD',
+                es: 'CLASIFICACIÓN DIARIA',
+                pt: 'CLASSIFICAÇÃO DIÁRIA',
+              },
+              lang
+            )
     );
 
     let cursorY = 176;
     const dateLabel = String(opts.utcDate || '').trim();
     const subParts = [];
     if (isWeekly) {
-      subParts.push(isEs ? 'ACUMULADO 7 DÍAS' : 'ROLLING 7-DAY STANDINGS');
+      subParts.push(
+        _scPick(
+          { en: 'ROLLING 7-DAY STANDINGS', es: 'ACUMULADO 7 DÍAS', pt: 'ACUMULADO 7 DIAS' },
+          lang
+        )
+      );
     } else if (dateLabel) {
       subParts.push(dateLabel);
     } else if (isPrivateLeague) {
-      subParts.push(isEs ? 'LIGA PRIVADA' : 'PRIVATE LEAGUE');
+      subParts.push(
+        _scPick({ en: 'PRIVATE LEAGUE', es: 'LIGA PRIVADA', pt: 'LIGA PRIVADA' }, lang)
+      );
     } else {
-      subParts.push(isEs ? 'CLASIFICACIÓN GLOBAL' : 'GLOBAL STANDINGS');
+      subParts.push(
+        _scPick(
+          { en: 'GLOBAL STANDINGS', es: 'CLASIFICACIÓN GLOBAL', pt: 'CLASSIFICAÇÃO GLOBAL' },
+          lang
+        )
+      );
     }
     if (isPrivateLeague && memberCount > 0) {
-      subParts.push(isEs ? `${fmtPts(memberCount)} MIEMBROS` : `${fmtPts(memberCount)} MEMBERS`);
+      subParts.push(
+        `${fmtPts(memberCount)} ${_scPick({ en: 'MEMBERS', es: 'MIEMBROS', pt: 'MEMBROS' }, lang)}`
+      );
     } else if (!isPrivateLeague && totalPlayers > 0) {
-      subParts.push(isEs ? `${fmtPts(totalPlayers)} JUGADORES` : `${fmtPts(totalPlayers)} PLAYERS`);
+      subParts.push(
+        `${fmtPts(totalPlayers)} ${_scPick({ en: 'PLAYERS', es: 'JUGADORES', pt: 'JOGADORES' }, lang)}`
+      );
     }
 
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: isPrivateLeague
         ? leagueName.toUpperCase()
         : isWeekly
-          ? isEs
-            ? 'TOP SEMANAL GLOBAL'
-            : 'GLOBAL WEEKLY TOP'
-          : isEs
-            ? 'TOP DIARIO GLOBAL'
-            : 'GLOBAL DAILY TOP',
-      isEs,
+          ? _scPick(
+              { en: 'GLOBAL WEEKLY TOP', es: 'TOP SEMANAL GLOBAL', pt: 'TOP SEMANAL GLOBAL' },
+              lang
+            )
+          : _scPick(
+              { en: 'GLOBAL DAILY TOP', es: 'TOP DIARIO GLOBAL', pt: 'TOP DIÁRIO GLOBAL' },
+              lang
+            ),
+      lang,
       y: cursorY,
       size: 54,
       step: 60,
@@ -26081,23 +26420,35 @@
     const metricH = 82;
     const metrics = meRow
       ? [
-          { val: `#${meRow.rank}`, lbl: isEs ? 'TU PUESTO' : 'YOUR RANK', accent: true },
-          { val: `${fmtPts(meRow.totalPoints)} pts`, lbl: isEs ? 'PUNTOS' : 'TOTAL POINTS' },
+          {
+            val: `#${meRow.rank}`,
+            lbl: _scPick({ en: 'YOUR RANK', es: 'TU PUESTO', pt: 'SUA POSIÇÃO' }, lang),
+            accent: true,
+          },
+          {
+            val: `${fmtPts(meRow.totalPoints)} pts`,
+            lbl: _scPick({ en: 'TOTAL POINTS', es: 'PUNTOS', pt: 'PONTOS' }, lang),
+          },
           {
             val: `${meRow.gamesCompleted}/${maxGames}`,
-            lbl: isEs ? 'JUEGOS' : 'GAMES PLAYED',
+            lbl: _scPick({ en: 'GAMES PLAYED', es: 'JUEGOS', pt: 'JOGOS' }, lang),
           },
         ]
       : [
           {
             val: String(isPrivateLeague ? memberCount : totalPlayers),
-            lbl: isPrivateLeague ? (isEs ? 'MIEMBROS' : 'MEMBERS') : isEs ? 'JUGADORES' : 'PLAYERS',
+            lbl: isPrivateLeague
+              ? _scPick({ en: 'MEMBERS', es: 'MIEMBROS', pt: 'MEMBROS' }, lang)
+              : _scPick({ en: 'PLAYERS', es: 'JUGADORES', pt: 'JOGADORES' }, lang),
           },
           {
-            val: isWeekly ? (isEs ? '7 DÍAS' : '7 DAYS') : '24H',
-            lbl: isEs ? 'PERIODO' : 'PERIOD',
+            val: isWeekly ? _scPick({ en: '7 DAYS', es: '7 DÍAS', pt: '7 DIAS' }, lang) : '24H',
+            lbl: _scPick({ en: 'PERIOD', es: 'PERIODO', pt: 'PERÍODO' }, lang),
           },
-          { val: String(maxGames), lbl: isEs ? 'JUEGOS MÁX.' : 'MAX GAMES' },
+          {
+            val: String(maxGames),
+            lbl: _scPick({ en: 'MAX GAMES', es: 'JUEGOS MÁX.', pt: 'JOGOS MÁX.' }, lang),
+          },
         ];
 
     metrics.forEach((m, i) => {
@@ -26206,9 +26557,9 @@
       ctx.fillStyle = palette.textSecondary;
       ctx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, y + 33);
 
-      // Player nickname + YOU / TÚ badge
+      // Player nickname + YOU / TÚ / VOCÊ badge
       const nameX = stripX + 26 + rankPillW;
-      const badgeLabel = isMe ? (isEs ? 'TÚ' : 'YOU') : '';
+      const badgeLabel = isMe ? _scPick({ en: 'YOU', es: 'TÚ', pt: 'VOCÊ' }, lang) : '';
       const badgeReserve = badgeLabel ? 78 : 0;
       const maxNameW = Math.max(120, gamesX - 96 - nameX - badgeReserve);
 
@@ -26255,9 +26606,14 @@
           ctx,
           isPrivateLeague
             ? leagueName.toUpperCase()
-            : isEs
-              ? 'CLASIFICACIÓN GLOBAL PLAYMAKER'
-              : 'PLAYMAKER GLOBAL STANDINGS',
+            : _scPick(
+                {
+                  en: 'PLAYMAKER GLOBAL STANDINGS',
+                  es: 'CLASIFICACIÓN GLOBAL PLAYMAKER',
+                  pt: 'CLASSIFICAÇÃO GLOBAL PLAYMAKER',
+                },
+                lang
+              ),
           stripW - 64
         ),
         CARD_SIZE / 2,
@@ -26270,15 +26626,30 @@
           ctx,
           isPrivateLeague
             ? leagueCode
-              ? isEs
-                ? `Código ${leagueCode} · Invita a tus amigos a competir`
-                : `Code ${leagueCode} · Invite friends to compete`
-              : isEs
-                ? 'Invita a tus amigos y juega los 12 retos diarios'
-                : 'Invite friends and play all 12 daily football games'
-            : isEs
-              ? 'Juega los 12 retos diarios y sube al podio mundial'
-              : 'Play all 12 daily football games to climb the global board',
+              ? _scPick(
+                  {
+                    en: `Code ${leagueCode} · Invite friends to compete`,
+                    es: `Código ${leagueCode} · Invita a tus amigos a competir`,
+                    pt: `Código ${leagueCode} · Convide amigos para competir`,
+                  },
+                  lang
+                )
+              : _scPick(
+                  {
+                    en: 'Invite friends and play all 12 daily football games',
+                    es: 'Invita a tus amigos y juega los 12 retos diarios',
+                    pt: 'Convide amigos e jogue os 12 desafios diários',
+                  },
+                  lang
+                )
+            : _scPick(
+                {
+                  en: 'Play all 12 daily football games to climb the global board',
+                  es: 'Juega los 12 retos diarios y sube al podio mundial',
+                  pt: 'Jogue os 12 desafios diários e suba no ranking global',
+                },
+                lang
+              ),
           stripW - 80
         ),
         CARD_SIZE / 2,
@@ -26309,24 +26680,49 @@
     const footerPrompt = isPrivateLeague
       ? leagueCode
         ? meRow
-          ? isEs
-            ? `Código ${leagueCode} · ¿Superas el #${meRow.rank}?`
-            : `Code ${leagueCode} · Beat rank #${meRow.rank}?`
-          : isEs
-            ? `Código ${leagueCode} · Únete a la liga`
-            : `Code ${leagueCode} · Join the league`
-        : isEs
-          ? 'Liga Privada · ¿Lideras la tabla?'
-          : 'Private League · Top the board?'
+          ? _scPick(
+              {
+                en: `Code ${leagueCode} · Beat rank #${meRow.rank}?`,
+                es: `Código ${leagueCode} · ¿Superas el #${meRow.rank}?`,
+                pt: `Código ${leagueCode} · Supera o #${meRow.rank}?`,
+              },
+              lang
+            )
+          : _scPick(
+              {
+                en: `Code ${leagueCode} · Join the league`,
+                es: `Código ${leagueCode} · Únete a la liga`,
+                pt: `Código ${leagueCode} · Entre na liga`,
+              },
+              lang
+            )
+        : _scPick(
+            {
+              en: 'Private League · Top the board?',
+              es: 'Liga Privada · ¿Lideras la tabla?',
+              pt: 'Liga Privada · Lidera o placar?',
+            },
+            lang
+          )
       : meRow
-        ? isEs
-          ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
-          : `Rank #${meRow.rank} · Can you beat my rank?`
-        : isEs
-          ? 'Clasificación Global · ¿Llegas al Top 5?'
-          : 'Global Leaderboard · Crack the Top 5?';
+        ? _scPick(
+            {
+              en: `Rank #${meRow.rank} · Can you beat my rank?`,
+              es: `Puesto #${meRow.rank} · ¿Puedes superarme?`,
+              pt: `Posição #${meRow.rank} · Consegue me superar?`,
+            },
+            lang
+          )
+        : _scPick(
+            {
+              en: 'Global Leaderboard · Crack the Top 5?',
+              es: 'Clasificación Global · ¿Llegas al Top 5?',
+              pt: 'Classificação Global · Entra no Top 5?',
+            },
+            lang
+          );
 
-    drawFooter(ctx, palette, footerPrompt, isEs);
+    drawFooter(ctx, palette, footerPrompt, lang);
 
     return canvas;
   }
@@ -26344,7 +26740,7 @@
     displayPrefs = null,
   }) {
     const explicit = opts.h2h && typeof opts.h2h === 'object' ? opts.h2h : null;
-    const isEs = lang === 'es';
+    const resolvedLang = _scNormLang(lang);
 
     let comparison = explicit?.comparison || (explicit && explicit.verdict ? explicit : null);
     if (!comparison && challengeApi && opts.score !== undefined) {
@@ -26407,14 +26803,14 @@
           puzzleLabel: explicit.puzzleLabel,
           puzzleNum: resolvedPuzzleNum,
           leagueName,
-          isEs,
+          lang: resolvedLang,
         }),
         leagueName,
         verdict: explicit.verdict || 'tie',
         tieBreaker: explicit.tieBreaker || '',
         you: explicit.you,
         challenger: explicit.challenger,
-        lang,
+        lang: resolvedLang,
         displayPrefs,
       };
     }
@@ -26433,7 +26829,10 @@
       comparison.challengerOutcome
     );
     const myName =
-      explicit?.playerName || comparison.playerName || defaultPlayerName || (isEs ? 'Tú' : 'You');
+      explicit?.playerName ||
+      comparison.playerName ||
+      defaultPlayerName ||
+      _scPick({ en: 'You', es: 'Tú', pt: 'Você' }, resolvedLang);
 
     return {
       gameId: resolvedGameId,
@@ -26443,7 +26842,7 @@
         puzzleLabel: explicit?.puzzleLabel,
         puzzleNum: resolvedPuzzleNum,
         leagueName,
-        isEs,
+        lang: resolvedLang,
       }),
       leagueName,
       verdict: comparison.verdict || 'tie',
@@ -26475,33 +26874,50 @@
     };
   }
 
-  function buildH2HShareText(h2h, shareUrl, isEs) {
+  function buildH2HShareText(h2h, shareUrl, langOrIsEs) {
+    const lang = _scNormLang(langOrIsEs);
     const numSuffix = h2h.puzzleNum ? ` #${h2h.puzzleNum}` : '';
-    const chName = h2h.challenger?.name || (isEs ? 'Amigo' : 'Friend');
+    const chName =
+      h2h.challenger?.name || _scPick({ en: 'Friend', es: 'Amigo', pt: 'Amigo' }, lang);
     const verdictLine =
       h2h.verdict === 'tie'
-        ? isEs
-          ? '¡Empate!'
-          : "It's a tie!"
+        ? _scPick({ en: "It's a tie!", es: '¡Empate!', pt: 'Empate!' }, lang)
         : h2h.verdict === 'win'
           ? h2h.challenger?.name
-            ? isEs
-              ? `¡Superaste a ${chName}!`
-              : `You beat ${chName}!`
-            : isEs
-              ? '¡Ganaste el reto!'
-              : 'You won the challenge!'
+            ? _scPick(
+                {
+                  en: `You beat ${chName}!`,
+                  es: `¡Superaste a ${chName}!`,
+                  pt: `Você venceu ${chName}!`,
+                },
+                lang
+              )
+            : _scPick(
+                {
+                  en: 'You won the challenge!',
+                  es: '¡Ganaste el reto!',
+                  pt: 'Você venceu o desafio!',
+                },
+                lang
+              )
           : h2h.challenger?.name
-            ? isEs
-              ? `¡Gana ${chName}!`
-              : `${chName} wins!`
-            : isEs
-              ? '¡Te superaron!'
-              : 'Challenger wins!';
-    const youName = h2h.you?.name || (isEs ? 'Tú' : 'You');
-    const header = isEs
-      ? `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`
-      : `⚽ Playmaker H2H · ${h2h.gameName}${numSuffix}`;
+            ? _scPick(
+                { en: `${chName} wins!`, es: `¡Gana ${chName}!`, pt: `${chName} venceu!` },
+                lang
+              )
+            : _scPick(
+                { en: 'Challenger wins!', es: '¡Te superaron!', pt: 'O desafiante venceu!' },
+                lang
+              );
+    const youName = h2h.you?.name || _scPick({ en: 'You', es: 'Tú', pt: 'Você' }, lang);
+    const header = _scPick(
+      {
+        en: `⚽ Playmaker H2H · ${h2h.gameName}${numSuffix}`,
+        es: `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`,
+        pt: `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`,
+      },
+      lang
+    );
     const scoreLine = `${youName}: ${h2h.you?.scoreText || ''} vs ${chName}: ${h2h.challenger?.scoreText || ''}`;
     return [header, verdictLine, scoreLine, shareUrl ? `🔗 ${shareUrl}` : '']
       .filter(Boolean)
@@ -26520,7 +26936,7 @@
     challengeApi = null,
     displayPrefs = null,
   }) {
-    const isEs = lang === 'es';
+    const resolvedLang = _scNormLang(lang);
     const rawEntries = Array.isArray(opts.ranked)
       ? opts.ranked
       : challengeApi?.rankOpenChallengeEntries
@@ -26589,7 +27005,7 @@
           puzzleLabel: opts.puzzleLabel,
           puzzleNum: resolvedPuzzleNum,
           leagueName,
-          isEs,
+          lang: resolvedLang,
         }),
         leagueName,
         creatorName: challenge.creatorName || '',
@@ -26599,15 +27015,25 @@
         bestTimeSec,
         entries: mappedRows.slice(0, 5),
         currentPlayerRow,
-        lang,
+        lang: resolvedLang,
         displayPrefs,
       },
-      title: isEs
-        ? `Playmaker Reto Abierto · ${gameName}${numSuffix}`
-        : `Playmaker Open Challenge · ${gameName}${numSuffix}`,
-      text: isEs
-        ? `🏆 Reto Abierto de Playmaker · ${gameName}${numSuffix}\n¡Únete y mira tu puesto en la tabla!\n🔗 ${shareUrl}`
-        : `🏆 Playmaker Open Challenge · ${gameName}${numSuffix}\nJoin and see where you rank!\n🔗 ${shareUrl}`,
+      title: _scPick(
+        {
+          en: `Playmaker Open Challenge · ${gameName}${numSuffix}`,
+          es: `Playmaker Reto Abierto · ${gameName}${numSuffix}`,
+          pt: `Playmaker Desafio Aberto · ${gameName}${numSuffix}`,
+        },
+        resolvedLang
+      ),
+      text: _scPick(
+        {
+          en: `🏆 Playmaker Open Challenge · ${gameName}${numSuffix}\nJoin and see where you rank!\n🔗 ${shareUrl}`,
+          es: `🏆 Reto Abierto de Playmaker · ${gameName}${numSuffix}\n¡Únete y mira tu puesto en la tabla!\n🔗 ${shareUrl}`,
+          pt: `🏆 Desafio Aberto Playmaker · ${gameName}${numSuffix}\nEntre e veja sua posição no placar!\n🔗 ${shareUrl}`,
+        },
+        resolvedLang
+      ),
     };
   }
 
@@ -26624,7 +27050,7 @@
     lowerIsBetter,
     displayPrefs = null,
   }) {
-    const isEs = lang === 'es';
+    const resolvedLang = _scNormLang(lang);
     const score = opts.score ?? 0;
     const maxScore = opts.maxScore ?? 10;
     const won = !!opts.won;
@@ -26683,22 +27109,54 @@
     const rawSubtitle = (opts.targetName || '').trim();
     let subtitle = rawSubtitle;
     if (resolvedGameId === 'transfer_destination') {
-      subtitle = isEs
-        ? `Trayectoria del Jugador (${maxScore} Fichajes)`
-        : `Mystery Player Career Path (${maxScore} Transfers)`;
+      subtitle = _scPick(
+        {
+          en: `Mystery Player Career Path (${maxScore} Transfers)`,
+          es: `Trayectoria del Jugador (${maxScore} Fichajes)`,
+          pt: `Carreira do Jogador Misterioso (${maxScore} Transferências)`,
+        },
+        resolvedLang
+      );
     } else if (resolvedGameId === 'club_connect') {
-      subtitle = isEs ? 'Conexión de Club Misterioso' : 'Mystery Club Connection';
+      subtitle = _scPick(
+        {
+          en: 'Mystery Club Connection',
+          es: 'Conexión de Club Misterioso',
+          pt: 'Conexão de Clube Misterioso',
+        },
+        resolvedLang
+      );
     } else if (resolvedGameId === 'player_chain') {
-      subtitle = isEs
-        ? `Cadena de Compañeros (${maxScore} Pasos)`
-        : `Teammate Chain (${maxScore} Steps)`;
+      subtitle = _scPick(
+        {
+          en: `Teammate Chain (${maxScore} Steps)`,
+          es: `Cadena de Compañeros (${maxScore} Pasos)`,
+          pt: `Corrente de Companheiros (${maxScore} Passos)`,
+        },
+        resolvedLang
+      );
     } else if (resolvedGameId === 'played_with') {
-      subtitle = isEs ? 'Compañeros del Jugador Misterioso' : 'Mystery Player Teammates';
+      subtitle = _scPick(
+        {
+          en: 'Mystery Player Teammates',
+          es: 'Compañeros del Jugador Misterioso',
+          pt: 'Companheiros do Jogador Misterioso',
+        },
+        resolvedLang
+      );
     } else if (
       resolvedGameId === 'this_and_that' &&
-      (!rawSubtitle || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawSubtitle))
+      (!rawSubtitle ||
+        /^(this\s*&\s*that|esto\s+y\s+aquello|isso\s+e\s+aquilo)$/i.test(rawSubtitle))
     ) {
-      subtitle = isEs ? 'Intersección de Futbolistas' : 'Footballer Intersection';
+      subtitle = _scPick(
+        {
+          en: 'Footballer Intersection',
+          es: 'Intersección de Futbolistas',
+          pt: 'Interseção de Jogadores',
+        },
+        resolvedLang
+      );
     }
 
     return {
@@ -26772,7 +27230,7 @@
     emojiGrid,
     rarityTier,
   }) {
-    const isEs = lang === 'es';
+    const resolvedLang = _scNormLang(lang);
     const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
     const suffix = buildImageFileSuffix(resolvedPuzzleNum);
     const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
@@ -26835,7 +27293,7 @@
       const exportOpts = mkOpts(
         `playmaker-h2h-${safeId}${suffix}.png`,
         `Playmaker H2H · ${h2hPayload.gameName}${numSuffix}`,
-        buildH2HShareText(h2hPayload, shareUrl, isEs)
+        buildH2HShareText(h2hPayload, shareUrl, resolvedLang)
       );
       return {
         shareUrl,
@@ -27040,13 +27498,13 @@
   }
 
   function renderMilestoneCardCanvas(data = {}, canvasFactory) {
-    const { isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const { lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
     const isAmber = data.accent === 'amber';
     const badgeColor = isAmber ? palette.streakText : palette.accent;
     const badgeBg = isAmber ? palette.streakBg : palette.accentBg;
 
     drawPitchBackground(ctx, palette);
-    drawBrandHeader(ctx, palette, isEs ? 'LOGRO' : 'MILESTONE');
+    drawBrandHeader(ctx, palette, _scPick({ en: 'MILESTONE', es: 'LOGRO', pt: 'CONQUISTA' }, lang));
 
     // Center glowing emblem medallion
     const cx = CARD_SIZE / 2;
@@ -27073,20 +27531,30 @@
     drawMilestoneEmblem(ctx, data.icon || 'trophy', cx, cy, 62, badgeColor);
 
     // Unlocked pill
-    const eyebrow = isEs ? 'INSIGNIA DESBLOQUEADA' : 'BADGE UNLOCKED';
+    const eyebrow = _scPick(
+      { en: 'BADGE UNLOCKED', es: 'INSIGNIA DESBLOQUEADA', pt: 'DISTINTIVO DESBLOQUEADO' },
+      lang
+    );
     ctx.save();
     ctx.font = `700 22px ${FONT_MONO}`;
-    const pillW = Math.max(280, (ctx.measureText?.(eyebrow)?.width || 240) + 56);
+    const pillW = Math.min(
+      CARD_SIZE - 160,
+      Math.max(280, (ctx.measureText?.(eyebrow)?.width || 240) + 56)
+    );
     drawBox(ctx, cx - pillW / 2, 515, pillW, 48, 24, badgeBg, badgeColor, 2);
     ctx.fillStyle = badgeColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(eyebrow, cx, 540);
+    ctx.fillText(fitText(ctx, eyebrow, pillW - 36), cx, 540);
     ctx.restore();
 
     // Badge Title
     const titleText = String(
-      data.title || (isEs ? 'Logro Desbloqueado' : 'Milestone Unlocked')
+      data.title ||
+        _scPick(
+          { en: 'Milestone Unlocked', es: 'Logro Desbloqueado', pt: 'Conquista Desbloqueada' },
+          lang
+        )
     ).toUpperCase();
     ctx.save();
     ctx.fillStyle = palette.textPrimary;
@@ -27110,13 +27578,11 @@
 
     // Stats metadata panel
     drawBox(ctx, 112, 766, CARD_SIZE - 224, 128, 24, palette.panelBg, palette.panelBorder, 2);
-    const leftLabel = isEs ? 'OBTENIDO' : 'EARNED';
+    const leftLabel = _scPick({ en: 'EARNED', es: 'OBTENIDO', pt: 'CONQUISTADO' }, lang);
     const leftVal = data.earnedLabel
-      ? String(data.earnedLabel).replace(/^(?:Earned|Logrado el)\s+/i, '')
-      : isEs
-        ? 'Hoy'
-        : 'Today';
-    const rightLabel = isEs ? 'VITRINA' : 'TROPHY SHELF';
+      ? String(data.earnedLabel).replace(/^(?:Earned|Logrado el|Conquistado em|Obtido em)\s+/i, '')
+      : _scPick({ en: 'Today', es: 'Hoy', pt: 'Hoje' }, lang);
+    const rightLabel = _scPick({ en: 'TROPHY SHELF', es: 'VITRINA', pt: 'GALERIA' }, lang);
     const rightVal = `${data.unlockedCount ?? 1} / ${data.totalCount ?? 18}`;
 
     ctx.save();
@@ -27150,7 +27616,18 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      isEs ? 'PLAYMAKER.BEST/ES · LOS 12 MODOS DIARIOS' : 'PLAYMAKER.BEST · ALL 12 DAILY MODES',
+      fitText(
+        ctx,
+        _scPick(
+          {
+            en: 'PLAYMAKER.BEST · ALL 12 DAILY MODES',
+            es: 'PLAYMAKER.BEST/ES · LOS 12 MODOS DIARIOS',
+            pt: 'PLAYMAKER.BEST/PT · TODOS OS 12 MODOS DIÁRIOS',
+          },
+          lang
+        ),
+        CARD_SIZE - 160
+      ),
       cx,
       958
     );
@@ -27461,7 +27938,7 @@
     const shareSource = source || opts.shareSource || opts.source || 'share';
     const url = _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum);
     const lang = getLocale();
-    const t = (en, es, pt = es) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+    const t = (en, es, pt = es) => pickLocale({ en, es, pt }, lang);
     const fallbackGameName = _resolveImageGameName(gameId, opts.gameName, lang);
 
     if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
@@ -27646,7 +28123,7 @@
               )
             : `🔀 ${rawTarget}`;
         statusLine = sbu(
-          allFound('PLAYERS', 'JUGADORES'),
+          allFound('PLAYERS', 'JUGADORES', 'JOGADORES'),
           surv('INTERSECTION', 'INTERSECCIÓN', 'INTERSEÇÃO'),
           t('players found', 'jugadores encontrados', 'jogadores encontrados')
         );
@@ -27658,7 +28135,7 @@
           (typeof DAILY_ANYONEBUT_GAME < 'u' ? DAILY_ANYONEBUT_GAME.excluded_player : '');
         subLine = excluded
           ? `🚫 ${excluded}`
-          : t('🚫 Inverse Football Trivia', '🚫 Trivia Inversa');
+          : t('🚫 Inverse Football Trivia', '🚫 Trivia Inversa', '🚫 Trivia Inversa de Futebol');
         statusLine = sbu(
           `🏆 ${t(`ALL ${maxScore} SLOTS CONQUERED!`, `¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS!`, `TODAS AS ${maxScore} CASAS CONQUISTADAS!`)}`,
           t('TABLES SURVIVED!', '¡TABLAS SUPERADAS!', 'TABELAS SUPERADAS!'),
@@ -27674,9 +28151,9 @@
             : t('Historic Lineup', 'Alineación Histórica', 'Escalação Histórica'));
         subLine = `🏆 ${clash}`;
         statusLine = sbu(
-          allFound('STARTERS', 'TITULARES'),
+          allFound('STARTERS', 'TITULARES', 'TITULARES'),
           surv('LINEUP', 'ALINEACIÓN', 'ESCALAÇÃO'),
-          t('starters solved', 'titulares acertados')
+          t('starters solved', 'titulares acertados', 'titulares acertados')
         );
         break;
       }
@@ -27892,11 +28369,11 @@
     const reg = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
     return reg
       ? _tKey(reg.nameKey, reg.defaultName, reg.defaultName, lang)
-      : lang === 'pt'
-        ? 'Quiz de Futebol'
-        : lang === 'es'
-          ? 'Trivia de Fútbol'
-          : 'Daily Football Quiz';
+      : pickLocale(lang, {
+          en: 'Daily Football Quiz',
+          es: 'Trivia de Fútbol',
+          pt: 'Quiz de Futebol',
+        });
   }
 
   function _resolveImageLeagueName(resolvedGameId, explicitLeagueName, rawPath) {

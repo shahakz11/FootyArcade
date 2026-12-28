@@ -4,6 +4,7 @@ import {
   $el,
   getLocale,
   getLocalePrefix,
+  pickLocale,
   _tKey,
   getDisplayPrefs,
   remapEmojiGrid,
@@ -276,7 +277,7 @@ export function buildShareText(rawOpts, source) {
   const shareSource = source || opts.shareSource || opts.source || 'share';
   const url = _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum);
   const lang = getLocale();
-  const t = (en, es, pt = es) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+  const t = (en, es, pt = es) => pickLocale({ en, es, pt }, lang);
   const fallbackGameName = _resolveImageGameName(gameId, opts.gameName, lang);
 
   if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
@@ -461,7 +462,7 @@ export function buildShareText(rawOpts, source) {
             )
           : `🔀 ${rawTarget}`;
       statusLine = sbu(
-        allFound('PLAYERS', 'JUGADORES'),
+        allFound('PLAYERS', 'JUGADORES', 'JOGADORES'),
         surv('INTERSECTION', 'INTERSECCIÓN', 'INTERSEÇÃO'),
         t('players found', 'jugadores encontrados', 'jogadores encontrados')
       );
@@ -471,7 +472,9 @@ export function buildShareText(rawOpts, source) {
       const excluded =
         opts.targetName ||
         (typeof DAILY_ANYONEBUT_GAME < 'u' ? DAILY_ANYONEBUT_GAME.excluded_player : '');
-      subLine = excluded ? `🚫 ${excluded}` : t('🚫 Inverse Football Trivia', '🚫 Trivia Inversa');
+      subLine = excluded
+        ? `🚫 ${excluded}`
+        : t('🚫 Inverse Football Trivia', '🚫 Trivia Inversa', '🚫 Trivia Inversa de Futebol');
       statusLine = sbu(
         `🏆 ${t(`ALL ${maxScore} SLOTS CONQUERED!`, `¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS!`, `TODAS AS ${maxScore} CASAS CONQUISTADAS!`)}`,
         t('TABLES SURVIVED!', '¡TABLAS SUPERADAS!', 'TABELAS SUPERADAS!'),
@@ -487,9 +490,9 @@ export function buildShareText(rawOpts, source) {
           : t('Historic Lineup', 'Alineación Histórica', 'Escalação Histórica'));
       subLine = `🏆 ${clash}`;
       statusLine = sbu(
-        allFound('STARTERS', 'TITULARES'),
+        allFound('STARTERS', 'TITULARES', 'TITULARES'),
         surv('LINEUP', 'ALINEACIÓN', 'ESCALAÇÃO'),
-        t('starters solved', 'titulares acertados')
+        t('starters solved', 'titulares acertados', 'titulares acertados')
       );
       break;
     }
@@ -705,11 +708,11 @@ function _resolveImageGameName(resolvedGameId, explicitName, lang) {
   const reg = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
   return reg
     ? _tKey(reg.nameKey, reg.defaultName, reg.defaultName, lang)
-    : lang === 'pt'
-      ? 'Quiz de Futebol'
-      : lang === 'es'
-        ? 'Trivia de Fútbol'
-        : 'Daily Football Quiz';
+    : pickLocale(lang, {
+        en: 'Daily Football Quiz',
+        es: 'Trivia de Fútbol',
+        pt: 'Quiz de Futebol',
+      });
 }
 
 function _resolveImageLeagueName(resolvedGameId, explicitLeagueName, rawPath) {

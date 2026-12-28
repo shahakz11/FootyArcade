@@ -79,7 +79,9 @@ const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
-const loadLeaderboard = _once(() => import('./leaderboard.js'));
+const loadLeaderboard = _once(() =>
+  Promise.all([import('./leaderboard.js'), _ensureI18n()]).then(([m]) => m)
+);
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
 const mountSettingsTrigger = () =>
