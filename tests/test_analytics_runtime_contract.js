@@ -1186,6 +1186,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'CTA Slot',
     'Pick Rank',
     'iOS Browser',
+    'Join Surface',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
@@ -8632,7 +8633,8 @@ async function runSupportFormTests() {
     assert.ok(fullHeaders.includes('Retry Count'));
     assert.ok(fullHeaders.includes('CTA Slot'));
     assert.ok(fullHeaders.includes('Pick Rank'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'iOS Browser');
+    assert.ok(fullHeaders.includes('iOS Browser'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Join Surface');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8685,6 +8687,7 @@ async function runSupportFormTests() {
         'CTA Slot',
         'Pick Rank',
         'iOS Browser',
+        'Join Surface',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );

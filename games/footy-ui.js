@@ -6827,9 +6827,14 @@
         state.lastEarnedAtStreak = 0;
       }
     } else if (diff === 2 && state.freezes > 0 && yesterday) {
+      const { recoverableStreak } = computeArcadeStreakMetrics(
+        readAllDailyGameRecords(),
+        today,
+        state
+      );
       state.freezes = Math.max(0, state.freezes - 1);
       state.frozenDates = _dates([...state.frozenDates, yesterday]);
-      state.current = Math.max(1, state.current + 1);
+      state.current = Math.max(1, Math.max(state.current, recoverableStreak) + 1);
       freezeUsed = true;
     } else {
       state.current = 1;
@@ -9701,7 +9706,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -13233,6 +13238,9 @@
 
   const CLASSIFIED_LEADERBOARD_ERROR_CODES = new Set([
     'invalid_nickname',
+    'invalid_date',
+    'invalid_entries',
+    'invalid_participant',
     'http_error',
     'invalid_payload',
     'fetch_unavailable',
@@ -13245,6 +13253,8 @@
     'invalid_league_code',
     'invalid_league_name',
   ]);
+
+  const STALE_DATE_LEADERBOARD_ERROR_RE = /backfilling past or future dates is not allowed/i;
 
   function _scopeAnalyticsType(scope = _state.scope) {
     return scope && scope !== 'global' ? 'private_league' : 'global';
@@ -13267,6 +13277,7 @@
     if (msg === 'Invalid response') return 'invalid_payload';
     if (msg === 'Fetch unavailable') return 'fetch_unavailable';
     if (msg === 'Network error') return 'network_error';
+    if (res.status === 'error' && STALE_DATE_LEADERBOARD_ERROR_RE.test(msg)) return 'invalid_date';
     return res.status === 'error' ? 'server_error' : 'network_error';
   }
 
@@ -14558,6 +14569,13 @@
     if (!res) return true;
     if (res.status === 'rate_limited' || res.retryable === true) return true;
     if (TERMINAL_LEADERBOARD_SYNC_ERROR_CODES.has(res.code)) return false;
+    if (
+      res.status === 'error' &&
+      !res.code &&
+      STALE_DATE_LEADERBOARD_ERROR_RE.test(String(res.message || ''))
+    ) {
+      return false;
+    }
     return res.status !== 'success';
   }
 
@@ -20269,9 +20287,13 @@
           todayStr(),
           baseArcade
         );
+        const persistedCurrent =
+          metrics.comebackStatus === 'freeze_ready'
+            ? metrics.recoverableStreak
+            : metrics.currentArcadeStreak;
         saveArcadeStreakState({
           ...baseArcade,
-          current: metrics.currentArcadeStreak,
+          current: persistedCurrent,
           best: metrics.bestArcadeStreak,
           lastPlayedDate: metrics.lastPlayedDate || baseArcade.lastPlayedDate,
         });
@@ -21977,7 +21999,10 @@
   const OPEN_CHALLENGE_PARTICIPANT_KEY = 'fa_oc_participant_id';
   const OPEN_CHALLENGE_CACHE_KEY = 'fa_open_challenges_v1';
   const OPEN_CHALLENGE_JOINED_PREFIX = 'fa_oc_joined_';
+  const OPEN_CHALLENGE_JOIN_TRACKED_PREFIX = 'fa_oc_join_tracked_';
   const OPEN_CHALLENGE_SCOPE_PREFIX = 'fa_oc_scope_';
+  const _trackedOpenChallengeJoins = new Set();
+  let _fallbackParticipantId = '';
 
   function _getOpenChallengeApiUrl() {
     if (
@@ -21997,10 +22022,16 @@
   }
 
   function getOpenChallengeParticipantId() {
+    let storageAvailable = true;
     try {
       const existing = localStorage.getItem(OPEN_CHALLENGE_PARTICIPANT_KEY);
       if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
-    } catch (_) {}
+    } catch (_) {
+      storageAvailable = false;
+    }
+    if (!storageAvailable && _fallbackParticipantId) {
+      return _fallbackParticipantId;
+    }
     const generated =
       'p_' +
       (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -22008,7 +22039,9 @@
         : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
     try {
       localStorage.setItem(OPEN_CHALLENGE_PARTICIPANT_KEY, generated);
-    } catch (_) {}
+    } catch (_) {
+      _fallbackParticipantId = generated;
+    }
     return generated;
   }
 
@@ -22091,6 +22124,79 @@
       localStorage.setItem(key, JSON.stringify(data));
       _pruneJoinedOpenChallenges(key, 25);
     } catch (_) {}
+  }
+
+  function _getOpenChallengeJoinKey(challengeId, participantId) {
+    const id = normalizeOpenChallengeId(challengeId);
+    const pid = String(participantId || '').trim();
+    return id && pid ? `${id}:${pid}` : '';
+  }
+
+  function _hasTrackedOpenChallengeJoin(challengeId, participantId, joined = null) {
+    const key = _getOpenChallengeJoinKey(challengeId, participantId);
+    if (!key) return false;
+    if (_trackedOpenChallengeJoins.has(key)) return true;
+    const record = joined || _readJoinedOpenChallenge(challengeId);
+    if (record?.joinTracked && (!record.participantId || record.participantId === participantId)) {
+      return true;
+    }
+    try {
+      if (
+        typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem(OPEN_CHALLENGE_JOIN_TRACKED_PREFIX + key) === '1'
+      ) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function _markTrackedOpenChallengeJoin(challengeId, participantId) {
+    const key = _getOpenChallengeJoinKey(challengeId, participantId);
+    if (!key) return;
+    _trackedOpenChallengeJoins.add(key);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(OPEN_CHALLENGE_JOIN_TRACKED_PREFIX + key, '1');
+      }
+    } catch (_) {}
+  }
+
+  function _trackOpenChallengeJoined(challenge, opts = {}) {
+    const id = normalizeOpenChallengeId(challenge?.id || opts.challengeId);
+    if (!id) return false;
+    const joined = opts.joined !== undefined ? opts.joined : _readJoinedOpenChallenge(id);
+    const participantId =
+      opts.participantId || joined?.participantId || getOpenChallengeParticipantId();
+    if (!participantId) return false;
+    if (joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)) {
+      return false;
+    }
+    if (_hasTrackedOpenChallengeJoin(id, participantId, joined)) {
+      return false;
+    }
+    const joinSurface = String(opts.joinSurface || 'pre_game_modal').trim() || 'pre_game_modal';
+    const meta = getActiveGameMetadata();
+    const gameId = challenge?.gameId || opts.gameId || meta.gameId || '';
+    const puzzleNum =
+      challenge?.puzzleNum != null
+        ? Number(challenge.puzzleNum)
+        : opts.puzzleNum != null
+          ? Number(opts.puzzleNum)
+          : Number(meta.puzzleNum) || 0;
+    const extraParts = [`challenge_id: ${id}`, `join_surface: ${joinSurface}`];
+    if (typeof opts.autoSubmit === 'boolean') {
+      extraParts.push(`auto_submit: ${opts.autoSubmit}`);
+    }
+    _markTrackedOpenChallengeJoin(id, participantId);
+    trackEvent('open_challenge_joined', {
+      gameId,
+      puzzleNum,
+      challenge_id: id,
+      join_surface: joinSurface,
+      extraDetails: extraParts.join(' | '),
+    });
+    return true;
   }
 
   function _getOpenChallengeScopeKey(gameId, puzzleNum, leagueSlug = '') {
@@ -23028,14 +23134,35 @@
     );
 
     const data = await _ocPost(submitPayload);
+    const preservedJoinSurface = String(opts.joinSurface || joined?.joinSurface || '').trim();
+    const preservedJoinTracked = Boolean(
+      joined?.joinTracked || _hasTrackedOpenChallengeJoin(id, participantId, joined)
+    );
     if (data?.status === 'success' && data.challenge?.id) {
       const challenge = data.challenge;
       const duplicate = Boolean(data.duplicate);
+      const isCreator = Boolean(
+        joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)
+      );
+      let joinTracked = preservedJoinTracked;
+      if (!duplicate && !isCreator) {
+        if (
+          _trackOpenChallengeJoined(challenge, {
+            participantId,
+            joined,
+            joinSurface: preservedJoinSurface || 'post_game_auto_submit',
+          })
+        ) {
+          joinTracked = true;
+        }
+      }
       _writeOpenChallengeCache(challenge);
       _writeJoinedOpenChallenge(id, {
         participantId,
         playerName,
-        isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)),
+        isCreator,
+        joinTracked,
+        ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
         submitted: true,
         syncStatus: 'synced',
         syncErrorCode: '',
@@ -23075,6 +23202,8 @@
         isCreator: Boolean(
           joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)
         ),
+        joinTracked: preservedJoinTracked,
+        ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
         submitted: false,
         syncStatus: 'terminal_error',
         syncErrorCode: failure.errorCode,
@@ -23121,6 +23250,8 @@
         isCreator: Boolean(
           joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)
         ),
+        joinTracked: preservedJoinTracked,
+        ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
         submitted: false,
         syncStatus: 'terminal_error',
         syncErrorCode: 'retry_exhausted',
@@ -23164,6 +23295,8 @@
       participantId,
       playerName,
       isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)),
+      joinTracked: preservedJoinTracked,
+      ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
       submitted: false,
       syncStatus: 'pending_sync',
       syncErrorCode: failure.errorCode,
@@ -23769,15 +23902,9 @@
         const participantId = getOpenChallengeParticipantId();
         const existingJoined = _readJoinedOpenChallenge(challenge.id);
         const alreadySubmitted = hasSubmittedOpenChallenge(challenge.id);
-        if (!alreadySubmitted) {
-          _writeJoinedOpenChallenge(challenge.id, {
-            participantId,
-            playerName: cleaned,
-            isCreator: _isOpenChallengeCreator(challenge, participantId),
-            submitted: false,
-            joinedAt: existingJoined?.joinedAt || new Date().toISOString(),
-          });
-        }
+        const isCreator = Boolean(
+          existingJoined?.isCreator || _isOpenChallengeCreator(challenge, participantId)
+        );
         _setScopeOpenChallengeId(
           challenge.gameId,
           challenge.puzzleNum,
@@ -23797,12 +23924,30 @@
                 ? runtimeState.lastEndGameOpts
                 : null;
         const hasCompletedGame = Boolean(entrySource);
-        trackEvent('open_challenge_joined', {
-          gameId: challenge.gameId,
-          puzzleNum: challenge.puzzleNum,
-          challenge_id: challenge.id,
-          extraDetails: `challenge_id: ${challenge.id} | auto_submit: ${hasCompletedGame}`,
-        });
+        const trackedJoin = !alreadySubmitted
+          ? _trackOpenChallengeJoined(challenge, {
+              participantId,
+              joined: existingJoined,
+              joinSurface: 'pre_game_modal',
+              autoSubmit: hasCompletedGame,
+            })
+          : false;
+        const joinTracked = Boolean(
+          existingJoined?.joinTracked ||
+          trackedJoin ||
+          (!isCreator && _hasTrackedOpenChallengeJoin(challenge.id, participantId, existingJoined))
+        );
+        if (!alreadySubmitted) {
+          _writeJoinedOpenChallenge(challenge.id, {
+            participantId,
+            playerName: cleaned,
+            isCreator,
+            joinTracked,
+            joinSurface: existingJoined?.joinSurface || 'pre_game_modal',
+            submitted: false,
+            joinedAt: existingJoined?.joinedAt || new Date().toISOString(),
+          });
+        }
 
         // If this device already completed the puzzle before joining, submit immediately and show dashboard
         if (hasCompletedGame && !alreadySubmitted) {
@@ -32912,7 +33057,9 @@
                     playerName: cleaned,
                   });
                   Promise.resolve(
-                    challengeApi.submitOpenChallengeEntry(challenge.id, payloadWithName)
+                    challengeApi.submitOpenChallengeEntry(challenge.id, payloadWithName, {
+                      joinSurface: 'post_game_claim',
+                    })
                   )
                     .then((res) => {
                       if (res?.status === 'success' && res.challenge) {
@@ -33138,7 +33285,11 @@
                   runtimeState.pendingOpenChallengeEntry = null;
                 }
                 ocSubmittedForId = activeOc.id;
-                Promise.resolve(challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload))
+                Promise.resolve(
+                  challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload, {
+                    joinSurface: 'post_game_auto_submit',
+                  })
+                )
                   .then((res) => {
                     if (res?.status === 'success' && res.challenge) {
                       challengeApi.renderOpenChallengeBanner?.(res.challenge);

@@ -595,7 +595,10 @@ export function initChallenge() {
 const OPEN_CHALLENGE_PARTICIPANT_KEY = 'fa_oc_participant_id';
 const OPEN_CHALLENGE_CACHE_KEY = 'fa_open_challenges_v1';
 const OPEN_CHALLENGE_JOINED_PREFIX = 'fa_oc_joined_';
+const OPEN_CHALLENGE_JOIN_TRACKED_PREFIX = 'fa_oc_join_tracked_';
 const OPEN_CHALLENGE_SCOPE_PREFIX = 'fa_oc_scope_';
+const _trackedOpenChallengeJoins = new Set();
+let _fallbackParticipantId = '';
 
 function _getOpenChallengeApiUrl() {
   if (
@@ -615,10 +618,16 @@ export function normalizeOpenChallengeId(raw) {
 }
 
 export function getOpenChallengeParticipantId() {
+  let storageAvailable = true;
   try {
     const existing = localStorage.getItem(OPEN_CHALLENGE_PARTICIPANT_KEY);
     if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
-  } catch (_) {}
+  } catch (_) {
+    storageAvailable = false;
+  }
+  if (!storageAvailable && _fallbackParticipantId) {
+    return _fallbackParticipantId;
+  }
   const generated =
     'p_' +
     (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -626,7 +635,9 @@ export function getOpenChallengeParticipantId() {
       : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
   try {
     localStorage.setItem(OPEN_CHALLENGE_PARTICIPANT_KEY, generated);
-  } catch (_) {}
+  } catch (_) {
+    _fallbackParticipantId = generated;
+  }
   return generated;
 }
 
@@ -709,6 +720,79 @@ function _writeJoinedOpenChallenge(challengeId, data) {
     localStorage.setItem(key, JSON.stringify(data));
     _pruneJoinedOpenChallenges(key, 25);
   } catch (_) {}
+}
+
+function _getOpenChallengeJoinKey(challengeId, participantId) {
+  const id = normalizeOpenChallengeId(challengeId);
+  const pid = String(participantId || '').trim();
+  return id && pid ? `${id}:${pid}` : '';
+}
+
+function _hasTrackedOpenChallengeJoin(challengeId, participantId, joined = null) {
+  const key = _getOpenChallengeJoinKey(challengeId, participantId);
+  if (!key) return false;
+  if (_trackedOpenChallengeJoins.has(key)) return true;
+  const record = joined || _readJoinedOpenChallenge(challengeId);
+  if (record?.joinTracked && (!record.participantId || record.participantId === participantId)) {
+    return true;
+  }
+  try {
+    if (
+      typeof sessionStorage !== 'undefined' &&
+      sessionStorage.getItem(OPEN_CHALLENGE_JOIN_TRACKED_PREFIX + key) === '1'
+    ) {
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function _markTrackedOpenChallengeJoin(challengeId, participantId) {
+  const key = _getOpenChallengeJoinKey(challengeId, participantId);
+  if (!key) return;
+  _trackedOpenChallengeJoins.add(key);
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(OPEN_CHALLENGE_JOIN_TRACKED_PREFIX + key, '1');
+    }
+  } catch (_) {}
+}
+
+function _trackOpenChallengeJoined(challenge, opts = {}) {
+  const id = normalizeOpenChallengeId(challenge?.id || opts.challengeId);
+  if (!id) return false;
+  const joined = opts.joined !== undefined ? opts.joined : _readJoinedOpenChallenge(id);
+  const participantId =
+    opts.participantId || joined?.participantId || getOpenChallengeParticipantId();
+  if (!participantId) return false;
+  if (joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)) {
+    return false;
+  }
+  if (_hasTrackedOpenChallengeJoin(id, participantId, joined)) {
+    return false;
+  }
+  const joinSurface = String(opts.joinSurface || 'pre_game_modal').trim() || 'pre_game_modal';
+  const meta = getActiveGameMetadata();
+  const gameId = challenge?.gameId || opts.gameId || meta.gameId || '';
+  const puzzleNum =
+    challenge?.puzzleNum != null
+      ? Number(challenge.puzzleNum)
+      : opts.puzzleNum != null
+        ? Number(opts.puzzleNum)
+        : Number(meta.puzzleNum) || 0;
+  const extraParts = [`challenge_id: ${id}`, `join_surface: ${joinSurface}`];
+  if (typeof opts.autoSubmit === 'boolean') {
+    extraParts.push(`auto_submit: ${opts.autoSubmit}`);
+  }
+  _markTrackedOpenChallengeJoin(id, participantId);
+  trackEvent('open_challenge_joined', {
+    gameId,
+    puzzleNum,
+    challenge_id: id,
+    join_surface: joinSurface,
+    extraDetails: extraParts.join(' | '),
+  });
+  return true;
 }
 
 function _getOpenChallengeScopeKey(gameId, puzzleNum, leagueSlug = '') {
@@ -1646,14 +1730,35 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry, opts = {})
   );
 
   const data = await _ocPost(submitPayload);
+  const preservedJoinSurface = String(opts.joinSurface || joined?.joinSurface || '').trim();
+  const preservedJoinTracked = Boolean(
+    joined?.joinTracked || _hasTrackedOpenChallengeJoin(id, participantId, joined)
+  );
   if (data?.status === 'success' && data.challenge?.id) {
     const challenge = data.challenge;
     const duplicate = Boolean(data.duplicate);
+    const isCreator = Boolean(
+      joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)
+    );
+    let joinTracked = preservedJoinTracked;
+    if (!duplicate && !isCreator) {
+      if (
+        _trackOpenChallengeJoined(challenge, {
+          participantId,
+          joined,
+          joinSurface: preservedJoinSurface || 'post_game_auto_submit',
+        })
+      ) {
+        joinTracked = true;
+      }
+    }
     _writeOpenChallengeCache(challenge);
     _writeJoinedOpenChallenge(id, {
       participantId,
       playerName,
-      isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)),
+      isCreator,
+      joinTracked,
+      ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
       submitted: true,
       syncStatus: 'synced',
       syncErrorCode: '',
@@ -1691,6 +1796,8 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry, opts = {})
       participantId,
       playerName,
       isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)),
+      joinTracked: preservedJoinTracked,
+      ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
       submitted: false,
       syncStatus: 'terminal_error',
       syncErrorCode: failure.errorCode,
@@ -1735,6 +1842,8 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry, opts = {})
       participantId,
       playerName,
       isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)),
+      joinTracked: preservedJoinTracked,
+      ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
       submitted: false,
       syncStatus: 'terminal_error',
       syncErrorCode: 'retry_exhausted',
@@ -1778,6 +1887,8 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry, opts = {})
     participantId,
     playerName,
     isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)),
+    joinTracked: preservedJoinTracked,
+    ...(preservedJoinSurface ? { joinSurface: preservedJoinSurface } : {}),
     submitted: false,
     syncStatus: 'pending_sync',
     syncErrorCode: failure.errorCode,
@@ -2373,15 +2484,9 @@ function _renderJoinView(card, challenge, opts = {}) {
       const participantId = getOpenChallengeParticipantId();
       const existingJoined = _readJoinedOpenChallenge(challenge.id);
       const alreadySubmitted = hasSubmittedOpenChallenge(challenge.id);
-      if (!alreadySubmitted) {
-        _writeJoinedOpenChallenge(challenge.id, {
-          participantId,
-          playerName: cleaned,
-          isCreator: _isOpenChallengeCreator(challenge, participantId),
-          submitted: false,
-          joinedAt: existingJoined?.joinedAt || new Date().toISOString(),
-        });
-      }
+      const isCreator = Boolean(
+        existingJoined?.isCreator || _isOpenChallengeCreator(challenge, participantId)
+      );
       _setScopeOpenChallengeId(
         challenge.gameId,
         challenge.puzzleNum,
@@ -2401,12 +2506,30 @@ function _renderJoinView(card, challenge, opts = {}) {
               ? runtimeState.lastEndGameOpts
               : null;
       const hasCompletedGame = Boolean(entrySource);
-      trackEvent('open_challenge_joined', {
-        gameId: challenge.gameId,
-        puzzleNum: challenge.puzzleNum,
-        challenge_id: challenge.id,
-        extraDetails: `challenge_id: ${challenge.id} | auto_submit: ${hasCompletedGame}`,
-      });
+      const trackedJoin = !alreadySubmitted
+        ? _trackOpenChallengeJoined(challenge, {
+            participantId,
+            joined: existingJoined,
+            joinSurface: 'pre_game_modal',
+            autoSubmit: hasCompletedGame,
+          })
+        : false;
+      const joinTracked = Boolean(
+        existingJoined?.joinTracked ||
+        trackedJoin ||
+        (!isCreator && _hasTrackedOpenChallengeJoin(challenge.id, participantId, existingJoined))
+      );
+      if (!alreadySubmitted) {
+        _writeJoinedOpenChallenge(challenge.id, {
+          participantId,
+          playerName: cleaned,
+          isCreator,
+          joinTracked,
+          joinSurface: existingJoined?.joinSurface || 'pre_game_modal',
+          submitted: false,
+          joinedAt: existingJoined?.joinedAt || new Date().toISOString(),
+        });
+      }
 
       // If this device already completed the puzzle before joining, submit immediately and show dashboard
       if (hasCompletedGame && !alreadySubmitted) {

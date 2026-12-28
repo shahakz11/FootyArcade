@@ -4169,6 +4169,353 @@ async function run() {
     }
   });
 
+  await test('GAS: emits terminal error codes (invalid_date, invalid_entries, invalid_nickname, invalid_participant) across daily & private league handlers', () => {
+    const { post } = createGasSandbox();
+    const baseUrl = 'https://playmaker.best/';
+
+    // 1. submit_daily_leaderboard_score
+    const submitBadPid = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'bad',
+      nickname: 'ValidNick',
+      gameId: 'top_transfers',
+      score: 5,
+    });
+    assert.strictEqual(submitBadPid.status, 'error');
+    assert.strictEqual(submitBadPid.code, 'invalid_participant');
+
+    const submitBadNick = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'a',
+      gameId: 'top_transfers',
+      score: 5,
+    });
+    assert.strictEqual(submitBadNick.status, 'error');
+    assert.strictEqual(submitBadNick.code, 'invalid_nickname');
+
+    const submitMalformedDate = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      gameId: 'top_transfers',
+      score: 5,
+      utcDate: '2026/01/01',
+    });
+    assert.strictEqual(submitMalformedDate.status, 'error');
+    assert.strictEqual(submitMalformedDate.code, 'invalid_date');
+
+    const submitPastDate = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      gameId: 'top_transfers',
+      score: 5,
+      utcDate: '2020-01-01',
+    });
+    assert.strictEqual(submitPastDate.status, 'error');
+    assert.strictEqual(submitPastDate.code, 'invalid_date');
+
+    const submitTooManyEntries = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      entries: Array.from({ length: 13 }, () => ({ gameId: 'top_transfers', score: 5 })),
+    });
+    assert.strictEqual(submitTooManyEntries.status, 'error');
+    assert.strictEqual(submitTooManyEntries.code, 'invalid_entries');
+
+    const submitBadBatchEntry = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      entries: [{ gameId: 'top_transfers', score: 99 }],
+    });
+    assert.strictEqual(submitBadBatchEntry.status, 'error');
+    assert.strictEqual(submitBadBatchEntry.code, 'invalid_entries');
+
+    const submitBadSingleGame = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      gameId: 'top_transfers',
+      score: 99,
+    });
+    assert.strictEqual(submitBadSingleGame.status, 'error');
+    assert.strictEqual(submitBadSingleGame.code, 'invalid_entries');
+
+    const submitEmptyEntries = post({
+      type: 'submit_daily_leaderboard_score',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      entries: [],
+    });
+    assert.strictEqual(submitEmptyEntries.status, 'error');
+    assert.strictEqual(submitEmptyEntries.code, 'invalid_entries');
+
+    // 2. create_private_league
+    const createBadPid = post({
+      type: 'create_private_league',
+      url: baseUrl,
+      participantId: 'bad',
+      nickname: 'ValidNick',
+      leagueName: 'Sunday XI',
+    });
+    assert.strictEqual(createBadPid.status, 'error');
+    assert.strictEqual(createBadPid.code, 'invalid_participant');
+
+    const createBadNick = post({
+      type: 'create_private_league',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'x',
+      leagueName: 'Sunday XI',
+    });
+    assert.strictEqual(createBadNick.status, 'error');
+    assert.strictEqual(createBadNick.code, 'invalid_nickname');
+
+    const createBadEntries = post({
+      type: 'create_private_league',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      leagueName: 'Sunday XI',
+      entries: [{ gameId: 'top_transfers', score: 999 }],
+    });
+    assert.strictEqual(createBadEntries.status, 'error');
+    assert.strictEqual(createBadEntries.code, 'invalid_entries');
+
+    const createMalformedDate = post({
+      type: 'create_private_league',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      leagueName: 'Sunday XI',
+      utcDate: 'bad-date',
+      entries: [{ gameId: 'top_transfers', score: 5 }],
+    });
+    assert.strictEqual(createMalformedDate.status, 'error');
+    assert.strictEqual(createMalformedDate.code, 'invalid_date');
+
+    // 3. join_private_league
+    const joinBadPid = post({
+      type: 'join_private_league',
+      url: baseUrl,
+      participantId: 'bad',
+      nickname: 'ValidNick',
+      leagueCode: 'ABC234',
+    });
+    assert.strictEqual(joinBadPid.status, 'error');
+    assert.strictEqual(joinBadPid.code, 'invalid_participant');
+
+    const joinBadEntries = post({
+      type: 'join_private_league',
+      url: baseUrl,
+      participantId: 'p_valid1234',
+      nickname: 'ValidNick',
+      leagueCode: 'ABC234',
+      entries: [{ gameId: 'unknown_game', score: 5 }],
+    });
+    assert.strictEqual(joinBadEntries.status, 'error');
+    assert.strictEqual(joinBadEntries.code, 'invalid_entries');
+
+    // 4. leave_private_league
+    const leaveBadPid = post({
+      type: 'leave_private_league',
+      url: baseUrl,
+      participantId: 'bad',
+      leagueCode: 'ABC234',
+    });
+    assert.strictEqual(leaveBadPid.status, 'error');
+    assert.strictEqual(leaveBadPid.code, 'invalid_participant');
+  });
+
+  await test('Client + GAS contract: replayPendingDailyLeaderboardSync drops rejected stale dates (typed & untyped fallback), classifies terminal errors, and preserves retries for rate_limited/lock_timeout', async () => {
+    const todayDate = new Date();
+    const today = todayDate.toISOString().slice(0, 10);
+    const yesterday = new Date(todayDate.getTime() - 86400000).toISOString().slice(0, 10);
+
+    function seedQueueEnv(queueObj) {
+      const env = createMiniDom('en');
+      env.ctx.location.hostname = 'playmaker.best';
+      const trackedEvents = [];
+      env.ctx.gtag = (cmd, eventName, params) => {
+        if (cmd === 'event') trackedEvents.push({ eventName, params });
+      };
+      env.localStorage.setItem('playmaker_cookie_consent', 'granted');
+      env.localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');
+      env.localStorage.setItem('fa_daily_lb_sync_queue_v1', JSON.stringify(queueObj));
+      return { ...env, trackedEvents };
+    }
+
+    const baseTwoDayQueue = () => ({
+      [yesterday]: {
+        utcDate: yesterday,
+        nickname: 'PitchGeneral',
+        entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10, won: true }],
+        queuedAt: Date.now() - 86400000,
+      },
+      [today]: {
+        utcDate: today,
+        nickname: 'PitchGeneral',
+        entries: [{ gameId: 'passport_fc', score: 5, maxScore: 6, won: true }],
+        queuedAt: Date.now(),
+      },
+    });
+
+    // 1. End-to-end against real GAS handler: yesterday gets invalid_date, is cleared, and today syncs
+    {
+      const gas = createGasSandbox();
+      const env = seedQueueEnv(baseTwoDayQueue());
+      const postedDates = [];
+      const fetchImpl = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        postedDates.push(body.utcDate);
+        const gasRes = gas.post({ ...body, url: 'https://playmaker.best/' });
+        return { ok: true, status: 200, json: async () => gasRes };
+      };
+
+      const res = await env.ctx.FootyUI.replayPendingDailyLeaderboardSync({
+        fetchImpl,
+        lang: 'en',
+      });
+      assert.strictEqual(res.status, 'success');
+      assert.strictEqual(res.replayed, 1);
+      assert.strictEqual(res.remaining, 0);
+      assert.deepStrictEqual(postedDates, [yesterday, today]);
+      assert.strictEqual(env.localStorage.getItem('fa_daily_lb_sync_queue_v1'), null);
+      assert.ok(
+        env.trackedEvents.some(
+          (e) =>
+            e.eventName === 'daily_leaderboard_error' &&
+            e.params.method === 'offline_replay' &&
+            e.params.reason === 'invalid_date'
+        ),
+        'Expected telemetry reason invalid_date for rejected stale date'
+      );
+      assert.ok(
+        env.trackedEvents.some(
+          (e) => e.eventName === 'daily_leaderboard_sync' && e.params.method === 'offline_replay'
+        ),
+        'Expected today to sync after stale date is cleared'
+      );
+    }
+
+    // 2. Rollout-skew fallback: untyped Apps Script stale-date rejection still clears queue and syncs today
+    {
+      const env = seedQueueEnv(baseTwoDayQueue());
+      const postedDates = [];
+      const fetchImpl = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        postedDates.push(body.utcDate);
+        if (body.utcDate === yesterday) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              status: 'error',
+              message: 'Backfilling past or future dates is not allowed',
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', nickname: 'PitchGeneral' }),
+        };
+      };
+
+      const res = await env.ctx.FootyUI.replayPendingDailyLeaderboardSync({
+        fetchImpl,
+        lang: 'en',
+      });
+      assert.strictEqual(res.status, 'success');
+      assert.strictEqual(res.replayed, 1);
+      assert.strictEqual(res.remaining, 0);
+      assert.deepStrictEqual(postedDates, [yesterday, today]);
+      assert.strictEqual(env.localStorage.getItem('fa_daily_lb_sync_queue_v1'), null);
+      assert.ok(
+        env.trackedEvents.some(
+          (e) => e.eventName === 'daily_leaderboard_error' && e.params.reason === 'invalid_date'
+        ),
+        'Expected untyped stale-date message to classify as invalid_date'
+      );
+    }
+
+    // 3. Terminal codes invalid_entries, invalid_nickname, invalid_participant clear rejected date and report exact telemetry reason
+    for (const code of ['invalid_entries', 'invalid_nickname', 'invalid_participant']) {
+      const env = seedQueueEnv(baseTwoDayQueue());
+      const postedDates = [];
+      const fetchImpl = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        postedDates.push(body.utcDate);
+        if (body.utcDate === yesterday) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ status: 'error', code, message: 'Rejected' }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', nickname: 'PitchGeneral' }),
+        };
+      };
+
+      const res = await env.ctx.FootyUI.replayPendingDailyLeaderboardSync({
+        fetchImpl,
+        lang: 'en',
+      });
+      assert.strictEqual(res.status, 'success');
+      assert.strictEqual(res.replayed, 1);
+      assert.strictEqual(res.remaining, 0);
+      assert.deepStrictEqual(postedDates, [yesterday, today]);
+      assert.ok(
+        env.trackedEvents.some(
+          (e) => e.eventName === 'daily_leaderboard_error' && e.params.reason === code
+        ),
+        `Expected telemetry reason ${code} instead of server_error`
+      );
+    }
+
+    // 4. Retryable failures (rate_limited and lock_timeout) abort replay and retain both queued dates
+    for (const retryRes of [
+      { status: 'rate_limited', retryAfterSec: 30, message: 'Rate limited' },
+      { status: 'error', code: 'lock_timeout', retryable: true, message: 'Server busy' },
+    ]) {
+      const env = seedQueueEnv(baseTwoDayQueue());
+      const postedDates = [];
+      const fetchImpl = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        postedDates.push(body.utcDate);
+        return { ok: true, status: 200, json: async () => retryRes };
+      };
+
+      const res = await env.ctx.FootyUI.replayPendingDailyLeaderboardSync({
+        fetchImpl,
+        lang: 'en',
+      });
+      assert.strictEqual(res.status, 'error');
+      assert.strictEqual(res.replayed, 0);
+      assert.strictEqual(res.remaining, 2);
+      assert.ok(
+        postedDates.length >= 1 && postedDates.every((d) => d === yesterday),
+        'Retryable failure must stop replay before posting newer dates'
+      );
+      const remainingQueue = JSON.parse(env.localStorage.getItem('fa_daily_lb_sync_queue_v1'));
+      assert.ok(remainingQueue[yesterday] && remainingQueue[today]);
+    }
+  });
+
   await test('Client: full leaderboard lifecycle telemetry (auto_sync, modal, tabs, retry, jump-to-me, debounced search, CTA, errors, zero PII)', async () => {
     const { ctx, document, localStorage, elMap } = createMiniDom('en');
     ctx.location.hostname = 'playmaker.best';

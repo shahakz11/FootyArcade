@@ -2935,9 +2935,14 @@
         state.lastEarnedAtStreak = 0;
       }
     } else if (diff === 2 && state.freezes > 0 && yesterday) {
+      const { recoverableStreak } = computeArcadeStreakMetrics(
+        readAllDailyGameRecords(),
+        today,
+        state
+      );
       state.freezes = Math.max(0, state.freezes - 1);
       state.frozenDates = _dates([...state.frozenDates, yesterday]);
-      state.current = Math.max(1, state.current + 1);
+      state.current = Math.max(1, Math.max(state.current, recoverableStreak) + 1);
       freezeUsed = true;
     } else {
       state.current = 1;
@@ -5809,7 +5814,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -8867,6 +8872,9 @@
 
   const CLASSIFIED_LEADERBOARD_ERROR_CODES = new Set([
     'invalid_nickname',
+    'invalid_date',
+    'invalid_entries',
+    'invalid_participant',
     'http_error',
     'invalid_payload',
     'fetch_unavailable',
@@ -8879,6 +8887,8 @@
     'invalid_league_code',
     'invalid_league_name',
   ]);
+
+  const STALE_DATE_LEADERBOARD_ERROR_RE = /backfilling past or future dates is not allowed/i;
 
   function _scopeAnalyticsType(scope = _state.scope) {
     return scope && scope !== 'global' ? 'private_league' : 'global';
@@ -8901,6 +8911,7 @@
     if (msg === 'Invalid response') return 'invalid_payload';
     if (msg === 'Fetch unavailable') return 'fetch_unavailable';
     if (msg === 'Network error') return 'network_error';
+    if (res.status === 'error' && STALE_DATE_LEADERBOARD_ERROR_RE.test(msg)) return 'invalid_date';
     return res.status === 'error' ? 'server_error' : 'network_error';
   }
 
@@ -10192,6 +10203,13 @@
     if (!res) return true;
     if (res.status === 'rate_limited' || res.retryable === true) return true;
     if (TERMINAL_LEADERBOARD_SYNC_ERROR_CODES.has(res.code)) return false;
+    if (
+      res.status === 'error' &&
+      !res.code &&
+      STALE_DATE_LEADERBOARD_ERROR_RE.test(String(res.message || ''))
+    ) {
+      return false;
+    }
     return res.status !== 'success';
   }
 
@@ -15903,9 +15921,13 @@
           todayStr(),
           baseArcade
         );
+        const persistedCurrent =
+          metrics.comebackStatus === 'freeze_ready'
+            ? metrics.recoverableStreak
+            : metrics.currentArcadeStreak;
         saveArcadeStreakState({
           ...baseArcade,
-          current: metrics.currentArcadeStreak,
+          current: persistedCurrent,
           best: metrics.bestArcadeStreak,
           lastPlayedDate: metrics.lastPlayedDate || baseArcade.lastPlayedDate,
         });

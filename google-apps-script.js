@@ -1296,6 +1296,9 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'share surface' || h === 'share_surface') {
       return payload.share_surface || payload.shareSurface || '';
     }
+    if (h === 'join surface' || h === 'join_surface') {
+      return payload.join_surface || payload.joinSurface || '';
+    }
     if (h === 'surface') {
       return payload.surface !== undefined && payload.surface !== null ? payload.surface : '';
     }
@@ -2098,6 +2101,7 @@ function ensureEventsHeaders(sheet, options) {
       'CTA Slot',
       'Pick Rank',
       'iOS Browser',
+      'Join Surface',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -2229,6 +2233,7 @@ function ensureEventsHeaders(sheet, options) {
       { name: 'CTA Slot', exact: ['cta slot', 'cta_slot'] },
       { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
       { name: 'iOS Browser', exact: ['ios browser', 'ios_browser'] },
+      { name: 'Join Surface', exact: ['join surface', 'join_surface'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -15914,6 +15919,7 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(suppliedDate)) {
       return {
         valid: false,
+        code: 'invalid_date',
         message: 'Backfilling past or future dates is not allowed',
         entries: [],
       };
@@ -15924,6 +15930,7 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
       }
       return {
         valid: false,
+        code: 'invalid_date',
         message: 'Backfilling past or future dates is not allowed',
         entries: [],
       };
@@ -15933,7 +15940,12 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
   const normalizedEntries = [];
   if (Array.isArray(payload.entries)) {
     if (payload.entries.length > 12) {
-      return { valid: false, message: 'Too many entries in batch', entries: [] };
+      return {
+        valid: false,
+        code: 'invalid_entries',
+        message: 'Too many entries in batch',
+        entries: [],
+      };
     }
     const seenGames = new Set();
     for (let i = 0; i < payload.entries.length; i++) {
@@ -15944,7 +15956,7 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
       if (seenGames.has(gameId)) continue;
       const check = normalizeDailyLeaderboardPoints_(gameId, item.score, item.maxScore, item.won);
       if (!check.valid) {
-        return { valid: false, message: check.reason, entries: [] };
+        return { valid: false, code: 'invalid_entries', message: check.reason, entries: [] };
       }
       seenGames.add(gameId);
       normalizedEntries.push({
@@ -15965,7 +15977,7 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
       payload.won
     );
     if (!check.valid) {
-      return { valid: false, message: check.reason, entries: [] };
+      return { valid: false, code: 'invalid_entries', message: check.reason, entries: [] };
     }
     normalizedEntries.push({
       gameId: gameId,
@@ -15976,7 +15988,12 @@ function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
   }
 
   if (!allowEmpty && normalizedEntries.length === 0) {
-    return { valid: false, message: 'At least one game entry is required', entries: [] };
+    return {
+      valid: false,
+      code: 'invalid_entries',
+      message: 'At least one game entry is required',
+      entries: [],
+    };
   }
 
   return { valid: true, entries: normalizedEntries, skippedStaleDate: false };
@@ -16236,12 +16253,16 @@ function upsertDailyLeaderboardEntriesInLock_(params) {
   };
 }
 
-function validateLeaderboardParticipantPayload_(payload, options) {
+function validateLeaderboardParticipantPayload_(payload) {
   const rawParticipantId = payload.participantId;
   if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
     return {
       valid: false,
-      response: jsonResponse_({ status: 'error', message: 'Invalid participant ID' }),
+      response: jsonResponse_({
+        status: 'error',
+        code: 'invalid_participant',
+        message: 'Invalid participant ID',
+      }),
     };
   }
   const participantId = String(rawParticipantId).trim();
@@ -16254,20 +16275,13 @@ function validateLeaderboardParticipantPayload_(payload, options) {
         : payload.name
   );
   if (!nickname || nickname.length < 2) {
-    const errorPayload =
-      options && options.includeNicknameErrorCode
-        ? {
-            status: 'error',
-            code: 'invalid_nickname',
-            message: 'Nickname must be 2 to 16 characters',
-          }
-        : {
-            status: 'error',
-            message: 'Nickname must be 2 to 16 characters',
-          };
     return {
       valid: false,
-      response: jsonResponse_(errorPayload),
+      response: jsonResponse_({
+        status: 'error',
+        code: 'invalid_nickname',
+        message: 'Nickname must be 2 to 16 characters',
+      }),
     };
   }
 
@@ -16279,9 +16293,7 @@ function validateLeaderboardParticipantPayload_(payload, options) {
 }
 
 function handleSubmitDailyLeaderboardScore_(payload) {
-  const participantValidation = validateLeaderboardParticipantPayload_(payload, {
-    includeNicknameErrorCode: false,
-  });
+  const participantValidation = validateLeaderboardParticipantPayload_(payload);
   if (!participantValidation.valid) {
     return participantValidation.response;
   }
@@ -16303,7 +16315,11 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     ignoreStaleDate: false,
   });
   if (!validated.valid) {
-    return jsonResponse_({ status: 'error', message: validated.message });
+    return jsonResponse_({
+      status: 'error',
+      code: validated.code,
+      message: validated.message,
+    });
   }
   const normalizedEntries = validated.entries;
 
@@ -17617,9 +17633,7 @@ function touchPrivateLeaguesLastActiveForParticipant_(
 }
 
 function handleCreatePrivateLeague_(payload) {
-  const participantValidation = validateLeaderboardParticipantPayload_(payload, {
-    includeNicknameErrorCode: true,
-  });
+  const participantValidation = validateLeaderboardParticipantPayload_(payload);
   if (!participantValidation.valid) {
     return participantValidation.response;
   }
@@ -17648,7 +17662,11 @@ function handleCreatePrivateLeague_(payload) {
       })
     : { valid: true, entries: [], skippedStaleDate: false };
   if (!validatedEntries.valid) {
-    return jsonResponse_({ status: 'error', message: validatedEntries.message });
+    return jsonResponse_({
+      status: 'error',
+      code: validatedEntries.code,
+      message: validatedEntries.message,
+    });
   }
   const normalizedEntries = validatedEntries.entries;
 
@@ -18019,9 +18037,7 @@ function handleCreatePrivateLeague_(payload) {
 }
 
 function handleJoinPrivateLeague_(payload) {
-  const participantValidation = validateLeaderboardParticipantPayload_(payload, {
-    includeNicknameErrorCode: true,
-  });
+  const participantValidation = validateLeaderboardParticipantPayload_(payload);
   if (!participantValidation.valid) {
     return participantValidation.response;
   }
@@ -18050,7 +18066,11 @@ function handleJoinPrivateLeague_(payload) {
       })
     : { valid: true, entries: [], skippedStaleDate: false };
   if (!validatedEntries.valid) {
-    return jsonResponse_({ status: 'error', message: validatedEntries.message });
+    return jsonResponse_({
+      status: 'error',
+      code: validatedEntries.code,
+      message: validatedEntries.message,
+    });
   }
   const normalizedEntries = validatedEntries.entries;
 
@@ -18561,7 +18581,11 @@ function handleJoinPrivateLeague_(payload) {
 function handleLeavePrivateLeague_(payload) {
   const rawParticipantId = payload.participantId;
   if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
-    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_participant',
+      message: 'Invalid participant ID',
+    });
   }
   const participantId = String(rawParticipantId).trim();
 
