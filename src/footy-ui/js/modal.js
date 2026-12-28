@@ -3850,6 +3850,8 @@ export function FootyModal(cfg, facade) {
         const renderCta = (id, href, attr, title, pill) =>
           `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
         if (activeLeague) {
+          actionZone.classList?.remove?.('is-daily-sweep-active');
+          ctaWrap.classList?.remove?.('has-sweep-sticky-cta');
           const leagueCta = resolveNextGameCta({
             activeGameId,
             isArchivePath,
@@ -3988,6 +3990,10 @@ export function FootyModal(cfg, facade) {
             progressEl.classList?.[isDailySweep && suppressMotion ? 'add' : 'remove']?.(
               'is-daily-sweep-static'
             );
+            actionZone.classList?.[showSweepShareCtas ? 'add' : 'remove']?.(
+              'is-daily-sweep-active'
+            );
+            ctaWrap.classList?.[showSweepShareCtas ? 'add' : 'remove']?.('has-sweep-sticky-cta');
             shareBtn?.classList?.remove?.('is-daily-sweep-primary');
 
             // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs

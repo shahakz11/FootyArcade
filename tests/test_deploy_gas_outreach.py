@@ -5,6 +5,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -70,30 +71,119 @@ class TestDeployGasOutreachScript(unittest.TestCase):
                 deploy_gas_outreach.validate_clasp_config(bad_clasp)
             self.assertIn("Unexpected rootDir", str(cm.exception))
 
-    def test_validate_appsscript_manifest_accepts_current_manifest_with_scriptapp_scope(self):
+    def test_validate_appsscript_manifest_accepts_current_manifest_with_all_nine_scopes(self):
         manifest = deploy_gas_outreach.validate_appsscript_manifest(OUTREACH_MANIFEST_PATH)
-        self.assertIn(
-            "https://www.googleapis.com/auth/script.scriptapp",
-            manifest["oauthScopes"],
-        )
+        self.assertEqual(len(deploy_gas_outreach.REQUIRED_OAUTH_SCOPES), 9)
+        for scope in deploy_gas_outreach.REQUIRED_OAUTH_SCOPES:
+            self.assertIn(scope, manifest["oauthScopes"])
 
-    def test_validate_appsscript_manifest_rejects_missing_scriptapp_scope(self):
+    def test_validate_appsscript_manifest_rejects_missing_each_required_scope(self):
+        with open(OUTREACH_MANIFEST_PATH, encoding="utf-8") as fh:
+            full_manifest = json.load(fh)
+        full_scopes = list(full_manifest["oauthScopes"])
+        self.assertEqual(set(full_scopes), set(deploy_gas_outreach.REQUIRED_OAUTH_SCOPES))
+
+        for omitted_scope in deploy_gas_outreach.REQUIRED_OAUTH_SCOPES:
+            with self.subTest(omitted_scope=omitted_scope):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    bad_manifest = os.path.join(tmpdir, "appsscript.json")
+                    with open(bad_manifest, "w", encoding="utf-8") as fh:
+                        json.dump(
+                            {"oauthScopes": [s for s in full_scopes if s != omitted_scope]},
+                            fh,
+                        )
+                    with self.assertRaises(RuntimeError) as cm:
+                        deploy_gas_outreach.validate_appsscript_manifest(bad_manifest)
+                    self.assertIn(omitted_scope, str(cm.exception))
+
+    def test_dry_run_fails_fast_when_newly_required_oauth_scope_is_missing(self):
+        with open(OUTREACH_MANIFEST_PATH, encoding="utf-8") as fh:
+            full_manifest = json.load(fh)
         with tempfile.TemporaryDirectory() as tmpdir:
             bad_manifest = os.path.join(tmpdir, "appsscript.json")
             with open(bad_manifest, "w", encoding="utf-8") as fh:
                 json.dump(
                     {
                         "oauthScopes": [
-                            "https://www.googleapis.com/auth/spreadsheets",
-                            "https://www.googleapis.com/auth/gmail.readonly",
-                            "https://www.googleapis.com/auth/gmail.send",
+                            s
+                            for s in full_manifest["oauthScopes"]
+                            if s != "https://www.googleapis.com/auth/gmail.compose"
                         ]
                     },
                     fh,
                 )
-            with self.assertRaises(RuntimeError) as cm:
-                deploy_gas_outreach.validate_appsscript_manifest(bad_manifest)
-            self.assertIn("script.scriptapp", str(cm.exception))
+            buf = io.StringIO()
+            with (
+                mock.patch.object(deploy_gas_outreach, "APPSSCRIPT_JSON", bad_manifest),
+                mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_run,
+                redirect_stdout(buf),
+            ):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas_outreach.main(["--dry-run"])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertIn("gmail.compose", buf.getvalue())
+            mock_run.assert_not_called()
+
+    def test_verify_outreach_webapp_retries_transient_errors_and_fails_fast_on_unauthorized(self):
+        transient_sequence = [
+            urllib.error.HTTPError(
+                "https://example.invalid/exec", 429, "Too Many Requests", {}, io.BytesIO(b"")
+            ),
+            urllib.error.URLError("connection reset"),
+            _FakeResponse(200, "<!DOCTYPE html><html><body>Temporary Google Error</body></html>"),
+            _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "domains": ["fotmob.com"],
+                        "emails": ["press@fotmob.com"],
+                    }
+                ),
+            ),
+        ]
+        with (
+            mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=transient_sequence,
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
+        ):
+            ok, msg = deploy_gas_outreach.verify_outreach_webapp(
+                "https://example.invalid/exec",
+                "secret-outreach-token",
+            )
+        self.assertTrue(ok)
+        self.assertIn("domains=1", msg)
+        self.assertEqual(mock_open.call_count, 4)
+        self.assertEqual(mock_sleep.call_count, 3)
+
+        # Non-retryable unauthorized payload and HTTP 401/403 fail fast without sleeping
+        for case in (
+            _FakeResponse(200, json.dumps({"status": "unauthorized", "message": "Bad token"})),
+            urllib.error.HTTPError(
+                "https://example.invalid/exec", 401, "Unauthorized", {}, io.BytesIO(b"")
+            ),
+            urllib.error.HTTPError(
+                "https://example.invalid/exec", 403, "Forbidden", {}, io.BytesIO(b"")
+            ),
+        ):
+            with self.subTest(case=case):
+                with (
+                    mock.patch(
+                        "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                        side_effect=[case],
+                    ) as mock_perm,
+                    mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep_perm,
+                ):
+                    ok_perm, msg_perm = deploy_gas_outreach.verify_outreach_webapp(
+                        "https://example.invalid/exec",
+                        "secret-outreach-token",
+                    )
+                self.assertFalse(ok_perm)
+                self.assertNotIn("secret-outreach-token", msg_perm)
+                self.assertEqual(mock_perm.call_count, 1)
+                mock_sleep_perm.assert_not_called()
 
     def test_dry_run_exits_zero_without_running_clasp(self):
         with mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_run:
@@ -145,7 +235,7 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             mock.patch.dict(os.environ, env, clear=False),
             mock.patch(
                 "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok],
+                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok, fake_ok],
             ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen", side_effect=fake_urlopen
@@ -155,8 +245,10 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             with redirect_stdout(buf):
                 deploy_gas_outreach.main(["--description", "CI deploy abc123"])
 
-        self.assertEqual(mock_run.call_count, 4)
-        _, _, push_call, deploy_call = mock_run.call_args_list
+        self.assertEqual(mock_run.call_count, 5)
+        _, _, pull_call, push_call, deploy_call = mock_run.call_args_list
+        self.assertEqual(pull_call.args[0][-1:], ["pull"])
+        self.assertFalse(os.path.exists(pull_call.kwargs["cwd"]))
         self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
         self.assertEqual(push_call.kwargs["cwd"], deploy_gas_outreach.ROOT_DIR)
         self.assertEqual(
@@ -194,7 +286,15 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             mock.patch.dict(os.environ, env, clear=False),
             mock.patch(
                 "scripts.clasp_deploy_utils.subprocess.run",
-                side_effect=[versions_ok, deployments_ok, fake_ok, fake_ok, fake_ok],
+                side_effect=[
+                    versions_ok,
+                    deployments_ok,
+                    fake_ok,
+                    fake_ok,
+                    fake_ok,
+                    fake_ok,
+                    fake_ok,
+                ],
             ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
@@ -206,8 +306,13 @@ class TestDeployGasOutreachScript(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm:
                     deploy_gas_outreach.main([])
             self.assertEqual(cm.exception.code, 1)
-            self.assertEqual(mock_run.call_count, 5)
-            rollback_cmd = mock_run.call_args_list[4].args[0]
+            self.assertEqual(mock_run.call_count, 7)
+            snapshot_dir = mock_run.call_args_list[2].kwargs["cwd"]
+            self.assertEqual(mock_run.call_args_list[2].args[0][-1:], ["pull"])
+            restore_head_call = mock_run.call_args_list[5]
+            self.assertEqual(restore_head_call.args[0][-2:], ["push", "-f"])
+            self.assertEqual(restore_head_call.kwargs["cwd"], snapshot_dir)
+            rollback_cmd = mock_run.call_args_list[6].args[0]
             self.assertEqual(
                 rollback_cmd[-7:],
                 [
@@ -220,7 +325,9 @@ class TestDeployGasOutreachScript(unittest.TestCase):
                     "Rollback: outreach smoke test failed",
                 ],
             )
+            self.assertFalse(os.path.exists(snapshot_dir))
             self.assertIn("smoke test failed", buf.getvalue())
+            self.assertIn("Restored @HEAD", buf.getvalue())
             self.assertIn("Rolled back", buf.getvalue())
             self.assertNotIn("secret-token-should-not-leak", buf.getvalue())
             self.assertNotIn("secret-token-should-not-leak", str(rollback_cmd))
