@@ -140,6 +140,12 @@ export function hideConsentBanner(ctx) {
     ctx._hideTimer = setTimeout(() => {
       ctx._hideTimer = null;
       el.remove?.();
+      try {
+        const t = 'footy:dialog-change';
+        window?.dispatchEvent?.(
+          typeof CustomEvent === 'function' ? new CustomEvent(t) : { type: t }
+        );
+      } catch (_) {}
     }, 200);
   }
 }

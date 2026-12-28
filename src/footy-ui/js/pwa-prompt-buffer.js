@@ -40,10 +40,10 @@ const _canPwaAuto = () =>
   getDisplayMode() !== 'standalone' &&
   !safeTry(() => Date.now() - +localStorage.getItem('playmaker_pwa_dismissed') < 6048e5, false) &&
   hasPwaAutoPromptEligibility();
-const _pwaCall = (fn) =>
+const _pwaCall = (fn, arg) =>
   _canPwaAuto() &&
   _pwaLoad?.().then(
-    (m) => m[fn](true),
+    (m) => m[fn](true, arg),
     () => {}
   );
 const _pwaEnv = () => {
@@ -61,7 +61,11 @@ const _pwaClear = () => {
 const _schedulePwaBoot = () => {
   if (!_pwaLoad || !_canPwaAuto()) return;
   if (runtimeState._pp) return _pwaCall('initPWAInstall');
-  if (_pwaEnv()[1] && !_pwaTimer) _pwaTimer = setTimeout(() => _pwaCall('renderPWABanner'), 2500);
+  if (_pwaEnv()[1] && !_pwaTimer)
+    _pwaTimer = setTimeout(() => {
+      _pwaTimer = null;
+      _pwaCall('initPWAInstall', true);
+    }, 2500);
 };
 
 const _onPwaPrompt = (e) => {
