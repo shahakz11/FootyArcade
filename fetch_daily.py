@@ -1023,7 +1023,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
 
     faq_html = "\n".join(
         f"""                <details class="glass-card rounded-2xl p-5 border border-white/10 group"{" open" if idx == 0 else ""}>
-                    <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
+                    <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
                         <span>{html_lib.escape(q)}</span>
                         <span class="font-mono text-xs text-accent">+</span>
                     </summary>
