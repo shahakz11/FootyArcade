@@ -55,7 +55,7 @@
 
 ## Modos de Jogo Diários (Português PT-BR)
 
-| Modo de Jogo | Formato | URL Direta |
+| Modo de Jogo | Vidas | URL Direta |
 |---|:---:|---|
 | **Top Transferências** | 5 Vidas | https://playmaker.best/pt/games/top_transfers.html |
 | **Destino da Transferência** | 5 Vidas | https://playmaker.best/pt/games/transfer_destination.html |
@@ -67,7 +67,7 @@
 | **Isso e Aquilo** | 5 Vidas | https://playmaker.best/pt/games/this_and_that.html |
 | **Qualquer Um Menos** | 5 Vidas | https://playmaker.best/pt/games/anyone_but.html |
 | **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
-| **Companheiros** | 10 Rodadas | https://playmaker.best/pt/games/teammates.html |
+| **Companheiros** | Ilimitado | https://playmaker.best/pt/games/teammates.html |
 | **Mais ou Menos** | 5 Vidas | https://playmaker.best/pt/games/more_or_less.html |
 
 ## Key Facts, Social Features & Verification

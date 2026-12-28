@@ -74,10 +74,13 @@ class TestTemplatePartialsParity(unittest.TestCase):
 
         with open(os.path.join(PARTIALS_DIR, "game_footer.html"), encoding="utf-8") as f:
             footer = f.read()
+        from scripts.i18n_locale import render_template_i18n
+
+        rendered_en_footer = render_template_i18n(footer, "en")
         self.assertIn("gap-4", footer)
         self.assertNotIn("gap-6", footer)
-        self.assertIn("All Games", footer)
-        self.assertNotIn("Arcade Lobby", footer)
+        self.assertIn("All Games", rendered_en_footer)
+        self.assertNotIn("Arcade Lobby", rendered_en_footer)
         self.assertIn("<!-- GEO:GAME_FOOTER_LINKS_START -->", footer)
         self.assertIn("<!-- GEO:GAME_FOOTER_LINKS_END -->", footer)
         # Contact-first order: Contact appears before Privacy Policy

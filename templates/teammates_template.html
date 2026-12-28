@@ -58,19 +58,19 @@
     </noscript>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=142" />
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=142" />
-    <link rel="modulepreload" href="../games/chunks/chunk-EY44YMGG.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-NHI6HCM5.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-PJ6YKWCF.js"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=142"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=142" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=143" />
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=143" />
+    <link rel="modulepreload" href="../games/chunks/chunk-4A6BD7OW.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-D3XKXBKN.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-RFQMYLL5.js"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=143"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=143" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=142"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=143"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=142" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=143" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=142"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=143"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",_=`${d.includes("/es/games/")?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=e=>e?`?v=${g(e)}`:"",c=e=>{const o=fetch(e).then(u=>{if(!u?.ok)throw 0;return u.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const k=i.search||"";if(f==="d"||!k)return;const r=new URLSearchParams(k),y=(r.get("league")||"").trim().toLowerCase(),a=y==="mundial"?"world-cup":y;if(!a||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(s)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),C=Math.max(1,parseInt(r.get("p")||r.get("idx"),10)||1),x=`${_}league-packs`,z=`${x}/${a}/${s}`,I=`${z}/index.json${w}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count;if(!(o>0))return null;const u=+e.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?e.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/u|0,L=e.chunks?.[j]||e.version||"",v=`${z}/c${j}.json${l(L)}`,p=e.puzzle_pools?.[h],m=p?`${x}/_pools/${g(p)}.json${l(e.pools?.[p])}`:"";return t.chunkUrl=v,t.chunkPromise=c(v),t.poolUrl=m,t.poolPromise=m?c(m):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch($),window.__faRoutePrefetch=t}catch{}})();</script>
 
@@ -105,29 +105,29 @@
             <div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
                 <h1
                     class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
-                    <span id="game-title-heading">TEAMMATES</span> <span class="fa-h1-mod">· Daily Football Teammates Photo Quiz</span>
+                    <span id="game-title-heading">{{t.tpl_teammates}}</span> <span class="fa-h1-mod">{{t.tpl_daily_football_teammates_photo_quiz}}</span>
                 </h1>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                     <a id="nav-back-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
-                        title="Play previous puzzle (back in time)">
+                        {{t.tpl_title_play_previous_puzzle_back_in_time}}>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_prev}}</span>
                     </a>
                     <span id="puzzle-badge"
                         class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background"
-                        title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #1</span>
+                        {{t.tpl_title_daily_puzzle_number_use_arrows_to_pl}}>{{t.tpl_puzzle_hash}}1</span>
                     <a id="nav-front-btn"
                         class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
-                        title="Play newer/today's puzzle">
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
+                        {{t.tpl_title_play_newer_today_s_puzzle}}>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">{{t.tpl_next}}</span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
             </div>
             <h2 id="game-subtitle-heading"
                 class="sr-only sm:not-sr-only font-title text-sm sm:text-base font-bold uppercase tracking-widest text-on-surface-variant">
-                Name 10 Teammates of Today's Star
+                {{t.tpl_name_10_teammates_of_today_s_star}}
             </h2>
         </section>
 
@@ -145,7 +145,7 @@
             class="bg-surface/80 border border-accent/25 rounded-2xl p-2 sm:p-5 shadow-2xl space-y-1.5 sm:space-y-4">
             <div class="flex items-center gap-2.5 sm:gap-4">
                 <div class="relative shrink-0 w-10 h-10 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
-                    <img loading="eager" id="main-player-img" src="" alt="Featured player portrait" width="80" height="80"
+                    <img loading="eager" id="main-player-img" src="" {{t.tpl_alt_featured_player_portrait}} width="80" height="80"
                         class="w-full h-full object-cover object-top" />
                     <div id="main-player-img-fallback"
                         class="hidden w-full h-full flex items-center justify-center bg-surface-container-high text-accent">
@@ -154,7 +154,7 @@
                 </div>
                 <div class="flex-1 min-w-0">
                     <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
-                        TODAY'S STAR
+                        {{t.tpl_todays_star}}
                     </div>
                     <h3 id="main-player-name"
                         class="font-headline text-lg sm:text-3xl leading-tight text-white uppercase italic tracking-wide truncate">
@@ -164,7 +164,7 @@
                         <span id="main-player-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant"></span>
                         <span id="main-player-peak-badge"
                             class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-accent/15 border border-accent/30 text-accent font-mono text-[10px] sm:text-[11px] font-bold">
-                            Peak: €0M
+                            {{t.tpl_peak}}0M
                         </span>
                     </div>
                 </div>
@@ -174,17 +174,17 @@
             <div class="space-y-1 sm:space-y-2 pt-1 border-t border-white/5">
                 <div class="flex items-center justify-between text-xs font-mono">
                     <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider">
-                        Round <span id="current-round-num">1</span>/10
+                        {{t.tpl_round}} <span id="current-round-num">1</span>/10
                     </span>
                     <span id="difficulty-label" class="hidden sm:inline text-on-surface-variant text-[11px]">
-                        Difficulty: Easiest → Hardest
+                        {{t.tpl_difficulty_easiest_hardest}}
                     </span>
                     <span id="score-counter-label" class="text-white font-bold uppercase tracking-wider">
-                        Score: <span id="current-score-num">0</span>/10
+                        {{t.tpl_score_0_10}}
                     </span>
                 </div>
                 <div id="round-progress-bar" class="grid grid-cols-10 gap-1.5" role="progressbar"
-                    aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="10-round progress">
+                    aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" {{t.tpl_aria_label_10_round_progress}}>
                     <!-- 10 segments rendered dynamically -->
                 </div>
             </div>
@@ -197,11 +197,11 @@
             <div class="flex items-center justify-between gap-2">
                 <span id="round-tier-badge"
                     class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-wider">
-                    Round 1/10
+                    {{t.tpl_round_1_10}}
                 </span>
                 <span id="teammate-peak-badge"
                     class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/5 border border-white/10 text-on-surface-variant font-mono text-[11px] sm:text-xs font-bold">
-                    Peak: €0M
+                    {{t.tpl_peak}}0M
                 </span>
             </div>
 
@@ -209,31 +209,31 @@
             <div class="flex flex-row sm:flex-col items-center justify-center text-left sm:text-center gap-3 sm:gap-0 sm:space-y-3">
                 <div
                     class="portrait-frame w-16 h-20 sm:w-44 sm:h-52 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative shrink-0">
-                    <img loading="eager" id="teammate-img" src="" alt="Mystery teammate portrait" width="176" height="208"
+                    <img loading="eager" id="teammate-img" src="" {{t.tpl_alt_mystery_teammate_portrait}} width="176" height="208"
                         class="w-full h-full object-cover object-top" />
                     <div id="teammate-img-fallback"
                         class="hidden w-full h-full flex flex-col items-center justify-center gap-1 sm:gap-2 text-on-surface-variant p-2 sm:p-4">
                         <span class="material-symbols-outlined text-2xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
-                        <span class="sr-only sm:not-sr-only text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Portrait Unavailable</span>
+                        <span class="sr-only sm:not-sr-only text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">{{t.tpl_portrait_unavailable}}</span>
                     </div>
                 </div>
                 <p id="who-is-prompt" class="font-title text-sm sm:text-xl font-bold text-white tracking-wide">
-                    Who is this teammate?
+                    {{t.tpl_who_is_this_teammate}}
                 </p>
             </div>
 
-            <!-- Hint & Give Up Controls + Shared Clubs Panel -->
+            <!-- Hint & {{t.tpl_give_up}} Controls + Shared Clubs Panel -->
             <div class="flex flex-col items-center space-y-2 sm:space-y-3">
                 <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                     <button id="hint-btn" type="button"
                         class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95">
                         <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
-                        <span id="hint-btn-label">Hint: Shared Clubs</span>
+                        <span id="hint-btn-label">{{t.tpl_hint_shared_clubs}}</span>
                     </button>
                     <button id="hint-nat-btn" type="button"
                         class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95">
                         <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">public</span>
-                        <span id="hint-nat-btn-label">Hint: Nationality</span>
+                        <span id="hint-nat-btn-label">{{t.tpl_hint_nationality_a5aaeb}}</span>
                     </button>
                     <span id="teammate-nat-badge" tabindex="-1"
                         class="hidden px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent font-mono text-[11px] sm:text-xs font-bold flex items-center gap-1.5 animate-fadeIn">
@@ -243,19 +243,19 @@
                     <button id="give-up-btn" type="button"
                         class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer active:scale-95">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
-                        <span id="give-up-btn-label">Give Up</span>
+                        <span id="give-up-btn-label">{{t.tpl_give_up}}</span>
                     </button>
                     <button id="pnp-trigger-btn" type="button"
                         class="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95"
-                        title="Local 2-Player Pass &amp; Play">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">group</span> Pass &amp; Play
+                        {{t.tpl_title_local_2_player_pass_play}}>
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">group</span>{{t.tpl_pass_play}}
                     </button>
                 </div>
 
                 <div id="hint-panel" tabindex="-1"
                     class="hidden w-full bg-background/70 border border-accent/25 rounded-xl p-3.5 text-center space-y-2 animate-fadeIn">
                     <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
-                        <span id="hint-shared-clubs-title">Shared Club(s)</span>
+                        <span id="hint-shared-clubs-title">{{t.tpl_shared_club_s}}</span>
                     </div>
                     <div id="hint-clubs-list" class="flex flex-wrap items-center justify-center gap-1.5">
                         <!-- Club pills rendered dynamically -->
@@ -271,7 +271,7 @@
                     <div class="flex-grow relative">
                         <input id="guess-input"
                             class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all"
-                            placeholder="Type teammate's name..." type="text" autocomplete="off" autocorrect="off"
+                            {{t.tpl_placeholder_type_teammate_s_name}} type="text" autocomplete="off" autocorrect="off"
                             autocapitalize="off" spellcheck="false" inputmode="text" />
                         <div id="autocomplete-list"
                             class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden">
@@ -287,9 +287,9 @@
                 <div class="flex justify-center pt-1">
                     <button id="skip-btn" type="button"
                         class="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg text-on-surface-variant hover:text-on-background hover:bg-white/5 transition-all inline-flex items-center justify-center gap-1 font-mono text-xs font-bold uppercase tracking-wider cursor-pointer active:scale-95"
-                        title="Skip this round">
+                        {{t.tpl_title_skip_this_round}}>
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">skip_next</span>
-                        <span id="skip-btn-label">SKIP</span>
+                        <span id="skip-btn-label">{{t.tpl_skip}}</span>
                     </button>
                 </div>
             </div>
@@ -301,7 +301,7 @@
             class="hidden bg-surface/80 border border-accent/25 rounded-2xl p-5 space-y-4 shadow-2xl animate-fadeIn">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">FINAL SCORE</div>
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">{{t.tpl_final_score}}</div>
                     <div id="inline-score-display" class="font-headline text-3xl text-white">0/10</div>
                 </div>
                 <div class="flex gap-2">
@@ -319,7 +319,7 @@
         </section>
 
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
-        <section class="max-w-2xl mx-auto px-4 mt-14 space-y-8" aria-label="Game Guide and More Challenges">
+        <section class="max-w-2xl mx-auto px-4 mt-14 space-y-8" {{t.tpl_aria_label_game_guide_and_more_challenges}}>
             <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -480,20 +480,20 @@
 
     <!-- How To Play Modal -->
     <!-- PARTIAL:how_to_play_modal -->
-                <p><strong class="text-white font-title">1. Today's Star:</strong> Each daily puzzle features one star footballer and 10 of their career teammates.</p>
-                <p><strong class="text-white font-title">2. 10 Progressive Rounds:</strong> Teammates are ordered from highest peak market value (Round 1, easiest) to lowest (Round 10, hardest).</p>
-                <p><strong class="text-white font-title">3. Name or Skip:</strong> Type the teammate's name using autocomplete (or exact name) to score, or skip to move to the next round.</p>
-                <p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate's country and flag.</p>
+                {{t.tpl_1_today_s_star_each_daily_puzzle_features_}}
+                {{t.tpl_2_10_progressive_rounds_teammates_are_orde}}
+                {{t.tpl_3_name_or_skip_type_the_teammate_s_name_us}}
+                {{t.tpl_4_per_round_hints_tap_hint_shared_clubs_to}}
             
     <!-- /PARTIAL:how_to_play_modal -->
 
     <!-- End Game Result Modal -->
-    <!-- PARTIAL:result_modal title="COMPLETED" score_label="Score" score_id="modal-score" score_initial="0/10" -->
+    <!-- PARTIAL:result_modal title="{{t.tpl_completed}}" score_label="{{t.tpl_modal_score}}" score_id="modal-score" score_initial="0/10" -->
     <!-- SLOT:post_stats -->
             <!-- Per-Round Breakdown -->
             <div class="text-left space-y-2">
                 <div id="modal-breakdown-heading" class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant font-bold">
-                    ROUND BREAKDOWN
+                    {{t.tpl_round_breakdown}}
                 </div>
                 <div id="modal-breakdown-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                     <!-- Rendered dynamically -->
@@ -506,9 +506,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=142"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=142"></script>
-    <script defer src="../games/footy-permalink.min.js?v=142"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=143"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=143"></script>
+    <script defer src="../games/footy-permalink.min.js?v=143"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -542,8 +542,8 @@
     </script>
 
     <!-- Game Engine Logic -->
-    <script defer src="../games/footy-engine-kit.min.js?v=142"></script>
-    <script defer src="../games/engines/teammates.min.js?v=142"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=143"></script>
+    <script defer src="../games/engines/teammates.min.js?v=143"></script>
 </body>
 
 </html>

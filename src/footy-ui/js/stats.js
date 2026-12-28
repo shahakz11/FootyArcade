@@ -19,7 +19,8 @@ import { fetchDailyBenchmark, renderCommunityBenchmarkHtml } from './lazy-utils.
 const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer } from './accessibility.js';
+import { FootyDialog } from './dialog.js';
 import { FootyStorage } from './storage.js';
 import {
   computeArcadeStreakMetrics,

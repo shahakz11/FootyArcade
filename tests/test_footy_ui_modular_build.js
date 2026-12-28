@@ -582,7 +582,7 @@ async function verifyFootyUiApiParity() {
       const i18nSb = { window: {}, document: {}, location: { pathname: '/' } };
       vm.runInNewContext(i18nSrc, i18nSb);
       const bilingualKeys = new Set(Object.keys(i18nSb.window.FootyI18n.TRANSLATIONS.en));
-      const collected = collectShellI18nKeys(bilingualKeys, ROOT);
+      const { coreKeys: collected } = collectShellI18nKeys(bilingualKeys, ROOT);
       const regSrc = fs.readFileSync(
         path.join(ROOT, 'src', 'footy-ui', 'js', 'registry.js'),
         'utf8'
@@ -630,7 +630,10 @@ async function verifyFootyUiApiParity() {
           "export const GAMES_REGISTRY = [{ id: 'synthetic_mode' }, { id: 'untranslated_mode' }];\n",
           'utf8'
         );
-        const synthKeys = collectShellI18nKeys(new Set(['game_synthetic_mode']), tmpRoot);
+        const { coreKeys: synthKeys } = collectShellI18nKeys(
+          new Set(['game_synthetic_mode']),
+          tmpRoot
+        );
         assert.ok(
           synthKeys.has('game_synthetic_mode'),
           'collectShellI18nKeys must collect game_<id> for newly added GAMES_REGISTRY entries'

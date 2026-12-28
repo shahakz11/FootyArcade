@@ -517,7 +517,8 @@ function isCleanSheetWin(opts, isWin) {
   return false;
 }
 import { runtimeState } from './state.js';
-import { FootyAnnouncer, FootyDialog, setFieldInvalid } from './accessibility.js';
+import { FootyAnnouncer } from './accessibility.js';
+import { FootyDialog, setFieldInvalid } from './dialog.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {

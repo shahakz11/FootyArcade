@@ -719,6 +719,9 @@ function createHarness(lang = 'en') {
       .sort();
     assert.strictEqual(templateFiles.length, 12, 'Expected 12 game templates');
 
+    const enTpl = JSON.parse(
+      fs.readFileSync(path.join(templatesDir, '..', 'data', 'i18n', 'en.json'), 'utf8')
+    ).templates;
     for (const file of templateFiles) {
       const rawContent = fs.readFileSync(path.join(templatesDir, file), 'utf8');
       const content = rawContent
@@ -729,7 +732,8 @@ function createHarness(lang = 'en') {
         .replace(
           /<!--\s*PARTIAL:result_modal[^>]*-->[\s\S]*?<!--\s*\/PARTIAL:result_modal\s*-->/,
           () => resultPartial
-        );
+        )
+        .replace(/\{\{t\.([a-zA-Z0-9_]+)\}\}/g, (m, k) => (k in enTpl ? enTpl[k] : m));
       assert(
         /<div\s+id="how-to-play-modal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="how-to-play-title"/.test(
           content

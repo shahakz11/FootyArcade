@@ -2679,6 +2679,18 @@ Object.defineProperty(navigator, 'clipboard', {
                 retry_btn = lb_card.locator(".fa-modal-lb-retry-btn")
                 self.assertTrue(retry_btn.is_visible())
                 self.assertEqual(retry_btn.inner_text().strip(), expected_retry)
+                page.wait_for_function(
+                    """() => {
+                        const card = document.querySelector('#result-modal .fa-modal-card');
+                        if (!card) return true;
+                        if (card.getAnimations && card.getAnimations().some((a) => a.playState === 'running')) {
+                            return false;
+                        }
+                        const t = getComputedStyle(card).transform;
+                        return !t || t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+                    }""",
+                    timeout=5000,
+                )
                 box = retry_btn.bounding_box()
                 self.assertIsNotNone(box)
                 assert box is not None

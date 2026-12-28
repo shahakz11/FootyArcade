@@ -27,7 +27,7 @@ const _CH_ICON_SHARE =
 const _CH_ICON_CHEVRON_DOWN = 'm6 9 6 6 6-6';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGameDisplayName } from './registry.js';
-import { FootyDialog, preserveFocusOnRemoval, setFieldInvalid } from './accessibility.js';
+import { FootyDialog, preserveFocusOnRemoval, setFieldInvalid } from './dialog.js';
 import { toast } from './notifications.js';
 import {
   getActiveGameMetadata,

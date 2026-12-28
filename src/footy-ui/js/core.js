@@ -96,6 +96,8 @@ export const getLocale = (l) => {
   }
 };
 
+export const resolveActiveLocale = getLocale;
+
 export const getLocalePrefix = (l) => ((l = getLocale(l)) === 'en' ? '' : `/${l}`);
 export const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
 export const isSpanishLocale = () =>

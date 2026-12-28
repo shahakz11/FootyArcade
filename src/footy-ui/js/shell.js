@@ -14,7 +14,7 @@
 import {
   _once,
   bootLazyModules,
-  getLocale,
+  resolveActiveLocale,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
@@ -34,35 +34,43 @@ if (import.meta.url) {
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _noop = () => {};
 const _doc = () => (typeof document < 'u' ? document : null);
-const loadShellI18n = _once(
-  () =>
-    new Promise((resolve, reject) => {
-      const d = _doc();
-      if (!d?.head || typeof HTMLScriptElement > 'u') return reject();
-      const s = d.createElement('script');
-      let done;
-      const finish = (ok) => {
-        if (done) return;
-        done = 1;
-        clearTimeout(timer);
-        s.remove?.();
-        ok && window?.FootyI18n ? resolve(window.FootyI18n) : reject();
-      };
-      const timer = setTimeout(finish, 3000);
-      const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
-      s.src =
-        d.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src') ||
-        `${m ? m[1] : '/games/'}footy-i18n-shell.${getLocale()}.min.js${m?.[2] || ''}`;
-      s.async = true;
-      s.onload = () => finish(1);
-      s.onerror = () => finish(0);
-      d.head.appendChild(s);
-    })
+const _i18n = () => window?.FootyI18n;
+const _loadI18n = (kind, check) =>
+  new Promise((res, rej) => {
+    const d = _doc();
+    if (!d?.head || typeof HTMLScriptElement > 'u') return rej();
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell(?:\.min)?\.js(\?[^#]*)?/);
+    const ex = d.querySelector?.('script[src*="footy-i18n-shell."]')?.getAttribute?.('src');
+    const src = ex
+      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
+      : `${m ? m[1] : '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+    const s = d.createElement('script');
+    let done;
+    const end = (ok) => {
+      if (done) return;
+      done = 1;
+      clearTimeout(t);
+      s.remove?.();
+      (ok === 1 && (!check || check()) ? res : rej)(_i18n());
+    };
+    const t = setTimeout(end, 3e3);
+    s.src = src;
+    s.async = true;
+    s.onload = () => end(1);
+    s.onerror = end;
+    d.head.appendChild(s);
+  });
+const _ensureI18n = _once(() =>
+  (_i18n() ? Promise.resolve() : _loadI18n('shell', _i18n).catch(_noop)).then(
+    () =>
+      _i18n()?.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn ||
+      _loadI18n('modals').catch(_noop)
+  )
 );
-const _ensureShellI18n = () =>
-  window?.FootyI18n ? Promise.resolve(window.FootyI18n) : loadShellI18n().catch(_noop);
 const _open = (load, fn) =>
-  Promise.all([load(), _ensureShellI18n()]).then(([m]) => fn(m), notifyLoadError);
+  Promise.all([load(), _ensureI18n()]).then(([m]) => fn(m), notifyLoadError);
+runtimeState._loadDialog = _once(() => import('./dialog.js'));
+runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
@@ -113,22 +121,19 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const id = el.id,
-          isLobbyBtn = id === 'lobby-stats-btn',
-          action = el.getAttribute?.('data-action'),
-          isTrophy = action === 'open-trophy-shelf';
-        if (isLobbyBtn || action === 'open-lobby-stats' || isTrophy) {
+          ga = (k) => el.getAttribute?.(k),
+          a = ga('data-action'),
+          tr = a === 'open-trophy-shelf',
+          lb = id === 'lobby-stats-btn';
+        if (lb || a === 'open-lobby-stats' || tr) {
           e.preventDefault?.();
-          const ds = el.dataset;
-          const view = isTrophy ? 'trophies' : ds?.view;
-          const entrySource =
-            ds?.entrySource ||
-            el.getAttribute?.('data-entry-source') ||
-            (isTrophy
-              ? 'trophy_shelf_trigger'
-              : isLobbyBtn
-                ? 'lobby_stats_btn'
-                : 'lobby_stats_trigger');
-          return _openLobbyStats(el, view ? { view, entrySource } : { entrySource });
+          const ds = el.dataset,
+            view = tr ? 'trophies' : ds?.view,
+            entrySource =
+              ds?.entrySource ||
+              ga('data-entry-source') ||
+              (tr ? 'trophy_shelf_trigger' : `lobby_stats_${lb ? 'btn' : 'trigger'}`);
+          return _openLobbyStats(el, { ...(view && { view }), entrySource });
         }
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
         _open(loadFeedback, (m) => m.openFeedback(el));
@@ -155,7 +160,7 @@ bootstrapFootyRuntime(
     trackEvent('page_view');
     const start = () =>
       bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
-    if (typeof requestIdleCallback < 'u') requestIdleCallback(start, { timeout: 2000 });
+    if (typeof requestIdleCallback < 'u') requestIdleCallback(start);
     else setTimeout(start, 1);
   }
 );
