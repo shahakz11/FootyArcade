@@ -3,11 +3,12 @@ main = "src/index.js"
 compatibility_date = "2026-01-01"
 
 [triggers]
-crons = ["* * * * *"]
+crons = ["*/15 * * * *"]
 
-[[kv_namespaces]]
-binding = "PUSH_SUBSCRIPTIONS"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+[[d1_databases]]
+binding = "PUSH_DB"
+database_name = "playmaker-push-reminders"
+migrations_dir = "migrations"
 
 [vars]
 VAPID_SUBJECT = "mailto:support@playmaker.best"
