@@ -1,11 +1,63 @@
 """Tests for baseline HTTP security headers in firebase.json."""
 
+import fnmatch
 import json
+import re
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON = REPO_ROOT / "firebase.json"
+
+
+def _firebase_glob_matches(pattern: str, path: str) -> bool:
+    """Match a Firebase Hosting header glob pattern against a request path."""
+    if pattern == "**":
+        return True
+    if pattern == path:
+        return True
+    if pattern.startswith("**/"):
+        sub = pattern[3:]
+        return fnmatch.fnmatch(path, f"*/{sub}") or fnmatch.fnmatch(path.lstrip("/"), sub)
+    if pattern.endswith("/**"):
+        prefix = pattern[:-2]  # includes trailing '/'
+        return path.startswith(prefix)
+    # Convert single-segment glob pattern to regex where '*' does not cross '/'
+    regex_parts: list[str] = ["^"]
+    i = 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "*" and i + 1 < len(pattern) and pattern[i + 1] == "*":
+            regex_parts.append(".*")
+            i += 2
+            continue
+        if ch == "*":
+            regex_parts.append("[^/]*")
+        elif ch == "?":
+            regex_parts.append("[^/]")
+        elif ch == "[":
+            end = pattern.find("]", i + 1)
+            if end != -1:
+                regex_parts.append(pattern[i : end + 1])
+                i = end + 1
+                continue
+            regex_parts.append(re.escape(ch))
+        else:
+            regex_parts.append(re.escape(ch))
+        i += 1
+    regex_parts.append("$")
+    return re.match("".join(regex_parts), path) is not None
+
+
+def _resolve_effective_headers(header_rules: list[dict], path: str) -> dict[str, str]:
+    """Evaluate Firebase Hosting header rules sequentially; later matching rules override earlier values."""
+    effective: dict[str, str] = {}
+    for rule in header_rules:
+        source = rule.get("source", "")
+        if source and _firebase_glob_matches(source, path):
+            for hdr in rule.get("headers", []):
+                effective[hdr["key"]] = hdr["value"]
+    return effective
 
 
 def _parse_csp(csp_value: str) -> dict[str, list[str]]:
@@ -121,8 +173,10 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
             "**/*.html",
             "/",
             "/es/",
+            "/pt/",
             "/games/*_d[1-7].html",
             "/es/games/*_d[1-7].html",
+            "/pt/games/*_d[1-7].html",
         ):
             self.assertIn(expected_source, sources)
 
@@ -148,23 +202,29 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
     def test_directory_index_hubs_have_must_revalidate_cache_headers(self):
         from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS
 
-        expected_sources: set[str] = {"/", "/es/"}
-        non_hub_top_dirs = {"games", "assets", "es"}
+        expected_sources: set[str] = {"/", "/es/", "/pt/"}
+        non_hub_top_dirs = {"games", "assets", "es", "pt"}
         for dirname in ALLOWED_PUBLIC_DIRS:
             if dirname in non_hub_top_dirs:
                 continue
             expected_sources.add(f"/{dirname}/**")
 
-        es_dir = REPO_ROOT / "es"
-        for subdir in sorted(p for p in es_dir.iterdir() if p.is_dir()):
-            if subdir.name.startswith(".") or subdir.name == "games":
-                continue
-            expected_sources.add(f"/es/{subdir.name}/**")
+        for locale in ("es", "pt"):
+            locale_dir = REPO_ROOT / locale
+            for subdir in sorted(p for p in locale_dir.iterdir() if p.is_dir()):
+                if subdir.name.startswith(".") or subdir.name == "games":
+                    continue
+                expected_sources.add(f"/{locale}/{subdir.name}/**")
 
         rules_by_source = {
             r.get("source"): {h["key"]: h["value"] for h in r.get("headers", [])}
             for r in self.header_rules
         }
+        self.assertNotIn(
+            "/pt/**",
+            rules_by_source,
+            "Broad '/pt/**' rule overrides '/pt/manifest.json' Cache-Control; use explicit '/pt/<hub>/**' rules instead",
+        )
         for source in sorted(expected_sources):
             self.assertIn(
                 source,
@@ -175,6 +235,29 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 rules_by_source[source].get("Cache-Control"),
                 "public, max-age=0, must-revalidate",
                 f"Expected must-revalidate Cache-Control for staged hub route: {source}",
+            )
+
+    def test_effective_sequential_cache_headers_for_manifests_and_pt_routes(self):
+        for manifest_path in ("/manifest.json", "/es/manifest.json", "/pt/manifest.json"):
+            headers = _resolve_effective_headers(self.header_rules, manifest_path)
+            self.assertEqual(
+                headers.get("Cache-Control"),
+                "public, max-age=300, stale-while-revalidate=86400",
+                f"Unexpected effective Cache-Control for {manifest_path}: {headers.get('Cache-Control')!r}",
+            )
+
+        for html_or_hub_path in (
+            "/pt/",
+            "/pt/index.html",
+            "/pt/ligas/brasileirao/",
+            "/pt/clubes/flamengo/",
+            "/pt/selecoes/brasil/",
+        ):
+            headers = _resolve_effective_headers(self.header_rules, html_or_hub_path)
+            self.assertEqual(
+                headers.get("Cache-Control"),
+                "public, max-age=0, must-revalidate",
+                f"Unexpected effective Cache-Control for {html_or_hub_path}: {headers.get('Cache-Control')!r}",
             )
 
 

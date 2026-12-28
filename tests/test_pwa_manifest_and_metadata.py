@@ -38,15 +38,20 @@ def resolve_manifest_asset(root: Path, manifest_url: str, src: str) -> Path:
 
 
 def iter_present_manifests(root: Path) -> list[tuple[str, str, Path]]:
-    """Return (rel_path, canonical_url, full_path) for manifest.json and optional es/manifest.json."""
+    """Return (rel_path, canonical_url, full_path) for manifest.json and optional es/ and pt/ manifests."""
     manifests = [
         ("manifest.json", "https://playmaker.best/manifest.json", root / "manifest.json"),
     ]
-    es_manifest = root / "es" / "manifest.json"
-    if es_manifest.is_file():
-        manifests.append(
-            ("es/manifest.json", "https://playmaker.best/es/manifest.json", es_manifest)
-        )
+    for locale in ("es", "pt"):
+        locale_manifest = root / locale / "manifest.json"
+        if locale_manifest.is_file():
+            manifests.append(
+                (
+                    f"{locale}/manifest.json",
+                    f"https://playmaker.best/{locale}/manifest.json",
+                    locale_manifest,
+                )
+            )
     return manifests
 
 
@@ -113,6 +118,12 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                         data.get("start_url"), "/es/?utm_source=pwa&utm_medium=homescreen"
                     )
                     self.assertEqual(data.get("scope"), "/es/")
+                elif rel_path == "pt/manifest.json":
+                    self.assertEqual(data.get("lang"), "pt-BR")
+                    self.assertEqual(
+                        data.get("start_url"), "/pt/?utm_source=pwa&utm_medium=homescreen"
+                    )
+                    self.assertEqual(data.get("scope"), "/pt/")
 
     def test_manifest_icons_exist_and_match_png_dimensions(self) -> None:
         """Every PNG icon in manifest.json (and es/manifest.json) exists and matches its IHDR dimensions."""
@@ -155,6 +166,7 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
         """Staged dist/ contains manifests, icons, sw.js, offline pages, and aligned HTML PWA <head> tags across all staged pages."""
         games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
         has_es_manifest = (REPO_ROOT / "es" / "manifest.json").is_file()
+        has_pt_manifest = (REPO_ROOT / "pt" / "manifest.json").is_file()
 
         with tempfile.TemporaryDirectory() as tmp:
             dist_dir = Path(tmp) / "dist"
@@ -166,6 +178,7 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                 "sw.js",
                 "offline.html",
                 "es/offline.html",
+                "pt/offline.html",
             ):
                 self.assertTrue(
                     (dist_dir / required_file).is_file(),
@@ -176,8 +189,13 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                     (dist_dir / "es" / "manifest.json").is_file(),
                     "Missing es/manifest.json in staged dist/",
                 )
+            if has_pt_manifest:
+                self.assertTrue(
+                    (dist_dir / "pt" / "manifest.json").is_file(),
+                    "Missing pt/manifest.json in staged dist/",
+                )
 
-            # Every icon referenced by staged manifests must exist in dist/ with valid PNG header
+            # Every icon and screenshot referenced by staged manifests must exist in dist/ with valid PNG header
             for rel_path, manifest_url, full_path in iter_present_manifests(dist_dir):
                 manifest_data = json.loads(full_path.read_text(encoding="utf-8"))
                 for icon in manifest_data.get("icons", []):
@@ -188,9 +206,17 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                     )
                     w, h = read_png_dimensions(staged_icon)
                     self.assertEqual(f"{w}x{h}", icon["sizes"])
+                for shot in manifest_data.get("screenshots", []):
+                    staged_shot = resolve_manifest_asset(dist_dir, manifest_url, shot["src"])
+                    self.assertTrue(
+                        staged_shot.is_file(),
+                        f"Staged {rel_path} screenshot missing in dist/: {shot['src']}",
+                    )
+                    w, h = read_png_dimensions(staged_shot)
+                    self.assertEqual(f"{w}x{h}", shot["sizes"])
 
             # Core lobby and active game pages must exist in staged dist/
-            core_pages = ["index.html", "es/index.html"]
+            core_pages = ["index.html", "es/index.html", "pt/index.html"]
             for game in games:
                 core_pages.append(game["link"].lstrip("/"))
                 core_pages.append(game["link_es"].lstrip("/"))
@@ -220,11 +246,15 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
             dist_dir = Path(tmp) / "dist"
             (dist_dir / "assets").mkdir(parents=True)
             (dist_dir / "es").mkdir(parents=True)
+            (dist_dir / "pt").mkdir(parents=True)
             (dist_dir / "manifest.json").write_text(
                 json.dumps({"name": "Playmaker", "theme_color": "#f8fafc"}), encoding="utf-8"
             )
             (dist_dir / "es" / "manifest.json").write_text(
                 json.dumps({"name": "Playmaker ES", "theme_color": "#f8fafc"}), encoding="utf-8"
+            )
+            (dist_dir / "pt" / "manifest.json").write_text(
+                json.dumps({"name": "Playmaker PT", "theme_color": "#f8fafc"}), encoding="utf-8"
             )
             (dist_dir / "assets" / "apple-touch-icon.png").write_bytes(b"png")
 
@@ -248,15 +278,34 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
             (dist_dir / "es" / "index.html").write_text(
                 _page("/es/manifest.json"), encoding="utf-8"
             )
+            (dist_dir / "pt" / "index.html").write_text(
+                _page("/pt/manifest.json"), encoding="utf-8"
+            )
             (dist_dir / "offline.html").write_text(
                 _page("/manifest.json", include_buffer=False), encoding="utf-8"
             )
             (dist_dir / "es" / "offline.html").write_text(
                 _page("/es/manifest.json", include_buffer=False), encoding="utf-8"
             )
+            (dist_dir / "pt" / "offline.html").write_text(
+                _page("/pt/manifest.json", include_buffer=False), encoding="utf-8"
+            )
             errors, checked = _verify_staged_html_pwa_metadata(dist_dir)
             self.assertEqual(errors, [], f"Expected clean baseline, got: {errors}")
-            self.assertEqual(checked, 4)
+            self.assertEqual(checked, 6)
+
+            # 0. Locale manifest theme_color drift
+            (dist_dir / "pt" / "manifest.json").write_text(
+                json.dumps({"name": "Playmaker PT", "theme_color": "#0e0e0e"}), encoding="utf-8"
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("pt/manifest.json" in err and "theme_color" in err for err in errors),
+                f"Expected PT manifest theme_color drift error, got: {errors}",
+            )
+            (dist_dir / "pt" / "manifest.json").write_text(
+                json.dumps({"name": "Playmaker PT", "theme_color": "#f8fafc"}), encoding="utf-8"
+            )
 
             # 1. Spanish page pointing to English /manifest.json
             (dist_dir / "es" / "index.html").write_text(_page("/manifest.json"), encoding="utf-8")
@@ -345,6 +394,8 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
             "templates/offline/offline.html",
             "offline.html",
             "es/offline.html",
+            "pt/offline.html",
+            "pt/index.html",
         ]
         for rel_path in source_targets:
             with self.subTest(target=rel_path):
@@ -389,6 +440,63 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                     expected_dark_hex,
                     f"Staged {rel_html} dark theme-color {match.group(1)!r} != --fa-bg-rgb {expected_dark_hex!r}",
                 )
+
+    def test_pt_manifest_generator_and_staging_verifier_reject_drift(self) -> None:
+        """generate_pt_manifest matches committed pt/manifest.json and _verify_pt_pilot_and_latam_hubs catches drift."""
+        import fetch_daily
+        from scripts.stage_hosting_dist import _verify_pt_pilot_and_latam_hubs
+
+        committed_pt = (REPO_ROOT / "pt" / "manifest.json").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            generated_path = Path(fetch_daily.generate_pt_manifest(root_dir=str(tmp_path)))
+            self.assertEqual(
+                generated_path.read_text(encoding="utf-8"),
+                committed_pt,
+                "Committed pt/manifest.json has drifted from fetch_daily.generate_pt_manifest()",
+            )
+
+            dist_dir = tmp_path / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            self.assertEqual(_verify_pt_pilot_and_latam_hubs(dist_dir), [])
+
+            pt_manifest_path = dist_dir / "pt" / "manifest.json"
+            base_manifest = json.loads(pt_manifest_path.read_text(encoding="utf-8"))
+
+            # 1. Missing 1024x1024 icon
+            mutated = json.loads(json.dumps(base_manifest))
+            mutated["icons"] = [i for i in mutated["icons"] if i.get("sizes") != "1024x1024"]
+            pt_manifest_path.write_text(json.dumps(mutated), encoding="utf-8")
+            errs = _verify_pt_pilot_and_latam_hubs(dist_dir)
+            self.assertTrue(any("1024x1024" in e or "5 icons" in e for e in errs), errs)
+
+            # 2. Missing screenshots
+            mutated = json.loads(json.dumps(base_manifest))
+            mutated["screenshots"] = []
+            pt_manifest_path.write_text(json.dumps(mutated), encoding="utf-8")
+            errs = _verify_pt_pilot_and_latam_hubs(dist_dir)
+            self.assertTrue(any("screenshots" in e for e in errs), errs)
+
+            # 3. Invalid shortcut URL
+            mutated = json.loads(json.dumps(base_manifest))
+            mutated["shortcuts"][0]["url"] = "/games/top_transfers.html"
+            pt_manifest_path.write_text(json.dumps(mutated), encoding="utf-8")
+            errs = _verify_pt_pilot_and_latam_hubs(dist_dir)
+            self.assertTrue(any("shortcut url" in e for e in errs), errs)
+
+            # 4. Wrong scope
+            mutated = json.loads(json.dumps(base_manifest))
+            mutated["scope"] = "/"
+            pt_manifest_path.write_text(json.dumps(mutated), encoding="utf-8")
+            errs = _verify_pt_pilot_and_latam_hubs(dist_dir)
+            self.assertTrue(any("scope='/pt/'" in e for e in errs), errs)
+
+            # 5. Drifted theme_color
+            mutated = json.loads(json.dumps(base_manifest))
+            mutated["theme_color"] = "#0e0e0e"
+            pt_manifest_path.write_text(json.dumps(mutated), encoding="utf-8")
+            errs = _verify_pt_pilot_and_latam_hubs(dist_dir)
+            self.assertTrue(any("theme_color" in e for e in errs), errs)
 
 
 if __name__ == "__main__":
