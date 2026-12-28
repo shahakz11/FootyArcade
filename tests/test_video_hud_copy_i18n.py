@@ -601,5 +601,42 @@ class TestPlayedWithCompoundSurnames365Days(unittest.TestCase):
         self.assertEqual(compound_days, 41)
 
 
+class TestPortugueseVideoHudCopyI18n(unittest.TestCase):
+    def test_portuguese_country_names_and_career_flight_labels(self):
+        self.assertEqual(localize_country_name("England", lang="pt"), "Inglaterra")
+        self.assertEqual(localize_country_name("Germany", lang="pt"), "Alemanha")
+        self.assertEqual(localize_country_name("Spain", lang="pt"), "Espanha")
+        self.assertEqual(localize_country_name("Brazil", lang="pt"), "Brasil")
+        self.assertEqual(localize_country_name("Netherlands", lang="pt"), "Países Baixos")
+        self.assertEqual(localize_country_name("France", lang="pt-BR"), "França")
+
+        self.assertEqual(get_career_flight_mystery_header("pt"), "ADIVINHE O JOGADOR")
+        self.assertEqual(get_career_flight_mystery_header("pt-BR"), "ADIVINHE O JOGADOR")
+        self.assertEqual(get_career_flight_outro_status_label("pt"), "COMPLETO")
+
+    def test_portuguese_ugc_nationality_prompt_lines(self):
+        line1, line2 = format_ugc_nationality_prompt_lines(
+            "Barcelona", "Brazil", lang="pt", strict=True
+        )
+        self.assertIn("jogador", line1.lower())
+        self.assertIn("Barcelona", line2)
+        self.assertNotIn("Name ONE", line1)
+
+    def test_portuguese_played_with_title_length_under_95_chars(self):
+        with open(ROOT_DIR / "daily_played_with_games.csv", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+
+        by_day: dict[int, list[dict[str, str]]] = {}
+        for row in rows:
+            by_day.setdefault(int(row["game_day"]), []).append(row)
+
+        for day, day_rows in sorted(by_day.items()):
+            day_rows.sort(key=lambda r: int(r["step_number"]))
+            s4 = extract_player_surname(day_rows[3]["teammate_name"].strip())
+            s5 = extract_player_surname(day_rows[4]["teammate_name"].strip())
+            title_pt = f"QUEM SOU EU? #{day} | Joguei com {s4} e {s5}... Adivinha? ⚽️ #Shorts"
+            self.assertLess(len(title_pt), 95, f"Day {day} PT title >= 95 chars: {title_pt}")
+
+
 if __name__ == "__main__":
     unittest.main()

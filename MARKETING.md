@@ -1,8 +1,8 @@
 # 📢 Playmaker — Brand Identity & Marketing Kit
 
-This document provides the official **Editorial Emerald** brand design tokens, typography specifications, bilingual EN/ES marketing asset catalog, and press kit links for **Playmaker** (`https://playmaker.best`).
+This document provides the official **Editorial Emerald** brand design tokens, typography specifications, trilingual EN/ES/PT-BR marketing asset catalog, and press kit links for **Playmaker** (`https://playmaker.best`).
 
-Single source of truth for dark-surface video/carousel tokens: [`brand_tokens.json`](brand_tokens.json) (mirrored by `scripts/brand_tokens.py`, `video_engine/src/theme.ts`, `marketing.html`, and `es/marketing.html`).
+Single source of truth for dark-surface video/carousel tokens: [`brand_tokens.json`](brand_tokens.json) (mirrored by `scripts/brand_tokens.py`, `video_engine/src/theme.ts`, `marketing.html`, `es/marketing.html`, and `pt/marketing.html`).
 
 ---
 
@@ -47,11 +47,13 @@ Spoiler-free social result cards exported directly from Playmaker's Canvas 2D re
   - `assets/marketing/scorecard_h2h_es.png` — Tarjeta H2H Pasar y Jugar (`1080 x 1080 px`)
   - `assets/marketing/scorecard_open_challenge_es.png` — Tarjeta Reto Abierto (`1080 x 1080 px`)
 
-### 3. Social Sharing & WhatsApp Preview Banner
-- **File**: `assets/social_share.png`
-- **Dimensions**: `1200 x 630 px` (Standard 1.91:1 OpenGraph ratio)
-- **File Size**: `< 300 KB` limit enforced for instant WhatsApp card rendering
-- **Usage**: Used in `og:image` and `twitter:image` across game templates and `index.html`.
+### 3. Social Sharing, OpenGraph & WhatsApp Preview Cards
+- **Default OpenGraph Cards (`1200 x 630 px`)**:
+  - **English**: `assets/og/default-en.png`
+  - **Spanish**: `assets/og/default-es.png`
+  - **Brazilian Portuguese**: `assets/og/default-pt.png` (generated dynamically via `scripts/build_og_images.py` with active 12-mode count)
+- **Fallback Social Banner**: `assets/social_share.png` (`1200 x 630 px`, `< 300 KB` limit enforced for instant WhatsApp card rendering)
+- **Usage**: Used in `og:image` and `twitter:image` across game templates, lobby pages, and press kits.
 
 ### 4. High-Resolution Banner Ad (16:9)
 - **English**: `assets/marketing/banner_ad_16_9.png` (`1376 x 768 px`)
@@ -91,9 +93,10 @@ python3 fetch_daily.py
 
 ---
 
-## 🌐 Bilingual Press & Marketing Showcase Pages
+## 🌐 Trilingual Press & Marketing Showcase Pages
 
 - **English Press Kit**: `marketing.html` (`https://playmaker.best/marketing.html`)
 - **Spanish Press Kit**: `es/marketing.html` (`https://playmaker.best/es/marketing.html`)
+- **Brazilian Portuguese Press Kit**: `pt/marketing.html` (`https://playmaker.best/pt/marketing.html`)
 
-Both pages provide a complete visual showcase of the Editorial Emerald brand identity, all 12 daily football trivia modes, and direct one-click downloads for localized EN and ES marketing assets.
+All three pages provide a complete visual showcase of the Editorial Emerald brand identity, all 12 daily football trivia modes, reciprocal `hreflang` links (`en`, `es`, `pt-BR`, `x-default`), and direct one-click downloads for localized EN, ES, and PT-BR marketing assets.

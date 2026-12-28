@@ -2177,19 +2177,148 @@ SPANISH_DETECTION_PHRASES = (
     "es facil",
 )
 
-CHATTER_WORDS |= SPANISH_CHATTER_WORDS
+# Unambiguous Portuguese tokens used for comment language detection
+PORTUGUESE_DETECTION_TOKENS = {
+    "acho",
+    "voce",
+    "voces",
+    "nao",
+    "sim",
+    "tambem",
+    "entao",
+    "melhor",
+    "maior",
+    "jogador",
+    "futebol",
+    "lenda",
+    "craque",
+    "irmao",
+    "goleiro",
+    "zagueiro",
+    "selecao",
+    "parceiro",
+    "pra",
+    "meu",
+    "minha",
+    "nosso",
+    "nossa",
+    "isso",
+    "esse",
+    "essa",
+    "hoje",
+    "demais",
+    "exato",
+    "acertei",
+    "acertou",
+    "brabo",
+    "galera",
+    "rapaziada",
+    "sempre",
+    "obrigado",
+    "valeu",
+    "certeza",
+    "duvida",
+    "ninguem",
+    "alguem",
+    "tudo",
+    "muito",
+    "muita",
+    "ainda",
+    "quem",
+    "onde",
+    "velho",
+}
+
+PORTUGUESE_CHATTER_WORDS = {
+    "o",
+    "a",
+    "os",
+    "as",
+    "e",
+    "eh",
+    "de",
+    "do",
+    "da",
+    "dos",
+    "das",
+    "em",
+    "no",
+    "na",
+    "com",
+    "sem",
+    "por",
+    "para",
+    "eu",
+    "ele",
+    "ela",
+    "que",
+    "so",
+    "tem",
+    "pode",
+    "ser",
+    "foi",
+    "era",
+    "um",
+    "uma",
+    "claro",
+    "obvio",
+    "facil",
+    "dificil",
+    "mano",
+    "cara",
+    "fala",
+    "pelo",
+    "pela",
+    "toda",
+    "todo",
+    "ja",
+    "ate",
+    "mas",
+    "mais",
+} | PORTUGUESE_DETECTION_TOKENS
+
+# Unambiguous multi-word Portuguese phrases used for language detection
+PORTUGUESE_DETECTION_PHRASES = (
+    "com certeza",
+    "sem duvida",
+    "para mim",
+    "pra mim",
+    "eu acho",
+    "acho que",
+    "o melhor",
+    "a melhor",
+    "muito facil",
+    "facil demais",
+    "claro que sim",
+    "so pode ser",
+    "tem que ser",
+    "com toda certeza",
+    "nao e possivel",
+)
+
+CHATTER_WORDS |= SPANISH_CHATTER_WORDS | PORTUGUESE_CHATTER_WORDS
 
 
 def detect_comment_language(comment_text, caption_or_title="", matched_player=None):
-    """Detects whether to reply in Spanish ('es') or English ('en').
+    """Detects whether to reply in Portuguese ('pt'), Spanish ('es'), or English ('en').
 
-    Anchors to parent caption cues (Spanish URL markers and Spanish punctuation)
-    before checking comment-level Spanish punctuation, unambiguous multi-word
-    Spanish phrases, and unambiguous Spanish tokens (excluding tokens belonging
-    to ``matched_player`` when provided).
+    Anchors to parent caption cues (URL markers, hashtags, and punctuation)
+    before checking comment-level punctuation/diacritics, unambiguous multi-word
+    phrases, and unambiguous language tokens (excluding tokens belonging to
+    ``matched_player`` when provided).
     """
     raw_caption = str(caption_or_title or "")
     caption_lower = raw_caption.lower()
+    if (
+        "/pt/" in caption_lower
+        or "utm_content=pt" in caption_lower
+        or "playmaker.best/pt" in caption_lower
+        or any(
+            marker in caption_lower
+            for marker in ("#futebol", "#quizdefutebol", "#triviafutebol", "#brasileirao")
+        )
+    ):
+        return "pt"
     if (
         "/es/" in caption_lower
         or "utm_content=es" in caption_lower
@@ -2211,6 +2340,15 @@ def detect_comment_language(comment_text, caption_or_title="", matched_player=No
             ) not in player_tokens:
                 return "es"
 
+    if any(ch in raw_comment for ch in ("ã", "õ", "ç", "Ã", "Õ", "Ç")):
+        if not player_tokens:
+            return "pt"
+        for raw_word in re.findall(r"[^\s]+", raw_comment):
+            if any(ch in raw_word for ch in ("ã", "õ", "ç", "Ã", "Õ", "Ç")) and normalize_text(
+                raw_word
+            ) not in player_tokens:
+                return "pt"
+
     norm_comment = normalize_text(raw_comment)
     if norm_comment:
         words = norm_comment.split()
@@ -2220,8 +2358,12 @@ def detect_comment_language(comment_text, caption_or_title="", matched_player=No
             padded = f" {' '.join(words)} "
             if any(f" {phrase} " in padded for phrase in SPANISH_DETECTION_PHRASES):
                 return "es"
+            if any(f" {phrase} " in padded for phrase in PORTUGUESE_DETECTION_PHRASES):
+                return "pt"
             if any(w in SPANISH_DETECTION_TOKENS for w in words):
                 return "es"
+            if any(w in PORTUGUESE_DETECTION_TOKENS for w in words):
+                return "pt"
 
     return "en"
 

@@ -83,6 +83,11 @@ UI_COPY: dict[str, dict[str, str]] = {
         "footer_cta_text": "💬 DEJA LOS NOMBRES EN COMENTARIOS 👇",
         "footer_btn_text": get_this_and_that_footer_btn_text("es"),
     },
+    "pt": {
+        "header_prompt": "CONSEGUE CITAR OS JOGADORES QUE CUMPREM AS DUAS?",
+        "footer_cta_text": "💬 DEIXE OS NOMES NOS COMENTÁRIOS 👇",
+        "footer_btn_text": get_this_and_that_footer_btn_text("pt"),
+    },
 }
 
 CRITERIA_SUB_LABELS: dict[str, dict[str, str]] = {
@@ -99,6 +104,13 @@ CRITERIA_SUB_LABELS: dict[str, dict[str, str]] = {
         "trophy": "GANÓ",
         "league": "JUGÓ EN",
         "custom": "CRITERIO",
+    },
+    "pt": {
+        "club": "JOGOU NO",
+        "nation": "SELEÇÃO",
+        "trophy": "VENCEU",
+        "league": "JOGOU NA",
+        "custom": "CRITÉRIO",
     },
 }
 
@@ -269,13 +281,17 @@ def format_footer_cta_text(remaining_count: int, lang: str = "en") -> str:
         if remaining_count == 1:
             return "💬 ¿QUIÉN ES EL ÚLTIMO JUGADOR? COMENTA 👇"
         return f"💬 ¿NOMBRAS A LOS {remaining_count} QUE FALTAN? COMENTA 👇"
+    if norm_lang == "pt":
+        if remaining_count == 1:
+            return "💬 QUEM É O ÚLTIMO JOGADOR? COMENTE 👇"
+        return f"💬 CITA OS OUTROS {remaining_count}? COMENTE 👇"
     if remaining_count == 1:
         return "💬 CAN YOU NAME THE LAST MYSTERY PLAYER? 👇"
     return f"💬 CAN YOU NAME THE OTHER {remaining_count}? COMMENT 👇"
 
 
 def format_position_pill(position: str | None, lang: str = "en") -> str:
-    """Returns localized 3-letter position pill (FWD/MID/DEF for EN, DEL/MED/DEF for ES)."""
+    """Returns localized 3-letter position pill (FWD/MID/DEF for EN, DEL/MED/DEF for ES, ATA/MEI/DEF for PT)."""
     norm_lang = normalize_lang(lang)
     pos = str(position or "").strip()
     if norm_lang == "es":
@@ -283,6 +299,12 @@ def format_position_pill(position: str | None, lang: str = "en") -> str:
             return "DEL"
         if pos == "Midfield":
             return "MED"
+        return "DEF"
+    if norm_lang == "pt":
+        if pos == "Attack":
+            return "ATA"
+        if pos == "Midfield":
+            return "MEI"
         return "DEF"
     if pos == "Attack":
         return "FWD"
@@ -354,7 +376,14 @@ def resolve_criteria_info(statement: str, lang: str = "en") -> dict:
     if s.startswith("Represented ") and "internationally" in s:
         nat = s.replace("Represented ", "", 1).replace(" internationally", "").strip()
         flag = FLAG_EMOJIS.get(nat, "🌍")
-        display_nat = translate_nationality_es(nat) if norm_lang == "es" else nat
+        if norm_lang == "es":
+            display_nat = translate_nationality_es(nat)
+        elif norm_lang == "pt":
+            from scripts.video_copy_i18n import localize_country_name
+
+            display_nat = localize_country_name(nat, lang="pt")
+        else:
+            display_nat = nat
         return {
             "type": "nation",
             "sub": labels["nation"],
@@ -552,13 +581,15 @@ def prepare_stadium_html(
     cta_by_remaining = {
         rem: format_footer_cta_text(rem, lang=norm_lang) for rem in range(0, player_count + 1)
     }
-    go_label = "¡YA!" if norm_lang == "es" else "GO!"
+    go_label = "¡YA!" if norm_lang == "es" else ("VAI!" if norm_lang == "pt" else "GO!")
 
     html = inject_base_href(template_html, base_dir=base_dir)
-    html = html.replace("{html_lang}", norm_lang)
-    html = html.replace('<html lang="en">', f'<html lang="{norm_lang}">', 1)
+    html = html.replace("{html_lang}", "pt-BR" if norm_lang == "pt" else norm_lang)
+    html = html.replace(
+        '<html lang="en">', f'<html lang="{"pt-BR" if norm_lang == "pt" else norm_lang}">', 1
+    )
     html = html.replace("{header_prompt}", copy["header_prompt"])
-    html = html.replace("{connector_and}", "Y" if norm_lang == "es" else "&")
+    html = html.replace("{connector_and}", "Y" if norm_lang == "es" else ("E" if norm_lang == "pt" else "&"))
     html = html.replace(
         "{footer_cta_text}",
         format_footer_cta_text(final_remaining, lang=norm_lang)
@@ -858,7 +889,7 @@ async def render_video(
             }
         )
 
-    lang_suffix = "_es" if norm_lang == "es" else ""
+    lang_suffix = f"_{norm_lang}" if norm_lang in ("es", "pt") else ""
     final_out = output_mp4 or f"output_this_and_that_day_{game_day}{lang_suffix}.mp4"
     out_dir = os.path.dirname(os.path.abspath(final_out))
     if out_dir:
@@ -980,7 +1011,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--day", type=int, default=2)
     parser.add_argument("--output", type=str, default="test_animated_this_and_that_tight.mp4")
-    parser.add_argument("--lang", type=str, choices=["en", "es"], default="en")
+    parser.add_argument("--lang", type=str, choices=["en", "es", "pt"], default="en")
     parser.add_argument("--audio", type=str, default=None, help="Path to custom music WAV bed")
     args = parser.parse_args()
 

@@ -747,23 +747,55 @@ class LineUpVideoExtractor:
         "TACTICAL SHOWDOWN": "DUELO TÁCTICO",
     }
 
+    ROUND_LABEL_PT_MAP: dict[str, str] = {
+        "GOALKEEPER BATTLE": "DUELO DE GOLEIROS",
+        "CENTRE-BACK CLASH": "CHOQUE DE ZAGUEIROS",
+        "RIGHT-BACK SHOWDOWN": "DUELO DE LATERAIS DIREITOS",
+        "LEFT-BACK SHOWDOWN": "DUELO DE LATERAIS ESQUERDOS",
+        "FULL-BACK SHOWDOWN": "DUELO DE LATERAIS",
+        "DEFENSIVE ROCK": "MURALHA DEFENSIVA",
+        "DEFENSIVE MIDFIELD ANCHOR": "DUELO DE VOLANTES",
+        "ATTACKING MIDFIELD CREATOR": "DUELO DE MEIAS OFENSIVOS",
+        "MIDFIELD MAESTRO": "DUELO DE MEIO-CAMPISTAS",
+        "MIDFIELD ENGINE": "MOTOR DO MEIO-CAMPO",
+        "MIDFIELD BATTLE": "DUELO NO MEIO-CAMPO",
+        "WING WIZARD SHOWDOWN": "DUELO DE PONTAS",
+        "STRIKE FORCE CLASH": "CHOQUE DE ATACANTES",
+        "FORWARD FIREPOWER CLASH": "DUELO DE ATACANTES",
+        "CLASH OF TITANS": "CHOQUE DE TITÃS",
+        "FLANK BATTLE": "DUELO PELAS PONTAS",
+        "TACTICAL SHOWDOWN": "DUELO TÁTICO",
+    }
+
+    @staticmethod
+    def _norm_lang(lang: str = "en") -> str:
+        raw = str(lang or "").strip().replace("_", "-").lower()
+        if raw == "es" or raw.startswith("es-"):
+            return "es"
+        if raw == "pt" or raw.startswith("pt-"):
+            return "pt"
+        return "en"
+
     def _determine_round_label(
         self, h: dict[str, Any], a: dict[str, Any], lang: str = "en"
     ) -> tuple[str, str]:
         """Generates localized round label and overall position zone (GK, DEF, MID, FWD)."""
-        is_es = str(lang or "").strip().lower() == "es"
+        norm_lang = self._norm_lang(lang)
         h_pos = h["position"]
         a_pos = a["position"]
         h_zone = h["zone"]
         a_zone = a["zone"]
 
         is_puzzle = h["is_hidden_starter"] or a["is_hidden_starter"]
-        puzzle_tag = (" (OCULTO)" if is_es else " (MISSING)") if is_puzzle else ""
+        puzzle_tag = (" (OCULTO)" if norm_lang in ("es", "pt") else " (MISSING)") if is_puzzle else ""
 
         def _localize(base_label: str) -> str:
-            translated = (
-                self.ROUND_LABEL_ES_MAP.get(base_label, base_label) if is_es else base_label
-            )
+            if norm_lang == "es":
+                translated = self.ROUND_LABEL_ES_MAP.get(base_label, base_label)
+            elif norm_lang == "pt":
+                translated = self.ROUND_LABEL_PT_MAP.get(base_label, base_label)
+            else:
+                translated = base_label
             return f"{translated}{puzzle_tag}"
 
         if h_zone == "GK" and a_zone == "GK":
@@ -830,7 +862,9 @@ class LineUpVideoExtractor:
         Determines round winner based on peak market value, or career G+A if tied.
         Returns decision dictionary with winning side, localized criterion, and stat margin.
         """
-        is_es = str(lang or "").strip().lower() == "es"
+        norm_lang = self._norm_lang(lang)
+        is_es = norm_lang == "es"
+        is_pt = norm_lang == "pt"
         left_val = float(
             player_left.get("peak_market_value") or player_left.get("market_value_eur") or 0.0
         )
@@ -844,20 +878,20 @@ class LineUpVideoExtractor:
             diff = left_val - right_val
             margin_str = (
                 f"+{format_currency_eur(diff)} valor máximo"
-                if is_es
+                if (is_es or is_pt)
                 else f"+{format_currency_eur(diff)} peak value"
             )
-            criterion = "Valor Máximo de Mercado" if is_es else "Career Peak Market Value"
+            criterion = "Valor Máximo de Mercado" if (is_es or is_pt) else "Career Peak Market Value"
         elif right_val > left_val:
             selected_side = "right"
             winner = player_right
             diff = right_val - left_val
             margin_str = (
                 f"+{format_currency_eur(diff)} valor máximo"
-                if is_es
+                if (is_es or is_pt)
                 else f"+{format_currency_eur(diff)} peak value"
             )
-            criterion = "Valor Máximo de Mercado" if is_es else "Career Peak Market Value"
+            criterion = "Valor Máximo de Mercado" if (is_es or is_pt) else "Career Peak Market Value"
         else:
             # Tied on peak market value: compare career total goals + assists
             left_ga = player_left.get("career_goals", 0) + player_left.get("career_assists", 0)
@@ -867,14 +901,30 @@ class LineUpVideoExtractor:
                 selected_side = "left"
                 winner = player_left
                 diff = left_ga - right_ga
-                margin_str = f"+{diff} G+A en carrera" if is_es else f"+{diff} career G+A"
-                criterion = "Goles + Asistencias" if is_es else "Career Goals + Assists"
+                margin_str = (
+                    f"+{diff} G+A en carrera"
+                    if is_es
+                    else (f"+{diff} G+A na carreira" if is_pt else f"+{diff} career G+A")
+                )
+                criterion = (
+                    "Goles + Asistencias"
+                    if is_es
+                    else ("Gols + Assistências" if is_pt else "Career Goals + Assists")
+                )
             elif right_ga > left_ga:
                 selected_side = "right"
                 winner = player_right
                 diff = right_ga - left_ga
-                margin_str = f"+{diff} G+A en carrera" if is_es else f"+{diff} career G+A"
-                criterion = "Goles + Asistencias" if is_es else "Career Goals + Assists"
+                margin_str = (
+                    f"+{diff} G+A en carrera"
+                    if is_es
+                    else (f"+{diff} G+A na carreira" if is_pt else f"+{diff} career G+A")
+                )
+                criterion = (
+                    "Goles + Asistencias"
+                    if is_es
+                    else ("Gols + Assistências" if is_pt else "Career Goals + Assists")
+                )
             else:
                 # Still tied: compare career appearances or default to home player
                 left_apps = player_left.get("career_apps", 0)
@@ -883,13 +933,29 @@ class LineUpVideoExtractor:
                     selected_side = "right"
                     winner = player_right
                     diff = right_apps - left_apps
-                    margin_str = f"+{diff} partidos" if is_es else f"+{diff} career apps"
-                    criterion = "Partidos Jugados" if is_es else "Career Appearances"
+                    margin_str = (
+                        f"+{diff} partidos"
+                        if is_es
+                        else (f"+{diff} jogos" if is_pt else f"+{diff} career apps")
+                    )
+                    criterion = (
+                        "Partidos Jugados"
+                        if is_es
+                        else ("Jogos na Carreira" if is_pt else "Career Appearances")
+                    )
                 else:
                     selected_side = "left"
                     winner = player_left
-                    margin_str = "Estadísticas empatadas" if is_es else "Equal career stats"
-                    criterion = "Ventaja de Local" if is_es else "Home Ground Advantage"
+                    margin_str = (
+                        "Estadísticas empatadas"
+                        if is_es
+                        else ("Estatísticas empatadas" if is_pt else "Equal career stats")
+                    )
+                    criterion = (
+                        "Ventaja de Local"
+                        if is_es
+                        else ("Vantagem de Mandante" if is_pt else "Home Ground Advantage")
+                    )
 
         return {
             "selected_side": selected_side,
@@ -904,8 +970,9 @@ class LineUpVideoExtractor:
         Compiles the full LineUpVideoPayload for the requested game day.
         Contains rounds, rich player stats, club crests, and outro CTA.
         """
-        norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+        norm_lang = self._norm_lang(lang)
         is_es = norm_lang == "es"
+        is_pt = norm_lang == "pt"
         game = self.get_game_by_day(game_day)
 
         home_club_name = game.get("home_club_name", "Home FC")
@@ -1018,6 +1085,15 @@ class LineUpVideoExtractor:
                 "url": "https://playmaker.best/es",
                 "badge_label": "PLAYMAKER",
             }
+        elif is_pt:
+            outro_cta_obj = {
+                "start_sec": outro_start,
+                "duration_sec": outro_duration,
+                "headline": "QUEM VENCE ESTE DUELO H2H?",
+                "subheadline": "Deixe seu palpite polêmico nos comentários 👇",
+                "url": "https://playmaker.best/pt",
+                "badge_label": "PLAYMAKER",
+            }
         else:
             outro_cta_obj = {
                 "start_sec": outro_start,
@@ -1066,15 +1142,15 @@ def extract_lineup_video_payload(
     lang: str = "en",
 ) -> dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
-    norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+    norm_lang = LineUpVideoExtractor._norm_lang(lang)
     extractor = LineUpVideoExtractor()
     payload = extractor.extract_payload(game_day=game_day, lang=norm_lang)
 
     # Determine output path
     if out_path is None:
         filename = (
-            f"linemup_day_{game_day}_es.json"
-            if norm_lang == "es"
+            f"linemup_day_{game_day}_{norm_lang}.json"
+            if norm_lang in ("es", "pt")
             else f"linemup_day_{game_day}.json"
         )
         target_path = os.path.join(PAYLOADS_DIR, filename)
@@ -1112,8 +1188,8 @@ def main():
         "--lang",
         type=str,
         default="en",
-        choices=["en", "es"],
-        help="Content language for payload copy (en or es)",
+        choices=["en", "es", "pt"],
+        help="Content language for payload copy (en, es, or pt)",
     )
 
     args = parser.parse_args()
@@ -1123,8 +1199,8 @@ def main():
             game_day=args.day, out_path=args.out, print_stdout=args.print_stdout, lang=args.lang
         )
         default_name = (
-            f"linemup_day_{args.day}_es.json"
-            if args.lang == "es"
+            f"linemup_day_{args.day}_{args.lang}.json"
+            if args.lang in ("es", "pt")
             else f"linemup_day_{args.day}.json"
         )
         dest = args.out or os.path.join(PAYLOADS_DIR, default_name)

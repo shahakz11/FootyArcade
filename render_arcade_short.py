@@ -165,7 +165,9 @@ def render_transfer_card(
     """
     Renders an individual glassmorphism transfer card with official club crests.
     """
-    is_es = _normalize_lang(lang) == "es"
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
+    is_pt = norm_lang == "pt"
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -219,18 +221,25 @@ def render_transfer_card(
     font_player = get_font(34, bold=True, role="ui")
     if is_mystery:
         if mystery_countdown is not None and mystery_countdown > 0:
-            status_text = (
-                f"⏱️ ADIVINA EN {int(math.ceil(mystery_countdown))}s..."
-                if is_es
-                else f"⏱️ GUESS IN {int(math.ceil(mystery_countdown))}s..."
-            )
+            secs = int(math.ceil(mystery_countdown))
+            if is_es:
+                status_text = f"⏱️ ADIVINA EN {secs}s..."
+            elif is_pt:
+                status_text = f"⏱️ ADIVINHE EM {secs}s..."
+            else:
+                status_text = f"⏱️ GUESS IN {secs}s..."
             status_color = (255, 215, 0, 255)
         else:
-            status_text = "❓ ¿QUIÉN ES EL NÚMERO UNO? ❓" if is_es else "❓ WHO IS NUMBER ONE? ❓"
+            if is_es:
+                status_text = "❓ ¿QUIÉN ES EL NÚMERO UNO? ❓"
+            elif is_pt:
+                status_text = "❓ QUEM É O NÚMERO UM? ❓"
+            else:
+                status_text = "❓ WHO IS NUMBER ONE? ❓"
             status_color = rgba(DARK_EMERALD_RGB, 255)
         draw.text((center_x, 132), status_text, fill=status_color, font=font_player, anchor="mm")
     else:
-        default_verified = "✔ VERIFICADO" if is_es else "✔ VERIFIED"
+        default_verified = "✔ VERIFICADO" if (is_es or is_pt) else "✔ VERIFIED"
         name_str = f"✔ {player_name.upper()}" if player_name else default_verified
         draw.text(
             (center_x, 132),
@@ -247,7 +256,9 @@ def _build_mystery_spotlight_card_base(
     from_club, to_club, fee_str, card_width=CARD_WIDTH, card_height=400, lang="en"
 ):
     """Pre-renders the static portion of the Mystery Centerpiece Card."""
-    is_es = _normalize_lang(lang) == "es"
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
+    is_pt = norm_lang == "pt"
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -269,7 +280,9 @@ def _build_mystery_spotlight_card_base(
     font_head = get_font(28, bold=True, role="ui")
     draw.text(
         (card_width // 2, 37),
-        "🏆 #1 FICHAJE RÉCORD" if is_es else "🏆 #1 RECORD SIGNING",
+        "🏆 #1 FICHAJE RÉCORD"
+        if is_es
+        else ("🏆 #1 CONTRATAÇÃO RECORDE" if is_pt else "🏆 #1 RECORD SIGNING"),
         fill=rgba(DEEP_SLATE_RGB, 255),
         font=font_head,
         anchor="mm",
@@ -316,7 +329,9 @@ def _build_mystery_spotlight_card_base(
     font_teaser = get_font(30, bold=True, role="headline")
     draw.text(
         (center_x, 366),
-        "¿LO NOMBRAS ANTES DEL TIEMPO?" if is_es else "CAN YOU NAME HIM BEFORE TIME OUT?",
+        "¿LO NOMBRAS ANTES DEL TIEMPO?"
+        if is_es
+        else ("ACERTA ANTES DO TEMPO ACABAR?" if is_pt else "CAN YOU NAME HIM BEFORE TIME OUT?"),
         fill=rgba(TEXT_CRISP_RGB, 255),
         font=font_teaser,
         anchor="mm",
@@ -392,7 +407,9 @@ def render_career_step_card(
     """
     Renders a backwards career path card for Transfer Destination.
     """
-    is_es = _normalize_lang(lang) == "es"
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
+    is_pt = norm_lang == "pt"
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -407,7 +424,7 @@ def render_career_step_card(
     draw.rounded_rectangle([18, 12, 124, 48], radius=10, fill=rgba(DARK_EMERALD_RGB, 240))
     draw.text(
         (71, 30),
-        f"PASO {step_num}" if is_es else f"STEP {step_num}",
+        f"PASO {step_num}" if is_es else (f"PASSO {step_num}" if is_pt else f"STEP {step_num}"),
         fill=rgba(DEEP_SLATE_RGB, 255),
         font=font_step,
         anchor="mm",
@@ -431,7 +448,9 @@ def render_career_step_card(
     font_sub = get_font(22, bold=False, role="data")
     draw.text(
         (center_x, 58),
-        "TRASPASADO DESDE" if is_es else "TRANSFERRED FROM",
+        "TRASPASADO DESDE"
+        if is_es
+        else ("TRANSFERIDO DE" if is_pt else "TRANSFERRED FROM"),
         fill=rgba(MUTED_SLATE_RGB, 255),
         font=font_sub,
         anchor="mm",
@@ -451,7 +470,9 @@ def render_career_step_card(
         font_label = get_font(28, bold=True, role="ui")
         draw.text(
             (center_x, 128),
-            "CLUB DE ORIGEN OCULTO" if is_es else "MYSTERY ORIGIN CLUB",
+            "CLUB DE ORIGEN OCULTO"
+            if is_es
+            else ("CLUBE DE ORIGEM OCULTO" if is_pt else "MYSTERY ORIGIN CLUB"),
             fill=rgba(DARK_EMERALD_RGB, 255),
             font=font_label,
             anchor="mm",
@@ -537,7 +558,9 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
 
 def render_bottom_cta(lang="en"):
     """Renders the bottom high-contrast Pitch Neon CTA banner (clears y <= 1520 & x <= 920)."""
-    is_es = _normalize_lang(lang) == "es"
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
+    is_pt = norm_lang == "pt"
     cta = Image.new("RGBA", (WIDTH, CTA_HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(cta)
 
@@ -555,7 +578,9 @@ def render_bottom_cta(lang="en"):
     font_cta = get_font(40, bold=True, role="headline")
     draw.text(
         (cx, 64),
-        "👇 COMENTA TU RESPUESTA" if is_es else "👇 COMMENT YOUR ANSWER",
+        "👇 COMENTA TU RESPUESTA"
+        if is_es
+        else ("👇 COMENTE SUA RESPOSTA" if is_pt else "👇 COMMENT YOUR ANSWER"),
         fill=rgba(DARK_EMERALD_RGB, 255),
         font=font_cta,
         anchor="mm",
@@ -565,7 +590,7 @@ def render_bottom_cta(lang="en"):
     font_url = get_font(28, bold=True, role="ui")
     draw.text(
         (cx, 152),
-        "playmaker.best/es" if is_es else "playmaker.best",
+        f"playmaker.best/{norm_lang}" if norm_lang in ("es", "pt") else "playmaker.best",
         fill=rgba(TEXT_CRISP_RGB, 245),
         font=font_url,
         anchor="mm",
@@ -666,6 +691,7 @@ async def render_arcade_video(
     """
     norm_lang = _normalize_lang(lang)
     is_es = norm_lang == "es"
+    is_pt = norm_lang == "pt"
     print(f"🎬 Initializing Arcade Video Synthesis for '{game_id}' [{norm_lang.upper()}]...")
     payload = load_game_payload(game_id, day_offset=day_offset, target_date=target_date, day=day)
     target_name = payload["target_name"]
@@ -676,7 +702,7 @@ async def render_arcade_video(
 
     if not output_path:
         sanitized = re.sub(r"[^\w\-]", "", target_name.replace(" ", "_"))
-        lang_suffix = "_es" if is_es else ""
+        lang_suffix = f"_{norm_lang}" if norm_lang in ("es", "pt") else ""
         output_path = os.path.join(
             BASE_DIR, f"output_arcade_{game_id}_{sanitized}_{date_str}{lang_suffix}.mp4"
         )
@@ -714,6 +740,13 @@ async def render_arcade_video(
                 else f"¡ADIVINA LA CARRERA DE {target_name} AL REVÉS!"
             )
             header_subtitle = "🔥 ¡SOLO EL 1% LO RESUELVE!"
+        elif is_pt:
+            header_title = (
+                f"ACERTA AS CONTRATAÇÕES RECORDES DO {target_name}?"
+                if game_id == "top_transfers"
+                else f"ADIVINHE A CARREIRA DE {target_name} DE TRÁS PRA FRENTE!"
+            )
+            header_subtitle = "🔥 SÓ 1% CONSEGUE ACERTAR!"
         else:
             header_title = (
                 f"CAN YOU GUESS {target_name}'S RECORD TRANSFERS?"
@@ -794,7 +827,11 @@ async def render_arcade_video(
                 mystery_fee_str = (
                     format_fee(s_mystery.get("transfer_fee", 0))
                     if s_mystery.get("transfer_fee")
-                    else ("CANTERA / JUVENIL" if is_es else "YOUTH / ACADEMY")
+                    else (
+                        "CANTERA / JUVENIL"
+                        if is_es
+                        else ("BASE / JUVENIL" if is_pt else "YOUTH / ACADEMY")
+                    )
                 )
             static_mystery_base = _build_mystery_spotlight_card_base(
                 from_club=mystery_from_club,
@@ -903,7 +940,7 @@ if __name__ == "__main__":
         "--game", default="top_transfers", choices=["top_transfers", "transfer_destination"]
     )
     parser.add_argument("--force", action="store_true")
-    parser.add_argument("--lang", default="en", choices=["en", "es"])
+    parser.add_argument("--lang", default="en", choices=["en", "es", "pt"])
     parser.add_argument("--audio", type=str, default=None, help="Path to custom music WAV bed")
     parser.add_argument("--date", type=str, default=None, help="Target date override (YYYY-MM-DD)")
     parser.add_argument("--day", type=int, default=None, help="Explicit puzzle day override")

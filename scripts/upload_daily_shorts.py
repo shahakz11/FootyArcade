@@ -728,26 +728,30 @@ def prepare_youtube_video(video_path, strip_audio=True):
     return video_path
 
 
-async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=False, date=None):
+async def publish_daily_h2h_carousel(
+    dry_run=False, force=False, no_instagram=False, date=None, lang="en"
+):
     """
     Generates today's H2H Carousel matchup and publishes it to Instagram.
     Includes full deduplication checks and CDN upload.
     """
     from scripts.generate_h2h_carousel import get_daily_h2h_matchup, render_carousel_slides_async
     from scripts.instagram_uploader import is_already_posted, mark_as_posted, upload_carousel_now
+    from scripts.social_uploader_utils import normalize_lang
 
+    norm_lang = normalize_lang(lang)
     today_str = get_operational_date(date).strftime("%Y-%m-%d")
     p_a, p_b = get_daily_h2h_matchup(date_str=today_str)
     target_pair = f"{p_a} & {p_b}"
 
     print("\n" + "=" * 68)
-    print(f"🎠  PLAYMAKER — DAILY H2H CAROUSEL ({p_a} vs {p_b})")
+    print(f"🎠  PLAYMAKER — DAILY H2H CAROUSEL [{norm_lang.upper()}] ({p_a} vs {p_b})")
     print("=" * 68)
 
     # 1. Deduplication check
     if not no_instagram and not force:
         already_done, existing_url = is_already_posted(
-            "h2h_carousel", today_str, target_name=target_pair
+            "h2h_carousel", today_str, target_name=target_pair, lang=norm_lang
         )
         if already_done:
             print(f"ℹ️ Today's H2H Carousel ({target_pair}) is already published: {existing_url}")
@@ -761,7 +765,9 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
 
     # 2. Render slides
     print(f"🎨 Rendering 6 high-contrast comparison slides for {p_a} vs {p_b}...")
-    slides, caption = await render_carousel_slides_async(p_a, p_b, date_str=today_str)
+    slides, caption = await render_carousel_slides_async(
+        p_a, p_b, date_str=today_str, lang=norm_lang
+    )
     print(f"✅ Generated {len(slides)} slides.")
 
     if dry_run:
@@ -787,7 +793,7 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
     # 3. Upload to Instagram
     try:
         ig_media_id, permalink = upload_carousel_now(slides, caption=caption)
-        mark_as_posted("h2h_carousel", today_str, permalink, ig_media_id)
+        mark_as_posted("h2h_carousel", today_str, permalink, ig_media_id, lang=norm_lang)
         print(f"🎉 Live Instagram Carousel URL: {permalink}")
         return {
             "game": f"H2H: {target_pair}",
@@ -807,11 +813,13 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
         }
 
 
-def publish_daily_h2h_carousel_sync(dry_run=False, force=False, no_instagram=False, date=None):
+def publish_daily_h2h_carousel_sync(
+    dry_run=False, force=False, no_instagram=False, date=None, lang="en"
+):
     """Synchronous entrypoint for publish_daily_h2h_carousel."""
     return asyncio.run(
         publish_daily_h2h_carousel(
-            dry_run=dry_run, force=force, no_instagram=no_instagram, date=date
+            dry_run=dry_run, force=force, no_instagram=no_instagram, date=date, lang=lang
         )
     )
 
@@ -836,10 +844,13 @@ async def process_all_games(
     day=None,
     date=None,
     preview=False,
+    lang="en",
 ):
-    norm_lang = "en"
-    lang_suffix = ""
-    utm_content = None
+    from scripts.social_uploader_utils import normalize_lang
+
+    norm_lang = normalize_lang(lang)
+    lang_suffix = f"_{norm_lang}" if norm_lang in ("es", "pt") else ""
+    utm_content = norm_lang if norm_lang in ("es", "pt") else None
 
     print("\n" + "=" * 68)
     print(
@@ -884,7 +895,7 @@ async def process_all_games(
 
     if is_carousel_slot or is_all:
         carousel_res = await publish_daily_h2h_carousel(
-            dry_run=dry_run, force=force, no_instagram=no_instagram, date=date
+            dry_run=dry_run, force=force, no_instagram=no_instagram, date=date, lang=norm_lang
         )
         results.append(carousel_res)
         if not is_all and not is_short_slot:
@@ -1301,31 +1312,76 @@ async def process_all_games(
                     from scripts.video_copy_i18n import format_this_and_that_youtube_title
 
                     custom_yt_title = format_this_and_that_youtube_title(
-                        str(row["statement_a"]), str(row["statement_b"]), lang="en"
+                        str(row["statement_a"]), str(row["statement_b"]), lang=norm_lang
                     )
-                    custom_yt_desc = (
-                        f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
-                        f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
-                        f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
-                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
-                    )
-                    custom_yt_tags = [
-                        "Shorts",
-                        "football",
-                        "soccer",
-                        "trivia",
-                        "quiz",
-                        "ball knowledge",
-                        "this and that",
-                        "playmaker",
-                    ]
-                    custom_ig_caption = (
-                        f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
-                        f"Can you name the players who match BOTH?\n\n"
-                        f"💬 Drop your names in the comments below!\n\n"
-                        f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
-                        f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
-                    )
+                    if norm_lang == "pt":
+                        custom_yt_desc = (
+                            f"⚡ ISSO E AQUILO #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"Consegue citar os jogadores que combinam com OS DOIS? Comente abaixo 👇\n\n"
+                            f"🎮 Jogue o desafio diário completo em {yt_tat_url}\n\n"
+                            f"#Shorts #futebol #quizdefutebol #triviafutebol #playmaker #issoeaquilo"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "futebol",
+                            "trivia futebol",
+                            "quiz de futebol",
+                            "isso e aquilo",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚡ ISSO E AQUILO #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"Consegue citar os jogadores que combinam com OS DOIS?\n\n"
+                            f"💬 Comente os nomes abaixo!\n\n"
+                            f"🎮 Jogue o desafio interativo completo de hoje em {ig_tat_url} (link na bio) ⚽\n\n"
+                            f"#futebol #quizdefutebol #triviafutebol #brasileirao #playmaker #premierleague #championsleague"
+                        )
+                    elif norm_lang == "es":
+                        custom_yt_desc = (
+                            f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"¿Puedes nombrar a los jugadores que cumplen AMBOS? Comenta abajo 👇\n\n"
+                            f"🎮 Juega el reto diario completo en {yt_tat_url}\n\n"
+                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #estoyaqui"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "futbol",
+                            "fútbol",
+                            "trivia futbol",
+                            "quiz de futbol",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"¿Puedes nombrar a los jugadores que cumplen AMBOS?\n\n"
+                            f"💬 ¡Comenta los nombres abajo!\n\n"
+                            f"🎮 Juega el reto interactivo completo de hoy en {ig_tat_url} (enlace en la bio) ⚽\n\n"
+                            f"#futbol #fútbol #quizdefutbol #triviafutbol #playmaker #laliga #championsleague"
+                        )
+                    else:
+                        custom_yt_desc = (
+                            f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
+                            f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
+                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "football",
+                            "soccer",
+                            "trivia",
+                            "quiz",
+                            "ball knowledge",
+                            "this and that",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"Can you name the players who match BOTH?\n\n"
+                            f"💬 Drop your names in the comments below!\n\n"
+                            f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
+                            f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
+                        )
                     audio_track_title = "This & That Audio Beat"
 
                     from render_this_and_that_final_video import render_video
@@ -1374,35 +1430,97 @@ async def process_all_games(
                         game_id="linem_up",
                         lang=norm_lang,
                     )
-                    custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
-                    custom_yt_desc = (
-                        f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
-                        f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
-                        f"If you disagree with any pick, drop a comment below! 👇\n\n"
-                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                        f"🎮 Play today's Line'm Up free (no app, no signup):\n"
-                        f"👉 {yt_linemup_url}\n\n"
-                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
-                    )
-                    custom_yt_tags = [
-                        "Shorts",
-                        "football",
-                        "soccer",
-                        "trivia",
-                        "quiz",
-                        "ball knowledge",
-                        "linem up",
-                        "playmaker",
-                        "lineup",
-                    ]
-                    custom_ig_caption = (
-                        f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
-                        f"8 Starter Head-to-Head Battles in their absolute prime!\n"
-                        f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
-                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                        f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
-                        f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
-                    )
+                    if norm_lang == "pt":
+                        custom_yt_title = (
+                            f"{clash_name}: Quem foi MELHOR no auge? ⚔️ #Shorts"
+                        )
+                        custom_yt_desc = (
+                            f"⚔️ ESCALAÇÃO #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                            f"8 duelos titulares no auge! Quem foi melhor no seu melhor momento?\n"
+                            f"Discorda de alguma escolha? Comente abaixo! 👇\n\n"
+                            f"Consegue acertar os 6 titulares OCULTOS dessa escalação icônica?\n"
+                            f"🎮 Jogue o Escalação de hoje grátis (sem app, sem cadastro):\n"
+                            f"👉 {yt_linemup_url}\n\n"
+                            f"#Shorts #futebol #quizdefutebol #triviafutebol #playmaker #linemup"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "futebol",
+                            "trivia futebol",
+                            "quiz de futebol",
+                            "escalacao",
+                            "linem up",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚔️ ESCALAÇÃO #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                            f"8 duelos titulares no auge!\n"
+                            f"💬 SE VOCÊ DISCORDA DE ALGUMA ESCOLHA, COMENTE ABAIXO! 👇\n\n"
+                            f"Consegue acertar os 6 titulares OCULTOS dessa escalação icônica?\n"
+                            f"🎮 Jogue o desafio interativo de hoje em {ig_linemup_url} (link na bio) ⚽\n\n"
+                            f"#reels #futebol #quizdefutebol #triviafutebol #brasileirao #playmaker #linemup #championsleague"
+                        )
+                    elif norm_lang == "es":
+                        custom_yt_title = (
+                            f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
+                        )
+                        custom_yt_desc = (
+                            f"⚔️ ALINÉALOS #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                            f"¡8 duelos titulares en su mejor momento! ¿Quién fue mejor en su prime?\n"
+                            f"Si no estás de acuerdo con alguna elección, ¡comenta abajo! 👇\n\n"
+                            f"¿Puedes nombrar a los 6 titulares OCULTOS de este once icónico?\n"
+                            f"🎮 Juega Alinéalos hoy gratis (sin app, sin registro):\n"
+                            f"👉 {yt_linemup_url}\n\n"
+                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #linemup"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "futbol",
+                            "fútbol",
+                            "trivia futbol",
+                            "quiz de futbol",
+                            "alineacion",
+                            "linem up",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚔️ ALINÉALOS #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                            f"¡8 duelos titulares en su mejor momento!\n"
+                            f"💬 SI NO ESTÁS DE ACUERDO CON ALGUNA ELECCIÓN, ¡COMENTA ABAJO! 👇\n\n"
+                            f"¿Puedes nombrar a los 6 titulares OCULTOS de este once icónico?\n"
+                            f"🎮 Juega el reto interactivo de hoy en {ig_linemup_url} (enlace en la bio) ⚽\n\n"
+                            f"#reels #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #linemup #championsleague"
+                        )
+                    else:
+                        custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
+                        custom_yt_desc = (
+                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                            f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
+                            f"If you disagree with any pick, drop a comment below! 👇\n\n"
+                            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                            f"🎮 Play today's Line'm Up free (no app, no signup):\n"
+                            f"👉 {yt_linemup_url}\n\n"
+                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "football",
+                            "soccer",
+                            "trivia",
+                            "quiz",
+                            "ball knowledge",
+                            "linem up",
+                            "playmaker",
+                            "lineup",
+                        ]
+                        custom_ig_caption = (
+                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
+                            f"8 Starter Head-to-Head Battles in their absolute prime!\n"
+                            f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
+                            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                            f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
+                            f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
+                        )
                     audio_track_title = "Brazilian Phonk Drift"
 
                     if preview:
@@ -2055,6 +2173,13 @@ def main():
         help="Generate and publish H2H Carousel only (skips video shorts)",
     )
     parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es", "pt"],
+        help="Publishing language for rendering, captions, and deduplication (en, es, or pt)",
+    )
+    parser.add_argument(
         "--outcome-json",
         type=str,
         default="",
@@ -2118,6 +2243,7 @@ def main():
                 day=args.day,
                 date=args.date,
                 preview=args.preview,
+                lang=args.lang,
             )
         )
     except Exception as exc:
@@ -2126,7 +2252,7 @@ def main():
             results=[],
             mode=mode,
             selected_game=selected_game,
-            lang="en",
+            lang=args.lang,
             dry_run=args.dry_run,
             unexpected_error=exc,
         )
@@ -2134,7 +2260,7 @@ def main():
             results=[],
             mode=mode,
             selected_game=selected_game,
-            lang="en",
+            lang=args.lang,
             unexpected_error=exc,
         )
         raise
@@ -2144,7 +2270,7 @@ def main():
         results=results,
         mode=mode,
         selected_game=selected_game,
-        lang="en",
+        lang=args.lang,
         dry_run=args.dry_run,
     )
 
@@ -2153,7 +2279,7 @@ def main():
             results=results,
             mode=mode,
             selected_game=selected_game,
-            lang="en",
+            lang=args.lang,
         )
         sys.exit(1)
     if has_pipeline_warnings(results):
@@ -2161,7 +2287,7 @@ def main():
             results=results,
             mode=mode,
             selected_game=selected_game,
-            lang="en",
+            lang=args.lang,
         )
     return results
 

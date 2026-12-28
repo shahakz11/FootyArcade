@@ -33,6 +33,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
   const lang = normalizeLang(props.lang);
   const isEs = lang === 'es';
+  const isPt = lang === 'pt';
   const homeClub = props.home_club || {
     name: 'Home Club',
     crest_path: 'assets/badges/real_madrid.png',
@@ -107,7 +108,9 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
     ? getDecisionCriterion(currentRound.decision, lang)
     : isEs
       ? 'Valor Máximo de Carrera'
-      : 'Career Peak Value';
+      : isPt
+        ? 'Valor Máximo na Carreira'
+        : 'Career Peak Value';
 
   // Intro animation
   const introSpring = spring({
@@ -189,7 +192,9 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             >
               {isEs
                 ? `DUELO HISTÓRICO DE ${rounds.length} RONDAS`
-                : `${rounds.length}-ROUND HISTORIC CLASH`}
+                : isPt
+                  ? `DUELO HISTÓRICO DE ${rounds.length} RODADAS`
+                  : `${rounds.length}-ROUND HISTORIC CLASH`}
             </div>
 
             <div
@@ -205,7 +210,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 marginBottom: 14,
               }}
             >
-              {isEs ? '¿QUIÉN TUVO EL MEJOR PRIME?' : 'WHO HAD THE HIGHER CAREER PEAK?'}
+              {isEs
+                ? '¿QUIÉN TUVO EL MEJOR PRIME?'
+                : isPt
+                  ? 'QUEM TEVE O MAIOR AUGE NA CARREIRA?'
+                  : 'WHO HAD THE HIGHER CAREER PEAK?'}
             </div>
 
             <div
@@ -222,7 +231,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 border: '1px solid rgba(148, 163, 184, 0.24)',
               }}
             >
-              {isEs ? 'SI NO ESTÁS DE ACUERDO, COMENTA 👇' : 'IF YOU DISAGREE DROP A COMMENT 👇'}
+              {isEs
+                ? 'SI NO ESTÁS DE ACUERDO, COMENTA 👇'
+                : isPt
+                  ? 'SE DISCORDAR, DEIXE UM COMENTÁRIO 👇'
+                  : 'IF YOU DISAGREE DROP A COMMENT 👇'}
             </div>
           </div>
         )}

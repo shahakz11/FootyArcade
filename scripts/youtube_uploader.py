@@ -260,6 +260,20 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
 
 def _detect_youtube_video_lang(title="", description=""):
     combined = f"{title or ''}\n{description or ''}".lower()
+    pt_markers = (
+        "/pt/",
+        "utm_content=pt",
+        "playmaker.best/pt",
+        "adivinhe ",
+        "quem sou eu?",
+        "consegue adivinhar",
+        "trivia diária de futebol",
+        "futebol brasileiro",
+        "#futebol",
+        "#brasileirao",
+    )
+    if any(marker in combined for marker in pt_markers):
+        return "pt"
     es_markers = (
         "/es/",
         "utm_content=es",
@@ -300,6 +314,8 @@ def build_default_metadata(
         comp = matchday_context.get("competition", "")
         if norm_lang == "es":
             extra_desc = f"⚔️ Especial de Jornada: {clash_name} ({comp})\n\n"
+        elif norm_lang == "pt":
+            extra_desc = f"⚔️ Especial de Rodada: {clash_name} ({comp})\n\n"
         else:
             extra_desc = f"⚔️ Today's Matchday Special: {clash_name} ({comp})\n\n"
         for tag in matchday_context.get("hashtags", []):
@@ -316,8 +332,47 @@ def build_default_metadata(
         campaign=f"{game_id}_daily",
         game_id=game_id,
         lang=norm_lang,
-        content="es" if norm_lang == "es" else None,
+        content=norm_lang if norm_lang in ("es", "pt") else None,
     )
+
+    if norm_lang == "pt":
+        game_titles_pt = {
+            "top_transfers": f"{hook_prefix}Adivinhe as maiores contratações de {target_name or 'este clube'}! ⚽ #Shorts",
+            "transfer_destination": f"{hook_prefix}Adivinhe a carreira do jogador misterioso ao contrário! ⚽ #Shorts",
+            "career_flight": f"{hook_prefix}Mapa de voos de {target_name or 'este craque'}! ✈️🌍 Onde jogou? #Shorts",
+            "player_chain": f"{hook_prefix}Consegue completar esta corrente de companheiros? ⚽ #Shorts",
+            "club_connect": f"{hook_prefix}Para qual clube todos esses jogadores foram? ⚽ #Shorts",
+            "top_scorers": f"{hook_prefix}Quem fez mais gols em {target_name or 'esta temporada'}? ⚽ #Shorts",
+            "passport_fc": f"{hook_prefix}Consegue completar o passaporte de clubes de {target_name or 'hoje'}? ✈️ #Shorts",
+            "linem_up": f"{hook_prefix}{target_name or 'Jogo Icônico'}: Quem foi MELHOR no auge? ⚔️ #Shorts",
+            "played_with": f"{hook_prefix}Quem sou eu? 5 companheiros de equipe ⚽ #Shorts",
+            "this_and_that": f"{hook_prefix}Adivinhe qual jogador jogou nos DOIS clubes! ⚽ #Shorts",
+        }
+        title = game_titles_pt.get(
+            game_id, f"{hook_prefix}Quiz diário de futebol! Quantos você acerta? ⚽ #Shorts"
+        )
+        description = (
+            f"{extra_desc}"
+            f"⚽ Playmaker — Trivia Diária de Futebol\n\n"
+            f"Consegue vencer o desafio de hoje? Comente sua pontuação abaixo! 👇\n\n"
+            f"🎮 Jogue o desafio diário grátis (sem download, sem cadastro):\n"
+            f"👉 {play_url}\n\n"
+            f"#Shorts #futebol #quizdefutebol #triviafutebol #brasileirao #premierleague #championsleague #playmaker"
+        )
+        tags = [
+            "Shorts",
+            "futebol",
+            "quiz de futebol",
+            "trivia futebol",
+            "transferencias",
+            "brasileirao",
+            "champions league",
+            "playmaker",
+            "jogo de futebol",
+        ]
+        if extra_tags:
+            tags = extra_tags + tags
+        return title, description, tags
 
     if norm_lang == "es":
         game_titles_es = {
@@ -561,20 +616,27 @@ def upload_short(
 
     norm_lang = _normalize_lang(lang)
     effective_privacy = "private" if publish_at else privacy_status
+    default_tags = (
+        ["Shorts", "futbol", "fútbol"]
+        if norm_lang == "es"
+        else (
+            ["Shorts", "futebol", "quiz de futebol"]
+            if norm_lang == "pt"
+            else ["Shorts", "football", "soccer"]
+        )
+    )
     snippet = {
         "title": clean_title,
         "description": clean_description,
-        "tags": tags
-        or (
-            ["Shorts", "futbol", "fútbol"]
-            if norm_lang == "es"
-            else ["Shorts", "football", "soccer"]
-        ),
+        "tags": tags or default_tags,
         "categoryId": category,
     }
     if norm_lang == "es":
         snippet["defaultLanguage"] = "es"
         snippet["defaultAudioLanguage"] = "es"
+    elif norm_lang == "pt":
+        snippet["defaultLanguage"] = "pt-BR"
+        snippet["defaultAudioLanguage"] = "pt-BR"
 
     body = {
         "snippet": snippet,
