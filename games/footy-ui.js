@@ -26103,13 +26103,15 @@
     const text = cfg.text || '';
 
     const nav = cfg.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+    const win = cfg.windowObj || (typeof window !== 'undefined' ? window : null);
     const FileCtor = cfg.FileCtor || (typeof File !== 'undefined' ? File : null);
 
     if (
       nav &&
       typeof nav.share === 'function' &&
       typeof nav.canShare === 'function' &&
-      typeof FileCtor === 'function'
+      typeof FileCtor === 'function' &&
+      isMobileOrTouchDevice(nav, win)
     ) {
       let file = null;
       try {
@@ -28158,6 +28160,7 @@
       text: customText || shareText,
       canvasFactory: opts.canvasFactory,
       navigatorObj: opts.navigatorObj,
+      windowObj: opts.windowObj,
       FileCtor: opts.FileCtor,
       downloadImpl: opts.downloadImpl,
     });
@@ -28305,6 +28308,7 @@
       text: built.text,
       canvasFactory: opts.canvasFactory,
       navigatorObj: opts.navigatorObj,
+      windowObj: opts.windowObj,
       FileCtor: opts.FileCtor,
       downloadImpl: opts.downloadImpl,
     });
@@ -34080,6 +34084,8 @@
           const renderCta = (id, href, attr, title, pill) =>
             `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
           if (activeLeague) {
+            actionZone.classList?.remove?.('is-daily-sweep-active');
+            ctaWrap.classList?.remove?.('has-sweep-sticky-cta');
             const leagueCta = resolveNextGameCta({
               activeGameId,
               isArchivePath,
@@ -34218,6 +34224,10 @@
               progressEl.classList?.[isDailySweep && suppressMotion ? 'add' : 'remove']?.(
                 'is-daily-sweep-static'
               );
+              actionZone.classList?.[showSweepShareCtas ? 'add' : 'remove']?.(
+                'is-daily-sweep-active'
+              );
+              ctaWrap.classList?.[showSweepShareCtas ? 'add' : 'remove']?.('has-sweep-sticky-cta');
               shareBtn?.classList?.remove?.('is-daily-sweep-primary');
 
               // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs

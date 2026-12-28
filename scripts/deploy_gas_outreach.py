@@ -16,11 +16,10 @@ Usage:
 
 import argparse
 import functools
-import json
 import os
 import re
 import sys
-import urllib.request
+import urllib.request  # noqa: F401
 
 try:
     from scripts.clasp_deploy_utils import (
@@ -28,14 +27,24 @@ try:
         DEFAULT_DEPLOY_WORKFLOW as DEFAULT_DEPLOY_WORKFLOW,
         ZERO_SHA as ZERO_SHA,
         build_clasp_cmd as build_clasp_cmd,
+        cleanup_head_snapshot as cleanup_head_snapshot,
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        restore_clasp_head as restore_clasp_head,
         rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
         validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
+    )
+    from scripts.gas_http_client import (
+        DEFAULT_INITIAL_BACKOFF_SECONDS,
+        DEFAULT_MAX_BACKOFF_SECONDS,
+        DEFAULT_MAX_RETRIES,
+        DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+        GasHttpError,
+        post_gas_json,
     )
 except ImportError:
     from clasp_deploy_utils import (
@@ -43,14 +52,24 @@ except ImportError:
         DEFAULT_DEPLOY_WORKFLOW as DEFAULT_DEPLOY_WORKFLOW,
         ZERO_SHA as ZERO_SHA,
         build_clasp_cmd as build_clasp_cmd,
+        cleanup_head_snapshot as cleanup_head_snapshot,
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        restore_clasp_head as restore_clasp_head,
         rollback_clasp_deployment as rollback_clasp_deployment,
         run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
         validate_appsscript_manifest as _validate_appsscript_manifest,
         validate_clasp_config as _validate_clasp_config,
+    )
+    from gas_http_client import (
+        DEFAULT_INITIAL_BACKOFF_SECONDS,
+        DEFAULT_MAX_BACKOFF_SECONDS,
+        DEFAULT_MAX_RETRIES,
+        DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+        GasHttpError,
+        post_gas_json,
     )
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,7 +83,11 @@ EXPECTED_ROOT_DIR = "gas_outreach"
 REQUIRED_OAUTH_SCOPES = (
     "https://www.googleapis.com/auth/spreadsheets",
     "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.compose",
     "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/script.send_mail",
+    "https://www.googleapis.com/auth/script.container.ui",
+    "https://www.googleapis.com/auth/script.external_request",
     "https://www.googleapis.com/auth/script.scriptapp",
     "https://www.googleapis.com/auth/userinfo.email",
 )
@@ -173,7 +196,16 @@ def resolve_webapp_url(webapp_url: str = "", deployment_id: str = "") -> str:
     return ""
 
 
-def verify_outreach_webapp(url: str, api_token: str, timeout: int = 20) -> tuple[bool, str]:
+def verify_outreach_webapp(
+    url: str,
+    api_token: str,
+    timeout: int = 20,
+    *,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    initial_backoff_seconds: float = DEFAULT_INITIAL_BACKOFF_SECONDS,
+    max_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
+    max_total_backoff_seconds: float = DEFAULT_MAX_TOTAL_BACKOFF_SECONDS,
+) -> tuple[bool, str]:
     """Verify the deployed Outreach Web App responds with status='ok' to list_existing_domains."""
     target_url = (url or "").strip()
     token = (api_token or "").strip()
@@ -182,45 +214,31 @@ def verify_outreach_webapp(url: str, api_token: str, timeout: int = 20) -> tuple
     if not token:
         return False, f"Missing Outreach API token ({API_TOKEN_ENV})."
 
-    payload = json.dumps({"action": "list_existing_domains", "token": token}).encode("utf-8")
     try:
-        req = urllib.request.Request(
+        parsed = post_gas_json(
             target_url,
-            data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "User-Agent": "PlaymakerOutreachDeployVerifier/1.0",
-            },
-            method="POST",
+            {"action": "list_existing_domains", "token": token},
+            expected_statuses=("ok",),
+            timeout=timeout,
+            headers={"User-Agent": "PlaymakerOutreachDeployVerifier/1.0"},
+            max_retries=max_retries,
+            initial_backoff_seconds=initial_backoff_seconds,
+            max_backoff_seconds=max_backoff_seconds,
+            max_total_backoff_seconds=max_total_backoff_seconds,
+            context_label="Outreach Web App smoke test",
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status = resp.status if hasattr(resp, "status") else resp.getcode()
-            raw_body = resp.read().decode("utf-8", errors="ignore")
-            if status != 200:
-                return (
-                    False,
-                    f"Outreach Web App returned HTTP {status}, body preview: {raw_body[:120]}",
-                )
-            parsed = json.loads(raw_body)
-            if isinstance(parsed, dict) and parsed.get("status") == "ok":
-                domains = parsed.get("domains")
-                emails = parsed.get("emails")
-                domain_count = len(domains) if isinstance(domains, list) else 0
-                email_count = len(emails) if isinstance(emails, list) else 0
-                return (
-                    True,
-                    "Live Outreach Web App smoke test verified "
-                    f"(HTTP {status}, domains={domain_count}, emails={email_count})!",
-                )
-            return (
-                False,
-                f"Outreach Web App smoke test failed: unexpected payload status "
-                f"{parsed.get('status')!r}"
-                if isinstance(parsed, dict)
-                else "Outreach Web App smoke test failed: non-object JSON response",
-            )
-    except Exception as exc:
-        return False, f"Outreach Web App smoke test error: {exc}"
+    except GasHttpError as exc:
+        return False, f"Outreach Web App smoke test failed: {exc}"
+
+    domains = parsed.get("domains")
+    emails = parsed.get("emails")
+    domain_count = len(domains) if isinstance(domains, list) else 0
+    email_count = len(emails) if isinstance(emails, list) else 0
+    return (
+        True,
+        "Live Outreach Web App smoke test verified "
+        f"(HTTP 200, domains={domain_count}, emails={email_count})!",
+    )
 
 
 def main(argv=None):
@@ -320,25 +338,40 @@ def main(argv=None):
     )
 
     # 4. Live /exec smoke test
-    print(f"🔍 Verifying live Outreach Web App endpoint at {webapp_url}...")
-    healthy, msg = verify_outreach_webapp(webapp_url, api_token)
-    if not healthy:
-        print(f"❌ Live Outreach Web App smoke test failed: {msg}")
-        prior_version = deploy_meta.get("prior_version") if isinstance(deploy_meta, dict) else None
-        if prior_version is not None:
-            rollback_clasp_deployment(
-                cwd=ROOT_DIR,
-                deployment_id=deployment_id,
-                prior_version=prior_version,
-                reason="outreach smoke test failed",
-                deploy_label="outreach deployment",
+    head_snapshot_dir = (
+        deploy_meta.get("head_snapshot_dir") if isinstance(deploy_meta, dict) else None
+    )
+    try:
+        print(f"🔍 Verifying live Outreach Web App endpoint at {webapp_url}...")
+        healthy, msg = verify_outreach_webapp(webapp_url, api_token)
+        if not healthy:
+            print(f"❌ Live Outreach Web App smoke test failed: {msg}")
+            prior_version = (
+                deploy_meta.get("prior_version") if isinstance(deploy_meta, dict) else None
             )
-        else:
-            print(
-                "⚠️ Skipping automatic rollback: no prior version was recorded for this deployment."
-            )
-        sys.exit(1)
-    print(f"✅ {msg}")
+            if prior_version is not None:
+                rollback_clasp_deployment(
+                    cwd=ROOT_DIR,
+                    deployment_id=deployment_id,
+                    prior_version=prior_version,
+                    reason="outreach smoke test failed",
+                    deploy_label="outreach deployment",
+                    head_snapshot_dir=head_snapshot_dir,
+                )
+            else:
+                if head_snapshot_dir:
+                    restore_clasp_head(
+                        snapshot_dir=head_snapshot_dir,
+                        deploy_label="outreach deployment",
+                    )
+                print(
+                    "⚠️ Skipping automatic rollback of pinned deployment: "
+                    "no prior version was recorded for this deployment."
+                )
+            sys.exit(1)
+        print(f"✅ {msg}")
+    finally:
+        cleanup_head_snapshot(head_snapshot_dir)
 
     print("🎉 Outreach Google Apps Script deployed and verified successfully via clasp!\n")
 

@@ -802,6 +802,15 @@ FootyUI.bootGamePermalink(
       if (!gameOver) restoreInProgressState();
     }
 
+    function getRevealedPlayerInfo() {
+      const player = String(activeGameData?.target_player || '').trim();
+      if (!player) return null;
+      const label = didInstantWin
+        ? FootyI18n.t('mystery_player_label', 'THE MYSTERY PLAYER')
+        : FootyI18n.t('mystery_player_was_label', 'THE MYSTERY PLAYER WAS');
+      return { label, value: player };
+    }
+
     function revealAllRemaining() {
       if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
       for (let i = 0; i < activeGameData.steps.length; i++) {
@@ -825,6 +834,7 @@ FootyUI.bootGamePermalink(
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
+      getRevealedAnswer: getRevealedPlayerInfo,
       resetBoardForMatch,
       exitToSolo,
       revealAllRemaining,

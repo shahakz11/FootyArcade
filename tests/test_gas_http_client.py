@@ -163,6 +163,90 @@ class TestGasHttpClient(unittest.TestCase):
                 self.assertEqual(mock_open.call_count, 1)
                 mock_sleep.assert_not_called()
 
+    def test_get_gas_health_retries_429_5xx_network_and_html_and_succeeds(self) -> None:
+        sequence = [
+            _make_http_error(429, "Too Many Requests"),
+            _make_http_error(503, "Service Unavailable"),
+            urllib.error.URLError("connection reset"),
+            FakeResponse("<!DOCTYPE html><html><body>Google Sign In</body></html>", status=200),
+            FakeResponse("<h3>FootyArcade Analytics & VAR Webhook is active!</h3>", status=200),
+        ]
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=sequence) as mock_open,
+            mock.patch("time.sleep") as mock_sleep,
+        ):
+            status, body = gas_http_client.get_gas_health(
+                "https://script.google.com/macros/s/test/exec",
+                expected_markers=("FootyArcade", "functionNames"),
+                max_retries=4,
+                initial_backoff_seconds=0.5,
+                max_backoff_seconds=4.0,
+                max_total_backoff_seconds=15.0,
+            )
+
+        self.assertEqual(status, 200)
+        self.assertIn("FootyArcade", body)
+        self.assertEqual(mock_open.call_count, 5)
+        self.assertEqual([c.args[0] for c in mock_sleep.call_args_list], [0.5, 1.0, 2.0, 4.0])
+
+    def test_get_gas_health_fails_fast_on_non_retryable_4xx_and_unauthorized_json(self) -> None:
+        permanent_cases = [
+            _make_http_error(400, "Bad Request"),
+            _make_http_error(401, "Unauthorized"),
+            _make_http_error(403, "Forbidden"),
+            FakeResponse({"status": "unauthorized", "message": "Invalid token"}, status=200),
+            FakeResponse(
+                {"status": "error", "code": "unauthorized", "message": "Denied"},
+                status=200,
+            ),
+        ]
+        for case in permanent_cases:
+            with self.subTest(case=case):
+                with (
+                    mock.patch("urllib.request.urlopen", side_effect=[case]) as mock_open,
+                    mock.patch("time.sleep") as mock_sleep,
+                ):
+                    with self.assertRaises(gas_http_client.GasHttpError) as ctx:
+                        gas_http_client.get_gas_health(
+                            "https://script.google.com/macros/s/test/exec",
+                            expected_markers=("FootyArcade",),
+                            max_retries=3,
+                        )
+                self.assertFalse(ctx.exception.retryable)
+                self.assertEqual(mock_open.call_count, 1)
+                mock_sleep.assert_not_called()
+
+    def test_get_gas_health_respects_bounded_total_backoff_and_redacts_secrets(self) -> None:
+        html_with_secret = (
+            "<html><body>Error for https://script.google.com/exec?token=super-secret-query "
+            "and explicit-secret-val</body></html>"
+        )
+        with (
+            mock.patch(
+                "urllib.request.urlopen",
+                side_effect=lambda *_a, **_kw: FakeResponse(html_with_secret, status=200),
+            ) as mock_open,
+            mock.patch("time.sleep") as mock_sleep,
+        ):
+            with self.assertRaises(gas_http_client.GasHttpError) as ctx:
+                gas_http_client.get_gas_health(
+                    "https://script.google.com/macros/s/test/exec?token=super-secret-query",
+                    expected_markers=("FootyArcade",),
+                    max_retries=5,
+                    initial_backoff_seconds=2.0,
+                    max_backoff_seconds=8.0,
+                    max_total_backoff_seconds=5.0,
+                    secrets=["explicit-secret-val"],
+                )
+
+        self.assertEqual(ctx.exception.code, "html_response")
+        self.assertEqual([c.args[0] for c in mock_sleep.call_args_list], [2.0, 3.0])
+        self.assertEqual(sum(c.args[0] for c in mock_sleep.call_args_list), 5.0)
+        self.assertEqual(mock_open.call_count, 3)
+        self.assertNotIn("super-secret-query", str(ctx.exception))
+        self.assertNotIn("explicit-secret-val", str(ctx.exception))
+        self.assertIn("[REDACTED]", str(ctx.exception))
+
 
 class TestVerifyDailyPuzzlesGasIntegration(unittest.TestCase):
     def test_mark_applied_and_webhook_report_reject_http_200_html(self) -> None:

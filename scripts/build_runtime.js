@@ -204,6 +204,7 @@ const STANDALONE_TARGETS = [
     src: 'src/footy-ui/js/scorecard-image.js',
     out: 'games/footy-scorecard-image.min.js',
     js: true,
+    bundle: true,
     format: 'esm',
     charset: 'utf8',
   },

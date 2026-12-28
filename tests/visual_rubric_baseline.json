@@ -177,7 +177,7 @@
     "per_overlay_caps": {
       "stats_modal:/": {
         "390x844": {
-          "max_undersized": 1,
+          "max_undersized": 0,
           "max_overlaps": 0,
           "max_clipped": 0
         },
@@ -201,12 +201,12 @@
       },
       "daily_leaderboard_modal:/": {
         "390x844": {
-          "max_undersized": 1,
+          "max_undersized": 0,
           "max_overlaps": 0,
           "max_clipped": 0
         },
         "320x568": {
-          "max_undersized": 1,
+          "max_undersized": 0,
           "max_overlaps": 0,
           "max_clipped": 0
         }
