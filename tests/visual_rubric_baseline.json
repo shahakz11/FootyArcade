@@ -16,9 +16,7 @@
       "/pt/ligas/brasileirao/": 988.0,
       "/pt/ligas/copa-libertadores/": 956.0
     },
-    "allowed_missing_grid_routes": [
-      "/pt/"
-    ]
+    "allowed_missing_grid_routes": ["/pt/"]
   },
   "touch_targets": {
     "min_size_px": 44,
@@ -278,16 +276,10 @@
     },
     "per_route_allowed_failures": {
       "light": {
-        "/offline.html": [
-          "cta_contrast",
-          "accent_rgb"
-        ]
+        "/offline.html": ["cta_contrast", "accent_rgb"]
       },
       "dark": {
-        "/offline.html": [
-          "cta_contrast",
-          "accent_rgb"
-        ]
+        "/offline.html": ["cta_contrast", "accent_rgb"]
       }
     }
   },
