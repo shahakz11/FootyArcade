@@ -72,6 +72,8 @@ function createFootyUiSandbox({
   const localStorage = createStorageMock(lsInit);
   const sessionStorage = createStorageMock({});
   const consoleErrors = [];
+  const winListeners = new Map();
+  const rafCallbacks = [];
 
   const mockEl = () => ({
     id: '',
@@ -150,8 +152,18 @@ function createFootyUiSandbox({
         removeEventListener: () => {},
       }),
       open: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
+      requestAnimationFrame: (fn) => {
+        rafCallbacks.push(fn);
+        return rafCallbacks.length;
+      },
+      cancelAnimationFrame: () => {},
+      addEventListener: (type, fn) => {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type).add(fn);
+      },
+      removeEventListener: (type, fn) => {
+        if (winListeners.has(type)) winListeners.get(type).delete(fn);
+      },
     },
   };
   sandbox.location = sandbox.window.location;
@@ -159,7 +171,17 @@ function createFootyUiSandbox({
   sandbox.window.sessionStorage = sessionStorage;
   sandbox.window.document = sandbox.document;
   sandbox.window.navigator = sandbox.navigator;
+  sandbox.requestAnimationFrame = sandbox.window.requestAnimationFrame;
+  sandbox.cancelAnimationFrame = sandbox.window.cancelAnimationFrame;
   sandbox.globalThis = sandbox;
+  sandbox._triggerVisiblePresence = () => {
+    while (rafCallbacks.length > 0) {
+      const fn = rafCallbacks.shift();
+      fn(Date.now());
+    }
+    const fns = winListeners.has('pointerdown') ? [...winListeners.get('pointerdown')] : [];
+    for (const fn of fns) fn({ type: 'pointerdown' });
+  };
 
   vm.createContext(sandbox);
   vm.runInContext(bundleCode, sandbox, { filename: 'games/footy-ui.js' });
@@ -668,6 +690,7 @@ async function runTests() {
       },
     });
     envOutreach.FootyUI.trackOutreachReferralLanding();
+    envOutreach.sandbox._triggerVisiblePresence();
     assert.ok(capturedOutreachInit?.signal, 'Outreach referral fetch must attach AbortSignal');
     assert.strictEqual(capturedOutreachInit?.mode, 'no-cors');
     assert.strictEqual(capturedOutreachInit?.credentials, 'omit');

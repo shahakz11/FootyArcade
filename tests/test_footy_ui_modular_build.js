@@ -883,8 +883,11 @@ async function verifyFootyUiApiParity() {
     const swCalls = [];
     const fetchCalls = [];
     const gtagEvents = [];
+    const winListeners = new Map();
+    const rafCallbacks = [];
     const doc = {
       readyState: 'complete',
+      visibilityState: 'visible',
       documentElement: { lang: 'en', style: { setProperty() {} } },
       head: { appendChild() {} },
       body: { appendChild() {}, classList: { add() {}, remove() {} } },
@@ -977,8 +980,18 @@ async function verifyFootyUiApiParity() {
           }
         : undefined,
       matchMedia: () => ({ matches: false, addEventListener() {} }),
-      addEventListener() {},
-      removeEventListener() {},
+      requestAnimationFrame: (fn) => {
+        rafCallbacks.push(fn);
+        return rafCallbacks.length;
+      },
+      cancelAnimationFrame() {},
+      addEventListener(type, fn) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        if (winListeners.has(type)) winListeners.get(type).delete(fn);
+      },
     };
     sandbox.window = sandbox;
     sandbox.self = sandbox;
@@ -986,6 +999,10 @@ async function verifyFootyUiApiParity() {
     vm.createContext(sandbox);
     const code = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
     vm.runInContext(code, sandbox, { filename: relPath });
+    if (opts.simulateHumanPresence) {
+      while (rafCallbacks.length > 0) rafCallbacks.shift()(Date.now());
+      for (const fn of [...(winListeners.get('pointerdown') || [])]) fn({ type: 'pointerdown' });
+    }
     sandbox.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
     return {
       swCalls,
@@ -1006,8 +1023,11 @@ async function verifyFootyUiApiParity() {
       };
       const swCalls = [];
       const fetchCalls = [];
+      const winListeners = new Map();
+      const rafCallbacks = [];
       const doc = {
         readyState: 'complete',
+        visibilityState: 'visible',
         documentElement: { lang: 'en', style: { setProperty() {} } },
         head: { appendChild() {} },
         body: { appendChild() {}, classList: { add() {}, remove() {} } },
@@ -1064,8 +1084,18 @@ async function verifyFootyUiApiParity() {
             }
           : undefined,
         matchMedia: () => ({ matches: false, addEventListener() {} }),
-        addEventListener() {},
-        removeEventListener() {},
+        requestAnimationFrame: (fn) => {
+          rafCallbacks.push(fn);
+          return rafCallbacks.length;
+        },
+        cancelAnimationFrame() {},
+        addEventListener(type, fn) {
+          if (!winListeners.has(type)) winListeners.set(type, new Set());
+          winListeners.get(type).add(fn);
+        },
+        removeEventListener(type, fn) {
+          if (winListeners.has(type)) winListeners.get(type).delete(fn);
+        },
       };
       globalThis.window = mockWin;
       globalThis.self = mockWin;
@@ -1075,6 +1105,8 @@ async function verifyFootyUiApiParity() {
       globalThis.location = mockWin.location;
       globalThis.dataLayer = mockWin.dataLayer;
       globalThis.matchMedia = mockWin.matchMedia;
+      globalThis.requestAnimationFrame = mockWin.requestAnimationFrame;
+      globalThis.cancelAnimationFrame = mockWin.cancelAnimationFrame;
       globalThis.addEventListener = mockWin.addEventListener;
       globalThis.removeEventListener = mockWin.removeEventListener;
       globalThis.fetch = (url, init) => {
@@ -1097,6 +1129,10 @@ async function verifyFootyUiApiParity() {
       });
       await import(${JSON.stringify(entryUrl)});
       await new Promise((r) => setTimeout(r, 40));
+      if (opts.simulateHumanPresence) {
+        while (rafCallbacks.length > 0) rafCallbacks.shift()(Date.now());
+        for (const fn of [...(winListeners.get('pointerdown') || [])]) fn({ type: 'pointerdown' });
+      }
       mockWin.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
       process.stdout.write(JSON.stringify({
         swCalls,
@@ -1168,6 +1204,7 @@ async function verifyFootyUiApiParity() {
       const withOutreach = runBoot({
         pathname,
         search: `?utm_medium=${medium}&utm_source=${source}`,
+        simulateHumanPresence: true,
       });
       const outreachPings = withOutreach.fetchCalls.filter((c) =>
         String(c.body).includes('outreach_referral')
