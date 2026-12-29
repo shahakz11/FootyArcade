@@ -62,11 +62,13 @@ export interface OutroCTA {
   badge_label?: string;
 }
 
+export type SupportedLang = 'en' | 'es' | 'pt';
+
 export type LineUpVideoPayload = {
   video_id: string;
   game_day: number;
   game_id: number;
-  lang?: 'en' | 'es' | string;
+  lang?: SupportedLang | string;
   title: string;
   subtitle?: string;
   competition: string;
@@ -87,12 +89,18 @@ export type LineUpVideoPayload = {
 
 export const DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav';
 
-export function normalizeLang(lang?: string): 'en' | 'es' {
-  return String(lang || '')
+export function normalizeLang(lang?: string): SupportedLang {
+  const raw = String(lang || '')
     .trim()
-    .toLowerCase() === 'es'
-    ? 'es'
-    : 'en';
+    .replace('_', '-')
+    .toLowerCase();
+  if (raw === 'es' || raw.startsWith('es-')) {
+    return 'es';
+  }
+  if (raw === 'pt' || raw.startsWith('pt-')) {
+    return 'pt';
+  }
+  return 'en';
 }
 
 const DEFAULT_OUTRO_CTA_EN: OutroCTA = {
@@ -109,9 +117,21 @@ const DEFAULT_OUTRO_CTA_ES: OutroCTA = {
   badge_label: 'PLAYMAKER',
 };
 
+const DEFAULT_OUTRO_CTA_PT: OutroCTA = {
+  headline: 'QUEM VENCE ESTE DUELO H2H?',
+  subheadline: 'Deixe seu palpite polêmico nos comentários 👇',
+  url: 'https://playmaker.best/pt',
+  badge_label: 'PLAYMAKER',
+};
+
 export function cleanOutroUrl(url?: string, lang?: string): string {
-  const isEs = normalizeLang(lang) === 'es';
-  const defaultDomain = isEs ? 'playmaker.best/es' : 'playmaker.best';
+  const normLang = normalizeLang(lang);
+  const defaultDomain =
+    normLang === 'es'
+      ? 'playmaker.best/es'
+      : normLang === 'pt'
+        ? 'playmaker.best/pt'
+        : 'playmaker.best';
   const raw = (url || '').trim();
   if (!raw) {
     return defaultDomain;
@@ -126,13 +146,15 @@ export function cleanOutroUrl(url?: string, lang?: string): string {
 }
 
 export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
-  const isEs = normalizeLang(payload.lang) === 'es';
+  const normLang = normalizeLang(payload.lang);
   const raw = payload.outro_cta;
   if (!raw) {
-    return isEs ? { ...DEFAULT_OUTRO_CTA_ES } : { ...DEFAULT_OUTRO_CTA_EN };
+    if (normLang === 'es') return { ...DEFAULT_OUTRO_CTA_ES };
+    if (normLang === 'pt') return { ...DEFAULT_OUTRO_CTA_PT };
+    return { ...DEFAULT_OUTRO_CTA_EN };
   }
   const normalizedUrl = `https://${cleanOutroUrl(raw.url, payload.lang)}`;
-  if (!isEs) {
+  if (normLang === 'en') {
     return {
       ...raw,
       headline:
@@ -154,17 +176,18 @@ export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
     raw.subheadline === "Play Today's Historic Clash on Playmaker" ||
     raw.subheadline === DEFAULT_OUTRO_CTA_EN.subheadline ||
     raw.subheadline === 'Juega el duelo histórico de hoy en Playmaker';
+  const defaults = normLang === 'pt' ? DEFAULT_OUTRO_CTA_PT : DEFAULT_OUTRO_CTA_ES;
   return {
     ...raw,
-    headline: isLegacyEnHeadline ? DEFAULT_OUTRO_CTA_ES.headline : raw.headline,
-    subheadline: isLegacyEnSubheadline ? DEFAULT_OUTRO_CTA_ES.subheadline : raw.subheadline,
-    url: normalizedUrl === 'https://playmaker.best' ? DEFAULT_OUTRO_CTA_ES.url : normalizedUrl,
+    headline: isLegacyEnHeadline ? defaults.headline : raw.headline,
+    subheadline: isLegacyEnSubheadline ? defaults.subheadline : raw.subheadline,
+    url: normalizedUrl === 'https://playmaker.best' ? defaults.url : normalizedUrl,
   };
 }
 
 export function formatOutroCtaLabel(url?: string, lang?: string): string {
-  const isEs = normalizeLang(lang) === 'es';
-  const prefix = isEs ? 'JUEGA EN' : 'PLAY ON';
+  const normLang = normalizeLang(lang);
+  const prefix = normLang === 'es' ? 'JUEGA EN' : normLang === 'pt' ? 'JOGUE EM' : 'PLAY ON';
   const display = cleanOutroUrl(url, lang);
   return `${prefix} ${display.toUpperCase()}`;
 }
@@ -195,6 +218,32 @@ export const ROUND_LABEL_ES_MAP: Record<string, string> = {
   '1-ON-1 BATTLE': 'DUELO 1 CONTRA 1',
 };
 
+export const ROUND_LABEL_PT_MAP: Record<string, string> = {
+  'GOALKEEPER BATTLE': 'DUELO DE GOLEIROS',
+  'CENTRE-BACK CLASH': 'CHOQUE DE ZAGUEIROS',
+  'CENTRE-BACK TITAN CLASH': 'CHOQUE DE ZAGUEIROS',
+  'RIGHT-BACK SHOWDOWN': 'DUELO DE LATERAIS DIREITOS',
+  'LEFT-BACK SHOWDOWN': 'DUELO DE LATERAIS ESQUERDOS',
+  'FULL-BACK SHOWDOWN': 'DUELO DE LATERAIS',
+  'DEFENSIVE ROCK': 'MURALHA DEFENSIVA',
+  'DEFENSIVE WALL BATTLE': 'DUELO DEFENSIVO',
+  'DEFENSIVE MIDFIELD ANCHOR': 'DUELO DE VOLANTES',
+  'ATTACKING MIDFIELD CREATOR': 'DUELO DE MEIAS OFENSIVOS',
+  'MIDFIELD MAESTRO': 'DUELO DE MEIO-CAMPISTAS',
+  'MIDFIELD MAESTRO DUEL': 'DUELO DE MEIO-CAMPISTAS',
+  'MIDFIELD ENGINE': 'MOTOR DO MEIO-CAMPO',
+  'MIDFIELD ENGINE BATTLE': 'DUELO NO MEIO-CAMPO',
+  'MIDFIELD BATTLE': 'DUELO NO MEIO-CAMPO',
+  'PLAYMAKER DUEL': 'DUELO DE ARMADORES',
+  'WING WIZARD SHOWDOWN': 'DUELO DE PONTAS',
+  'STRIKE FORCE CLASH': 'CHOQUE DE ATACANTES',
+  'FORWARD FIREPOWER CLASH': 'DUELO DE ATACANTES',
+  'CLASH OF TITANS': 'CHOQUE DE TITÃS',
+  'FLANK BATTLE': 'DUELO PELAS PONTAS',
+  'TACTICAL SHOWDOWN': 'DUELO TÁTICO',
+  '1-ON-1 BATTLE': 'DUELO 1 CONTRA 1',
+};
+
 export const POSITION_ES_MAP: Record<string, string> = {
   goalkeeper: 'Portero',
   'right-back': 'Lateral Derecho',
@@ -220,50 +269,85 @@ export const POSITION_ES_MAP: Record<string, string> = {
   player: 'Jugador',
 };
 
+export const POSITION_PT_MAP: Record<string, string> = {
+  goalkeeper: 'Goleiro',
+  'right-back': 'Lateral Direito',
+  'right wing-back': 'Ala Direito',
+  'centre-back': 'Zagueiro',
+  'center-back': 'Zagueiro',
+  'left-back': 'Lateral Esquerdo',
+  'left wing-back': 'Ala Esquerdo',
+  defender: 'Defensor',
+  sweeper: 'Líbero',
+  'defensive midfield': 'Volante',
+  'central midfield': 'Meio-Campista',
+  'right midfield': 'Meia Direito',
+  'left midfield': 'Meia Esquerdo',
+  'attacking midfield': 'Meia Ofensivo',
+  midfield: 'Meio-Campo',
+  'right winger': 'Ponta Direita',
+  'left winger': 'Ponta Esquerda',
+  'second striker': 'Segundo Atacante',
+  'centre-forward': 'Centroavante',
+  'center-forward': 'Centroavante',
+  attack: 'Atacante',
+  player: 'Jogador',
+};
+
 export function getPlayerPosition(p: PlayerCard, lang?: string): string {
-  const isEs = normalizeLang(lang) === 'es';
+  const normLang = normalizeLang(lang);
   const raw = (p.position || '').trim();
   if (!raw) {
-    return isEs ? 'Jugador' : 'Player';
+    if (normLang === 'es') return 'Jugador';
+    if (normLang === 'pt') return 'Jogador';
+    return 'Player';
   }
-  if (!isEs) {
-    return raw;
+  if (normLang === 'es') {
+    return POSITION_ES_MAP[raw.toLowerCase()] || raw;
   }
-  return POSITION_ES_MAP[raw.toLowerCase()] || raw;
+  if (normLang === 'pt') {
+    return POSITION_PT_MAP[raw.toLowerCase()] || raw;
+  }
+  return raw;
 }
 
 export function formatPlayerAge(age?: number | null, lang?: string): string {
   if (typeof age !== 'number' || !Number.isFinite(age) || age <= 0) {
     return '';
   }
-  return normalizeLang(lang) === 'es' ? `${age} años` : `${age}y`;
+  const normLang = normalizeLang(lang);
+  if (normLang === 'es') return `${age} años`;
+  if (normLang === 'pt') return `${age} anos`;
+  return `${age}y`;
 }
 
 export function getRoundLabel(r: Round, lang?: string): string {
   const raw = r.round_label || '1-ON-1 BATTLE';
-  if (normalizeLang(lang) !== 'es') {
+  const normLang = normalizeLang(lang);
+  if (normLang === 'en') {
     return raw;
   }
+  const labelMap = normLang === 'pt' ? ROUND_LABEL_PT_MAP : ROUND_LABEL_ES_MAP;
   const hiddenDotMatch = raw.match(/(\s*•\s*HIDDEN PUZZLE STARTER)$/i);
   if (hiddenDotMatch) {
     const base = raw.slice(0, hiddenDotMatch.index).trim();
-    const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+    const translatedBase = labelMap[base.toUpperCase()] || base;
     return `${translatedBase} • TITULAR OCULTO`;
   }
   const missingParenMatch = raw.match(/(\s*\(MISSING\))$/i);
   if (missingParenMatch) {
     const base = raw.slice(0, missingParenMatch.index).trim();
-    const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+    const translatedBase = labelMap[base.toUpperCase()] || base;
     return `${translatedBase} (OCULTO)`;
   }
   const ocultoParenMatch = raw.match(/(\s*\(OCULTO\))$/i);
   if (ocultoParenMatch) {
     const base = raw.slice(0, ocultoParenMatch.index).trim();
-    const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+    const translatedBase = labelMap[base.toUpperCase()] || base;
     return `${translatedBase} (OCULTO)`;
   }
   const base = raw.trim();
-  return ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+  return labelMap[base.toUpperCase()] || base;
 }
 
 export function getPlayerFormattedValue(p: PlayerCard): string {
@@ -276,8 +360,16 @@ export function getPlayerFormattedValue(p: PlayerCard): string {
 
 export function getDecisionMargin(d: Decision, lang?: string): string {
   const raw = d.stat_margin || '';
-  if (normalizeLang(lang) !== 'es' || !raw) {
+  const normLang = normalizeLang(lang);
+  if (normLang === 'en' || !raw) {
     return raw;
+  }
+  if (normLang === 'pt') {
+    return raw
+      .replace(/\bpeak value\b/gi, 'valor máximo')
+      .replace(/\bcareer G\+A\b/gi, 'G+A na carreira')
+      .replace(/\bcareer apps\b/gi, 'jogos')
+      .replace(/^Equal career stats$/i, 'Estatísticas empatadas');
   }
   return raw
     .replace(/\bpeak value\b/gi, 'valor máximo')
@@ -288,8 +380,19 @@ export function getDecisionMargin(d: Decision, lang?: string): string {
 
 export function getDecisionCriterion(d: Decision, lang?: string): string {
   const raw = d.criterion || 'Career Peak Value';
-  if (normalizeLang(lang) !== 'es') {
+  const normLang = normalizeLang(lang);
+  if (normLang === 'en') {
     return raw;
+  }
+  if (normLang === 'pt') {
+    const mapPt: Record<string, string> = {
+      'Career Peak Market Value': 'Valor Máximo de Mercado',
+      'Career Peak Value': 'Valor Máximo na Carreira',
+      'Career Goals + Assists': 'Gols + Assistências',
+      'Career Appearances': 'Jogos na Carreira',
+      'Home Ground Advantage': 'Vantagem de Mandante',
+    };
+    return mapPt[raw] || raw;
   }
   const map: Record<string, string> = {
     'Career Peak Market Value': 'Valor Máximo de Mercado',

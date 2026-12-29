@@ -2432,7 +2432,7 @@ def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     locale_alt = get_locale_regex_alternation()
     pattern = re.compile(
-        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     updated = pattern.sub(rf"\1?v={version}\2", html_text)
     inline_i18n_pattern = re.compile(
@@ -2529,7 +2529,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
         )
         locale_alt = get_locale_regex_alternation()
         sw_updated = re.sub(
-            rf"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            rf"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -4175,7 +4175,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("about.html", "es/about.html", "pt/about.html", "0.8"),
         ("contact.html", "es/contact.html", "pt/contact.html", "0.8"),
         ("report-bug.html", "es/report-bug.html", "pt/report-bug.html", "0.8"),
-        ("marketing.html", "es/marketing.html", None, "0.7"),
+        ("marketing.html", "es/marketing.html", "pt/marketing.html", "0.7"),
     ]
     for en_file, es_file, pt_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"

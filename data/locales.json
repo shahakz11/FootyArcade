@@ -219,7 +219,8 @@
         "pt/contact.html",
         "pt/report-bug.html",
         "pt/privacy.html",
-        "pt/terms.html"
+        "pt/terms.html",
+        "pt/marketing.html"
       ],
       "llms": {
         "sectionHeading": "## Modos de Jogo Diários (Português PT-BR)",

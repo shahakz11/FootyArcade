@@ -484,11 +484,11 @@
     'chunk-XAFK6JXQ.js',
     'chunk-Z7H34UFK.js',
     'daily-scorecard-share-AJQMV5XX.js',
-    'modal-JJ3DEISG.js',
+    'modal-OZBRWSKK.js',
     'onboarding-NQTQEIID.js',
     'settings-ZRU4QRP3.js',
     'share-3X4BLAHC.js',
-    'stats-BMOM5JBA.js',
+    'stats-QZ5Q2JEF.js',
     'var-DWOUBNLU.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -509,6 +509,7 @@
       add(`/games/engines/${g.id}.min.js${q}`);
     });
     [
+      'footy-lobby-critical.min.css',
       'footy-ui-deferred.min.css',
       'footy-lobby-deferred.min.css',
       'footy-gameplay-deferred.min.css',

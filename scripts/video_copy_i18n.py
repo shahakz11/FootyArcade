@@ -17,8 +17,15 @@ from __future__ import annotations
 try:
     from scripts.i18n_es import (
         NATIONALITIES_ES,
-        translate_match_round,
         translate_nationality_es,
+    )
+    from scripts.i18n_locale import (
+        normalize_locale_code as _normalize_locale_code,
+        translate_match_round as _translate_match_round_locale,
+    )
+    from scripts.i18n_pt import (
+        NATIONALITIES_PT,
+        translate_nationality_pt,
     )
     from scripts.nationality_utils import (
         get_demonym,
@@ -30,8 +37,15 @@ try:
 except ImportError:
     from i18n_es import (
         NATIONALITIES_ES,
-        translate_match_round,
         translate_nationality_es,
+    )
+    from i18n_locale import (
+        normalize_locale_code as _normalize_locale_code,
+        translate_match_round as _translate_match_round_locale,
+    )
+    from i18n_pt import (
+        NATIONALITIES_PT,
+        translate_nationality_pt,
     )
     from nationality_utils import (
         get_demonym,
@@ -46,38 +60,47 @@ COMPETITION_DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "uefa-champions-league": {
         "en": "UEFA Champions League",
         "es": "UEFA Champions League",
+        "pt": "UEFA Champions League",
     },
     "premier-league": {
         "en": "Premier League",
         "es": "Premier League",
+        "pt": "Premier League",
     },
     "laliga": {
         "en": "LaLiga",
         "es": "LaLiga",
+        "pt": "LaLiga",
     },
     "bundesliga": {
         "en": "Bundesliga",
         "es": "Bundesliga",
+        "pt": "Bundesliga",
     },
     "serie-a": {
         "en": "Serie A",
         "es": "Serie A",
+        "pt": "Serie A",
     },
     "ligue-1": {
         "en": "Ligue 1",
         "es": "Ligue 1",
+        "pt": "Ligue 1",
     },
     "fa-cup": {
         "en": "FA Cup",
         "es": "FA Cup",
+        "pt": "FA Cup",
     },
     "uefa-europa-league": {
         "en": "UEFA Europa League",
         "es": "UEFA Europa League",
+        "pt": "UEFA Europa League",
     },
     "copa-del-rey": {
         "en": "Copa del Rey",
         "es": "Copa del Rey",
+        "pt": "Copa do Rei",
     },
 }
 
@@ -95,8 +118,9 @@ _COMPETITION_CODE_TO_SLUG: dict[str, str] = {
 
 
 def normalize_lang(lang: str | None = "en") -> str:
-    """Normalizes a language tag to 'es' or 'en'."""
-    return "es" if str(lang or "en").strip().lower() == "es" else "en"
+    """Normalizes a language tag to 'en', 'es', or 'pt'."""
+    code = _normalize_locale_code(lang)
+    return code if code in ("en", "es", "pt") else "en"
 
 
 def format_fifa_code(nationality: str, *, strict: bool = False) -> str:
@@ -149,16 +173,22 @@ def format_club_display_name(club_name: str) -> str:
 
 
 def get_career_flight_mystery_header(lang: str = "en") -> str:
-    """Returns the bilingual mystery-quiz header shown before the Career Flight outro reveal."""
-    if normalize_lang(lang) == "es":
+    """Returns the trilingual mystery-quiz header shown before the Career Flight outro reveal."""
+    norm_lang = normalize_lang(lang)
+    if norm_lang == "es":
         return "¿ADIVINA EL JUGADOR?"
+    if norm_lang == "pt":
+        return "ADIVINHE O JOGADOR"
     return "GUESS THE PLAYER"
 
 
 def get_career_flight_outro_status_label(lang: str = "en") -> str:
-    """Returns the bilingual top-right odometer status label shown during the outro recap."""
-    if normalize_lang(lang) == "es":
+    """Returns the trilingual top-right odometer status label shown during the outro recap."""
+    norm_lang = normalize_lang(lang)
+    if norm_lang == "es":
         return "COMPLETA"
+    if norm_lang == "pt":
+        return "COMPLETO"
     return "COMPLETE"
 
 
@@ -182,20 +212,28 @@ def format_player_fifa_badge(player_name: str, nationality: str, *, strict: bool
 def localize_country_name(country: str, lang: str = "en") -> str:
     """
     Localizes an English country/nationality name for HUD display.
-    In Spanish, checks ``data/i18n_es_glossary.json`` directly and via canonical
-    nationality normalization so aliases (e.g. 'Türkiye', 'Côte d'Ivoire') resolve cleanly.
+    In Spanish and Portuguese, checks the shared locale glossary maps directly
+    and via canonical nationality normalization so aliases resolve cleanly.
     """
     raw = str(country or "").strip()
     if not raw:
         return ""
-    if normalize_lang(lang) != "es":
-        return raw
-    if raw in NATIONALITIES_ES:
-        return NATIONALITIES_ES[raw]
-    canon = normalize_nationality(raw)
-    if canon and canon in NATIONALITIES_ES:
-        return NATIONALITIES_ES[canon]
-    return translate_nationality_es(raw)
+    norm_lang = normalize_lang(lang)
+    if norm_lang == "es":
+        if raw in NATIONALITIES_ES:
+            return NATIONALITIES_ES[raw]
+        canon = normalize_nationality(raw)
+        if canon and canon in NATIONALITIES_ES:
+            return NATIONALITIES_ES[canon]
+        return translate_nationality_es(raw)
+    if norm_lang == "pt":
+        if raw in NATIONALITIES_PT:
+            return NATIONALITIES_PT[raw]
+        canon = normalize_nationality(raw)
+        if canon and canon in NATIONALITIES_PT:
+            return NATIONALITIES_PT[canon]
+        return translate_nationality_pt(raw)
+    return raw
 
 
 def is_ugc_country_entity(value: str) -> bool:
@@ -287,6 +325,12 @@ def format_this_and_that_youtube_title(
             return primary
         return f"¿Quién {clause_a} y {clause_b}? ⚽️ #Shorts"
 
+    if norm_lang == "pt":
+        primary = f"Cite UM jogador que {clause_a} e {clause_b} ⚽️ #Shorts"
+        if len(primary) <= max_length:
+            return primary
+        return f"Quem {clause_a} e {clause_b}? ⚽️ #Shorts"
+
     primary = f"Name ONE player who {clause_a} & {clause_b} ⚽️ #Shorts"
     if len(primary) <= max_length:
         return primary
@@ -354,6 +398,9 @@ def format_ugc_nationality_prompt_lines(
     if norm_lang == "es":
         country_es = localize_country_name(nationality, lang="es")
         return (f"Nombra UN jugador de {country_es}", f"que jugó en {club}")
+    if norm_lang == "pt":
+        country_pt = localize_country_name(nationality, lang="pt")
+        return (f"Cite UM jogador de {country_pt}", f"que jogou no {club}")
     if strict and not is_known_nationality(nationality):
         raise ValueError(f"Unmapped nationality for English demonym prompt: {nationality!r}")
     demonym = get_demonym(nationality) or str(nationality).strip()
@@ -372,6 +419,9 @@ def format_ugc_nationality_caption_lead(
     if norm_lang == "es":
         country_es = localize_country_name(nationality, lang="es")
         return f"Nombra UN jugador de {country_es} que jugó en {club}"
+    if norm_lang == "pt":
+        country_pt = localize_country_name(nationality, lang="pt")
+        return f"Cite UM jogador de {country_pt} que jogou no {club}"
     if strict and not is_known_nationality(nationality):
         raise ValueError(f"Unmapped nationality for English demonym caption: {nationality!r}")
     demonym = get_demonym(nationality) or str(nationality).strip()
@@ -386,13 +436,18 @@ def format_ugc_youtube_title(
     lang: str = "en",
     strict: bool = False,
 ) -> str:
-    """Formats bilingual YouTube Shorts titles for Passport FC and Player Chain."""
+    """Formats trilingual YouTube Shorts titles for Passport FC and Player Chain."""
     norm_lang = normalize_lang(lang)
     if norm_lang == "es":
         if is_nationality:
             nat_es = localize_country_name(entity_2, lang="es")
             return f"Nombra UN jugador de {nat_es} en {entity_1} (Nadie más lo dirá) ⚽️ #Shorts"
         return f"Nombra UN jugador de {entity_1} y {entity_2} (Nadie más lo dirá) ⚽️ #Shorts"
+    if norm_lang == "pt":
+        if is_nationality:
+            nat_pt = localize_country_name(entity_2, lang="pt")
+            return f"Cite UM jogador de {nat_pt} no {entity_1} (Ninguém mais vai dizer) ⚽️ #Shorts"
+        return f"Cite UM jogador de {entity_1} e {entity_2} (Ninguém mais vai dizer) ⚽️ #Shorts"
 
     if is_nationality:
         if strict and not is_known_nationality(entity_2):
@@ -411,7 +466,7 @@ def format_ugc_youtube_description(
     lang: str = "en",
     strict: bool = False,
 ) -> str:
-    """Formats full bilingual YouTube Shorts descriptions with UTM links for UGC modes."""
+    """Formats full trilingual YouTube Shorts descriptions with UTM links for UGC modes."""
     norm_lang = normalize_lang(lang)
     if norm_lang == "es":
         if is_nationality:
@@ -424,6 +479,18 @@ def format_ugc_youtube_description(
             f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
             f"👉 {play_url}\n\n"
             f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
+        )
+    if norm_lang == "pt":
+        if is_nationality:
+            lead = format_ugc_nationality_caption_lead(entity_1, entity_2, lang="pt", strict=strict)
+        else:
+            lead = f"Cite UM jogador que jogou pelos DOIS: {entity_1} e {entity_2}"
+        return (
+            f"{lead} que NINGUÉM MAIS vai dizer nos comentários.\n\n"
+            f"Deixe o seu abaixo 👇⚽️\n\n"
+            f"🎮 Jogue o desafio diário grátis (sem baixar e sem cadastro):\n"
+            f"👉 {play_url}\n\n"
+            f"#Shorts #futebol #quizdefutebol #triviafutebol #playmaker"
         )
 
     if is_nationality:
@@ -466,7 +533,7 @@ def format_competition_name(
 
     # Accept already-formatted canonical display titles without error.
     for titles in COMPETITION_DISPLAY_NAMES.values():
-        if raw.lower() in (titles["en"].lower(), titles["es"].lower()):
+        if raw.lower() in tuple(t.lower() for t in titles.values()):
             return titles[norm_lang]
 
     if strict:
@@ -484,21 +551,21 @@ def format_linem_up_subtitle(
 ) -> str:
     """
     Formats the Line'm Up HUD subtitle bar combining formatted competition name,
-    season, and localized match round (translated via ``translate_match_round``
-    when ``lang == 'es'``).
+    season, and localized match round (translated via ``i18n_locale.translate_match_round``).
     """
     norm_lang = normalize_lang(lang)
     comp_display = format_competition_name(competition_name, lang=norm_lang, strict=strict)
     season_str = str(season or "").strip()
     raw_round = str(match_round or "").strip()
-    round_display = translate_match_round(raw_round, lang=norm_lang) if raw_round else ""
+    round_display = _translate_match_round_locale(raw_round, locale=norm_lang) if raw_round else ""
     parts = [p for p in (comp_display, season_str, round_display) if p]
     return " ".join(parts)
 
 
 def get_cta_display_url(lang: str = "en", *, uppercase: bool = False) -> str:
-    """Returns the canonical bilingual Playmaker CTA display URL."""
-    url = "playmaker.best/es" if normalize_lang(lang) == "es" else "playmaker.best"
+    """Returns the canonical trilingual Playmaker CTA display URL."""
+    norm_lang = normalize_lang(lang)
+    url = f"playmaker.best/{norm_lang}" if norm_lang in ("es", "pt") else "playmaker.best"
     return url.upper() if uppercase else url
 
 
@@ -508,4 +575,6 @@ def get_this_and_that_footer_btn_text(lang: str = "en") -> str:
     cta_url = get_cta_display_url(norm_lang, uppercase=True)
     if norm_lang == "es":
         return f"JUEGA EL RETO EN {cta_url} ⚽"
+    if norm_lang == "pt":
+        return f"JOGUE O DESAFIO EM {cta_url} ⚽"
     return f"PLAY FULL PUZZLE AT {cta_url} ⚽"

@@ -250,7 +250,7 @@ def load_offline_game_titles(
         if locale == "es":
             title = entry.get("name_es") or entry.get("name") or ""
         elif locale == "pt":
-            title = entry.get("name_pt") or _PT_GAME_TITLES.get(game_id) or entry.get("name") or ""
+            title = _PT_GAME_TITLES.get(game_id) or entry.get("name_pt") or entry.get("name") or ""
         else:
             title = entry.get("name") or ""
         titles[game_id] = str(title)

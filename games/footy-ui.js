@@ -34898,7 +34898,7 @@
       if (/web_push/.test(q)) ui.trackPushLanding?.(global);
       (onFeedback || mountFeedbackTrigger)();
       if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-      const sw = typeof navigator < 'u' && navigator.serviceWorker;
+      const sw = globalThis.navigator?.serviceWorker;
       if (sw) {
         const regSW = () => sw.register('/sw.js').catch(() => {});
         if (d.readyState === 'complete') regSW();
