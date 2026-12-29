@@ -604,6 +604,8 @@ export function FootyModal(cfg, facade) {
   let hasTrackedGameEnd = false;
   let hasTrackedChallengeEnd = false;
   let stopDailyCountdown = null;
+  let stopModalRollover = null;
+  let hasPostGameSurface = false;
   let benchmarkSeq = 0;
   let challengeRenderSeq = 0;
   let pngPreviewSeq = 0;
@@ -693,6 +695,13 @@ export function FootyModal(cfg, facade) {
     stopDailyCountdown = null;
   }
 
+  function clearModalRollover() {
+    try {
+      stopModalRollover?.();
+    } catch (_) {}
+    stopModalRollover = null;
+  }
+
   function isElementVisible(el) {
     for (let cur = el; cur && cur.nodeType !== 9; cur = cur.parentElement || cur.parentNode) {
       if (
@@ -730,7 +739,14 @@ export function FootyModal(cfg, facade) {
 
   function resolveNextGameCta(ctx = {}) {
     const lang = ctx.lang || (ctx.isEs === true ? 'es' : getLocale());
-    const activeGameId = ctx.activeGameId || getActiveGameMetadata().gameId || '';
+    const hasExplicitNullGame =
+      Object.hasOwn(ctx, 'activeGameId') && (ctx.activeGameId === null || ctx.activeGameId === '');
+    const excludeCurrentGame =
+      ctx.excludeCurrentGame !== undefined ? Boolean(ctx.excludeCurrentGame) : !hasExplicitNullGame;
+    const activeGameId =
+      (typeof ctx.activeGameId === 'string' && ctx.activeGameId) ||
+      getActiveGameMetadata().gameId ||
+      '';
     const isArchivePath = Boolean(ctx.isArchivePath);
     const leagueApi =
       ctx.leagueApi !== undefined
@@ -855,7 +871,7 @@ export function FootyModal(cfg, facade) {
           typeof ctx.snapshotOpts === 'function'
             ? ctx.snapshotOpts()
             : {
-                ...(isArchivePath ? {} : { excludeGameId: activeGameId }),
+                ...(isArchivePath || !excludeCurrentGame ? {} : { excludeGameId: activeGameId }),
                 context: 'game',
                 lang,
               }
@@ -960,19 +976,31 @@ export function FootyModal(cfg, facade) {
 
   function ensurePostGameBar(ctaContext = {}) {
     const lang = ctaContext.lang || (ctaContext.isEs === true ? 'es' : getLocale());
-    const activeGameId = ctaContext.activeGameId || getActiveGameMetadata().gameId || '';
+    const hasExplicitNullGame =
+      Object.hasOwn(ctaContext, 'activeGameId') &&
+      (ctaContext.activeGameId === null || ctaContext.activeGameId === '');
+    const excludeCurrentGame =
+      ctaContext.excludeCurrentGame !== undefined
+        ? Boolean(ctaContext.excludeCurrentGame)
+        : !hasExplicitNullGame;
+    const activeGameId =
+      (typeof ctaContext.activeGameId === 'string' && ctaContext.activeGameId) ||
+      getActiveGameMetadata().gameId ||
+      '';
     const isPnp = Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
-    const nextCta = isPnp ? null : resolveNextGameCta({ ...ctaContext, lang, activeGameId });
+    const nextCta = isPnp
+      ? null
+      : resolveNextGameCta({ ...ctaContext, lang, activeGameId, excludeCurrentGame });
 
     const existingBar = $id('fa-post-game-bar');
     if (hasVisibleTemplateReopenButton()) {
       existingBar?.remove?.();
       const existingTemplateCta = $id('fa-template-next-game-cta');
       existingTemplateCta?.remove?.();
-      if (!nextCta) return;
+      if (!nextCta) return false;
       const reopenBtn = $id('reopen-modal-btn');
       const reopenParent = reopenBtn?.parentElement || reopenBtn?.parentNode;
-      if (!reopenParent) return;
+      if (!reopenParent) return false;
       let actionWrap = $id('fa-template-reopen-actions');
       if (!actionWrap) {
         actionWrap = $el('div');
@@ -1007,7 +1035,7 @@ export function FootyModal(cfg, facade) {
       } else {
         reopenParent.appendChild?.(ctaEl);
       }
-      return;
+      return true;
     }
 
     const livesBar = $id('fa-lives-bar');
@@ -1015,7 +1043,7 @@ export function FootyModal(cfg, facade) {
       const inlineSummary = $id('inline-summary-card');
       const existingInlineCta = $id('fa-inline-next-game-cta');
       existingInlineCta?.remove?.();
-      if (!inlineSummary || !nextCta) return;
+      if (!inlineSummary || !nextCta) return false;
       const shareBtn = $id('inline-share-btn');
       const modalBtn = $id('inline-modal-btn');
       const anchorBtn = shareBtn || modalBtn;
@@ -1042,7 +1070,7 @@ export function FootyModal(cfg, facade) {
       } else {
         actionRow.appendChild?.(ctaEl);
       }
-      return;
+      return true;
     }
 
     const statusText = _tKey(
@@ -1113,6 +1141,7 @@ export function FootyModal(cfg, facade) {
         (host && typeof host.show === 'function' ? host : self).show(reopenOpts);
       };
     }
+    return true;
   }
 
   const qId = (root, id) => root?.querySelector?.(`#${id}`) || $id(id);
@@ -1152,6 +1181,16 @@ export function FootyModal(cfg, facade) {
     }
     currentRefreshCallback = null;
     clearDailyCountdown();
+    const hasSurface =
+      hasPostGameSurface ||
+      Boolean(
+        $id('fa-post-game-bar') ||
+        $id('fa-template-next-game-cta') ||
+        $id('fa-inline-next-game-cta')
+      );
+    if (!hasSurface) {
+      clearModalRollover();
+    }
     clearCelebrationEffects();
     modal?.classList.add('hidden');
     if (modal) {
@@ -1274,7 +1313,10 @@ export function FootyModal(cfg, facade) {
     };
     const statusByGameId = new Map();
     let dailySnapshot = null;
-    let rolledOver = false;
+    let rolledOver = Boolean(
+      !isArchivePath && !activeLeague && FootyDailyProgress.hasRolledOver?.()
+    );
+    let refreshDailyProgressSection = null;
     const snapshotOpts = () => ({
       ...(isArchivePath || rolledOver ? {} : { excludeGameId: activeGameId }),
       context: 'game',
@@ -4069,31 +4111,9 @@ export function FootyModal(cfg, facade) {
 
             const timerEl = qId(progressEl, 'fa-modal-reset-timer');
             if (timerEl) {
-              stopDailyCountdown = FootyDailyProgress.startUtcCountdown(
-                (formatted) => {
-                  timerEl.textContent = formatted;
-                },
-                1000,
-                () => {
-                  rolledOver = true;
-                  statusByGameId.clear();
-                  dailySnapshot = null;
-                  renderArcadeStreakRow({ isRollover: true });
-                  renderDailyProgressSection(null);
-                  ensurePostGameBar({
-                    activeGameId: null,
-                    isArchivePath,
-                    activeLeague,
-                    leagueApi,
-                    lang,
-                    snapshotOpts,
-                    getActiveLobbyState,
-                  });
-                  try {
-                    initGameSuggestions({ currentGame: null });
-                  } catch (_) {}
-                }
-              );
+              stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
+                timerEl.textContent = formatted;
+              }, 1000);
             }
 
             const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
@@ -4306,6 +4326,7 @@ export function FootyModal(cfg, facade) {
             }
           };
 
+          refreshDailyProgressSection = renderDailyProgressSection;
           renderDailyProgressSection(dailySnapshot);
         }
       }
@@ -4367,8 +4388,9 @@ export function FootyModal(cfg, facade) {
 
     runtimeState.lastEndGameOpts = opts;
     hidePostGameControls();
-    ensurePostGameBar({
-      activeGameId,
+    hasPostGameSurface = ensurePostGameBar({
+      activeGameId: rolledOver && !isArchivePath && !activeLeague ? null : activeGameId,
+      excludeCurrentGame: !(rolledOver && !isArchivePath && !activeLeague),
       isArchivePath,
       activeLeague,
       leagueApi,
@@ -4378,8 +4400,35 @@ export function FootyModal(cfg, facade) {
       getActiveLobbyState,
     });
     try {
-      initGameSuggestions({ currentGame: activeGameId, snapshot: dailySnapshot });
+      initGameSuggestions({
+        currentGame: rolledOver && !isArchivePath && !activeLeague ? null : activeGameId,
+        excludeCurrentGame: !(rolledOver && !isArchivePath && !activeLeague),
+        snapshot: dailySnapshot,
+      });
     } catch (_) {}
+    clearModalRollover();
+    if (!activeLeague) {
+      stopModalRollover = FootyDailyProgress.subscribeRollover(() => {
+        rolledOver = true;
+        statusByGameId.clear();
+        dailySnapshot = null;
+        const isModalOpen = Boolean(modal && !modal.classList?.contains?.('hidden'));
+        if (isModalOpen) {
+          renderArcadeStreakRow({ isRollover: true });
+          refreshDailyProgressSection?.(null);
+        }
+        hasPostGameSurface = ensurePostGameBar({
+          activeGameId: isArchivePath ? activeGameId : null,
+          excludeCurrentGame: false,
+          isArchivePath,
+          activeLeague,
+          leagueApi,
+          lang,
+          snapshotOpts,
+          getActiveLobbyState,
+        });
+      });
+    }
     ensureModalCloseLabel();
     if (modal) {
       modal.classList.remove('hidden');

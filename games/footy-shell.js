@@ -2964,14 +2964,14 @@
 
   function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
     const today = _refDate(referenceDate);
-    const m = ((typeof window !== 'undefined' && window.location?.pathname) || '').match(
-      /_d([1-9]\d*)\.html$/
-    );
-    if (m) return m[1] === '1';
     const d =
       (_isObj(extra) && _isUtc(extra.puzzleDate) && extra.puzzleDate) ||
       (typeof window !== 'undefined' && _isUtc(window.PUZZLE_DATE) && window.PUZZLE_DATE);
     if (d) return _st().utcDayDiff(d, today) === 1;
+    const m = ((typeof window !== 'undefined' && window.location?.pathname) || '').match(
+      /_d([1-9]\d*)\.html$/
+    );
+    if (m) return m[1] === '1';
     const liveNum = getGamePuzzleNum(gameId, today);
     const n = Number(puzzleNum);
     return liveNum > 1 && Number.isFinite(n) && n === liveNum - 1;
@@ -7900,12 +7900,167 @@
   }
 
   const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
+  const ROLLOVER_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
+
+  /* global IS_BACK_IN_TIME */
+  function isLiveDailyGameRoute() {
+    if (typeof window > 'u' || typeof document > 'u') return false;
+    const loc = window.location || {};
+    const pathname = String(loc.pathname || '');
+    const search = String(loc.search || '');
+    if (!pathname.includes('/games/')) return false;
+    if (/_d\d+\.html$/i.test(pathname)) return false;
+    if (
+      window.IS_BACK_IN_TIME === true ||
+      (typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true)
+    ) {
+      return false;
+    }
+    if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
+    return true;
+  }
+
+  function readStampedPuzzleDate(explicitDate) {
+    if (typeof explicitDate === 'string' && ROLLOVER_ISO_DATE_RE.test(explicitDate)) {
+      return explicitDate;
+    }
+    const winDate =
+      (typeof window < 'u' && typeof window.PUZZLE_DATE === 'string' && window.PUZZLE_DATE) ||
+      (typeof PUZZLE_DATE < 'u' && typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+    return winDate && ROLLOVER_ISO_DATE_RE.test(winDate) ? winDate : '';
+  }
 
   // ────────────────────────────────────────────────────────
   // Shared Daily Progress & UTC Midnight Countdown Helper
   // ────────────────────────────────────────────────────────
   const FootyDailyProgress = (() => {
     const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+    let bootDate = '';
+    const rolloverSubscribers = new Set();
+    let activeCountdownCount = 0;
+    let lastCountdownSetIntervalRef = null;
+    let monitorTimerId = null;
+    let monitorSetIntervalRef = null;
+    let listenersBound = false;
+
+    const getStampedDate = (explicitDate) => {
+      const stamped = readStampedPuzzleDate(explicitDate);
+      if (stamped) return stamped;
+      if (!bootDate) bootDate = todayStr();
+      return bootDate;
+    };
+
+    const hasRolledOver = (explicitDate, nowInput) => {
+      const now =
+        nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
+      return utcDay(now) > getStampedDate(explicitDate);
+    };
+
+    function checkRollover(nowInput) {
+      const now =
+        nowInput instanceof Date || typeof nowInput === 'number' ? new Date(nowInput) : new Date();
+      const liveDate = utcDay(now);
+      let notified = false;
+      for (const entry of Array.from(rolloverSubscribers)) {
+        if (liveDate > entry.lastDate) {
+          const prev = entry.lastDate;
+          entry.lastDate = liveDate;
+          notified = true;
+          try {
+            entry.cb(liveDate, prev, entry.stampedDate);
+          } catch (_) {}
+        }
+      }
+      return notified;
+    }
+
+    const handleVisibilityChange = () => {
+      if (typeof document < 'u' && document.visibilityState === 'visible') {
+        checkRollover();
+      }
+    };
+    const handlePageShow = () => {
+      checkRollover();
+    };
+
+    function clearMonitorInterval() {
+      if (monitorTimerId !== null) {
+        clearInterval?.(monitorTimerId);
+        monitorTimerId = null;
+        monitorSetIntervalRef = null;
+      }
+    }
+
+    function ensureMonitorInterval() {
+      if (
+        (activeCountdownCount > 0 && lastCountdownSetIntervalRef === setInterval) ||
+        !rolloverSubscribers.size ||
+        typeof setInterval !== 'function'
+      ) {
+        return;
+      }
+      if (monitorTimerId !== null) {
+        if (monitorSetIntervalRef === setInterval) return;
+        clearMonitorInterval();
+      }
+      monitorSetIntervalRef = setInterval;
+      monitorTimerId = setInterval(() => checkRollover(), 1000);
+      monitorTimerId?.unref?.();
+    }
+
+    function bindLifecycleListeners() {
+      if (listenersBound) return;
+      listenersBound = true;
+      if (typeof document < 'u') {
+        document.addEventListener?.('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window < 'u') {
+        window.addEventListener?.('pageshow', handlePageShow);
+      }
+    }
+
+    function unbindLifecycleListeners() {
+      if (!listenersBound) return;
+      listenersBound = false;
+      if (typeof document < 'u') {
+        document.removeEventListener?.('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window < 'u') {
+        window.removeEventListener?.('pageshow', handlePageShow);
+      }
+    }
+
+    function subscribeRollover(cb, opts = {}) {
+      if (typeof cb !== 'function') return () => {};
+      const stampedDate = getStampedDate(opts.puzzleDate);
+      const liveDate = todayStr();
+      const entry = {
+        cb,
+        stampedDate,
+        lastDate: opts.immediate ? stampedDate : liveDate,
+      };
+      rolloverSubscribers.add(entry);
+      bindLifecycleListeners();
+      ensureMonitorInterval();
+      if (opts.immediate && liveDate > entry.lastDate) {
+        const prev = entry.lastDate;
+        entry.lastDate = liveDate;
+        try {
+          cb(liveDate, prev, stampedDate);
+        } catch (_) {}
+      }
+      let unsubscribed = false;
+      return () => {
+        if (unsubscribed) return;
+        unsubscribed = true;
+        rolloverSubscribers.delete(entry);
+        if (!rolloverSubscribers.size) {
+          clearMonitorInterval();
+          unbindLifecycleListeners();
+        }
+      };
+    }
 
     function getMsUntilUtcMidnight(nowInput) {
       const now =
@@ -7930,6 +8085,9 @@
       let lastDateStr = todayStr();
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
+      activeCountdownCount += 1;
+      lastCountdownSetIntervalRef = setInterval;
+      clearMonitorInterval();
       const timerId = setInterval(
         () => {
           const now = new Date();
@@ -7940,11 +8098,19 @@
             lastDateStr = cur;
             if (typeof rolloverCb === 'function') rolloverCb(cur, prev);
           }
+          if (rolloverSubscribers.size) checkRollover(now);
         },
         typeof rawMs === 'number' ? rawMs : 1000
       );
       timerId?.unref?.();
-      return () => clearInterval?.(timerId);
+      let stopped = false;
+      return () => {
+        if (stopped) return;
+        stopped = true;
+        clearInterval?.(timerId);
+        activeCountdownCount = Math.max(0, activeCountdownCount - 1);
+        ensureMonitorInterval();
+      };
     }
 
     const resolveLocale = (opts = {}) => getLocale(opts.lang || opts.locale);
@@ -8073,43 +8239,17 @@
       getMsUntilUtcMidnight,
       formatUtcCountdown,
       startUtcCountdown,
+      subscribeRollover,
+      checkRollover,
+      hasRolledOver,
+      isLiveDailyGameRoute,
       resolveGameUrl,
       resolveHubUrl,
       initRolloverBanner: (opts) => initDailyRolloverBanner(opts),
     };
   })();
 
-  const ROLLOVER_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
   let stopDailyRolloverMonitor = null;
-
-  /* global IS_BACK_IN_TIME */
-  function isLiveDailyGameRoute() {
-    if (typeof window > 'u' || typeof document > 'u') return false;
-    const loc = window.location || {};
-    const pathname = String(loc.pathname || '');
-    const search = String(loc.search || '');
-    if (!pathname.includes('/games/')) return false;
-    if (/_d\d+\.html$/i.test(pathname)) return false;
-    if (
-      window.IS_BACK_IN_TIME === true ||
-      (typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true)
-    ) {
-      return false;
-    }
-    if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
-    return true;
-  }
-
-  function readStampedPuzzleDate(explicitDate) {
-    if (typeof explicitDate === 'string' && ROLLOVER_ISO_DATE_RE.test(explicitDate)) {
-      return explicitDate;
-    }
-    const winDate =
-      (typeof window < 'u' && typeof window.PUZZLE_DATE === 'string' && window.PUZZLE_DATE) ||
-      (typeof PUZZLE_DATE < 'u' && typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
-    return winDate && ROLLOVER_ISO_DATE_RE.test(winDate) ? winDate : '';
-  }
 
   function initDailyRolloverBanner(opts = {}) {
     if (typeof stopDailyRolloverMonitor === 'function') {
@@ -8204,24 +8344,16 @@
 
     checkRollover();
 
-    const stopCountdown = FootyDailyProgress.startUtcCountdown(
-      null,
-      typeof opts.intervalMs === 'number' ? opts.intervalMs : 1000,
+    const unsubscribeRollover = FootyDailyProgress.subscribeRollover(
       () => {
         checkRollover();
-      }
+      },
+      { puzzleDate: stampedDate }
     );
 
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkRollover();
-      }
-    };
-    document.addEventListener?.('visibilitychange', onVisibilityChange);
-
     const stop = () => {
-      stopCountdown?.();
-      document.removeEventListener?.('visibilitychange', onVisibilityChange);
+      unsubscribeRollover?.();
+      if (stopDailyRolloverMonitor === stop) stopDailyRolloverMonitor = null;
     };
     stopDailyRolloverMonitor = stop;
     return stop;
@@ -8234,11 +8366,16 @@
     const container = $id(containerId);
     if (!container) return;
 
-    const currentGame =
-      opts.currentGame ||
+    const explicitNoExclude =
+      opts.excludeCurrentGame === false ||
+      (Object.hasOwn(opts, 'currentGame') &&
+        (opts.currentGame === null || opts.currentGame === ''));
+    const resolvedCurrentGame =
+      (typeof opts.currentGame === 'string' && opts.currentGame) ||
       container.getAttribute?.('data-current-game') ||
       (typeof window < 'u' ? window.GAME_ID : '') ||
       '';
+    const excludedGame = explicitNoExclude ? '' : resolvedCurrentGame;
     const lang = getLocale();
     const ctxOpts = { context: 'game', lang };
     const snap = opts.snapshot || FootyDailyProgress.getSnapshot(ctxOpts);
@@ -8252,7 +8389,7 @@
     };
 
     const otherGames = snap.games
-      .filter((g) => g.id !== currentGame)
+      .filter((g) => !excludedGame || g.id !== excludedGame)
       .map((g) => ({ ...GAMES_REGISTRY.find((r) => r.id === g.id), ...g }))
       .sort(
         (a, b) =>
@@ -8280,7 +8417,7 @@
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {
         trackEvent('game_suggestion_click', {
-          from_game: currentGame,
+          from_game: resolvedCurrentGame,
           to_game: card.getAttribute('data-game-id'),
           target_status: card.getAttribute('data-status') || 'unplayed',
           sort_rank: index + 1,
@@ -8290,9 +8427,14 @@
     });
 
     stopSuggestionsRollover?.();
-    stopSuggestionsRollover = FootyDailyProgress.startUtcCountdown(null, 60000, () =>
-      initGameSuggestions({ containerId, currentGame })
-    );
+    stopSuggestionsRollover = FootyDailyProgress.subscribeRollover(() => {
+      const revealCurrent = isLiveDailyGameRoute();
+      initGameSuggestions({
+        containerId,
+        currentGame: revealCurrent ? null : excludedGame,
+        excludeCurrentGame: !revealCurrent,
+      });
+    });
   }
 
   const autoInitSuggestions = () => initGameSuggestions();

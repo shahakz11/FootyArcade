@@ -343,14 +343,14 @@ export function recordArcadeDailyPlay(referenceDate) {
 
 export function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
   const today = _refDate(referenceDate);
-  const m = ((typeof window !== 'undefined' && window.location?.pathname) || '').match(
-    /_d([1-9]\d*)\.html$/
-  );
-  if (m) return m[1] === '1';
   const d =
     (_isObj(extra) && _isUtc(extra.puzzleDate) && extra.puzzleDate) ||
     (typeof window !== 'undefined' && _isUtc(window.PUZZLE_DATE) && window.PUZZLE_DATE);
   if (d) return _st().utcDayDiff(d, today) === 1;
+  const m = ((typeof window !== 'undefined' && window.location?.pathname) || '').match(
+    /_d([1-9]\d*)\.html$/
+  );
+  if (m) return m[1] === '1';
   const liveNum = getGamePuzzleNum(gameId, today);
   const n = Number(puzzleNum);
   return liveNum > 1 && Number.isFinite(n) && n === liveNum - 1;
