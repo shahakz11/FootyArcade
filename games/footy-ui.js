@@ -6301,7 +6301,17 @@
         label: isDay
           ? d === 1
             ? _tKey('bit_yest', 'Yesterday')
-            : _tKey('bit_days', `${d} days ago`, { d })
+            : typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+              ? FootyI18n.trPlural(
+                  'bit_days',
+                  d,
+                  { one: `${d} day ago`, other: `${d} days ago` },
+                  { d },
+                  lang
+                )
+              : _tKey(d === 1 ? 'bit_days_one' : 'bit_days', `${d} day${d === 1 ? '' : 's'} ago`, {
+                  d,
+                })
           : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
         href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
         gameId,
@@ -11256,9 +11266,65 @@
   let pendingSettleTimer = null;
   let pendingPuzzleTimer = null;
   let dialogListenerWin = null;
+  let pwaI18nPromise = null;
+  let pwaI18nLang = '';
+  let pendingBannerI18n = false;
+  let pendingIosSheetI18n = false;
 
   const MODAL_SETTLE_DELAY_MS = 300;
   const PUZZLE_COMPLETE_DEFER_MS = 150;
+  const PWA_I18N_TIMEOUT_MS = 3000;
+
+  function hasPwaI18nKeys(lang) {
+    const dict = typeof window !== 'undefined' && window.FootyI18n?.TRANSLATIONS?.[lang];
+    return Boolean(dict && dict.pwa_banner_desc && dict.pwa_ios_desc);
+  }
+
+  function needsPwaI18nLoad() {
+    if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
+    const lang = getLocale();
+    if (hasPwaI18nKeys(lang)) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (typeof document === 'undefined' || !document.head || !globalThis.HTMLScriptElement) {
+      return false;
+    }
+    return true;
+  }
+
+  function ensurePwaI18n() {
+    if (!needsPwaI18nLoad()) return Promise.resolve(true);
+    const lang = getLocale();
+    if (pwaI18nPromise && pwaI18nLang === lang) return pwaI18nPromise;
+    pwaI18nLang = lang;
+    pwaI18nPromise = new Promise((resolve) => {
+      const d = document;
+      const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+      const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+      const s = d.createElement('script');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        s.remove?.();
+        const loaded = hasPwaI18nKeys(lang);
+        if (!loaded) {
+          pwaI18nPromise = null;
+          pwaI18nLang = '';
+        }
+        resolve(loaded);
+      };
+      const timer = setTimeout(finish, PWA_I18N_TIMEOUT_MS);
+      s.src = ex
+        ? ex.replace('i18n-shell.', 'i18n-modals.')
+        : `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
+      s.async = true;
+      s.onload = finish;
+      s.onerror = finish;
+      d.head.appendChild(s);
+    });
+    return pwaI18nPromise;
+  }
 
   function isBlockingModalOpen() {
     if (FootyDialog?.isOpen?.()) return true;
@@ -11463,8 +11529,17 @@
     return guidance;
   }
 
-  function showIOSInstallSheet(opts = {}) {
+  function showIOSInstallSheet(opts = {}, skipI18nLoad = false) {
     if ($id('fa-pwa-ios-modal')) return;
+    if (!skipI18nLoad && needsPwaI18nLoad()) {
+      if (pendingIosSheetI18n) return;
+      pendingIosSheetI18n = true;
+      ensurePwaI18n().then(() => {
+        pendingIosSheetI18n = false;
+        showIOSInstallSheet(opts, true);
+      });
+      return;
+    }
     const fromManual = Boolean(opts?.fromManual);
     const entrySource =
       typeof opts?.entrySource === 'string'
@@ -11553,7 +11628,7 @@
     });
   }
 
-  function mountPWABanner() {
+  function mountPWABanner(skipI18nLoad = false) {
     if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
       pendingBannerDisplay = false;
       clearPendingSettleTimer();
@@ -11561,6 +11636,15 @@
     }
     if (isBlockingModalOpen()) {
       queuePendingPWABanner();
+      return;
+    }
+    if (!skipI18nLoad && needsPwaI18nLoad()) {
+      if (pendingBannerI18n) return;
+      pendingBannerI18n = true;
+      ensurePwaI18n().then(() => {
+        pendingBannerI18n = false;
+        mountPWABanner(true);
+      });
       return;
     }
     pendingBannerDisplay = false;
@@ -11666,6 +11750,7 @@
     trackEvent('pwa_install_click', meta);
 
     if (deferredInstallPrompt) {
+      if (needsPwaI18nLoad()) ensurePwaI18n();
       const promptEvent = deferredInstallPrompt;
       deferredInstallPrompt = null;
       lastInstallMethod = 'native_prompt';
@@ -11681,6 +11766,12 @@
           return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
         })
         .catch(() => {
+          if (needsPwaI18nLoad()) {
+            return ensurePwaI18n().then(() => {
+              showPWAFallbackGuidance();
+              return { status: 'fallback_toast' };
+            });
+          }
           showPWAFallbackGuidance();
           return { status: 'fallback_toast' };
         })
@@ -11690,10 +11781,22 @@
     }
 
     if (isIOSDevice()) {
-      showIOSInstallSheet({ entrySource, fromManual: true });
+      if (needsPwaI18nLoad()) {
+        return ensurePwaI18n().then(() => {
+          showIOSInstallSheet({ entrySource, fromManual: true }, true);
+          return { status: 'ios_sheet' };
+        });
+      }
+      showIOSInstallSheet({ entrySource, fromManual: true }, true);
       return Promise.resolve({ status: 'ios_sheet' });
     }
 
+    if (needsPwaI18nLoad()) {
+      return ensurePwaI18n().then(() => {
+        showPWAFallbackGuidance();
+        return { status: 'fallback_toast' };
+      });
+    }
     showPWAFallbackGuidance();
     return Promise.resolve({ status: 'fallback_toast' });
   }
@@ -11753,6 +11856,7 @@
       window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.addEventListener('appinstalled', handleAppInstalled);
     }
+    if (needsPwaI18nLoad()) ensurePwaI18n();
     ensureDialogChangeListener();
     if (typeof runtimeState !== 'undefined' && runtimeState) {
       runtimeState._pc = handlePuzzleCompleted;
@@ -17356,6 +17460,10 @@
   let lobbyModalState = null;
 
   const statsT = uiT;
+  const statsTPlural = (key, count, params, fallback) =>
+    typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+      ? FootyI18n.trPlural(key, count, fallback, params)
+      : statsT(Number(count) === 1 ? `${key}_one` : key, params, fallback);
 
   function classifyStatsBucket(gameId, entry) {
     if (!entry || typeof entry !== 'object') return null;
@@ -17980,13 +18088,15 @@
           : 'fa-streak-risk-banner--frost';
         const iconText = isRepairComeback ? '🛠️' : '❄️';
         const bannerTitle = isRepairComeback
-          ? statsT(
+          ? statsTPlural(
               'streak_comeback_repair_title',
+              count,
               { count },
               `Your ${count}-day Played Streak can be repaired!`
             )
-          : statsT(
+          : statsTPlural(
               'streak_comeback_freeze_title',
+              count,
               { count },
               `Your ${count}-day Played Streak is protected!`
             );
@@ -18027,8 +18137,9 @@
           `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}" data-lobby-cta-game="${escapeStatsHtml(ctaGameId)}" data-lobby-cta-surface="streak_comeback_banner" data-banner-variant="${escapeStatsHtml(bannerVariant)}">${escapeStatsHtml(ctaLabel)}</a></div>` +
           `</div>`;
       } else {
-        const riskTitle = statsT(
+        const riskTitle = statsTPlural(
           'streak_risk_title',
+          lobbyData.arcadeStreak,
           { count: lobbyData.arcadeStreak },
           `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
         );
@@ -32133,11 +32244,21 @@
             }
             let repairStripHtml = '';
             if (showModalRepairStrip && repairTarget?.href) {
-              const repairPrompt = uiT(
-                'streak_modal_repair_prompt',
-                { count: metrics.recoverableStreak },
-                `Restore your ${metrics.recoverableStreak}-day streak`
-              );
+              const repairPrompt =
+                typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+                  ? FootyI18n.trPlural(
+                      'streak_modal_repair_prompt',
+                      metrics.recoverableStreak,
+                      `Restore your ${metrics.recoverableStreak}-day streak`,
+                      { count: metrics.recoverableStreak }
+                    )
+                  : uiT(
+                      Number(metrics.recoverableStreak) === 1
+                        ? 'streak_modal_repair_prompt_one'
+                        : 'streak_modal_repair_prompt',
+                      { count: metrics.recoverableStreak },
+                      `Restore your ${metrics.recoverableStreak}-day streak`
+                    );
               const repairCtaLabel = uiT('streak_modal_repair_cta', 'Repair Yesterday');
               repairStripHtml =
                 `<div id="modal-arcade-repair-strip" class="fa-modal-repair-strip" data-comeback-status="repair_available" role="status">` +

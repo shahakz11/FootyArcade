@@ -499,16 +499,32 @@ FootyUI.bootGamePermalink(
           } else {
             renderClueCards();
           }
-          const isEsMatch = FootyI18n.isSpanish();
+          const matchCount = step.appearances_together || 0;
+          const matchLang =
+            typeof FootyI18n !== 'undefined' && FootyI18n.getLang
+              ? FootyI18n.getLang()
+              : FootyI18n.isSpanish()
+                ? 'es'
+                : 'en';
+          const matchLabelPrefix =
+            { es: 'Partidos con', pt: 'Partidas com' }[matchLang] || 'Matches with';
+          const matchContext =
+            typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+              ? FootyI18n.trPlural(
+                  'teammates_matches_together',
+                  matchCount,
+                  {
+                    one: `${matchCount} match together`,
+                    other: `${matchCount} matches together`,
+                  },
+                  { count: matchCount }
+                )
+              : `${matchCount} match${matchCount === 1 ? '' : 'es'} together`;
           recordTimelineStep({
             action: 'hint',
             outcome: 'revealed',
-            label: isEsMatch
-              ? `Partidos con ${step.teammate_name || ''}`
-              : `Matches with ${step.teammate_name || ''}`,
-            context: isEsMatch
-              ? `${step.appearances_together || 0} partidos juntos`
-              : `${step.appearances_together || 0} matches together`,
+            label: `${matchLabelPrefix} ${step.teammate_name || ''}`,
+            context: matchContext,
             livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             clueNum: idx + 1,
             totalClues: activeGameData?.steps?.length || 5,
@@ -516,18 +532,30 @@ FootyUI.bootGamePermalink(
           saveCurrentProgress();
           FootyUI.trackHint({
             hintType: 'matches_together',
-            hintText: `${step.teammate_name || ''}: ${step.appearances_together || 0}`,
+            hintText: `${step.teammate_name || ''}: ${matchCount}`,
             step: idx + 1,
             target: activeGameData.mystery_player || '',
             lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           });
-          FootyUI.toast(
-            FootyI18n.t('pw_matches_together_toast', {
-              name: step.teammate_name,
-              count: step.appearances_together,
-            }),
-            'info'
-          );
+          const toastMsg =
+            typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+              ? FootyI18n.trPlural(
+                  'pw_matches_together_toast',
+                  matchCount,
+                  {
+                    one: `💡 ${step.teammate_name} played ${matchCount} match together!`,
+                    other: `💡 ${step.teammate_name} played ${matchCount} matches together!`,
+                  },
+                  { name: step.teammate_name, count: matchCount }
+                )
+              : FootyI18n.t(
+                  matchCount === 1 ? 'pw_matches_together_toast_one' : 'pw_matches_together_toast',
+                  {
+                    name: step.teammate_name,
+                    count: matchCount,
+                  }
+                );
+          FootyUI.toast(toastMsg, 'info');
         }
       });
 

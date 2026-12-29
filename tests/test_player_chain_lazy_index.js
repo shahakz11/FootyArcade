@@ -257,4 +257,42 @@ test('Compact step with valid_names_no_id matches ID-less fallback entries lazil
   assert.strictEqual(isPlayerInStep({ Name: 'Unknown', player_id: '101' }, step), false);
 });
 
+test('resolveNamePoolUrl resolves /pt/games/ and /es/games/ to ../../games/pools without data-asset-prefix', () => {
+  const playerChainSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'engines', 'player_chain.js'),
+    'utf8'
+  );
+  const fnMatch = playerChainSrc.match(
+    /function resolveNamePoolUrl\([\s\S]*?return `\$\{base\}\/\$\{encodeURIComponent\(poolId\)\}\.json\$\{q\}`;\s*\}/
+  );
+  assert.ok(fnMatch, 'Expected resolveNamePoolUrl in src/engines/player_chain.js');
+  const runResolve = (pathname, assetPrefix = '') => {
+    const sb = {
+      document: {
+        body: {
+          getAttribute: (k) => (k === 'data-asset-prefix' ? assetPrefix : null),
+        },
+      },
+      window: { location: { pathname } },
+      encodeURIComponent,
+    };
+    vm.createContext(sb);
+    vm.runInContext(`${fnMatch[0]}\nthis.resolveNamePoolUrl = resolveNamePoolUrl;`, sb);
+    return sb.resolveNamePoolUrl({ id: 'pc_names_test', v: 'abc123' });
+  };
+
+  assert.strictEqual(
+    runResolve('/pt/games/player_chain.html'),
+    '../../games/pools/pc_names_test.json?v=abc123'
+  );
+  assert.strictEqual(
+    runResolve('/es/games/player_chain.html'),
+    '../../games/pools/pc_names_test.json?v=abc123'
+  );
+  assert.strictEqual(
+    runResolve('/games/player_chain.html'),
+    '../games/pools/pc_names_test.json?v=abc123'
+  );
+});
+
 console.log(`\nAll ${passed} player_chain lazy index tests passed!`);
