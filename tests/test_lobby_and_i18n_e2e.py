@@ -535,6 +535,19 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "scorecard_url_part": "playmaker.best/es/?",
                 "unplayed_showing": "Mostrando 10 de 12",
             },
+            {
+                "lang": "pt",
+                "route": "/pt/index.html",
+                "won_badge": "Resolvido (10/10)",
+                "partial_badge": "Parcial (7/10)",
+                "strip_count": "2 / 12 JOGADOS HOJE",
+                "streak_pill": "SEQUÊNCIA DE 1 DIA",
+                "scorecard_title": "Placar Diário Playmaker",
+                "scorecard_completed": "2/12 Concluídos",
+                "scorecard_streak": "Sequência de 1 dia no Arcade",
+                "scorecard_url_part": "playmaker.best/pt/?",
+                "unplayed_showing": "Mostrando 10 de 12",
+            },
         )
         for cfg in cases:
             route = cfg["route"]
