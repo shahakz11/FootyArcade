@@ -3505,10 +3505,14 @@ vm.runInContext(
   { filename: 'google-apps-script.js' }
 );
 
-const leagueMatch = analyticsSrc.match(/const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\('([^']+)'\)\s*\)/);
+const leagueMatch = analyticsSrc.match(
+  /const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\(\s*'([^']+)'\s*\)\s*\)/
+);
 assert.ok(leagueMatch, 'Could not parse LEAGUE_SLUGS from src/footy-ui/js/analytics.js');
 const clientLeagueSlugs = leagueMatch[1].split(',').map((s) => s.trim()).filter(Boolean);
 assert.ok(clientLeagueSlugs.includes('europa-league'), 'Client LEAGUE_SLUGS must include europa-league');
+assert.ok(clientLeagueSlugs.includes('brasileirao'), 'Client LEAGUE_SLUGS must include brasileirao');
+assert.ok(clientLeagueSlugs.includes('copa-libertadores'), 'Client LEAGUE_SLUGS must include copa-libertadores');
 
 const serverLeagueSlugs = gasCtx.__PUBLIC_EVENT_URL_LEAGUE_SLUGS_;
 for (const slug of clientLeagueSlugs) {
@@ -3520,7 +3524,15 @@ for (const slug of clientLeagueSlugs) {
 }
 assert.strictEqual(serverLeagueSlugs.mundial, true, 'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include mundial');
 
-// 2. Verify scrubEventUrl_() behavior across europa-league, unknown leagues, c= queries/hashes, and edge cases
+// 2. Verify scrubEventUrl_() behavior across europa-league, brasileirao, copa-libertadores, unknown leagues, c= queries/hashes, and edge cases
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=brasileirao'),
+  'https://playmaker.best/games/linem_up.html?league=brasileirao'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/pt/games/top_transfers.html?league=copa-libertadores&utm_source=ig'),
+  'https://playmaker.best/pt/games/top_transfers.html?league=copa-libertadores&utm_source=ig'
+);
 assert.strictEqual(
   gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=europa-league'),
   'https://playmaker.best/games/linem_up.html?league=europa-league'
@@ -3745,6 +3757,140 @@ console.log('URL_SCRUBBING_AND_PRE_CONSENT_PROTECTION_OK');
             f"URL scrubbing & pre-consent protection test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
         self.assertIn("URL_SCRUBBING_AND_PRE_CONSENT_PROTECTION_OK", proc.stdout)
+
+    def test_league_and_locale_analytics_allowlist_parity(self):
+        """CI parity gate: shipped league hubs, analytics.js, footy-consent-init.js, GAS, core.js, delegated-analytics.js, and data/locales.json must stay in sync."""
+
+        def _read_rel(rel_path):
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as fh:
+                return fh.read()
+
+        locales_data = json.loads(_read_rel("data/locales.json"))
+        registry_locales = [entry["code"] for entry in locales_data["locales"]]
+        self.assertGreaterEqual(len(registry_locales), 3)
+        self.assertIn("pt", registry_locales)
+
+        # 1. Discover every shipped league hub directory across EN, ES, and PT
+        shipped_league_dirs = set()
+        for rel_dir in ("leagues", os.path.join("es", "ligas"), os.path.join("pt", "ligas")):
+            full_dir = os.path.join(REPO_ROOT, rel_dir)
+            if not os.path.isdir(full_dir):
+                continue
+            for entry in os.listdir(full_dir):
+                if os.path.isdir(os.path.join(full_dir, entry)):
+                    shipped_league_dirs.add(
+                        "world-cup" if entry in ("mundial", "copa-do-mundo") else entry
+                    )
+
+        self.assertIn("brasileirao", shipped_league_dirs)
+        self.assertIn("copa-libertadores", shipped_league_dirs)
+        self.assertEqual(len(shipped_league_dirs), 10)
+
+        # 2. Verify src/footy-ui/js/analytics.js LEAGUE_SLUGS matches all shipped league hubs
+        analytics_src = _read_rel("src/footy-ui/js/analytics.js")
+        league_match = re.search(
+            r"const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\(\s*'([^']+)'\s*\)\s*\)",
+            analytics_src,
+        )
+        self.assertIsNotNone(league_match, "Could not parse LEAGUE_SLUGS in analytics.js")
+        client_leagues = {s.strip() for s in league_match.group(1).split(",") if s.strip()}
+        self.assertEqual(
+            client_leagues,
+            shipped_league_dirs,
+            "src/footy-ui/js/analytics.js LEAGUE_SLUGS drifted from shipped league hub directories",
+        )
+
+        # 3. Verify google-apps-script.js PUBLIC_EVENT_URL_LEAGUE_SLUGS_ matches LEAGUE_SLUGS + mundial
+        gas_src = _read_rel("google-apps-script.js")
+        gas_block_match = re.search(
+            r"const\s+PUBLIC_EVENT_URL_LEAGUE_SLUGS_\s*=\s*\{([^}]+)\}",
+            gas_src,
+            re.S,
+        )
+        self.assertIsNotNone(
+            gas_block_match,
+            "Could not parse PUBLIC_EVENT_URL_LEAGUE_SLUGS_ in google-apps-script.js",
+        )
+        gas_leagues = set(
+            re.findall(
+                r"(?:['\"]([a-z0-9-]+)['\"]|([a-z0-9-]+))\s*:\s*true", gas_block_match.group(1)
+            )
+        )
+        gas_league_set = {a or b for a, b in gas_leagues}
+        expected_url_leagues = client_leagues | {"mundial", "copa-do-mundo"}
+        self.assertEqual(
+            gas_league_set,
+            expected_url_leagues,
+            "google-apps-script.js PUBLIC_EVENT_URL_LEAGUE_SLUGS_ drifted from LEAGUE_SLUGS + mundial/copa-do-mundo",
+        )
+
+        # 4. Verify games/footy-consent-init.js pre-gtag sanitizer accepts every public league slug and rejects private/unknown codes
+        consent_src = _read_rel("games/footy-consent-init.js")
+        pub_match = re.search(r"const\s+pub\s*=\s*(/[^;]+/[a-z]*);", consent_src)
+        self.assertIsNotNone(pub_match, "Could not parse pub regex in games/footy-consent-init.js")
+        node_parity = f"""
+const assert = require('assert');
+const pub = {pub_match.group(1)};
+const expected = {json.dumps(sorted(expected_url_leagues))};
+for (const slug of expected) {{
+  assert.strictEqual(pub.test(slug), true, `footy-consent-init.js pub regex must accept ${{slug}}`);
+}}
+for (const bad of ['AB12CD', 'unknown-league', 'xyz987', '']) {{
+  assert.strictEqual(pub.test(bad), false, `footy-consent-init.js pub regex must reject ${{bad}}`);
+}}
+console.log('CONSENT_PUB_PARITY_OK');
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_parity],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"footy-consent-init.js parity check failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("CONSENT_PUB_PARITY_OK", proc.stdout)
+
+        # 5. Verify locale registry parity across data/locales.json, core.js, footy-i18n.js, and delegated-analytics.js
+        core_src = _read_rel("src/footy-ui/js/core.js")
+        core_meta_match = re.search(r"const\s+_LOCALE_META\s*=\s*\{(.*?)\n\};", core_src, re.S)
+        self.assertIsNotNone(core_meta_match, "Could not parse _LOCALE_META in core.js")
+        core_locales = re.findall(r"^\s*([a-z]{2})\s*:\s*\{", core_meta_match.group(1), re.M)
+        self.assertEqual(
+            set(core_locales),
+            set(registry_locales),
+            "src/footy-ui/js/core.js _LOCALE_META drifted from data/locales.json",
+        )
+
+        i18n_src = _read_rel("games/footy-i18n.js")
+        i18n_match = re.search(r"const\s+SUPPORTED_LOCALES\s*=\s*\[([^\]]+)\]", i18n_src)
+        self.assertIsNotNone(i18n_match, "Could not parse SUPPORTED_LOCALES in games/footy-i18n.js")
+        i18n_locales = re.findall(r"['\"]([a-z]{2})['\"]", i18n_match.group(1))
+        self.assertEqual(
+            set(i18n_locales),
+            set(registry_locales),
+            "games/footy-i18n.js SUPPORTED_LOCALES drifted from data/locales.json",
+        )
+
+        delegated_src = _read_rel("src/footy-ui/js/delegated-analytics.js")
+        self.assertIn(
+            "isSupportedLocale",
+            delegated_src,
+            "delegated-analytics.js must reuse isSupportedLocale from core.js",
+        )
+        self.assertNotIn(
+            "v === 'en' || v === 'es'",
+            delegated_src,
+            "delegated-analytics.js must not hardcode binary en/es locale allowlist",
+        )
+        self.assertNotIn(
+            "LOBBY_HREF_RE = /^\\/(?:es\\/?)?$/i",
+            delegated_src,
+            "delegated-analytics.js must not hardcode ES-only LOBBY_HREF_RE",
+        )
 
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
