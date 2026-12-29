@@ -175,9 +175,15 @@ footer div:has(> .fa-social-link) {
   .fa-title-stepper-row {
     width: 100%;
     flex-direction: row !important;
+    flex-wrap: nowrap !important;
     align-items: center;
     justify-content: space-between;
     gap: 0.375rem;
+  }
+
+  .fa-title-stepper-row > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .fa-title-stepper-row h1 {
@@ -208,8 +214,29 @@ footer div:has(> .fa-social-link) {
   #fa-lives-bar {
     gap: 6px 8px;
     padding: 0 2px;
-    min-height: 136px;
+    min-height: 170px;
     align-content: flex-start;
+  }
+
+  #status-hud {
+    min-height: 188px;
+  }
+
+  main:has(#fa-pnp-hud) #status-hud {
+    min-height: 0;
+  }
+
+  #status-hud > div:first-child > div:first-child {
+    min-height: 40px;
+    align-items: flex-start;
+  }
+
+  #score-counter-label {
+    white-space: nowrap;
+  }
+
+  #comparison-prompt {
+    min-height: 60px;
   }
 
   #fa-lives-bar > div:first-child {

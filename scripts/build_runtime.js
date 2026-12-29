@@ -210,6 +210,7 @@ const STANDALONE_TARGETS = [
     charset: 'utf8',
   },
   { src: 'src/hub-cards.css', out: 'games/hub-cards.min.css', css: true },
+  { src: 'src/footy-league-hub.css', out: 'games/footy-league-hub.min.css', css: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
     out: `games/engines/${game}.min.js`,

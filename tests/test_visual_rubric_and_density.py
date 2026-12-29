@@ -102,6 +102,7 @@ PT_GAME_ROUTES: tuple[str, ...] = (
 )
 
 LEAGUE_HUB_ROUTES: tuple[str, ...] = (
+    "/leagues/premier-league/",
     "/leagues/europa-league/",
     "/es/ligas/europa-league/",
     "/leagues/brasileirao/",
@@ -109,6 +110,7 @@ LEAGUE_HUB_ROUTES: tuple[str, ...] = (
     "/pt/ligas/brasileirao/",
     "/pt/ligas/copa-libertadores/",
 )
+PLAY_MODIFIER_ROUTES: tuple[str, ...] = ("/play/pass-and-play/",)
 LEAGUE_MODE_ROUTES: tuple[str, ...] = (
     "/leagues/europa-league/top-transfers/",
     "/es/ligas/europa-league/top-fichajes/",
@@ -163,6 +165,7 @@ NON_CORE_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     PT_LOBBY_ROUTES
     + PT_GAME_ROUTES
     + LEAGUE_HUB_ROUTES
+    + PLAY_MODIFIER_ROUTES
     + LEAGUE_MODE_ROUTES
     + ANSWERS_HUB_ROUTES
     + LATEST_ANSWERS_ROUTES
@@ -1779,7 +1782,11 @@ def evaluate_baseline_drift(
     for bkey, vp_caps in cls_cfg.get("per_route_max_cls", {}).items():
         if bkey not in routes_by_bkey or not isinstance(vp_caps, dict):
             continue
-        for vp_label, metric_key in (("390x844", "cls_mobile"), ("1280x800", "cls_desktop")):
+        for vp_label, metric_key in (
+            ("390x844", "cls_mobile"),
+            ("320x568", "cls_narrow"),
+            ("1280x800", "cls_desktop"),
+        ):
             if vp_label not in vp_caps:
                 continue
             cap_val = float(vp_caps[vp_label])
@@ -1830,6 +1837,7 @@ def evaluate_cls_budget(
         route_cap = per_route_max_cls.get(bkey)
         for vp_label, key, src_key in (
             ("390x844", "cls_mobile", "cls_mobile_sources"),
+            ("320x568", "cls_narrow", "cls_narrow_sources"),
             ("1280x800", "cls_desktop", "cls_desktop_sources"),
         ):
             if isinstance(route_cap, dict) and vp_label in route_cap:
@@ -2056,7 +2064,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         page, guard = open_guarded_page(ctx)
-                        page.clock.install(time=embedded_puzzle_clock_iso)
 
                         for route in ALL_ROUTES:
                             guard.clear()
@@ -2090,24 +2097,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                     ),
                                 }
 
-                            page.set_viewport_size(NARROW_VIEWPORT)
-                            _flush_layout_after_resize(page)
-                            narrow_metrics = page.evaluate(
-                                _MEASURE_MOBILE_JS,
-                                {
-                                    "routeKind": rkind,
-                                    "foldHeight": NARROW_VIEWPORT["height"],
-                                    "minTouchPx": min_touch_px,
-                                },
-                            )
-
                             guard.assert_no_errors(route)
 
                             local_routes[route] = {
                                 "baseline_key": baseline_route_key(route),
                                 "route_kind": rkind,
                                 "overflow_390_px": mobile_metrics["overflowPx"],
-                                "overflow_320_px": narrow_metrics["overflowPx"],
+                                "overflow_320_px": 0,
                                 "fold": mobile_metrics["fold"],
                                 "above_fold_interactive_count": mobile_metrics[
                                     "aboveFoldInteractiveCount"
@@ -2115,8 +2111,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "undersized_count": mobile_metrics["undersizedCount"],
                                 "undersized_targets": mobile_metrics["undersizedTargets"],
                                 "hitbox_overlaps_390": mobile_metrics["hitboxOverlaps"],
-                                "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
-                                "clipped_320_controls": narrow_metrics["clippedControls"],
+                                "hitbox_overlaps_320": [],
+                                "clipped_320_controls": [],
                                 "below_fold_interactive_count": mobile_metrics[
                                     "belowFoldInteractiveCount"
                                 ],
@@ -2126,11 +2122,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "below_fold_undersized_targets": mobile_metrics[
                                     "belowFoldUndersizedTargets"
                                 ],
-                                "below_fold_clipped_320_controls": narrow_metrics[
-                                    "belowFoldClippedControls"
-                                ],
+                                "below_fold_clipped_320_controls": [],
                                 "cls_mobile": mobile_cls["cls"],
                                 "cls_mobile_sources": mobile_cls["sources"],
+                                "cls_narrow": 0.0,
+                                "cls_narrow_sources": [],
                                 "cls_desktop": 0.0,
                                 "cls_desktop_sources": [],
                             }
@@ -2446,7 +2442,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         motion_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         motion_page, motion_guard = open_guarded_page(motion_ctx)
-                        motion_page.clock.install(time=embedded_puzzle_clock_iso)
                         motion_guard.clear()
                         motion_page.goto(
                             f"{base_url}/games/played_with.html",
@@ -2500,6 +2495,64 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "celebration": local_celebration,
             }
 
+        def _run_narrow_pass(base_url: str) -> dict[str, dict[str, Any]]:
+            local_narrow: dict[str, dict[str, Any]] = {}
+
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(**launch_kwargs)
+                try:
+                    # Pass 2: All routes at narrow (320x568) cold load for CLS, overflow, & clipping
+                    narrow_ctx = browser.new_context(
+                        viewport=NARROW_VIEWPORT,
+                        service_workers="block",
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        narrow_ctx.clock.install(time=embedded_puzzle_clock_iso)
+                        install_external_route_blocker(narrow_ctx)
+                        narrow_ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                        )
+                        narrow_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
+                        narrow_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                        narrow_page, narrow_guard = open_guarded_page(narrow_ctx)
+
+                        for route in ALL_ROUTES:
+                            narrow_guard.clear()
+                            rkind = route_fold_kind(route)
+                            narrow_page.goto(f"{base_url}{route}", wait_until="load")
+                            narrow_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                            if rkind != "content":
+                                narrow_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            narrow_cls = narrow_page.evaluate(_READ_CLS_JS)
+                            narrow_page.evaluate(_DISMISS_HTP_JS)
+                            narrow_metrics = narrow_page.evaluate(
+                                _MEASURE_MOBILE_JS,
+                                {
+                                    "routeKind": rkind,
+                                    "foldHeight": NARROW_VIEWPORT["height"],
+                                    "minTouchPx": min_touch_px,
+                                },
+                            )
+                            narrow_guard.assert_no_errors(f"narrow:{route}")
+                            local_narrow[route] = {
+                                "overflow_320_px": narrow_metrics["overflowPx"],
+                                "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
+                                "clipped_320_controls": narrow_metrics["clippedControls"],
+                                "below_fold_clipped_320_controls": narrow_metrics[
+                                    "belowFoldClippedControls"
+                                ],
+                                "cls_narrow": narrow_cls["cls"],
+                                "cls_narrow_sources": narrow_cls["sources"],
+                            }
+                    finally:
+                        narrow_ctx.close()
+                finally:
+                    browser.close()
+
+            return local_narrow
+
         def _run_desktop_and_theme_passes(base_url: str) -> dict[str, Any]:
             local_desktop_cls: dict[str, dict[str, Any]] = {}
             local_desktop_screenshots: dict[str, Any] = {}
@@ -2524,7 +2577,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
-                        desktop_page.clock.install(time=embedded_puzzle_clock_iso)
                         for route in ALL_ROUTES:
                             desktop_guard.clear()
                             rkind = route_fold_kind(route)
@@ -2565,7 +2617,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         dark_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         dark_page, dark_guard = open_guarded_page(dark_ctx)
-                        dark_page.clock.install(time=embedded_puzzle_clock_iso)
                         for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                             dark_guard.clear()
                             dark_page.goto(f"{base_url}{route}", wait_until="load")
@@ -2599,7 +2650,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             )
                             hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                             hc_page, hc_guard = open_guarded_page(hc_ctx)
-                            hc_page.clock.install(time=embedded_puzzle_clock_iso)
                             for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                                 hc_guard.clear()
                                 hc_page.goto(f"{base_url}{route}", wait_until="load")
@@ -2622,14 +2672,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
         with (
             LocalStaticServer(REPO_ROOT) as server,
-            ThreadPoolExecutor(max_workers=2) as executor,
+            ThreadPoolExecutor(max_workers=3) as executor,
         ):
             mobile_future = executor.submit(_run_mobile_and_overlay_passes, server.base_url)
+            narrow_future = executor.submit(_run_narrow_pass, server.base_url)
             desktop_future = executor.submit(_run_desktop_and_theme_passes, server.base_url)
             mobile_result = mobile_future.result()
+            narrow_result = narrow_future.result()
             desktop_result = desktop_future.result()
 
         routes_data.update(mobile_result["routes"])
+        for route, narrow_fields in narrow_result.items():
+            routes_data[route].update(narrow_fields)
         for route, cls_fields in desktop_result["desktop_cls"].items():
             routes_data[route]["cls_desktop"] = cls_fields["cls_desktop"]
             routes_data[route]["cls_desktop_sources"] = cls_fields["cls_desktop_sources"]

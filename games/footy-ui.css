@@ -7,8 +7,22 @@
     local("Arial"),
     local("Helvetica Neue"),
     local("Roboto");
-  font-weight: 700 800;
+  font-weight: 400 800;
   font-style: normal;
+  size-adjust: 78%;
+  ascent-override: 112%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Barlow Condensed Fallback";
+  src:
+    local("Arial Narrow Italic"),
+    local("Arial Italic"),
+    local("Helvetica Neue Italic"),
+    local("Roboto Italic");
+  font-weight: 400 800;
+  font-style: italic;
   size-adjust: 78%;
   ascent-override: 112%;
   descent-override: 26%;
@@ -28,9 +42,58 @@
   line-gap-override: 0%;
 }
 @font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url(./fonts/barlow-condensed-700.woff2?v=170) format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=170) format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: optional;
+  src: url(./fonts/barlow-condensed-800.woff2?v=170) format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 800;
+  font-display: optional;
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=170) format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=170) format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: optional;
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=170) format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=170) format("woff2");
+}
+@font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=169) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=170) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1106,7 +1169,8 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   min-height: 424px;
 }
 #current-clubs-tags {
-  min-height: 34px;
+  min-height: 40px;
+  align-items: center;
 }
 #chain-steps-container {
   min-height: 260px;
@@ -1143,6 +1207,9 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   #home-pitch-board,
   #away-pitch-board {
     min-height: 480px;
+  }
+  #current-clubs-tags {
+    min-height: 42px;
   }
   #status-hud {
     min-height: 116px;
@@ -1617,9 +1684,14 @@ footer div:has(> .fa-social-link) {
   .fa-title-stepper-row {
     width: 100%;
     flex-direction: row !important;
+    flex-wrap: nowrap !important;
     align-items: center;
     justify-content: space-between;
     gap: 0.375rem;
+  }
+  .fa-title-stepper-row > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .fa-title-stepper-row h1 {
     text-align: left;
@@ -1646,8 +1718,24 @@ footer div:has(> .fa-social-link) {
   #fa-lives-bar {
     gap: 6px 8px;
     padding: 0 2px;
-    min-height: 136px;
+    min-height: 170px;
     align-content: flex-start;
+  }
+  #status-hud {
+    min-height: 188px;
+  }
+  main:has(#fa-pnp-hud) #status-hud {
+    min-height: 0;
+  }
+  #status-hud > div:first-child > div:first-child {
+    min-height: 40px;
+    align-items: flex-start;
+  }
+  #score-counter-label {
+    white-space: nowrap;
+  }
+  #comparison-prompt {
+    min-height: 60px;
   }
   #fa-lives-bar > div:first-child {
     gap: 6px;

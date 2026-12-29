@@ -83,45 +83,8 @@ function getEffectiveMode() {
 }
 
 function injectStyles() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('fa-league-hub-styles')) return;
-  const style = document.createElement('style');
-  style.id = 'fa-league-hub-styles';
-  style.textContent =
-    '.fa-lm-hub-label,.fa-lm-hub-count,.fa-lm-hub-cta,.fa-lm-card-count,.fa-lm-completed-badge,.fa-lm-mode-btn{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace)}' +
-    '.fa-lm-hub-icon,.fa-lm-hub-cta,.fa-lm-mode-btn{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}' +
-    '.fa-lm-hub-left,.fa-lm-hub-title-row,.fa-lm-hub-bar-wrap,.fa-lm-card-progress,#fa-league-hub-progress{display:flex;align-items:center}' +
-    '.fa-lm-hub-bar-wrap,.fa-lm-card-progress{gap:.75rem}' +
-    '.fa-lm-hub-label,.fa-lm-hub-cta,.fa-lm-completed-badge,.fa-lm-mode-btn{text-transform:uppercase}' +
-    '.fa-lm-hub-count,.fa-lm-card-count,.fa-lm-mode-btn{white-space:nowrap}' +
-    '.fa-lm-hub-track,.fa-lm-card-track{box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg,var(--fa-border-default));border:1px solid var(--fa-input-border-resting);overflow:hidden}' +
-    '.fa-lm-hub-fill,.fa-lm-card-fill{height:100%;border-radius:9999px;transition:width .3s ease}' +
-    '#fa-league-hub-progress{background:var(--fa-strip-bg);backdrop-filter:blur(12px);border:1px solid var(--fa-input-border-resting);border-radius:.875rem;padding:.875rem 1.25rem;flex-wrap:wrap;justify-content:space-between;gap:.875rem 1.25rem;box-shadow:var(--fa-strip-shadow)}' +
-    '#fa-league-hub-progress.hidden{display:none!important}' +
-    '.fa-lm-hub-left{flex-wrap:wrap;gap:.65rem 1rem;min-width:0}' +
-    '.fa-lm-hub-title-row{gap:.6rem}' +
-    '.fa-lm-hub-icon{width:28px;height:28px;border-radius:.375rem;border:1px solid var(--fa-correct-hex);background:rgba(var(--fa-correct-rgb,16,185,129),.12);color:var(--fa-correct-hex)}' +
-    '.fa-lm-hub-label{font-size:.75rem;font-weight:700;letter-spacing:.08em;color:var(--fa-text-strong)}' +
-    '.fa-lm-hub-track{width:9rem;height:6px;flex-shrink:0}' +
-    '.fa-lm-hub-fill{background:var(--fa-correct-hex)}' +
-    '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:var(--fa-text-muted)}' +
-    '.fa-lm-hub-cta{gap:.45rem;min-height:44px;border-radius:9999px;background:var(--fa-cta-start);color:var(--fa-cta-text);padding:.45rem 1rem;font-size:.75rem;font-weight:800;letter-spacing:.04em;text-decoration:none;box-shadow:var(--fa-cta-shadow);transition:filter .15s ease}' +
-    '.fa-lm-hub-cta:hover{filter:brightness(1.1)}' +
-    '.fa-lm-mode-toggle{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem;border-radius:9999px;background:var(--fa-strip-bg);border:1px solid var(--fa-input-border-resting);box-shadow:var(--fa-strip-shadow);max-width:100%}' +
-    '.fa-lm-mode-btn{gap:.35rem;min-height:44px;padding:.45rem .85rem;border-radius:9999px;border:1px solid transparent;background:transparent;color:var(--fa-text-muted);font-size:.75rem;font-weight:700;letter-spacing:.04em;cursor:pointer;transition:background .15s ease,color .15s ease,box-shadow .15s ease}' +
-    '.fa-lm-mode-btn:hover{color:var(--fa-text-strong)}' +
-    '.fa-lm-mode-btn[aria-pressed="true"]{background:var(--fa-cta-start);color:var(--fa-cta-text);box-shadow:var(--fa-cta-shadow)}' +
-    '.fa-lm-mode-btn:focus-visible{outline:2px solid var(--fa-focus-ring-inner,var(--fa-cta-start));outline-offset:2px}' +
-    '.fa-lm-card-progress{margin-bottom:.75rem}' +
-    '.fa-lm-card-track{flex:1 1 auto;height:4px}' +
-    '.fa-lm-card-fill{background:var(--fa-lm-fill,var(--fa-correct-hex))}' +
-    '.fa-lm-card-count{font-size:.6875rem;font-weight:600}' +
-    '.fa-lm-card-count:not([class*="fa-accent-"]){color:var(--fa-text-muted)}' +
-    '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end}' +
-    '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid currentColor;font-size:.625rem;font-weight:800;letter-spacing:.06em}' +
-    '.fa-lm-completed-badge[class*="fa-accent-badge-"]{border-color:currentColor}' +
-    '@media(max-width:639px){#fa-league-hub-progress{padding:.65rem .875rem;gap:.5rem .75rem}.fa-lm-hub-left{gap:.4rem .75rem}.fa-lm-hub-cta,.fa-lm-hub-bar-wrap,.fa-lm-mode-toggle{width:100%}.fa-lm-hub-track{flex:1 1 auto;width:auto}.fa-lm-mode-btn{flex:1 1 0;padding:.45rem .6rem;font-size:.6875rem}}';
-  document.head.appendChild(style);
+  // #fa-league-hub-progress and .fa-lm-card-progress layout rules are served statically
+  // in games/footy-ui.min.css (src/footy-ui/css/daily-progress.css) for zero-CLS first paint.
 }
 
 function stripCardQueryParams(href) {
