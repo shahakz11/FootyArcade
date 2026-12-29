@@ -1157,10 +1157,13 @@ function loadFallbackGamesFromCatalog(rootDir = ROOT) {
     'category',
     'name',
     'name_es',
+    'name_pt',
     'description',
     'description_es',
+    'description_pt',
     'link',
     'link_es',
+    'link_pt',
     'icon',
     'accentHex',
     'launchDate',
@@ -1191,10 +1194,13 @@ function loadFallbackGamesFromCatalog(rootDir = ROOT) {
       category: g.category,
       name: g.name,
       name_es: g.name_es,
+      name_pt: g.name_pt,
       description: g.description,
       description_es: g.description_es,
+      description_pt: g.description_pt,
       link: g.link,
       link_es: g.link_es,
+      link_pt: g.link_pt,
       icon: g.icon,
       accentHex: g.accentHex,
       initialLives: g.initialLives,
@@ -1204,6 +1210,9 @@ function loadFallbackGamesFromCatalog(rootDir = ROOT) {
     }
     if (typeof g.livesLabel_es === 'string' && g.livesLabel_es) {
       entry.livesLabel_es = g.livesLabel_es;
+    }
+    if (typeof g.livesLabel_pt === 'string' && g.livesLabel_pt) {
+      entry.livesLabel_pt = g.livesLabel_pt;
     }
     entry.launchDate = g.launchDate;
     entry.cycleDays = g.cycleDays;
@@ -1251,15 +1260,19 @@ function compactFallbackGamesSource(rawSource) {
     'category',
     'name',
     'name_es',
+    'name_pt',
     'description',
     'description_es',
+    'description_pt',
     'link',
     'link_es',
+    'link_pt',
     'icon',
     'accentHex',
     'initialLives',
     'livesLabel',
     'livesLabel_es',
+    'livesLabel_pt',
     'launchDate',
     'cycleDays',
     'supportsPassAndPlay',
@@ -1267,7 +1280,13 @@ function compactFallbackGamesSource(rawSource) {
   const canPack = list.every((g) => {
     const ks = Object.keys(g);
     if (!ks.every((k) => allowed.has(k))) return false;
-    if (g.link !== `games/${g.id}.html` || g.link_es !== `es/games/${g.id}.html`) return false;
+    if (
+      g.link !== `games/${g.id}.html` ||
+      g.link_es !== `es/games/${g.id}.html` ||
+      g.link_pt !== `pt/games/${g.id}.html`
+    ) {
+      return false;
+    }
     return ks.every((k) => !/[\t\n]/.test(String(g[k] ?? '')));
   });
   if (!canPack) return rawSource;
@@ -1278,8 +1297,10 @@ function compactFallbackGamesSource(rawSource) {
         g.category || '',
         g.name,
         g.name_es,
+        g.name_pt,
         g.description,
         g.description_es,
+        g.description_pt,
         g.icon,
         g.accentHex,
         g.initialLives === 5 ? '' : g.initialLives,
@@ -1287,16 +1308,18 @@ function compactFallbackGamesSource(rawSource) {
         g.cycleDays === 360 ? '' : g.cycleDays,
         g.livesLabel || '',
         g.livesLabel_es || '',
+        g.livesLabel_pt || '',
         g.supportsPassAndPlay ? '1' : '',
       ].join('\t')
     )
     .join('\n');
   const replacement = [
     `const FALLBACK_GAMES = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, category, name, name_es, description, description_es, icon, accentHex, _l, launchDate, _c, _ll, _lles, _pnp] = _r.split('\\t');",
-    '  const _g = { id, category, name, name_es, description, description_es, link: `games/${id}.html`, link_es: `es/games/${id}.html`, icon, accentHex, initialLives: _l === "" ? 5 : +_l, launchDate, cycleDays: _c ? +_c : 360 };',
+    "  const [id, category, name, name_es, name_pt, description, description_es, description_pt, icon, accentHex, _l, launchDate, _c, _ll, _lles, _llpt, _pnp] = _r.split('\\t');",
+    '  const _g = { id, category, name, name_es, name_pt, description, description_es, description_pt, link: `games/${id}.html`, link_es: `es/games/${id}.html`, link_pt: `pt/games/${id}.html`, icon, accentHex, initialLives: _l === "" ? 5 : +_l, launchDate, cycleDays: _c ? +_c : 360 };',
     '  if (_ll) _g.livesLabel = _ll;',
     '  if (_lles) _g.livesLabel_es = _lles;',
+    '  if (_llpt) _g.livesLabel_pt = _llpt;',
     '  if (_pnp) _g.supportsPassAndPlay = true;',
     '  return _g;',
     '});',

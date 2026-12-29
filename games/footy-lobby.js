@@ -28,12 +28,16 @@
       category: 'transfers',
       name: 'Top Transfers',
       name_es: 'Top Fichajes',
+      name_pt: 'Top Transferências',
       description:
         'Guess the top 10 record football and soccer signings for a specific club or nationality before your lives run out.',
       description_es:
         'Adivina los fichajes récord para un club o nacionalidad antes de quedarte sin vidas.',
+      description_pt:
+        'Adivinhe as 10 maiores contratações em euros (€) de um clube ou seleção antes de ficar sem vidas.',
       link: 'games/top_transfers.html',
       link_es: 'es/games/top_transfers.html',
+      link_pt: 'pt/games/top_transfers.html',
       icon: 'payments',
       accentHex: '#0ea5e9',
       initialLives: 5,
@@ -46,12 +50,16 @@
       category: 'transfers',
       name: 'Transfer Destination',
       name_es: 'Destino de Fichaje',
+      name_pt: 'Destino da Transferência',
       description:
         'Guess the football and soccer career path of a star player step-by-step in reverse chronological order.',
       description_es:
         'Adivina la trayectoria de un futbolista paso a paso en orden cronológico inverso.',
+      description_pt:
+        'Reconstrua a carreira de um craque clube a clube em ordem cronológica inversa.',
       link: 'games/transfer_destination.html',
       link_es: 'es/games/transfer_destination.html',
+      link_pt: 'pt/games/transfer_destination.html',
       icon: 'alt_route',
       accentHex: '#059669',
       initialLives: 5,
@@ -64,12 +72,16 @@
       category: 'records',
       name: 'Top Scorers',
       name_es: 'Máximos Goleadores',
+      name_pt: 'Artilheiros',
       description:
         "Guess the top 10 soccer scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.",
       description_es:
         'Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26).',
+      description_pt:
+        'Nomeie os 10 maiores artilheiros das cinco grandes ligas europeias, competições UEFA e clubes desde 2012 (2012/13–2025/26).',
       link: 'games/top_scorers.html',
       link_es: 'es/games/top_scorers.html',
+      link_pt: 'pt/games/top_scorers.html',
       icon: 'sports_soccer',
       accentHex: '#f59e0b',
       initialLives: 6,
@@ -82,12 +94,16 @@
       category: 'transfers',
       name: 'Club Connect',
       name_es: 'Conexión de Clubes',
+      name_pt: 'Conexão de Clubes',
       description:
         '5 players. 1 mystery soccer club signed them all. Guess the football club before all players are revealed.',
       description_es:
         '5 jugadores. 1 club los fichó a todos. Adivina el club antes de revelar a todos los futbolistas.',
+      description_pt:
+        '5 jogadores. 1 clube misterioso contratou todos. Adivinhe qual clube é antes de revelar todos os jogadores.',
       link: 'games/club_connect.html',
       link_es: 'es/games/club_connect.html',
+      link_pt: 'pt/games/club_connect.html',
       icon: 'hub',
       accentHex: '#e879f9',
       initialLives: 3,
@@ -100,12 +116,16 @@
       category: 'connections',
       name: 'Player Chain',
       name_es: 'Cadena de Jugadores',
+      name_pt: 'Cadeia de Jogadores',
       description:
         'Guess the Mystery Player of the Day by naming players who match an expanding chain of career clubs.',
       description_es:
         'Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten la cadena de clubes.',
+      description_pt:
+        'Adivinhe o Jogador Misterioso do Dia nomeando atletas que conectem uma cadeia crescente de clubes.',
       link: 'games/player_chain.html',
       link_es: 'es/games/player_chain.html',
+      link_pt: 'pt/games/player_chain.html',
       icon: 'link',
       accentHex: '#38bdf8',
       initialLives: 5,
@@ -118,12 +138,16 @@
       category: 'connections',
       name: 'Played With',
       name_es: 'Jugó Con',
+      name_pt: 'Jogou Com',
       description:
         '5 teammates revealed by appearances together from least to most frequent. Guess the mystery player!',
       description_es:
         '5 compañeros revelados por partidos juntos de menor a mayor. ¡Adivina el jugador misterioso!',
+      description_pt:
+        '5 companheiros revelados por jogos juntos, do menor ao maior. Adivinhe o jogador misterioso!',
       link: 'games/played_with.html',
       link_es: 'es/games/played_with.html',
+      link_pt: 'pt/games/played_with.html',
       icon: 'group',
       accentHex: '#f97316',
       initialLives: 5,
@@ -136,12 +160,16 @@
       category: 'logic',
       name: 'Passport FC',
       name_es: 'Pasaporte FC',
+      name_pt: 'Passaporte FC',
       description:
         "Complete today's club passport by unlocking 4 progressive nationality stamps — from massive pools to rare 1-player unicorns.",
       description_es:
         'Completa el pasaporte del club desbloqueando 4 sellos progresivos de nacionalidades.',
+      description_pt:
+        'Complete o passaporte do clube desbloqueando 4 selos progressivos de nacionalidades até O Unicórnio.',
       link: 'games/passport_fc.html',
       link_es: 'es/games/passport_fc.html',
+      link_pt: 'pt/games/passport_fc.html',
       icon: 'public',
       accentHex: '#10b981',
       initialLives: 5,
@@ -154,11 +182,14 @@
       category: 'logic',
       name: 'This & That',
       name_es: 'Esto y Aquello',
+      name_pt: 'Isso e Aquilo',
       description:
         'Name all players who match BOTH statements — e.g. played for Real Madrid & Bayern Munich, or won the Champions League & played for Chelsea.',
       description_es: 'Nombra todos los jugadores que cumplen AMBAS condiciones simultáneamente.',
+      description_pt: 'Nomeie todos os jogadores que cumprem AMBAS as condições simultaneamente.',
       link: 'games/this_and_that.html',
       link_es: 'es/games/this_and_that.html',
+      link_pt: 'pt/games/this_and_that.html',
       icon: 'join_inner',
       accentHex: '#c084fc',
       initialLives: 5,
@@ -171,12 +202,16 @@
       category: 'logic',
       name: 'Anyone But',
       name_es: 'Cualquiera Menos',
+      name_pt: 'Qualquer Um Menos',
       description:
         'Guess all players who fit 3 specific criteria EXCEPT for the key player. Solve 3 tables of criteria simultaneously.',
       description_es:
         'Adivina futbolistas que cumplen los criterios excepto para el jugador clave.',
+      description_pt:
+        'Adivinhe jogadores que cumprem os critérios, exceto o craque excluído do dia.',
       link: 'games/anyone_but.html',
       link_es: 'es/games/anyone_but.html',
+      link_pt: 'pt/games/anyone_but.html',
       icon: 'person_off',
       accentHex: '#ff94b8',
       initialLives: 5,
@@ -189,12 +224,16 @@
       category: 'records',
       name: "Lin'em Up",
       name_es: 'Once Inicial',
+      name_pt: 'Escalação',
       description:
         'Guess the 6 missing starters (3 per team) from iconic historic football matches.',
       description_es:
         'Adivina los 6 titulares faltantes (3 por equipo) de partidos históricos legendarios.',
+      description_pt:
+        'Adivinhe os 6 titulares faltantes (3 por equipe) de finais e clássicos históricos do futebol.',
       link: 'games/linem_up.html',
       link_es: 'es/games/linem_up.html',
+      link_pt: 'pt/games/linem_up.html',
       icon: 'scoreboard',
       accentHex: '#a3e635',
       initialLives: 5,
@@ -207,17 +246,22 @@
       category: 'connections',
       name: 'Teammates',
       name_es: 'Compañeros',
+      name_pt: 'Companheiros',
       description:
         "Identify 10 teammates of today's star player from their photos and shared clubs — from easiest to hardest.",
       description_es:
         'Identifica a 10 compañeros de la estrella de hoy a partir de sus fotos y clubes compartidos, de más fácil a más difícil.',
+      description_pt:
+        'Identifique 10 companheiros do craque de hoje por fotos e clubes em comum, do mais fácil ao mais difícil.',
       link: 'games/teammates.html',
       link_es: 'es/games/teammates.html',
+      link_pt: 'pt/games/teammates.html',
       icon: 'diversity_3',
       accentHex: '#06b6d4',
       initialLives: 0,
       livesLabel: 'Unlimited (10 rounds)',
       livesLabel_es: 'Sin límite (10 rondas)',
+      livesLabel_pt: 'Sem limite (10 rodadas)',
       launchDate: '2026-12-16',
       cycleDays: 365,
       supportsPassAndPlay: true,
@@ -227,12 +271,16 @@
       category: 'records',
       name: 'More or Less',
       name_es: 'Más o Menos',
+      name_pt: 'Mais ou Menos',
       description:
         'Play our daily football Higher or Lower stats quiz — compare verified career stats across a 10-round sliding chain and predict More or Less with 5 lives.',
       description_es:
         'Juega al quiz diario de fútbol Mayor o Menor: compara estadísticas verificadas en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.',
+      description_pt:
+        'Compare estatísticas verificadas de carreira em uma cadeia de 10 rodadas e acerte Mais ou Menos com 5 vidas.',
       link: 'games/more_or_less.html',
       link_es: 'es/games/more_or_less.html',
+      link_pt: 'pt/games/more_or_less.html',
       icon: 'leaderboard',
       accentHex: '#fb7185',
       initialLives: 5,
@@ -317,7 +365,51 @@
       livesOne: '1 vida',
       archiveLabel: 'Archivo 7 días',
     },
+    pt: {
+      newBadge: 'Novo',
+      playCta: 'JOGAR DESAFIO',
+      play2pCta: 'JOGAR 2J PASSAR E JOGAR',
+      playOcCta: 'CRIAR DESAFIO ABERTO',
+      badge2pTitle: '2 Jogadores Passar e Jogar',
+      ocCalloutText: 'Compartilhe o link e o ranking ao vivo em qualquer desafio.',
+      comingSoonBadge: 'Em breve',
+      comingSoonCta: 'EM DESENVOLVIMENTO',
+      comingSoonTitle: 'Em breve — fique ligado!',
+      solvedBadge: 'Resolvido',
+      partialBadge: 'Parcial',
+      missedBadge: 'Não acertou',
+      inProgressBadge: 'Em andamento',
+      viewResultCta: 'VER RESULTADO',
+      continueCta: 'CONTINUAR',
+      streakText: (n) => `🔥 sequência de ${n}`,
+      filterCategoriesAria: 'Categorias de desafios',
+      categories: {
+        all: 'Todos',
+        transfers: 'Transferências',
+        connections: 'Conexões',
+        records: 'Stats e Escalações',
+        logic: 'Critérios e Lógica',
+        two_player: '2 Jogadores',
+        open_challenge: 'Desafio Aberto',
+      },
+      unplayedOnly: 'Só não jogados',
+      showingCount: (shown, total) => `Mostrando ${shown} de ${total}`,
+      compactCount: (shown, total) => `${shown} de ${total}`,
+      emptyTitle: 'Nenhum desafio corresponde a estes filtros.',
+      emptySubtitle: 'Você completou todos os desafios desta seleção.',
+      resetFilters: 'Limpar filtros',
+      livesMany: (n) => `${n} vidas`,
+      livesOne: '1 vida',
+      archiveLabel: 'Arquivo 7 dias',
+    },
   };
+
+  function normLobbyLang(lang) {
+    const l = String(lang || '').toLowerCase();
+    if (l === 'es' || l.startsWith('es-')) return 'es';
+    if (l === 'pt' || l.startsWith('pt-')) return 'pt';
+    return 'en';
+  }
 
   const STATUS_PRIORITY = {
     unplayed: 1,
@@ -339,6 +431,7 @@
   };
 
   function localizeGame(game, lang) {
+    const l = normLobbyLang(lang);
     const fb = findFallback(game?.id);
     const category = game?.category !== undefined ? game.category : fb?.category;
     const initialLives =
@@ -348,9 +441,11 @@
           ? fb.initialLives
           : undefined;
     const rawLivesLabel =
-      lang === 'es'
+      l === 'es'
         ? game?.livesLabel_es || game?.livesLabel || fb?.livesLabel_es || fb?.livesLabel
-        : game?.livesLabel || fb?.livesLabel;
+        : l === 'pt'
+          ? game?.livesLabel_pt || game?.livesLabel || fb?.livesLabel_pt || fb?.livesLabel
+          : game?.livesLabel || fb?.livesLabel;
     const supportsPassAndPlay =
       typeof game?.supportsPassAndPlay === 'boolean'
         ? game.supportsPassAndPlay
@@ -362,18 +457,28 @@
       ...(rawLivesLabel ? { livesLabel: rawLivesLabel } : {}),
       ...(supportsPassAndPlay ? { supportsPassAndPlay: true } : {}),
     };
-    return lang !== 'es'
-      ? base
-      : {
-          ...base,
-          name: game.name_es || game.name,
-          description: game.description_es || game.description,
-          link: game.link_es ? game.link_es.replace(/^es\//, '') : game.link,
-        };
+    if (l === 'es') {
+      return {
+        ...base,
+        name: game.name_es || fb?.name_es || game.name,
+        description: game.description_es || fb?.description_es || game.description,
+        link: game.link_es ? game.link_es.replace(/^es\//, '') : game.link,
+      };
+    }
+    if (l === 'pt') {
+      const ptLink = game.link_pt || fb?.link_pt;
+      return {
+        ...base,
+        name: game.name_pt || fb?.name_pt || game.name,
+        description: game.description_pt || fb?.description_pt || game.description,
+        link: ptLink ? ptLink.replace(/^pt\//, '') : game.link,
+      };
+    }
+    return base;
   }
 
   function formatCardMeta(game, lang, copy) {
-    const c = copy || LOCALE_STRINGS[lang === 'es' ? 'es' : 'en'] || LOCALE_STRINGS.en;
+    const c = copy || LOCALE_STRINGS[normLobbyLang(lang)] || LOCALE_STRINGS.en;
     const parts = [];
     if (game?.category && game.category !== 'all' && CATEGORIES.includes(game.category)) {
       parts.push(tr(`lobby_cat_${game.category}`, c.categories[game.category], null, lang));
@@ -427,10 +532,7 @@
   }
 
   function normOfflineLang(lang) {
-    const l = String(lang || '').toLowerCase();
-    if (l === 'es' || l.startsWith('es-')) return 'es';
-    if (l === 'pt' || l.startsWith('pt-')) return 'pt';
-    return 'en';
+    return normLobbyLang(lang);
   }
 
   function isOfflineStorageError(err) {
@@ -1035,11 +1137,14 @@
     return calculateArcadeStreakSummary(preloadedStats, referenceDate).currentArcadeStreak;
   }
 
-  function formatLocalResetLabel(isEs) {
+  function formatLocalResetLabel(langOrIsEs) {
+    const l = typeof langOrIsEs === 'string' ? normLobbyLang(langOrIsEs) : langOrIsEs ? 'es' : 'en';
+    const isEs = l === 'es';
+    const isPt = l === 'pt';
     const helper = ui()?.formatLocalUtcResetTime;
     if (typeof helper === 'function') {
       try {
-        const res = helper({ isEs });
+        const res = helper({ isEs, lang: l });
         if (res && typeof res.label === 'string' && res.label) {
           return res.label;
         }
@@ -1050,11 +1155,13 @@
       const nextUtc = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
       );
-      const localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', {
+      const localTime = new Intl.DateTimeFormat(isPt ? 'pt-BR' : isEs ? 'es-ES' : 'en-US', {
         hour: '2-digit',
         minute: '2-digit',
       }).format(nextUtc);
-      return isEs ? `00:00 UTC (${localTime} hora local)` : `00:00 UTC (${localTime} local)`;
+      return isEs || isPt
+        ? `00:00 UTC (${localTime} hora local)`
+        : `00:00 UTC (${localTime} local)`;
     } catch (_) {
       return '00:00 UTC';
     }
@@ -1089,7 +1196,8 @@
   function resolveLobbyComebackCtaTarget(comebackStatus, opts) {
     if (!comebackStatus || comebackStatus === 'none') return null;
     const cfg = opts || {},
-      prefix = cfg.lang === 'es' ? '/es/games/' : '/games/',
+      l = normLobbyLang(cfg.lang),
+      prefix = l === 'en' ? '/games/' : `/${l}/games/`,
       snapshot = cfg.snapshot || null,
       statsByGameId = cfg.statsByGameId || null,
       registry = ui()?.GAMES_REGISTRY || [],
@@ -1181,7 +1289,9 @@
       nextGame: explicitNextGame = null,
       statsByGameId = null,
     } = opts;
-    const isEs = lang === 'es';
+    const l = normLobbyLang(lang);
+    const isEs = l === 'es';
+    const isPt = l === 'pt';
     const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
     const displayStreak = isRepairAvailable
       ? recoverableStreak
@@ -1202,16 +1312,25 @@
     banner.id = 'fa-streak-risk-banner';
     banner.setAttribute('role', 'status');
 
-    const resetLabel = formatLocalResetLabel(isEs);
+    const resetLabel = formatLocalResetLabel(l);
     const dismissAria = tr(
       'streak_risk_dismiss_aria',
-      isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert',
+      isPt
+        ? 'Dispensar alerta de sequência'
+        : isEs
+          ? 'Ocultar aviso de racha'
+          : 'Dismiss streak alert',
       null,
-      lang
+      l
     );
 
     const hasActiveReminder = hasActiveReminderLocal();
-    const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const remindCtaText = tr(
+      'streak_risk_cta',
+      isPt ? 'Lembrar' : isEs ? 'Recordatorio' : 'Remind Me',
+      null,
+      l
+    );
     const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
     const remindBtnHtml = hasActiveReminder
       ? ''
@@ -1286,30 +1405,44 @@
             lang
           );
       const shortCtaText = isRepair
-        ? tr('streak_comeback_repair_cta_short', isEs ? 'Reparar' : 'Repair', null, lang)
-        : tr('streak_comeback_play_cta_short', isEs ? 'Jugar' : 'Play', null, lang);
+        ? tr(
+            'streak_comeback_repair_cta_short',
+            isPt ? 'Recuperar' : isEs ? 'Reparar' : 'Repair',
+            null,
+            l
+          )
+        : tr('streak_comeback_play_cta_short', isPt ? 'Jogar' : isEs ? 'Jugar' : 'Play', null, l);
       comebackTarget = resolveLobbyComebackCtaTarget(comebackStatus, {
-        lang,
+        lang: l,
         snapshot,
         statsByGameId,
       });
-      const ctaHref = comebackTarget?.href || `${isEs ? '/es' : ''}/games/top_transfers.html`;
+      const ctaHref =
+        comebackTarget?.href || `${l === 'en' ? '' : `/${l}`}/games/top_transfers.html`;
 
       const shortTitleText = isRepair
-        ? isEs
-          ? `Racha de ${displayStreak} días reparable`
-          : `${displayStreak}-day streak repairable`
-        : isEs
-          ? `Racha de ${displayStreak} días protegida`
-          : `${displayStreak}-day streak protected`;
+        ? isPt
+          ? `Sequência de ${displayStreak} dias recuperável`
+          : isEs
+            ? `Racha de ${displayStreak} días reparable`
+            : `${displayStreak}-day streak repairable`
+        : isPt
+          ? `Sequência de ${displayStreak} dias protegida`
+          : isEs
+            ? `Racha de ${displayStreak} días protegida`
+            : `${displayStreak}-day streak protected`;
       const shortResetLabel = resetLabel.replace(/\s*\([^)]*\)$/, '');
       const shortDescText = isRepair
-        ? isEs
-          ? `1 puzzle de ayer · ${shortResetLabel}`
-          : `1 yesterday puzzle · ${shortResetLabel}`
-        : isEs
-          ? `1 juego hoy · ${shortResetLabel}`
-          : `1 game today · ${shortResetLabel}`;
+        ? isPt
+          ? `1 desafio de ontem · ${shortResetLabel}`
+          : isEs
+            ? `1 puzzle de ayer · ${shortResetLabel}`
+            : `1 yesterday puzzle · ${shortResetLabel}`
+        : isPt
+          ? `1 jogo hoje · ${shortResetLabel}`
+          : isEs
+            ? `1 juego hoy · ${shortResetLabel}`
+            : `1 game today · ${shortResetLabel}`;
       titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> <span class="fa-streak-risk-cta-full">${titleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
       descHtml = `<span class="fa-streak-risk-cta-full">${descHtml}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
       actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}" aria-label="${ctaText}"><span class="fa-streak-risk-cta-full">${ctaText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortCtaText}</span></a>${remindBtnHtml}`;
@@ -1449,8 +1582,9 @@
 
   function renderDailyProgressStrip(opts) {
     const cfg = opts || {};
-    const lang = cfg.lang === 'es' ? 'es' : cfg.lang === 'pt' ? 'pt' : 'en';
+    const lang = normLobbyLang(cfg.lang);
     const isEs = lang === 'es';
+    const isPt = lang === 'pt';
     const strip =
       typeof document !== 'undefined' ? document.getElementById('fa-daily-progress-strip') : null;
     if (!strip) return null;
@@ -1673,9 +1807,11 @@
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
       actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
-      const sweepBadgeText = isEs
-        ? `PLENO DIARIO ${snapshot.total}/${snapshot.total}`
-        : `DAILY SWEEP ${snapshot.total}/${snapshot.total}`;
+      const sweepBadgeText = isPt
+        ? `PLENO DIÁRIO ${snapshot.total}/${snapshot.total}`
+        : isEs
+          ? `PLENO DIARIO ${snapshot.total}/${snapshot.total}`
+          : `DAILY SWEEP ${snapshot.total}/${snapshot.total}`;
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(true) : '';
       actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge fa-daily-sweep-banner"><span class="material-symbols-outlined fa-daily-sweep-badge-icon" aria-hidden="true">emoji_events</span><span>${sweepBadgeText}</span></div>${shareBtnHtml}`;
     }
@@ -1741,8 +1877,13 @@
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;
         const defaultHtml = shareImageBtnEl.innerHTML;
-        const genLabel = tr('img_wait', isEs ? 'CREANDO...' : 'CREATING...', null, lang);
-        const savedBtnLabel = isEs ? '¡LISTO!' : 'SAVED!';
+        const genLabel = tr(
+          'img_wait',
+          isPt ? 'CRIANDO...' : isEs ? 'CREANDO...' : 'CREATING...',
+          null,
+          lang
+        );
+        const savedBtnLabel = isPt ? 'SALVO!' : isEs ? '¡LISTO!' : 'SAVED!';
         const restore = () => {
           shareImageBtnEl.innerHTML = defaultHtml;
           shareImageBtnEl.disabled = false;
@@ -2025,15 +2166,16 @@
 
     const isOcActive = activeCategory === 'open_challenge';
     const ocChip = nodes.chipsByCat?.open_challenge;
+    const ocCallout = tr('lobby_oc_callout', copy.ocCalloutText, null, lang);
     if (ocChip) {
-      setAttr(ocChip, 'title', copy.ocCalloutText);
+      setAttr(ocChip, 'title', ocCallout);
     }
     if (nodes.ocHintEl) {
       nodes.ocHintEl.hidden = !isOcActive;
       if (isOcActive) {
         nodes.ocHintEl.removeAttribute?.('hidden');
-        if (nodes.ocHintEl.textContent !== copy.ocCalloutText) {
-          nodes.ocHintEl.textContent = copy.ocCalloutText;
+        if (nodes.ocHintEl.textContent !== ocCallout) {
+          nodes.ocHintEl.textContent = ocCallout;
         }
       } else {
         nodes.ocHintEl.setAttribute?.('hidden', '');
@@ -2546,8 +2688,8 @@
 
   function loadGames(config) {
     const opts = config || {};
-    const lang = opts.lang === 'es' ? 'es' : 'en';
-    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const lang = normLobbyLang(opts.lang);
+    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'en' ? 'games.json' : '../games.json');
     const revalidateCatalog = opts.revalidateCatalog === true;
     const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
 
@@ -2934,10 +3076,10 @@
 
   function init(config) {
     const opts = config || {};
-    const lang = opts.lang === 'es' ? 'es' : 'en';
-    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const lang = normLobbyLang(opts.lang);
+    const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'en' ? 'games.json' : '../games.json');
     const accentColor = opts.accentColor || '#059669';
-    if (lang === 'es' && typeof FootyI18n !== 'undefined') FootyI18n.setLang?.('es');
+    if (lang !== 'en' && typeof FootyI18n !== 'undefined') FootyI18n.setLang?.(lang);
     const applyAccent = () => {
       if (typeof ui()?.initAccentColor === 'function') {
         ui().initAccentColor(accentColor);

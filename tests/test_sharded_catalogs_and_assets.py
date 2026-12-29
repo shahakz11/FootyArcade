@@ -1208,7 +1208,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             rf'<noscript>[^<]*<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-gameplay-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>',
             re.DOTALL,
         )
-        lobby_hub_rels = {"index.html", "es/index.html"}
+        lobby_hub_rels = {"index.html", "es/index.html", "pt/index.html"}
         for dirpath, dirnames, filenames in os.walk(ROOT_DIR):
             dirnames[:] = [
                 d for d in dirnames if d not in (".git", "node_modules", "dist", "video_engine")
