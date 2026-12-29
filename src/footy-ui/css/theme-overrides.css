@@ -1,11 +1,3 @@
-/* ── Header Settings Trigger & Theme/High-Contrast Overrides ── */
-.fa-header-settings-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 /* ── High Contrast Mode Overrides (Dark + High Contrast) ─── */
 :root[data-contrast='high'] .glass-card:hover {
   border-color: var(--fa-correct-hex);

@@ -1121,7 +1121,8 @@ html[data-contrast=high] .fa-oc-lobby-btn {
     box-sizing: border-box;
   }
 }
-.fa-header-oc-btn {
+.fa-header-oc-btn,
+.fa-header-settings-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1527,10 +1528,11 @@ html[lang^=pt] .fa-offline-pill {
   cursor: pointer;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
   transition:
-    border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    border-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.25s,
+    color 0.25s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (min-width: 1024px) {
   .fa-feedback-dock {
@@ -1701,8 +1703,29 @@ footer div:has(> .fa-social-link) {
   header #fa-settings-btn,
   header .fa-header-report-btn,
   header #fa-open-challenge-btn,
-  header .fa-header-oc-btn,
-  header #lang-switcher a,
+  header .fa-header-oc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  header #lang-switcher {
+    margin-right: 0;
+    flex-shrink: 0;
+  }
+  header #lang-switcher a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    box-sizing: border-box;
+  }
   header a[aria-label="Back to game lobby"],
   header a[aria-label="Volver al lobby de juegos"],
   header > div:first-child > a,
@@ -1713,22 +1736,6 @@ footer div:has(> .fa-social-link) {
     min-width: 44px;
     min-height: 44px;
     box-sizing: border-box;
-  }
-  header #stats-btn,
-  header #how-to-play-btn,
-  header #fa-settings-btn,
-  header .fa-header-report-btn,
-  header #fa-open-challenge-btn,
-  header .fa-header-oc-btn {
-    padding: 8px;
-    flex-shrink: 0;
-  }
-  header #lang-switcher {
-    margin-right: 0;
-    flex-shrink: 0;
-  }
-  header #lang-switcher a {
-    padding: 0 6px;
   }
   header > div:first-child > a[aria-label="Back to game lobby"],
   header > div:first-child > a[aria-label="Volver al lobby de juegos"] {
@@ -2070,6 +2077,11 @@ footer div:has(> .fa-social-link) {
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 @media (forced-colors: active) {
+  .fa-scroll-region:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
   :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
   textarea.fa-manual-copy-textarea:focus-visible {
     outline: 2px solid CanvasText;
@@ -2077,7 +2089,9 @@ footer div:has(> .fa-social-link) {
     outline-offset: 2px;
     box-shadow: none;
   }
-  input#guess-input,
+  input#guess-input {
+    border-color: CanvasText;
+  }
   .fa-feedback-input {
     border-color: CanvasText;
   }
@@ -2094,11 +2108,6 @@ footer div:has(> .fa-social-link) {
     background: Canvas;
     color: CanvasText;
     border: 2px solid Highlight;
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-  .fa-scroll-region:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
     box-shadow: none;
@@ -2217,12 +2226,6 @@ footer div:has(> .fa-social-link) {
 }
 
 /* src/footy-ui/css/theme-overrides.css */
-.fa-header-settings-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 :root[data-contrast=high] .glass-card:hover {
   border-color: var(--fa-correct-hex);
   box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);

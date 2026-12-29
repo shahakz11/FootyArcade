@@ -84,8 +84,32 @@ footer div:has(> .fa-social-link) {
   header #fa-settings-btn,
   header .fa-header-report-btn,
   header #fa-open-challenge-btn,
-  header .fa-header-oc-btn,
-  header #lang-switcher a,
+  header .fa-header-oc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+
+  header #lang-switcher {
+    margin-right: 0;
+    flex-shrink: 0;
+  }
+
+  header #lang-switcher a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    box-sizing: border-box;
+  }
+
   header a[aria-label='Back to game lobby'],
   header a[aria-label='Volver al lobby de juegos'],
   header > div:first-child > a,
@@ -96,25 +120,6 @@ footer div:has(> .fa-social-link) {
     min-width: 44px;
     min-height: 44px;
     box-sizing: border-box;
-  }
-
-  header #stats-btn,
-  header #how-to-play-btn,
-  header #fa-settings-btn,
-  header .fa-header-report-btn,
-  header #fa-open-challenge-btn,
-  header .fa-header-oc-btn {
-    padding: 8px;
-    flex-shrink: 0;
-  }
-
-  header #lang-switcher {
-    margin-right: 0;
-    flex-shrink: 0;
-  }
-
-  header #lang-switcher a {
-    padding: 0 6px;
   }
 
   header > div:first-child > a[aria-label='Back to game lobby'],
@@ -524,6 +529,12 @@ footer div:has(> .fa-social-link) {
 }
 
 @media (forced-colors: active) {
+  .fa-scroll-region:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
   :where(
     a,
     button,
@@ -540,7 +551,10 @@ footer div:has(> .fa-social-link) {
     box-shadow: none;
   }
 
-  input#guess-input,
+  input#guess-input {
+    border-color: CanvasText;
+  }
+
   .fa-feedback-input {
     border-color: CanvasText;
   }
@@ -560,12 +574,6 @@ footer div:has(> .fa-social-link) {
     background: Canvas;
     color: CanvasText;
     border: 2px solid Highlight;
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-
-  .fa-scroll-region:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
     box-shadow: none;
