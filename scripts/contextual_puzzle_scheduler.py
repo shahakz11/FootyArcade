@@ -219,6 +219,17 @@ COMPETITION_CANONICAL_ALIASES = {
     ],
 }
 
+# Domestic cups do not have dedicated competition-level entries in daily_scorers_games.csv;
+# fall back to their parent top-flight league's competition puzzles when club targets are
+# unavailable or on competition-level cup final milestones.
+DOMESTIC_CUP_FALLBACK_LEAGUE = {
+    "fa cup": "premier league",
+    "copa del rey": "la liga",
+    "dfb pokal": "bundesliga",
+    "coppa italia": "serie a",
+    "coupe de france": "ligue 1",
+}
+
 INTERNATIONAL_COMPETITIONS = {
     "international",
     "nations league",
@@ -632,6 +643,9 @@ def load_puzzle_metadata(base_dir=None):
                 if canon_nat:
                     scorers_nat_counts[canon_nat][pnum] += 1
                     puzzle_to_scorers_nats_raw[pnum].add(canon_nat)
+        for cup_comp, league_comp in DOMESTIC_CUP_FALLBACK_LEAGUE.items():
+            if not scorers_comp_puzzles.get(cup_comp) and scorers_comp_puzzles.get(league_comp):
+                scorers_comp_puzzles[cup_comp] = list(scorers_comp_puzzles[league_comp])
 
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
@@ -2611,7 +2625,7 @@ def build_schedule_ledger(
             prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
             active_prep = prepared_fixtures[0]
             latam_comps = {"brasileirao", "copa libertadores", "argentine primera division"}
-            if len(prepared_fixtures) > 1 and not active_prep["fixture"].get("milestone"):
+            if len(prepared_fixtures) > 1:
                 best_score = _fixture_alignment_score(active_prep)
                 active_is_latam = active_prep["canon_comp"] in latam_comps
                 for secondary_prep in prepared_fixtures[1:]:
@@ -3250,6 +3264,7 @@ def build_schedule_ledger(
                     selected_ts is None
                     and contended_ts_clubs
                     and canon_comp
+                    and canon_comp not in DOMESTIC_CUP_FALLBACK_LEAGUE
                     and len(non_contended_ts_clubs) > 0
                 ):
                     selected_ts = select_first_valid(
