@@ -713,12 +713,15 @@ function _resolveImageGameName(resolvedGameId, explicitName, lang) {
   if (explicitName) return explicitName;
   const reg = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
   return reg
-    ? _tKey(reg.nameKey, reg.defaultName, reg.defaultName, lang)
-    : pickLocale(lang, {
-        en: 'Daily Football Quiz',
-        es: 'Trivia de Fútbol',
-        pt: 'Quiz de Futebol',
-      });
+    ? _tKey(reg.nameKey, reg.defaultName, null, lang)
+    : pickLocale(
+        {
+          en: 'Daily Football Quiz',
+          es: 'Trivia de Fútbol',
+          pt: 'Quiz de Futebol',
+        },
+        lang
+      );
 }
 
 function _resolveImageLeagueName(resolvedGameId, explicitLeagueName, rawPath) {
