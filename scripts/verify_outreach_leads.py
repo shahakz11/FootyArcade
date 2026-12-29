@@ -171,6 +171,7 @@ KNOWN_PARKED_OR_MISMATCHED_DOMAINS = frozenset(
         "mundomaldini.com",
         "rubenmartin.es",
         "marcadorint.com",
+        "cartolafcdicas.com",
     }
 )
 

@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v171';
+const CACHE_NAME = 'playmaker-v172';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,22 +20,22 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=171',
-  './games/footy-ui.min.css?v=171',
-  './games/fonts/material-symbols-outlined.woff2?v=171',
-  './games/footy-i18n-shell.en.min.js?v=171',
-  './games/footy-i18n-shell.es.min.js?v=171',
-  './games/footy-i18n-shell.pt.min.js?v=171',
-  './games/footy-shell.min.js?v=171',
-  './games/footy-ui.min.js?v=171',
-  './games/chunks/chunk-EDYNBAWO.js',
-  './games/chunks/chunk-SNLO3HL3.js',
+  './games/tailwind.min.css?v=172',
+  './games/footy-ui.min.css?v=172',
+  './games/fonts/material-symbols-outlined.woff2?v=172',
+  './games/footy-i18n-shell.en.min.js?v=172',
+  './games/footy-i18n-shell.es.min.js?v=172',
+  './games/footy-i18n-shell.pt.min.js?v=172',
+  './games/footy-shell.min.js?v=172',
+  './games/footy-ui.min.js?v=172',
+  './games/chunks/chunk-LZB3HY2L.js',
   './games/chunks/chunk-VRX5JWLC.js',
   './games/chunks/chunk-W6CXWXHT.js',
+  './games/chunks/chunk-XHBCMQN2.js',
   './games/chunks/delegated-analytics-JDWPNWAV.js',
   './games/chunks/header-overflow-YOKFOIIN.js',
-  './games/footy-lobby.min.js?v=171',
-  './games/footy-sfx.min.js?v=171',
+  './games/footy-lobby.min.js?v=172',
+  './games/footy-sfx.min.js?v=172',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -45,6 +45,10 @@ const CRITICAL_PRECACHE_ASSETS = new Set([
 
 function getCanonicalHtmlPathname(pathname) {
   return pathname.replace(/^(\/(?:(?:es|pt)\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
+}
+
+function isGamesCatalogPathname(pathname) {
+  return pathname === '/games.json' || pathname.endsWith('/games.json');
 }
 
 function trackCacheWrite(event, promise) {
@@ -152,16 +156,23 @@ async function handleCacheDailyPack(data, event) {
         const results = await Promise.allSettled(
           batch.map(async (urlObj) => {
             const isHtml = urlObj.pathname.endsWith('.html') || urlObj.pathname.endsWith('/');
+            const isGamesCatalog = isGamesCatalogPathname(urlObj.pathname);
+            const isDailyMutable = isHtml || isGamesCatalog;
             const cacheKey = isHtml
               ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
-              : urlObj.href;
-            if (!isHtml) {
+              : isGamesCatalog
+                ? urlObj.origin + urlObj.pathname
+                : urlObj.href;
+            if (!isDailyMutable) {
               const existing = await cache.match(cacheKey);
               if (existing && existing.status === 200) {
                 return true;
               }
             }
-            const response = await fetch(urlObj.href, isHtml ? { cache: 'no-cache' } : undefined);
+            const response = await fetch(
+              urlObj.href,
+              isDailyMutable ? { cache: 'no-cache' } : undefined
+            );
             if (!response || response.status !== 200) {
               return false;
             }
@@ -596,7 +607,7 @@ self.addEventListener('fetch', (event) => {
 
   // 2a. Network-First keyed by canonical pathname for games.json so UTC midnight rollovers
   // serve fresh daily catalog metadata immediately while preserving offline cache fallback.
-  const isGamesCatalog = url.pathname === '/games.json' || url.pathname.endsWith('/games.json');
+  const isGamesCatalog = isGamesCatalogPathname(url.pathname);
 
   if (isGamesCatalog) {
     const canonicalCatalogKey = url.origin + url.pathname;
