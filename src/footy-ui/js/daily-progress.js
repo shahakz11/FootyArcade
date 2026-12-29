@@ -13,6 +13,7 @@ import {
 } from './core.js';
 import { GAMES_REGISTRY, getGamePuzzleNum, isNewGame } from './registry.js';
 import { FootyStorage } from './storage.js';
+import { parseUtcDate } from './streak-core.js';
 import { trackEvent } from './analytics.js';
 
 function getActiveLeagueContext() {
@@ -32,30 +33,32 @@ function cmpNewOrder(a, b, key = 'isNew') {
 }
 
 const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
-const ROLLOVER_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
 
 /* global IS_BACK_IN_TIME */
 function isLiveDailyGameRoute() {
   if (typeof window > 'u' || typeof document > 'u') return false;
   const { pathname = '', search = '' } = window.location || {};
-  const p = String(pathname);
   return (
-    p.includes('/games/') &&
-    !/_d\d+\.html$/i.test(p) &&
+    `${pathname}`.includes('/games/') &&
+    !/_d\d+\.html$/i.test(pathname) &&
     window.IS_BACK_IN_TIME !== true &&
     !(typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true) &&
     !window.FootyLeagueMode?.active &&
-    !/[?&]league=/.test(String(search))
+    !/[?&]league=/.test(search)
   );
 }
 
-const isIsoDate = (v) => typeof v === 'string' && ROLLOVER_ISO_DATE_RE.test(v);
+const isIsoDate = (v) => parseUtcDate(v) !== null;
 
 function readStampedPuzzleDate(explicitDate) {
-  if (isIsoDate(explicitDate)) return explicitDate;
-  const w = typeof window < 'u' ? window.PUZZLE_DATE : '';
-  return isIsoDate(w) ? w : typeof PUZZLE_DATE < 'u' && isIsoDate(PUZZLE_DATE) ? PUZZLE_DATE : '';
+  return (
+    [
+      explicitDate,
+      typeof window < 'u' && window.PUZZLE_DATE,
+      typeof PUZZLE_DATE < 'u' && PUZZLE_DATE,
+    ].find(isIsoDate) || ''
+  );
 }
 
 const noop = () => {};
@@ -64,7 +67,7 @@ const noop = () => {};
 // Shared Daily Progress & UTC Midnight Countdown Helper
 // ────────────────────────────────────────────────────────
 export const FootyDailyProgress = (() => {
-  const toNow = (v) => (v instanceof Date || typeof v === 'number' ? new Date(v) : new Date());
+  const toNow = (v) => new Date(v instanceof Date || typeof v === 'number' ? v : Date.now());
   const utcDay = (d) => toNow(d).toISOString().slice(0, 10);
   let bootDate = '';
   const rolloverSubscribers = new Set();
@@ -92,7 +95,7 @@ export const FootyDailyProgress = (() => {
   function checkRollover(nowInput) {
     const liveDate = utcDay(nowInput);
     let notified = false;
-    for (const entry of Array.from(rolloverSubscribers)) {
+    for (const entry of [...rolloverSubscribers]) {
       if (notifyEntry(entry, liveDate)) notified = true;
     }
     return notified;
@@ -142,13 +145,8 @@ export const FootyDailyProgress = (() => {
     };
   }
 
-  function getMsUntilUtcMidnight(nowInput) {
-    const now = toNow(nowInput);
-    return Math.max(
-      0,
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now
-    );
-  }
+  const getMsUntilUtcMidnight = (nowInput) =>
+    864e5 - (((+toNow(nowInput) % 864e5) + 864e5) % 864e5);
 
   function formatUtcCountdown(nowInput) {
     const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
@@ -162,7 +160,7 @@ export const FootyDailyProgress = (() => {
     let lastDateStr = todayStr();
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return noop;
-    activeCountdownCount += 1;
+    activeCountdownCount++;
     lastCountdownSetIntervalRef = setInterval;
     syncMonitor(1);
     const timerId = setInterval(
@@ -185,7 +183,7 @@ export const FootyDailyProgress = (() => {
       if (stopped) return;
       stopped = 1;
       clearInterval?.(timerId);
-      activeCountdownCount = Math.max(0, activeCountdownCount - 1);
+      if (activeCountdownCount) activeCountdownCount--;
       syncMonitor();
     };
   }
@@ -320,48 +318,41 @@ export const FootyDailyProgress = (() => {
     isLiveDailyGameRoute,
     resolveGameUrl,
     resolveHubUrl,
-    initRolloverBanner: (opts) => initDailyRolloverBanner(opts),
+    initRolloverBanner: initDailyRolloverBanner,
   };
 })();
 
 let stopDailyRolloverMonitor = null;
 
 export function initDailyRolloverBanner(opts = {}) {
-  if (typeof stopDailyRolloverMonitor === 'function') {
-    try {
-      stopDailyRolloverMonitor();
-    } catch (_) {}
-    stopDailyRolloverMonitor = null;
-  }
-  if (typeof document > 'u' || typeof window > 'u') return () => {};
-  const explicitStamped = readStampedPuzzleDate(opts.puzzleDate);
-  const mainEl = opts.container || document.querySelector?.('main') || null;
-  if (!opts.force && (!isLiveDailyGameRoute() || (!explicitStamped && !mainEl))) {
-    $id('fa-daily-rollover-banner')?.remove?.();
-    return () => {};
-  }
-
-  const stampedDate = explicitStamped || todayStr();
-  let dismissedForDate = '';
-
+  try {
+    stopDailyRolloverMonitor?.();
+  } catch (_) {}
+  stopDailyRolloverMonitor = null;
+  if (typeof document > 'u' || typeof window > 'u') return noop;
   const removeBanner = () => {
     const el = $id('fa-daily-rollover-banner');
     el && (el.remove ? el.remove() : el.parentNode?.removeChild?.(el));
   };
+  const explicitStamped = readStampedPuzzleDate(opts.puzzleDate);
+  const getMain = () => opts.container || document.querySelector?.('main');
+  if (!opts.force && (!isLiveDailyGameRoute() || (!explicitStamped && !getMain()))) {
+    removeBanner();
+    return noop;
+  }
+
+  const stampedDate = explicitStamped || todayStr();
+  let dismissedForDate = '';
 
   const renderBanner = (liveDate) => {
     if ($id('fa-daily-rollover-banner')) return;
     const b = $el('aside');
     b.id = 'fa-daily-rollover-banner';
     b.className = 'fa-rollover-banner';
-    for (const [k, v] of [
-      ['role', 'status'],
-      ['aria-live', 'polite'],
-      ['data-stamped-date', stampedDate],
-      ['data-live-date', liveDate],
-    ]) {
-      b.setAttribute(k, v);
-    }
+    b.setAttribute('role', 'status');
+    b.setAttribute('aria-live', 'polite');
+    b.setAttribute('data-stamped-date', stampedDate);
+    b.setAttribute('data-live-date', liveDate);
     b.innerHTML =
       `<div class="fa-rollover-banner-copy"><strong class="fa-rollover-banner-title">${escapeStatsHtml(uiT('rollover_title', "Today's new puzzle is live!"))}</strong><span class="fa-rollover-banner-desc">${escapeStatsHtml(uiT('rollover_desc', "Refresh to play today's daily puzzle."))}</span></div>` +
       `<div class="fa-rollover-banner-actions"><button type="button" id="fa-rollover-refresh-btn" class="fa-rollover-banner-cta">${faIconSvg(ICON_REFRESH, 15, 'shrink-0')}<span>${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</span></button>` +
@@ -381,23 +372,16 @@ export function initDailyRolloverBanner(opts = {}) {
       removeBanner();
     });
 
-    const target = opts.container || document.querySelector?.('main') || document.body;
+    const target = getMain() || document.body;
     target?.insertBefore
       ? target.insertBefore(b, target.firstChild || null)
       : target?.appendChild?.(b);
   };
 
   const checkRollover = () => {
-    if (!opts.force && !isLiveDailyGameRoute()) {
-      removeBanner();
-      return false;
-    }
+    if (!opts.force && !isLiveDailyGameRoute()) return removeBanner();
     const liveDate = todayStr();
-    if (liveDate > stampedDate && dismissedForDate !== liveDate) {
-      renderBanner(liveDate);
-      return true;
-    }
-    return false;
+    if (liveDate > stampedDate && dismissedForDate !== liveDate) renderBanner(liveDate);
   };
 
   checkRollover();
@@ -420,14 +404,15 @@ export function initGameSuggestions(opts = {}) {
   const container = $id(containerId);
   if (!container) return;
 
-  const explicitNoExclude =
-    opts.excludeCurrentGame === false || opts.currentGame === null || opts.currentGame === '';
   const resolvedCurrentGame =
     (typeof opts.currentGame === 'string' && opts.currentGame) ||
     container.getAttribute?.('data-current-game') ||
-    (typeof window < 'u' ? window.GAME_ID : '') ||
+    (typeof window < 'u' && window.GAME_ID) ||
     '';
-  const excludedGame = explicitNoExclude ? '' : resolvedCurrentGame;
+  const excludedGame =
+    opts.excludeCurrentGame === false || opts.currentGame === null || opts.currentGame === ''
+      ? ''
+      : resolvedCurrentGame;
   const lang = getLocale();
   const ctxOpts = { context: 'game', lang };
   const snap = opts.snapshot || FootyDailyProgress.getSnapshot(ctxOpts);
@@ -479,14 +464,12 @@ export function initGameSuggestions(opts = {}) {
   });
 
   stopSuggestionsRollover?.();
-  stopSuggestionsRollover = FootyDailyProgress.subscribeRollover(() => {
-    const revealCurrent = isLiveDailyGameRoute();
+  stopSuggestionsRollover = FootyDailyProgress.subscribeRollover(() =>
     initGameSuggestions({
       containerId,
-      currentGame: revealCurrent ? null : excludedGame,
-      excludeCurrentGame: !revealCurrent,
-    });
-  });
+      currentGame: isLiveDailyGameRoute() ? null : excludedGame,
+    })
+  );
 }
 
 export const autoInitSuggestions = () => initGameSuggestions();
