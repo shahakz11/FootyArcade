@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""
+scripts/reconcile_outreach_sheets.py — Post-Deploy Live Outreach Sheet Reconciliation
+=====================================================================================
+Invokes the authenticated ``reconcile_live_outreach_sheets`` action on the deployed
+Outreach Google Apps Script Web App via ``post_gas_json`` with bounded retries for
+transient network, HTTP 429/5xx, and Apps Script ``locked`` / ``busy`` errors.
+
+Usage:
+  python3 scripts/reconcile_outreach_sheets.py
+  python3 scripts/reconcile_outreach_sheets.py --dry-run
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import sys
+from typing import Any
+
+try:
+    from scripts.deploy_gas_outreach import (
+        API_TOKEN_ENV,
+        DEPLOYMENT_ID_ENV,
+        WEBAPP_URL_ENV,
+        resolve_deployment_id,
+        resolve_webapp_url,
+    )
+    from scripts.gas_http_client import (
+        GasHttpError,
+        post_gas_json,
+        redact_secrets,
+    )
+except ImportError:
+    from deploy_gas_outreach import (
+        API_TOKEN_ENV,
+        DEPLOYMENT_ID_ENV,
+        WEBAPP_URL_ENV,
+        resolve_deployment_id,
+        resolve_webapp_url,
+    )
+    from gas_http_client import (
+        GasHttpError,
+        post_gas_json,
+        redact_secrets,
+    )
+
+DEFAULT_RECONCILE_TIMEOUT_SECONDS = 120.0
+DEFAULT_RECONCILE_MAX_RETRIES = 5
+DEFAULT_RECONCILE_INITIAL_BACKOFF_SECONDS = 2.0
+DEFAULT_RECONCILE_MAX_BACKOFF_SECONDS = 15.0
+DEFAULT_RECONCILE_MAX_TOTAL_BACKOFF_SECONDS = 45.0
+
+
+def run_outreach_reconciliation(
+    *,
+    dry_run: bool = False,
+    webapp_url: str = "",
+    deployment_id: str = "",
+    api_token: str = "",
+    timeout: float = DEFAULT_RECONCILE_TIMEOUT_SECONDS,
+    max_retries: int = DEFAULT_RECONCILE_MAX_RETRIES,
+    initial_backoff_seconds: float = DEFAULT_RECONCILE_INITIAL_BACKOFF_SECONDS,
+    max_backoff_seconds: float = DEFAULT_RECONCILE_MAX_BACKOFF_SECONDS,
+    max_total_backoff_seconds: float = DEFAULT_RECONCILE_MAX_TOTAL_BACKOFF_SECONDS,
+) -> dict[str, Any]:
+    """Calls ``reconcile_live_outreach_sheets`` on the Outreach Web App with lock-busy retries."""
+    raw_webapp_url = webapp_url or os.environ.get(WEBAPP_URL_ENV, "")
+    raw_deployment_id = deployment_id or os.environ.get(DEPLOYMENT_ID_ENV, "")
+    token = (api_token or os.environ.get(API_TOKEN_ENV, "")).strip()
+
+    resolved_dep_id = resolve_deployment_id(raw_deployment_id, raw_webapp_url)
+    target_url = resolve_webapp_url(raw_webapp_url, resolved_dep_id)
+
+    if not target_url:
+        raise RuntimeError(
+            f"Missing Outreach Web App URL ({WEBAPP_URL_ENV}) or deployment ID ({DEPLOYMENT_ID_ENV})."
+        )
+    if not token:
+        raise RuntimeError(f"Missing Outreach API token ({API_TOKEN_ENV}).")
+
+    payload: dict[str, Any] = {
+        "action": "reconcile_live_outreach_sheets",
+        "token": token,
+        "dryRun": bool(dry_run),
+    }
+
+    return post_gas_json(
+        target_url,
+        payload,
+        expected_statuses=("ok",),
+        timeout=timeout,
+        headers={"User-Agent": "PlaymakerOutreachReconciler/1.0"},
+        max_retries=max_retries,
+        initial_backoff_seconds=initial_backoff_seconds,
+        max_backoff_seconds=max_backoff_seconds,
+        max_total_backoff_seconds=max_total_backoff_seconds,
+        context_label="Outreach sheet reconciliation",
+    )
+
+
+def format_reconciliation_summary(response: dict[str, Any]) -> str:
+    """Formats reconciliation step counts as a GitHub Actions Markdown step summary table."""
+    dry_run = bool(response.get("dryRun"))
+    steps = response.get("steps")
+    if not isinstance(steps, dict):
+        steps = response.get("result") if isinstance(response.get("result"), dict) else {}
+
+    spanish = steps.get("spanishRepair") if isinstance(steps.get("spanishRepair"), dict) else {}
+    cleanup = (
+        steps.get("dirtyProspectCleanup")
+        if isinstance(steps.get("dirtyProspectCleanup"), dict)
+        else {}
+    )
+    pt = steps.get("portugueseSetup") if isinstance(steps.get("portugueseSetup"), dict) else {}
+    fallback = (
+        steps.get("fallbackQueueRefresh")
+        if isinstance(steps.get("fallbackQueueRefresh"), dict)
+        else {}
+    )
+
+    mode_label = "Dry-Run Preview (0 writes)" if dry_run else "Applied"
+    lines = [
+        f"### Outreach Sheet Reconciliation ({mode_label})",
+        "",
+        "| Step | Summary |",
+        "| --- | --- |",
+        (
+            "| 1. Spanish Schema Repair (`Outreach - Spanish`) | "
+            f"headerMigrated=`{bool(spanish.get('headerMigrated'))}`, "
+            f"shiftedRows=`{int(spanish.get('shiftedRows', 0))}`, "
+            f"reconciledDuplicates=`{int(spanish.get('reconciledDuplicates', 0))}`, "
+            f"totalMutations=`{int(spanish.get('totalMutations', 0))}` |"
+        ),
+        (
+            "| 2. Dirty Prospect Cleanup | "
+            f"scanned=`{int(cleanup.get('scannedRows', 0))}`, "
+            f"protectedSkipped=`{int(cleanup.get('protectedSkipped', 0))}`, "
+            f"repaired=`{int(cleanup.get('repaired', 0))}`, "
+            f"reclassified=`{int(cleanup.get('reclassified', 0))}`, "
+            f"removed=`{int(cleanup.get('removed', 0))}`, "
+            f"unchanged=`{int(cleanup.get('unchanged', 0))}` |"
+        ),
+        (
+            "| 3. Portuguese Tab Setup (`Outreach - Portuguese`) | "
+            f"tabCreated=`{bool(pt.get('tabCreated'))}`, "
+            f"added=`{int(pt.get('added', 0))}`, "
+            f"updated=`{int(pt.get('updated', 0))}`, "
+            f"preserved=`{int(pt.get('preserved', 0))}`, "
+            f"totalLeads=`{int(pt.get('totalLeads', 0))}` |"
+        ),
+        (
+            "| 4. Fallback Queue Refresh (`Fallback Queue`) | "
+            f"written=`{bool(fallback.get('written'))}`, "
+            f"total=`{int(fallback.get('total', 0))}`, "
+            f"bounced=`{int(fallback.get('bouncedCount', 0))}`, "
+            f"needsFallback=`{int(fallback.get('needsFallbackCount', 0))}` |"
+        ),
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_step_summary(markdown: str, summary_path: str | None = None) -> bool:
+    """Appends markdown reconciliation summary to GITHUB_STEP_SUMMARY if configured."""
+    target = (
+        summary_path if summary_path is not None else os.environ.get("GITHUB_STEP_SUMMARY", "")
+    ).strip()
+    if not target:
+        return False
+    with open(target, "a", encoding="utf-8") as fh:
+        fh.write(markdown)
+        if not markdown.endswith("\n"):
+            fh.write("\n")
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run idempotent live Footy Feedback outreach sheet reconciliation."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview planned sheet mutations without writing cells.",
+    )
+    parser.add_argument(
+        "--deployment-id",
+        default="",
+        help=f"Pinned Outreach Web App deployment ID (defaults to ${DEPLOYMENT_ID_ENV})",
+    )
+    parser.add_argument(
+        "--webapp-url",
+        default="",
+        help=f"Outreach Web App /exec URL (defaults to ${WEBAPP_URL_ENV})",
+    )
+    parser.add_argument(
+        "--api-token",
+        default="",
+        help=f"Outreach Web App API token (defaults to ${API_TOKEN_ENV})",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_RECONCILE_TIMEOUT_SECONDS,
+        help="HTTP timeout in seconds.",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=DEFAULT_RECONCILE_MAX_RETRIES,
+        help="Maximum retry attempts on transient or locked/busy responses.",
+    )
+    parser.add_argument(
+        "--step-summary-path",
+        default=None,
+        help="Optional path to append Markdown summary (defaults to $GITHUB_STEP_SUMMARY).",
+    )
+    parser.add_argument(
+        "--json-out",
+        default="",
+        help="Optional path to write raw JSON reconciliation response.",
+    )
+    args = parser.parse_args(argv)
+
+    token_for_redaction = (args.api_token or os.environ.get(API_TOKEN_ENV, "")).strip()
+    secrets = [token_for_redaction] if token_for_redaction else []
+
+    mode_str = "dry-run preview" if args.dry_run else "live apply"
+    print(f"🔄 Running Outreach sheet reconciliation ({mode_str})...")
+
+    try:
+        response = run_outreach_reconciliation(
+            dry_run=args.dry_run,
+            webapp_url=args.webapp_url,
+            deployment_id=args.deployment_id,
+            api_token=args.api_token,
+            timeout=args.timeout,
+            max_retries=args.max_retries,
+        )
+    except (RuntimeError, GasHttpError) as exc:
+        safe_msg = redact_secrets(str(exc), secrets)
+        print(f"❌ Outreach sheet reconciliation failed: {safe_msg}", file=sys.stderr)
+        return 1
+
+    summary_md = format_reconciliation_summary(response)
+    write_step_summary(summary_md, summary_path=args.step_summary_path)
+
+    if args.json_out:
+        pathlib.Path(args.json_out).write_text(
+            json.dumps(response, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    print(redact_secrets(summary_md, secrets))
+    print("✅ Outreach sheet reconciliation completed successfully.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

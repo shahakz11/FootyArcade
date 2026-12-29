@@ -289,6 +289,7 @@ const KNOWN_PARKED_OR_MISMATCHED_DOMAINS = new Set([
   'mundomaldini.com',
   'rubenmartin.es',
   'marcadorint.com',
+  'cartolafcdicas.com',
 ]);
 
 function validateOfflineContactHygiene(
@@ -1220,7 +1221,7 @@ function runTests() {
     );
   }
 
-  // 8. Parity check: blocked primary prefixes (17) and parked domains (3) stay in lockstep across GAS, JS tests, and Python verifier
+  // 8. Parity check: blocked primary prefixes (17) and parked domains (4) stay in lockstep across GAS, JS tests, and Python verifier
   {
     const gasPrefixes = Array.from(gas.BLOCKED_PRIMARY_EMAIL_PREFIXES).sort();
     const jsPrefixes = Array.from(BLOCKED_PRIMARY_PREFIXES).sort();
@@ -1233,7 +1234,7 @@ function runTests() {
       jsPrefixes,
       'GAS BLOCKED_PRIMARY_EMAIL_PREFIXES must match JS test BLOCKED_PRIMARY_PREFIXES'
     );
-    assert.strictEqual(gasParked.length, 3, 'GAS must define all 3 known parked domains');
+    assert.strictEqual(gasParked.length, 4, 'GAS must define all 4 known parked domains');
     assert.deepStrictEqual(
       gasParked,
       jsParked,
@@ -1283,7 +1284,7 @@ function runTests() {
     );
 
     console.log(
-      '  ✓ Blocked primary prefixes (17) and parked domains (3) match across GAS, JS tests, and Python verifier'
+      '  ✓ Blocked primary prefixes (17) and parked domains (4) match across GAS, JS tests, and Python verifier'
     );
   }
 

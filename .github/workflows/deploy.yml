@@ -24,6 +24,16 @@ on:
         type: boolean
         required: false
         default: false
+      reconcile_outreach_sheets:
+        description: 'Run idempotent live Footy Feedback outreach sheet reconciliation'
+        type: boolean
+        required: false
+        default: false
+      reconcile_outreach_dry_run:
+        description: 'Preview live outreach sheet reconciliation without writing cells'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -234,6 +244,56 @@ jobs:
         with:
           clasprc-json: ${{ secrets.CLASPRC_JSON }}
           deploy-command: python3 scripts/deploy_gas_outreach.py --description "CI deploy ${GITHUB_SHA}"
+
+      - name: Reconcile live Outreach sheets
+        env:
+          OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
+          RECONCILE_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.reconcile_outreach_dry_run == true }}
+        run: |
+          if [ "$RECONCILE_DRY_RUN" = "true" ]; then
+            python3 scripts/reconcile_outreach_sheets.py --dry-run
+          else
+            python3 scripts/reconcile_outreach_sheets.py
+          fi
+
+  reconcile_outreach_sheets:
+    name: Reconcile Live Outreach Sheets
+    needs:
+      - detect_changes
+    if: >-
+      !cancelled() &&
+      github.event_name != 'pull_request' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.reconcile_outreach_sheets == true &&
+      needs.detect_changes.result == 'success' &&
+      needs.detect_changes.outputs.deploy_gas_outreach != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Reconcile live Outreach sheets
+        env:
+          OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
+          RECONCILE_DRY_RUN: ${{ inputs.reconcile_outreach_dry_run == true }}
+        run: |
+          if [ "$RECONCILE_DRY_RUN" = "true" ]; then
+            python3 scripts/reconcile_outreach_sheets.py --dry-run
+          else
+            python3 scripts/reconcile_outreach_sheets.py
+          fi
 
   compile_and_stage:
     name: Compile, Stage & Verify Site Guardrails

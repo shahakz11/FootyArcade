@@ -260,9 +260,9 @@ def _solve_league_puzzle(page, mode: str, puzzle_data: dict) -> None:
 
 class TestLeagueModeE2E(PlaywrightE2ETestCase):
     def test_all_12_modes_boot_cleanly_en_and_es(self):
-        """All 12 modes must boot cleanly in EN and ES under ?league=premier-league."""
+        """All 12 modes must boot cleanly in EN, ES, and PT-BR under ?league=premier-league."""
         page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
-        for locale, prefix in (("en", "/games"), ("es", "/es/games")):
+        for locale, prefix in (("en", "/games"), ("es", "/es/games"), ("pt", "/pt/games")):
             for mode in ALL_12_MODES:
                 route = f"{prefix}/{mode}.html?league={LEAGUE_SLUG}"
                 guard.clear()

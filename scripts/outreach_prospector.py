@@ -1764,7 +1764,7 @@ def run_discovery_pipeline(
                 domain = cand["domain"]
                 cand_region = str(cand.get("region") or "GLOBAL")
                 cand_bucket = str(cand.get("category_bucket") or "football_media")
-                if is_excluded_discovery_domain(domain):
+                if is_excluded_discovery_domain(domain, language=lang_key):
                     continue
                 if domain in dedupe_domains or domain in seen_run_domains:
                     skipped_duplicates += 1

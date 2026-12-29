@@ -481,6 +481,7 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             locale_routes = (
                 ("en", entry["link"]),
                 ("es", entry["link_es"]),
+                ("pt", entry["link_pt"]),
             )
 
             for locale, route in locale_routes:
@@ -683,8 +684,16 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
 
         if spec.mode_id == "passport_fc":
             modal_title = page.locator("#modal-title").inner_text().strip()
-            expected_title = "GAVE UP" if locale == "en" else "TE RENDISTE"
-            forbidden_title = "OUT OF LIVES!" if locale == "en" else "¡SIN VIDAS!"
+            expected_title = {
+                "en": "GAVE UP",
+                "es": "TE RENDISTE",
+                "pt": "DESISTIU",
+            }[locale]
+            forbidden_title = {
+                "en": "OUT OF LIVES!",
+                "es": "¡SIN VIDAS!",
+                "pt": "SEM VIDAS!",
+            }[locale]
             self.assertEqual(
                 modal_title,
                 expected_title,
@@ -693,10 +702,11 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             self.assertNotEqual(modal_title, forbidden_title)
 
     def test_passport_fc_out_of_lives_shows_loss_title_in_en_and_es(self) -> None:
-        """Exhausting all lives in passport_fc still displays OUT OF LIVES! / ¡SIN VIDAS!."""
+        """Exhausting all lives in passport_fc still displays OUT OF LIVES! / ¡SIN VIDAS! / SEM VIDAS!."""
         cases = (
             ("en", "games/passport_fc.html", "OUT OF LIVES!"),
             ("es", "es/games/passport_fc.html", "¡SIN VIDAS!"),
+            ("pt", "pt/games/passport_fc.html", "SEM VIDAS!"),
         )
         for locale, route, expected_title in cases:
             with self.subTest(locale=locale):
