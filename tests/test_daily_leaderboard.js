@@ -7562,6 +7562,216 @@ async function run() {
     }
   });
 
+  await test('GAS: cached global & private get_daily_leaderboard reads bypass ScriptLock while cache misses enforce rate limits and fail closed', () => {
+    const { ctx, get, post, cacheStore, sheetReadCounts } = createGasSandbox();
+
+    // Seed a daily score and a private league
+    const submitRes = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_cachelock_owner',
+      nickname: 'LockFreePro',
+      gameId: 'top_transfers',
+      score: 9,
+      maxScore: 10,
+    });
+    assert.strictEqual(submitRes.status, 'success');
+
+    const createRes = post({
+      type: 'create_private_league',
+      url: 'https://playmaker.best/',
+      participantId: 'p_cachelock_owner',
+      nickname: 'LockFreePro',
+      leagueName: 'Cache First FC',
+    });
+    assert.strictEqual(createRes.status, 'success');
+    const leagueCode = createRes.league.code;
+
+    // Warm global daily, global weekly, and private daily caches
+    const warmDaily = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_cachelock_owner',
+    });
+    assert.strictEqual(warmDaily.status, 'success');
+    assert.strictEqual(warmDaily.cached, false);
+
+    const warmWeekly = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_cachelock_owner',
+    });
+    assert.strictEqual(warmWeekly.status, 'success');
+    assert.strictEqual(warmWeekly.cached, false);
+
+    const warmPrivate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode,
+      participantId: 'p_cachelock_owner',
+    });
+    assert.strictEqual(warmPrivate.status, 'success');
+    assert.strictEqual(warmPrivate.cached, false);
+
+    // Replace ScriptLock with a failing spy: cached reads and invalid leagueCode must never touch it
+    let scriptLockCalls = 0;
+    let allowScriptLock = false;
+    ctx.LockService.getScriptLock = () => {
+      scriptLockCalls += 1;
+      return {
+        tryLock: () => allowScriptLock,
+        releaseLock: () => {},
+      };
+    };
+    sheetReadCounts.clear();
+
+    const hitDaily = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_cachelock_viewer',
+    });
+    assert.strictEqual(hitDaily.status, 'success');
+    assert.strictEqual(hitDaily.cached, true);
+    assert.strictEqual(scriptLockCalls, 0, 'Cached global daily read must bypass ScriptLock');
+
+    const hitWeekly = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_cachelock_viewer',
+    });
+    assert.strictEqual(hitWeekly.status, 'success');
+    assert.strictEqual(hitWeekly.cached, true);
+    assert.strictEqual(scriptLockCalls, 0, 'Cached global weekly read must bypass ScriptLock');
+
+    const hitPrivate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode,
+      participantId: 'p_cachelock_owner',
+    });
+    assert.strictEqual(hitPrivate.status, 'success');
+    assert.strictEqual(hitPrivate.cached, true);
+    assert.strictEqual(scriptLockCalls, 0, 'Cached private league read must bypass ScriptLock');
+
+    const badLeague = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'BAD!',
+      participantId: 'p_cachelock_viewer',
+    });
+    assert.strictEqual(badLeague.status, 'error');
+    assert.strictEqual(badLeague.code, 'invalid_league_code');
+    assert.strictEqual(scriptLockCalls, 0, 'Invalid leagueCode must fail before ScriptLock');
+    assert.strictEqual(
+      sheetReadCounts.size,
+      0,
+      'Cached reads and invalid leagueCode must perform zero sheet reads'
+    );
+
+    // Cache misses under lock contention must fail closed with zero sheet reads
+    for (const key of Array.from(cacheStore.keys())) {
+      if (key.startsWith('daily_lb_v1_') || key.startsWith('priv_lg_v1_')) {
+        cacheStore.delete(key);
+      }
+    }
+    const contendedGlobal = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_cachelock_miss_1',
+    });
+    assert.strictEqual(contendedGlobal.status, 'rate_limited');
+    assert.strictEqual(contendedGlobal.scope, 'error');
+    assert.strictEqual(contendedGlobal.retryAfterSec, 60);
+    assert.strictEqual(scriptLockCalls, 1);
+
+    const contendedPrivate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode,
+      participantId: 'p_cachelock_miss_1',
+    });
+    assert.strictEqual(contendedPrivate.status, 'rate_limited');
+    assert.strictEqual(contendedPrivate.scope, 'error');
+    assert.strictEqual(contendedPrivate.retryAfterSec, 60);
+    assert.strictEqual(scriptLockCalls, 2);
+    assert.strictEqual(
+      sheetReadCounts.size,
+      0,
+      'Failed-closed global and private misses must perform zero sheet reads'
+    );
+
+    // Restore lock acquisition and verify participant cap (60/min) and global cap (600/min) on cache misses
+    allowScriptLock = true;
+    const fixedNowMs = Math.floor(Date.now() / 60000) * 60000 + 15000;
+    const origDateNow = Date.now;
+    Date.now = () => fixedNowMs;
+    try {
+      const minuteBucket = Math.floor(fixedNowMs / 60000);
+      cacheStore.set(`oc_rl_v1_p_get_daily_leaderboard_${minuteBucket}_p_rl_cap_user`, '60');
+      const participantLimitedGlobal = get({
+        action: 'get_daily_leaderboard',
+        period: 'daily',
+        participantId: 'p_rl_cap_user',
+      });
+      assert.strictEqual(participantLimitedGlobal.status, 'rate_limited');
+      assert.strictEqual(participantLimitedGlobal.scope, 'participant');
+
+      const participantLimitedPrivate = get({
+        action: 'get_daily_leaderboard',
+        period: 'weekly',
+        leagueCode,
+        participantId: 'p_rl_cap_user',
+      });
+      assert.strictEqual(participantLimitedPrivate.status, 'rate_limited');
+      assert.strictEqual(participantLimitedPrivate.scope, 'participant');
+
+      cacheStore.set(`oc_rl_v1_g_get_daily_leaderboard_${minuteBucket}`, '600');
+      const globalLimitedPrivate = get({
+        action: 'get_daily_leaderboard',
+        period: 'weekly',
+        leagueCode,
+        participantId: 'p_fresh_rl_user',
+      });
+      assert.strictEqual(globalLimitedPrivate.status, 'rate_limited');
+      assert.strictEqual(globalLimitedPrivate.scope, 'global');
+      assert.strictEqual(
+        sheetReadCounts.size,
+        0,
+        'Rate-limited cache misses must perform zero sheet reads'
+      );
+    } finally {
+      Date.now = origDateNow;
+    }
+
+    // CacheService outage fails closed on both global and private leaderboard reads with zero sheet reads
+    ctx.CacheService.getScriptCache = () => {
+      throw new Error('CacheService outage');
+    };
+    const outageGlobal = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_outage_user',
+    });
+    assert.strictEqual(outageGlobal.status, 'rate_limited');
+    assert.strictEqual(outageGlobal.scope, 'error');
+    assert.strictEqual(outageGlobal.retryAfterSec, 60);
+
+    const outagePrivate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode,
+      participantId: 'p_outage_user',
+    });
+    assert.strictEqual(outagePrivate.status, 'rate_limited');
+    assert.strictEqual(outagePrivate.scope, 'error');
+    assert.strictEqual(outagePrivate.retryAfterSec, 60);
+    assert.strictEqual(
+      sheetReadCounts.size,
+      0,
+      'CacheService outage must fail closed with zero sheet reads'
+    );
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 

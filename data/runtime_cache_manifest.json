@@ -1,7 +1,7 @@
 {
   "assetVersion": "172",
   "chunks": [
-    "challenge-NPC7KZNR.js",
+    "challenge-HHXUAZ6K.js",
     "chunk-2F73UPYJ.js",
     "chunk-44ADH355.js",
     "chunk-D5AEM6ST.js",
@@ -12,11 +12,11 @@
     "chunk-LZB3HY2L.js",
     "chunk-NWOGPJ3Z.js",
     "chunk-OS7GAGEE.js",
+    "chunk-TD4APQG2.js",
     "chunk-TPGYBJEM.js",
     "chunk-V527QGWY.js",
     "chunk-VRX5JWLC.js",
     "chunk-W6CXWXHT.js",
-    "chunk-XAFK6JXQ.js",
     "chunk-XHBCMQN2.js",
     "chunk-Z7H34UFK.js",
     "consent-ui-NO354DLI.js",
@@ -26,19 +26,19 @@
     "feedback-HUCHQ4U5.js",
     "gas-client-SAOPW2WM.js",
     "header-overflow-YOKFOIIN.js",
-    "leaderboard-4WRNCOFY.js",
-    "modal-EKX6XLD7.js",
+    "leaderboard-HAML7IGN.js",
+    "modal-YY7PUS7A.js",
     "onboarding-NQTQEIID.js",
     "pwa-BXKOFVBL.js",
     "scorecard-image-GZHYMMIN.js",
     "settings-JI4U2ZUJ.js",
     "share-UQIM4YNE.js",
-    "stats-XNS2LUE6.js",
-    "var-DWOUBNLU.js"
+    "stats-N5UYO4OW.js",
+    "var-MEWLM366.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "fba2ca02b6dd2747",
-    "games/footy-shell.min.js": "062c032d03caa34f",
+    "games/footy-ui.min.js": "f9dbd1f0b8b0f2a5",
+    "games/footy-shell.min.js": "7a8c951499d839eb",
     "games/footy-ui.min.css": "8e0b8e888af6a1c8",
     "games/footy-lobby-critical.min.css": "21a340a9ac6d8162",
     "games/footy-ui-deferred.min.css": "d62ecf3e1e8ed84d",
@@ -50,7 +50,7 @@
     "games/footy-i18n-shell.en.min.js": "6832f1ad46f08a8b",
     "games/footy-i18n-shell.es.min.js": "a7342f95fe73d22e",
     "games/footy-i18n-shell.pt.min.js": "0e7c30eb19345c28",
-    "games/footy-lobby.min.js": "564a7304c0b78feb",
+    "games/footy-lobby.min.js": "dc971b5ba2b8e369",
     "games/footy-permalink.min.js": "112bbc4280ad4771",
     "games/footy-league-mode.min.js": "0ec81ef205244d0e",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -60,5 +60,5 @@
     "games/footy-pass-and-play.min.js": "495d7960d0cb4508",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "8044c61095372e10"
+  "runtimeFingerprint": "36406aba3aedc02d"
 }
