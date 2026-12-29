@@ -157,59 +157,39 @@ export function readAllDailyGameRecords() {
   return _readAllDailyGameEntries().map((e) => e.d);
 }
 
-const _historyOutcome = (v) =>
-  v?.won || v?.outcome === 'win' ? 'win' : v?.outcome === 'partial' ? 'partial' : 'loss';
-
-function _recalculateDailyGameStreak(record, today, protectedDates) {
-  if (!_isObj(record?.history)) return 0;
-  const byDate = new Map();
-  for (const [k, v] of Object.entries(record.history)) {
-    if (k.startsWith('bit_') || !_isObj(v) || !_isUtc(v.date)) continue;
-    const outcome = _historyOutcome(v);
-    const prev = byDate.get(v.date);
-    if (!prev || outcome === 'win' || (outcome === 'partial' && prev === 'loss')) {
-      byDate.set(v.date, outcome);
-    }
-  }
-  let count = 0;
-  let cursor = today;
-  let prevWasGap = false;
-  while (cursor) {
-    const outcome = byDate.get(cursor);
-    if (outcome === 'win') {
-      count++;
-      prevWasGap = false;
-    } else if (outcome === 'partial') {
-      prevWasGap = false;
-    } else if (outcome === 'loss') {
-      break;
-    } else if (cursor !== today && !prevWasGap && protectedDates.has(cursor)) {
-      prevWasGap = true;
-    } else {
-      break;
-    }
-    cursor = shiftUtcDateStr(cursor, -1);
-  }
-  return count;
-}
-
 function _reconcileDailyGameStreaks(entries, today, state) {
   const wc = _st().writeCached;
-  if (!wc || !Array.isArray(entries) || !entries.length) return;
-  const protectedDates = new Set([...(state?.frozenDates || []), ...(state?.repairedDates || [])]);
+  if (!wc || !entries.length) return;
+  const protectedDates = new Set([...state.frozenDates, ...state.repairedDates]);
   for (const { key, d } of entries) {
-    if (!d || d.lastPlayedDate !== today) continue;
-    const recalculated = _recalculateDailyGameStreak(d, today, protectedDates);
-    const nextStreak = Math.max(_int(d.streak), recalculated);
-    const nextBestStreak = Math.max(_int(d.bestStreak), nextStreak);
-    if (nextStreak !== d.streak || nextBestStreak !== d.bestStreak) {
-      const updated = {
-        ...d,
-        streak: nextStreak,
-        bestStreak: nextBestStreak,
-        history: { ...d.history },
-      };
-      wc(key, updated, { ...updated, history: { ...updated.history } });
+    if (d.lastPlayedDate !== today || !_isObj(d.history)) continue;
+    const byDate = new Map();
+    for (const k of Object.keys(d.history)) {
+      const v = d.history[k];
+      if (k.startsWith('bit_') || !_isObj(v) || !_isUtc(v.date)) continue;
+      const rank = v.won || v.outcome === 'win' ? 2 : v.outcome === 'partial' ? 1 : 0;
+      if (rank > (byDate.get(v.date) ?? -1)) byDate.set(v.date, rank);
+    }
+    let count = 0;
+    let cursor = today;
+    let gap = false;
+    while (cursor) {
+      const r = byDate.get(cursor);
+      if (r > 0) {
+        if (r === 2) count++;
+        gap = false;
+      } else if (r === undefined && cursor !== today && !gap && protectedDates.has(cursor)) {
+        gap = true;
+      } else {
+        break;
+      }
+      cursor = shiftUtcDateStr(cursor, -1);
+    }
+    const streak = Math.max(_int(d.streak), count);
+    const bestStreak = Math.max(_int(d.bestStreak), streak);
+    if (streak !== d.streak || bestStreak !== d.bestStreak) {
+      const next = { ...d, streak, bestStreak, history: { ...d.history } };
+      wc(key, next, { ...next, history: { ...d.history } });
     }
   }
 }
