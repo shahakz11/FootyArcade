@@ -284,7 +284,7 @@
     }
     </script>
 </head>
-<body class="bg-background text-on-surface font-body antialiased min-h-screen hub-hero-glow">
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
         <a href="/pt/" class="flex items-center group" aria-label="Início do PLAYMAKER">
             <img src="../../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" loading="eager" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
@@ -311,58 +311,58 @@
             <a href="/pt/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIÁRIO</a>
         </div>
     </header>
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10" data-league-hub="true" data-league-slug="copa-libertadores" data-league-name="Copa Libertadores">
         <section class="space-y-4">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">HUB DE COMPETIÇÃO VERIFICADO · TRANSFERMARKT JUNHO 2026</div>
-            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-white">Copa Libertadores</h1>
+            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-on-background">Copa Libertadores</h1>
             <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">Teste sua memória do futebol sul-americano com contratações verificadas da Copa Libertadores no Transfermarkt, perfis históricos e trivia diária sem cadastro.</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">Clubes Verificados</div>
                     <div class="font-headline text-3xl font-extrabold text-accent mt-1">32</div>
                 </div>
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">Jogadores Catalogados</div>
-                    <div class="font-headline text-3xl font-extrabold text-white mt-1">405</div>
+                    <div class="font-headline text-3xl font-extrabold text-on-background mt-1">405</div>
                 </div>
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">Maior Contratação</div>
-                    <div class="font-headline text-xl font-extrabold text-white mt-1">Lucas Paquetá <span class="text-accent">€42M</span></div>
+                    <div class="font-headline text-xl font-extrabold text-on-background mt-1">Lucas Paquetá <span class="text-accent">€42M</span></div>
                 </div>
             </div>
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-white">Jogue Trivia de Copa Libertadores Agora</h2>
+            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-on-background">Jogue Trivia de Copa Libertadores Agora</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <a href="/pt/games/top_transfers.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/pt/games/top_transfers.html" data-game-id="top_transfers" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#0ea5e9">DESAFIO DIÁRIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Top Transferências</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Top Transferências</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Adivinhe as 10 maiores contratações de clubes como Flamengo, Palmeiras e Botafogo.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jogar Agora →</span>
                 </a>
-                <a href="/pt/games/transfer_destination.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/pt/games/transfer_destination.html" data-game-id="transfer_destination" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#059669">DESAFIO DIÁRIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Destino da Transferência</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Destino da Transferência</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Trace a carreira completa de craques sul-americanos e europeus passo a passo.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jogar Agora →</span>
                 </a>
-                <a href="/pt/games/passport_fc.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/pt/games/passport_fc.html" data-game-id="passport_fc" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#10b981">DESAFIO DIÁRIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Passaporte FC</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Passaporte FC</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Desbloqueie 4 selos progressivos de nacionalidade por clube, até unicórnios raros.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jogar Agora →</span>
                 </a>
-                <a href="/pt/games/more_or_less.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/pt/games/more_or_less.html" data-game-id="more_or_less" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#f59e0b">DESAFIO DIÁRIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Mais ou Menos</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Mais ou Menos</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Compare gols, jogos, valores de mercado e transferências verificadas.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jogar Agora →</span>
@@ -371,8 +371,8 @@
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Maiores Contratações Verificadas — Copa Libertadores</h2>
-            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Maiores Contratações Verificadas — Copa Libertadores</h2>
+            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
                         <tr>
@@ -474,8 +474,8 @@
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Craques Verificados no Índice CLI</h2>
-            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Craques Verificados no Índice CLI</h2>
+            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
                         <tr>
@@ -558,16 +558,16 @@
 
         <section class="space-y-3">
             <h2 class="font-headline text-xl font-extrabold uppercase italic text-white">Explore Hubs Relacionados</h2>
-            <div class="flex flex-wrap gap-2"><a href="/pt/ligas/brasileirao/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Hub do Brasileirão</a> <a href="/pt/clubes/flamengo/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Hub do Flamengo</a> <a href="/pt/clubes/palmeiras/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Hub do Palmeiras</a> <a href="/pt/selecoes/brasil/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Seleção Brasileira</a></div>
+            <div class="flex flex-wrap gap-2"><a href="/pt/ligas/brasileirao/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Hub do Brasileirão</a> <a href="/pt/clubes/flamengo/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Hub do Flamengo</a> <a href="/pt/clubes/palmeiras/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Hub do Palmeiras</a> <a href="/pt/selecoes/brasil/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Seleção Brasileira</a></div>
         </section>
 
         <section class="space-y-4">
-            <article class="rounded-2xl bg-surface-container border border-white/10 p-6 space-y-3">
-                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">A Glória Eterna da América do Sul em dados verificados do Transfermarkt</h2>
+            <article class="glass-card rounded-2xl border border-white/10 p-6 space-y-3">
+                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">A Glória Eterna da América do Sul em dados verificados do Transfermarkt</h2>
                 <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">A Copa Libertadores reúne os maiores clubes do Brasil, Argentina, Uruguai, Colômbia, Chile e Paraguai na competição continental mais apaixonante do futebol. O índice verificado CLI do Playmaker (atualizado até junho de 2026) acompanha 32 clubes sul-americanos e 405 jogadores catalogados. No nosso acervo verificado de transferências, Lucas Paquetá (€42M no Flamengo, 2026) lidera as contratações de Flamengo, Palmeiras, Botafogo e River Plate.</p>
             </article>
-            <article class="rounded-2xl bg-surface-container border border-white/10 p-6 space-y-3">
-                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Como a memória da Libertadores fortalece sua sequência diária no Playmaker</h2>
+            <article class="glass-card rounded-2xl border border-white/10 p-6 space-y-3">
+                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Como a memória da Libertadores fortalece sua sequência diária no Playmaker</h2>
                 <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">Craques que brilham na Libertadores frequentemente conectam gigantes sul-americanos às principais ligas da Europa. Lembrar essas pontes entre Flamengo, Palmeiras, Botafogo, River Plate, Boca Juniors, Peñarol ou Nacional e o futebol europeu ajuda você a vencer em Destino da Transferência, Top Transferências, Passaporte FC e Mais ou Menos.</p>
             </article>
         </section>
@@ -575,17 +575,17 @@
         <section class="space-y-3">
             <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Perguntas Frequentes</h2>
             <div class="space-y-2.5">
-                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">Quantos clubes e jogadores da Copa Libertadores estão verificados no Playmaker?</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">O índice verificado CLI do Playmaker reúne 32 clubes sul-americanos e 405 jogadores verificados no Transfermarkt.</p>
+                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Quantos clubes e jogadores da Copa Libertadores estão verificados no Playmaker?</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">O índice verificado CLI do Playmaker reúne 32 clubes sul-americanos e 405 jogadores verificados no Transfermarkt.</p>
                 </details>
-                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">Qual contratação lidera o acervo verificado da Copa Libertadores?</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">Lucas Paquetá lidera as contratações rastreadas com €42M pelo Flamengo (2026), em euros e sem empréstimos.</p>
+                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Qual contratação lidera o acervo verificado da Copa Libertadores?</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">Lucas Paquetá lidera as contratações rastreadas com €42M pelo Flamengo (2026), em euros e sem empréstimos.</p>
                 </details>
-                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">Os jogos de trivia da Libertadores são gratuitos?</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">Sim. Todos os modos do Playmaker são 100% gratuitos no navegador, sem cadastro, com novos desafios diários às 00:00 UTC.</p>
+                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Os jogos de trivia da Libertadores são gratuitos?</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">Sim. Todos os modos do Playmaker são 100% gratuitos no navegador, sem cadastro, com novos desafios diários às 00:00 UTC.</p>
                 </details>
             </div>
         </section>
