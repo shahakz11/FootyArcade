@@ -11445,6 +11445,7 @@
   let pendingBannerDisplay = false;
   let pendingSettleTimer = null;
   let pendingPuzzleTimer = null;
+  let pendingIosTimer = null;
   let dialogListenerWin = null;
   let pwaI18nPromise = null;
   let pwaI18nLang = '';
@@ -11537,6 +11538,10 @@
       clearTimeout(pendingPuzzleTimer);
       pendingPuzzleTimer = null;
     }
+    if (pendingIosTimer) {
+      clearTimeout(pendingIosTimer);
+      pendingIosTimer = null;
+    }
   }
 
   function handleDialogChange() {
@@ -11550,6 +11555,10 @@
       pendingSettleTimer = null;
       if (!pendingBannerDisplay) return;
       if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+        pendingBannerDisplay = false;
+        return;
+      }
+      if (!deferredInstallPrompt && !isIOSDevice()) {
         pendingBannerDisplay = false;
         return;
       }
@@ -11908,11 +11917,12 @@
 
     // Ensure listeners are attached and any buffered beforeinstallprompt is drained
     if (typeof window !== 'undefined' && listenersWin !== window) {
-      initPWAInstall(true);
+      initPWAInstall(true, false, true);
     } else if (!deferredInstallPrompt) {
       const { bufferedPrompt, bufferedInstalled } = _drainBufferedEvents();
       if (bufferedInstalled) {
         if (typeof runtimeState !== 'undefined' && runtimeState) runtimeState._pi = true;
+        clearPendingPWABanner();
         removePWABanner();
         return Promise.resolve({ status: 'installed' });
       }
@@ -11920,6 +11930,7 @@
     }
 
     if (isAppInstalled()) {
+      clearPendingPWABanner();
       return Promise.resolve({ status: 'installed' });
     }
     if (manualPrompting) {
@@ -11930,6 +11941,7 @@
     trackEvent('pwa_install_click', meta);
 
     if (deferredInstallPrompt) {
+      clearPendingPWABanner();
       if (needsPwaI18nLoad()) ensurePwaI18n();
       const promptEvent = deferredInstallPrompt;
       deferredInstallPrompt = null;
@@ -11940,12 +11952,14 @@
         .then((choice) => {
           const outcome = choice?.outcome;
           trackEvent('pwa_prompt_outcome', { ...meta, outcome });
+          clearPendingPWABanner();
           if (outcome === 'accepted') {
             removePWABanner();
           }
           return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
         })
         .catch(() => {
+          clearPendingPWABanner();
           if (needsPwaI18nLoad()) {
             return ensurePwaI18n().then(() => {
               showPWAFallbackGuidance();
@@ -11961,8 +11975,10 @@
     }
 
     if (isIOSDevice()) {
+      clearPendingPWABanner();
       if (needsPwaI18nLoad()) {
         return ensurePwaI18n().then(() => {
+          clearPendingPWABanner();
           showIOSInstallSheet({ entrySource, fromManual: true }, true);
           return { status: 'ios_sheet' };
         });
@@ -11971,6 +11987,7 @@
       return Promise.resolve({ status: 'ios_sheet' });
     }
 
+    clearPendingPWABanner();
     if (needsPwaI18nLoad()) {
       return ensurePwaI18n().then(() => {
         showPWAFallbackGuidance();
@@ -11981,7 +11998,7 @@
     return Promise.resolve({ status: 'fallback_toast' });
   }
 
-  function initPWAInstall(skipSwReg, immediateIOSBanner) {
+  function initPWAInstall(skipSwReg, immediateIOSBanner, skipAutoBanner = false) {
     if (typeof window === 'undefined') return;
     hasPwaAutoPromptEligibility();
 
@@ -12049,10 +12066,11 @@
 
     if (bufferedPrompt) {
       deferredInstallPrompt = bufferedPrompt;
-      if (_isAutoEligible()) {
+      if (!skipAutoBanner && _isAutoEligible()) {
         renderPWABanner();
       }
     } else if (
+      !skipAutoBanner &&
       isIOSDevice() &&
       !isAppInstalled() &&
       !isPWADismissedRecently() &&
@@ -12062,7 +12080,9 @@
         renderPWABanner();
       } else {
         // Delay slightly so it does not interfere with initial page rendering
-        setTimeout(() => {
+        if (pendingIosTimer) clearTimeout(pendingIosTimer);
+        pendingIosTimer = setTimeout(() => {
+          pendingIosTimer = null;
           if (_isAutoEligible()) renderPWABanner();
         }, 2500);
       }
