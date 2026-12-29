@@ -87,6 +87,10 @@ const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
 const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lobby', el, o));
 
+const _D = 'DailyLeaderboard';
+const _G = 'GlobalLeaderboard';
+const _P = 'PrivateLeague';
+
 bootstrapFootyRuntime(
   window,
   {
@@ -112,7 +116,7 @@ bootstrapFootyRuntime(
     ],
     [
       loadLeaderboard,
-      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalizePrivateLeagueCode,sanitizePrivateLeagueName,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,getJoinedPrivateLeagues,saveJoinedPrivateLeagues,getSelectedLeaderboardScope,setSelectedLeaderboardScope,buildPrivateLeagueInviteUrl,buildPrivateLeagueShareText,buildPrivateLeagueInviteText,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,createPrivateLeague,joinPrivateLeague,leavePrivateLeague,syncOptedInDailyScores,replayPendingDailyLeaderboardSync,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,sharePrivateLeagueInviteWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
+      `getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalize${_P}Code,sanitize${_P}Name,getLeaderboardParticipantId,get${_D}Nickname,set${_D}Nickname,getJoined${_P}s,saveJoined${_P}s,getSelectedLeaderboardScope,setSelectedLeaderboardScope,build${_P}InviteUrl,build${_P}ShareText,build${_P}InviteText,normalizeDailyGameScore,collectToday${_D}Entries,fetch${_D},submit${_D}Scores,create${_P},join${_P},leave${_P},syncOptedInDailyScores,replayPending${_D}Sync,build${_G}Url,build${_G}ShareText,build${_G}InviteText,build${_G}ScorecardPayload,share${_G}RankText,share${_G}RankWhatsApp,share${_P}InviteWhatsApp,share${_G}RankImage,inviteFriendsToLeaderboard,open${_D}Modal,close${_D}Modal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_reset${_D}StateForTest`,
     ],
   ],
   () => {
