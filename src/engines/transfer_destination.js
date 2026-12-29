@@ -1,3 +1,11 @@
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
+
 // ── Game constants ─────────────────────────────────────────
 const GAME_ID = 'transfer_destination';
 const ACCENT_HEX = '#059669';
@@ -177,13 +185,13 @@ FootyUI.bootGamePermalink(
           outcome,
           isPartial,
           title: result.won
-            ? FootyI18n.tr('td_career_solved_title', 'CAREER SOLVED!')
+            ? tr('td_career_solved_title', 'CAREER SOLVED!')
             : isPartial
-              ? FootyI18n.tr('td_career_survived_title', 'CAREER SURVIVED!')
-              : FootyI18n.tr('top10_game_over_title', 'GAME OVER'),
+              ? tr('td_career_survived_title', 'CAREER SURVIVED!')
+              : tr('top10_game_over_title', 'GAME OVER'),
           message: result.won
-            ? FootyI18n.tr('top10_already_completed_msg', 'You have already completed this puzzle.')
-            : FootyI18n.tr(
+            ? tr('top10_already_completed_msg', 'You have already completed this puzzle.')
+            : tr(
                 'top10_already_played_msg',
                 `You already played this puzzle. Final score: ${score} / ${total}.`,
                 { score, total }
@@ -352,18 +360,16 @@ FootyUI.bootGamePermalink(
               lives: livesCtrl.get(),
             });
             if (!pnpActive) {
-              const isEsRev = FootyI18n.isSpanish();
               recordTimelineStep({
                 action: 'reveal',
                 outcome: 'revealed',
-                label: revealedClub || (isEsRev ? `Paso ${stepNum}` : `Step ${stepNum}`),
+                label: revealedClub || tr('td_step_num', `Step ${stepNum}`, { step: stepNum }),
                 context: destClubName
-                  ? isEsRev
-                    ? `Paso ${stepNum} revelado (→ ${destClubName})`
-                    : `Step ${stepNum} revealed (→ ${destClubName})`
-                  : isEsRev
-                    ? `Paso ${stepNum} revelado`
-                    : `Step ${stepNum} revealed`,
+                  ? tr('td_step_revealed_to', `Step ${stepNum} revealed (→ ${destClubName})`, {
+                      step: stepNum,
+                      dest: destClubName,
+                    })
+                  : tr('td_step_revealed', `Step ${stepNum} revealed`, { step: stepNum }),
                 livesLeft: livesCtrl.get(),
                 clueNum: stepNum,
                 totalClues: activeGameData.transfers.length,
@@ -378,10 +384,7 @@ FootyUI.bootGamePermalink(
               ? FootyEngineKit.onReveal({ deductLife: false, boardExhausted })
               : null;
             updateStepState();
-            const hintToastMsg = FootyI18n.tr(
-              'toast_hint_revealed',
-              FootyI18n.isSpanish() ? '¡Pista revelada! 💡' : 'Hint revealed! 💡'
-            );
+            const hintToastMsg = tr('toast_hint_revealed', 'Hint revealed! 💡');
             FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
             if (revealedClub) {
               FootyUI.announceReveal(revealedClub, { type: 'step' });
@@ -783,19 +786,20 @@ FootyUI.bootGamePermalink(
         score++;
         activeStep++;
         if (!pnpActive) {
-          const isEsOk = FootyI18n.isSpanish();
           const destName = activeTransfer.to_club_name || '';
           recordTimelineStep({
             action: 'guess',
             outcome: 'correct',
             label: guessedName,
             context: destName
-              ? isEsOk
-                ? `Paso ${solvedIdx + 1}: ${guessedName} → ${destName}`
-                : `Step ${solvedIdx + 1}: ${guessedName} → ${destName}`
-              : isEsOk
-                ? `Paso ${solvedIdx + 1} completado`
-                : `Step ${solvedIdx + 1} solved`,
+              ? tr('td_step_ok_to', `Step ${solvedIdx + 1}: ${guessedName} → ${destName}`, {
+                  step: solvedIdx + 1,
+                  club: guessedName,
+                  dest: destName,
+                })
+              : tr('td_step_solved', `Step ${solvedIdx + 1} solved`, {
+                  step: solvedIdx + 1,
+                }),
             livesLeft: livesCtrl.get(),
             clueNum: solvedIdx + 1,
             totalClues: activeGameData.transfers.length,
@@ -861,18 +865,16 @@ FootyUI.bootGamePermalink(
           score: score,
           maxScore: activeGameData.transfers.length,
         });
-        const isEsWrong = FootyI18n.isSpanish();
         recordTimelineStep({
           action: 'guess',
           outcome: 'wrong',
           label: guessedName,
           context: destClub
-            ? isEsWrong
-              ? `Paso ${stepNumber}: traspaso hacia ${destClub}`
-              : `Step ${stepNumber}: transfer to ${destClub}`
-            : isEsWrong
-              ? `Paso ${stepNumber}`
-              : `Step ${stepNumber}`,
+            ? tr('td_step_wrong_to', `Step ${stepNumber}: transfer to ${destClub}`, {
+                step: stepNumber,
+                dest: destClub,
+              })
+            : tr('td_step_num', `Step ${stepNumber}`, { step: stepNumber }),
           livesLeft: remainingLives,
           clueNum: stepNumber,
           totalClues: activeGameData.transfers.length,
@@ -918,6 +920,10 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(guessedClub, stepIdx, res) {
+      const tr = (k, fb, v) =>
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+          ? FootyI18n.tr(k, fb, v)
+          : fb;
       if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
         return false;
       }
@@ -930,19 +936,20 @@ FootyUI.bootGamePermalink(
         wrongGuesses.clear();
         const varTransfer = activeGameData?.transfers?.[stepIdx];
         const varDestClub = varTransfer?.to_club_name || '';
-        const isEsVar = Boolean(typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish?.());
         if (typeof recordTimelineStep === 'function') {
           recordTimelineStep({
             action: 'guess',
             outcome: 'correct',
             label: guessedClub,
             context: varDestClub
-              ? isEsVar
-                ? `VAR aprobado · Paso ${stepIdx + 1} (→ ${varDestClub})`
-                : `VAR approved · Step ${stepIdx + 1} (→ ${varDestClub})`
-              : isEsVar
-                ? `VAR aprobado · Paso ${stepIdx + 1}`
-                : `VAR approved · Step ${stepIdx + 1}`,
+              ? tr(
+                  'td_var_approved_step_to',
+                  `VAR approved · Step ${stepIdx + 1} (→ ${varDestClub})`,
+                  { step: stepIdx + 1, club: varDestClub }
+                )
+              : tr('td_var_approved_step', `VAR approved · Step ${stepIdx + 1}`, {
+                  step: stepIdx + 1,
+                }),
             livesLeft: livesCtrl.get(),
             clueNum: stepIdx + 1,
             totalClues: activeGameData?.transfers?.length || 0,
@@ -1021,7 +1028,7 @@ FootyUI.bootGamePermalink(
           action: 'reveal',
           outcome: 'revealed',
           label: firstClub,
-          context: FootyI18n.isSpanish() ? 'Trayectoria revelada.' : 'Career path revealed.',
+          context: tr('td_career_revealed', 'Career path revealed.'),
           livesLeft: livesCtrl.get(),
           clueNum: Math.min(total, activeStep + 1),
           totalClues: total,

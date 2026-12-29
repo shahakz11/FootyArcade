@@ -1,3 +1,11 @@
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
+
 // ── Country Flag Mapping ──────────────────────────────────
 const COUNTRY_FLAGS = {
   France: '🇫🇷',
@@ -699,14 +707,24 @@ FootyUI.bootGamePermalink(
       if (!step) return;
 
       document.getElementById('progress-step').textContent = activeStepIndex + 1;
-      const isEs = FootyI18n.isSpanish();
-      if (isEs) {
-        const demonymEs =
-          typeof FootyI18n !== 'undefined'
+      const activeLang =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function'
+          ? FootyI18n.getLang()
+          : 'en';
+      if (activeLang !== 'en') {
+        const localizedDemonym =
+          typeof FootyI18n !== 'undefined' && FootyI18n.translateDemonym
             ? FootyI18n.translateDemonym(step.nationality)
             : step.nationality;
-        document.getElementById('active-step-label').textContent =
-          `PASO ${activeStepIndex + 1} — NOMBRA A UN JUGADOR ${demonymEs.toUpperCase()} DE ${activeGameData.club.toUpperCase()}:`;
+        document.getElementById('active-step-label').textContent = tr(
+          'pf_step_prompt_localized',
+          `STEP ${activeStepIndex + 1} — NAME ${localizedDemonym.toUpperCase()} PLAYER FOR ${activeGameData.club.toUpperCase()}:`,
+          {
+            step: activeStepIndex + 1,
+            demonym: localizedDemonym.toUpperCase(),
+            club: activeGameData.club.toUpperCase(),
+          }
+        );
       } else {
         const demonym = getDemonym(step.nationality);
         const article = getArticle(demonym);
@@ -725,16 +743,21 @@ FootyUI.bootGamePermalink(
       // Clear input & dropdown state
       const input = document.getElementById('guess-input');
       input.value = '';
-      if (isEs) {
-        const demonymEs =
-          typeof FootyI18n !== 'undefined'
-            ? FootyI18n.translateDemonym(step.nationality)
-            : step.nationality;
-        input.placeholder = `Escribe un futbolista ${demonymEs} que haya jugado en ${activeGameData.club}...`;
-      } else {
-        const demonym = getDemonym(step.nationality);
-        input.placeholder = `Type any ${demonym} footballer who played for ${activeGameData.club}...`;
-      }
+      const lang =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function'
+          ? FootyI18n.getLang()
+          : 'en';
+      const demonym =
+        lang !== 'en' &&
+        typeof FootyI18n !== 'undefined' &&
+        typeof FootyI18n.translateDemonym === 'function'
+          ? FootyI18n.translateDemonym(step.nationality)
+          : getDemonym(step.nationality);
+      input.placeholder = tr(
+        'pfc_input_placeholder',
+        `Type any ${demonym} footballer who played for ${activeGameData.club}...`,
+        { demonym, club: activeGameData.club }
+      );
       if (dropdown && typeof dropdown.clearSelection === 'function') {
         dropdown.clearSelection();
       }
@@ -792,14 +815,10 @@ FootyUI.bootGamePermalink(
         lives: livesCtrl.get(),
       });
 
-      const isEs = FootyI18n.isSpanish();
-      const hintToastMsg = FootyI18n.tr(
-        'toast_hint_revealed',
-        isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡'
-      );
+      const hintToastMsg = tr('toast_hint_revealed', 'Hint revealed! 💡');
       FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
       const posDisplay =
-        isEs && typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
+        typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
           ? FootyI18n.translatePosition(pos)
           : pos;
       const nameParts = String(sampleName || '')
@@ -812,11 +831,11 @@ FootyUI.bootGamePermalink(
           : nameParts.length === 1
             ? `${nameParts[0][0].toUpperCase()}.`
             : '';
-      const posLabel = isEs ? `Posición: ${posDisplay}` : `Position: ${posDisplay}`;
+      const posLabel = tr('pf_pos_label', `Position: ${posDisplay}`, { pos: posDisplay });
       const initialsLabel = readableInitials
-        ? isEs
-          ? `Iniciales: ${readableInitials}`
-          : `Initials: ${readableInitials}`
+        ? tr('pf_initials_label', `Initials: ${readableInitials}`, {
+            initials: readableInitials,
+          })
         : '';
       FootyUI.announceHint([posLabel, initialsLabel]);
       saveCurrentProgress();
@@ -1488,7 +1507,7 @@ FootyUI.bootGamePermalink(
         const subSpan = document.createElement('span');
         subSpan.className = 'text-[11px] font-mono text-on-surface-variant block';
         const localizedDiff = localizeDifficulty(st.difficulty);
-        const eligibleText = FootyI18n.tr('passport_eligible_players', null, { count: poolCount });
+        const eligibleText = tr('passport_eligible_players', null, { count: poolCount });
         subSpan.textContent = `${localizedDiff} • ${eligibleText}`;
         metaWrap.appendChild(natSpan);
         metaWrap.appendChild(subSpan);
@@ -1513,7 +1532,7 @@ FootyUI.bootGamePermalink(
             'text-xs font-mono text-correct font-bold flex items-center gap-1';
           statusIcon.textContent = 'check_circle';
           statusBadge.appendChild(statusIcon);
-          const solvedText = FootyI18n.tr('passport_solved_player', null, {
+          const solvedText = tr('passport_solved_player', null, {
             player: rec.guessed || '',
           });
           statusBadge.appendChild(document.createTextNode(` ${solvedText}`));
@@ -1537,9 +1556,7 @@ FootyUI.bootGamePermalink(
           statusBadge.className = 'text-xs font-mono text-error font-bold flex items-center gap-1';
           statusIcon.textContent = 'cancel';
           statusBadge.appendChild(statusIcon);
-          const missedText = rec
-            ? FootyI18n.tr('passport_skipped')
-            : FootyI18n.tr('passport_unfinished');
+          const missedText = rec ? tr('passport_skipped') : tr('passport_unfinished');
           statusBadge.appendChild(document.createTextNode(` ${missedText}`));
           statusWrap.appendChild(statusBadge);
         }
@@ -1565,7 +1582,7 @@ FootyUI.bootGamePermalink(
         const summary = document.createElement('summary');
         summary.className = 'text-xs font-mono text-accent hover:underline flex items-center gap-1';
         const summaryLabel = document.createElement('span');
-        summaryLabel.textContent = FootyI18n.tr('passport_view_all_qualifying', null, {
+        summaryLabel.textContent = tr('passport_view_all_qualifying', null, {
           count: canonicalPool.length,
         });
         const expandIcon = document.createElement('span');

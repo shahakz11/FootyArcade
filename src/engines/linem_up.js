@@ -1,3 +1,11 @@
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
+
 const GAME_ID = 'linem_up';
 const INITIAL_LIVES = 5;
 
@@ -86,7 +94,9 @@ FootyUI.bootGamePermalink(
       const ds = typeof document !== 'undefined' && document.body && document.body.dataset;
       const isLocalizedSubdir =
         (typeof window !== 'undefined' && /\/(?:es|pt)\//.test(window.location.pathname || '')) ||
-        FootyUI.isSpanishLocale();
+        (typeof FootyI18n !== 'undefined' &&
+          typeof FootyI18n.getLang === 'function' &&
+          FootyI18n.getLang() !== 'en');
       const prefix = (ds && ds.assetPrefix) || (isLocalizedSubdir ? '../../' : '../');
       if (!relPath) return prefix + 'assets/badges/mystery_origin.png';
       const clean = relPath.replace(/^(\.\.\/)+/, '').replace(/^\//, '');
@@ -432,15 +442,11 @@ FootyUI.bootGamePermalink(
     };
 
     function renderMatchHeader() {
-      const isEs = FootyUI.isSpanishLocale();
-
       // Puzzle badge
       const badgeEl = document.getElementById('puzzle-badge');
       if (badgeEl) {
         badgeEl.textContent = isBackInTime
-          ? isEs
-            ? `PUZZLE #${puzzleNum} — ANTERIOR`
-            : `PUZZLE #${puzzleNum} — PAST`
+          ? tr('eng_puzzle_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
           : `PUZZLE #${puzzleNum}`;
       }
 
@@ -466,7 +472,10 @@ FootyUI.bootGamePermalink(
 
       const matchDate = document.getElementById('match-date');
       if (matchDate) {
-        const dateLang = isEs ? 'es' : 'en';
+        const dateLang =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function'
+            ? FootyI18n.getLang()
+            : 'en';
         matchDate.textContent =
           typeof FootyUI !== 'undefined' && FootyUI.formatMatchDate
             ? FootyUI.formatMatchDate(puzzleData.date || '', dateLang)
@@ -708,7 +717,6 @@ FootyUI.bootGamePermalink(
       const isHintRevealed = revealedHints.has(p.player_id);
       const isNewlySolved = p.player_id === newlySolvedPlayerId;
       const slotId = `slot-${teamSide}-${p.player_id}`;
-      const isEs = FootyUI.isSpanishLocale();
       const displayZone =
         typeof FootyI18n !== 'undefined' && FootyI18n.translateZone
           ? FootyI18n.translateZone(p.zone)
@@ -752,8 +760,16 @@ FootyUI.bootGamePermalink(
                   index: slotIndex || 1,
                 })
             : hasJerseyNum
-              ? `${isEs ? 'Pista para' : 'Hint for'} ${teamName} ${displayZone} #${p.number}`
-              : `${isEs ? 'Pista para' : 'Hint for'} ${teamName} ${displayZone} ${isEs ? 'titular' : 'starter'} ${slotIndex || 1}`;
+              ? tr('lu_hint_aria_num', `Hint for ${teamName} ${displayZone} #${p.number}`, {
+                  team: teamName,
+                  zone: displayZone,
+                  num: p.number,
+                })
+              : tr(
+                  'lu_hint_aria_slot',
+                  `Hint for ${teamName} ${displayZone} starter ${slotIndex || 1}`,
+                  { team: teamName, zone: displayZone, num: slotIndex || 1 }
+                );
         const escapedHintAria =
           typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr
             ? FootyI18n.escapeAttr(rawHintAria)
@@ -772,9 +788,9 @@ FootyUI.bootGamePermalink(
         `
           : `
             <div class="flex flex-col items-center justify-center my-1 w-full">
-                <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${typeof p.player_id === 'number' ? p.player_id : `'${String(p.player_id).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}" aria-label="${escapedHintAria}">
+                <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${typeof p.player_id === 'number' ? p.player_id : `'${String(p.player_id).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`})" title="${tr('lu_hint_title', 'Reveal nationality & detailed position hint')}" aria-label="${escapedHintAria}">
                     <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
-                    <span>${isEs ? 'PISTA' : 'HINT'}</span>
+                    <span>${tr('eng_hint_btn', 'HINT')}</span>
                 </button>
             </div>
         `;
@@ -844,14 +860,13 @@ FootyUI.bootGamePermalink(
         ? [p.nationality || '', p.position || p.zone || ''].filter(Boolean).join(' · ')
         : '';
       if (!FootyEngineKit.isPassAndPlayActive()) {
-        const isEsHint = FootyUI.isSpanishLocale();
         recordTimelineStep({
           action: 'hint',
           outcome: 'revealed',
-          label: isEsHint
-            ? `Pista de titular #${slotIdx >= 0 ? slotIdx + 1 : 1}`
-            : `Starter #${slotIdx >= 0 ? slotIdx + 1 : 1} hint`,
-          context: rawHintText || (isEsHint ? 'Pista revelada' : 'Hint revealed'),
+          label: tr('lu_starter_hint_step', `Starter #${slotIdx >= 0 ? slotIdx + 1 : 1} hint`, {
+            num: slotIdx >= 0 ? slotIdx + 1 : 1,
+          }),
+          context: rawHintText || tr('eng_hint_revealed', 'Hint revealed'),
           livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           clueNum: slotIdx >= 0 ? slotIdx + 1 : 1,
           totalClues: puzzleData.total_missing || 6,
@@ -889,9 +904,8 @@ FootyUI.bootGamePermalink(
       } else {
         renderPitchBoards();
       }
-      const isEs = FootyUI.isSpanishLocale();
       if (p) {
-        const hintLabel = isEs ? 'Pista' : 'Hint';
+        const hintLabel = tr('eng_hint_label', 'Hint');
         const hintNat =
           typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
             ? FootyI18n.translateNationality(p.nationality || '')
@@ -914,7 +928,6 @@ FootyUI.bootGamePermalink(
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
       const rawVal = input ? input.value.trim() : '';
-      const isEs = FootyUI.isSpanishLocale();
 
       // Ignore empty submission without error
       if (!rawVal && !selectedPlayer) {
@@ -990,9 +1003,10 @@ FootyUI.bootGamePermalink(
         FootyUI.reportCatalogError(dropdown, {
           entity: 'players',
           errorEl: errEl,
-          fallbackMsg: isEs
-            ? 'Por favor selecciona un futbolista de la lista desplegable.'
-            : 'Please select a footballer from the dropdown list.',
+          fallbackMsg: tr(
+            'eng_select_dropdown',
+            'Please select a footballer from the dropdown list.'
+          ),
         });
         FootyUI.shakeElement(document.getElementById('guess-input-container') || input);
         return;
@@ -1096,9 +1110,11 @@ FootyUI.bootGamePermalink(
         newlySolvedPlayerId = null;
 
         const remaining = totalMissing - foundPlayerIds.size;
-        const msg = isEs
-          ? `⚽ ¡En el clavo! ¡${matchedMissing.player_name} desbloqueado! (${remaining} restantes)`
-          : `⚽ Spot on! ${matchedMissing.player_name} unlocked! (${remaining} remaining)`;
+        const msg = tr(
+          'lu_spot_on',
+          `⚽ Spot on! ${matchedMissing.player_name} unlocked! (${remaining} remaining)`,
+          { name: matchedMissing.player_name, remaining }
+        );
         FootyUI.toast(msg, 'success');
 
         saveGameProgress();
@@ -1133,9 +1149,9 @@ FootyUI.bootGamePermalink(
           });
         }
         FootyUI.toast(
-          isEs
-            ? `¡${alreadyFound.player_name} ya fue resuelto!`
-            : `${alreadyFound.player_name} was already solved!`,
+          tr('lu_already_solved', `${alreadyFound.player_name} was already solved!`, {
+            name: alreadyFound.player_name,
+          }),
           'info'
         );
         dropdown.clearSelection();
@@ -1164,9 +1180,11 @@ FootyUI.bootGamePermalink(
           });
         }
         FootyUI.toast(
-          isEs
-            ? `¡${alreadyRevealed.player_name} ya es visible en la alineación titular!`
-            : `${alreadyRevealed.player_name} is already visible in the starting lineup!`,
+          tr(
+            'lu_already_visible',
+            `${alreadyRevealed.player_name} is already visible in the starting lineup!`,
+            { name: alreadyRevealed.player_name }
+          ),
           'info'
         );
         dropdown.clearSelection();
@@ -1196,7 +1214,9 @@ FootyUI.bootGamePermalink(
           });
         }
         FootyUI.toast(
-          isEs ? `¡Ya habías intentado ${guessName}!` : `You already guessed ${guessName}!`,
+          tr('lu_already_wrong', `You already guessed ${guessName}!`, {
+            name: guessName,
+          }),
           'info'
         );
         dropdown.clearSelection();
@@ -1222,10 +1242,10 @@ FootyUI.bootGamePermalink(
         if (input) input.value = '';
         FootyUI.showFeedback({
           isCorrect: false,
-          title: isEs ? 'NO FUE TITULAR' : 'NOT A STARTER',
-          message: isEs
-            ? `${guessName} no fue titular en este partido.`
-            : `${guessName} was not in this match's starting XI.`,
+          title: tr('lu_not_starter_title', 'NOT A STARTER'),
+          message: tr('lu_not_starter_msg', `${guessName} was not in this match's starting XI.`, {
+            name: guessName,
+          }),
           guess: guessName,
           canVar: false,
         });
@@ -1248,7 +1268,7 @@ FootyUI.bootGamePermalink(
         action: 'guess',
         outcome: 'wrong',
         label: guessName,
-        context: isEs ? 'No fue titular en este partido.' : 'Not in this match starting XI.',
+        context: tr('lu_not_starter_ctx', 'Not in this match starting XI.'),
         livesLeft: remainingLives,
         clueNum: foundPlayerIds.size + 1,
         totalClues: puzzleData.total_missing || 6,
@@ -1260,10 +1280,10 @@ FootyUI.bootGamePermalink(
 
       FootyUI.showFeedback({
         isCorrect: false,
-        title: isEs ? 'NO FUE TITULAR' : 'NOT A STARTER',
-        message: isEs
-          ? `${guessName} no fue titular en este partido.`
-          : `${guessName} was not in this match's starting XI.`,
+        title: tr('lu_not_starter_title', 'NOT A STARTER'),
+        message: tr('lu_not_starter_msg', `${guessName} was not in this match's starting XI.`, {
+          name: guessName,
+        }),
         guess: guessName,
         canVar: false,
       });
@@ -1273,7 +1293,6 @@ FootyUI.bootGamePermalink(
     function updateCounters() {
       const homeLineup = puzzleData.home_lineup || [];
       const awayLineup = puzzleData.away_lineup || [];
-      const isEs = FootyUI.isSpanishLocale();
 
       const homeFound = homeLineup.filter(
         (p) => p.is_hidden && foundPlayerIds.has(p.player_id)
@@ -1288,23 +1307,31 @@ FootyUI.bootGamePermalink(
       if (progressEl) progressEl.textContent = `${totalFound} / ${totalMissing}`;
 
       const solvedLabel = document.getElementById('solved-label');
-      if (solvedLabel) solvedLabel.textContent = isEs ? 'ACERTADOS' : 'SOLVED';
+      if (solvedLabel) solvedLabel.textContent = tr('lu_solved_label', 'SOLVED');
 
       const homeFoundBadge = document.getElementById('home-found-badge');
       if (homeFoundBadge)
-        homeFoundBadge.textContent = `${homeFound}/3 ${isEs ? 'ENCONTRADOS' : 'FOUND'}`;
+        homeFoundBadge.textContent = tr('lu_found_badge', `${homeFound}/3 FOUND`, {
+          found: homeFound,
+        });
 
       const awayFoundBadge = document.getElementById('away-found-badge');
       if (awayFoundBadge)
-        awayFoundBadge.textContent = `${awayFound}/3 ${isEs ? 'ENCONTRADOS' : 'FOUND'}`;
+        awayFoundBadge.textContent = tr('lu_found_badge', `${awayFound}/3 FOUND`, {
+          found: awayFound,
+        });
 
       const homeMissingCount = document.getElementById('home-board-missing-count');
       if (homeMissingCount)
-        homeMissingCount.textContent = `${3 - homeFound} ${isEs ? 'FALTAN' : 'MISSING'}`;
+        homeMissingCount.textContent = tr('lu_missing_count', `${3 - homeFound} MISSING`, {
+          count: 3 - homeFound,
+        });
 
       const awayMissingCount = document.getElementById('away-board-missing-count');
       if (awayMissingCount)
-        awayMissingCount.textContent = `${3 - awayFound} ${isEs ? 'FALTAN' : 'MISSING'}`;
+        awayMissingCount.textContent = tr('lu_missing_count', `${3 - awayFound} MISSING`, {
+          count: 3 - awayFound,
+        });
     }
 
     function revealAllUnsolved() {
@@ -1361,7 +1388,6 @@ FootyUI.bootGamePermalink(
       const isPartial = !isFullWin && (outcome === 'partial' || score >= Math.ceil(maxScore / 2));
       const canonicalOutcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const stats = storage.getStats();
-      const isEs = FootyUI.isSpanishLocale();
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
@@ -1378,24 +1404,26 @@ FootyUI.bootGamePermalink(
         : isPartial
           ? solidEffortLabel
           : isSurrender
-            ? isEs
-              ? 'RENDIDO'
-              : 'SURRENDERED'
-            : isEs
-              ? 'FIN DEL JUEGO'
-              : 'GAME OVER';
+            ? tr('eng_surrendered_title', 'SURRENDERED')
+            : tr('top10_game_over_title', 'GAME OVER');
 
       let msg = isFullWin
-        ? isEs
-          ? `¡Sensacional! ¡Identificaste los 6 titulares que faltaban de ${puzzleData.clash_name}!`
-          : `Sensational! You identified all 6 missing starters from ${puzzleData.clash_name}!`
+        ? tr(
+            'lu_win_msg',
+            `Sensational! You identified all 6 missing starters from ${puzzleData.clash_name}!`,
+            { clash: puzzleData.clash_name }
+          )
         : isPartial
-          ? isEs
-            ? `¡Buen esfuerzo! Encontraste ${score} de ${maxScore} titulares en este clásico encuentro.`
-            : `Solid effort! You found ${score} of ${maxScore} missing starters in this classic encounter.`
-          : isEs
-            ? `Encontraste ${score} de ${maxScore} titulares de este clásico encuentro.`
-            : `You found ${score} of ${maxScore} missing starters from this classic encounter.`;
+          ? tr(
+              'lu_partial_msg',
+              `Solid effort! You found ${score} of ${maxScore} missing starters in this classic encounter.`,
+              { score, max: maxScore }
+            )
+          : tr(
+              'lu_loss_msg',
+              `You found ${score} of ${maxScore} missing starters from this classic encounter.`,
+              { score, max: maxScore }
+            );
 
       const homeMissing = (puzzleData.home_lineup || []).filter((p) => p.is_hidden);
       const awayMissing = (puzzleData.away_lineup || []).filter((p) => p.is_hidden);
@@ -1490,14 +1518,14 @@ FootyUI.bootGamePermalink(
       }
 
       if (!isFullWin && guessHistory.length === 0) {
-        const isEsEnd = FootyUI.isSpanishLocale();
         recordTimelineStep({
           action: 'reveal',
           outcome: 'revealed',
-          label: puzzleData.clash_name || (isEsEnd ? 'Alineaciones reveladas' : 'Lineups revealed'),
-          context: isEsEnd
-            ? `Titulares faltantes revelados (${score}/${maxScore}).`
-            : `Missing starters revealed (${score}/${maxScore}).`,
+          label: puzzleData.clash_name || tr('lu_lineups_revealed', 'Lineups revealed'),
+          context: tr('lu_starters_revealed', `Missing starters revealed (${score}/${maxScore}).`, {
+            score,
+            max: maxScore,
+          }),
           livesLeft: livesCtrl ? livesCtrl.get() : 0,
           totalClues: maxScore,
         });

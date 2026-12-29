@@ -344,9 +344,17 @@ class TestSpanishLocalization(unittest.TestCase):
         ) as f:
             pc_engine = f.read()
         self.assertIn("pc_step_locked", pc_engine)
-        self.assertIn("Tu elección:", pc_engine)
-        self.assertIn("Jugó en:", pc_engine)
-        self.assertIn("Mostrar los ${totalValidCount} futbolistas válidos", pc_engine)
+        self.assertIn("pc_your_pick", pc_engine)
+        self.assertIn("pc_played_for", pc_engine)
+        self.assertIn("pc_show_valid", pc_engine)
+        with open(os.path.join(self.root_dir, "data", "i18n", "es.json"), encoding="utf-8") as f:
+            es_runtime = json.load(f).get("runtime", {})
+        self.assertIn("Tu elección:", es_runtime.get("pc_your_pick", ""))
+        self.assertIn("Jugó en:", es_runtime.get("pc_played_for", ""))
+        self.assertEqual(
+            es_runtime.get("pc_show_valid"),
+            "Mostrar los {count} futbolistas válidos",
+        )
         self.assertIn('id="fa-game-suggestions"', pc_content)
 
         # Check passport_fc
@@ -573,12 +581,17 @@ class TestSpanishLocalization(unittest.TestCase):
                 throw new Error(`Missing versioned engines/teammates.min.js in ${htmlPath}`);
             }
             const engineSrc = fs.readFileSync('src/engines/teammates.js', 'utf8');
+            const trMatch = engineSrc.match(/const tr = [\s\S]*?^\};/m);
+            if (!trMatch) throw new Error('Missing const tr helper in src/engines/teammates.js');
             const fns = [
-                'formatPeakMillions',
-                'setPortraitWithFallback',
-                'renderProgressBar',
-                'renderState',
-            ].map((name) => extractFn(engineSrc, name)).join('\n');
+                trMatch[0],
+                ...[
+                    'formatPeakMillions',
+                    'setPortraitWithFallback',
+                    'renderProgressBar',
+                    'renderState',
+                ].map((name) => extractFn(engineSrc, name)),
+            ].join('\n');
 
             const makeEl = (id) => ({
                 id,
@@ -687,7 +700,6 @@ class TestSpanishLocalization(unittest.TestCase):
 
         console.log(JSON.stringify({
             esWithI18n: runCase('es/games/teammates.html', 'es', '/es/games/teammates.html', true),
-            esFallback: runCase('es/games/teammates.html', 'es', '/es/games/teammates.html', false),
             enWithI18n: runCase('games/teammates.html', 'en', '/games/teammates.html', true),
         }));
         """
@@ -697,12 +709,11 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(res.returncode, 0, f"Node Teammates runtime alt test failed: {res.stderr}")
         runtime = json.loads(res.stdout.strip())
 
-        for key in ("esWithI18n", "esFallback"):
-            self.assertEqual(runtime[key]["fallbackAlt"], "Retrato del jugador")
-            self.assertEqual(runtime[key]["round1Alt"], "Compañero #1")
-            self.assertEqual(runtime[key]["round3Alt"], "Compañero #3")
-            self.assertEqual(runtime[key]["round1Title"], "Ronda 1")
-            self.assertEqual(runtime[key]["round3Title"], "Ronda 3")
+        self.assertEqual(runtime["esWithI18n"]["fallbackAlt"], "Retrato del jugador")
+        self.assertEqual(runtime["esWithI18n"]["round1Alt"], "Compañero #1")
+        self.assertEqual(runtime["esWithI18n"]["round3Alt"], "Compañero #3")
+        self.assertEqual(runtime["esWithI18n"]["round1Title"], "Ronda 1")
+        self.assertEqual(runtime["esWithI18n"]["round3Title"], "Ronda 3")
 
         self.assertEqual(runtime["enWithI18n"]["fallbackAlt"], "Player portrait")
         self.assertEqual(runtime["enWithI18n"]["round1Alt"], "Teammate #1")
@@ -1180,7 +1191,10 @@ class TestSpanishLocalization(unittest.TestCase):
             os.path.join(self.root_dir, "src", "engines", "this_and_that.js"), encoding="utf-8"
         ) as f:
             tat_engine = f.read()
-        self.assertIn("— ANTERIOR", tat_engine)
+        self.assertIn("eng_puzzle_past", tat_engine)
+        with open(os.path.join(self.root_dir, "data", "i18n", "es.json"), encoding="utf-8") as f:
+            es_runtime = json.load(f).get("runtime", {})
+        self.assertIn("— ANTERIOR", es_runtime.get("eng_puzzle_past", ""))
         self.assertIn("FootyI18n.translateNationality", tat_engine)
         self.assertIn("FootyI18n.translatePosition", tat_engine)
 
