@@ -1411,6 +1411,23 @@ async function run() {
       'League pack pages must never show rollover banner'
     );
     stopLeague();
+
+    // Pass-and-Play route (?mode=pass-and-play) must suppress rollover banner
+    const pnpEnv = createHarness({
+      pathname: '/games/more_or_less.html',
+      nowIso: '2026-12-24T00:05:00.000Z',
+    });
+    pnpEnv.sandbox.window.location.search = '?mode=pass-and-play';
+    pnpEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const stopPnp = pnpEnv.FootyUI.FootyDailyProgress.initRolloverBanner({
+      container: pnpEnv.sandbox.document.body,
+    });
+    assert.strictEqual(
+      pnpEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      null,
+      'Pass-and-Play pages must never show rollover banner'
+    );
+    stopPnp();
     stopBanner();
 
     // visibilitychange on a stale tab must show rollover banner immediately

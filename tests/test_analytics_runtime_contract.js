@@ -11540,6 +11540,453 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 44: Stateful watermark shifting on synthetic cleanup, incremental rollups, boundary-mismatch recovery, and time-budget guard ──
+  {
+    function makeStatefulSheet(name, initialRows) {
+      const data = initialRows.map((r) => r.slice());
+      return {
+        _name: name,
+        _rows: data,
+        getName: () => name,
+        getLastRow: () => data.length,
+        getLastColumn: () => (data[0] ? data[0].length : 0),
+        getMaxRows: () => Math.max(data.length, 100),
+        getMaxColumns: () => Math.max(data[0] ? data[0].length : 1, 20),
+        getDataRange: () => ({
+          getValues: () => data.map((r) => r.slice()),
+        }),
+        getRange: (r, c, numRows = 1, numCols = 1) => {
+          const rangeObj = {
+            getValues: () => {
+              const out = [];
+              for (let i = 0; i < numRows; i++) {
+                const row = data[r - 1 + i] || [];
+                const slice = [];
+                for (let j = 0; j < numCols; j++) {
+                  slice.push(row[c - 1 + j] !== undefined ? row[c - 1 + j] : '');
+                }
+                out.push(slice);
+              }
+              return out;
+            },
+            setValues: (vals) => {
+              for (let i = 0; i < vals.length; i++) {
+                const rowIdx = r - 1 + i;
+                if (!data[rowIdx]) data[rowIdx] = [];
+                for (let j = 0; j < vals[i].length; j++) {
+                  data[rowIdx][c - 1 + j] = vals[i][j];
+                }
+              }
+              return rangeObj;
+            },
+            setFontWeight: () => rangeObj,
+            setBackground: () => rangeObj,
+            setFontColor: () => rangeObj,
+            clearContent: () => rangeObj,
+          };
+          return rangeObj;
+        },
+        deleteRows: (startRow, howMany) => {
+          data.splice(startRow - 1, howMany);
+        },
+        appendRow: (row) => {
+          data.push(row.slice());
+        },
+        clearContents: () => {
+          data.length = 0;
+        },
+        setFrozenRows: () => {},
+      };
+    }
+
+    const eventsHeader = [
+      'Timestamp',
+      'Event Name',
+      'Game ID',
+      'Puzzle #',
+      'Score',
+      'Max Score',
+      'Won',
+      'Outcome',
+      'Solve Time (s)',
+      'Slot Picks',
+      'URL Source',
+      'UTM Medium',
+      'UTM Campaign',
+      'UTM Content',
+      'URL',
+      'Visitor ID',
+      'Extra Details',
+    ];
+    const makeRow = (o) => [
+      o.ts || '2026-12-20T10:00:00.000Z',
+      o.eventName || 'page_view',
+      o.gameId || '',
+      o.puzzleNum !== undefined ? o.puzzleNum : '',
+      o.score !== undefined ? o.score : '',
+      o.maxScore !== undefined ? o.maxScore : '',
+      o.won !== undefined ? o.won : '',
+      o.outcome || '',
+      o.solveTimeSec !== undefined ? o.solveTimeSec : '',
+      o.slotPicks || '',
+      o.utmSource || '',
+      o.utmMedium || '',
+      o.utmCampaign || '',
+      o.utmContent || '',
+      o.url || 'https://playmaker.best/',
+      o.visitorId || 'vis-real',
+      o.extraDetails || '{}',
+    ];
+
+    const benchmarkHeaders = [
+      'Game ID',
+      'Puzzle Number',
+      'Sample Count',
+      'Win Count',
+      'Partial Count',
+      'Loss Count',
+      'Score Sum',
+      'Max Score',
+      'Solve Time Sum',
+      'Solve Time Count',
+      'Score Histogram JSON',
+      'Slot Picks JSON',
+      'Updated At',
+    ];
+
+    const propsStore = Object.create(null);
+    const cacheStore = Object.create(null);
+    const sheets = Object.create(null);
+    // Seed Events with rows 2..5 initially (row 2 synthetic, row 3 real outreach, row 4 real benchmark, row 5 synthetic AT outreach watermark)
+    sheets.Events = makeStatefulSheet('Events', [
+      eventsHeader,
+      // Row 2: synthetic BEFORE both watermarks
+      makeRow({
+        ts: '2026-12-20T10:00:00.000Z',
+        eventName: 'open_challenge_sync_failed',
+        url: 'https://playmaker.best/?oc=oc_err_before',
+        visitorId: 'ci-v1',
+      }),
+      // Row 3: real outreach page_view (keep)
+      makeRow({
+        ts: '2026-12-20T10:01:00.000Z',
+        eventName: 'page_view',
+        utmSource: 'panenka',
+        utmMedium: 'outreach_email',
+        utmCampaign: 'winter',
+        utmContent: 'cta1',
+        url: 'https://playmaker.best/',
+      }),
+      // Row 4: real benchmark game_end (keep)
+      makeRow({
+        ts: '2026-12-20T10:02:00.000Z',
+        eventName: 'game_end',
+        gameId: 'club_connect',
+        puzzleNum: 100,
+        score: 6,
+        maxScore: 6,
+        won: true,
+        outcome: 'win',
+        solveTimeSec: 35,
+      }),
+      // Row 5: synthetic AT outreach watermark (5) and BEFORE benchmark watermark (7)
+      makeRow({
+        ts: '2026-12-20T10:03:00.000Z',
+        eventName: 'page_view',
+        url: 'http://localhost:8000/games/club_connect.html',
+        visitorId: 'dev-v1',
+      }),
+    ]);
+
+    // Pre-seed Daily_Puzzle_Benchmarks with a >30-day historical row (puzzle #10)
+    sheets.Daily_Puzzle_Benchmarks = makeStatefulSheet('Daily_Puzzle_Benchmarks', [
+      benchmarkHeaders,
+      [
+        'club_connect',
+        10,
+        42,
+        30,
+        8,
+        4,
+        210,
+        6,
+        1260,
+        42,
+        '{"6":30,"4":12}',
+        '{}',
+        '2026-10-01T00:00:00.000Z',
+      ],
+    ]);
+
+    const doc = {
+      getId: () => 'sheet-wm-shift-test-id',
+      getSpreadsheetTimeZone: () => 'UTC',
+      getSheetByName: (name) => sheets[name] || null,
+      insertSheet: (name) => {
+        sheets[name] = makeStatefulSheet(name, []);
+        return sheets[name];
+      },
+    };
+
+    const wmSandbox = {
+      console,
+      Logger: { log: () => {} },
+      SpreadsheetApp: {
+        getActiveSpreadsheet: () => doc,
+        flush: () => {},
+      },
+      CacheService: {
+        getScriptCache: () => ({
+          get: (k) => (Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null),
+          put: (k, v) => {
+            cacheStore[k] = v;
+          },
+          putAll: (obj) => {
+            Object.assign(cacheStore, obj);
+          },
+          remove: (k) => {
+            delete cacheStore[k];
+          },
+          removeAll: (keys) => {
+            keys.forEach((k) => delete cacheStore[k]);
+          },
+        }),
+      },
+      LockService: {
+        getDocumentLock: () => ({
+          tryLock: () => true,
+          releaseLock: () => {},
+        }),
+      },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: (k) =>
+            Object.prototype.hasOwnProperty.call(propsStore, k) ? propsStore[k] : null,
+          setProperty: (k, v) => {
+            propsStore[k] = String(v);
+          },
+          deleteProperty: (k) => {
+            delete propsStore[k];
+          },
+        }),
+      },
+    };
+    vm.runInNewContext(GAS_CODE, wmSandbox);
+
+    // 1. Establish Outreach watermark at row 5
+    const outRun1 = wmSandbox.runOutreachAttributionRollup();
+    assert.strictEqual(outRun1.watermark, 5);
+    assert.strictEqual(propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK, '5');
+
+    // Append Row 6 (real game_end) and Row 7 (synthetic AT benchmark watermark)
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-20T10:04:00.000Z',
+        eventName: 'game_end',
+        gameId: 'club_connect',
+        puzzleNum: 101,
+        score: 5,
+        maxScore: 6,
+        won: true,
+        outcome: 'win',
+        solveTimeSec: 40,
+      })
+    );
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-20T10:05:00.000Z',
+        eventName: 'open_challenge_sync_failed',
+        url: 'https://playmaker.best/?oc=oc_err_at_bench',
+        visitorId: 'ci-v2',
+      })
+    );
+
+    // 2. Establish Daily Benchmark watermark at row 7 (preserving pre-TTL puzzle #10)
+    const benchRun1 = wmSandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(benchRun1.watermark, 7);
+    assert.strictEqual(propsStore.BENCHMARK_ROLLUP_EVENTS_WATERMARK, '7');
+    assert.ok(
+      sheets.Daily_Puzzle_Benchmarks._rows.some((r) => r[0] === 'club_connect' && r[1] === 10),
+      'Pre-TTL historical benchmark row must be preserved'
+    );
+
+    // Append Row 8 (synthetic AFTER both watermarks), Row 9 (real outreach game_start AFTER both), Row 10 (real benchmark game_end AFTER both)
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-20T10:06:00.000Z',
+        eventName: 'page_view',
+        url: 'http://localhost:8000/after',
+        visitorId: 'dev-v2',
+      })
+    );
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-20T10:07:00.000Z',
+        eventName: 'game_start',
+        utmSource: 'panenka',
+        utmMedium: 'outreach_email',
+        utmCampaign: 'winter',
+        utmContent: 'cta1',
+      })
+    );
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-20T10:08:00.000Z',
+        eventName: 'game_end',
+        gameId: 'club_connect',
+        puzzleNum: 102,
+        score: 4,
+        maxScore: 6,
+        won: false,
+        outcome: 'loss',
+        solveTimeSec: 55,
+      })
+    );
+
+    // 3. Dry run must not mutate sheet or any watermark property
+    const propsBeforeDry = JSON.stringify(propsStore);
+    const dryRes = wmSandbox.cleanupSyntheticTestSheetRows();
+    assert.strictEqual(dryRes.status, 'success');
+    assert.strictEqual(dryRes.dryRun, true);
+    assert.strictEqual(dryRes.events.matched, 4);
+    assert.strictEqual(dryRes.events.deleted, 0);
+    assert.strictEqual(sheets.Events._rows.length, 10);
+    assert.strictEqual(JSON.stringify(propsStore), propsBeforeDry, 'Dry run must not mutate props');
+
+    // 4. Time-budget exceeded before mutation returns safe skipped/partial result with zero mutations
+    const budgetRes = wmSandbox.cleanupSyntheticTestSheetRows({
+      dryRun: false,
+      timer: { isExpired: () => true, elapsedMs: () => 270001 },
+    });
+    assert.strictEqual(budgetRes.status, 'success');
+    assert.strictEqual(budgetRes.skipped, true);
+    assert.strictEqual(budgetRes.partial, true);
+    assert.strictEqual(budgetRes.reason, 'time_budget_exceeded');
+    assert.strictEqual(sheets.Events._rows.length, 10, 'Time-budget abort must not mutate Events');
+    assert.strictEqual(
+      JSON.stringify(propsStore),
+      propsBeforeDry,
+      'Time-budget abort must not mutate watermark properties'
+    );
+
+    // 5. Apply removes rows [2, 5, 7, 8] and shifts each watermark by its exact <= count
+    //    Outreach watermark 5: deleted <= 5 are [2, 5] (2 rows) -> 5 - 2 = 3 (old Row 4)
+    //    Benchmark watermark 7: deleted <= 7 are [2, 5, 7] (3 rows) -> 7 - 3 = 4 (old Row 6)
+    const applyRes = wmSandbox.cleanupSyntheticTestSheetRowsApply();
+    assert.strictEqual(applyRes.status, 'success');
+    assert.strictEqual(applyRes.dryRun, false);
+    assert.strictEqual(applyRes.events.deleted, 4);
+    assert.strictEqual(applyRes.events.kept, 5);
+    assert.strictEqual(applyRes.events.outreachWatermark, 3);
+    assert.strictEqual(applyRes.events.outreachWatermarkShiftedBy, 2);
+    assert.strictEqual(applyRes.events.benchmarkWatermark, 4);
+    assert.strictEqual(applyRes.events.benchmarkWatermarkShiftedBy, 3);
+    assert.strictEqual(propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK, '3');
+    assert.strictEqual(propsStore.BENCHMARK_ROLLUP_EVENTS_WATERMARK, '4');
+
+    const outMeta = JSON.parse(propsStore.OUTREACH_ROLLUP_WATERMARK_V1);
+    assert.strictEqual(outMeta.lastProcessedRow, 3);
+    assert.strictEqual(outMeta.boundaryTimestamp, '2026-12-20T10:02:00.000Z');
+    assert.strictEqual(outMeta.boundaryEventName, 'game_end');
+
+    const benchMeta = JSON.parse(propsStore.DAILY_BENCHMARK_ROLLUP_WATERMARK_V1);
+    assert.strictEqual(benchMeta.lastProcessedRow, 4);
+    assert.strictEqual(benchMeta.boundaryTimestamp, '2026-12-20T10:04:00.000Z');
+    assert.strictEqual(benchMeta.boundaryEventName, 'game_end');
+
+    // 6. Daily Benchmark rollup after cleanup stays incremental and preserves pre-TTL puzzle #10
+    const benchCheck = wmSandbox.computeDailyBenchmarkRollup_(doc);
+    assert.strictEqual(
+      benchCheck.incremental,
+      true,
+      'Daily Benchmark rollup must remain incremental after synthetic cleanup'
+    );
+    assert.strictEqual(benchCheck.startRow, 5);
+    const benchRun2 = wmSandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(benchRun2.incremental, true);
+    assert.strictEqual(benchRun2.watermark, 6);
+    assert.ok(
+      sheets.Daily_Puzzle_Benchmarks._rows.some((r) => r[0] === 'club_connect' && r[1] === 10),
+      'Pre-TTL historical benchmark row (puzzle #10) must be retained after cleanup + rollup'
+    );
+    assert.ok(
+      sheets.Daily_Puzzle_Benchmarks._rows.some((r) => r[0] === 'club_connect' && r[1] === 102),
+      'New post-cleanup puzzle #102 must be aggregated incrementally'
+    );
+
+    // 7. Outreach rollup after cleanup stays incremental and processes shifted real game_start (now row 5)
+    const outCheck = wmSandbox.computeOutreachAttributionRollup(doc);
+    assert.strictEqual(
+      outCheck.incremental,
+      true,
+      'Outreach rollup must remain incremental after synthetic cleanup'
+    );
+    assert.strictEqual(outCheck.eventsStartRow, 4);
+    const outRun2 = wmSandbox.runOutreachAttributionRollup();
+    assert.strictEqual(outRun2.watermark, 6);
+    assert.strictEqual(outRun2.totals.consented_visits, 1);
+    assert.strictEqual(
+      outRun2.totals.game_starts,
+      1,
+      'Shifted real outreach game_start event must be processed without skipping'
+    );
+
+    // 8. Out-of-band Events row deletion causes Outreach rollup to detect boundary mismatch and full-scan
+    sheets.Events.deleteRows(2, 1); // manual UI delete outside coordinator
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-21T09:00:00.000Z',
+        eventName: 'press_kit_download',
+        utmSource: 'panenka',
+        utmMedium: 'outreach_email',
+        utmCampaign: 'winter',
+        utmContent: 'cta1',
+      })
+    );
+    const mismatchCheck = wmSandbox.computeOutreachAttributionRollup(doc);
+    assert.strictEqual(
+      mismatchCheck.incremental,
+      false,
+      'Out-of-band deletion must trigger Outreach boundary-mismatch full-scan fallback'
+    );
+    assert.strictEqual(mismatchCheck.eventsStartRow, 2);
+    assert.strictEqual(mismatchCheck.totals.press_kit_downloads, 1);
+
+    // 9. Deleting all rows at/before watermarks clamps both watermarks to 1
+    sheets.Events._rows.length = 1;
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-22T01:00:00.000Z',
+        eventName: 'open_challenge_sync_failed',
+        url: 'https://playmaker.best/?oc=oc_err_all1',
+      })
+    );
+    sheets.Events.appendRow(
+      makeRow({
+        ts: '2026-12-22T01:01:00.000Z',
+        eventName: 'open_challenge_sync_failed',
+        url: 'http://localhost:8000/all2',
+      })
+    );
+    propsStore.BENCHMARK_ROLLUP_EVENTS_WATERMARK = '3';
+    propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK = '2';
+    const clampRes = wmSandbox.cleanupSyntheticTestSheetRowsApply();
+    assert.strictEqual(clampRes.events.deleted, 2);
+    assert.strictEqual(clampRes.events.benchmarkWatermark, 1);
+    assert.strictEqual(clampRes.events.outreachWatermark, 1);
+    assert.strictEqual(propsStore.BENCHMARK_ROLLUP_EVENTS_WATERMARK, '1');
+    assert.strictEqual(propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK, '1');
+    assert.strictEqual(
+      JSON.parse(propsStore.DAILY_BENCHMARK_ROLLUP_WATERMARK_V1).lastProcessedRow,
+      1
+    );
+    assert.strictEqual(JSON.parse(propsStore.OUTREACH_ROLLUP_WATERMARK_V1).lastProcessedRow, 1);
+
+    console.log(
+      '  ✓ Test 44 Passed: Synthetic cleanup shifts watermarks accurately (before/at/after + clamp-to-1), preserves incremental rollups & pre-TTL benchmarks, recovers from out-of-band deletion, and honors MAX_EXECUTION_MS guard'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 

@@ -12276,7 +12276,9 @@
       window.IS_BACK_IN_TIME !== true &&
       !(typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true) &&
       !window.FootyLeagueMode?.active &&
-      !/[?&]league=/.test(search)
+      !/[?&]league=/.test(search) &&
+      !window.FootyPassAndPlay?.active &&
+      !/[?&]mode=pass-and-play\b/i.test(search)
     );
   }
 
@@ -12608,10 +12610,7 @@
         removeBanner();
       });
 
-      const target = getMain() || document.body;
-      target?.insertBefore
-        ? target.insertBefore(b, target.firstChild || null)
-        : target?.appendChild?.(b);
+      (getMain() || document.body)?.appendChild?.(b);
     };
 
     const checkRollover = () => {
