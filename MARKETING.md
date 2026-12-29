@@ -30,22 +30,22 @@ Single source of truth for dark-surface video/carousel tokens: [`brand_tokens.js
 ### 1. Gameplay Screenshots (1280 × 720 px)
 Live browser captures ready for articles, partner reviews, and video thumbnails:
 - **English (`marketing.html`)**:
-  - `assets/marketing/gameplay_lobby.png` — Daily Lobby & 2P Filter (`1280 x 720 px`)
-  - `assets/marketing/gameplay_linem_up.png` — Lin'em Up Tactical XI (`1280 x 720 px`)
-  - `assets/marketing/gameplay_top_transfers.png` — Top Transfers & Pass & Play (`1280 x 720 px`)
+  - `assets/marketing/gameplay_lobby.webp` — Daily Lobby & 2P Filter (`1280 x 720 px`)
+  - `assets/marketing/gameplay_linem_up.webp` — Lin'em Up Tactical XI (`1280 x 720 px`)
+  - `assets/marketing/gameplay_top_transfers.webp` — Top Transfers & Pass & Play (`1280 x 720 px`)
 - **Spanish (`es/marketing.html`)**:
-  - `assets/marketing/gameplay_lobby_es.png` — Lobby Diario y Filtro 2P (`1280 x 720 px`)
-  - `assets/marketing/gameplay_linem_up_es.png` — Once Inicial Táctico (`1280 x 720 px`)
-  - `assets/marketing/gameplay_top_transfers_es.png` — Top Fichajes y Pasar y Jugar (`1280 x 720 px`)
+  - `assets/marketing/gameplay_lobby_es.webp` — Lobby Diario y Filtro 2P (`1280 x 720 px`)
+  - `assets/marketing/gameplay_linem_up_es.webp` — Once Inicial Táctico (`1280 x 720 px`)
+  - `assets/marketing/gameplay_top_transfers_es.webp` — Top Fichajes y Pasar y Jugar (`1280 x 720 px`)
 
 ### 2. Downloadable Canvas 2D PNG Scorecards (1080 × 1080 px)
 Spoiler-free social result cards exported directly from Playmaker's Canvas 2D renderer:
 - **English (`marketing.html`)**:
-  - `assets/marketing/scorecard_h2h_en.png` — H2H Pass & Play Scorecard (`1080 x 1080 px`)
-  - `assets/marketing/scorecard_open_challenge_en.png` — Open Challenge Scorecard (`1080 x 1080 px`)
+  - `assets/marketing/scorecard_h2h_en.webp` — H2H Pass & Play Scorecard (`1080 x 1080 px`)
+  - `assets/marketing/scorecard_open_challenge_en.webp` — Open Challenge Scorecard (`1080 x 1080 px`)
 - **Spanish (`es/marketing.html`)**:
-  - `assets/marketing/scorecard_h2h_es.png` — Tarjeta H2H Pasar y Jugar (`1080 x 1080 px`)
-  - `assets/marketing/scorecard_open_challenge_es.png` — Tarjeta Reto Abierto (`1080 x 1080 px`)
+  - `assets/marketing/scorecard_h2h_es.webp` — Tarjeta H2H Pasar y Jugar (`1080 x 1080 px`)
+  - `assets/marketing/scorecard_open_challenge_es.webp` — Tarjeta Reto Abierto (`1080 x 1080 px`)
 
 ### 3. Social Sharing, OpenGraph & WhatsApp Preview Cards
 - **Default OpenGraph Cards (`1200 x 630 px`)**:
@@ -56,22 +56,22 @@ Spoiler-free social result cards exported directly from Playmaker's Canvas 2D re
 - **Usage**: Used in `og:image` and `twitter:image` across game templates, lobby pages, and press kits.
 
 ### 4. High-Resolution Banner Ad (16:9)
-- **English**: `assets/marketing/banner_ad_16_9.png` (`1376 x 768 px`)
-- **Spanish**: `assets/marketing/banner_ad_16_9_es.png` (`1376 x 768 px`)
+- **English**: `assets/marketing/banner_ad_16_9.webp` (`1376 x 768 px`)
+- **Spanish**: `assets/marketing/banner_ad_16_9_es.webp` (`1376 x 768 px`)
 - **Usage**: Display advertising, web promo banners, landscape campaign headers, WhatsApp cards.
 
 ### 5. Square Social Card (1:1)
-- **English**: `assets/marketing/social_card_1_1.png`, `assets/social_share_square.png` (`1024 x 1024 px`)
-- **Spanish**: `assets/marketing/social_card_1_1_es.png` (`1024 x 1024 px`)
+- **English**: `assets/marketing/social_card_1_1.webp` (`1024 x 1024 px`)
+- **Spanish**: `assets/marketing/social_card_1_1_es.webp` (`1024 x 1024 px`)
 - **Usage**: Instagram posts, X/Twitter feed cards, Discord rich embeds, avatars.
 
 ### 6. Email Header Banner (16:9)
-- **File**: `assets/marketing/email_header_banner.png`
+- **File**: `assets/marketing/email_header_banner.webp`
 - **Dimensions**: `1376 x 768 px`
 - **Usage**: Newsletter banners, transactional email headers, marketing emails.
 
 ### 7. Brand Logos & Icons
-- **Refined Logo**: `assets/logo.png`, `assets/playmaker_logo.png` (`1024 x 1024 px`)
+- **Refined Logo**: `assets/logo.png` (`1024 x 1024 px`)
 - **Favicon (Master)**: `assets/favicon.png` (`512 x 512 px`)
 - **PWA Icons**: `assets/favicon-192.png` (`192 x 192 px`), `assets/favicon-32.png` (`32 x 32 px`)
 - **Favicon Multi-Resolution**: `favicon.ico` (`16x16`, `32x32`, `48x48`)

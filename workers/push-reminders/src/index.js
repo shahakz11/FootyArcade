@@ -156,7 +156,8 @@ export function isDueInWindow(
   recordTime,
   timeZone,
   lastSentUtcDate,
-  windowMinutes = CATCHUP_WINDOW_MINUTES
+  windowMinutes = CATCHUP_WINDOW_MINUTES,
+  lastSentDate = null
 ) {
   const nowDate = now instanceof Date ? now : new Date(now);
   const utcDate = getUtcDateKey(nowDate);
@@ -200,10 +201,11 @@ export function isDueInWindow(
   if (!isInStandardWindow && !isUtcPlusRolloverCatchup) {
     return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
   }
-  if (
-    lastSentUtcDate &&
-    (lastSentUtcDate === deliveryUtcDate || lastSentUtcDate === deliveryDateKey)
-  ) {
+  if (lastSentUtcDate) {
+    if (lastSentUtcDate === deliveryUtcDate) {
+      return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
+    }
+  } else if (lastSentDate && lastSentDate === deliveryDateKey) {
     return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
   }
   return { due: true, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
@@ -537,8 +539,14 @@ export async function handleScheduled(event, env, deps = {}) {
         continue;
       }
 
-      const effectiveLastSent = row.last_sent_utc_date || row.last_sent_date || null;
-      const check = isDueInWindow(now, row.time, row.time_zone, effectiveLastSent, windowMinutes);
+      const check = isDueInWindow(
+        now,
+        row.time,
+        row.time_zone,
+        row.last_sent_utc_date || null,
+        windowMinutes,
+        row.last_sent_date || null
+      );
       if (!check.due) continue;
 
       if (row.last_played_utc_date && row.last_played_utc_date === check.utcDate) {

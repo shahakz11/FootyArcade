@@ -187,19 +187,19 @@
 .fa-2p-badge {
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(168, 85, 247, 0.6);
-  background: rgba(168, 85, 247, 0.12);
-  color: #d8b4fe;
-}
-html[data-theme=light] .fa-2p-badge {
-  border-color: rgba(126, 34, 206, 0.45);
+  border: 1px solid rgba(126, 34, 206, 0.45);
   background: rgba(147, 51, 234, 0.1);
   color: #6b21a8;
 }
-html[data-theme=light][data-contrast=high] .fa-2p-badge {
+html[data-contrast=high] .fa-2p-badge {
   border-color: #581c87;
   color: #581c87;
   background: rgba(126, 34, 206, 0.14);
+}
+html[data-theme=dark] .fa-2p-badge {
+  border-color: rgba(168, 85, 247, 0.6);
+  background: rgba(168, 85, 247, 0.12);
+  color: #d8b4fe;
 }
 .fa-filter-meta {
   display: flex;
@@ -579,7 +579,7 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   }
   .fa-daily-strip-utils .fa-daily-strip-badges-chip,
   .fa-daily-strip-utils .fa-daily-strip-reminder-chip,
-  .fa-daily-strip-utils .fa-offline-pill {
+  #fa-daily-progress-strip .fa-daily-strip-utils .fa-offline-pill {
     flex: 1 1 auto;
     min-width: 0;
     min-height: 44px;
