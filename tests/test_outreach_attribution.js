@@ -16,12 +16,51 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 // ── 1. Client-side Cookieless Outreach Referral Ping Tests ──────────────────
 
-function createMockBrowser(url, { consent = null, bundle = 'games/footy-ui.js' } = {}) {
+function createMockBrowser(
+  url,
+  {
+    consent = null,
+    bundle = 'games/footy-ui.js',
+    webdriver = false,
+    userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    visibilityState = 'visible',
+  } = {}
+) {
   const parsed = new URL(url);
   const localStore = {};
   const sessionStore = {};
   if (consent === 'granted' || consent === 'denied') {
     localStore.playmaker_cookie_consent = consent;
+  }
+
+  let nowMs = 1766800000000;
+  let nextTimerId = 1;
+  let nextRafId = 1;
+  const timers = new Map();
+  const rafQueue = new Map();
+  const docListeners = new Map();
+  const winListeners = new Map();
+
+  const addListener = (map, type, fn) => {
+    if (!map.has(type)) map.set(type, new Set());
+    map.get(type).add(fn);
+  };
+  const removeListener = (map, type, fn) => {
+    if (map.has(type)) map.get(type).delete(fn);
+  };
+  const dispatchTo = (map, type, evt = {}) => {
+    const fns = map.has(type) ? [...map.get(type)] : [];
+    for (const fn of fns) fn({ type, ...evt });
+  };
+
+  class MockDate extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(nowMs);
+      else super(...args);
+    }
+    static now() {
+      return nowMs;
+    }
   }
 
   const fetchCalls = [];
@@ -49,6 +88,8 @@ function createMockBrowser(url, { consent = null, bundle = 'games/footy-ui.js' }
   const mockDoc = {
     referrer: '',
     readyState: 'complete',
+    visibilityState,
+    hidden: visibilityState !== 'visible',
     documentElement: {
       lang: parsed.pathname.startsWith('/es') ? 'es' : 'en',
       style: { setProperty: () => {} },
@@ -62,8 +103,8 @@ function createMockBrowser(url, { consent = null, bundle = 'games/footy-ui.js' }
     querySelector: () => null,
     querySelectorAll: () => [],
     createElement: () => noopEl(),
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (type, fn) => addListener(docListeners, type, fn),
+    removeEventListener: (type, fn) => removeListener(docListeners, type, fn),
   };
 
   const mockWin = {
@@ -105,17 +146,31 @@ function createMockBrowser(url, { consent = null, bundle = 'games/footy-ui.js' }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
     },
     navigator: {
-      userAgent: 'Mozilla/5.0',
+      userAgent,
+      webdriver,
       clipboard: { writeText: () => Promise.resolve() },
     },
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    setTimeout: () => 1,
-    clearTimeout: () => {},
-    requestAnimationFrame: () => {},
+    addEventListener: (type, fn) => addListener(winListeners, type, fn),
+    removeEventListener: (type, fn) => removeListener(winListeners, type, fn),
+    setTimeout: (fn, delay = 0) => {
+      const id = nextTimerId++;
+      timers.set(id, { fn, runAt: nowMs + Math.max(0, Number(delay) || 0) });
+      return id;
+    },
+    clearTimeout: (id) => {
+      timers.delete(id);
+    },
+    requestAnimationFrame: (fn) => {
+      const id = nextRafId++;
+      rafQueue.set(id, fn);
+      return id;
+    },
+    cancelAnimationFrame: (id) => {
+      rafQueue.delete(id);
+    },
     URL,
     URLSearchParams,
-    Date,
+    Date: MockDate,
     Math,
     JSON,
     console,
@@ -126,23 +181,91 @@ function createMockBrowser(url, { consent = null, bundle = 'games/footy-ui.js' }
   mockWin.global = mockWin;
   mockWin.globalThis = mockWin;
 
+  const flushAnimationFrames = () => {
+    const callbacks = [...rafQueue.entries()];
+    rafQueue.clear();
+    for (const [, fn] of callbacks) {
+      fn(nowMs);
+    }
+  };
+
+  const advanceTime = (ms) => {
+    const target = nowMs + Math.max(0, Number(ms) || 0);
+    while (true) {
+      let nextId = null;
+      let nextRunAt = Infinity;
+      for (const [id, entry] of timers.entries()) {
+        if (entry.runAt <= target && entry.runAt < nextRunAt) {
+          nextRunAt = entry.runAt;
+          nextId = id;
+        }
+      }
+      if (nextId === null) break;
+      const entry = timers.get(nextId);
+      timers.delete(nextId);
+      nowMs = entry.runAt;
+      entry.fn();
+    }
+    nowMs = target;
+  };
+
+  const setVisibility = (state) => {
+    mockDoc.visibilityState = state;
+    mockDoc.hidden = state !== 'visible';
+    dispatchTo(docListeners, 'visibilitychange');
+  };
+
+  const dispatchWindowEvent = (type, evt = {}) => {
+    dispatchTo(winListeners, type, evt);
+  };
+
+  const getListenerCount = (target, type) => {
+    const map = target === 'document' ? docListeners : winListeners;
+    return map.has(type) ? map.get(type).size : 0;
+  };
+
   const code = fs.readFileSync(path.join(REPO_ROOT, bundle), 'utf8');
   const ctx = vm.createContext(mockWin);
   vm.runInContext(code, ctx);
-  return { mockWin, fetchCalls, localStore, sessionStore };
+  return {
+    mockWin,
+    fetchCalls,
+    localStore,
+    sessionStore,
+    flushAnimationFrames,
+    advanceTime,
+    setVisibility,
+    dispatchWindowEvent,
+    getListenerCount,
+  };
 }
 
 console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
 
-// Test 1: Clean browser (consent === null) on playmaker.best with utm_medium=outreach_email sends 1 cookieless ping
+// Test 1: Clean browser (consent === null) on playmaker.best with utm_medium=outreach_email defers until first paint + 1500ms dwell, then sends 1 cookieless ping
 {
   const url =
     'https://playmaker.best/es/?utm_source=Panenka%20Mag&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=hero_cta';
-  const { mockWin, fetchCalls } = createMockBrowser(url, {
+  const { mockWin, fetchCalls, flushAnimationFrames, advanceTime } = createMockBrowser(url, {
     consent: null,
     bundle: 'games/footy-shell.js',
   });
 
+  assert.strictEqual(
+    fetchCalls.length,
+    0,
+    'Visible human page load must send zero outreach_referral requests at synchronous boot'
+  );
+
+  flushAnimationFrames();
+  advanceTime(1499);
+  assert.strictEqual(
+    fetchCalls.length,
+    0,
+    'Must not send outreach_referral ping before 1500ms of visible dwell'
+  );
+
+  advanceTime(1);
   const outreachCalls = fetchCalls.filter((c) => {
     try {
       return JSON.parse(c.opts.body).type === 'outreach_referral';
@@ -153,7 +276,7 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
   assert.strictEqual(
     outreachCalls.length,
     1,
-    'Expected exactly one outreach_referral ping on initial load'
+    'Expected exactly one outreach_referral ping after first visible paint + 1500ms dwell'
   );
   assert.strictEqual(
     outreachCalls[0].opts.credentials,
@@ -289,7 +412,13 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
     },
   ];
   for (const tc of channelCases) {
-    const { fetchCalls } = createMockBrowser(tc.url, { consent: null, bundle: tc.bundle });
+    const { fetchCalls, flushAnimationFrames, advanceTime } = createMockBrowser(tc.url, {
+      consent: null,
+      bundle: tc.bundle,
+    });
+    assert.strictEqual(fetchCalls.length, 0, `Must defer ping at boot for ${tc.medium}`);
+    flushAnimationFrames();
+    advanceTime(1500);
     const outreachCalls = fetchCalls.filter((c) => {
       try {
         return JSON.parse(c.opts.body).type === 'outreach_referral';
@@ -3174,6 +3303,669 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     '  ✓ Cross-file OUTREACH_UTM_MEDIUMS parity verified across client, Apps Script, and Python uploaders'
+  );
+}
+
+// ── 24. Client presence gate: webdriver, bot UAs, hidden-tab deferral, dwell, early interaction, consent cancellation ──
+{
+  const testUrl =
+    'https://playmaker.best/?utm_source=tifo_football&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero_cta';
+
+  // 24a. navigator.webdriver === true sends zero pings
+  for (const bundle of ['games/footy-ui.js', 'games/footy-shell.js']) {
+    const env = createMockBrowser(testUrl, { consent: null, bundle, webdriver: true });
+    env.flushAnimationFrames();
+    env.dispatchWindowEvent('pointerdown');
+    env.advanceTime(5000);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      0,
+      `${bundle}: navigator.webdriver === true must send zero outreach_referral pings`
+    );
+  }
+
+  // 24b. Known headless browsers, crawlers, and email security scanner UAs send zero pings
+  const botUserAgents = [
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/128.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    'Mimecast/1.0 Security Link Scanner',
+    'Proofpoint URL Defense Scanner',
+    'Barracuda Sentinel Link Protection',
+    'Microsoft Office/16.0 (Windows NT 10.0; SafeLinks)',
+    'curl/8.4.0',
+    'python-requests/2.31.0',
+  ];
+  for (const ua of botUserAgents) {
+    const env = createMockBrowser(testUrl, {
+      consent: null,
+      bundle: 'games/footy-shell.js',
+      userAgent: ua,
+    });
+    env.flushAnimationFrames();
+    env.dispatchWindowEvent('keydown');
+    env.advanceTime(5000);
+    assert.strictEqual(env.fetchCalls.length, 0, `Bot/scanner UA must send zero pings: ${ua}`);
+  }
+
+  // 24c. Hidden-tab deferral: starts hidden (0 pings), waits until visible -> first paint -> 1500ms dwell
+  {
+    const env = createMockBrowser(testUrl, {
+      consent: null,
+      bundle: 'games/footy-ui.js',
+      visibilityState: 'hidden',
+    });
+    env.flushAnimationFrames();
+    env.advanceTime(10000);
+    env.dispatchWindowEvent('pointerdown');
+    assert.strictEqual(env.fetchCalls.length, 0, 'Hidden tab must send zero pings');
+
+    env.setVisibility('visible');
+    assert.strictEqual(
+      env.fetchCalls.length,
+      0,
+      'Becoming visible must still wait for first paint'
+    );
+    env.flushAnimationFrames();
+    env.advanceTime(1499);
+    assert.strictEqual(env.fetchCalls.length, 0, 'Must wait full 1500ms visible dwell');
+    const visListenersBeforeSend = env.getListenerCount('document', 'visibilitychange');
+    env.advanceTime(1);
+    assert.strictEqual(env.fetchCalls.length, 1, 'Expected 1 ping after visible paint + 1500ms');
+    assert.strictEqual(
+      env.getListenerCount('document', 'visibilitychange'),
+      visListenersBeforeSend - 1,
+      'Must clean up outreach visibilitychange listener after send'
+    );
+    assert.strictEqual(
+      env.getListenerCount('window', 'pointerdown'),
+      0,
+      'Must clean up pointerdown listener after send'
+    );
+  }
+
+  // 24d. Pausing dwell timer when tab leaves visible and resuming when returning to visible
+  {
+    const env = createMockBrowser(testUrl, {
+      consent: null,
+      bundle: 'games/footy-shell.js',
+      visibilityState: 'visible',
+    });
+    env.flushAnimationFrames();
+    env.advanceTime(700);
+    assert.strictEqual(env.fetchCalls.length, 0);
+
+    env.setVisibility('hidden');
+    env.advanceTime(5000);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      0,
+      'Hidden time must not count toward visible dwell timer'
+    );
+
+    env.setVisibility('visible');
+    env.advanceTime(799);
+    assert.strictEqual(env.fetchCalls.length, 0, 'Must require remaining 800ms of visible dwell');
+    env.advanceTime(1);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      1,
+      'Expected 1 ping after cumulative 1500ms visible dwell'
+    );
+  }
+
+  // 24e. Early visible user interaction (pointerdown, keydown, scroll) triggers 1 ping after first paint
+  for (const evtType of ['pointerdown', 'keydown', 'scroll']) {
+    const env = createMockBrowser(testUrl, {
+      consent: null,
+      bundle: 'games/footy-ui.js',
+      visibilityState: 'visible',
+    });
+    // Interaction before first visible paint must not fire
+    env.dispatchWindowEvent(evtType);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      0,
+      `${evtType} before first visible paint must not send ping`
+    );
+
+    env.flushAnimationFrames();
+    // Clicking inside cookie consent banner must not prematurely trigger cookieless ping
+    if (evtType === 'pointerdown') {
+      env.dispatchWindowEvent('pointerdown', {
+        target: { closest: (sel) => (sel === '#fa-cookie-consent-banner' ? {} : null) },
+      });
+      assert.strictEqual(
+        env.fetchCalls.length,
+        0,
+        'pointerdown inside consent banner must not send premature cookieless ping'
+      );
+    }
+
+    env.dispatchWindowEvent(evtType);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      1,
+      `${evtType} after first visible paint must trigger 1 ping immediately`
+    );
+    // Advancing past dwell must not double-send
+    env.advanceTime(3000);
+    assert.strictEqual(env.fetchCalls.length, 1, 'Dwell timer must be cancelled after interaction');
+    assert.strictEqual(env.getListenerCount('window', evtType), 0, 'Must clean up listener');
+  }
+
+  // 24f. Consent change to granted or denied before dwell completes cancels pending cookieless ping
+  for (const newConsent of ['granted', 'denied']) {
+    const env = createMockBrowser(testUrl, {
+      consent: null,
+      bundle: 'games/footy-shell.js',
+      visibilityState: 'visible',
+    });
+    env.flushAnimationFrames();
+    env.advanceTime(500);
+    env.mockWin.FootyUI.FootyConsent.setConsent(newConsent);
+    env.advanceTime(2000);
+    const outreachCalls = env.fetchCalls.filter((c) => {
+      try {
+        return JSON.parse(c.opts.body).type === 'outreach_referral';
+      } catch (_) {
+        return false;
+      }
+    });
+    assert.strictEqual(
+      outreachCalls.length,
+      0,
+      `Changing consent to ${newConsent} before dwell completes must cancel cookieless ping`
+    );
+  }
+
+  console.log(
+    '  ✓ Client presence gate enforces webdriver/bot blocking, hidden-tab deferral, 1500ms dwell, early interaction, and consent-change cancellation'
+  );
+}
+
+// ── 25. Server rollup scanner burst (10s cross-link) & post-send proximity (60s) filtering ──
+{
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const prospectHeaders = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+  ];
+
+  // 25a. Cross-link 10s burst filtering works gracefully even when Outreach - English/Spanish tabs are absent
+  {
+    const { ctx } = loadAnalyticsGas({
+      Outreach_Referrals: [
+        refHeaders,
+        // Scanner burst: 2 distinct utm_content links for same partner within 10s (2.5s apart) -> filtered
+        [
+          '2026-12-27',
+          'burst_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-27T12:00:00.000Z',
+        ],
+        [
+          '2026-12-27',
+          'burst_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'press_kit',
+          'en',
+          '/marketing.html',
+          1,
+          '2026-12-27T12:00:02.500Z',
+        ],
+        // Human clicking two different links 15 seconds apart (> 10s) -> counted
+        [
+          '2026-12-27',
+          'slow_human',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-27T13:00:00.000Z',
+        ],
+        [
+          '2026-12-27',
+          'slow_human',
+          'outreach_email',
+          'partner_outreach_en',
+          'press_kit',
+          'en',
+          '/marketing.html',
+          1,
+          '2026-12-27T13:00:15.000Z',
+        ],
+        // Same utm_content twice within 1s -> NOT a cross-link burst, counted
+        [
+          '2026-12-27',
+          'same_link_human',
+          'outreach_email',
+          'partner_outreach_en',
+          'hero_cta',
+          'en',
+          '/',
+          1,
+          '2026-12-27T14:00:00.000Z',
+        ],
+        [
+          '2026-12-27',
+          'same_link_human',
+          'outreach_email',
+          'partner_outreach_en',
+          'hero_cta',
+          'en',
+          '/',
+          1,
+          '2026-12-27T14:00:01.000Z',
+        ],
+        // Non-outreach_email medium (shorts) with 2 distinct contents 1s apart -> NOT filtered
+        [
+          '2026-12-27',
+          'youtube',
+          'shorts',
+          'daily_short',
+          'clip_a',
+          'en',
+          '/',
+          1,
+          '2026-12-27T15:00:00.000Z',
+        ],
+        [
+          '2026-12-27',
+          'youtube',
+          'shorts',
+          'daily_short',
+          'clip_b',
+          'en',
+          '/',
+          1,
+          '2026-12-27T15:00:01.000Z',
+        ],
+      ],
+    });
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.byPartner.burst_partner.cookieless_landings, 0);
+    assert.strictEqual(rollup.byPartner.burst_partner.filtered_bot_landings, 2);
+    assert.strictEqual(rollup.byPartner.slow_human.cookieless_landings, 2);
+    assert.strictEqual(rollup.byPartner.slow_human.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.byPartner.same_link_human.cookieless_landings, 2);
+    assert.strictEqual(rollup.byPartner.same_link_human.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.byPartner.youtube.cookieless_landings, 2);
+    assert.strictEqual(rollup.byPartner.youtube.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.totals.cookieless_landings, 6);
+    assert.strictEqual(rollup.totals.filtered_bot_landings, 2);
+  }
+
+  // 25b. Post-send 60s proximity filtering from Outreach - English & Outreach - Spanish
+  {
+    const { ctx } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Post Send Bot',
+          'editorial',
+          'bot@example.com',
+          '',
+          '',
+          'Subj',
+          'Body',
+          '2026-12-27T10:00:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Human Reader',
+          'editorial',
+          'human@example.com',
+          '',
+          '',
+          'Subj',
+          'Body',
+          '2026-12-27T10:00:00.000Z',
+          '',
+        ],
+      ],
+      'Outreach - Spanish': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Diario Bot ES',
+          'editorial',
+          'bot@es.example.com',
+          '',
+          '',
+          'Asunto',
+          'Cuerpo',
+          '2026-12-27T11:00:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: [
+        refHeaders,
+        // Single-link hit 20s after Sent Timestamp -> filtered by 60s post-send rule
+        [
+          '2026-12-27',
+          'post_send_bot',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-27T10:00:20.000Z',
+        ],
+        // Single-link hit exactly 60s after Sent Timestamp -> filtered
+        [
+          '2026-12-27',
+          'diario_bot_es',
+          'outreach_email',
+          'partner_outreach_es',
+          'game_link',
+          'es',
+          '/es/',
+          1,
+          '2026-12-27T11:01:00.000Z',
+        ],
+        // Single-link hit 61s after Sent Timestamp -> counted normally as human
+        [
+          '2026-12-27',
+          'human_reader',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-27T10:01:01.000Z',
+        ],
+      ],
+    });
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.byPartner.post_send_bot.cookieless_landings, 0);
+    assert.strictEqual(rollup.byPartner.post_send_bot.filtered_bot_landings, 1);
+    assert.strictEqual(rollup.byPartner.diario_bot_es.cookieless_landings, 0);
+    assert.strictEqual(rollup.byPartner.diario_bot_es.filtered_bot_landings, 1);
+    assert.strictEqual(rollup.byPartner.human_reader.cookieless_landings, 1);
+    assert.strictEqual(rollup.byPartner.human_reader.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.totals.cookieless_landings, 1);
+    assert.strictEqual(rollup.totals.filtered_bot_landings, 2);
+  }
+
+  // 25c. December 27 dataset (13 scanner rows across 5 partners) yields 0 cookieless_landings and 13 filtered_bot_landings without deleting raw rows
+  {
+    const dec27Rows = [
+      refHeaders,
+      // tifo_football (3 rows, 6.7s-9.1s post-send, paired links 200ms-2200ms apart)
+      [
+        '2026-12-27',
+        'tifo_football',
+        'outreach_email',
+        'partner_outreach_en',
+        'game_link',
+        'en',
+        '/',
+        1,
+        '2026-12-27T09:00:06.700Z',
+      ],
+      [
+        '2026-12-27',
+        'tifo_football',
+        'outreach_email',
+        'partner_outreach_en',
+        'press_kit',
+        'en',
+        '/marketing.html',
+        1,
+        '2026-12-27T09:00:06.900Z',
+      ],
+      [
+        '2026-12-27',
+        'tifo_football',
+        'outreach_email',
+        'partner_outreach_en',
+        'game_link',
+        'en',
+        '/',
+        1,
+        '2026-12-27T09:00:09.100Z',
+      ],
+      // wordfinder_yourdictionary (3 rows, 11.2s-14.7s post-send)
+      [
+        '2026-12-27',
+        'wordfinder_yourdictionary',
+        'outreach_email',
+        'partner_outreach_en',
+        'game_link',
+        'en',
+        '/',
+        1,
+        '2026-12-27T09:01:11.200Z',
+      ],
+      [
+        '2026-12-27',
+        'wordfinder_yourdictionary',
+        'outreach_email',
+        'partner_outreach_en',
+        'press_kit',
+        'en',
+        '/marketing.html',
+        1,
+        '2026-12-27T09:01:11.350Z',
+      ],
+      [
+        '2026-12-27',
+        'wordfinder_yourdictionary',
+        'outreach_email',
+        'partner_outreach_en',
+        'press_kit',
+        'en',
+        '/marketing.html',
+        1,
+        '2026-12-27T09:01:14.712Z',
+      ],
+      // puzzmo (2 rows, 18.0s-18.093s post-send, 93ms apart)
+      [
+        '2026-12-27',
+        'puzzmo',
+        'outreach_email',
+        'partner_outreach_en',
+        'game_link',
+        'en',
+        '/',
+        1,
+        '2026-12-27T09:02:18.000Z',
+      ],
+      [
+        '2026-12-27',
+        'puzzmo',
+        'outreach_email',
+        'partner_outreach_en',
+        'press_kit',
+        'en',
+        '/marketing.html',
+        1,
+        '2026-12-27T09:02:18.093Z',
+      ],
+      // radioestadio_onda_cero (3 rows, 24.0s-27.5s post-send)
+      [
+        '2026-12-27',
+        'radioestadio_onda_cero',
+        'outreach_email',
+        'partner_outreach_es',
+        'game_link',
+        'es',
+        '/es/',
+        1,
+        '2026-12-27T09:03:24.000Z',
+      ],
+      [
+        '2026-12-27',
+        'radioestadio_onda_cero',
+        'outreach_email',
+        'partner_outreach_es',
+        'press_kit',
+        'es',
+        '/es/marketing.html',
+        1,
+        '2026-12-27T09:03:25.100Z',
+      ],
+      [
+        '2026-12-27',
+        'radioestadio_onda_cero',
+        'outreach_email',
+        'partner_outreach_es',
+        'game_link',
+        'es',
+        '/es/',
+        1,
+        '2026-12-27T09:03:27.512Z',
+      ],
+      // xataka (2 rows, 31.8s-32.3s post-send)
+      [
+        '2026-12-27',
+        'xataka',
+        'outreach_email',
+        'partner_outreach_es',
+        'game_link',
+        'es',
+        '/es/',
+        1,
+        '2026-12-27T09:04:31.800Z',
+      ],
+      [
+        '2026-12-27',
+        'xataka',
+        'outreach_email',
+        'partner_outreach_es',
+        'press_kit',
+        'es',
+        '/es/marketing.html',
+        1,
+        '2026-12-27T09:04:32.300Z',
+      ],
+    ];
+
+    const { ctx, sheets } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Tifo Football',
+          'youtube',
+          'a@tifo.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-27T09:00:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'WordFinder YourDictionary',
+          'games',
+          'b@wf.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-27T09:01:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Puzzmo',
+          'games',
+          'c@puzzmo.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-27T09:02:00.000Z',
+          '',
+        ],
+      ],
+      'Outreach - Spanish': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Radioestadio Onda Cero',
+          'radio',
+          'd@ondacero.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-27T09:03:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Xataka',
+          'media',
+          'e@xataka.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-27T09:04:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: dec27Rows,
+    });
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.totals.cookieless_landings, 0);
+    assert.strictEqual(rollup.totals.filtered_bot_landings, 13);
+    assert.strictEqual(rollup.totals.active_partners, 0);
+    for (const slug of [
+      'tifo_football',
+      'wordfinder_yourdictionary',
+      'puzzmo',
+      'radioestadio_onda_cero',
+      'xataka',
+    ]) {
+      assert.strictEqual(rollup.byPartner[slug].cookieless_landings, 0);
+      assert.ok(rollup.byPartner[slug].filtered_bot_landings >= 2);
+    }
+    assert.strictEqual(
+      sheets.Outreach_Referrals._rows.length,
+      14,
+      'Raw Outreach_Referrals rows (header + 13 rows) must remain intact for audit'
+    );
+  }
+
+  console.log(
+    '  ✓ Server rollup filters 10s multi-content bursts and 60s post-send scanner rows into filtered_bot_landings without deleting raw rows'
   );
 }
 
