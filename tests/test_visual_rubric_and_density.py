@@ -280,10 +280,16 @@ _INSTALL_FETCH_TRACKER_JS = """() => {
 _WAIT_DEFERRED_STYLES_JS = """() => new Promise((resolve) => {
     const deadline = performance.now() + 3000;
     const step = () => {
-        const pending = Array.from(
+        const pendingStyles = Array.from(
             document.querySelectorAll('link[rel="stylesheet"][onload]')
         ).some((link) => link.media === 'print');
-        if (!pending || performance.now() >= deadline) {
+        const supportForm =
+            document.getElementById('report-bug-form') ||
+            document.getElementById('contact-form');
+        const pendingSupportCss = Boolean(
+            supportForm && supportForm.dataset.supportFormBound !== '1'
+        );
+        if ((!pendingStyles && !pendingSupportCss) || performance.now() >= deadline) {
             requestAnimationFrame(() => resolve(true));
             return;
         }
@@ -2023,7 +2029,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         embedded_puzzle_date = _get_embedded_puzzle_utc_date(
             "played_with", "games/played_with.html"
         )
-        clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2041,7 +2047,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
-                        ctx.clock.install(time=clock_iso)
+                        ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2430,7 +2436,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         service_workers="block",
                     )
                     try:
-                        motion_ctx.clock.install(time=clock_iso)
+                        motion_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(motion_ctx)
                         motion_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2507,7 +2513,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
-                        desktop_ctx.clock.install(time=clock_iso)
+                        desktop_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2543,7 +2549,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
-                        dark_ctx.clock.install(time=clock_iso)
+                        dark_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(dark_ctx)
                         dark_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2576,7 +2582,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             reduced_motion="reduce",
                         )
                         try:
-                            hc_ctx.clock.install(time=clock_iso)
+                            hc_ctx.clock.install(time=embedded_puzzle_clock_iso)
                             install_external_route_blocker(hc_ctx)
                             hc_ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'granted');"
