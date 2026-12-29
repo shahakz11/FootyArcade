@@ -2348,19 +2348,387 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'withOutreachWriteLock_ must flush before releaseLock() when callback throws'
   );
 
-  // 14c. withOutreachWriteLock_ still releases lock if flush() throws
+  // 14c. withOutreachWriteLock_ with default options propagates flush() error and still releases lock
   env.timeline.length = 0;
   shouldThrowOnFlush = true;
-  const writeFlushErr = env.sandbox.withOutreachWriteLock_(1000, 'test flush err', () => 'ok');
-  assert.strictEqual(writeFlushErr, 'ok');
+  assert.throws(
+    () => env.sandbox.withOutreachWriteLock_(1000, 'test flush err', () => 'ok'),
+    /Simulated outreach flush error/,
+    'withOutreachWriteLock_ must propagate safeSpreadsheetFlush() errors by default'
+  );
   assert.deepStrictEqual(
     env.timeline.map((e) => e.event),
     ['tryLock', 'flush', 'releaseLock'],
     'withOutreachWriteLock_ must still call releaseLock() if safeSpreadsheetFlush() throws'
   );
 
+  // 14d. withOutreachWriteLock_ with { flush: false } skips flush and succeeds even when flush() throws
+  env.timeline.length = 0;
+  shouldThrowOnFlush = true;
+  const writeNoFlush = env.sandbox.withOutreachWriteLock_(
+    1000,
+    'test no flush',
+    () => 'ok-no-flush',
+    {
+      flush: false,
+    }
+  );
+  assert.strictEqual(writeNoFlush, 'ok-no-flush');
+  assert.deepStrictEqual(
+    env.timeline.map((e) => e.event),
+    ['tryLock', 'releaseLock'],
+    'withOutreachWriteLock_({ flush: false }) must skip SpreadsheetApp.flush() and still release lock'
+  );
+
+  // 14e. When callback throws AND flush() also throws, original callback error is NOT masked and lock releases
+  env.timeline.length = 0;
+  shouldThrowOnFlush = true;
+  assert.throws(
+    () =>
+      env.sandbox.withOutreachWriteLock_(1000, 'test callback+flush err', () => {
+        throw new Error('Original callback domain error');
+      }),
+    /Original callback domain error/,
+    'withOutreachWriteLock_ must not mask callback error with best-effort finally flush error'
+  );
+  assert.deepStrictEqual(
+    env.timeline.map((e) => e.event),
+    ['tryLock', 'flush', 'releaseLock'],
+    'withOutreachWriteLock_ must attempt best-effort flush and release lock when callback throws'
+  );
+
+  // 14f. appendPendingSentLedgerEntry_ succeeds while SpreadsheetApp.flush() throws (0 flush calls)
+  env.timeline.length = 0;
+  shouldThrowOnFlush = true;
+  const ledgerAppended = env.sandbox.appendPendingSentLedgerEntry_({
+    k: 'i',
+    t: 'e',
+    r: 2,
+    e: 'outage@example.com',
+    ts: Date.now(),
+  });
+  assert.strictEqual(
+    ledgerAppended,
+    true,
+    'appendPendingSentLedgerEntry_ must succeed even when SpreadsheetApp.flush() throws'
+  );
+  assert.deepStrictEqual(
+    env.timeline.map((e) => e.event),
+    ['tryLock', 'releaseLock'],
+    'appendPendingSentLedgerEntry_ must not call SpreadsheetApp.flush()'
+  );
+  const storedLedger = JSON.parse(env.scriptProps.OUTREACH_PENDING_SENT_LEDGER || '[]');
+  assert.strictEqual(storedLedger.length, 1);
+  assert.strictEqual(storedLedger[0].e, 'outage@example.com');
+  shouldThrowOnFlush = false;
+
+  // 14g. Pre-send SENDING flush failure in dispatchInitialOutreachRow_ aborts before email send
+  //      and does NOT mutate the in-memory snapshot to SENDING
+  {
+    const FULL_HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'READY',
+        'Flush Fail FC',
+        'Media',
+        'presend-flush-fail@example.com',
+        '',
+        '',
+        'Pitch Subject',
+        'Pitch Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const preEnv = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'hello@playmaker.example',
+      },
+    });
+    const origPreFlush = preEnv.sandbox.SpreadsheetApp.flush;
+    preEnv.sandbox.SpreadsheetApp.flush = () => {
+      origPreFlush();
+      throw new Error('Simulated pre-send Sheets flush failure');
+    };
+    const ss = preEnv.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+    const snapshot = preEnv.sandbox.createOutreachPipelineSnapshot_(ss);
+    const tabSnap = preEnv.sandbox.getOutreachTabMetadataSnapshot_(
+      ss,
+      'Outreach - English',
+      snapshot
+    );
+    assert.strictEqual(tabSnap.rows[0].status, 'READY');
+
+    assert.throws(
+      () =>
+        preEnv.sandbox.dispatchInitialOutreachRow_(
+          enSheet,
+          {
+            rowIndex: 2,
+            company: 'Flush Fail FC',
+            recipient: 'presend-flush-fail@example.com',
+            subject: 'Pitch Subject',
+            body: 'Pitch Body',
+            hydrated: true,
+          },
+          {
+            ss,
+            isSpanish: false,
+            language: 'en',
+            complianceConfig: {
+              senderName: 'Playmaker Team',
+              replyTo: 'hello@playmaker.example',
+            },
+            quotaReserve: 5,
+            remainingQuota: 50,
+            suppressedRecipients: new Map(),
+            pipelineSnapshot: snapshot,
+            startTimeMs: Date.now(),
+            tabName: 'Outreach - English',
+            successNote: 'Sent',
+            suppressionTabLabel: 'Outreach - English',
+          }
+        ),
+      /Simulated pre-send Sheets flush failure/,
+      'Pre-send flush failure must propagate out of dispatchInitialOutreachRow_'
+    );
+    assert.strictEqual(
+      preEnv.sentEmails.length,
+      0,
+      'No email may be sent when pre-send SENDING flush fails'
+    );
+    assert.strictEqual(
+      tabSnap.rows[0].status,
+      'READY',
+      'In-memory snapshot must remain READY (not SENDING) when pre-send flush fails'
+    );
+    assert.strictEqual(
+      preEnv.lockEvents.filter((e) => e.event === 'tryLock').length,
+      preEnv.lockEvents.filter((e) => e.event === 'releaseLock').length,
+      'ScriptLock must be released after pre-send flush failure'
+    );
+  }
+
+  // 14h. Post-send flush failure in dispatchInitialOutreachRow_ triggers commitPostSendWriteback_
+  //      retry and persists an initial entry to OUTREACH_PENDING_SENT_LEDGER
+  {
+    const FULL_HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'READY',
+        'PostSend Flush FC',
+        'Media',
+        'postsend-flush-fail@example.com',
+        '',
+        '',
+        'Pitch Subject',
+        'Pitch Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const postEnv = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'hello@playmaker.example',
+      },
+    });
+    let postSendFlushAttempts = 0;
+    const origPostFlush = postEnv.sandbox.SpreadsheetApp.flush;
+    postEnv.sandbox.SpreadsheetApp.flush = () => {
+      origPostFlush();
+      // Let pre-send SENDING flush succeed; fail all post-send flushes (initial + retry)
+      if (postEnv.sentEmails.length > 0) {
+        postSendFlushAttempts++;
+        throw new Error('Simulated post-send Sheets flush failure');
+      }
+    };
+    const ss = postEnv.sandbox.SpreadsheetApp.getActiveSpreadsheet();
+    const snapshot = postEnv.sandbox.createOutreachPipelineSnapshot_(ss);
+    const dispatchRes = postEnv.sandbox.dispatchInitialOutreachRow_(
+      enSheet,
+      {
+        rowIndex: 2,
+        company: 'PostSend Flush FC',
+        recipient: 'postsend-flush-fail@example.com',
+        subject: 'Pitch Subject',
+        body: 'Pitch Body',
+        hydrated: true,
+      },
+      {
+        ss,
+        isSpanish: false,
+        language: 'en',
+        complianceConfig: {
+          senderName: 'Playmaker Team',
+          replyTo: 'hello@playmaker.example',
+        },
+        quotaReserve: 5,
+        remainingQuota: 50,
+        suppressedRecipients: new Map(),
+        pipelineSnapshot: snapshot,
+        startTimeMs: Date.now(),
+        tabName: 'Outreach - English',
+        successNote: 'Successfully dispatched via daily auto-send',
+        suppressionTabLabel: 'Outreach - English',
+      }
+    );
+    assert.strictEqual(dispatchRes.status, 'sent');
+    assert.strictEqual(postEnv.sentEmails.length, 1);
+    assert.strictEqual(
+      postSendFlushAttempts,
+      2,
+      'Post-send flush failure must trigger exactly one bounded retry (2 flush attempts total)'
+    );
+    const ledger = JSON.parse(postEnv.scriptProps.OUTREACH_PENDING_SENT_LEDGER || '[]');
+    assert.strictEqual(
+      ledger.length,
+      1,
+      'Initial post-send flush failure must persist an entry in OUTREACH_PENDING_SENT_LEDGER'
+    );
+    assert.strictEqual(ledger[0].k, 'i');
+    assert.strictEqual(ledger[0].e, 'postsend-flush-fail@example.com');
+  }
+
+  // 14i. Post-send flush failure in sendDueFollowUps triggers commitPostSendWriteback_
+  //      retry and persists a stage-2 follow-up entry to OUTREACH_PENDING_SENT_LEDGER
+  {
+    const FULL_HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'SENT',
+        'FollowUp Flush FC',
+        'Media',
+        'followup-flush-fail@example.com',
+        '',
+        '',
+        'Initial Subject',
+        'Initial Body',
+        '2026-12-01T10:00:00.000Z',
+        'Sent initial',
+        'thread-fu-flush-1',
+        1,
+        '2026-12-10',
+      ],
+    ]);
+    const fuEnv = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'hello@playmaker.example',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+      },
+    });
+    const fakeThread = {
+      getId: () => 'thread-fu-flush-1',
+      getFirstMessageSubject: () => 'Initial Subject',
+      getMessages: () => [
+        {
+          getFrom: () => 'Playmaker Team <hello@playmaker.example>',
+          getTo: () => 'followup-flush-fail@example.com',
+          getSubject: () => 'Initial Subject',
+          getPlainBody: () => 'Initial Body',
+          isDraft: () => false,
+          getDate: () => new Date('2026-12-01T10:00:00.000Z'),
+        },
+      ],
+    };
+    fuEnv.sandbox.GmailApp = {
+      getThreadById: (id) => (id === 'thread-fu-flush-1' ? fakeThread : null),
+      getMessagesForThreads: (threads) => threads.map((t) => t.getMessages()),
+      sendEmail: (recipient, subject, body, sendOptions) => {
+        fuEnv.sentEmails.push({ recipient, subject, body, sendOptions });
+      },
+      search: () => [],
+    };
+    let followUpPostFlushAttempts = 0;
+    const origFuFlush = fuEnv.sandbox.SpreadsheetApp.flush;
+    fuEnv.sandbox.SpreadsheetApp.flush = () => {
+      origFuFlush();
+      if (fuEnv.sentEmails.length > 0) {
+        followUpPostFlushAttempts++;
+        throw new Error('Simulated follow-up post-send Sheets flush failure');
+      }
+    };
+
+    const fuRes = fuEnv.sandbox.sendDueFollowUps({ showAlert: false });
+    assert.strictEqual(fuRes.sent, 1);
+    assert.strictEqual(fuEnv.sentEmails.length, 1);
+    assert.strictEqual(
+      followUpPostFlushAttempts,
+      2,
+      'Follow-up post-send flush failure must trigger one bounded retry (2 flush attempts total)'
+    );
+    const fuLedger = JSON.parse(fuEnv.scriptProps.OUTREACH_PENDING_SENT_LEDGER || '[]');
+    assert.strictEqual(
+      fuLedger.length,
+      1,
+      'Follow-up post-send flush failure must persist an entry in OUTREACH_PENDING_SENT_LEDGER'
+    );
+    assert.strictEqual(fuLedger[0].k, 'f');
+    assert.strictEqual(fuLedger[0].e, 'followup-flush-fail@example.com');
+    assert.strictEqual(fuLedger[0].st, 2);
+  }
+
   console.log(
-    '  ✓ withOutreachSendLock_ removed and withOutreachWriteLock_ flushes before releaseLock() on normal return, callback error, and flush error'
+    '  ✓ withOutreachSendLock_ removed and withOutreachWriteLock_ explicit flush propagation, { flush: false } ledger opt-out, pre-send abort, and post-send retry/ledger fallback verified'
   );
 }
 
