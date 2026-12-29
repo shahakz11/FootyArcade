@@ -235,7 +235,7 @@ function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
     code +
       '\nthis.__EXPORTS = {' +
       ' SPANISH_LEADS, ENGLISH_LEADS,' +
-      ' BLOCKED_PRIMARY_EMAIL_PREFIXES, KNOWN_PARKED_DOMAINS,' +
+      ' BLOCKED_PRIMARY_EMAIL_PREFIXES, KNOWN_PARKED_DOMAINS, KNOWN_HARD_BOUNCED_EMAILS,' +
       ' OUTREACH_UTM_MEDIUM, OUTREACH_UTM_CAMPAIGN_EN, OUTREACH_UTM_CAMPAIGN_ES,' +
       ' OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES,' +
       ' PLAYMAKER_URL_EN, PLAYMAKER_URL_ES' +
@@ -291,6 +291,23 @@ const KNOWN_PARKED_OR_MISMATCHED_DOMAINS = new Set([
   'marcadorint.com',
   'cartolafcdicas.com',
 ]);
+const KNOWN_HARD_BOUNCED_EMAILS = new Set([
+  'show@stak.london',
+  'arseblog@arseblog.com',
+  'football.weekly@theguardian.com',
+  'info@meninblazers.com',
+  'editorial@fourfourtwo.com',
+  'playfutbol@prisa.com',
+  'radioestadio@ondacero.es',
+  'radiomarca@marca.com',
+  'redaccion@ole.com.ar',
+  'contacto@movistarplus.es',
+  'contacto@ecosdelbalon.com',
+  'contacto@comuniazo.com',
+  'contacto@mediotiempo.com',
+  'contacto@vandal.net',
+  'cartas.hobbyconsolas@henneomagazines.com',
+]);
 
 function validateOfflineContactHygiene(
   csvRows,
@@ -336,6 +353,12 @@ function validateOfflineContactHygiene(
         !KNOWN_PARKED_OR_MISMATCHED_DOMAINS.has(domain),
         `${rowLabel}: known parked or mismatched domain "${domain}" (${email})`
       );
+      if (status === 'READY') {
+        assert.ok(
+          !KNOWN_HARD_BOUNCED_EMAILS.has(emailLower),
+          `${rowLabel}: known hard-bounced email "${email}" cannot be READY`
+        );
+      }
     }
 
     const fallbackRaw = (row['Fallback URL / Handle'] || '').trim();
@@ -1221,12 +1244,14 @@ function runTests() {
     );
   }
 
-  // 8. Parity check: blocked primary prefixes (17) and parked domains (4) stay in lockstep across GAS, JS tests, and Python verifier
+  // 8. Parity check: blocked primary prefixes (17), parked domains (4), and hard-bounced emails (15) stay in lockstep across GAS, JS tests, and Python verifier
   {
     const gasPrefixes = Array.from(gas.BLOCKED_PRIMARY_EMAIL_PREFIXES).sort();
     const jsPrefixes = Array.from(BLOCKED_PRIMARY_PREFIXES).sort();
     const gasParked = Array.from(gas.KNOWN_PARKED_DOMAINS).sort();
     const jsParked = Array.from(KNOWN_PARKED_OR_MISMATCHED_DOMAINS).sort();
+    const gasHardBounced = Array.from(gas.KNOWN_HARD_BOUNCED_EMAILS).sort();
+    const jsHardBounced = Array.from(KNOWN_HARD_BOUNCED_EMAILS).sort();
 
     assert.strictEqual(gasPrefixes.length, 17, 'GAS must define all 17 blocked primary prefixes');
     assert.deepStrictEqual(
@@ -1239,6 +1264,16 @@ function runTests() {
       gasParked,
       jsParked,
       'GAS KNOWN_PARKED_DOMAINS must match JS test KNOWN_PARKED_OR_MISMATCHED_DOMAINS'
+    );
+    assert.strictEqual(
+      gasHardBounced.length,
+      15,
+      'GAS must define all 15 known hard-bounced emails'
+    );
+    assert.deepStrictEqual(
+      gasHardBounced,
+      jsHardBounced,
+      'GAS KNOWN_HARD_BOUNCED_EMAILS must match JS test KNOWN_HARD_BOUNCED_EMAILS'
     );
 
     const pySource = fs.readFileSync(
@@ -1262,6 +1297,11 @@ function runTests() {
       extractPySet('KNOWN_PARKED_OR_MISMATCHED_DOMAINS'),
       'GAS KNOWN_PARKED_DOMAINS must match scripts/verify_outreach_leads.py'
     );
+    assert.deepStrictEqual(
+      gasHardBounced,
+      extractPySet('KNOWN_HARD_BOUNCED_EMAILS'),
+      'GAS KNOWN_HARD_BOUNCED_EMAILS must match scripts/verify_outreach_leads.py'
+    );
 
     for (const prefix of gasPrefixes) {
       assert.strictEqual(
@@ -1277,6 +1317,13 @@ function runTests() {
         `isBlockedPrimaryEmail must reject parked domain "${parkedDomain}"`
       );
     }
+    for (const bouncedEmail of gasHardBounced) {
+      assert.strictEqual(
+        sandbox.isBlockedPrimaryEmail(bouncedEmail),
+        true,
+        `isBlockedPrimaryEmail must reject hard-bounced email "${bouncedEmail}"`
+      );
+    }
     assert.strictEqual(
       sandbox.isBlockedPrimaryEmail('editorial@validclub.com'),
       false,
@@ -1284,7 +1331,7 @@ function runTests() {
     );
 
     console.log(
-      '  ✓ Blocked primary prefixes (17) and parked domains (4) match across GAS, JS tests, and Python verifier'
+      '  ✓ Blocked primary prefixes (17), parked domains (4), and hard-bounced emails (15) match across GAS, JS tests, and Python verifier'
     );
   }
 

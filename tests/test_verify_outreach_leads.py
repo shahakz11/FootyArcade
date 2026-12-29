@@ -502,6 +502,42 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             self.assertIn(f"blocked primary inbox prefix '{p}@'", joined)
         self.assertIn("known parked or mismatched domain 'marcadorint.com'", joined)
 
+    def test_known_hard_bounced_emails_blocked_when_ready_allowed_when_needs_fallback(self):
+        self.assertEqual(len(verifier.KNOWN_HARD_BOUNCED_EMAILS), 15)
+        bounced_en = "show@stak.london"
+        bounced_es = "playfutbol@prisa.com"
+        self.assertIn(bounced_en, verifier.KNOWN_HARD_BOUNCED_EMAILS)
+        self.assertIn(bounced_es, verifier.KNOWN_HARD_BOUNCED_EMAILS)
+
+        ready_bounced_en = _make_valid_row(
+            "Bounced Podcast EN",
+            bounced_en,
+            fallback_url="https://x.com/BouncedPodcastEN",
+        )
+        ready_bounced_es = _make_valid_row(
+            "Podcast Rebotado ES",
+            bounced_es,
+            fallback_url="https://x.com/PodcastRebotadoES",
+            is_spanish=True,
+        )
+        bad_report = verifier.validate_offline_rows(
+            [ready_bounced_en], [ready_bounced_es], min_en=1, min_es=1
+        )
+        self.assertFalse(bad_report.ok)
+        joined = "\n".join(bad_report.errors)
+        self.assertIn(f"known hard-bounced email '{bounced_en}' cannot be READY", joined)
+        self.assertIn(f"known hard-bounced email '{bounced_es}' cannot be READY", joined)
+
+        fallback_bounced_en = dict(ready_bounced_en, Status="NEEDS_FALLBACK")
+        fallback_bounced_es = dict(ready_bounced_es, Status="NEEDS_FALLBACK")
+        ok_report = verifier.validate_offline_rows(
+            [fallback_bounced_en], [fallback_bounced_es], min_en=1, min_es=1
+        )
+        self.assertTrue(
+            ok_report.ok,
+            f"Expected NEEDS_FALLBACK rows retaining historical bounced emails to pass, got: {ok_report.errors}",
+        )
+
     def test_bare_homepage_fallback_detection_offline_and_live(self):
         self.assertTrue(verifier.is_bare_homepage_url("https://example.com"))
         self.assertTrue(verifier.is_bare_homepage_url("https://example.com/"))
