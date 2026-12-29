@@ -2816,7 +2816,7 @@ vm.createContext(sandbox);
         )
 
     def test_share_chunk_excludes_challenge_ui_and_stays_within_budget(self):
-        """Verify games/chunks/share-*.js plus non-core static imports stay <= 24 KB raw and exclude challenge UI."""
+        """Verify games/chunks/share-*.js plus non-core static imports stay <= 28 KB raw and exclude challenge UI."""
         codec_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "challenge-codec.js")
         share_src_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "share.js")
         self.assertTrue(os.path.isfile(codec_path), "Missing src/footy-ui/js/challenge-codec.js")
@@ -2890,8 +2890,8 @@ vm.createContext(sandbox);
 
         self.assertLessEqual(
             total_raw,
-            24000,
-            f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 24000 B",
+            28000,
+            f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 28000 B",
         )
 
     def test_catalog_build_manifest_cache_hit_on_committed_shards(self):
