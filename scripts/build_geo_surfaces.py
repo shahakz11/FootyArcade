@@ -2478,7 +2478,7 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
                 "        </h2>",
                 f'        <p class="font-body text-sm text-on-surface-variant leading-relaxed">{_escape_text(strategy_guide["summary"])}</p>',
                 "    </div>",
-                f'    <a href="{_escape_attr(strategy_guide["href"])}" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">',
+                f'    <a href="{_escape_attr(strategy_guide["href"])}" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">',
                 f"        <span>{_escape_text(strategy_guide['cta'])}</span>",
                 '        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>',
                 "    </a>",

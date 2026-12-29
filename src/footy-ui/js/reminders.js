@@ -596,6 +596,10 @@ export function enablePushReminders(opts = {}) {
       return { ok: false, reason: 'permission_denied' };
     }
 
+    if (!opts.skipNetwork && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { ok: false, reason: 'offline' };
+    }
+
     let permission = support.permission;
     if (permission !== 'granted') {
       try {
@@ -613,6 +617,16 @@ export function enablePushReminders(opts = {}) {
       return { ok: false, reason, permission };
     }
 
+    let sub = null;
+    let createdSubscription = false;
+    const cleanupCreatedSubscription = async () => {
+      if (createdSubscription && sub && typeof sub.unsubscribe === 'function') {
+        try {
+          await sub.unsubscribe();
+        } catch (_) {}
+      }
+    };
+
     try {
       const reg = await _getPushRegistration();
       if (!reg || !reg.pushManager) {
@@ -629,7 +643,7 @@ export function enablePushReminders(opts = {}) {
             ? fetch
             : null;
 
-      let sub = await reg.pushManager.getSubscription();
+      sub = await reg.pushManager.getSubscription();
       if (!sub) {
         const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
           apiOrigin,
@@ -644,31 +658,43 @@ export function enablePushReminders(opts = {}) {
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(vapidKey),
         });
+        createdSubscription = Boolean(sub);
       }
 
       const serialized = _serializeSubscriptionKeys(sub);
       if (!serialized.endpoint || !serialized.keys.p256dh || !serialized.keys.auth) {
+        await cleanupCreatedSubscription();
         return { ok: false, reason: 'subscription_invalid' };
       }
 
       if (fetchFn && !opts.skipNetwork) {
-        const res = await _fetchWithTimeout(
-          fetchFn,
-          `${apiOrigin}/api/push/subscribe`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              endpoint: serialized.endpoint,
-              keys: serialized.keys,
-              time,
-              timeZone,
-              locale,
-            }),
-          },
-          opts.timeoutMs
-        );
+        let res;
+        try {
+          res = await _fetchWithTimeout(
+            fetchFn,
+            `${apiOrigin}/api/push/subscribe`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                endpoint: serialized.endpoint,
+                keys: serialized.keys,
+                time,
+                timeZone,
+                locale,
+              }),
+            },
+            opts.timeoutMs
+          );
+        } catch (err) {
+          await cleanupCreatedSubscription();
+          if (err?.name === 'AbortError') {
+            return { ok: false, reason: 'timeout', error: err?.message || 'Request timed out' };
+          }
+          return { ok: false, reason: 'network_error', error: err?.message || String(err) };
+        }
         if (!res || !res.ok) {
+          await cleanupCreatedSubscription();
           return { ok: false, reason: 'api_error', status: res?.status || 0 };
         }
       }
@@ -698,6 +724,7 @@ export function enablePushReminders(opts = {}) {
 
       return { ok: true, time, timeZone, locale, endpoint: serialized.endpoint, prefs };
     } catch (err) {
+      await cleanupCreatedSubscription();
       if (err?.name === 'AbortError') {
         return { ok: false, reason: 'timeout', error: err?.message || 'Request timed out' };
       }
@@ -719,6 +746,10 @@ export function updatePushReminderSchedule(opts = {}) {
       return { ok: false, reason: 'unconfigured' };
     }
 
+    if (!opts.skipNetwork && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { ok: false, reason: 'offline' };
+    }
+
     const lang = _remLang(opts);
     const time = normalizeReminderTime(opts.time ?? current.time);
     const timeZone = resolveLocalTimeZone(opts.timeZone) || current.timeZone || 'UTC';
@@ -736,6 +767,14 @@ export function updatePushReminderSchedule(opts = {}) {
       keys: { p256dh: '', auth: '' },
     };
     let reg = null;
+    let createdSubscription = null;
+    const cleanupCreatedSubscription = async () => {
+      if (createdSubscription && typeof createdSubscription.unsubscribe === 'function') {
+        try {
+          await createdSubscription.unsubscribe();
+        } catch (_) {}
+      }
+    };
     try {
       reg = await _getPushRegistration();
       const sub = await reg?.pushManager?.getSubscription?.();
@@ -764,13 +803,16 @@ export function updatePushReminderSchedule(opts = {}) {
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(vapidKey),
           });
-          if (resub) serialized = _serializeSubscriptionKeys(resub);
+          if (resub) {
+            createdSubscription = resub;
+            serialized = _serializeSubscriptionKeys(resub);
+          }
         }
       } catch (_) {}
     }
 
     if (!hasValidKeys(serialized)) {
-      setReminderPrefs({ time, timeZone });
+      await cleanupCreatedSubscription();
       return {
         ok: false,
         reason: serialized.endpoint ? 'missing_subscription_keys' : 'missing_subscription',
@@ -796,9 +838,11 @@ export function updatePushReminderSchedule(opts = {}) {
           opts.timeoutMs
         );
         if (!res || !res.ok) {
+          await cleanupCreatedSubscription();
           return { ok: false, reason: 'api_error', status: res?.status || 0 };
         }
       } catch (err) {
+        await cleanupCreatedSubscription();
         if (err?.name === 'AbortError') {
           return { ok: false, reason: 'timeout', error: err?.message || 'Request timed out' };
         }

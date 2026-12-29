@@ -38,7 +38,8 @@
   min-height: 424px;
 }
 #current-clubs-tags {
-  min-height: 34px;
+  min-height: 40px;
+  align-items: center;
 }
 #chain-steps-container {
   min-height: 260px;
@@ -75,6 +76,9 @@
   #home-pitch-board,
   #away-pitch-board {
     min-height: 480px;
+  }
+  #current-clubs-tags {
+    min-height: 42px;
   }
   #status-hud {
     min-height: 116px;
