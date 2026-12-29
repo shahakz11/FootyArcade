@@ -2299,10 +2299,16 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 }
 
 // ---------------------------------------------------------------------------
-// 14. withOutreachSendLock_ & withOutreachWriteLock_ flush before releaseLock()
+// 14. withOutreachSendLock_ removed & withOutreachWriteLock_ flush before releaseLock()
 // ---------------------------------------------------------------------------
 {
   const env = loadOutreachSandbox();
+  assert.strictEqual(
+    typeof env.sandbox.withOutreachSendLock_,
+    'undefined',
+    'Dead legacy helper withOutreachSendLock_ must be removed'
+  );
+
   let shouldThrowOnFlush = false;
   const origFlush = env.sandbox.SpreadsheetApp.flush;
   env.sandbox.SpreadsheetApp.flush = () => {
@@ -2312,49 +2318,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     }
   };
 
-  // 14a. withOutreachSendLock_ normal return flushes before releaseLock()
-  env.timeline.length = 0;
-  const sendOk = env.sandbox.withOutreachSendLock_({}, () => ({ ok: true }));
-  assert.deepStrictEqual(sendOk, { ok: true });
-  assert.deepStrictEqual(
-    env.timeline.map((e) => e.event),
-    ['tryLock', 'flush', 'releaseLock'],
-    'withOutreachSendLock_ must flush before releaseLock() on normal return'
-  );
-  assert.strictEqual(
-    env.timeline[1].lockHeld,
-    true,
-    'withOutreachSendLock_ must execute flush while ScriptLock is still held'
-  );
-
-  // 14b. withOutreachSendLock_ flushes before releaseLock() even when callback throws
-  env.timeline.length = 0;
-  assert.throws(
-    () =>
-      env.sandbox.withOutreachSendLock_({}, () => {
-        throw new Error('Simulated send callback failure');
-      }),
-    /Simulated send callback failure/
-  );
-  assert.deepStrictEqual(
-    env.timeline.map((e) => e.event),
-    ['tryLock', 'flush', 'releaseLock'],
-    'withOutreachSendLock_ must flush before releaseLock() when callback throws'
-  );
-
-  // 14c. withOutreachSendLock_ still releases lock if flush() throws
-  env.timeline.length = 0;
-  shouldThrowOnFlush = true;
-  const sendFlushErr = env.sandbox.withOutreachSendLock_({}, () => ({ ok: 'after_flush_err' }));
-  assert.deepStrictEqual(sendFlushErr, { ok: 'after_flush_err' });
-  assert.deepStrictEqual(
-    env.timeline.map((e) => e.event),
-    ['tryLock', 'flush', 'releaseLock'],
-    'withOutreachSendLock_ must still call releaseLock() if safeSpreadsheetFlush() throws'
-  );
-  shouldThrowOnFlush = false;
-
-  // 14d. withOutreachWriteLock_ normal return flushes before releaseLock()
+  // 14a. withOutreachWriteLock_ normal return flushes before releaseLock()
   env.timeline.length = 0;
   const writeOk = env.sandbox.withOutreachWriteLock_(1000, 'test write', () => 'written');
   assert.strictEqual(writeOk, 'written');
@@ -2369,7 +2333,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'withOutreachWriteLock_ must execute flush while ScriptLock is still held'
   );
 
-  // 14e. withOutreachWriteLock_ flushes before releaseLock() even when callback throws
+  // 14b. withOutreachWriteLock_ flushes before releaseLock() even when callback throws
   env.timeline.length = 0;
   assert.throws(
     () =>
@@ -2384,7 +2348,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'withOutreachWriteLock_ must flush before releaseLock() when callback throws'
   );
 
-  // 14f. withOutreachWriteLock_ still releases lock if flush() throws
+  // 14c. withOutreachWriteLock_ still releases lock if flush() throws
   env.timeline.length = 0;
   shouldThrowOnFlush = true;
   const writeFlushErr = env.sandbox.withOutreachWriteLock_(1000, 'test flush err', () => 'ok');
@@ -2396,7 +2360,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 
   console.log(
-    '  ✓ withOutreachSendLock_ and withOutreachWriteLock_ flush before releaseLock() on normal return, callback error, and flush error'
+    '  ✓ withOutreachSendLock_ removed and withOutreachWriteLock_ flushes before releaseLock() on normal return, callback error, and flush error'
   );
 }
 
@@ -2963,6 +2927,260 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   console.log(
     '  ✓ Ledger-less SENDING recovery, locked appendPendingSentLedgerEntry_, hardened error catch block, and recoverStaleSendingRows() verified'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 16. Fail-closed lease acquisition (write failure) & mid-batch lease theft
+// ---------------------------------------------------------------------------
+{
+  const BASE_HEADERS = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  // 16a. tryAcquireOutreachSendLease_ fails closed with reason: 'lease_write_failed'
+  //      when PropertiesService.setProperty throws, blocking all send runners.
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Lease Fail Co',
+        'Media',
+        'leasefail@example.com',
+        '',
+        '',
+        'Pitch',
+        'Body. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+      },
+    });
+    const origGetScriptProps = env.sandbox.PropertiesService.getScriptProperties;
+    env.sandbox.PropertiesService = {
+      getScriptProperties: () => {
+        const props = origGetScriptProps();
+        return Object.assign({}, props, {
+          setProperty: (key, value) => {
+            if (key === 'OUTREACH_SEND_LEASE') {
+              throw new Error('Simulated PropertiesService quota/write failure');
+            }
+            return props.setProperty(key, value);
+          },
+        });
+      },
+    };
+
+    const acq = env.sandbox.tryAcquireOutreachSendLease_('unitTestRunner');
+    assert.strictEqual(acq.acquired, false);
+    assert.strictEqual(acq.reason, 'lease_write_failed');
+    assert.strictEqual(acq.lease, null);
+
+    const batchRes = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(batchRes.stoppedReason, 'locked');
+    assert.strictEqual(batchRes.sent, 0);
+
+    const dailyRes = env.sandbox.sendDailyBilingualBatch();
+    assert.strictEqual(dailyRes.stoppedReason, 'locked');
+    assert.strictEqual(dailyRes.sent, 0);
+
+    const fuRes = env.sandbox.sendDueFollowUps();
+    assert.strictEqual(fuRes.stoppedReason, 'locked');
+    assert.strictEqual(fuRes.sent, 0);
+
+    assert.strictEqual(env.sentEmails.length, 0, 'No emails may be sent when lease write fails');
+    assert.strictEqual(
+      enSheet._rows[1][0],
+      'READY',
+      'Row must remain READY on lease write failure'
+    );
+  }
+
+  // 16b. Mid-batch lease theft aborts batchSendActiveTabOutreach immediately with stoppedReason: 'locked'
+  {
+    const nowMs = Date.parse('2026-12-22T14:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Batch Theft Co 1',
+        'Media',
+        'batch1@theft.example',
+        '',
+        '',
+        'Pitch 1',
+        'Body 1. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Batch Theft Co 2',
+        'Media',
+        'batch2@theft.example',
+        '',
+        '',
+        'Pitch 2',
+        'Body 2. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      },
+    });
+    env.sandbox.Date.now = () => nowMs;
+    const thiefLease = JSON.stringify({
+      ownerId: 'thief-owner-batch',
+      runner: 'sendDailyBilingualBatch',
+      acquiredAtMs: nowMs,
+      expiresAtMs: nowMs + 300000,
+    });
+    env.sandbox.GmailApp.createDraft = (recipient, subject, body, sendOptions) => ({
+      send: () => {
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+        // Simulate another runner taking over OUTREACH_SEND_LEASE after row 1 sends
+        env.scriptProps.OUTREACH_SEND_LEASE = thiefLease;
+        return { getThread: () => ({ getId: () => 'thr_btheft_' + env.sentEmails.length }) };
+      },
+      deleteDraft: () => {},
+    });
+
+    const res = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(
+      res.stoppedReason,
+      'locked',
+      'Must stop immediately with locked on lease loss'
+    );
+    assert.strictEqual(res.sent, 1, 'Must send only row 1 before detecting lease theft');
+    assert.strictEqual(env.sentEmails.length, 1);
+    assert.strictEqual(enSheet._rows[1][0], 'SENT');
+    assert.strictEqual(enSheet._rows[2][0], 'READY', 'Row 2 must remain READY after lease theft');
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      thiefLease,
+      'Finally release must not delete the new owner lease'
+    );
+  }
+
+  // 16c. Mid-batch lease theft aborts sendDailyBilingualBatch immediately with stoppedReason: 'locked'
+  {
+    const nowMs = Date.parse('2026-12-22T15:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Daily Theft Co 1',
+        'Media',
+        'daily1@theft.example',
+        '',
+        '',
+        'Pitch 1',
+        'Body 1. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Daily Theft Co 2',
+        'Media',
+        'daily2@theft.example',
+        '',
+        '',
+        'Pitch 2',
+        'Body 2. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [BASE_HEADERS]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      },
+    });
+    env.sandbox.Date.now = () => nowMs;
+    const thiefLease = JSON.stringify({
+      ownerId: 'thief-owner-daily',
+      runner: 'batchSendActiveTabOutreach',
+      acquiredAtMs: nowMs,
+      expiresAtMs: nowMs + 300000,
+    });
+    env.sandbox.GmailApp.createDraft = (recipient, subject, body, sendOptions) => ({
+      send: () => {
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+        env.scriptProps.OUTREACH_SEND_LEASE = thiefLease;
+        return { getThread: () => ({ getId: () => 'thr_dtheft_' + env.sentEmails.length }) };
+      },
+      deleteDraft: () => {},
+    });
+
+    const res = env.sandbox.sendDailyBilingualBatch();
+    assert.strictEqual(
+      res.stoppedReason,
+      'locked',
+      'Must stop immediately with locked on lease loss'
+    );
+    assert.strictEqual(res.sent, 1, 'Must send only row 1 before detecting lease theft');
+    assert.strictEqual(env.sentEmails.length, 1);
+    assert.strictEqual(enSheet._rows[1][0], 'SENT');
+    assert.strictEqual(enSheet._rows[2][0], 'READY', 'Row 2 must remain READY after lease theft');
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      thiefLease,
+      'Finally release must not delete the new owner lease'
+    );
+  }
+
+  console.log(
+    '  ✓ Fail-closed lease write failure and mid-batch lease theft aborts verified for initial send pipelines'
   );
 }
 

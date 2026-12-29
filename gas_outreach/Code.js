@@ -5808,7 +5808,9 @@ function tryAcquireOutreachSendLease_(runnerName, ttlMs, lockWaitMs) {
       acquiredAtMs: nowMs,
       expiresAtMs: nowMs + effectiveTtlMs,
     };
-    writeOutreachSendLeaseUnlocked_(lease);
+    if (!writeOutreachSendLeaseUnlocked_(lease)) {
+      return { acquired: false, reason: 'lease_write_failed', lease: null };
+    }
     return { acquired: true, reason: 'acquired', lease };
   } finally {
     lock.releaseLock();
@@ -5990,31 +5992,6 @@ function bumpOutreachSuppressionVersion_() {
   } catch (err) {
     // Best-effort stamp; live per-row status checks still guard sends.
   }
-}
-
-/**
- * Acquires the script lock for an outreach send runner, handles contention uniformly,
- * and guarantees lock release in a finally block.
- */
-function withOutreachSendLock_(options, callback) {
-  const opts = options || {};
-  const lock = LockService.getScriptLock();
-  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
-    return buildOutreachSendLockedOutcome_(opts);
-  }
-
-  let outcome;
-  try {
-    outcome = callback();
-  } finally {
-    try {
-      safeSpreadsheetFlush();
-    } catch (flushErr) {
-      Logger.log('withOutreachSendLock_ flush failed: ' + flushErr);
-    }
-    lock.releaseLock();
-  }
-  return outcome;
 }
 
 /**
@@ -6296,7 +6273,7 @@ function commitPostSendWriteback_(options) {
 }
 
 /**
- * Startup reconciliation pass called inside withOutreachSendLock_ at the start of send entry points.
+ * Startup reconciliation pass called inside withOutreachSendLease_ at the start of send entry points.
  * Applies pending OUTREACH_PENDING_SENT_LEDGER entries to their target rows, flushes once,
  * and removes reconciled entries from Script Properties. Fast-paths with 0 Sheets RPCs when empty.
  */
@@ -7292,8 +7269,15 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       OUTREACH_SEND_LOCK_WAIT_MS,
       'outreach pre-send check',
       () => {
-        if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
-          leaseHandle.refreshUnlocked();
+        if (
+          leaseHandle &&
+          typeof leaseHandle.refreshUnlocked === 'function' &&
+          !leaseHandle.refreshUnlocked()
+        ) {
+          Logger.log(
+            `Aborted initial outreach [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): outreach send lease lost or could not be refreshed`
+          );
+          return { proceed: false, result: { status: 'locked', remainingQuota } };
         }
 
         if (suppressionState) {
@@ -10644,8 +10628,21 @@ function sendDueFollowUps(options) {
                   OUTREACH_SEND_LOCK_WAIT_MS,
                   'follow-up pre-send check',
                   () => {
-                    if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
-                      leaseHandle.refreshUnlocked();
+                    if (
+                      leaseHandle &&
+                      typeof leaseHandle.refreshUnlocked === 'function' &&
+                      !leaseHandle.refreshUnlocked()
+                    ) {
+                      Logger.log(
+                        'Aborted 7-day follow-up [' +
+                          tabName +
+                          '] row ' +
+                          rowIndex +
+                          ' (' +
+                          recipient +
+                          '): outreach send lease lost or could not be refreshed'
+                      );
+                      return { proceed: false, leaseLost: true };
                     }
 
                     const liveVersion = getOutreachSuppressionVersion_();
@@ -10732,6 +10729,10 @@ function sendDueFollowUps(options) {
                 throw preSendLockErr;
               }
 
+              if (preSendCheck && preSendCheck.leaseLost) {
+                stoppedReason = 'locked';
+                break;
+              }
               if (!preSendCheck || !preSendCheck.proceed) {
                 skippedCount++;
                 continue;
