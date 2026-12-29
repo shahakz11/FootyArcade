@@ -124,21 +124,39 @@ class ProviderRateLimiter:
             self._next_allowed.clear()
 
 
-NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
+NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 402, 403, 404})
+PROVIDER_OUTAGE_HTTP_CODES = frozenset({401, 402})
 
 
 class ModelHealthTracker:
-    """Thread-safe per-run tracker that skips models returning non-retryable or exhausted HTTP errors."""
+    """Thread-safe per-run tracker that skips models or providers returning non-retryable or exhausted HTTP errors."""
 
     def __init__(self, max_consecutive_429=2):
         self._lock = threading.Lock()
         self._unhealthy = {}
+        self._unhealthy_providers = {}
         self._consecutive_429 = {}
         self.max_consecutive_429 = max(1, int(max_consecutive_429))
 
+    def is_provider_unhealthy(self, provider):
+        with self._lock:
+            return provider in self._unhealthy_providers
+
+    def mark_provider_unhealthy(self, provider, status_code, reason=""):
+        with self._lock:
+            self._unhealthy_providers[provider] = {
+                "code": status_code,
+                "reason": reason,
+            }
+
+    def get_provider_unhealthy(self, provider):
+        with self._lock:
+            info = self._unhealthy_providers.get(provider)
+            return dict(info) if info is not None else None
+
     def is_unhealthy(self, provider, model):
         with self._lock:
-            return (provider, model) in self._unhealthy
+            return provider in self._unhealthy_providers or (provider, model) in self._unhealthy
 
     def mark_unhealthy(self, provider, model, status_code, reason=""):
         with self._lock:
@@ -174,6 +192,7 @@ class ModelHealthTracker:
     def reset(self):
         with self._lock:
             self._unhealthy.clear()
+            self._unhealthy_providers.clear()
             self._consecutive_429.clear()
 
 
@@ -400,6 +419,27 @@ def call_gemini(
     last_error = None
     skipped_unhealthy_models = []
 
+    if (
+        health_tracker is not None
+        and hasattr(health_tracker, "is_provider_unhealthy")
+        and health_tracker.is_provider_unhealthy("gemini")
+    ):
+        provider_info = (
+            health_tracker.get_provider_unhealthy("gemini")
+            if hasattr(health_tracker, "get_provider_unhealthy")
+            else None
+        )
+        provider_reason = (
+            provider_info.get("reason")
+            if isinstance(provider_info, dict) and provider_info.get("reason")
+            else "Gemini provider marked unhealthy"
+        )
+        return {
+            "status": "error",
+            "reason": f"{exhausted_reason} (provider unhealthy: {provider_reason})",
+        }
+
+    provider_outage = False
     for model, search_enabled in model_steps:
         if not model:
             continue
@@ -434,6 +474,24 @@ def call_gemini(
             try:
                 if rate_limiter is not None:
                     rate_limiter.acquire("gemini")
+                if (
+                    health_tracker is not None
+                    and hasattr(health_tracker, "is_provider_unhealthy")
+                    and health_tracker.is_provider_unhealthy("gemini")
+                ):
+                    provider_info = (
+                        health_tracker.get_provider_unhealthy("gemini")
+                        if hasattr(health_tracker, "get_provider_unhealthy")
+                        else None
+                    )
+                    if (
+                        not last_error
+                        and isinstance(provider_info, dict)
+                        and provider_info.get("reason")
+                    ):
+                        last_error = f"provider unhealthy: {provider_info['reason']}"
+                    provider_outage = True
+                    break
                 if health_tracker is not None and health_tracker.is_unhealthy("gemini", model):
                     if model not in skipped_unhealthy_models:
                         skipped_unhealthy_models.append(model)
@@ -541,6 +599,13 @@ def call_gemini(
                         if retry_429_sleep > 0.0:
                             sleeper(retry_429_sleep)
                         break
+                if e.code in PROVIDER_OUTAGE_HTTP_CODES:
+                    if health_tracker is not None:
+                        if hasattr(health_tracker, "mark_provider_unhealthy"):
+                            health_tracker.mark_provider_unhealthy("gemini", e.code, last_error)
+                        health_tracker.mark_unhealthy("gemini", model, e.code, last_error)
+                    provider_outage = True
+                    break
                 if (
                     health_tracker is not None
                     and non_retryable_codes is not None
@@ -552,6 +617,9 @@ def call_gemini(
                 last_error = f"{model}: {type(exc).__name__}: {exc}"
                 logger.warning("Gemini call error: %s", last_error)
                 break
+
+        if provider_outage:
+            break
 
     if not last_error and skipped_unhealthy_models:
         last_error = f"skipped unhealthy models: {', '.join(skipped_unhealthy_models)}"
