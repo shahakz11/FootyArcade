@@ -72,12 +72,41 @@ function createMockD1() {
         time_zone,
         locale,
         last_sent_date: existing ? existing.last_sent_date : null,
+        last_sent_utc_date: existing ? existing.last_sent_utc_date : null,
+        last_played_utc_date: existing ? existing.last_played_utc_date : null,
         updated_at,
       });
       return { success: true };
     }
     if (/^DELETE FROM push_subscriptions WHERE endpoint_hash = \?/i.test(norm)) {
       rows.delete(params[0]);
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET last_sent_date = \?, last_sent_utc_date = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [last_sent_date, last_sent_utc_date, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.last_sent_date = last_sent_date;
+        existing.last_sent_utc_date = last_sent_utc_date;
+        existing.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET last_played_utc_date = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [last_played_utc_date, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.last_played_utc_date = last_played_utc_date;
+        existing.updated_at = updated_at;
+      }
       return { success: true };
     }
     if (
@@ -528,6 +557,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
         enablePushReminders,
         updatePushReminderSchedule,
         disablePushReminders,
+        syncPushPlayedToday,
       };
     })()`,
     sandbox,
@@ -2215,6 +2245,400 @@ async function runTests() {
       );
       assert.ok(!bar.innerHTML.includes('rem_push_'), `${loc.path}: must not render raw i18n keys`);
     }
+  });
+
+  await test('Cloudflare Worker handles cron jitter, DST spring-forward skip, UTC+ rollover, late-day cutoff, and legacy last_sent_date migration', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const seedRow = async (endpoint, time, timeZone, overrides = {}) => {
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time,
+        time_zone: timeZone,
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        updated_at: '2026-03-01T00:00:00.000Z',
+        ...overrides,
+      });
+      return hash;
+    };
+
+    // 1. Cron jitter: 09:00 UTC fires at 09:04 UTC and fires at most once per UTC day
+    const jitterHash = await seedRow(
+      'https://fcm.googleapis.com/fcm/send/jitter-sub',
+      '09:00',
+      'UTC'
+    );
+    const jitterSent = [];
+    const jitterRun1 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T09:04:00Z') },
+      env,
+      {
+        sendPush: async ({ subscription }) => {
+          jitterSent.push(subscription.endpoint);
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(jitterRun1.sent, 1);
+    assert.strictEqual(db.rows.get(jitterHash).last_sent_utc_date, '2026-03-08');
+
+    const jitterRun2 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T09:15:00Z') },
+      env,
+      {
+        sendPush: async ({ subscription }) => {
+          jitterSent.push(subscription.endpoint);
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(jitterRun2.sent, 0, 'Must fire at most once per UTC day');
+    assert.strictEqual(jitterSent.length, 1);
+
+    // 2. Late-day cutoff: 09:00 UTC subscription created/checked at 14:00 UTC does not fire unexpectedly
+    const lateCheck = worker.isDueInWindow(new Date('2026-03-08T14:00:00Z'), '09:00', 'UTC', null);
+    assert.strictEqual(lateCheck.due, false, 'Late-day check must not fire 5 hours after target');
+
+    // 3. DST spring-forward skip: America/New_York 02:30 on 2026-03-08 (clocks jump 02:00 -> 03:00 EDT at 07:00 UTC)
+    db.rows.clear();
+    const dstHash = await seedRow(
+      'https://fcm.googleapis.com/fcm/send/dst-ny',
+      '02:30',
+      'America/New_York'
+    );
+    // 06:45 UTC is 01:45 EST (before target) -> must not fire
+    const dstBefore = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T06:45:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(dstBefore.sent, 0);
+
+    // 07:05 UTC is 03:05 EDT (02:30 was skipped!) -> catch-up window fires once for 2026-03-08
+    const dstAfter = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T07:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(dstAfter.sent, 1, 'DST spring-forward skipped reminder must still fire');
+    assert.strictEqual(db.rows.get(dstHash).last_sent_utc_date, '2026-03-08');
+
+    // 4. UTC+ early-morning rollover: Asia/Tokyo (UTC+9) with 08:00 target
+    db.rows.clear();
+    const tokyoHash = await seedRow(
+      'https://fcm.googleapis.com/fcm/send/tokyo-morning',
+      '08:00',
+      'Asia/Tokyo'
+    );
+    // 2026-12-27T23:00:00Z is 2026-12-28 08:00 JST, BEFORE 2026-12-28 00:00 UTC puzzle rollover -> must NOT fire
+    const tokyoPreRollover = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T23:00:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      tokyoPreRollover.sent,
+      0,
+      'UTC+ early-morning reminder must not fire before 00:00 UTC puzzle rollover'
+    );
+
+    // 2026-12-28T00:05:00Z is 2026-12-28 09:05 JST, right after 00:00 UTC rollover -> MUST fire for 2026-12-28
+    const tokyoPostRollover = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T00:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      tokyoPostRollover.sent,
+      1,
+      'UTC+ early-morning reminder must fire after 00:00 UTC puzzle rollover'
+    );
+    assert.strictEqual(db.rows.get(tokyoHash).last_sent_utc_date, '2026-12-28');
+
+    // 5. Legacy last_sent_date compatibility: record with only last_sent_date set for today does not double-send
+    db.rows.clear();
+    await seedRow('https://fcm.googleapis.com/fcm/send/legacy-sub', '09:00', 'UTC', {
+      last_sent_date: '2026-12-28',
+      last_sent_utc_date: null,
+    });
+    const legacyRun = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(legacyRun.sent, 0, 'Legacy last_sent_date must suppress duplicate send');
+  });
+
+  await test('Cloudflare Worker POST /api/push/played sets last_played_utc_date and suppresses delivery in handleScheduled', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/played-user-1';
+    const subRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'CF-Connecting-IP': '198.51.100.77',
+        },
+        body: JSON.stringify({
+          endpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '09:00',
+          timeZone: 'UTC',
+          locale: 'en',
+        }),
+      }),
+      env
+    );
+    assert.strictEqual(subRes.status, 200);
+
+    // Reject invalid date or disallowed origin
+    const badDateRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'CF-Connecting-IP': '198.51.100.77',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-02-31' }),
+      }),
+      env
+    );
+    assert.strictEqual(badDateRes.status, 400);
+
+    const badOriginRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://evil.example',
+          'CF-Connecting-IP': '198.51.100.77',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+      }),
+      env
+    );
+    assert.strictEqual(badOriginRes.status, 403);
+
+    // Valid POST /api/push/played updates last_played_utc_date
+    const playedRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'CF-Connecting-IP': '198.51.100.77',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+      }),
+      env
+    );
+    assert.strictEqual(playedRes.status, 200);
+    const hash = await worker.hashPushEndpoint(endpoint);
+    assert.strictEqual(db.rows.get(hash).last_played_utc_date, '2026-12-28');
+
+    // handleScheduled on 2026-12-28 suppresses delivery and increments stats.suppressed
+    let sendCalls = 0;
+    const statsSuppressed = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
+      env,
+      {
+        sendPush: async () => {
+          sendCalls += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(statsSuppressed.suppressed, 1);
+    assert.strictEqual(statsSuppressed.sent, 0);
+    assert.strictEqual(sendCalls, 0);
+
+    // Next UTC day (2026-12-29) is NOT suppressed
+    const statsNextDay = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-29T09:05:00Z') },
+      env,
+      {
+        sendPush: async () => {
+          sendCalls += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(statsNextDay.suppressed, 0);
+    assert.strictEqual(statsNextDay.sent, 1);
+    assert.strictEqual(sendCalls, 1);
+  });
+
+  await test('Client recordResult syncs /api/push/played once per UTC day when pushEnabled is true and skips duplicates/archive', async () => {
+    const h = createClientHarness('/games/top_transfers.html', {
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/daily-sync-1',
+        timeZone: 'UTC',
+      },
+    });
+
+    const storage1 = new h.FootyUI.FootyStorage('top_transfers');
+    const storage2 = new h.FootyUI.FootyStorage('teammates');
+    const utcDay = h.FootyUI.todayStr();
+
+    // First daily completion triggers exactly one POST /api/push/played
+    storage1.recordResult(100, true, 8, 10, false, 'win', { puzzleDate: utcDay });
+    await new Promise((r) => setTimeout(r, 25));
+
+    const playedCallsAfterFirst = h.fetchCalls.filter((c) => c.url.endsWith('/api/push/played'));
+    assert.strictEqual(
+      playedCallsAfterFirst.length,
+      1,
+      'Completing first daily game must POST /api/push/played once'
+    );
+    const firstPayload = JSON.parse(playedCallsAfterFirst[0].init.body);
+    assert.strictEqual(firstPayload.endpoint, 'https://fcm.googleapis.com/fcm/send/daily-sync-1');
+    assert.strictEqual(firstPayload.utcDate, utcDay);
+
+    const savedPrefs = JSON.parse(h.window.localStorage.getItem('footy_v2_reminder_prefs'));
+    assert.strictEqual(savedPrefs.lastSyncedPlayedUtcDate, utcDay);
+
+    // Second daily game on the same UTC day must NOT send a duplicate request
+    storage2.recordResult(100, true, 9, 10, false, 'win', { puzzleDate: utcDay });
+    await new Promise((r) => setTimeout(r, 25));
+    const playedCallsAfterSecond = h.fetchCalls.filter((c) => c.url.endsWith('/api/push/played'));
+    assert.strictEqual(
+      playedCallsAfterSecond.length,
+      1,
+      'Subsequent daily game on the same UTC day must skip duplicate /api/push/played'
+    );
+
+    // Archive game on a fresh day must NOT trigger /api/push/played
+    const hArchive = createClientHarness('/games/top_transfers.html', {
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/daily-sync-2',
+        timeZone: 'UTC',
+      },
+    });
+    const archiveStorage = new hArchive.FootyUI.FootyStorage('top_transfers');
+    archiveStorage.recordResult(1, true, 7, 10, true);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      hArchive.fetchCalls.filter((c) => c.url.endsWith('/api/push/played')).length,
+      0,
+      'Archive (back-in-time) games must not call /api/push/played'
+    );
+  });
+
+  await test('Lobby hasActiveReminderLocal recognizes pushEnabled without addedAt and hides #fa-hub-reminder-chip', async () => {
+    const h = createClientHarness('/index.html', {
+      initialPrefs: {
+        time: '09:00',
+        addedAt: null,
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/lobby-push-only',
+      },
+    });
+    const strip = h.document.createElement('div');
+    strip.id = 'fa-daily-progress-strip';
+    h.document.body.appendChild(strip);
+
+    const lobbySandbox = {
+      window: h.window,
+      self: h.window,
+      globalThis: h.window,
+      document: h.document,
+      localStorage: h.window.localStorage,
+      sessionStorage: h.window.sessionStorage,
+      navigator: h.window.navigator,
+      location: h.window.location,
+      FootyUI: h.FootyUI,
+      FootyI18n: h.window.FootyI18n,
+      URL,
+      URLSearchParams,
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 1,
+      clearInterval() {},
+      console: { log() {}, warn() {}, error() {} },
+    };
+    vm.createContext(lobbySandbox);
+    vm.runInContext(FOOTY_LOBBY_CODE, lobbySandbox, { filename: 'footy-lobby.js' });
+
+    lobbySandbox.window.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+    assert.strictEqual(
+      h.document.getElementById('fa-hub-reminder-chip'),
+      null,
+      'Lobby must hide #fa-hub-reminder-chip when pushEnabled is true even if addedAt is absent'
+    );
+  });
+
+  await test('Clicking #fa-modal-reminder-btn opens Settings, scrolls to #fa-settings-reminders, and focuses #fa-toggle-push-reminders', async () => {
+    const h = createClientHarness('/games/top_transfers.html');
+    const resultModal = h.document.createElement('div');
+    resultModal.id = 'result-modal';
+    const card = h.document.createElement('div');
+    card.className = 'fa-modal-card';
+    resultModal.appendChild(card);
+    h.document.body.appendChild(resultModal);
+    const modal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+
+    modal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+    const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
+    assert.ok(
+      reminderBtn,
+      'Post-game #fa-modal-reminder-btn must render when no reminder is active'
+    );
+
+    reminderBtn.click();
+    assert.strictEqual(
+      h.document.activeElement?.id,
+      'fa-toggle-push-reminders',
+      'Clicking #fa-modal-reminder-btn must focus #fa-toggle-push-reminders when push is available'
+    );
+
+    // Fallback: when push is unconfigured (toggle absent), focus falls back to #fa-reminder-time-input
+    const hUnconfigured = createClientHarness('/games/top_transfers.html', { vapidPublicKey: '' });
+    hUnconfigured.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+    assert.strictEqual(
+      hUnconfigured.document.activeElement?.id,
+      'fa-reminder-time-input',
+      'Must fall back to #fa-reminder-time-input when #fa-toggle-push-reminders is unavailable'
+    );
   });
 
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);
