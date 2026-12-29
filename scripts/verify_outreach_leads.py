@@ -174,6 +174,26 @@ KNOWN_PARKED_OR_MISMATCHED_DOMAINS = frozenset(
     }
 )
 
+KNOWN_HARD_BOUNCED_EMAILS = frozenset(
+    {
+        "show@stak.london",
+        "arseblog@arseblog.com",
+        "football.weekly@theguardian.com",
+        "info@meninblazers.com",
+        "editorial@fourfourtwo.com",
+        "playfutbol@prisa.com",
+        "radioestadio@ondacero.es",
+        "radiomarca@marca.com",
+        "redaccion@ole.com.ar",
+        "contacto@movistarplus.es",
+        "contacto@ecosdelbalon.com",
+        "contacto@comuniazo.com",
+        "contacto@mediotiempo.com",
+        "contacto@vandal.net",
+        "cartas.hobbyconsolas@henneomagazines.com",
+    }
+)
+
 PUBLIC_WEBMAIL_DOMAINS = frozenset(
     {
         "gmail.com",
@@ -757,6 +777,11 @@ def validate_offline_rows(
                     if domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS:
                         report.errors.append(
                             f"{row_label}: known parked or mismatched domain {domain!r} ({email})"
+                        )
+                    if status == "READY" and email_lower in KNOWN_HARD_BOUNCED_EMAILS:
+                        report.errors.append(
+                            f"{row_label}: known hard-bounced email {email!r} cannot be READY "
+                            "(demote to NEEDS_FALLBACK or replace email)"
                         )
 
             fallback_val = (row.get("Fallback URL / Handle") or "").strip()
