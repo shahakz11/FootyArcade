@@ -428,6 +428,15 @@ async function runTests() {
       destination: 'document',
     });
 
+    // Online visit to Portuguese game caches under canonical /pt/games/top_transfers.html
+    await harness.dispatchFetch(
+      'https://playmaker.best/pt/games/top_transfers.html?utm_source=pt',
+      {
+        mode: 'navigate',
+        destination: 'document',
+      }
+    );
+
     // Go offline and verify canonical fallback for League Mode, UTM, and permalink rewrites
     online = false;
     const enOfflineRoutes = [
@@ -471,8 +480,34 @@ async function runTests() {
       { mode: 'navigate', destination: 'document' }
     );
     assert.strictEqual(esFallback.response._body, 'html:./es/offline.html');
+
+    const ptOfflineRoutes = [
+      'https://playmaker.best/pt/games/top_transfers_p42.html',
+      'https://playmaker.best/pt/games/top_transfers.html?utm_source=share',
+    ];
+    for (const route of ptOfflineRoutes) {
+      const res = await harness.dispatchFetch(route, { mode: 'navigate', destination: 'document' });
+      assert.strictEqual(res.response.status, 200, `Expected cached PT shell for ${route}`);
+      assert.strictEqual(
+        res.response._body,
+        'html:https://playmaker.best/pt/games/top_transfers.html?utm_source=pt',
+        `Expected cached PT top_transfers shell for ${route}`
+      );
+    }
+
+    const ptFallback = await harness.dispatchFetch(
+      'https://playmaker.best/pt/games/never_visited.html',
+      { mode: 'navigate', destination: 'document' }
+    );
+    assert.strictEqual(ptFallback.response._body, 'html:./pt/offline.html');
+
+    const ptRootFallback = await harness.dispatchFetch('https://playmaker.best/pt/', {
+      mode: 'navigate',
+      destination: 'document',
+    });
+    assert.strictEqual(ptRootFallback.response._body, 'html:./pt/offline.html');
     console.log(
-      '✓ 3. Canonical HTML navigation resolves League Mode, UTM, and permalink rewrites offline'
+      '✓ 3. Canonical HTML navigation resolves League Mode, UTM, and permalink rewrites offline (EN/ES/PT)'
     );
   }
 
