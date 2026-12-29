@@ -1135,8 +1135,8 @@ async function runTests() {
         document: {
           scripts: [
             {
-              getAttribute: (attr) => (attr === 'src' ? '/games/footy-shell.min.js?v=172' : null),
-              src: '/games/footy-shell.min.js?v=172',
+              getAttribute: (attr) => (attr === 'src' ? '/games/footy-shell.min.js?v=173' : null),
+              src: '/games/footy-shell.min.js?v=173',
             },
           ],
           querySelector: () => null,
@@ -1171,8 +1171,8 @@ async function runTests() {
         `${relPath}: EN daily pack must include '/games.json'`
       );
       assert.ok(
-        enPack.includes('/games/footy-i18n-modals.en.min.js?v=172'),
-        `${relPath}: EN daily pack must include /games/footy-i18n-modals.en.min.js?v=172`
+        enPack.includes('/games/footy-i18n-modals.en.min.js?v=173'),
+        `${relPath}: EN daily pack must include /games/footy-i18n-modals.en.min.js?v=173`
       );
       assert.ok(
         !enPack.some(
@@ -1207,8 +1207,8 @@ async function runTests() {
         `${relPath}: ES daily pack must include '/games.json'`
       );
       assert.ok(
-        esPack.includes('/games/footy-i18n-modals.es.min.js?v=172'),
-        `${relPath}: ES daily pack must include /games/footy-i18n-modals.es.min.js?v=172`
+        esPack.includes('/games/footy-i18n-modals.es.min.js?v=173'),
+        `${relPath}: ES daily pack must include /games/footy-i18n-modals.es.min.js?v=173`
       );
       assert.ok(
         !esPack.some(
@@ -1247,8 +1247,8 @@ async function runTests() {
         `${relPath}: PT daily pack must include footy-i18n.pt.min.js`
       );
       assert.ok(
-        ptPack.includes('/games/footy-i18n-modals.pt.min.js?v=172'),
-        `${relPath}: PT daily pack must include /games/footy-i18n-modals.pt.min.js?v=172`
+        ptPack.includes('/games/footy-i18n-modals.pt.min.js?v=173'),
+        `${relPath}: PT daily pack must include /games/footy-i18n-modals.pt.min.js?v=173`
       );
       assert.ok(
         !ptPack.some(

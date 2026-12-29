@@ -914,7 +914,7 @@ async function runScenario(name) {
     const origQuerySelector = env.doc.querySelector.bind(env.doc);
     env.doc.querySelector = (sel) => {
       if (sel === 'script[src*="i18n-shell."]') {
-        return { getAttribute: () => '../games/footy-i18n-shell.es.min.js?v=172' };
+        return { getAttribute: () => '../games/footy-i18n-shell.es.min.js?v=173' };
       }
       return origQuerySelector(sel);
     };
@@ -948,7 +948,7 @@ async function runScenario(name) {
     );
     assert.strictEqual(
       injectedScripts[0],
-      '../games/footy-i18n-modals.es.min.js?v=172',
+      '../games/footy-i18n-modals.es.min.js?v=173',
       `Expected modal i18n script src to mirror shell version, got ${injectedScripts[0]}`
     );
     const settingsModal = env.doc.getElementById('fa-settings-modal');
