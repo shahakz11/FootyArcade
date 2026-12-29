@@ -2781,7 +2781,10 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             encoding="utf-8",
         ) as f:
             theme_overrides_css = f.read()
-        self.assertIn(":is(.text-red-300, .text-red-400)", theme_overrides_css)
+        self.assertRegex(
+            theme_overrides_css,
+            r":root:not\(\[data-theme='dark'\]\)\s+:is\([^)]*\.text-red-300[^)]*\.text-red-400[^)]*\)\s*\{\s*color:\s*var\(--fa-error-hex\);",
+        )
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "accessibility-and-reflow.css"),
