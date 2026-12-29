@@ -2027,6 +2027,231 @@ async function runTests() {
     );
   }
 
+  // 13. Offline modal i18n caches.match hit/miss paths & localized EN/ES/PT fallbacks
+  {
+    const shellCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.js'), 'utf8');
+    const locales = [
+      {
+        lang: 'en',
+        htmlLang: 'en',
+        pathname: '/',
+        shellSrcAttr: 'games/footy-i18n-shell.en.min.js?v=179',
+        expectedModalUrl: 'games/footy-i18n-modals.en.min.js?v=179',
+        expectedIosTitle: 'Install Playmaker',
+        expectedIosDesc: 'Install this app on your iPhone or iPad',
+        expectedIosStep1Pre: 'Tap the',
+        expectedIosStep2Add: 'Add to Home Screen',
+        expectedIosDone: 'Got It!',
+        expectedBannerDesc: 'Install for instant daily quizzes & streak tracking!',
+      },
+      {
+        lang: 'es',
+        htmlLang: 'es',
+        pathname: '/es/',
+        shellSrcAttr: '../games/footy-i18n-shell.es.min.js?v=179',
+        expectedModalUrl: '../games/footy-i18n-modals.es.min.js?v=179',
+        expectedIosTitle: 'Instalar Playmaker',
+        expectedIosDesc: 'Instala esta app en tu iPhone o iPad',
+        expectedIosStep1Pre: 'Pulsa el botón',
+        expectedIosStep2Add: 'Añadir a pantalla de inicio',
+        expectedIosDone: '¡Entendido!',
+        expectedBannerDesc:
+          '¡Instálala para jugar los retos diarios al instante y seguir tu racha!',
+      },
+      {
+        lang: 'pt',
+        htmlLang: 'pt-BR',
+        pathname: '/pt/',
+        shellSrcAttr: '../games/footy-i18n-shell.pt.min.js?v=179',
+        expectedModalUrl: '../games/footy-i18n-modals.pt.min.js?v=179',
+        expectedIosTitle: 'Instalar Playmaker',
+        expectedIosDesc: 'Instale este app no seu iPhone ou iPad',
+        expectedIosStep1Pre: 'Toque no botão',
+        expectedIosStep2Add: 'Adicionar à Tela de Início',
+        expectedIosDone: 'Entendi!',
+        expectedBannerDesc: 'Instale para quizzes diários instantâneos e sequências!',
+      },
+    ];
+
+    const runOfflinePwaLocaleScenario = ({ locale, cacheHit = false, cacheError = false }) => {
+      const shellI18nSrc = fs.readFileSync(
+        path.join(ROOT, 'games', `footy-i18n-shell.${locale.lang}.min.js`),
+        'utf8'
+      );
+      const modalsI18nSrc = fs.readFileSync(
+        path.join(ROOT, 'games', `footy-i18n-modals.${locale.lang}.min.js`),
+        'utf8'
+      );
+      const appendedScripts = [];
+      const cacheQueries = [];
+      const shellScriptTag = {
+        getAttribute: (k) => (k === 'src' ? locale.shellSrcAttr : null),
+      };
+      const ctx = createPwaSandbox({
+        userAgent: iosUa,
+        readyState: 'complete',
+        initialStorage: {
+          playmaker_cookie_consent: 'granted',
+          playmaker_pwa_first_visit_utc: '2020-01-01',
+        },
+      });
+      const { sandbox, doc } = ctx;
+      sandbox.location.pathname = locale.pathname;
+      sandbox.navigator.onLine = false;
+      sandbox.HTMLScriptElement = function HTMLScriptElement() {};
+      sandbox.caches = {
+        match(url) {
+          cacheQueries.push(url);
+          if (cacheError) return Promise.reject(new Error('Cache storage unavailable'));
+          return Promise.resolve(cacheHit ? { ok: true, url } : undefined);
+        },
+      };
+      doc.documentElement.lang = locale.htmlLang;
+      const origQs = doc.querySelector.bind(doc);
+      doc.querySelector = (sel) =>
+        sel === 'script[src*="i18n-shell."]' ? shellScriptTag : origQs(sel);
+      const origHeadAppend = doc.head.appendChild.bind(doc.head);
+      doc.head.appendChild = (el) => {
+        const res = origHeadAppend(el);
+        if (el && el.tagName === 'SCRIPT' && el.src) {
+          appendedScripts.push(el.src);
+          Promise.resolve().then(() => {
+            if (el.src.includes(`footy-i18n-modals.${locale.lang}.min.js`)) {
+              vm.runInContext(modalsI18nSrc, sandbox);
+              el.onload?.();
+            } else {
+              el.onerror?.();
+            }
+          });
+        }
+        return res;
+      };
+      vm.createContext(sandbox);
+      vm.runInContext(shellI18nSrc, sandbox);
+      vm.runInContext(shellCode, sandbox, { filename: 'games/footy-shell.js' });
+      return { ctx, appendedScripts, cacheQueries };
+    };
+
+    for (const locale of locales) {
+      // 13a. Offline caches.match HIT -> loads cached modal bundle and renders full localized sheet
+      const hitRun = runOfflinePwaLocaleScenario({ locale, cacheHit: true });
+      hitRun.ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
+      await new Promise((r) => setTimeout(r, 25));
+      assert.ok(
+        hitRun.cacheQueries.includes(locale.expectedModalUrl),
+        `[${locale.lang}] offline caches.match must query ${locale.expectedModalUrl}, got ${JSON.stringify(hitRun.cacheQueries)}`
+      );
+      assert.ok(
+        hitRun.appendedScripts.includes(locale.expectedModalUrl),
+        `[${locale.lang}] offline cache hit must append modal i18n script, got ${JSON.stringify(hitRun.appendedScripts)}`
+      );
+      const hitSheet = hitRun.ctx.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(hitSheet, `[${locale.lang}] offline cache hit must mount #fa-pwa-ios-modal`);
+      assert.ok(
+        !/\bpwa_[a-z0-9_]+\b/.test(hitSheet.innerHTML),
+        `[${locale.lang}] offline cache hit iOS sheet must contain zero raw pwa_* keys, got: ${hitSheet.innerHTML}`
+      );
+      assert.ok(
+        hitSheet.innerHTML.includes(locale.expectedIosTitle) &&
+          hitSheet.innerHTML.includes(locale.expectedIosDesc) &&
+          hitSheet.innerHTML.includes(locale.expectedIosStep1Pre) &&
+          hitSheet.innerHTML.includes(locale.expectedIosStep2Add) &&
+          hitSheet.innerHTML.includes(locale.expectedIosDone),
+        `[${locale.lang}] offline cache hit iOS sheet missing expected localized copy: ${hitSheet.innerHTML}`
+      );
+
+      // 13b. Offline caches.match MISS -> appends 0 scripts and renders localized fallbacks for sheet & banner
+      const missRun = runOfflinePwaLocaleScenario({ locale, cacheHit: false });
+      missRun.ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
+      await new Promise((r) => setTimeout(r, 25));
+      assert.ok(
+        missRun.cacheQueries.includes(locale.expectedModalUrl),
+        `[${locale.lang}] offline cache miss must query caches.match(${locale.expectedModalUrl})`
+      );
+      assert.strictEqual(
+        missRun.appendedScripts.length,
+        0,
+        `[${locale.lang}] offline cache miss must not append <script> tags, got ${JSON.stringify(missRun.appendedScripts)}`
+      );
+      const missSheet = missRun.ctx.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(
+        missSheet,
+        `[${locale.lang}] offline cache miss must still mount #fa-pwa-ios-modal`
+      );
+      assert.ok(
+        !/\bpwa_[a-z0-9_]+\b/.test(missSheet.innerHTML),
+        `[${locale.lang}] offline cache miss iOS sheet must contain zero raw pwa_* keys, got: ${missSheet.innerHTML}`
+      );
+      assert.ok(
+        missSheet.innerHTML.includes(locale.expectedIosTitle) &&
+          missSheet.innerHTML.includes(locale.expectedIosDesc) &&
+          missSheet.innerHTML.includes(locale.expectedIosStep1Pre) &&
+          missSheet.innerHTML.includes(locale.expectedIosStep2Add) &&
+          missSheet.innerHTML.includes(locale.expectedIosDone),
+        `[${locale.lang}] offline cache miss iOS sheet missing localized fallback copy: ${missSheet.innerHTML}`
+      );
+
+      // Close sheet and verify mountPWABanner renders localized fallback offline too
+      missRun.ctx.doc.getElementById('fa-pwa-ios-done')?.click();
+      missRun.ctx.sandbox.FootyUI.renderPWABanner();
+      await new Promise((r) => setTimeout(r, 25));
+      assert.strictEqual(
+        missRun.appendedScripts.length,
+        0,
+        `[${locale.lang}] offline banner cache miss must not append <script> tags`
+      );
+      const missBanner = missRun.ctx.doc.getElementById('fa-pwa-banner-wrap');
+      assert.ok(missBanner, `[${locale.lang}] offline cache miss must mount #fa-pwa-banner-wrap`);
+      assert.ok(
+        !/\bpwa_[a-z0-9_]+\b/.test(missBanner.innerHTML),
+        `[${locale.lang}] offline cache miss banner must contain zero raw pwa_* keys, got: ${missBanner.innerHTML}`
+      );
+      assert.ok(
+        missBanner.innerHTML.includes(locale.expectedBannerDesc),
+        `[${locale.lang}] offline cache miss banner missing localized fallback copy: ${missBanner.innerHTML}`
+      );
+
+      // 13c. Offline caches.match rejection -> degrades gracefully to localized fallbacks without throwing
+      const errRun = runOfflinePwaLocaleScenario({ locale, cacheError: true });
+      errRun.ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
+      await new Promise((r) => setTimeout(r, 25));
+      assert.strictEqual(
+        errRun.appendedScripts.length,
+        0,
+        `[${locale.lang}] offline caches.match error must not append <script> tags`
+      );
+      const errSheet = errRun.ctx.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(errSheet && !/\bpwa_[a-z0-9_]+\b/.test(errSheet.innerHTML));
+    }
+
+    // 13d. Verify compiled production chunk games/chunks/pwa-*.js retains EN/ES/PT fallbacks
+    const pwaChunks = fs
+      .readdirSync(path.join(ROOT, 'games', 'chunks'))
+      .filter((f) => f.startsWith('pwa-') && f.endsWith('.js'));
+    assert.strictEqual(pwaChunks.length, 1, `Expected 1 pwa-*.js chunk, found ${pwaChunks}`);
+    const compiledPwaChunk = fs.readFileSync(
+      path.join(ROOT, 'games', 'chunks', pwaChunks[0]),
+      'utf8'
+    );
+    for (const expectedText of [
+      'Install this app on your iPhone or iPad',
+      'Instala esta app en tu iPhone o iPad',
+      'Instale este app no seu iPhone ou iPad',
+      'Add to Home Screen',
+      'Añadir a pantalla de inicio',
+      'Adicionar à Tela de Início',
+    ]) {
+      assert.ok(
+        compiledPwaChunk.includes(expectedText),
+        `Compiled ${pwaChunks[0]} must retain localized offline fallback "${expectedText}"`
+      );
+    }
+
+    console.log(
+      'PASS: Offline PWA modal i18n checks caches.match (hit & miss) and renders localized EN/ES/PT fallbacks with zero raw pwa_* keys'
+    );
+  }
+
   console.log('\nAll PWA install tests passed.');
 }
 
