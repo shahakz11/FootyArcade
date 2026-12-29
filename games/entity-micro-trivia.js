@@ -276,9 +276,12 @@
             b.classList.toggle('bg-accent', active);
             b.classList.toggle('text-black', active);
             b.classList.toggle('border-accent', active);
+            b.classList.toggle('font-bold', active);
             b.classList.toggle('bg-surface-container', !active);
             b.classList.toggle('text-on-surface-variant', !active);
             b.classList.toggle('border-white/10', !active);
+            b.classList.toggle('hover:text-on-background', !active);
+            b.classList.toggle('hover:border-white/25', !active);
           });
           let visible = 0;
           rows.forEach((row) => {

@@ -2966,4 +2966,602 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 }
 
+// ---------------------------------------------------------------------------
+// 16. Fail-closed send lease checks (read/write failures, deleted/stolen lease,
+//     mid-run takeover across all 3 runners, and follow-up prefetch heartbeats)
+// ---------------------------------------------------------------------------
+{
+  const BASE_HEADERS = [
+    'Status',
+    'Company / Channel',
+    'Category',
+    'Email Address',
+    'Fallback Channel',
+    'Fallback URL',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  // 16a: PropertiesService unavailable / getProperty throws / setProperty throws fail closed
+  //      in tryAcquireOutreachSendLease_ and all 3 send runners
+  {
+    const makeReadyEnv = () => {
+      const enSheet = createMockSheet('Outreach - English', [
+        BASE_HEADERS,
+        [
+          'READY',
+          'Fail Closed Co',
+          'Media',
+          'fc@failclosed.example',
+          '',
+          '',
+          'Subj',
+          'Body. Reply STOP to opt out.',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'SENT',
+          'Fail Closed FU',
+          'Blog',
+          'fu@failclosed.example',
+          '',
+          '',
+          'Initial Subj',
+          'Initial Body',
+          '2026-12-01T10:00:00.000Z',
+          'Initial note',
+          'thr_fc_fu_1',
+          1,
+          '2026-12-10',
+        ],
+      ]);
+      const env = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 100,
+        scriptProps: {
+          OUTREACH_SENDER_NAME: 'Playmaker Team',
+          OUTREACH_REPLY_TO: 'partners@playmaker.best',
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+        },
+      });
+      return { env, enSheet };
+    };
+
+    // Case 1: PropertiesService unavailable
+    {
+      const { env } = makeReadyEnv();
+      env.sandbox.PropertiesService = null;
+      const acq = env.sandbox.tryAcquireOutreachSendLease_('testRunner');
+      assert.strictEqual(acq.acquired, false);
+      assert.strictEqual(acq.reason, 'lease_read_failed');
+    }
+
+    // Case 2: getProperty throws on OUTREACH_SEND_LEASE
+    {
+      const { env } = makeReadyEnv();
+      const origProps = env.sandbox.PropertiesService.getScriptProperties();
+      env.sandbox.PropertiesService = {
+        getScriptProperties: () => ({
+          getProperty: (k) => {
+            if (k === 'OUTREACH_SEND_LEASE') throw new Error('Simulated getProperty outage');
+            return origProps.getProperty(k);
+          },
+          setProperty: (k, v) => origProps.setProperty(k, v),
+          deleteProperty: (k) => origProps.deleteProperty(k),
+        }),
+      };
+      const acq = env.sandbox.tryAcquireOutreachSendLease_('testRunner');
+      assert.strictEqual(acq.acquired, false);
+      assert.strictEqual(acq.reason, 'lease_read_failed');
+
+      const r1 = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(r1.stoppedReason, 'locked');
+      assert.strictEqual(r1.sent, 0);
+
+      const r2 = env.sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(r2.stoppedReason, 'locked');
+      assert.strictEqual(r2.sent, 0);
+
+      const r3 = env.sandbox.sendDueFollowUps();
+      assert.strictEqual(r3.stoppedReason, 'locked');
+      assert.strictEqual(r3.sent, 0);
+      assert.strictEqual(env.sentEmails.length, 0);
+    }
+
+    // Case 3: setProperty throws on OUTREACH_SEND_LEASE
+    {
+      const { env } = makeReadyEnv();
+      const origProps = env.sandbox.PropertiesService.getScriptProperties();
+      env.sandbox.PropertiesService = {
+        getScriptProperties: () => ({
+          getProperty: (k) => origProps.getProperty(k),
+          setProperty: (k, v) => {
+            if (k === 'OUTREACH_SEND_LEASE') throw new Error('Simulated setProperty outage');
+            return origProps.setProperty(k, v);
+          },
+          deleteProperty: (k) => origProps.deleteProperty(k),
+        }),
+      };
+      const acq = env.sandbox.tryAcquireOutreachSendLease_('testRunner');
+      assert.strictEqual(acq.acquired, false);
+      assert.strictEqual(acq.reason, 'lease_write_failed');
+
+      const r1 = env.sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(r1.stoppedReason, 'locked');
+      assert.strictEqual(r1.sent, 0);
+
+      const r2 = env.sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(r2.stoppedReason, 'locked');
+      assert.strictEqual(r2.sent, 0);
+
+      const r3 = env.sandbox.sendDueFollowUps();
+      assert.strictEqual(r3.stoppedReason, 'locked');
+      assert.strictEqual(r3.sent, 0);
+      assert.strictEqual(env.sentEmails.length, 0);
+    }
+  }
+
+  // 16b: refreshOutreachSendLeaseUnlocked_ fails closed when lease is deleted/missing,
+  //      owned by another ownerId, unreadable, or unwritable
+  {
+    let nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+    const env = loadOutreachSandbox({ scriptProps: {} });
+    env.sandbox.Date.now = () => nowMs;
+
+    const acq = env.sandbox.tryAcquireOutreachSendLease_('runnerA', 60000);
+    assert.strictEqual(acq.acquired, true);
+    const myLease = acq.lease;
+
+    // Deleted / missing lease must return false and must NOT recreate it
+    delete env.scriptProps.OUTREACH_SEND_LEASE;
+    assert.strictEqual(
+      env.sandbox.refreshOutreachSendLeaseUnlocked_(myLease, 60000),
+      false,
+      'refreshOutreachSendLeaseUnlocked_ must fail closed when OUTREACH_SEND_LEASE is missing'
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'refreshOutreachSendLeaseUnlocked_ must not recreate a deleted lease'
+    );
+
+    // Owned by another ownerId must return false and preserve new owner
+    const otherLeaseJson = JSON.stringify({
+      ownerId: 'runnerB-owner',
+      runner: 'runnerB',
+      acquiredAtMs: nowMs,
+      expiresAtMs: nowMs + 60000,
+    });
+    env.scriptProps.OUTREACH_SEND_LEASE = otherLeaseJson;
+    assert.strictEqual(
+      env.sandbox.refreshOutreachSendLeaseUnlocked_(myLease, 60000),
+      false,
+      'refreshOutreachSendLeaseUnlocked_ must return false when owned by another ownerId'
+    );
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, otherLeaseJson);
+
+    // Restore own lease, test read error and write error
+    env.scriptProps.OUTREACH_SEND_LEASE = JSON.stringify(myLease);
+    const origProps = env.sandbox.PropertiesService.getScriptProperties();
+
+    env.sandbox.PropertiesService = {
+      getScriptProperties: () => ({
+        getProperty: () => {
+          throw new Error('Read error on refresh');
+        },
+        setProperty: (k, v) => origProps.setProperty(k, v),
+        deleteProperty: (k) => origProps.deleteProperty(k),
+      }),
+    };
+    assert.strictEqual(
+      env.sandbox.refreshOutreachSendLeaseUnlocked_(myLease, 60000),
+      false,
+      'refreshOutreachSendLeaseUnlocked_ must return false on getProperty error'
+    );
+
+    const priorExpiresAt = myLease.expiresAtMs;
+    nowMs += 10000;
+    env.sandbox.PropertiesService = {
+      getScriptProperties: () => ({
+        getProperty: (k) => origProps.getProperty(k),
+        setProperty: () => {
+          throw new Error('Write error on refresh');
+        },
+        deleteProperty: (k) => origProps.deleteProperty(k),
+      }),
+    };
+    assert.strictEqual(
+      env.sandbox.refreshOutreachSendLeaseUnlocked_(myLease, 60000),
+      false,
+      'refreshOutreachSendLeaseUnlocked_ must return false on setProperty error'
+    );
+    assert.strictEqual(
+      myLease.expiresAtMs,
+      priorExpiresAt,
+      'Failed write must not advance local lease.expiresAtMs'
+    );
+  }
+
+  // 16c: Mid-run owner takeover aborts batchSendActiveTabOutreach and sendDailyBilingualBatch
+  //      before marking row 2 SENDING, leaving new owner's lease intact
+  for (const runnerName of ['batchSendActiveTabOutreach', 'sendDailyBilingualBatch']) {
+    let nowMs = Date.parse('2026-12-22T13:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'READY',
+        'Takeover 1',
+        'Media',
+        't1@takeover.example',
+        '',
+        '',
+        'Subj 1',
+        'Body 1. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Takeover 2',
+        'Media',
+        't2@takeover.example',
+        '',
+        '',
+        'Subj 2',
+        'Body 2. Reply STOP to opt out.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+      },
+    });
+    env.sandbox.Date.now = () => nowMs;
+
+    const takeoverLease = JSON.stringify({
+      ownerId: 'new-runner-takeover-' + runnerName,
+      runner: 'otherRunner',
+      acquiredAtMs: nowMs + 5000,
+      expiresAtMs: nowMs + 400000,
+    });
+    let draftsSent = 0;
+    env.sandbox.GmailApp.createDraft = (recipient, subject, body, sendOptions) => ({
+      send: () => {
+        draftsSent++;
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+        if (draftsSent === 1) {
+          // Simulate another runner taking over the lease while this runner was stalled
+          env.scriptProps.OUTREACH_SEND_LEASE = takeoverLease;
+        }
+        return { getThread: () => ({ getId: () => 'thr_takeover_' + draftsSent }) };
+      },
+      deleteDraft: () => {},
+    });
+
+    const res =
+      runnerName === 'batchSendActiveTabOutreach'
+        ? env.sandbox.batchSendActiveTabOutreach('Outreach - English')
+        : env.sandbox.sendDailyBilingualBatch();
+
+    assert.strictEqual(
+      res.stoppedReason,
+      'locked',
+      `${runnerName} must abort with stoppedReason: locked after mid-run lease takeover`
+    );
+    assert.strictEqual(res.sent, 1, `${runnerName} must stop after row 1`);
+    assert.strictEqual(env.sentEmails.length, 1);
+    assert.strictEqual(
+      enSheet._rows[2][0],
+      'READY',
+      `${runnerName} must NOT mark row 2 SENDING after losing lease`
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      takeoverLease,
+      `${runnerName} finally release must leave the new owner's lease intact`
+    );
+  }
+
+  // 16d: Mid-run owner takeover in sendDueFollowUps pre-send check aborts before GmailApp.sendEmail
+  {
+    let nowMs = Date.parse('2026-12-22T14:00:00.000Z');
+    const enSheet = createMockSheet('Outreach - English', [
+      BASE_HEADERS,
+      [
+        'SENT',
+        'FU Partner 1',
+        'Blog',
+        'fu1@takeover.example',
+        '',
+        '',
+        'Initial 1',
+        'Body 1',
+        '2026-12-01T10:00:00.000Z',
+        'Initial note',
+        'thr_fu_to_1',
+        1,
+        '2026-12-10',
+      ],
+      [
+        'SENT',
+        'FU Partner 2',
+        'Blog',
+        'fu2@takeover.example',
+        '',
+        '',
+        'Initial 2',
+        'Body 2',
+        '2026-12-01T10:00:00.000Z',
+        'Initial note',
+        'thr_fu_to_2',
+        1,
+        '2026-12-10',
+      ],
+    ]);
+    const env = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      scriptProps: {
+        OUTREACH_SENDER_NAME: 'Playmaker Team',
+        OUTREACH_REPLY_TO: 'partners@playmaker.best',
+        OUTREACH_FOLLOWUP_ENABLED: 'true',
+      },
+    });
+    env.sandbox.Date.now = () => nowMs;
+
+    const makeMockThread = (id, to) => ({
+      getId: () => id,
+      getFirstMessageSubject: () => 'Initial Subj',
+      getMessages: () => [
+        {
+          isDraft: () => false,
+          getFrom: () => 'partners@playmaker.best',
+          getTo: () => to,
+          getSubject: () => 'Initial Subj',
+          getPlainBody: () => 'Initial Body',
+        },
+      ],
+    });
+    const threadsById = {
+      thr_fu_to_1: makeMockThread('thr_fu_to_1', 'fu1@takeover.example'),
+      thr_fu_to_2: makeMockThread('thr_fu_to_2', 'fu2@takeover.example'),
+    };
+    const takeoverLease = JSON.stringify({
+      ownerId: 'new-fu-owner',
+      runner: 'sendDueFollowUps',
+      acquiredAtMs: nowMs + 5000,
+      expiresAtMs: nowMs + 400000,
+    });
+
+    env.sandbox.GmailApp = {
+      getThreadById: (id) => threadsById[id] || null,
+      getMessagesForThreads: (threads) => threads.map((t) => t.getMessages()),
+      sendEmail: (recipient, subject, body, sendOptions) => {
+        env.sentEmails.push({ recipient, subject, body, sendOptions });
+        if (env.sentEmails.length === 1) {
+          env.scriptProps.OUTREACH_SEND_LEASE = takeoverLease;
+        }
+      },
+      search: () => [],
+    };
+
+    const fuRes = env.sandbox.sendDueFollowUps();
+    assert.strictEqual(fuRes.stoppedReason, 'locked');
+    assert.strictEqual(fuRes.sent, 1);
+    assert.strictEqual(env.sentEmails.length, 1);
+    assert.strictEqual(
+      enSheet._rows[2][11],
+      1,
+      'Row 2 Follow-Up Stage must remain 1 (not FOLLOWUP_SENDING) after lease takeover'
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      takeoverLease,
+      'Displaced sendDueFollowUps must leave new owner lease intact'
+    );
+  }
+
+  // 16e: sendDueFollowUps prefetch heartbeat extends expiresAtMs during slow getThreadById
+  //      and aborts cleanly on takeover during getThreadById or getMessagesForThreads
+  {
+    const makeFollowUpEnv = (nowRef) => {
+      const enSheet = createMockSheet('Outreach - English', [
+        BASE_HEADERS,
+        [
+          'SENT',
+          'Prefetch 1',
+          'Blog',
+          'pf1@example.com',
+          '',
+          '',
+          'Subj 1',
+          'Body 1',
+          '2026-12-01T10:00:00.000Z',
+          'Note 1',
+          'thr_pf_1',
+          1,
+          '2026-12-10',
+        ],
+        [
+          'SENT',
+          'Prefetch 2',
+          'Blog',
+          'pf2@example.com',
+          '',
+          '',
+          'Subj 2',
+          'Body 2',
+          '2026-12-01T10:00:00.000Z',
+          'Note 2',
+          'thr_pf_2',
+          1,
+          '2026-12-10',
+        ],
+      ]);
+      const env = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 100,
+        scriptProps: {
+          OUTREACH_SENDER_NAME: 'Playmaker Team',
+          OUTREACH_REPLY_TO: 'partners@playmaker.best',
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+        },
+      });
+      env.sandbox.Date.now = () => nowRef.ms;
+      const makeThread = (id, to) => ({
+        getId: () => id,
+        getFirstMessageSubject: () => 'Subj',
+        getMessages: () => [
+          {
+            isDraft: () => false,
+            getFrom: () => 'partners@playmaker.best',
+            getTo: () => to,
+            getSubject: () => 'Subj',
+            getPlainBody: () => 'Body',
+          },
+        ],
+      });
+      return {
+        env,
+        threadsById: {
+          thr_pf_1: makeThread('thr_pf_1', 'pf1@example.com'),
+          thr_pf_2: makeThread('thr_pf_2', 'pf2@example.com'),
+        },
+      };
+    };
+
+    // Subcase 1: Healthy slow prefetch refreshes lease during getThreadById loop and after chunk fetch
+    {
+      const nowRef = { ms: Date.parse('2026-12-22T15:00:00.000Z') };
+      const { env, threadsById } = makeFollowUpEnv(nowRef);
+      const observedExpiries = [];
+      env.sandbox.GmailApp = {
+        getThreadById: (id) => {
+          observedExpiries.push(JSON.parse(env.scriptProps.OUTREACH_SEND_LEASE).expiresAtMs);
+          nowRef.ms += 35000; // exceed OUTREACH_SEND_LEASE_PREFETCH_REFRESH_INTERVAL_MS
+          return threadsById[id] || null;
+        },
+        getMessagesForThreads: (threads) => {
+          observedExpiries.push(JSON.parse(env.scriptProps.OUTREACH_SEND_LEASE).expiresAtMs);
+          nowRef.ms += 5000;
+          return threads.map((t) => t.getMessages());
+        },
+        sendEmail: (recipient, subject, body, sendOptions) => {
+          observedExpiries.push(JSON.parse(env.scriptProps.OUTREACH_SEND_LEASE).expiresAtMs);
+          env.sentEmails.push({ recipient, subject, body, sendOptions });
+        },
+        search: () => [],
+      };
+
+      const res = env.sandbox.sendDueFollowUps();
+      assert.strictEqual(res.stoppedReason, 'completed');
+      assert.strictEqual(res.sent, 2);
+      assert.ok(
+        observedExpiries[1] > observedExpiries[0],
+        'Periodic prefetch refresh must extend expiresAtMs between slow getThreadById calls'
+      );
+      assert.ok(
+        observedExpiries[2] > observedExpiries[1],
+        'Periodic prefetch refresh must continue extending expiresAtMs before getMessagesForThreads'
+      );
+    }
+
+    // Subcase 2: Lease takeover during slow getThreadById aborts before getMessagesForThreads and sendEmail
+    {
+      const nowRef = { ms: Date.parse('2026-12-22T16:00:00.000Z') };
+      const { env, threadsById } = makeFollowUpEnv(nowRef);
+      const takeoverLease = JSON.stringify({
+        ownerId: 'prefetch-thread-takeover-owner',
+        runner: 'sendDueFollowUps',
+        acquiredAtMs: nowRef.ms + 35000,
+        expiresAtMs: nowRef.ms + 400000,
+      });
+      let chunkFetchCalled = false;
+      env.sandbox.GmailApp = {
+        getThreadById: (id) => {
+          nowRef.ms += 35000;
+          env.scriptProps.OUTREACH_SEND_LEASE = takeoverLease;
+          return threadsById[id] || null;
+        },
+        getMessagesForThreads: (threads) => {
+          chunkFetchCalled = true;
+          return threads.map((t) => t.getMessages());
+        },
+        sendEmail: (recipient, subject, body, sendOptions) => {
+          env.sentEmails.push({ recipient, subject, body, sendOptions });
+        },
+        search: () => [],
+      };
+
+      const res = env.sandbox.sendDueFollowUps();
+      assert.strictEqual(res.stoppedReason, 'locked');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(env.sentEmails.length, 0);
+      assert.strictEqual(
+        chunkFetchCalled,
+        false,
+        'Must abort before getMessagesForThreads when periodic prefetch refresh fails'
+      );
+      assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, takeoverLease);
+    }
+
+    // Subcase 3: Lease takeover during getMessagesForThreads aborts before sendEmail
+    {
+      const nowRef = { ms: Date.parse('2026-12-22T17:00:00.000Z') };
+      const { env, threadsById } = makeFollowUpEnv(nowRef);
+      const takeoverLease = JSON.stringify({
+        ownerId: 'prefetch-chunk-takeover-owner',
+        runner: 'sendDueFollowUps',
+        acquiredAtMs: nowRef.ms + 5000,
+        expiresAtMs: nowRef.ms + 400000,
+      });
+      env.sandbox.GmailApp = {
+        getThreadById: (id) => threadsById[id] || null,
+        getMessagesForThreads: (threads) => {
+          env.scriptProps.OUTREACH_SEND_LEASE = takeoverLease;
+          return threads.map((t) => t.getMessages());
+        },
+        sendEmail: (recipient, subject, body, sendOptions) => {
+          env.sentEmails.push({ recipient, subject, body, sendOptions });
+        },
+        search: () => [],
+      };
+
+      const res = env.sandbox.sendDueFollowUps();
+      assert.strictEqual(res.stoppedReason, 'locked');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(env.sentEmails.length, 0);
+      assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, takeoverLease);
+    }
+  }
+
+  console.log(
+    '  ✓ Fail-closed send lease checks (read/write failures, deleted/stolen refresh, mid-run takeover, and follow-up prefetch heartbeats) verified'
+  );
+}
+
 console.log('✅ All Outreach Parity, Locking & Schema-Safe Fix Tests passed!');

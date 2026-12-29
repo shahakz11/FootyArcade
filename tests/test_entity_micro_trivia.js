@@ -47,7 +47,159 @@ assert.equal(microTrivia.editDistance('zidane', 'zidane'), 0);
 assert.equal(typeof microTrivia.mountWidget, 'function');
 assert.equal(typeof microTrivia.initHonoursTableFilter, 'function');
 
-// 5. DOM tests for mountWidget() keyboard tab order and round-end focus management
+// 5. Honours table filter toggles hover utility classes and font-bold symmetrically
+function createMockElement({ attrs = {}, classes = [] } = {}) {
+  const attrMap = new Map(Object.entries(attrs));
+  const classSet = new Set(classes);
+  const listeners = new Map();
+  return {
+    textContent: '',
+    getAttribute(name) {
+      return attrMap.has(name) ? attrMap.get(name) : null;
+    },
+    setAttribute(name, value) {
+      attrMap.set(name, String(value));
+    },
+    addEventListener(event, handler) {
+      if (!listeners.has(event)) listeners.set(event, []);
+      listeners.get(event).push(handler);
+    },
+    click() {
+      for (const handler of listeners.get('click') || []) {
+        handler();
+      }
+    },
+    classList: {
+      toggle(cls, force) {
+        if (force === undefined) {
+          if (classSet.has(cls)) {
+            classSet.delete(cls);
+            return false;
+          }
+          classSet.add(cls);
+          return true;
+        }
+        if (force) {
+          classSet.add(cls);
+          return true;
+        }
+        classSet.delete(cls);
+        return false;
+      },
+      contains(cls) {
+        return classSet.has(cls);
+      },
+    },
+  };
+}
+
+function assertChipState(btn, expectedActive, label) {
+  assert.equal(
+    btn.getAttribute('aria-pressed'),
+    expectedActive ? 'true' : 'false',
+    `${label}: aria-pressed`
+  );
+  for (const cls of ['bg-accent', 'text-black', 'border-accent', 'font-bold']) {
+    assert.equal(
+      btn.classList.contains(cls),
+      expectedActive,
+      `${label}: expected ${cls}=${expectedActive}`
+    );
+  }
+  for (const cls of [
+    'bg-surface-container',
+    'text-on-surface-variant',
+    'border-white/10',
+    'hover:text-on-background',
+    'hover:border-white/25',
+  ]) {
+    assert.equal(
+      btn.classList.contains(cls),
+      !expectedActive,
+      `${label}: expected ${cls}=${!expectedActive}`
+    );
+  }
+}
+
+const allBtn = createMockElement({
+  attrs: { 'data-filter-nation': 'ALL', 'aria-pressed': 'true' },
+  classes: ['bg-accent', 'text-black', 'border-accent', 'font-bold'],
+});
+const germanyBtn = createMockElement({
+  attrs: { 'data-filter-nation': 'Germany', 'aria-pressed': 'false' },
+  classes: [
+    'bg-surface-container',
+    'text-on-surface-variant',
+    'border-white/10',
+    'hover:text-on-background',
+    'hover:border-white/25',
+  ],
+});
+const spainBtn = createMockElement({
+  attrs: { 'data-filter-nation': 'Spain', 'aria-pressed': 'false' },
+  classes: [
+    'bg-surface-container',
+    'text-on-surface-variant',
+    'border-white/10',
+    'hover:text-on-background',
+    'hover:border-white/25',
+  ],
+});
+const rows = [
+  createMockElement({ attrs: { 'data-nation': 'Germany' } }),
+  createMockElement({ attrs: { 'data-nation': 'Germany' } }),
+  createMockElement({ attrs: { 'data-nation': 'Spain' } }),
+];
+const countEl = createMockElement();
+countEl.textContent = '3';
+
+const mockGroup = {
+  getAttribute(name) {
+    return name === 'data-honours-filters' ? 'wc-winners' : null;
+  },
+  querySelectorAll(selector) {
+    return selector === 'button[data-filter-nation]' ? [allBtn, germanyBtn, spainBtn] : [];
+  },
+};
+const mockTbody = {
+  querySelectorAll(selector) {
+    return selector === 'tr[data-nation]' ? rows : [];
+  },
+};
+const mockDoc = {
+  querySelectorAll(selector) {
+    return selector === '[data-honours-filters]' ? [mockGroup] : [];
+  },
+  querySelector(selector) {
+    if (selector === '[data-honours-tbody="wc-winners"]') return mockTbody;
+    if (selector === '[data-honours-count="wc-winners"]') return countEl;
+    return null;
+  },
+};
+
+microTrivia.initHonoursTableFilter(mockDoc);
+
+// Click a nationality chip: Germany becomes active, drops hover classes, gains font-bold
+germanyBtn.click();
+assertChipState(germanyBtn, true, 'Germany after clicking Germany');
+assertChipState(allBtn, false, 'ALL after clicking Germany');
+assertChipState(spainBtn, false, 'Spain after clicking Germany');
+assert.equal(countEl.textContent, '2');
+assert.equal(rows[0].classList.contains('hidden'), false);
+assert.equal(rows[1].classList.contains('hidden'), false);
+assert.equal(rows[2].classList.contains('hidden'), true);
+
+// Click back to ALL: ALL becomes active again, Germany regains hover classes and drops font-bold
+allBtn.click();
+assertChipState(allBtn, true, 'ALL after clicking ALL');
+assertChipState(germanyBtn, false, 'Germany after clicking ALL');
+assertChipState(spainBtn, false, 'Spain after clicking ALL');
+assert.equal(countEl.textContent, '3');
+assert.equal(rows[0].classList.contains('hidden'), false);
+assert.equal(rows[1].classList.contains('hidden'), false);
+assert.equal(rows[2].classList.contains('hidden'), false);
+
+// 6. DOM tests for mountWidget() keyboard tab order and round-end focus management
 function createMockWidgetEnv(options = {}) {
   const {
     answers = SAMPLE_ANSWERS,
@@ -312,7 +464,7 @@ function createMockWidgetEnv(options = {}) {
   };
 }
 
-// 5a. Fallback dropdown options render with tabindex="-1" and Tab closes dropdown without preventDefault()
+// 6a. Fallback dropdown options render with tabindex="-1" and Tab closes dropdown without preventDefault()
 {
   const env = createMockWidgetEnv();
   env.inputEl.focus();
@@ -342,7 +494,7 @@ function createMockWidgetEnv(options = {}) {
   assert.equal(env.inputEl.getAttribute('aria-activedescendant'), null);
 }
 
-// 5b. Completing 5 answers while focus is inside root moves focus to resetBtn, and reset returns focus to inputEl
+// 6b. Completing 5 answers while focus is inside root moves focus to resetBtn, and reset returns focus to inputEl
 {
   const env = createMockWidgetEnv();
   env.inputEl.focus();
@@ -366,7 +518,7 @@ function createMockWidgetEnv(options = {}) {
   assert.equal(env.doc.activeElement, env.inputEl);
 }
 
-// 5c. Activating Reveal answers while focused on revealBtn moves focus to resetBtn
+// 6c. Activating Reveal answers while focused on revealBtn moves focus to resetBtn
 {
   const env = createMockWidgetEnv();
   env.revealBtn.focus();
@@ -379,7 +531,7 @@ function createMockWidgetEnv(options = {}) {
   assert.deepEqual(env.resetBtn.focusCalls[0], { preventScroll: true });
 }
 
-// 5d. Fallback to first a[href] inside completionEl when resetBtn is missing
+// 6d. Fallback to first a[href] inside completionEl when resetBtn is missing
 {
   const env = createMockWidgetEnv({ includeResetBtn: false });
   env.revealBtn.focus();
@@ -390,7 +542,7 @@ function createMockWidgetEnv(options = {}) {
   assert.equal(env.doc.activeElement, env.completionLink);
 }
 
-// 5e. Fallback to plain focus() when focus({ preventScroll: true }) throws
+// 6e. Fallback to plain focus() when focus({ preventScroll: true }) throws
 {
   const env = createMockWidgetEnv({ throwOnPreventScroll: true });
   env.revealBtn.focus();
@@ -402,7 +554,7 @@ function createMockWidgetEnv(options = {}) {
   assert.equal(env.resetBtn.focusCalls[1], undefined);
 }
 
-// 5f. No focus theft when focus is outside #fa-entity-micro-trivia
+// 6f. No focus theft when focus is outside #fa-entity-micro-trivia
 {
   const env = createMockWidgetEnv();
   env.outsideBtn.focus();

@@ -202,10 +202,18 @@ function createGasEnv({
         Spreadsheets: {
           Values: {
             get: (spreadsheetId, range) => {
+              const ev = sheetsMap.get('Events');
+              const rows = ev ? ev.getRows() : [];
               if (range === "'Events'!1:1") {
-                const ev = sheetsMap.get('Events');
-                const rows = ev ? ev.getRows() : [];
                 return { range, values: [rows[0] ? rows[0].slice() : []] };
+              }
+              const cellMatch = range.match(/^'Events'!([A-Z]+)(\d+):[A-Z]+(\d+)$/);
+              if (cellMatch) {
+                const colIdx = a1LettersToColIndex(cellMatch[1]);
+                const rowNum = parseInt(cellMatch[2], 10);
+                const row = rows[rowNum - 1] || [];
+                const val = row[colIdx] !== undefined ? row[colIdx] : '';
+                return { range, values: [[val]] };
               }
               return { range, values: [] };
             },
@@ -1654,7 +1662,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   );
 }
 
-// ── Test 12: cleanupSyntheticTestSheetRows sets/clears write freeze and clears outreach watermark ──
+// ── Test 12: cleanupSyntheticTestSheetRows sets/clears write freeze and shifts outreach watermark ──
 {
   const headers = makeEventsHeader().concat(['URL', 'Visitor ID', 'Extra Details']);
   const makeExtendedRow = (opts, url, visitorId = 'v1', extra = '') =>
@@ -1717,7 +1725,8 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   const cleanupRes = env.sandbox.cleanupSyntheticTestSheetRowsApply();
   assert.strictEqual(cleanupRes.status, 'success');
   assert.strictEqual(cleanupRes.events.deleted, 2);
-  assert.strictEqual(cleanupRes.events.outreachWatermarkCleared, true);
+  assert.strictEqual(cleanupRes.events.outreachWatermark, 2);
+  assert.strictEqual(cleanupRes.events.outreachWatermarkShiftedBy, 2);
   assert.strictEqual(
     freezeActiveDuringDelete,
     true,
@@ -1730,14 +1739,13 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   );
   assert.strictEqual(
     env.propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK,
-    undefined,
-    'OUTREACH_ROLLUP_EVENTS_WATERMARK must be cleared when Events rows are deleted'
+    '2',
+    'OUTREACH_ROLLUP_EVENTS_WATERMARK must shift from 4 to 2 when 2 rows at/before watermark are deleted'
   );
-  assert.strictEqual(
-    env.propsStore.OUTREACH_ROLLUP_WATERMARK_V1,
-    undefined,
-    'OUTREACH_ROLLUP_WATERMARK_V1 must be cleared when Events rows are deleted'
-  );
+  const shiftedMeta = JSON.parse(env.propsStore.OUTREACH_ROLLUP_WATERMARK_V1);
+  assert.strictEqual(shiftedMeta.lastProcessedRow, 2);
+  assert.strictEqual(shiftedMeta.boundaryTimestamp, '2026-12-20T10:00:00.000Z');
+  assert.strictEqual(shiftedMeta.boundaryEventName, 'page_view');
 
   // Append a new real outreach row at row 3 (which is < old watermark 4!)
   evSheet.appendRawRow(
@@ -1754,7 +1762,14 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
     )
   );
 
-  // Next rollup must full-scan and pick up the new real row at row 3 without skipping it
+  // Next rollup must stay incremental (starting at row 3) and pick up the new real row without skipping it
+  const rollupCheck = env.sandbox.computeOutreachAttributionRollup(env.doc);
+  assert.strictEqual(
+    rollupCheck.incremental,
+    true,
+    'Post-cleanup outreach rollup must stay in incremental mode after watermark shift'
+  );
+  assert.strictEqual(rollupCheck.eventsStartRow, 3);
   const run2 = env.sandbox.runOutreachAttributionRollup();
   assert.strictEqual(run2.watermark, 3);
   assert.strictEqual(run2.totals.consented_visits, 1);
@@ -1765,7 +1780,7 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
   );
 
   console.log(
-    '  ✓ cleanupSyntheticTestSheetRows activates/clears write freeze and resets outreach watermark so new real rows are never skipped'
+    '  ✓ cleanupSyntheticTestSheetRows activates/clears write freeze and shifts outreach watermark so incremental rollups never skip new real rows'
   );
 }
 
