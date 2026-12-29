@@ -25,6 +25,9 @@
       score: 'Score',
       correct: 'Correct!',
       incorrect: 'Not quite.',
+      optionCorrect: 'Correct answer',
+      optionSelectedCorrect: 'Your selection, correct',
+      optionSelectedIncorrect: 'Your selection, incorrect',
       next: 'Next Question',
       finish: 'See Final Score',
       replay: 'Play Again',
@@ -37,6 +40,9 @@
       score: 'Puntuación',
       correct: '¡Correcto!',
       incorrect: 'Incorrecto.',
+      optionCorrect: 'Respuesta correcta',
+      optionSelectedCorrect: 'Tu selección, correcta',
+      optionSelectedIncorrect: 'Tu selección, incorrecta',
       next: 'Siguiente Pregunta',
       finish: 'Ver Resultado Final',
       replay: 'Jugar de Nuevo',
@@ -49,6 +55,9 @@
       score: 'Pontuação',
       correct: 'Correto!',
       incorrect: 'Quase lá.',
+      optionCorrect: 'Resposta correta',
+      optionSelectedCorrect: 'Sua seleção, correta',
+      optionSelectedIncorrect: 'Sua seleção, incorreta',
       next: 'Próxima Pergunta',
       finish: 'Ver Resultado Final',
       replay: 'Jogar Novamente',
@@ -113,11 +122,32 @@
 
   if (!statusEl || !scoreEl || !promptEl || !optionsEl || !feedbackEl || !nextBtn) return;
 
+  const FEEDBACK_DEFAULT_ID = 'fa-league-quiz-feedback';
+  const FEEDBACK_FOCUS_CLASSES =
+    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+  function setAttr(el, name, value) {
+    if (el && typeof el.setAttribute === 'function') {
+      el.setAttribute(name, value);
+    }
+  }
+
+  function removeAttr(el, name) {
+    if (el && typeof el.removeAttribute === 'function') {
+      el.removeAttribute(name);
+    }
+  }
+
   function focusElement(el) {
     if (el && typeof el.focus === 'function') {
       el.focus();
     }
   }
+
+  if (!feedbackEl.id) {
+    feedbackEl.id = FEEDBACK_DEFAULT_ID;
+  }
+  setAttr(feedbackEl, 'tabindex', '-1');
 
   function renderQuestion(moveFocus = false) {
     const q = questions[idx];
@@ -131,6 +161,7 @@
     feedbackEl.textContent = '';
     feedbackEl.className = 'sr-only';
     nextBtn.classList.add('hidden');
+    removeAttr(nextBtn, 'aria-describedby');
     nextBtn.textContent = idx === questions.length - 1 ? labels.finish : labels.next;
 
     optionsEl.innerHTML = '';
@@ -140,8 +171,10 @@
       btn.className =
         'w-full text-left px-4 py-3 rounded-xl border border-white/10 bg-black/30 hover:border-accent/60 hover:bg-white/5 text-sm font-medium text-on-background transition-all flex items-center justify-between gap-3';
       btn.dataset.optIdx = String(optIdx);
+      setAttr(btn, 'aria-pressed', 'false');
 
       const spanText = document.createElement('span');
+      spanText.className = 'flex-1';
       spanText.textContent = optText;
       const spanKey = document.createElement('span');
       spanKey.className = 'font-mono text-xs text-on-surface-variant shrink-0';
@@ -157,6 +190,19 @@
     if (moveFocus) {
       focusElement(promptEl);
     }
+  }
+
+  function appendOutcomeBadge(btn, symbol, iconClass, srLabel) {
+    const spanIcon = document.createElement('span');
+    spanIcon.className = `font-bold text-base shrink-0 ${iconClass}`;
+    spanIcon.textContent = symbol;
+    setAttr(spanIcon, 'aria-hidden', 'true');
+    btn.appendChild(spanIcon);
+
+    const spanSr = document.createElement('span');
+    spanSr.className = 'fa-sr-only';
+    spanSr.textContent = srLabel;
+    btn.appendChild(spanSr);
   }
 
   function handleAnswer(selectedIdx) {
@@ -179,27 +225,39 @@
     const buttons = optionsEl.querySelectorAll('button');
     buttons.forEach((btn, i) => {
       btn.disabled = true;
+      setAttr(btn, 'aria-pressed', i === selectedIdx ? 'true' : 'false');
       btn.classList.remove('hover:border-accent/60', 'hover:bg-white/5');
       if (i === q.correctIndex) {
         btn.classList.add('border-accent', 'bg-accent/15', 'text-on-background');
+        appendOutcomeBadge(
+          btn,
+          '✓',
+          'text-accent',
+          i === selectedIdx ? labels.optionSelectedCorrect : labels.optionCorrect
+        );
       } else if (i === selectedIdx && !isCorrect) {
         btn.classList.add('border-rose-400/70', 'bg-rose-500/15', 'text-on-surface-variant');
+        appendOutcomeBadge(btn, '✗', 'text-error', labels.optionSelectedIncorrect);
       } else {
         btn.classList.add('opacity-60');
       }
     });
 
+    if (!feedbackEl.id) {
+      feedbackEl.id = FEEDBACK_DEFAULT_ID;
+    }
+    setAttr(feedbackEl, 'tabindex', '-1');
+
     if (isCorrect) {
-      feedbackEl.className =
-        'rounded-xl p-3 text-sm leading-relaxed border border-accent/40 bg-accent/10 text-on-background';
+      feedbackEl.className = `rounded-xl p-3 text-sm leading-relaxed border border-accent/40 bg-accent/10 text-on-background ${FEEDBACK_FOCUS_CLASSES}`;
       feedbackEl.textContent = `${labels.correct} ${q.explanation}`;
     } else {
-      feedbackEl.className =
-        'rounded-xl p-3 text-sm leading-relaxed border border-rose-400/40 bg-rose-500/10 text-on-background';
+      feedbackEl.className = `rounded-xl p-3 text-sm leading-relaxed border border-rose-400/40 bg-rose-500/10 text-on-background ${FEEDBACK_FOCUS_CLASSES}`;
       feedbackEl.textContent = `${labels.incorrect} ${q.explanation}`;
     }
+    setAttr(nextBtn, 'aria-describedby', feedbackEl.id);
     nextBtn.classList.remove('hidden');
-    focusElement(nextBtn);
+    focusElement(feedbackEl);
   }
 
   function showSummary() {
