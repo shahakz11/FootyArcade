@@ -144,9 +144,13 @@ class _ContrastAccessibilityMixin:
         return self._browser, self._port
 
     def _new_context(self, browser, **kwargs):
-        from tests._playwright_e2e_helpers import install_external_route_blocker
+        from tests._playwright_e2e_helpers import (
+            install_external_route_blocker,
+            pin_clock_to_committed_puzzle_date,
+        )
 
         ctx = browser.new_context(**kwargs)
+        pin_clock_to_committed_puzzle_date(ctx)
         install_external_route_blocker(ctx)
         return ctx
 
