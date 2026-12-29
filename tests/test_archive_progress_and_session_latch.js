@@ -91,6 +91,17 @@ function createDomElement(tagName = 'DIV', id = '') {
       else el.children.push(child);
       return child;
     },
+    removeChild(child) {
+      const idx = el.children.indexOf(child);
+      if (idx >= 0) el.children.splice(idx, 1);
+      child.parentElement = null;
+      child.parentNode = null;
+      return child;
+    },
+    remove() {
+      const p = el.parentNode || el.parentElement;
+      if (p && typeof p.removeChild === 'function') p.removeChild(el);
+    },
     addEventListener(type, fn) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(fn);
@@ -171,7 +182,7 @@ function createEnv(opts = {}) {
     readyState: 'loading',
     title: 'Playmaker',
     documentElement: {
-      lang: pathname.startsWith('/es/') ? 'es' : 'en',
+      lang: pathname.startsWith('/es/') ? 'es' : pathname.startsWith('/pt/') ? 'pt' : 'en',
       style: { setProperty() {} },
     },
     head,
@@ -1064,7 +1075,7 @@ function run() {
       assert.strictEqual(replayEv.days_ago, ttToday - 8);
       assert.strictEqual(replayEv.extraDetails, 'surface: end_modal_cta');
 
-      // Exhaustion / curNum === 1 fallback keeps daily_all_done_cta hub button and never links to _p0.html
+      // curNum === 1 wraps bi-directionally to newest unplayed newer archive puzzle (ttToday - 1) and never links to _p0.html
       modal.show({
         gameId: 'top_transfers',
         puzzleNum: 1,
@@ -1074,24 +1085,47 @@ function run() {
         isBackInTime: true,
         isRestore: true,
       });
-      assert.strictEqual(
-        ctaWrap.innerHTML.includes('fa-modal-next-archive-cta'),
-        false,
-        `${lang}: curNum=1 must not render archive primary CTA`
+      const expectedWrapNum = ttToday - 1;
+      assert.ok(
+        ctaWrap.innerHTML.includes('id="fa-modal-next-archive-cta"') &&
+          ctaWrap.innerHTML.includes(`href="top_transfers_p${expectedWrapNum}.html"`) &&
+          ctaWrap.innerHTML.includes(`${expectedCtaPrefix}${expectedWrapNum}`),
+        `${lang}: curNum=1 must wrap bi-directionally to newest unplayed archive puzzle #${expectedWrapNum}`
       );
       assert.strictEqual(
         ctaWrap.innerHTML.includes('_p0.html'),
         false,
         `${lang}: modal must never link to puzzle 0`
       );
-      assert.ok(
-        ctaWrap.innerHTML.includes('id="fa-modal-all-done-cta"'),
-        `${lang}: curNum=1 must keep daily_all_done_cta hub button`
+      assert.strictEqual(
+        ctaWrap.innerHTML.includes(`_p${ttToday}.html`),
+        false,
+        `${lang}: modal must never link to today's puzzle #${ttToday}`
       );
 
-      // All older puzzles down to 1 already played -> falls back to daily_all_done_cta
+      // Older puzzles 1..9 played while newer puzzles (11..ttToday-1) remain unplayed -> wraps to ttToday - 1
       for (let p = 1; p <= 8; p++) {
         ttStorage.recordResult(p, true, 10, 10, true, 'win');
+      }
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 10,
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: true,
+        isRestore: true,
+      });
+      assert.ok(
+        ctaWrap.innerHTML.includes('id="fa-modal-next-archive-cta"') &&
+          ctaWrap.innerHTML.includes(`href="top_transfers_p${expectedWrapNum}.html"`) &&
+          ctaWrap.innerHTML.includes(`${expectedCtaPrefix}${expectedWrapNum}`),
+        `${lang}: exhausted older puzzles must wrap to newest unplayed archive puzzle #${expectedWrapNum}`
+      );
+
+      // All archive puzzles 1..ttToday-1 played (mix of archive=true and daily=false) -> falls back cleanly to daily_all_done_cta
+      for (let p = 10; p < ttToday; p++) {
+        ttStorage.recordResult(p, true, 10, 10, p % 2 === 0, 'win');
       }
       modal.show({
         gameId: 'top_transfers',
@@ -1105,53 +1139,259 @@ function run() {
       assert.strictEqual(
         ctaWrap.innerHTML.includes('fa-modal-next-archive-cta'),
         false,
-        `${lang}: exhausted older archive puzzles must fall back to daily_all_done_cta`
+        `${lang}: all archive puzzles 1..today-1 played must fall back to daily_all_done_cta`
       );
       assert.ok(ctaWrap.innerHTML.includes('id="fa-modal-all-done-cta"'));
     }
 
-    // Daily mode (!isBackInTimeModal) sweep still renders scorecard share CTAs
-    const dailyModalEl = createDomElement('DIV', 'result-modal');
-    const dailyCard = createDomElement('DIV', 'modal-card');
-    const dailyTitle = createDomElement('H3', 'modal-title');
-    const dailyCtaWrap = createDomElement('DIV', 'fa-modal-next-game-wrap');
-    dailyCard.classList.add('modal-card');
-    dailyCard.appendChild(dailyTitle);
-    dailyCard.appendChild(dailyCtaWrap);
-    dailyModalEl.appendChild(dailyCard);
-    dailyModalEl.firstElementChild = dailyCard;
-    const dailyEnv = createEnv({
-      pathname: '/games/top_transfers.html',
-      elements: {
-        'result-modal': dailyModalEl,
-        'modal-title': dailyTitle,
-        'fa-modal-next-game-wrap': dailyCtaWrap,
-      },
-    });
-    seedAllDailySweep(dailyEnv.sandbox.FootyUI);
-    const dailyModal = new dailyEnv.sandbox.FootyUI.FootyModal({
-      modalId: 'result-modal',
-      titleId: 'modal-title',
-    });
-    dailyModal.show({
-      gameId: 'top_transfers',
-      won: true,
-      score: 10,
-      maxScore: 10,
-      isBackInTime: false,
-      isRestore: true,
-    });
-    assert.ok(
-      dailyCtaWrap.innerHTML.includes('fa-modal-share-scorecard-btn'),
-      'Daily-mode 12/12 sweep must preserve scorecard share CTA'
-    );
-    assert.strictEqual(
-      dailyCtaWrap.innerHTML.includes('fa-modal-next-archive-cta'),
-      false,
-      'Daily-mode sweep must not render archive primary CTA'
-    );
+    // 10b. Post-sweep archive post-game bar (#fa-template-next-game-cta & #fa-inline-next-game-cta) chains archive_next in EN/ES/PT
+    for (const [lang, prefix, expectedCtaPrefix] of [
+      ['en', '/games/', 'PLAY NEXT ARCHIVE: PUZZLE #'],
+      ['es', '/es/games/', 'SIGUIENTE ARCHIVO: PUZZLE #'],
+      ['pt', '/pt/games/', 'PRÓXIMO ARQUIVO: DESAFIO #'],
+    ]) {
+      // Variant A: template reopen button (#fa-template-next-game-cta)
+      const modalEl = createDomElement('DIV', 'result-modal');
+      const modalCard = createDomElement('DIV', 'modal-card');
+      const titleEl = createDomElement('H3', 'modal-title');
+      const ctaWrap = createDomElement('DIV', 'fa-modal-next-game-wrap');
+      const reopenParent = createDomElement('DIV', 'reopen-parent');
+      const reopenBtn = createDomElement('BUTTON', 'reopen-modal-btn');
+      reopenParent.appendChild(reopenBtn);
+      modalCard.classList.add('modal-card');
+      modalCard.appendChild(titleEl);
+      modalCard.appendChild(ctaWrap);
+      modalEl.appendChild(modalCard);
+      modalEl.firstElementChild = modalCard;
+
+      const env = createEnv({
+        pathname: `${prefix}top_transfers_p1.html`,
+        consentAccepted: true,
+        elements: {
+          'result-modal': modalEl,
+          'modal-title': titleEl,
+          'fa-modal-next-game-wrap': ctaWrap,
+          'reopen-modal-btn': reopenBtn,
+        },
+      });
+      const { FootyUI } = env.sandbox;
+      seedAllDailySweep(FootyUI);
+      const ttToday = FootyUI.getGamePuzzleNum('top_transfers');
+      const ttStorage = new FootyUI.FootyStorage('top_transfers');
+      ttStorage.recordResult(1, true, 10, 10, true, 'win');
+      const expectedNext = ttToday - 1;
+
+      const modal = new FootyUI.FootyModal({ modalId: 'result-modal', titleId: 'modal-title' });
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 1,
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: true,
+        isRestore: true,
+      });
+
+      const templateCta = reopenParent.querySelector('#fa-template-next-game-cta');
+      assert.ok(templateCta, `${lang}: #fa-template-next-game-cta must render on archive page`);
+      assert.strictEqual(
+        templateCta.href,
+        `top_transfers_p${expectedNext}.html`,
+        `${lang}: #fa-template-next-game-cta must wrap to newest unplayed archive puzzle #${expectedNext}`
+      );
+      assert.ok(
+        templateCta.innerHTML.includes(`${expectedCtaPrefix}${expectedNext}`) &&
+          templateCta.innerHTML.includes('M5 12h14m-7-7 7 7-7 7'),
+        `${lang}: #fa-template-next-game-cta must show localized archive label and forward arrow icon`
+      );
+      env.beaconCalls.length = 0;
+      templateCta.dispatchEvent('click');
+      const templateEv = env.beaconCalls
+        .flatMap((c) => (c.parsed?.events ? c.parsed.events : c.parsed ? [c.parsed] : []))
+        .find((e) => e.eventName === 'archive_replay_click');
+      assert.ok(
+        templateEv,
+        `${lang}: clicking #fa-template-next-game-cta must emit archive_replay_click`
+      );
+      assert.strictEqual(templateEv.gameId, 'top_transfers');
+      assert.strictEqual(templateEv.days_ago, ttToday - expectedNext);
+
+      // Variant B: inline summary card (#fa-inline-next-game-cta)
+      const inlineSummary = createDomElement('DIV', 'inline-summary-card');
+      const inlineShareBtn = createDomElement('BUTTON', 'inline-share-btn');
+      inlineSummary.appendChild(inlineShareBtn);
+      const inlineModalEl = createDomElement('DIV', 'result-modal');
+      const inlineCard = createDomElement('DIV', 'modal-card');
+      const inlineTitle = createDomElement('H3', 'modal-title');
+      const inlineCtaWrap = createDomElement('DIV', 'fa-modal-next-game-wrap');
+      inlineCard.classList.add('modal-card');
+      inlineCard.appendChild(inlineTitle);
+      inlineCard.appendChild(inlineCtaWrap);
+      inlineModalEl.appendChild(inlineCard);
+      inlineModalEl.firstElementChild = inlineCard;
+
+      const inlineEnv = createEnv({
+        pathname: `${prefix}top_transfers_p1.html`,
+        consentAccepted: true,
+        elements: {
+          'result-modal': inlineModalEl,
+          'modal-title': inlineTitle,
+          'fa-modal-next-game-wrap': inlineCtaWrap,
+          'inline-summary-card': inlineSummary,
+          'inline-share-btn': inlineShareBtn,
+        },
+      });
+      seedAllDailySweep(inlineEnv.sandbox.FootyUI);
+      const inlineStorage = new inlineEnv.sandbox.FootyUI.FootyStorage('top_transfers');
+      inlineStorage.recordResult(1, true, 10, 10, true, 'win');
+      const inlineModal = new inlineEnv.sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      inlineModal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 1,
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: true,
+        isRestore: true,
+      });
+      const inlineCta = inlineSummary.querySelector('#fa-inline-next-game-cta');
+      assert.ok(inlineCta, `${lang}: #fa-inline-next-game-cta must render on archive page`);
+      assert.strictEqual(inlineCta.href, `top_transfers_p${expectedNext}.html`);
+      inlineEnv.beaconCalls.length = 0;
+      inlineCta.dispatchEvent('click');
+      const inlineEv = inlineEnv.beaconCalls
+        .flatMap((c) => (c.parsed?.events ? c.parsed.events : c.parsed ? [c.parsed] : []))
+        .find((e) => e.eventName === 'archive_replay_click');
+      assert.ok(
+        inlineEv,
+        `${lang}: clicking #fa-inline-next-game-cta must emit archive_replay_click`
+      );
+      assert.strictEqual(inlineEv.days_ago, ttToday - expectedNext);
+
+      // Exhaust all archive puzzles -> post-game bar falls back cleanly to BACK TO HUB (daily_all_done)
+      for (let p = 1; p < ttToday; p++) {
+        ttStorage.recordResult(p, true, 10, 10, true, 'win');
+      }
+      templateCta.remove();
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 1,
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: true,
+        isRestore: true,
+      });
+      const hubTemplateCta = reopenParent.querySelector('#fa-template-next-game-cta');
+      assert.ok(
+        hubTemplateCta && hubTemplateCta.getAttribute('data-cta-mode') === 'all_done',
+        `${lang}: exhausted archive puzzles must fall back to daily_all_done in post-game bar`
+      );
+    }
+
+    // 10c. Daily mode (!isBackInTimeModal) sweep renders scorecard share CTAs + secondary Play Archive CTA in EN/ES/PT, and omits Play Archive when all archive puzzles are completed
+    for (const [lang, prefix, expectedPlayArchiveLabel] of [
+      ['en', '/games/', 'Play Archive'],
+      ['es', '/es/games/', 'Jugar Archivo'],
+      ['pt', '/pt/games/', 'Jogar Arquivo'],
+    ]) {
+      const dailyModalEl = createDomElement('DIV', 'result-modal');
+      const dailyCard = createDomElement('DIV', 'modal-card');
+      const dailyTitle = createDomElement('H3', 'modal-title');
+      const dailyCtaWrap = createDomElement('DIV', 'fa-modal-next-game-wrap');
+      const sweepArchiveCtaEl = createDomElement('A', 'fa-modal-sweep-archive-cta');
+      dailyCtaWrap.querySelector = (sel) => {
+        if (
+          sel === '#fa-modal-sweep-archive-cta' &&
+          dailyCtaWrap.innerHTML.includes('fa-modal-sweep-archive-cta')
+        ) {
+          return sweepArchiveCtaEl;
+        }
+        return null;
+      };
+      dailyCard.classList.add('modal-card');
+      dailyCard.appendChild(dailyTitle);
+      dailyCard.appendChild(dailyCtaWrap);
+      dailyModalEl.appendChild(dailyCard);
+      dailyModalEl.firstElementChild = dailyCard;
+      const dailyEnv = createEnv({
+        pathname: `${prefix}top_transfers.html`,
+        consentAccepted: true,
+        elements: {
+          'result-modal': dailyModalEl,
+          'modal-title': dailyTitle,
+          'fa-modal-next-game-wrap': dailyCtaWrap,
+        },
+      });
+      seedAllDailySweep(dailyEnv.sandbox.FootyUI);
+      const ttToday = dailyEnv.sandbox.FootyUI.getGamePuzzleNum('top_transfers');
+      const dailyModal = new dailyEnv.sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      dailyModal.show({
+        gameId: 'top_transfers',
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: false,
+        isRestore: true,
+      });
+      assert.ok(
+        dailyCtaWrap.innerHTML.includes('fa-modal-share-scorecard-btn') &&
+          dailyCtaWrap.innerHTML.includes('fa-modal-share-scorecard-image-btn'),
+        `${lang}: Daily-mode 12/12 sweep must preserve scorecard share & image primary CTAs`
+      );
+      assert.strictEqual(
+        dailyCtaWrap.innerHTML.includes('fa-modal-next-archive-cta'),
+        false,
+        `${lang}: Daily-mode sweep must not render archive primary CTA`
+      );
+      assert.ok(
+        dailyCtaWrap.innerHTML.includes('id="fa-modal-sweep-archive-cta"') &&
+          dailyCtaWrap.innerHTML.includes(`href="top_transfers_p${ttToday - 1}.html"`) &&
+          dailyCtaWrap.innerHTML.includes(expectedPlayArchiveLabel) &&
+          dailyCtaWrap.innerHTML.includes('id="fa-modal-all-done-cta"'),
+        `${lang}: Daily-mode 12/12 sweep must render secondary Play Archive CTA alongside BACK TO HUB`
+      );
+      dailyEnv.beaconCalls.length = 0;
+      sweepArchiveCtaEl.dispatchEvent('click');
+      const sweepArchiveEv = dailyEnv.beaconCalls
+        .flatMap((c) => (c.parsed?.events ? c.parsed.events : c.parsed ? [c.parsed] : []))
+        .find((e) => e.eventName === 'archive_replay_click');
+      assert.ok(
+        sweepArchiveEv && sweepArchiveEv.days_ago === 1,
+        `${lang}: clicking secondary Play Archive CTA must emit archive_replay_click`
+      );
+
+      // Zero unplayed archive puzzles -> omit secondary Play Archive CTA and keep BACK TO HUB
+      const dailyStorage = new dailyEnv.sandbox.FootyUI.FootyStorage('top_transfers');
+      for (let p = 1; p < ttToday; p++) {
+        dailyStorage.recordResult(p, true, 10, 10, true, 'win');
+      }
+      dailyModal.show({
+        gameId: 'top_transfers',
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: false,
+        isRestore: true,
+      });
+      assert.strictEqual(
+        dailyCtaWrap.innerHTML.includes('fa-modal-sweep-archive-cta'),
+        false,
+        `${lang}: Daily-mode sweep with zero unplayed archive puzzles must omit Play Archive CTA`
+      );
+      assert.ok(
+        dailyCtaWrap.innerHTML.includes('id="fa-modal-all-done-cta"'),
+        `${lang}: Daily-mode sweep with zero unplayed archive puzzles must keep BACK TO HUB`
+      );
+    }
     console.log(
-      '  ✓ 10. Post-sweep archive modal CTA promotes next unplayed older puzzle, emits archive_replay_click, falls back cleanly, and preserves daily sweep share CTAs'
+      '  ✓ 10. Unified archive chaining: bi-directional wrap-around, archive post-game bar CTA, and daily sweep secondary Play Archive CTA'
     );
   }
 
