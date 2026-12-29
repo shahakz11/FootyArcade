@@ -2027,6 +2027,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             local_screenshots: dict[str, dict[str, Any]] = {}
             local_celebration: dict[str, Any] = {}
 
+            embedded_daily_utc_date = _get_embedded_puzzle_utc_date(
+                "top_transfers", "games/top_transfers.html"
+            )
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
                 try:
@@ -2045,6 +2048,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         page, guard = open_guarded_page(ctx)
+                        page.clock.install(time=f"{embedded_daily_utc_date}T12:00:00Z")
 
                         for route in ALL_ROUTES:
                             guard.clear()
@@ -2513,6 +2517,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
+                        desktop_embedded_date = _get_embedded_puzzle_utc_date(
+                            "top_transfers", "games/top_transfers.html"
+                        )
+                        desktop_page.clock.install(time=f"{desktop_embedded_date}T12:00:00Z")
                         for route in ALL_ROUTES:
                             desktop_guard.clear()
                             rkind = route_fold_kind(route)
