@@ -6236,7 +6236,7 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
 
     faq_items_html = "\n".join(
         f"""                    <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
-                        <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
+                        <summary class="min-h-[44px] cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>{html_lib.escape(q)}</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
