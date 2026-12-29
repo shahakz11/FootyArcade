@@ -3130,6 +3130,42 @@ def _build_club_faqs(cfg, rec, is_es):
     ]
 
 
+_PT_COUNTRY_MASC_ARTICLE = {
+    "Brasil",
+    "Uruguai",
+    "Paraguai",
+    "Chile",
+    "Equador",
+    "Peru",
+    "México",
+    "Canadá",
+    "Japão",
+}
+_PT_COUNTRY_FEM_ARTICLE = {
+    "Argentina",
+    "Espanha",
+    "França",
+    "Alemanha",
+    "Itália",
+    "Inglaterra",
+    "Holanda",
+    "Colômbia",
+    "Bélgica",
+    "Croácia",
+}
+
+
+def _pt_country_de(name: str, *, uppercase: bool = False) -> str:
+    """Return idiomatic PT-BR preposition ('do'/'da'/'de') for a country name."""
+    if name in _PT_COUNTRY_MASC_ARTICLE:
+        prep = "do"
+    elif name in _PT_COUNTRY_FEM_ARTICLE:
+        prep = "da"
+    else:
+        prep = "de"
+    return prep.upper() if uppercase else prep
+
+
 def _build_nation_faqs(cfg, rec, is_es):
     is_pt = is_es == "pt"
     is_es_bool = is_es is True or is_es == "es"
@@ -3147,6 +3183,7 @@ def _build_nation_faqs(cfg, rec, is_es):
     top1 = rec["top_transfers"][1] if len(rec["top_transfers"]) > 1 else top0
     titles_count = cfg["titles_count"]
     if is_pt:
+        de_prep = _pt_country_de(name)
         if titles_count > 0:
             wc_q = f"Quantas Copas do Mundo o {name} já venceu e em quais anos?"
             wc_a = (
@@ -3154,20 +3191,20 @@ def _build_nation_faqs(cfg, rec, is_es):
                 f"({cfg['title_years']}) e é destaque na central lusófona de seleções do Playmaker."
             )
         else:
-            wc_q = f"Qual é a melhor campanha histórica de {name} em Copas do Mundo?"
+            wc_q = f"Qual é a melhor campanha histórica {de_prep} {name} em Copas do Mundo?"
             wc_a = (
-                f"A melhor campanha de {name} em Copas do Mundo é o 3º lugar (1966), além do título "
+                f"A melhor campanha {de_prep} {name} em Copas do Mundo é o 3º lugar (1966), além do título "
                 f"da Eurocopa 2016, sendo uma das seleções em destaque no Playmaker rumo à Copa de 2026."
             )
         return [
             (
-                f"Qual é a transferência mais cara de um jogador de {name} no Playmaker?",
+                f"Qual é a transferência mais cara de um jogador {de_prep} {name} no Playmaker?",
                 f"Atualizado até junho de 2026 no Transfermarkt, {top0['player_name']} lidera {name} com {top0['fee_str']} rumo ao {top0['to_club']} ({top0['year']}), à frente de {top1['player_name']} ({top1['fee_str']}, {top1['to_club']}, {top1['year']}).",
             ),
             (wc_q, wc_a),
             (
-                f"Como a nacionalidade de {name} é validada no Passaporte FC?",
-                f"O Playmaker valida a nacionalidade esportiva FIFA principal registrada no Transfermarkt ({rec['tracked_players_count']:,} jogadores de {name} indexados), evitando ambiguidade de dupla cidadania.",
+                f"Como a nacionalidade {de_prep} {name} é validada no Passaporte FC?",
+                f"O Playmaker valida a nacionalidade esportiva FIFA principal registrada no Transfermarkt ({rec['tracked_players_count']:,} jogadores {de_prep} {name} indexados), evitando ambiguidade de dupla cidadania.",
             ),
             (
                 f"Em quais modos diários em português posso testar meu conhecimento sobre {name}?",
@@ -3408,9 +3445,8 @@ def build_entity_micro_trivia_payload(
             prompt = f"Name {target_count} verified {entity_name} record signings or club legends"
     elif entity_type == "nation":
         if is_pt:
-            prompt = (
-                f"Cite {target_count} estrelas ou lendas verificadas da Seleção de {entity_name}"
-            )
+            de_prep = _pt_country_de(entity_name)
+            prompt = f"Cite {target_count} estrelas ou lendas verificadas da Seleção {de_prep} {entity_name}"
         elif is_es:
             prompt = f"Nombra {target_count} figuras o leyendas verificadas de {entity_name}"
         else:
@@ -4291,26 +4327,28 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     )
 
     if is_pt:
-        title = f"Trivia de {name}: Transferências e Lendas | Playmaker"
+        de_prep = _pt_country_de(name)
+        de_upper = _pt_country_de(name, uppercase=True)
+        title = f"Trivia {de_prep} {name}: Transferências e Lendas | Playmaker"
         if len(title) > 60:
-            title = f"Trivia de {name}: Copa e Transferências | Playmaker"
+            title = f"Trivia {de_prep} {name}: Copa e Transferências | Playmaker"
         if titles_count > 0:
             description = (
-                f"Jogue trivia da Seleção do {name} ({titles_count} Copas do Mundo) com dados do "
+                f"Jogue trivia da Seleção {de_prep} {name} ({titles_count} Copas do Mundo) com dados do "
                 f"Transfermarkt: transferência recorde {top0['player_name']} ({top0['fee_str']}), lendas e jogos diários."
             )
             wc_kpi = ("COPAS DO MUNDO", f"{titles_count} ({cfg['title_years']})")
             badge_text = f"CAMPEÃ DO MUNDO · {titles_count}★"
         else:
             description = (
-                f"Jogue trivia da Seleção de {name} com dados do Transfermarkt: transferência recorde "
+                f"Jogue trivia da Seleção {de_prep} {name} com dados do Transfermarkt: transferência recorde "
                 f"{top0['player_name']} ({top0['fee_str']}), lendas verificadas e jogos diários."
             )
             wc_kpi = ("MELHOR COPA", "3º lugar (1966)")
             badge_text = "SELEÇÃO LUSÓFONA · COPA 2026"
-        h1_html = f'SELEÇÃO DE <span class="text-primary-container neon-text-glow">{_esc(name.upper())}</span>'
+        h1_html = f'SELEÇÃO {de_upper} <span class="text-primary-container neon-text-glow">{_esc(name.upper())}</span>'
         subtitle = pt_copy.get("blurb_pt", cfg["blurb_en"])
-        tactics_title = f"DICAS TÁTICAS PARA TABULEIROS DE {name.upper()}"
+        tactics_title = f"DICAS TÁTICAS PARA TABULEIROS {de_upper} {name.upper()}"
         tactics_body = pt_copy.get("tactics_pt", cfg["tactics_en"])
         kpis = [
             wc_kpi,
@@ -4321,9 +4359,9 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                 f"{rec['wc_winners_count']} Copa · {rec['ucl_winners_count']} UCL",
             ),
         ]
-        transfers_h2 = f"TOP {len(rec['top_transfers'])} TRANSFERÊNCIAS MAIS CARAS DE {name.upper()} (TRANSFERMARKT)"
+        transfers_h2 = f"TOP {len(rec['top_transfers'])} TRANSFERÊNCIAS MAIS CARAS {de_upper} {name.upper()} (TRANSFERMARKT)"
         transfers_pill = "TRANSFERÊNCIAS DEFINITIVAS · EUROS (€)"
-        legends_h2 = f"LENDAS E CAMPEÕES VERIFICADOS DE {name.upper()}"
+        legends_h2 = f"LENDAS E CAMPEÕES VERIFICADOS {de_upper} {name.upper()}"
         legends_pill = "REGISTRO DE TÍTULOS · TRANSFERMARKT + WIKIDATA"
         play_h2 = f"MODOS DIÁRIOS EM PORTUGUÊS PARA {name.upper()}"
         explore_h2 = "EXPLORE CLUBES, SELEÇÕES E LIGAS EM PORTUGUÊS"
@@ -4440,7 +4478,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         "sameAs": [cfg["country_wikidata_url"]],
     }
     team_name = (
-        f"Seleção de futebol de {name}"
+        f"Seleção de futebol {_pt_country_de(name)} {name}"
         if is_pt
         else (f"Selección de fútbol de {name}" if is_es else f"{name} national football team")
     )
@@ -4627,7 +4665,9 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         explore_h2=explore_h2,
         explore_entries=explore_entries,
         itemlist_name=(
-            f"Modos de Trivia de {name}" if (is_es or is_pt) else f"{name} World Cup Trivia Modes"
+            f"Modos de Trivia {_pt_country_de(name)} {name}"
+            if is_pt
+            else (f"Modos de Trivia de {name}" if is_es else f"{name} World Cup Trivia Modes")
         ),
         og_image_slug=f"nation-{cfg['slug']}",
         extra_graph_nodes=(country_node, sports_team_node),
