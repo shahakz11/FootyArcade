@@ -1175,8 +1175,8 @@ async function runTests() {
       );
       assert.strictEqual(
         enPack.length,
-        64,
-        `${relPath}: EN daily pack must contain 64 URLs, got ${enPack.length}`
+        65,
+        `${relPath}: EN daily pack must contain 65 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1199,8 +1199,8 @@ async function runTests() {
       );
       assert.strictEqual(
         esPack.length,
-        64,
-        `${relPath}: ES daily pack must contain 64 URLs, got ${esPack.length}`
+        65,
+        `${relPath}: ES daily pack must contain 65 URLs, got ${esPack.length}`
       );
       assert.ok(ptPack.includes('/pt/'), `${relPath}: PT daily pack must include '/pt/'`);
       assert.ok(!ptPack.includes('/'), `${relPath}: PT daily pack must not include '/'`);
@@ -1237,8 +1237,8 @@ async function runTests() {
       }
       assert.strictEqual(
         ptPack.length,
-        64,
-        `${relPath}: PT daily pack must contain 64 URLs, got ${ptPack.length}`
+        65,
+        `${relPath}: PT daily pack must contain 65 URLs, got ${ptPack.length}`
       );
       const ptToastGeneric = lobbySandbox.FootyLobby.getOfflinePackErrorToast('pt', 'network');
       const ptToastQuota = lobbySandbox.FootyLobby.getOfflinePackErrorToast(
@@ -1256,7 +1256,7 @@ async function runTests() {
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches /, /es/, and /pt/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 57 localized URLs including /games.json and footy-lobby-critical.min.css'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches /, /es/, and /pt/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 58 localized URLs including /games.json and footy-lobby-critical.min.css'
     );
   }
 

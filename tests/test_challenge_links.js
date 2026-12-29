@@ -802,7 +802,20 @@ function createEnv({
   assert.ok(challengeBackBtn, 'Challenge Back button must exist');
   challengeBackBtn.onclick();
   assert.strictEqual(envEs.clipboardWrites.length, 1, 'Challenge Back must trigger share');
-  const urlMatch = envEs.clipboardWrites[0].match(/https:\/\/\S+/);
+  const sharedBackText = envEs.clipboardWrites[0];
+  assert.ok(
+    sharedBackText.includes('⚽ Playmaker Duelo · '),
+    `Challenge Back ES text must start with H2H header:\n${sharedBackText}`
+  );
+  assert.ok(
+    sharedBackText.includes('¡Superaste a Lucía!'),
+    `Challenge Back ES text must include opponent verdict:\n${sharedBackText}`
+  );
+  assert.ok(
+    sharedBackText.includes('Diego: 9/10 vs Lucía: 8/10'),
+    `Challenge Back ES text must include both scores:\n${sharedBackText}`
+  );
+  const urlMatch = sharedBackText.match(/https:\/\/\S+/);
   assert.ok(urlMatch, 'Shared text must include canonical permalink');
   const sharedParsed = new URL(urlMatch[0]);
   assert.strictEqual(sharedParsed.pathname, '/es/games/top_transfers_p97.html');
@@ -2405,6 +2418,115 @@ function createEnv({
 
     console.log(
       '✓ 13. Double-loss ties (Give Up vs out-of-lives) & loss lives omission (EN/ES) verified'
+    );
+  }
+
+  // ── 14. Challenge Back (#fa-challenge-back-btn) unified H2H share copy across EN/ES/PT,
+  //        named/unnamed, tie-breakers, lower-is-better (club_connect), and solo opt-out ──
+  {
+    const envCodec = createEnv();
+
+    // Named & unnamed verdicts across EN / ES / PT via #fa-challenge-back-btn
+    const scenarios = [
+      {
+        lang: 'en',
+        path: '/games/passport_fc_p88.html',
+        gameId: 'passport_fc',
+        challenger: {
+          score: 10,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'win',
+          name: 'Alex',
+          rarityScore: 42,
+        },
+        player: { score: 10, maxScore: 10, lives: 3, won: true, outcome: 'win', rarityScore: 19 },
+        expectedHeader: '⚽ Playmaker H2H · ',
+        expectedVerdict: 'You beat Alex! (Won on Rarity)',
+        expectedScores: 'You: 10/10 vs Alex: 10/10',
+      },
+      {
+        lang: 'es',
+        path: '/es/games/played_with_p55.html',
+        gameId: 'played_with',
+        challenger: { score: 5, maxScore: 5, lives: 3, outcome: 'win', name: '', solveTimeSec: 30 },
+        player: { score: 5, maxScore: 5, lives: 3, won: true, outcome: 'win', solveTimeSec: 75 },
+        expectedHeader: '⚽ Playmaker Duelo · ',
+        expectedVerdict: '¡Te superaron! (Perdido por Tiempo)',
+        expectedScores: 'Tú: 5/5 vs Amigo: 5/5',
+      },
+      {
+        lang: 'pt',
+        path: '/pt/games/club_connect_p42.html',
+        gameId: 'club_connect',
+        challenger: { score: 4, maxScore: 5, lives: 2, outcome: 'win', name: 'Ney' },
+        player: { score: 2, maxScore: 5, lives: 4, won: true, outcome: 'win' },
+        expectedHeader: '⚽ Playmaker Duelo · ',
+        expectedVerdict: 'Você venceu Ney!',
+        expectedScores: 'Você: 2/5 dicas vs Ney: 4/5 dicas',
+      },
+    ];
+
+    for (const sc of scenarios) {
+      const encoded = envCodec.FootyUI.encodeChallengePayload(sc.challenger);
+      const mEnv = createEnv({
+        url: `https://playmaker.best${sc.path}#c=${encoded}`,
+        lang: sc.lang,
+      });
+      const modal = new mEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+      modal.show({
+        gameId: sc.gameId,
+        puzzleNum: Number(sc.path.match(/_p(\d+)\.html/)[1]),
+        ...sc.player,
+        url: `https://playmaker.best${sc.path}`,
+      });
+      const backBtn = mEnv.doc.getElementById('fa-challenge-back-btn');
+      assert.ok(backBtn, `${sc.lang}: #fa-challenge-back-btn must exist`);
+      backBtn.onclick();
+      assert.strictEqual(mEnv.clipboardWrites.length, 1, `${sc.lang}: Challenge Back must copy`);
+      const text = mEnv.clipboardWrites[0];
+      assert.ok(text.includes(sc.expectedHeader), `${sc.lang}: expected H2H header in:\n${text}`);
+      assert.ok(text.includes(sc.expectedVerdict), `${sc.lang}: expected verdict in:\n${text}`);
+      assert.ok(text.includes(sc.expectedScores), `${sc.lang}: expected scores in:\n${text}`);
+      assert.ok(
+        text.includes('#c='),
+        `${sc.lang}: expected #c= counter-challenge link in:\n${text}`
+      );
+
+      // Verify explicit solo opt-out (h2h: false) never emits H2H copy even during active duel
+      const solo = mEnv.FootyUI.buildShareText({
+        gameId: sc.gameId,
+        puzzleNum: Number(sc.path.match(/_p(\d+)\.html/)[1]),
+        ...sc.player,
+        url: `https://playmaker.best${sc.path}`,
+        h2h: false,
+      });
+      assert.ok(
+        !solo.includes('Playmaker H2H') && !solo.includes('Playmaker Duelo'),
+        `${sc.lang}: h2h: false must fall back to solo copy`
+      );
+    }
+
+    // Verify solo fallback when no H2H duel is active
+    const soloEnv = createEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      lang: 'en',
+    });
+    const soloText = soloEnv.FootyUI.buildShareText({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 9,
+      maxScore: 10,
+      lives: 4,
+    });
+    assert.ok(
+      soloText.includes('⚽ Playmaker: Top Transfers #97') && !soloText.includes('Playmaker H2H'),
+      'Without an active duel, buildShareText must emit standard solo copy'
+    );
+
+    console.log(
+      '✓ 14. Challenge Back unified H2H share copy (EN/ES/PT, named/unnamed, tie-breakers, club_connect, solo opt-out) verified'
     );
   }
   console.log('ALL CHALLENGE LINK TESTS PASSED!');
