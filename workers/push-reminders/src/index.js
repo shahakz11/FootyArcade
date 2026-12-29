@@ -1,7 +1,12 @@
 // Playmaker Stateless Daily Web Push Reminders Worker (Cloudflare Workers + D1 + 15-min Cron)
 // Zero-PII design: stores only anonymous push endpoint, keys, local HH:MM, IANA timezone, and locale.
 
-import { base64UrlDecode, sendWebPushNotification } from './vapid.js';
+import {
+  base64UrlDecode,
+  createVapidContext,
+  DEFAULT_PUSH_TIMEOUT_MS,
+  sendWebPushNotification,
+} from './vapid.js';
 
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,7 +25,8 @@ const ALLOWED_PUSH_HOST_SUFFIXES = [
   '.notify.windows.com',
 ];
 
-export const MAX_DISPATCHES_PER_TICK = 40;
+export const MAX_DISPATCHES_PER_TICK = 20;
+export const DISPATCH_CONCURRENCY = 5;
 export const CATCHUP_WINDOW_MINUTES = 90;
 export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 20;
 export const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -32,7 +38,82 @@ export function resetRateLimitStore() {
   _rateLimitStore.clear();
 }
 
-export function isValidTimeZone(tz) {
+function createLocalTimeFormatter(timeZone) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatPartsWithFormatter(formatter, date) {
+  const parts = formatter.formatToParts(date);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hour = map.hour === '24' ? '00' : map.hour || '00';
+  const minute = map.minute || '00';
+  return {
+    hhmm: `${hour}:${minute}`,
+    dateKey: `${map.year}-${map.month}-${map.day}`,
+    minutesOfDay: Number(hour) * 60 + Number(minute),
+  };
+}
+
+export function createTimeZoneCache(nowDate = null) {
+  const nowMs = nowDate instanceof Date ? nowDate.getTime() : null;
+  const validByTz = new Map();
+  const formatterByTz = new Map();
+  const localNowByTz = new Map();
+
+  function isValid(tz) {
+    if (typeof tz !== 'string' || !tz.trim() || tz.length > 80) return false;
+    const clean = tz.trim();
+    if (validByTz.has(clean)) return validByTz.get(clean);
+    try {
+      const formatter = createLocalTimeFormatter(clean);
+      validByTz.set(clean, true);
+      formatterByTz.set(clean, formatter);
+      return true;
+    } catch {
+      validByTz.set(clean, false);
+      return false;
+    }
+  }
+
+  function getLocalParts(date, tz) {
+    const d = date instanceof Date ? date : new Date(date);
+    const clean = String(tz || '').trim();
+    const isNow = nowMs !== null && d.getTime() === nowMs;
+    if (isNow && localNowByTz.has(clean)) {
+      return localNowByTz.get(clean);
+    }
+    let formatter = formatterByTz.get(clean);
+    if (!formatter) {
+      formatter = createLocalTimeFormatter(clean);
+      formatterByTz.set(clean, formatter);
+      validByTz.set(clean, true);
+    }
+    const result = formatPartsWithFormatter(formatter, d);
+    if (isNow) {
+      localNowByTz.set(clean, result);
+    }
+    return result;
+  }
+
+  return {
+    isValid,
+    getLocalParts,
+  };
+}
+
+export function isValidTimeZone(tz, timeZoneCache = null) {
+  if (timeZoneCache) return timeZoneCache.isValid(tz);
   if (typeof tz !== 'string' || !tz.trim() || tz.length > 80) return false;
   try {
     new Intl.DateTimeFormat('en-GB', { timeZone: tz.trim() });
@@ -113,28 +194,11 @@ export async function subscriptionStorageKey(endpoint) {
   return `${SUB_PREFIX}${hex}`;
 }
 
-export function getLocalTimeParts(date, timeZone) {
+export function getLocalTimeParts(date, timeZone, timeZoneCache = null) {
+  if (timeZoneCache) return timeZoneCache.getLocalParts(date, timeZone);
   const d = date instanceof Date ? date : new Date(date);
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d);
-  const map = {};
-  for (const p of parts) {
-    if (p.type !== 'literal') map[p.type] = p.value;
-  }
-  const hour = map.hour === '24' ? '00' : map.hour || '00';
-  const minute = map.minute || '00';
-  return {
-    hhmm: `${hour}:${minute}`,
-    dateKey: `${map.year}-${map.month}-${map.day}`,
-    minutesOfDay: Number(hour) * 60 + Number(minute),
-  };
+  const formatter = createLocalTimeFormatter(String(timeZone || '').trim());
+  return formatPartsWithFormatter(formatter, d);
 }
 
 export function getUtcDateKey(date) {
@@ -156,7 +220,8 @@ export function isDueInWindow(
   recordTime,
   timeZone,
   lastSentUtcDate,
-  windowMinutes = CATCHUP_WINDOW_MINUTES
+  windowMinutes = CATCHUP_WINDOW_MINUTES,
+  timeZoneCache = null
 ) {
   const nowDate = now instanceof Date ? now : new Date(now);
   const utcDate = getUtcDateKey(nowDate);
@@ -165,7 +230,7 @@ export function isDueInWindow(
   }
   const [targetH, targetM] = recordTime.split(':').map(Number);
   const targetMinutes = targetH * 60 + targetM;
-  const current = getLocalTimeParts(nowDate, timeZone);
+  const current = getLocalTimeParts(nowDate, timeZone, timeZoneCache);
   const utcMinutesOfDay = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
 
   // UTC+ early-morning guard: if local calendar date is ahead of the active UTC puzzle day,
@@ -184,7 +249,7 @@ export function isDueInWindow(
       deltaMinutes = wrappedDelta;
       // Reminder belonged to the previous local/UTC date before midnight rollover
       const prevDate = new Date(nowDate.getTime() - (wrappedDelta + 1) * 60_000);
-      deliveryDateKey = getLocalTimeParts(prevDate, timeZone).dateKey;
+      deliveryDateKey = getLocalTimeParts(prevDate, timeZone, timeZoneCache).dateKey;
       deliveryUtcDate = getUtcDateKey(prevDate);
     } else {
       return { due: false, dateKey: current.dateKey, utcDate };
@@ -488,6 +553,19 @@ export async function handleScheduled(event, env, deps = {}) {
     Number.isFinite(Number(deps.windowMinutes)) && Number(deps.windowMinutes) >= 0
       ? Number(deps.windowMinutes)
       : CATCHUP_WINDOW_MINUTES;
+  const concurrency = Math.max(
+    1,
+    Math.min(
+      batchLimit,
+      Number.isFinite(Number(deps.concurrency)) && Number(deps.concurrency) > 0
+        ? Math.floor(Number(deps.concurrency))
+        : DISPATCH_CONCURRENCY
+    )
+  );
+  const pushTimeoutMs =
+    Number.isFinite(Number(deps.pushTimeoutMs)) && Number(deps.pushTimeoutMs) > 0
+      ? Number(deps.pushTimeoutMs)
+      : DEFAULT_PUSH_TIMEOUT_MS;
 
   const vapid = {
     subject: env?.VAPID_SUBJECT || 'mailto:support@playmaker.best',
@@ -508,38 +586,67 @@ export async function handleScheduled(event, env, deps = {}) {
     return stats;
   }
 
+  const timeZoneCache = createTimeZoneCache(now);
+  const activeUtcDate = getUtcDateKey(now);
+  const utcMinutesOfDay = now.getUTCHours() * 60 + now.getUTCMinutes();
+  // Outside the UTC midnight rollover catch-up edge, deliveryUtcDate is always activeUtcDate,
+  // so rows already sent or played for activeUtcDate can be skipped directly in D1.
+  const canPreFilterActiveUtcDate = utcMinutesOfDay > windowMinutes + 1;
+
   const dueBatch = [];
   let offset = 0;
 
   while (dueBatch.length < batchLimit) {
-    const queryResult = await env.PUSH_DB.prepare(
-      `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
-              last_sent_date, last_sent_utc_date, last_played_utc_date
-       FROM push_subscriptions
-       ORDER BY updated_at ASC, endpoint_hash ASC
-       LIMIT ? OFFSET ?`
-    )
-      .bind(D1_PAGE_SIZE, offset)
-      .all();
+    const queryResult = canPreFilterActiveUtcDate
+      ? await env.PUSH_DB.prepare(
+          `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
+                  last_sent_date, last_sent_utc_date, last_played_utc_date
+           FROM push_subscriptions
+           WHERE (last_sent_utc_date IS NULL OR last_sent_utc_date != ?)
+             AND (last_sent_utc_date IS NOT NULL OR last_sent_date IS NULL OR last_sent_date != ?)
+             AND (last_played_utc_date IS NULL OR last_played_utc_date != ?)
+           ORDER BY updated_at ASC, endpoint_hash ASC
+           LIMIT ? OFFSET ?`
+        )
+          .bind(activeUtcDate, activeUtcDate, activeUtcDate, D1_PAGE_SIZE, offset)
+          .all()
+      : await env.PUSH_DB.prepare(
+          `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
+                  last_sent_date, last_sent_utc_date, last_played_utc_date
+           FROM push_subscriptions
+           ORDER BY updated_at ASC, endpoint_hash ASC
+           LIMIT ? OFFSET ?`
+        )
+          .bind(D1_PAGE_SIZE, offset)
+          .all();
 
     const rows = Array.isArray(queryResult?.results) ? queryResult.results : [];
     if (rows.length === 0) break;
 
     for (const row of rows) {
       stats.checked += 1;
-      if (
-        !row?.endpoint_hash ||
-        !isValidPushEndpoint(row.endpoint) ||
-        !isValidP256dh(row.p256dh) ||
-        !isValidAuthSecret(row.auth) ||
-        !isValidTimeZone(row.time_zone)
-      ) {
+      if (!row?.endpoint_hash || !isValidTimeZone(row.time_zone, timeZoneCache)) {
         continue;
       }
 
       const effectiveLastSent = row.last_sent_utc_date || row.last_sent_date || null;
-      const check = isDueInWindow(now, row.time, row.time_zone, effectiveLastSent, windowMinutes);
+      const check = isDueInWindow(
+        now,
+        row.time,
+        row.time_zone,
+        effectiveLastSent,
+        windowMinutes,
+        timeZoneCache
+      );
       if (!check.due) continue;
+
+      if (
+        !isValidPushEndpoint(row.endpoint) ||
+        !isValidP256dh(row.p256dh) ||
+        !isValidAuthSecret(row.auth)
+      ) {
+        continue;
+      }
 
       if (row.last_played_utc_date && row.last_played_utc_date === check.utcDate) {
         stats.suppressed += 1;
@@ -555,31 +662,61 @@ export async function handleScheduled(event, env, deps = {}) {
     offset += rows.length;
   }
 
-  const writeStatements = [];
+  if (dueBatch.length === 0) {
+    return stats;
+  }
+
+  const vapidContext = createVapidContext({
+    ...vapid,
+    nowSec: Math.floor(now.getTime() / 1000),
+  });
   const updatedAt = now.toISOString();
 
-  for (const { row, dateKey, utcDate } of dueBatch) {
-    const payload = buildNotificationPayload(row.locale);
-    stats.dispatched += 1;
-    try {
-      const result = await sendPush({
-        subscription: {
-          endpoint: row.endpoint,
-          keys: { p256dh: row.p256dh, auth: row.auth },
-        },
-        payload,
-        vapid,
-      });
+  for (let i = 0; i < dueBatch.length; i += concurrency) {
+    const chunk = dueBatch.slice(i, i + concurrency);
+    const chunkResults = await Promise.all(
+      chunk.map(async ({ row, dateKey, utcDate }) => {
+        const payload = buildNotificationPayload(row.locale);
+        stats.dispatched += 1;
+        try {
+          const result = await sendPush({
+            subscription: {
+              endpoint: row.endpoint,
+              keys: { p256dh: row.p256dh, auth: row.auth },
+            },
+            payload,
+            vapid,
+            vapidContext,
+            timeoutMs: pushTimeoutMs,
+          });
+          return { row, dateKey, utcDate, result, error: null };
+        } catch (err) {
+          return { row, dateKey, utcDate, result: null, error: err };
+        }
+      })
+    );
 
-      if (result && (result.status === 404 || result.status === 410)) {
-        writeStatements.push(
+    const chunkStatements = [];
+    for (const { row, dateKey, utcDate, result, error } of chunkResults) {
+      if (error) {
+        logger.error(
+          JSON.stringify({
+            event: 'push_dispatch_error',
+            endpoint_hash: row.endpoint_hash,
+            status: 0,
+            error: error?.name || 'Error',
+          })
+        );
+        stats.failed += 1;
+      } else if (result && (result.status === 404 || result.status === 410)) {
+        chunkStatements.push(
           env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
             row.endpoint_hash
           )
         );
         stats.deleted += 1;
       } else if (result && result.ok) {
-        writeStatements.push(
+        chunkStatements.push(
           env.PUSH_DB.prepare(
             'UPDATE push_subscriptions SET last_sent_date = ?, last_sent_utc_date = ?, updated_at = ? WHERE endpoint_hash = ?'
           ).bind(dateKey, utcDate, updatedAt, row.endpoint_hash)
@@ -596,25 +733,25 @@ export async function handleScheduled(event, env, deps = {}) {
         );
         stats.failed += 1;
       }
-    } catch (err) {
-      logger.error(
-        JSON.stringify({
-          event: 'push_dispatch_error',
-          endpoint_hash: row.endpoint_hash,
-          status: 0,
-          error: err?.name || 'Error',
-        })
-      );
-      stats.failed += 1;
     }
-  }
 
-  if (writeStatements.length > 0) {
-    if (typeof env.PUSH_DB.batch === 'function') {
-      await env.PUSH_DB.batch(writeStatements);
-    } else {
-      for (const stmt of writeStatements) {
-        await stmt.run();
+    if (chunkStatements.length > 0) {
+      try {
+        if (typeof env.PUSH_DB.batch === 'function') {
+          await env.PUSH_DB.batch(chunkStatements);
+        } else {
+          for (const stmt of chunkStatements) {
+            await stmt.run();
+          }
+        }
+      } catch (err) {
+        logger.error(
+          JSON.stringify({
+            event: 'push_db_checkpoint_error',
+            batch_size: chunkStatements.length,
+            error: err?.name || 'Error',
+          })
+        );
       }
     }
   }
