@@ -446,6 +446,22 @@ function selectPuzzleIndex(manifestOrPuzzles, parsed) {
   return Math.max(0, Math.min(total - 1, page - 1));
 }
 
+function isPassAndPlayUrl() {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      !window.location ||
+      typeof window.location.search !== 'string'
+    ) {
+      return false;
+    }
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'pass-and-play';
+  } catch (_) {
+    return false;
+  }
+}
+
 function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles, replay) {
   const isStatic = getStaticLeagueSlug() === slug;
   const useReplay =
@@ -458,6 +474,8 @@ function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles, replay) {
           activeState.slug === slug
         );
   const replaySuffix = useReplay ? '&replay=1' : '';
+  const modeSuffix = isPassAndPlayUrl() ? '&mode=pass-and-play' : '';
+  const suffix = `${replaySuffix}${modeSuffix}`;
   if (gameId === 'linem_up' && manifestOrPuzzles) {
     let mid = '';
     if (Array.isArray(manifestOrPuzzles)) {
@@ -472,13 +490,13 @@ function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles, replay) {
     }
     if (mid) {
       return isStatic
-        ? `?match=${encodeURIComponent(mid)}${replaySuffix}`
-        : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}${replaySuffix}`;
+        ? `?match=${encodeURIComponent(mid)}${suffix}`
+        : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}${suffix}`;
     }
   }
   return isStatic
-    ? `?p=${index + 1}${replaySuffix}`
-    : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}${replaySuffix}`;
+    ? `?p=${index + 1}${suffix}`
+    : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}${suffix}`;
 }
 
 const lmIcon = (name, size = 16) =>
