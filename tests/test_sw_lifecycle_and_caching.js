@@ -865,12 +865,13 @@ async function runTests() {
     console.log('✓ 6. sw.js ignores non-GET and non-HTTP requests');
   }
 
-  // 7. CACHE_DAILY_PACK message handler caches same-origin HTML under canonical keys, versioned JS/JSON under exact query keys, ignores cross-origin/failures, and replies with DAILY_PACK_STATUS
+  // 7. CACHE_DAILY_PACK message handler caches same-origin HTML and /games.json under canonical keys, refreshes them with cache: 'no-cache', reuses cached immutable assets, ignores cross-origin/failures, and replies with DAILY_PACK_STATUS
   {
     let inFlight = 0;
     let maxConcurrent = 0;
     let dayTag = 'day1';
     let failTopTransfers = false;
+    let failGamesCatalogMode = null;
     const fetchedUrls = [];
     const fetchedRequests = [];
     const harness = createSwHarness(async (url, options) => {
@@ -880,6 +881,14 @@ async function runTests() {
       maxConcurrent = Math.max(maxConcurrent, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 5));
       inFlight -= 1;
+      if (url.includes('/games.json')) {
+        if (failGamesCatalogMode === '500') {
+          return createMockResponse('Catalog Error', { status: 500 });
+        }
+        if (failGamesCatalogMode === 'network') {
+          throw new Error('Catalog network failure');
+        }
+      }
       if (url.includes('fail_game') || (failTopTransfers && url.includes('top_transfers.html'))) {
         return createMockResponse('Error', { status: 500 });
       }
@@ -889,6 +898,7 @@ async function runTests() {
     const urls = [
       '/games/top_transfers.html?utm_source=test',
       '/games/club_connect.html',
+      '/games.json?utm_source=daily_pack',
       '/games/engines/top_transfers.min.js?v=41',
       '/games/engines/club_connect.min.js?v=41',
       '/games/footy-engine-kit.min.js?v=41',
@@ -906,8 +916,8 @@ async function runTests() {
     assert.strictEqual(res.replies.length, 1, 'CACHE_DAILY_PACK must reply with DAILY_PACK_STATUS');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(res.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 8,
-      totalCount: 8,
+      cachedCount: 9,
+      totalCount: 9,
       ready: true,
       dateKey: '2026-12-24',
     });
@@ -928,6 +938,20 @@ async function runTests() {
       'Initial HTML cache entry must store Day 1 response body'
     );
     assert.ok(
+      cacheMap.has('https://playmaker.best/games.json'),
+      '/games.json must be stored under canonical pathname key (stripping query string)'
+    );
+    assert.strictEqual(
+      cacheMap.has('https://playmaker.best/games.json?utm_source=daily_pack'),
+      false,
+      '/games.json must not be stored under a query-qualified cache key'
+    );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games.json')._body,
+      'body:day1:https://playmaker.best/games.json?utm_source=daily_pack',
+      'Initial /games.json cache entry must store Day 1 response body'
+    );
+    assert.ok(
       cacheMap.has('https://playmaker.best/games/engines/top_transfers.min.js?v=41'),
       'Versioned engine JS must be stored under exact query key'
     );
@@ -944,8 +968,8 @@ async function runTests() {
       'Header logo must be stored under exact URL in active CACHE_NAME'
     );
 
-    // Repeat CACHE_DAILY_PACK on Day D+1 must fetch HTML routes from network with cache: 'no-cache'
-    // and update CACHE_NAME, while making zero network fetches for already-cached non-HTML assets
+    // Repeat CACHE_DAILY_PACK on Day D+1 must fetch HTML routes and /games.json from network with
+    // cache: 'no-cache' and update CACHE_NAME, while making zero network fetches for already-cached immutable assets
     dayTag = 'day2';
     const fetchedBeforeRepeat = fetchedRequests.length;
     const repeatRes = await harness.dispatchMessage({
@@ -953,6 +977,7 @@ async function runTests() {
       urls: [
         '/games/top_transfers.html',
         '/games/club_connect.html',
+        '/games.json',
         '/assets/playmaker_header_logo.png',
         '/games/chunks/modal-IKRWIHBK.js',
         '/games/engines/top_transfers.min.js?v=41',
@@ -961,8 +986,8 @@ async function runTests() {
     });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(repeatRes.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 5,
-      totalCount: 5,
+      cachedCount: 6,
+      totalCount: 6,
       ready: true,
       dateKey: '2026-12-25',
     });
@@ -970,16 +995,17 @@ async function runTests() {
     assert.deepStrictEqual(
       repeatFetches.map((r) => r.url).sort(),
       [
+        'https://playmaker.best/games.json',
         'https://playmaker.best/games/club_connect.html',
         'https://playmaker.best/games/top_transfers.html',
       ],
-      'Repeat CACHE_DAILY_PACK must refresh HTML routes from network and make zero network fetches for already-cached ?v= assets, /games/chunks/*.js, and /assets/playmaker_header_logo.png'
+      'Repeat CACHE_DAILY_PACK must refresh HTML routes and /games.json from network and make zero network fetches for already-cached ?v= assets, /games/chunks/*.js, and /assets/playmaker_header_logo.png'
     );
     for (const req of repeatFetches) {
       assert.strictEqual(
         req.options?.cache,
         'no-cache',
-        `HTML refresh fetch for ${req.url} must use cache: 'no-cache'`
+        `Daily-mutable refresh fetch for ${req.url} must use cache: 'no-cache'`
       );
     }
     assert.strictEqual(
@@ -992,19 +1018,31 @@ async function runTests() {
       'body:day2:https://playmaker.best/games/club_connect.html',
       'Repeat CACHE_DAILY_PACK must overwrite club_connect HTML with Day D+1 response'
     );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games.json')._body,
+      'body:day2:https://playmaker.best/games.json',
+      'Repeat CACHE_DAILY_PACK must overwrite cached /games.json with Day D+1 response'
+    );
 
-    // Partial failure during HTML refresh must not overwrite existing cached HTML and reports ready: false
+    // Partial failure (HTTP 500) during daily-mutable refresh must not overwrite existing cached HTML or /games.json and reports ready: false
     failTopTransfers = true;
+    failGamesCatalogMode = '500';
     const partialRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
-      urls: ['/games/top_transfers.html', '/games/fail_game.html', '/games/played_with.html'],
+      urls: [
+        '/games/top_transfers.html',
+        '/games.json',
+        '/games/fail_game.html',
+        '/games/played_with.html',
+      ],
       dateKey: '2026-12-26',
     });
     failTopTransfers = false;
+    failGamesCatalogMode = null;
     assert.deepStrictEqual(JSON.parse(JSON.stringify(partialRes.replies[0])), {
       type: 'DAILY_PACK_STATUS',
       cachedCount: 1,
-      totalCount: 3,
+      totalCount: 4,
       ready: false,
       dateKey: '2026-12-26',
     });
@@ -1013,12 +1051,50 @@ async function runTests() {
       'body:day2:https://playmaker.best/games/top_transfers.html',
       'Failed HTML refresh must preserve existing cached HTML instead of overwriting with an error response'
     );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games.json')._body,
+      'body:day2:https://playmaker.best/games.json',
+      'Failed /games.json HTTP 500 refresh must preserve existing cached /games.json'
+    );
     assert.ok(
       cacheMap.has('https://playmaker.best/games/played_with.html'),
       'Partial failure must not prevent other games from being cached'
     );
+
+    // Network error during /games.json refresh must preserve cached /games.json, report ready: false, and remain readable offline
+    failGamesCatalogMode = 'network';
+    const networkErrRes = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/games.json', '/games/played_with.html'],
+      dateKey: '2026-12-27',
+    });
+    assert.strictEqual(
+      networkErrRes.replies[0].ready,
+      false,
+      'Network error must report ready: false'
+    );
+    assert.strictEqual(networkErrRes.replies[0].cachedCount, 1);
+    assert.strictEqual(networkErrRes.replies[0].totalCount, 2);
+    assert.ok(
+      networkErrRes.replies[0].error.includes('Catalog network failure'),
+      'Network error must be reported in DAILY_PACK_STATUS.error'
+    );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games.json')._body,
+      'body:day2:https://playmaker.best/games.json',
+      'Failed /games.json network refresh must preserve existing cached /games.json'
+    );
+    const offlineCatalogRes = await harness.dispatchFetch('https://playmaker.best/games.json?v=99');
+    assert.strictEqual(offlineCatalogRes.response.status, 200);
+    assert.strictEqual(
+      offlineCatalogRes.response._body,
+      'body:day2:https://playmaker.best/games.json',
+      'Preserved /games.json must remain readable offline via canonical pathname key'
+    );
+    failGamesCatalogMode = null;
+
     console.log(
-      '✓ 7. sw.js CACHE_DAILY_PACK refreshes HTML with cache: no-cache, reuses cached non-HTML assets, filters cross-origin, and preserves cached HTML on partial failure'
+      '✓ 7. sw.js CACHE_DAILY_PACK refreshes HTML and /games.json with cache: no-cache, reuses cached immutable assets, filters cross-origin, and preserves cached entries on partial failure'
     );
   }
 
