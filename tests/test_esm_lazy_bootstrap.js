@@ -893,14 +893,16 @@ async function runScenario(name) {
     });
     env.doc.documentElement.lang = 'es';
     const injectedScripts = [];
-    let simulateCacheHit = false;
+    const cacheChecks = [];
+    let isCachedInStorage = false;
+    let simulateScriptSuccess = false;
     const origAppend = env.doc.head.appendChild.bind(env.doc.head);
     env.doc.head.appendChild = (el) => {
       origAppend(el);
       if (el && el.tagName === 'SCRIPT' && el.src) {
         injectedScripts.push(el.src);
         Promise.resolve().then(() => {
-          if (simulateCacheHit) {
+          if (simulateScriptSuccess) {
             env.win.FootyI18n.TRANSLATIONS.es.feedback_submit_btn = 'Enviar';
             env.win.FootyI18n.TRANSLATIONS.es.settings_subtitle = 'PREFERENCIAS DE PANTALLA';
             el.onload && el.onload();
@@ -926,6 +928,12 @@ async function runScenario(name) {
     };
     attachGlobals(env);
     globalThis.HTMLScriptElement = function HTMLScriptElement() {};
+    globalThis.caches = {
+      async match(req) {
+        cacheChecks.push(req);
+        return isCachedInStorage ? { status: 200 } : undefined;
+      },
+    };
     Object.defineProperty(globalThis.navigator, 'onLine', {
       configurable: true,
       get: () => false,
@@ -938,24 +946,44 @@ async function runScenario(name) {
     const settingsBtn = env.doc.getElementById('fa-settings-btn');
     assert.ok(settingsBtn, 'footy-shell.min.js must mount #fa-settings-btn');
 
-    // 1. Offline cache miss: must still attempt modal i18n load and open modal without blocking/throwing
+    // 1. Offline cache miss: must check Cache Storage and skip script injection (avoiding HTTP 503 console error)
+    env.dispatchClick(settingsBtn);
+    await flushMicrotasks();
+    assert.strictEqual(
+      cacheChecks.length,
+      1,
+      'Offline _ensureI18n must check caches.match() before injecting modal i18n script'
+    );
+    assert.strictEqual(
+      cacheChecks[0],
+      '../games/footy-i18n-modals.es.min.js?v=173',
+      `Expected caches.match() URL to mirror shell version, got ${cacheChecks[0]}`
+    );
+    assert.strictEqual(
+      injectedScripts.length,
+      0,
+      'Offline _ensureI18n must NOT inject modal i18n script when caches.match() misses'
+    );
+    const settingsModal = env.doc.getElementById('fa-settings-modal');
+    assert.ok(settingsModal, 'Settings modal must still open on offline modal i18n cache miss');
+
+    // 2. Offline cache hit whose script load fails: must attempt load without blocking and allow _once retry
+    isCachedInStorage = true;
     env.dispatchClick(settingsBtn);
     await flushMicrotasks();
     assert.strictEqual(
       injectedScripts.length,
       1,
-      'Offline _ensureI18n must attempt to load footy-i18n-modals.es.min.js even when navigator.onLine === false'
+      'Offline _ensureI18n must inject footy-i18n-modals.es.min.js when caches.match() hits'
     );
     assert.strictEqual(
       injectedScripts[0],
       '../games/footy-i18n-modals.es.min.js?v=173',
       `Expected modal i18n script src to mirror shell version, got ${injectedScripts[0]}`
     );
-    const settingsModal = env.doc.getElementById('fa-settings-modal');
-    assert.ok(settingsModal, 'Settings modal must still open on offline modal i18n cache miss');
 
-    // 2. Subsequent open with cache hit while still offline: _once cleared the failed promise and retries
-    simulateCacheHit = true;
+    // 3. Subsequent open with cache hit + script load success while still offline: _once cleared the failed promise and retries
+    simulateScriptSuccess = true;
     env.dispatchClick(settingsBtn);
     await flushMicrotasks();
     assert.strictEqual(
