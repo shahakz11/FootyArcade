@@ -3259,6 +3259,27 @@ vm.createContext(sandbox);
                         f"defined only in {defining_bundles}, but route loads {loaded}",
                     )
 
+    def test_no_legacy_light_theme_selectors_in_source_or_templates(self):
+        """Light mode is the bare CSS default; forbid [data-theme='light'] selectors in src/ and templates/."""
+        pattern = re.compile(r"""data-theme=['"]light['"]""")
+        offenders = []
+        for base_dir in ("src", "templates"):
+            full_base = os.path.join(ROOT_DIR, base_dir)
+            for walk_root, _dirs, files in os.walk(full_base):
+                for fname in sorted(files):
+                    fpath = os.path.join(walk_root, fname)
+                    rel = os.path.relpath(fpath, ROOT_DIR)
+                    with open(fpath, encoding="utf-8", errors="ignore") as f:
+                        for lineno, line in enumerate(f, start=1):
+                            if pattern.search(line):
+                                offenders.append(f"{rel}:{lineno}: {line.strip()}")
+        self.assertEqual(
+            offenders,
+            [],
+            "Found legacy [data-theme='light'] selectors in src/ or templates/:\n"
+            + "\n".join(offenders),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

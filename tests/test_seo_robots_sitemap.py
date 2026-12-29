@@ -3132,8 +3132,8 @@ class TestSocialSharePngHelper(unittest.TestCase):
             save_social_share_png,
         )
 
-        banner_path = os.path.join(self.root_dir, "assets", "marketing", "banner_ad_16_9.png")
-        self.assertTrue(os.path.exists(banner_path), "Source banner_ad_16_9.png must exist")
+        banner_path = os.path.join(self.root_dir, "assets", "marketing", "banner_ad_16_9.webp")
+        self.assertTrue(os.path.exists(banner_path), "Source banner_ad_16_9.webp must exist")
 
         with tempfile.TemporaryDirectory() as tmpdir:
             out_path = os.path.join(tmpdir, "social_share.png")
