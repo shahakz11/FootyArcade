@@ -280,10 +280,16 @@ _INSTALL_FETCH_TRACKER_JS = """() => {
 _WAIT_DEFERRED_STYLES_JS = """() => new Promise((resolve) => {
     const deadline = performance.now() + 3000;
     const step = () => {
-        const pending = Array.from(
+        const pendingStyles = Array.from(
             document.querySelectorAll('link[rel="stylesheet"][onload]')
         ).some((link) => link.media === 'print');
-        if (!pending || performance.now() >= deadline) {
+        const supportForm =
+            document.getElementById('report-bug-form') ||
+            document.getElementById('contact-form');
+        const pendingSupportCss = Boolean(
+            supportForm && supportForm.dataset.supportFormBound !== '1'
+        );
+        if ((!pendingStyles && !pendingSupportCss) || performance.now() >= deadline) {
             requestAnimationFrame(() => resolve(true));
             return;
         }
