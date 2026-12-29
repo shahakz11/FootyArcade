@@ -1,0 +1,207 @@
+name: Auto-Merge Eligible PRs
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+      - unlabeled
+  workflow_dispatch:
+    inputs:
+      merge_method:
+        description: 'Merge method to enable for eligible open PRs (SQUASH, MERGE, or REBASE)'
+        type: choice
+        required: false
+        default: 'SQUASH'
+        options:
+          - SQUASH
+          - MERGE
+          - REBASE
+
+permissions: {}
+
+concurrency:
+  group: >-
+    auto-merge-prs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  enable_auto_merge:
+    name: Enable Auto-Merge on Eligible PRs Targeting main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+        !github.event.pull_request.draft &&
+        (github.event.action != 'unlabeled' ||
+          github.event.label.name == 'no-auto-merge' ||
+          github.event.label.name == 'do-not-merge'))
+    steps:
+      - name: Enable native GitHub auto-merge
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MERGE_METHOD: ${{ inputs.merge_method || 'SQUASH' }}
+        with:
+          # Prefer PR_AUTO_UPDATE_TOKEN so auto_merge_enabled webhooks trigger auto-update-prs.yml.
+          github-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN || github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const repoFullName = `${owner}/${repo}`;
+            const OPT_OUT_LABELS = new Set(['no-auto-merge', 'do-not-merge']);
+            const VALID_MERGE_METHODS = new Set(['SQUASH', 'MERGE', 'REBASE']);
+
+            const rawMethod = String(process.env.MERGE_METHOD || 'SQUASH').toUpperCase();
+            const mergeMethod = VALID_MERGE_METHODS.has(rawMethod) ? rawMethod : 'SQUASH';
+
+            const ENABLE_AUTO_MERGE_MUTATION = `
+              mutation($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
+                enablePullRequestAutoMerge(
+                  input: { pullRequestId: $pullRequestId, mergeMethod: $mergeMethod }
+                ) {
+                  pullRequest {
+                    number
+                    autoMergeRequest {
+                      mergeMethod
+                    }
+                  }
+                }
+              }
+            `;
+
+            const openPrs =
+              context.eventName === 'pull_request' && context.payload.pull_request
+                ? [context.payload.pull_request]
+                : await github.paginate(github.rest.pulls.list, {
+                    owner,
+                    repo,
+                    state: 'open',
+                    base: 'main',
+                    per_page: 100,
+                  });
+
+            let enabledCount = 0;
+            let mergedCount = 0;
+            let skippedCount = 0;
+            let failedCount = 0;
+
+            for (const pr of openPrs) {
+              const headRepo = pr.head?.repo?.full_name || '';
+              if (headRepo !== repoFullName) {
+                core.info(`Skipping PR #${pr.number} (${pr.title}): external fork (${headRepo || 'unknown'}).`);
+                skippedCount++;
+                continue;
+              }
+              if (pr.draft) {
+                core.info(`Skipping PR #${pr.number} (${pr.title}): draft PR.`);
+                skippedCount++;
+                continue;
+              }
+              if (pr.auto_merge) {
+                core.info(`Skipping PR #${pr.number} (${pr.title}): auto-merge already enabled.`);
+                skippedCount++;
+                continue;
+              }
+              const optOutLabel = (pr.labels || []).find((label) =>
+                OPT_OUT_LABELS.has(String(label?.name || '').toLowerCase())
+              );
+              if (optOutLabel) {
+                core.info(
+                  `Skipping PR #${pr.number} (${pr.title}): opt-out label '${optOutLabel.name}' present.`
+                );
+                skippedCount++;
+                continue;
+              }
+
+              let nodeId = pr.node_id;
+              let headSha = pr.head?.sha;
+              if (!nodeId) {
+                try {
+                  const { data } = await github.rest.pulls.get({
+                    owner,
+                    repo,
+                    pull_number: pr.number,
+                  });
+                  nodeId = data.node_id;
+                  headSha = data.head?.sha || headSha;
+                } catch (getError) {
+                  const status = getError?.status || 'unknown';
+                  if (status === 401) {
+                    core.setFailed(
+                      `Authentication error (401) fetching PR #${pr.number}. Check PR_AUTO_UPDATE_TOKEN.`
+                    );
+                    return;
+                  }
+                  core.warning(
+                    `Could not fetch PR #${pr.number} [HTTP ${status}]: ${getError?.message || getError}`
+                  );
+                  failedCount++;
+                  continue;
+                }
+              }
+
+              try {
+                await github.graphql(ENABLE_AUTO_MERGE_MUTATION, {
+                  pullRequestId: nodeId,
+                  mergeMethod,
+                });
+                core.info(`Enabled ${mergeMethod} auto-merge on PR #${pr.number} (${pr.title}).`);
+                enabledCount++;
+              } catch (error) {
+                const status = error?.status || 'unknown';
+                const message = String(error?.message || error);
+                const lowerMsg = message.toLowerCase();
+
+                if (status === 401) {
+                  core.setFailed(
+                    `Authentication error (401) enabling auto-merge on PR #${pr.number}. Check PR_AUTO_UPDATE_TOKEN.`
+                  );
+                  return;
+                }
+                if (lowerMsg.includes('already enabled') || lowerMsg.includes('already has auto-merge')) {
+                  core.info(`Skipping PR #${pr.number} (${pr.title}): auto-merge already enabled.`);
+                  skippedCount++;
+                  continue;
+                }
+                if (lowerMsg.includes('clean status')) {
+                  core.info(
+                    `PR #${pr.number} (${pr.title}) is already in clean status; merging directly via ${mergeMethod}...`
+                  );
+                  try {
+                    await github.rest.pulls.merge({
+                      owner,
+                      repo,
+                      pull_number: pr.number,
+                      merge_method: mergeMethod.toLowerCase(),
+                      ...(headSha ? { sha: headSha } : {}),
+                    });
+                    core.info(`Merged clean PR #${pr.number} (${pr.title}) via ${mergeMethod}.`);
+                    mergedCount++;
+                  } catch (mergeError) {
+                    const mergeStatus = mergeError?.status || 'unknown';
+                    core.warning(
+                      `Could not directly merge clean PR #${pr.number} [HTTP ${mergeStatus}]: ${mergeError?.message || mergeError}`
+                    );
+                    failedCount++;
+                  }
+                  continue;
+                }
+                core.warning(
+                  `Could not enable auto-merge on PR #${pr.number} (${pr.title}) [HTTP ${status}]: ${message}`
+                );
+                failedCount++;
+              }
+            }
+
+            core.info(
+              `Summary: enabled=${enabledCount}, merged=${mergedCount}, skipped=${skippedCount}, failed=${failedCount}.`
+            );
+            if (failedCount > 0 && context.eventName === 'pull_request') {
+              core.setFailed(`Failed to enable auto-merge on ${failedCount} PR(s).`);
+            }
