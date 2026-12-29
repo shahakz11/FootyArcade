@@ -68,7 +68,7 @@ from scripts.player_catalog_cache import (
     load_canonical_player_indexes,
     load_sorted_canonical_all_players,
 )
-from scripts import build_geo_surfaces, build_offline_pages
+from scripts import build_geo_surfaces, build_offline_pages, i18n_locale
 from scripts.schedule_resolver import (
     DEFAULT_LAUNCH_DATE as SHARED_DEFAULT_LAUNCH_DATE,
     LEDGER_CUTOVER_DATE,
@@ -525,7 +525,7 @@ def render_head_metadata_and_jsonld(
                 entry["keywords"],
                 insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']description["\'][^>]*>',
             )
-        elif lang == "es":
+        elif lang != "en":
             head_html = _remove_meta_tag(head_html, "name", "keywords")
         head_html = _set_or_insert_meta_tag(
             head_html,
@@ -1246,11 +1246,6 @@ def render_game_html_for_locale(
         is_back_in_time=is_back_in_time,
     )
     head_html = _inject_locale_hreflangs(head_html, game_id)
-    if code == "es" and game_id == "linem_up":
-        head_html = head_html.replace(
-            'content="lin\'em up, line up quiz, football lineups, soccer starting xi, football trivia, playmaker, champions league lineups"',
-            'content="once inicial, quiz alineaciones historicas futbol, onces iniciales, trivia de futbol, playmaker, alineaciones champions league"',
-        )
 
     # 4. Update relative asset paths and locale-specific trust links in <body>
     if asset_depth > 1:
@@ -3508,6 +3503,43 @@ def load_anyone_but(puzzle_num, csv_path="daily_anyone_but_games.csv"):
     return game_data, extra
 
 
+_THIS_AND_THAT_PT_EXACT = {
+    "Won the Ballon d'Or": "Venceu a Bola de Ouro",
+    "Won the FIFA World Cup": "Venceu a Copa do Mundo FIFA",
+    "Won the UEFA Champions League": "Venceu a UEFA Champions League",
+    "Played in Major League Soccer (MLS)": "Jogou na Major League Soccer (MLS)",
+    "Played in the Saudi Pro League": "Jogou na Liga Saudita",
+}
+
+
+def translate_this_and_that_statement_pt(statement: str) -> str:
+    """Deterministically translates standard English This & That clue statements to PT-BR."""
+    text = str(statement or "").strip()
+    if not text:
+        return ""
+    exact = _THIS_AND_THAT_PT_EXACT.get(text)
+    if exact:
+        return exact
+    if text.startswith("Played for "):
+        club = text[len("Played for ") :].strip()
+        return f"Jogou pelo {club}"
+    rep_match = re.match(r"^Represented (.+?) internationally$", text)
+    if rep_match:
+        nation_en = rep_match.group(1).strip()
+        nation_pt = i18n_locale.translate_nationality(nation_en, "pt")
+        return f"Representou {nation_pt} pela seleção"
+    if text.startswith("Won the "):
+        trophy = text[len("Won the ") :].strip()
+        return f"Venceu {trophy}"
+    if text.startswith("Played in the "):
+        league = text[len("Played in the ") :].strip()
+        return f"Jogou na {league}"
+    if text.startswith("Played in "):
+        league = text[len("Played in ") :].strip()
+        return f"Jogou em {league}"
+    return text
+
+
 def load_this_and_that(puzzle_num, csv_path="daily_this_and_that_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the this_and_that game."""
     index = _get_csv_row_index(csv_path)
@@ -3531,12 +3563,23 @@ def load_this_and_that(puzzle_num, csv_path="daily_this_and_that_games.csv"):
         if isinstance(detail, dict) and detail.get("player_id") is not None:
             detail["player_id"] = normalize_entity_id(detail.get("player_id"))
 
+    stmt_a = row.get("statement_a", "")
+    stmt_b = row.get("statement_b", "")
+    stmt_a_pt = (row.get("statement_a_pt") or "").strip() or translate_this_and_that_statement_pt(
+        stmt_a
+    )
+    stmt_b_pt = (row.get("statement_b_pt") or "").strip() or translate_this_and_that_statement_pt(
+        stmt_b
+    )
+
     game_data = {
         "category": row.get("category", "club_club"),
-        "statement_a": row.get("statement_a", ""),
-        "statement_b": row.get("statement_b", ""),
+        "statement_a": stmt_a,
+        "statement_b": stmt_b,
         "statement_a_es": row.get("statement_a_es", ""),
         "statement_b_es": row.get("statement_b_es", ""),
+        "statement_a_pt": stmt_a_pt,
+        "statement_b_pt": stmt_b_pt,
         "total_answers": len(answer_names),
         "answer_names": answer_names,
         "answer_details": answer_details,
