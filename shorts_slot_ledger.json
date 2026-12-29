@@ -568,5 +568,34 @@
     "trigger_source": "schedule",
     "updated_at": "2026-12-29T01:08:12Z",
     "utc_date": "2026-12-29"
+  },
+  "2026-12-29|this_and_that|en": {
+    "completed_at": "2026-12-29T17:02:57Z",
+    "event_name": "schedule",
+    "lang": "en",
+    "mode": "this_and_that",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-29T17:02:57Z",
+        "run_id": "52569768971",
+        "status": "completed"
+      },
+      "tiktok": {
+        "reason": "tiktok_inbox_full",
+        "run_id": "52569768971",
+        "status": "skipped",
+        "updated_at": "2026-12-29T17:02:57Z"
+      },
+      "youtube": {
+        "completed_at": "2026-12-29T17:02:57Z",
+        "run_id": "52569768971",
+        "status": "completed"
+      }
+    },
+    "run_id": "52569768971",
+    "status": "completed",
+    "trigger_source": "schedule",
+    "updated_at": "2026-12-29T17:02:57Z",
+    "utc_date": "2026-12-29"
   }
 }
