@@ -36,6 +36,7 @@
       streak_freeze_earned: '+1 Freeze earned',
       streak_repaired_msg: 'Yesterday repaired',
       streak_risk_title: 'Your {count}-day Played Streak is at risk!',
+      streak_risk_title_one: 'Your {count}-day Played Streak is at risk!',
       streak_risk_desc: 'Complete 1 game today before {resetTime}.',
       streak_risk_play_cta: 'Play {game}',
       streak_risk_play_fallback: 'Play Next Game',
@@ -49,16 +50,19 @@
       streak_tag_frozen_grace: 'Protected',
       streak_tag_repairable: 'Repairable',
       streak_comeback_freeze_title: 'Your {count}-day Played Streak is protected!',
+      streak_comeback_freeze_title_one: 'Your {count}-day Played Streak is protected!',
       streak_comeback_freeze_desc:
         'Play 1 game today before {resetTime} to apply your Streak Freeze and keep it alive.',
       streak_comeback_frozen_desc:
         'Yesterday is covered by a Streak Freeze. Complete 1 game today before {resetTime} to extend your streak.',
       streak_comeback_play_cta: 'Play Today to Save',
       streak_comeback_repair_title: 'Your {count}-day Played Streak can be repaired!',
+      streak_comeback_repair_title_one: 'Your {count}-day Played Streak can be repaired!',
       streak_comeback_repair_desc:
         'Complete 1 yesterday archive puzzle before {resetTime} to restore your streak.',
       streak_comeback_repair_cta: "Repair Yesterday's Puzzle",
       streak_modal_repair_prompt: 'Restore your {count}-day streak',
+      streak_modal_repair_prompt_one: 'Restore your {count}-day streak',
       streak_modal_repair_cta: 'Repair Yesterday',
       rem_desc_local: 'Choose when to get reminded before the {resetTime} reset',
       backup_section_title: 'BACKUP & RESTORE',
@@ -386,6 +390,7 @@
       teammates_nat_hint_toast: 'Nationality: {nat} 💡',
       teammates_shared_clubs: 'Shared Club(s)',
       teammates_matches_together: '{count} matches together',
+      teammates_matches_together_one: '{count} match together',
       teammates_name_btn: 'SUBMIT',
       teammates_skip_btn: 'SKIP',
       teammates_guessed_badge: 'Guessed',
@@ -694,6 +699,7 @@
 
       pw_give_up_msg: 'Are you sure you want to give up? The mystery player will be revealed.',
       pw_matches_together_toast: '💡 {name} played {count} matches together!',
+      pw_matches_together_toast_one: '💡 {name} played {count} match together!',
       pw_clue_1: 'CLUE 1 · 20TH MOST FREQUENT 🔥',
       pw_clue_2: 'CLUE 2 · 10TH MOST FREQUENT 🧠',
       pw_clue_3: 'CLUE 3 · 5TH MOST FREQUENT ⚡',
@@ -754,6 +760,7 @@
       bit_today: "Today's Puzzle",
       bit_yest: 'Yesterday',
       bit_days: '{d} days ago',
+      bit_days_one: '{d} day ago',
       fee_loan: 'Loan',
       fee_ret: 'Loan Return',
       fee_free: 'Free Transfer',
@@ -790,6 +797,7 @@
       streak_freeze_earned: '+1 Escudo ganado',
       streak_repaired_msg: 'Ayer reparado',
       streak_risk_title: '¡Tu Racha Jugada de {count} días está en riesgo!',
+      streak_risk_title_one: '¡Tu Racha Jugada de {count} día está en riesgo!',
       streak_risk_desc: 'Completa 1 juego hoy antes de {resetTime}.',
       streak_risk_play_cta: 'Jugar {game}',
       streak_risk_play_fallback: 'Jugar Siguiente',
@@ -803,16 +811,19 @@
       streak_tag_frozen_grace: 'Protegida',
       streak_tag_repairable: 'Reparable',
       streak_comeback_freeze_title: '¡Tu Racha Jugada de {count} días está protegida!',
+      streak_comeback_freeze_title_one: '¡Tu Racha Jugada de {count} día está protegida!',
       streak_comeback_freeze_desc:
         'Juega 1 partida hoy antes de {resetTime} para aplicar tu Escudo de Racha y mantenerla viva.',
       streak_comeback_frozen_desc:
         'Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de {resetTime} para extender tu racha.',
       streak_comeback_play_cta: 'Jugar hoy para salvar',
       streak_comeback_repair_title: '¡Tu Racha Jugada de {count} días se puede reparar!',
+      streak_comeback_repair_title_one: '¡Tu Racha Jugada de {count} día se puede reparar!',
       streak_comeback_repair_desc:
         'Completa 1 puzzle del archivo de ayer antes de {resetTime} para restaurar tu racha.',
       streak_comeback_repair_cta: 'Reparar puzzle de ayer',
       streak_modal_repair_prompt: 'Restaura tu racha de {count} días',
+      streak_modal_repair_prompt_one: 'Restaura tu racha de {count} día',
       streak_modal_repair_cta: 'Reparar ayer',
       rem_desc_local: 'Elige cuándo recibir aviso antes del reinicio {resetTime}',
       backup_section_title: 'COPIA DE SEGURIDAD Y RESTAURACIÓN',
@@ -1139,6 +1150,7 @@
       teammates_nat_hint_toast: 'Nacionalidad: {nat} 💡',
       teammates_shared_clubs: 'Club(es) en Común',
       teammates_matches_together: '{count} partidos juntos',
+      teammates_matches_together_one: '{count} partido juntos',
       teammates_name_btn: 'ENVIAR',
       teammates_skip_btn: 'SALTAR',
       teammates_guessed_badge: 'Acertado',
@@ -1456,6 +1468,7 @@
 
       pw_give_up_msg: '¿Estás seguro de que quieres rendirte? Se revelará el jugador misterioso.',
       pw_matches_together_toast: '💡 ¡{name} jugó {count} partidos juntos!',
+      pw_matches_together_toast_one: '💡 ¡{name} jugó {count} partido juntos!',
       pw_clue_1: 'PISTA 1 · 20º MÁS FRECUENTE 🔥',
       pw_clue_2: 'PISTA 2 · 10º MÁS FRECUENTE 🧠',
       pw_clue_3: 'PISTA 3 · 5º MÁS FRECUENTE ⚡',
@@ -1517,6 +1530,7 @@
       bit_today: 'Puzzle de Hoy',
       bit_yest: 'Ayer',
       bit_days: 'Hace {d} días',
+      bit_days_one: 'Hace {d} día',
       fee_loan: 'Cesión',
       fee_ret: 'Fin de Cesión',
       fee_free: 'Traspaso Libre',
@@ -1553,6 +1567,7 @@
       streak_freeze_earned: '+1 Proteção ganha',
       streak_repaired_msg: 'Ontem recuperado',
       streak_risk_title: 'Sua sequência de {count} dias está em risco!',
+      streak_risk_title_one: 'Sua sequência de {count} dia está em risco!',
       streak_risk_desc: 'Complete 1 jogo hoje antes de {resetTime}.',
       streak_risk_play_cta: 'Jogar {game}',
       streak_risk_play_fallback: 'Jogar Próximo Jogo',
@@ -1566,16 +1581,19 @@
       streak_tag_frozen_grace: 'Protegida',
       streak_tag_repairable: 'Recuperável',
       streak_comeback_freeze_title: 'Sua sequência de {count} dias está protegida!',
+      streak_comeback_freeze_title_one: 'Sua sequência de {count} dia está protegida!',
       streak_comeback_freeze_desc:
         'Jogue 1 partida hoje antes de {resetTime} para aplicar sua Proteção de Sequência e mantê-la ativa.',
       streak_comeback_frozen_desc:
         'Ontem foi coberto por uma Proteção de Sequência. Complete 1 jogo hoje antes de {resetTime} para estender sua sequência.',
       streak_comeback_play_cta: 'Jogar Hoje para Salvar',
       streak_comeback_repair_title: 'Sua sequência de {count} dias pode ser recuperada!',
+      streak_comeback_repair_title_one: 'Sua sequência de {count} dia pode ser recuperada!',
       streak_comeback_repair_desc:
         'Complete 1 desafio de ontem no arquivo antes de {resetTime} para restaurar sua sequência.',
       streak_comeback_repair_cta: 'Recuperar Desafio de Ontem',
       streak_modal_repair_prompt: 'Restaure sua sequência de {count} dias',
+      streak_modal_repair_prompt_one: 'Restaure sua sequência de {count} dia',
       streak_modal_repair_cta: 'Reparar ontem',
       rem_desc_local: 'Escolha quando receber lembrete antes do reinício às {resetTime}',
       backup_section_title: 'BACKUP E RESTAURAÇÃO',
@@ -1919,6 +1937,7 @@
       teammates_nat_hint_toast: 'Nacionalidade: {nat} 💡',
       teammates_shared_clubs: 'Clube(s) em Comum',
       teammates_matches_together: '{count} jogos juntos',
+      teammates_matches_together_one: '{count} jogo juntos',
       teammates_name_btn: 'ENVIAR',
       teammates_skip_btn: 'PULAR',
       teammates_guessed_badge: 'Acertou',
@@ -2223,6 +2242,7 @@
 
       pw_give_up_msg: 'Tem certeza de que deseja desistir? O jogador misterioso será revelado.',
       pw_matches_together_toast: '💡 {name} jogou {count} partidas junto!',
+      pw_matches_together_toast_one: '💡 {name} jogou {count} partida junto!',
       pw_clue_1: 'DICA 1 · 20º MAIS FREQUENTE 🔥',
       pw_clue_2: 'DICA 2 · 10º MAIS FREQUENTE 🧠',
       pw_clue_3: 'DICA 3 · 5º MAIS FREQUENTE ⚡',
@@ -2283,6 +2303,7 @@
       bit_today: 'Desafio de Hoje',
       bit_yest: 'Ontem',
       bit_days: 'Há {d} dias',
+      bit_days_one: 'Há {d} dia',
       fee_loan: 'Empréstimo',
       fee_ret: 'Fim de Empréstimo',
       fee_free: 'Transferência Livre',
@@ -2366,6 +2387,21 @@
 
   const t = (key, params, langOverride) =>
     tr(key, typeof params === 'string' ? params : key, params, langOverride);
+
+  function trPlural(key, count, fallback, params, langOverride) {
+    const isOne = Number(count) === 1;
+    const oneKey = `${key}_one`;
+    const dict = TRANSLATIONS[langOverride || currentLang] || TRANSLATIONS.en;
+    const resolvedKey =
+      isOne && (dict[oneKey] !== undefined || TRANSLATIONS.en[oneKey] !== undefined) ? oneKey : key;
+    const fb =
+      fallback && typeof fallback === 'object'
+        ? isOne
+          ? (fallback.one ?? fallback.other)
+          : (fallback.other ?? fallback.one)
+        : fallback;
+    return tr(resolvedKey, fb, params, langOverride);
+  }
 
   const R_EN = {};
   const R_ES = {};
@@ -2985,6 +3021,7 @@
     hasPortugueseCounterpart,
     t,
     tr,
+    trPlural,
     escapeAttr,
     applyTranslations,
     getCounterpartUrl,
