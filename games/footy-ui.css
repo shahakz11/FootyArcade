@@ -1335,9 +1335,9 @@ html[lang^=pt] .fa-offline-pill {
   gap: 0.4rem;
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
-  border: 1px solid var(--fa-cta-end, #065f46);
-  background: var(--fa-cta-start, #047857);
-  color: var(--fa-cta-text, #ffffff);
+  border: 1px solid #065f46;
+  background: #047857;
+  color: #ffffff;
   font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 700;
@@ -1389,29 +1389,59 @@ html[lang^=pt] .fa-offline-pill {
   border-width: 2px;
   border-left-width: 5px;
 }
+:root[data-contrast=high]:not([data-theme=dark]) .fa-rollover-banner-cta {
+  border-color: #065f46;
+  background: #065f46;
+  color: #ffffff;
+}
 @media (max-width: 639px) {
   .fa-rollover-banner {
-    position: relative;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.6rem;
-    padding: 0.65rem 0.8rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.4rem auto;
+    padding: 0.35rem 0.5rem;
   }
   .fa-rollover-banner-copy {
-    padding-right: 2.75rem;
+    flex: 1 1 0;
+    min-width: 0;
   }
-  .fa-rollover-banner-dismiss {
-    position: absolute;
-    top: 0.3rem;
-    right: 0.3rem;
+  .fa-rollover-banner-title {
+    font-size: 0.875rem;
+    line-height: 1.15;
+  }
+  .fa-rollover-banner-desc {
+    display: none;
   }
   .fa-rollover-banner-actions {
-    width: 100%;
+    gap: 0.25rem;
   }
   .fa-rollover-banner-cta {
-    width: 100%;
+    min-width: 44px;
+    max-width: 132px;
+    padding: 0.35rem 0.55rem;
+    gap: 0.3rem;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+    letter-spacing: 0.02em;
     white-space: normal;
     text-align: center;
+  }
+}
+@media (max-width: 359px) {
+  .fa-rollover-banner {
+    flex-wrap: wrap;
+  }
+  .fa-rollover-banner-copy {
+    flex: 1 1 100%;
+  }
+  .fa-rollover-banner-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+  .fa-rollover-banner-cta {
+    flex: 1 1 auto;
+    max-width: none;
   }
 }
 
