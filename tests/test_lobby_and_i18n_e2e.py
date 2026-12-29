@@ -65,8 +65,9 @@ def _encode_challenge_payload(
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
-class _ReusableHTTPServer(http.server.HTTPServer):
+class _ReusableHTTPServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
+    daemon_threads = True
 
 
 def _make_rewrite_handler(rewrites: list[tuple[str, str]]):
@@ -961,7 +962,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         for case in transitions:
             with self.subTest(case=case["name"]):
                 page, guard = self._new_guarded_page()
-                start_resp = page.goto(f"{self.base_url}{case['start']}", wait_until="networkidle")
+                start_resp = page.goto(f"{self.base_url}{case['start']}", wait_until="load")
                 self.assertIsNotNone(
                     start_resp, f"{case['name']}: initial navigation response was None"
                 )
@@ -987,9 +988,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         f"#lang-switcher a[data-target-lang='{target_lang}']"
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
-                    with page.expect_navigation(
-                        wait_until="networkidle", timeout=10000
-                    ) as nav_info:
+                    with page.expect_navigation(wait_until="load", timeout=10000) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
                     self.assertIsNotNone(
@@ -1386,7 +1385,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         }}));
                         """
                     )
-                    page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
                     self._wait_for_lobby_cards(page, 12)
 
                     expected_pill_text, expected_tag_text = expected_copy[lang]
@@ -1455,7 +1454,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page, guard = self._new_guarded_page()
                 page.clock.install(time="2026-12-23T12:00:00Z")
                 page.add_init_script(risk_seed)
-                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                page.goto(f"{self.base_url}{route}", wait_until="load")
                 self._wait_for_lobby_cards(page, 12)
 
                 play_btn = page.locator("#fa-streak-risk-play-btn")
@@ -1466,7 +1465,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     href,
                     f"{route}: #fa-streak-risk-play-btn href should target a game, got {href!r}",
                 )
-                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                with page.expect_navigation(wait_until="load", timeout=10000):
                     play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -1478,7 +1477,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page, guard = self._new_guarded_page()
                 page.clock.install(time="2026-12-23T12:00:00Z")
                 page.add_init_script(risk_seed)
-                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                page.goto(f"{self.base_url}{route}", wait_until="load")
                 self._wait_for_lobby_cards(page, 12)
 
                 page.locator("#lobby-stats-btn").click()
@@ -1490,7 +1489,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     href,
                     f"{route}: #stats-streak-risk-play-btn href should target a game, got {href!r}",
                 )
-                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                with page.expect_navigation(wait_until="load", timeout=10000):
                     stats_play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
