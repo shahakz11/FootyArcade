@@ -302,21 +302,21 @@
 }
 
 .fa-push-status-bar.is-active {
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-correct-rgb), 0.4);
-  color: var(--fa-positive-text);
+  background: var(--fa-badge-solved-bg);
+  border: 1px solid var(--fa-badge-solved-border);
+  color: var(--fa-badge-solved-text);
 }
 
 .fa-push-status-bar.is-warn {
   background: rgba(245, 158, 11, 0.14);
   border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fbbf24;
+  color: #92400e;
 }
 
 .fa-push-status-bar.is-error {
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #f87171;
+  color: #b91c1c;
 }
 
 .fa-push-status-bar.is-saving {
@@ -325,36 +325,37 @@
   color: var(--fa-text-primary);
 }
 
-:root[data-theme='light'] .fa-push-status-bar.is-active {
-  background: var(--fa-badge-solved-bg);
-  border-color: var(--fa-badge-solved-border);
-  color: var(--fa-badge-solved-text);
+:root[data-theme='dark'] .fa-push-status-bar.is-active {
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border-color: rgba(var(--fa-correct-rgb), 0.4);
+  color: var(--fa-positive-text);
 }
 
-:root[data-theme='light'] .fa-push-status-bar.is-warn {
-  color: #92400e;
+:root[data-theme='dark'] .fa-push-status-bar.is-warn {
+  color: #fbbf24;
 }
 
-:root[data-theme='light'] .fa-push-status-bar.is-error {
-  color: #b91c1c;
+:root[data-theme='dark'] .fa-push-status-bar.is-error {
+  color: #f87171;
 }
 
 :root[data-contrast='high'] .fa-push-status-bar.is-active {
   border-color: var(--fa-correct-hex);
-  color: var(--fa-positive-text);
-}
-
-:root[data-contrast='high'] .fa-push-status-bar.is-error {
-  border-color: #f87171;
-}
-
-:root[data-theme='light'][data-contrast='high'] .fa-push-status-bar.is-active {
   color: var(--fa-correct-hex);
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-push-status-bar.is-error {
+:root[data-contrast='high'] .fa-push-status-bar.is-error {
   border-color: #b91c1c;
   color: #991b1b;
+}
+
+:root[data-theme='dark'][data-contrast='high'] .fa-push-status-bar.is-active {
+  color: var(--fa-positive-text);
+}
+
+:root[data-theme='dark'][data-contrast='high'] .fa-push-status-bar.is-error {
+  border-color: #f87171;
+  color: #f87171;
 }
 
 .fa-push-status-text {
@@ -383,12 +384,12 @@
 
 .fa-push-ios-guide-btn:hover,
 .fa-push-retry-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.06);
 }
 
-:root[data-theme='light'] .fa-push-ios-guide-btn:hover,
-:root[data-theme='light'] .fa-push-retry-btn:hover {
-  background: rgba(15, 23, 42, 0.06);
+:root[data-theme='dark'] .fa-push-ios-guide-btn:hover,
+:root[data-theme='dark'] .fa-push-retry-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .fa-push-ios-guide-btn:focus-visible,
@@ -486,13 +487,13 @@
 }
 
 .fa-reminder-btn--primary {
-  border: 1px solid rgba(var(--fa-correct-rgb), 0.75);
-  background: rgba(var(--fa-correct-rgb), 0.14);
+  border: 1px solid var(--fa-correct-hex);
+  background: var(--fa-badge-solved-bg);
   color: var(--fa-correct-hex);
 }
 
 .fa-reminder-btn--primary:hover {
-  background: rgba(var(--fa-correct-rgb), 0.22);
+  background: rgba(var(--fa-correct-rgb), 0.16);
   border-color: var(--fa-correct-hex);
 }
 
@@ -600,40 +601,42 @@
 .fa-backup-status.is-warn {
   background: rgba(245, 158, 11, 0.14);
   border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fbbf24;
+  color: #92400e;
 }
 
 .fa-backup-status.is-error {
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #f87171;
-}
-
-:root[data-theme='light'] .fa-backup-status.is-warn {
-  color: #92400e;
-}
-
-:root[data-theme='light'] .fa-backup-status.is-error {
   color: #b91c1c;
 }
 
-:root[data-theme='light'] .fa-reminder-btn--primary {
-  background: var(--fa-badge-solved-bg);
-  border-color: var(--fa-correct-hex);
+:root[data-theme='dark'] .fa-backup-status.is-warn {
+  color: #fbbf24;
+}
+
+:root[data-theme='dark'] .fa-backup-status.is-error {
+  color: #f87171;
+}
+
+:root[data-theme='dark'] .fa-reminder-btn--primary {
+  background: rgba(var(--fa-correct-rgb), 0.14);
+  border-color: rgba(var(--fa-correct-rgb), 0.75);
   color: var(--fa-correct-hex);
 }
 
-:root[data-theme='light'] .fa-reminder-btn--primary:hover {
-  background: rgba(var(--fa-correct-rgb), 0.16);
+:root[data-theme='dark'] .fa-reminder-btn--primary:hover {
+  background: rgba(var(--fa-correct-rgb), 0.22);
+  border-color: var(--fa-correct-hex);
 }
 
 :root[data-contrast='high'] .fa-reminder-btn--primary {
-  border-color: var(--fa-correct-hex);
-  color: var(--fa-positive-text);
-}
-
-:root[data-theme='light'][data-contrast='high'] .fa-reminder-btn--primary {
   background: var(--fa-badge-solved-bg);
   border-color: var(--fa-correct-hex);
   color: var(--fa-correct-hex);
+}
+
+:root[data-theme='dark'][data-contrast='high'] .fa-reminder-btn--primary {
+  background: rgba(var(--fa-correct-rgb), 0.14);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
 }

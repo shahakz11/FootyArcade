@@ -4738,6 +4738,276 @@ function runTests() {
     );
   }
 
+  // 18. Rate-only bounce lockout exempts delivered Stage 1 follow-ups while keeping cold sends paused;
+  //     burst cooldown blocks all send paths including follow-ups
+  {
+    const todayMs = Date.parse('2027-01-03T12:00:00.000Z');
+    const dec27Iso = '2026-12-27T11:45:00.000Z';
+
+    const buildRateLockedRows = () => {
+      const rows = [FULL_HEADERS];
+      // 7 SENT Stage 1 rows (1 due today, 1 blocked cross-tab, 5 future) + 3 BOUNCED = 3/10 (30% rateTripped)
+      rows.push([
+        'SENT',
+        'Due Stage1 Partner',
+        'Editorial',
+        'due-stage1@delivered.example',
+        'Web',
+        'https://delivered.example',
+        'Initial Subj',
+        'Initial Body',
+        dec27Iso,
+        'Dispatched',
+        'thr_due_rate_lock',
+        1,
+        '2027-01-03',
+      ]);
+      rows.push([
+        'SENT',
+        'Blocked Stage1 Partner',
+        'Editorial',
+        'blocked-stage1@suppressed.example',
+        'Web',
+        'https://suppressed.example',
+        'Initial Subj',
+        'Initial Body',
+        dec27Iso,
+        'Dispatched',
+        'thr_blocked_rate_lock',
+        1,
+        '2027-01-03',
+      ]);
+      for (let i = 1; i <= 5; i++) {
+        rows.push([
+          'SENT',
+          `Not Due ${i}`,
+          'Editorial',
+          `notdue${i}@delivered.example`,
+          'Web',
+          'https://delivered.example',
+          'Subj',
+          'Body',
+          dec27Iso,
+          '',
+          `thr_future_${i}`,
+          1,
+          '2027-01-10',
+        ]);
+      }
+      for (let i = 1; i <= 3; i++) {
+        rows.push([
+          'BOUNCED',
+          `Bounced ${i}`,
+          'Editorial',
+          `bounced${i}@bad.example`,
+          'Web',
+          'https://bad.example',
+          'Subj',
+          'Body',
+          dec27Iso,
+          'BOUNCED: 550',
+          '',
+          '',
+          '',
+        ]);
+      }
+      rows.push([
+        'READY',
+        'Cold Ready Prospect',
+        'Editorial',
+        'cold-ready@prospect.example',
+        'Web',
+        'https://prospect.example',
+        'Cold Subj',
+        'Cold Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ]);
+      return rows;
+    };
+
+    // 18a: Rate-only trip (rateTripped=true, burstTripped=false):
+    //      batchSendActiveTabOutreach & sendDailyBilingualBatch stop with bounce_circuit_breaker,
+    //      while sendDueFollowUps sends due Stage 1 threads and respects buildFollowUpBlockedRecipientsSet
+    {
+      const thrDue = createMockThread(
+        'thr_due_rate_lock',
+        [createMockMessage('Alex Rivera <ops@playmaker.best>', 'Initial pitch')],
+        { firstMessageSubject: 'Initial Subj' }
+      );
+      const thrBlocked = createMockThread(
+        'thr_blocked_rate_lock',
+        [createMockMessage('Alex Rivera <ops@playmaker.best>', 'Initial pitch')],
+        { firstMessageSubject: 'Initial Subj' }
+      );
+      const enSheet = createMockSheet('Outreach - English', buildRateLockedRows());
+      const esSheet = createMockSheet('Outreach - Spanish', [
+        FULL_HEADERS,
+        // Cross-tab UNSUBSCRIBED row to prove buildFollowUpBlockedRecipientsSet is never bypassed
+        [
+          'UNSUBSCRIBED',
+          'Blocked Stage1 Partner ES',
+          'Editorial',
+          'blocked-stage1@suppressed.example',
+          'Web',
+          'https://suppressed.example',
+          'Subj',
+          'Body',
+          dec27Iso,
+          'UNSUBSCRIBED',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox, draftSends, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        activeSheetName: 'Outreach - English',
+        threadsById: {
+          thr_due_rate_lock: thrDue,
+          thr_blocked_rate_lock: thrBlocked,
+        },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+        },
+        dateNow: () => todayMs,
+      });
+
+      const coldManual = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(coldManual.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(coldManual.sent, 0);
+
+      const coldDaily = sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(coldDaily.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(coldDaily.sent, 0);
+      assert.strictEqual(draftSends.length, 0);
+
+      const fuRes = sandbox.sendDueFollowUps();
+      assert.strictEqual(
+        fuRes.sent,
+        1,
+        'sendDueFollowUps must send due Stage 1 thread during rate-only lockout'
+      );
+      assert.strictEqual(fuRes.sentEn, 1);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(sentEmails[0].recipient, 'due-stage1@delivered.example');
+      assert.strictEqual(enSheet._rows[1][11], 2, 'Delivered follow-up must advance to stage 2');
+      assert.strictEqual(
+        enSheet._rows[2][11],
+        1,
+        'Cross-tab UNSUBSCRIBED recipient must remain blocked by buildFollowUpBlockedRecipientsSet'
+      );
+    }
+
+    // 18b: runDailyOutreachPipeline during rate-only trip runs follow-up phase when OUTREACH_FOLLOWUP_ENABLED=true,
+    //      keeps cold outreach paused, and respects OUTREACH_FOLLOWUP_ENABLED=false
+    {
+      const thrDue = createMockThread(
+        'thr_due_rate_lock',
+        [createMockMessage('Alex Rivera <ops@playmaker.best>', 'Initial pitch')],
+        { firstMessageSubject: 'Initial Subj' }
+      );
+      const enSheet = createMockSheet('Outreach - English', buildRateLockedRows());
+      const esSheet = createMockSheet('Outreach - Spanish', [
+        FULL_HEADERS,
+        [
+          'UNSUBSCRIBED',
+          'Blocked Stage1 Partner ES',
+          'Editorial',
+          'blocked-stage1@suppressed.example',
+          'Web',
+          'https://suppressed.example',
+          'Subj',
+          'Body',
+          dec27Iso,
+          'UNSUBSCRIBED',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox, draftSends, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        threadsById: { thr_due_rate_lock: thrDue },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+        },
+        dateNow: () => todayMs,
+      });
+
+      const pipeRes = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(pipeRes.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(pipeRes.circuitBreaker.rateTripped, true);
+      assert.strictEqual(pipeRes.circuitBreaker.burstTripped, false);
+      assert.strictEqual(pipeRes.sent, 0, 'Cold outreach must remain paused during rate-only trip');
+      assert.strictEqual(draftSends.length, 0);
+      assert.strictEqual(
+        pipeRes.followups.sent,
+        1,
+        'Pipeline follow-up phase must still send due Stage 1 threads during rate-only trip'
+      );
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(sentEmails[0].recipient, 'due-stage1@delivered.example');
+    }
+
+    // 18c: Burst cooldown (persistedCooldownActive=true) blocks ALL send paths including sendDueFollowUps
+    //      and runDailyOutreachPipeline follow-up phase
+    {
+      const thrDue = createMockThread(
+        'thr_due_rate_lock',
+        [createMockMessage('Alex Rivera <ops@playmaker.best>', 'Initial pitch')],
+        { firstMessageSubject: 'Initial Subj' }
+      );
+      const enSheet = createMockSheet('Outreach - English', buildRateLockedRows());
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+
+      const { sandbox, draftSends, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        activeSheetName: 'Outreach - English',
+        threadsById: { thr_due_rate_lock: thrDue },
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+          OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: '2027-01-04T12:00:00.000Z',
+        },
+        dateNow: () => todayMs,
+      });
+
+      const coldManual = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(coldManual.stoppedReason, 'bounce_circuit_breaker');
+
+      const coldDaily = sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(coldDaily.stoppedReason, 'bounce_circuit_breaker');
+
+      const fuRes = sandbox.sendDueFollowUps();
+      assert.strictEqual(fuRes.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(fuRes.sent, 0);
+
+      const manualFuRes = sandbox.runManualDueFollowUps();
+      assert.strictEqual(manualFuRes.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(manualFuRes.sent, 0);
+
+      const pipeRes = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(pipeRes.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(pipeRes.circuitBreaker.burstTripped, true);
+      assert.strictEqual(pipeRes.followups.sent, 0);
+      assert.strictEqual(pipeRes.followups.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(draftSends.length, 0);
+      assert.strictEqual(sentEmails.length, 0);
+    }
+
+    console.log(
+      '  ✓ Rate-only lockout exempts delivered Stage 1 follow-ups while pausing cold sends, and burst cooldown blocks all paths'
+    );
+  }
+
   console.log('\n✅ All GAS outreach 7-day follow-up & fallback digest tests passed!');
 }
 

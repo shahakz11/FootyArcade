@@ -1,11 +1,3 @@
-/* ── Header Settings Trigger & Theme/High-Contrast Overrides ── */
-.fa-header-settings-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 /* ── High Contrast Mode Overrides (Dark + High Contrast) ─── */
 :root[data-contrast='high'] .glass-card:hover {
   border-color: var(--fa-correct-hex);
@@ -103,16 +95,18 @@
   color: var(--fa-correct-hex);
 }
 
-:root:not([data-theme='dark']) :is(.text-rose-300, .text-rose-400) {
-  color: var(--fa-error-hex);
-}
-
-:root:not([data-theme='dark']) :is(.text-red-300, .text-red-400) {
-  color: var(--fa-error-hex);
-}
-
 :root:not([data-theme='dark'])
-  :is(.text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
+  :is(
+    .text-rose-300,
+    .text-rose-400,
+    .text-red-300,
+    .text-red-400,
+    .text-error,
+    .text-error\/80,
+    .text-error\/85,
+    .text-error\/90,
+    .hover\:text-error:hover
+  ) {
   color: var(--fa-error-hex);
 }
 

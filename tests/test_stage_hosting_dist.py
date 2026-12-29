@@ -8,16 +8,20 @@ from pathlib import Path
 
 from scripts.stage_hosting_dist import (
     ALLOWED_ASSET_SUBDIRS,
+    ALLOWED_MARKETING_ASSET_EXTENSIONS,
     ALLOWED_PUBLIC_DIRS,
     ALLOWED_ROOT_FILES,
     ALLOWED_RUNTIME_GAMES_JSON_KEYS,
+    EXCLUDED_GAMES_SOURCE_FILES,
     EXPECTED_LEAGUE_PACK_COUNT,
     FORBIDDEN_EXTENSIONS,
     HIGH_DIST_RATIO,
     MAX_DIST_BYTES,
     MAX_STAGED_GAMES_JSON_BYTES,
+    PUZZLE_ARCHIVE_RETENTION_DAYS,
     WARN_DIST_RATIO,
     _compact_html_whitespace,
+    _compute_puzzle_retention_min,
     evaluate_dist_utilization,
     main,
     stage_hosting_dist,
@@ -174,11 +178,12 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
         d.mkdir(parents=True, exist_ok=True)
         if dname == "assets":
             for icon_name in ("favicon.png", "favicon-192.png", "apple-touch-icon.png"):
-                (d / icon_name).write_bytes(b"png")
+                (d / icon_name).write_bytes(f"png:{icon_name}".encode())
             for subdir in ALLOWED_ASSET_SUBDIRS:
                 sd = d / subdir
                 sd.mkdir(parents=True, exist_ok=True)
-                (sd / "badge.png").write_bytes(b"png")
+                sample_name = "banner.webp" if subdir == "marketing" else "badge.png"
+                (sd / sample_name).write_bytes(f"{subdir}:{sample_name}".encode())
         elif dname == "games":
             chunks_dir = d / "chunks"
             chunks_dir.mkdir(parents=True, exist_ok=True)
@@ -683,13 +688,14 @@ class TestStageHostingDist(unittest.TestCase):
                 d = fake_root / dname
                 d.mkdir()
                 if dname == "assets":
-                    (d / "favicon.png").write_bytes(b"png")
-                    (d / "apple-touch-icon.png").write_bytes(b"png")
+                    (d / "favicon.png").write_bytes(b"png:favicon")
+                    (d / "apple-touch-icon.png").write_bytes(b"png:apple-touch-icon")
                     (d / "preview_short.mp4").write_bytes(b"mp4")
                     for subdir in ALLOWED_ASSET_SUBDIRS:
                         sd = d / subdir
                         sd.mkdir()
-                        (sd / "badge.png").write_bytes(b"png")
+                        sample_name = "banner.webp" if subdir == "marketing" else "badge.png"
+                        (sd / sample_name).write_bytes(f"{subdir}:{sample_name}".encode())
                         (sd / ".DS_Store").write_text("ignore-me", encoding="utf-8")
                     non_web_asset_dir = d / "new_video_broll"
                     non_web_asset_dir.mkdir()
@@ -749,7 +755,8 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertFalse((dist_dir / "assets" / "new_video_broll").exists())
             self.assertTrue((dist_dir / "assets" / "favicon.png").is_file())
             for subdir in ALLOWED_ASSET_SUBDIRS:
-                self.assertTrue((dist_dir / "assets" / subdir / "badge.png").is_file())
+                sample_name = "banner.webp" if subdir == "marketing" else "badge.png"
+                self.assertTrue((dist_dir / "assets" / subdir / sample_name).is_file())
                 self.assertFalse((dist_dir / "assets" / subdir / ".DS_Store").exists())
             for dname in ALLOWED_PUBLIC_DIRS:
                 self.assertFalse((dist_dir / dname / ".DS_Store").exists())
@@ -780,13 +787,17 @@ class TestStageHostingDist(unittest.TestCase):
             dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             games_list = json.loads((dist_dir / "games.json").read_text(encoding="utf-8"))
+            club_connect_today = 1
             for game_cfg in games_list:
                 today_num = _compute_live_today_puzzle_num(game_cfg)
                 if today_num < 1:
                     continue
+                if game_cfg["id"] == "club_connect":
+                    club_connect_today = today_num
+                min_retained = _compute_puzzle_retention_min(today_num)
                 game_puzzles_dir = dist_dir / "games" / "puzzles" / game_cfg["id"]
                 game_puzzles_dir.mkdir(parents=True, exist_ok=True)
-                for pnum in range(1, today_num + 1):
+                for pnum in range(min_retained, today_num + 1):
                     (game_puzzles_dir / f"p{pnum}.json").write_text(
                         json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"clubs": []}}),
                         encoding="utf-8",
@@ -817,9 +828,15 @@ class TestStageHostingDist(unittest.TestCase):
             future_file.unlink()
 
             # Mismatched puzzleNum inside JSON must fail staging verification
-            bad_file = puzzles_dir / "p2.json"
+            bad_file = puzzles_dir / f"p{club_connect_today}.json"
             bad_file.write_text(
-                json.dumps({"puzzleNum": 3, "puzzleId": 3, "data": {}}),
+                json.dumps(
+                    {
+                        "puzzleNum": club_connect_today + 1,
+                        "puzzleId": club_connect_today + 1,
+                        "data": {},
+                    }
+                ),
                 encoding="utf-8",
             )
             errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
@@ -1750,12 +1767,13 @@ class TestStageHostingDist(unittest.TestCase):
                 d = dist_dir / dname
                 d.mkdir(parents=True, exist_ok=True)
                 if dname == "assets":
-                    (d / "favicon.png").write_bytes(b"png")
-                    (d / "apple-touch-icon.png").write_bytes(b"png")
+                    (d / "favicon.png").write_bytes(b"png:favicon")
+                    (d / "apple-touch-icon.png").write_bytes(b"png:apple-touch-icon")
                     for subdir in ALLOWED_ASSET_SUBDIRS:
                         sd = d / subdir
                         sd.mkdir(parents=True, exist_ok=True)
-                        (sd / "badge.png").write_bytes(b"png")
+                        sample_name = "banner.webp" if subdir == "marketing" else "badge.png"
+                        (sd / sample_name).write_bytes(f"{subdir}:{sample_name}".encode())
                 elif dname == "es":
                     (d / "manifest.json").write_text(
                         json.dumps(
@@ -1871,17 +1889,17 @@ class TestStageHostingDist(unittest.TestCase):
                 games_json = dist_dir / "games.json"
                 games_json.write_text(json.dumps([game_entry]), encoding="utf-8")
 
-                # Valid contiguous UTC archive (p1..p153.json) passes.
-                for pnum in range(1, 154):
+                # Valid contiguous UTC archive within 90-day retention window (p63..p153.json) passes.
+                for pnum in range(63, 154):
                     (top_dir / f"p{pnum}.json").write_text(
                         json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"ok": True}}),
                         encoding="utf-8",
                     )
                 errors, checked = _verify_puzzle_archive_dir(dist_dir, games_json)
                 self.assertEqual(
-                    errors, [], f"Expected valid UTC p1..p153.json to pass, got: {errors}"
+                    errors, [], f"Expected valid UTC p63..p153.json to pass, got: {errors}"
                 )
-                self.assertEqual(checked, 153)
+                self.assertEqual(checked, 91)
 
                 # Unpublished next-day p154.json is rejected even though local date is 2026-12-27.
                 (top_dir / "p154.json").write_text(
@@ -2177,8 +2195,14 @@ class TestStageHostingDist(unittest.TestCase):
             ):
                 (src_pools / f"{pid}.json").write_text('["Player A"]', encoding="utf-8")
 
+            from datetime import date
+
             dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=fake_root, dist_dir=dist_dir)
+            stage_hosting_dist(
+                repo_root=fake_root,
+                dist_dir=dist_dir,
+                today_date=date(2026, 7, 27),
+            )
 
             staged_pools = {p.name for p in (dist_dir / "games" / "pools").glob("pc_names_*.json")}
             self.assertEqual(
@@ -2190,8 +2214,6 @@ class TestStageHostingDist(unittest.TestCase):
                 },
             )
             self.assertFalse((dist_dir / "games" / "pools" / "pc_names_orphan999999.json").exists())
-
-            from datetime import date
 
             errors, stats = verify_staged_dist(
                 dist_dir,
@@ -2330,6 +2352,218 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertEqual(rc_fail, 1)
             self.assertIn("Directory breakdown", buf_fail_out.getvalue())
             self.assertIn("exceeds ceiling", buf_fail_err.getvalue())
+
+    def test_stage_excludes_pass_and_play_and_sfx_and_guards_unminified_siblings(self):
+        """footy-pass-and-play.js and footy-sfx.js are excluded and any unminified JS/CSS with a .min. sibling fails verification."""
+        self.assertIn("footy-pass-and-play.js", EXCLUDED_GAMES_SOURCE_FILES)
+        self.assertIn("footy-sfx.js", EXCLUDED_GAMES_SOURCE_FILES)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertEqual(errors, [], f"Clean synthetic dist should pass, got: {errors}")
+
+            # 1) Unminified JS file with .min.js sibling (even outside EXCLUDED_GAMES_SOURCE_FILES) must fail
+            (dist_dir / "games" / "custom-widget.min.js").write_text(
+                "console.log(1);", encoding="utf-8"
+            )
+            (dist_dir / "games" / "custom-widget.js").write_text(
+                "console.log(1);\n", encoding="utf-8"
+            )
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertTrue(
+                any(
+                    "Unminified file with minified sibling" in err
+                    and "games/custom-widget.js" in err
+                    for err in errors
+                ),
+                f"Expected unminified JS sibling error, got: {errors}",
+            )
+            (dist_dir / "games" / "custom-widget.js").unlink()
+
+            # 2) Unminified CSS file with .min.css sibling under games/ subdirectory must fail
+            sub_dir = dist_dir / "games" / "engines"
+            sub_dir.mkdir(parents=True, exist_ok=True)
+            (sub_dir / "pitch.min.css").write_text("body{color:#fff}", encoding="utf-8")
+            (sub_dir / "pitch.css").write_text("body { color: #fff; }\n", encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertTrue(
+                any(
+                    "Unminified file with minified sibling" in err
+                    and "games/engines/pitch.css" in err
+                    for err in errors
+                ),
+                f"Expected unminified CSS sibling error, got: {errors}",
+            )
+
+    def test_verify_rejects_duplicate_sha256_assets(self):
+        """verify_staged_dist fails when exact SHA-256 duplicate files exist under dist/assets/."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertEqual(errors, [], f"Clean synthetic dist should pass, got: {errors}")
+
+            # Introduce byte-identical duplicate across assets/badges/
+            dup_bytes = b"identical-club-crest-payload"
+            (dist_dir / "assets" / "badges" / "club_a.png").write_bytes(dup_bytes)
+            (dist_dir / "assets" / "badges" / "club_b.png").write_bytes(dup_bytes)
+
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertTrue(
+                any(
+                    "Duplicate SHA-256 asset files" in err
+                    and "assets/badges/club_a.png" in err
+                    and "assets/badges/club_b.png" in err
+                    for err in errors
+                ),
+                f"Expected duplicate SHA-256 asset error, got: {errors}",
+            )
+
+    def test_stage_and_verify_marketing_dir_rejects_uncompressed_png(self):
+        """stage_hosting_dist filters non-web PNGs from assets/marketing/ and verify_staged_dist rejects them."""
+        self.assertIn(".webp", ALLOWED_MARKETING_ASSET_EXTENSIONS)
+        self.assertNotIn(".png", ALLOWED_MARKETING_ASSET_EXTENSIONS)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
+            (dist_dir / "assets" / "marketing" / "uncompressed_banner.png").write_bytes(
+                b"uncompressed-png-bytes"
+            )
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
+            self.assertTrue(
+                any(
+                    "Uncompressed or non-web marketing asset" in err
+                    and "assets/marketing/uncompressed_banner.png" in err
+                    for err in errors
+                ),
+                f"Expected uncompressed marketing PNG error, got: {errors}",
+            )
+
+    def test_stage_and_verify_puzzle_archive_90_day_retention_cutoff(self):
+        """stage_hosting_dist prunes games/puzzles/ older than 90 days and _verify_puzzle_archive_dir enforces the cutoff."""
+        from datetime import date
+
+        from scripts.stage_hosting_dist import _verify_puzzle_archive_dir
+
+        self.assertEqual(PUZZLE_ARCHIVE_RETENTION_DAYS, 90)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_root = tmp_path / "repo"
+            fake_root.mkdir()
+
+            # Build minimal repo root for stage_hosting_dist()
+            sitemap_xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                "<url><loc>https://playmaker.best/</loc></url>"
+                "</urlset>"
+            )
+            for fname in ALLOWED_ROOT_FILES:
+                if fname in ("sitemap.xml", "sitemap-core.xml", "sitemap-archive.xml"):
+                    (fake_root / fname).write_text(sitemap_xml, encoding="utf-8")
+                elif fname == "sw.js":
+                    (fake_root / fname).write_text(
+                        "const PRECACHE_ASSETS = ['./', './index.html'];", encoding="utf-8"
+                    )
+                elif fname == "games.json":
+                    (fake_root / fname).write_text(
+                        json.dumps(
+                            [
+                                {
+                                    "id": "top_transfers",
+                                    "link": "games/top_transfers.html",
+                                    "link_es": "es/games/top_transfers.html",
+                                    "launchDate": "2026-07-27",
+                                    "cycleDays": 360,
+                                }
+                            ]
+                        ),
+                        encoding="utf-8",
+                    )
+                elif fname == "manifest.json":
+                    (fake_root / fname).write_text(
+                        json.dumps({"name": "Playmaker", "theme_color": "#f8fafc"}),
+                        encoding="utf-8",
+                    )
+                elif fname.endswith(".html"):
+                    (fake_root / fname).write_text(
+                        _synthetic_html_page(
+                            "manifest.json",
+                            "assets/apple-touch-icon.png",
+                            include_pwa_buffer=(fname != "offline.html"),
+                        ),
+                        encoding="utf-8",
+                    )
+                else:
+                    (fake_root / fname).write_text("ok", encoding="utf-8")
+
+            for dname in ALLOWED_PUBLIC_DIRS:
+                d = fake_root / dname
+                d.mkdir(parents=True, exist_ok=True)
+                if dname == "assets":
+                    (d / "apple-touch-icon.png").write_bytes(b"png:apple")
+                    for subdir in ALLOWED_ASSET_SUBDIRS:
+                        sd = d / subdir
+                        sd.mkdir(parents=True, exist_ok=True)
+                        sample = "banner.webp" if subdir == "marketing" else "badge.png"
+                        (sd / sample).write_bytes(f"{subdir}:{sample}".encode())
+                elif dname == "games":
+                    # Stage source puzzles p1..p150 for 2026-12-23 (today_puzzle_num = 150)
+                    pdir = d / "puzzles" / "top_transfers"
+                    pdir.mkdir(parents=True, exist_ok=True)
+                    for pnum in range(1, 151):
+                        (pdir / f"p{pnum}.json").write_text(
+                            json.dumps({"puzzleNum": pnum, "puzzleId": pnum, "data": {"ok": True}}),
+                            encoding="utf-8",
+                        )
+                    # Also verify footy-pass-and-play.js and footy-sfx.js are excluded during staging
+                    (d / "footy-pass-and-play.js").write_text("var pnp = 1;", encoding="utf-8")
+                    (d / "footy-pass-and-play.min.js").write_text("var pnp=1;", encoding="utf-8")
+                    (d / "footy-sfx.js").write_text("var sfx = 1;", encoding="utf-8")
+                    (d / "footy-sfx.min.js").write_text("var sfx=1;", encoding="utf-8")
+                else:
+                    (d / "placeholder.txt").write_text("ok", encoding="utf-8")
+
+            dist_dir = tmp_path / "dist"
+            ref_date = date(2026, 12, 23)  # day 150 since 2026-07-27 -> cutoff = 150 - 90 = 60
+            stage_hosting_dist(repo_root=fake_root, dist_dir=dist_dir, today_date=ref_date)
+
+            # Unminified excluded scripts absent; minified siblings present
+            self.assertFalse((dist_dir / "games" / "footy-pass-and-play.js").exists())
+            self.assertTrue((dist_dir / "games" / "footy-pass-and-play.min.js").is_file())
+            self.assertFalse((dist_dir / "games" / "footy-sfx.js").exists())
+            self.assertTrue((dist_dir / "games" / "footy-sfx.min.js").is_file())
+
+            # Puzzles p1..p59 pruned; p60..p150 (91 files) retained
+            staged_pdir = dist_dir / "games" / "puzzles" / "top_transfers"
+            self.assertFalse((staged_pdir / "p1.json").exists())
+            self.assertFalse((staged_pdir / "p59.json").exists())
+            self.assertTrue((staged_pdir / "p60.json").is_file())
+            self.assertTrue((staged_pdir / "p150.json").is_file())
+
+            errors, checked = _verify_puzzle_archive_dir(
+                dist_dir, dist_dir / "games.json", today_date=ref_date
+            )
+            self.assertEqual(errors, [], f"Expected retained p60..p150 to pass, got: {errors}")
+            self.assertEqual(checked, 91)
+
+            # Manually injecting an expired puzzle (p59.json) must fail verification
+            (staged_pdir / "p59.json").write_text(
+                json.dumps({"puzzleNum": 59, "puzzleId": 59, "data": {"ok": True}}),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_puzzle_archive_dir(
+                dist_dir, dist_dir / "games.json", today_date=ref_date
+            )
+            self.assertTrue(
+                any(
+                    "Expired puzzle JSON outside 90-day retention window" in err
+                    and "p59.json" in err
+                    for err in errors
+                ),
+                f"Expected expired puzzle error for p59.json, got: {errors}",
+            )
 
 
 if __name__ == "__main__":
