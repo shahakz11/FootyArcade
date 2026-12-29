@@ -885,6 +885,142 @@ async function flushMicrotasks(ticks = 6) {
       }
     }
 
+    // 9. Prefetched numeric HTTP status preservation in FootyLeagueMode (league_pack_load_error)
+    {
+      const makePrefetchRejection = (value) => {
+        const p = Promise.reject(value);
+        p.catch(() => {});
+        return p;
+      };
+
+      const runPrefetchErrorCase = async ({ stage, rejection }) => {
+        const poolId = 'pool_cl_0';
+        const poolHash = 'phash01';
+        const manifestObj = {
+          league: 'champions-league',
+          name_en: 'Champions League',
+          game_id: 'player_chain',
+          count: 1,
+          chunk_size: 10,
+          chunks: ['chash01'],
+          version: 'v1',
+          pools: { [poolId]: poolHash },
+          puzzle_pools: [poolId],
+        };
+        const chunkObj = {
+          puzzles: [
+            {
+              id: 'cl-pc-1',
+              puzzle_num: 1,
+              data: {
+                steps: [{ valid_players_pool: { id: poolId, v: poolHash } }],
+              },
+            },
+          ],
+        };
+        const manifestUrl = '../games/league-packs/champions-league/player_chain/index.json';
+        const chunkUrl = '../games/league-packs/champions-league/player_chain/c0.json?v=chash01';
+        const poolUrl = `../games/league-packs/_pools/${poolId}.json?v=${poolHash}`;
+
+        const routePrefetch = {
+          type: 'league',
+          manifestUrl,
+          manifestPromise:
+            stage === 'manifest' ? makePrefetchRejection(rejection) : Promise.resolve(manifestObj),
+          chunkUrl,
+          chunkPromise:
+            stage === 'chunk' ? makePrefetchRejection(rejection) : Promise.resolve(chunkObj),
+          poolUrl,
+          poolPromise: stage === 'pool' ? makePrefetchRejection(rejection) : Promise.resolve(null),
+        };
+
+        const { sb, fetched } = createSandbox({
+          withLeagueMode: true,
+          pathname: '/games/player_chain.html',
+          search: '?league=champions-league',
+          routePrefetch,
+          fetch: async () => {
+            throw new Error('fetch should not be called when routePrefetch is consumed');
+          },
+        });
+        sb.document.readyState = 'complete';
+
+        const tracked = [];
+        sb.FootyUI.trackEvent = (name, payload) => {
+          tracked.push({ name, payload });
+        };
+
+        await sb.FootyUI.bootGamePermalink(
+          {
+            gameId: 'player_chain',
+            search: '?league=champions-league',
+            pathname: '/games/player_chain.html',
+          },
+          () => {
+            throw new Error('startFn must not run when prefetch fails');
+          }
+        );
+
+        assert.strictEqual(
+          fetched.length,
+          0,
+          `${stage} prefetch failure must not issue fallback fetch`
+        );
+        const errEvents = tracked.filter((e) => e.name === 'league_pack_load_error');
+        assert.strictEqual(
+          errEvents.length,
+          1,
+          `Expected 1 league_pack_load_error event for ${stage} rejection (${String(rejection)})`
+        );
+        return errEvents[0].payload.reason;
+      };
+
+      // HTTP 3-digit integer statuses across all three prefetch stages
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'manifest', rejection: 503 }),
+        'manifest_http_503'
+      );
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'chunk', rejection: 404 }),
+        'chunk_http_404'
+      );
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'pool', rejection: 500 }),
+        'pool_http_500'
+      );
+
+      // Numeric 0 maps to stage-prefixed http_error across all three stages
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'manifest', rejection: 0 }),
+        'manifest_http_error'
+      );
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'chunk', rejection: 0 }),
+        'chunk_http_error'
+      );
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'pool', rejection: 0 }),
+        'pool_http_error'
+      );
+
+      // Non-HTTP primitives and invalid numbers still fall back to stage_load_failed
+      for (const badPrimitive of [NaN, 99, 1000, 503.5, -1, Infinity, 'bad', null, undefined]) {
+        assert.strictEqual(
+          await runPrefetchErrorCase({ stage: 'manifest', rejection: badPrimitive }),
+          'manifest_load_failed',
+          `Expected manifest_load_failed for non-HTTP rejection ${String(badPrimitive)}`
+        );
+      }
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'chunk', rejection: NaN }),
+        'chunk_load_failed'
+      );
+      assert.strictEqual(
+        await runPrefetchErrorCase({ stage: 'pool', rejection: 42 }),
+        'pool_load_failed'
+      );
+    }
+
     await flushMicrotasks();
     assert.strictEqual(
       unhandledRejections.length,
