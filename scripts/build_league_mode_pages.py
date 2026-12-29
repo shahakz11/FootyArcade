@@ -6723,6 +6723,11 @@ def render_league_mode_page(
         count=1,
     )
     html_text = re.sub(
+        r'<meta\s+property="og:locale:alternate"\s+content="pt_BR"\s*/?>',
+        "",
+        html_text,
+    )
+    html_text = re.sub(
         r'<meta\s+property="og:image:alt"\s+content="[^"]*"\s*/?>',
         f'<meta property="og:image:alt" content="{esc_title}"/>',
         html_text,
