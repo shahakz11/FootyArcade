@@ -190,16 +190,14 @@
       g;
     if (p && _LOCALE_META[p]) return p;
     try {
-      if (typeof localStorage < 'u') {
-        const primary = _nl(localStorage.getItem('playmaker_lang'));
-        if (_LOCALE_META[primary]) return primary;
-        const legacy = _nl(localStorage.getItem('footy_lang'));
-        if (_LOCALE_META[legacy]) return legacy;
+      for (const k of ['playmaker_lang', 'footy_lang']) {
+        const v = _nl(localStorage.getItem(k));
+        if (_LOCALE_META[v]) return v;
       }
-      return 'en';
     } catch {
-      return 'en';
+      /* ignore storage errors */
     }
+    return 'en';
   };
 
   const resolveActiveLocale = getLocale;
