@@ -29,6 +29,16 @@ const DOMESTIC_LEAGUE_MODES = [
   'anyone_but',
 ];
 
+const LATAM_LEAGUE_MODES = [
+  'top_transfers',
+  'transfer_destination',
+  'teammates',
+  'more_or_less',
+  'club_connect',
+  'player_chain',
+  'anyone_but',
+];
+
 const LEAGUE_MODES = {
   'premier-league': DOMESTIC_LEAGUE_MODES,
   'la-liga': DOMESTIC_LEAGUE_MODES,
@@ -37,6 +47,8 @@ const LEAGUE_MODES = {
   'serie-a': DOMESTIC_LEAGUE_MODES,
   bundesliga: DOMESTIC_LEAGUE_MODES,
   'ligue-1': DOMESTIC_LEAGUE_MODES,
+  brasileirao: LATAM_LEAGUE_MODES,
+  'copa-libertadores': LATAM_LEAGUE_MODES,
   // club_connect is structurally club-only and excluded from the international World Cup hub
   'world-cup': [
     'top_scorers',

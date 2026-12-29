@@ -5918,13 +5918,127 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         } else if (lang === 'es') {
           assert.strictEqual(hubUrl, `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`);
         } else if (lang === 'pt') {
-          assert.strictEqual(hubUrl, `/leagues/${slug}/`);
+          const expectedPt =
+            slug === 'brasileirao' || slug === 'copa-libertadores'
+              ? `/pt/ligas/${slug}/`
+              : `/leagues/${slug}/`;
+          assert.strictEqual(hubUrl, expectedPt);
         }
       }
 
       // Unknown slugs outside LEAGUE_MODES fall back to locale root
       const unknownUrl = resolveLeagueHubUrl('unknown-league', lang);
       assert.strictEqual(unknownUrl, lang === 'en' ? '/' : `/${lang}/`);
+    }
+  }
+
+  // 57. LatAm slugs (brasileirao, copa-libertadores) load supported modes in League Mode & route-prefetch, and skip unsupported modes
+  {
+    const LATAM_SUPPORTED = [
+      'top_transfers',
+      'transfer_destination',
+      'teammates',
+      'more_or_less',
+      'club_connect',
+      'player_chain',
+      'anyone_but',
+    ];
+    const LATAM_UNSUPPORTED = [
+      'top_scorers',
+      'linem_up',
+      'passport_fc',
+      'this_and_that',
+      'played_with',
+    ];
+    const prefetchSrc = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+
+    for (const slug of ['brasileirao', 'copa-libertadores']) {
+      for (const gid of LATAM_SUPPORTED) {
+        const { sandbox } = createSandbox({
+          pathname: `/pt/games/${gid}.html`,
+          search: `?league=${slug}`,
+          lang: 'pt',
+        });
+        const parsed = sandbox.FootyLeagueMode.parseLeagueParams(
+          `?league=${slug}`,
+          `/pt/games/${gid}.html`,
+          gid
+        );
+        assert.ok(parsed, `Expected parseLeagueParams to accept ${slug}/${gid}`);
+        assert.strictEqual(parsed.league, slug);
+
+        const prefetchedUrls = [];
+        const prefetchSandbox = {
+          window: {
+            location: {
+              pathname: `/pt/games/${gid}.html`,
+              search: `?league=${slug}`,
+            },
+          },
+          document: {
+            querySelector: () => ({ getAttribute: () => '../../games/footy-ui.min.css?v=172' }),
+          },
+          URLSearchParams,
+          fetch: (url) => {
+            prefetchedUrls.push(url);
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ count: 3, chunk_size: 10, chunks: ['abc'] }),
+            });
+          },
+        };
+        vm.runInNewContext(prefetchSrc, prefetchSandbox);
+        assert.ok(
+          prefetchSandbox.window.__faRoutePrefetch &&
+            prefetchSandbox.window.__faRoutePrefetch.type === 'league',
+          `Expected footy-route-prefetch to prefetch ${slug}/${gid}`
+        );
+        assert.ok(
+          prefetchedUrls[0].includes(`/league-packs/${slug}/${gid}/index.json`),
+          `Unexpected prefetch URL for ${slug}/${gid}: ${prefetchedUrls[0]}`
+        );
+      }
+
+      for (const gid of LATAM_UNSUPPORTED) {
+        const { sandbox } = createSandbox({
+          pathname: `/pt/games/${gid}.html`,
+          search: `?league=${slug}`,
+          lang: 'pt',
+        });
+        const parsed = sandbox.FootyLeagueMode.parseLeagueParams(
+          `?league=${slug}`,
+          `/pt/games/${gid}.html`,
+          gid
+        );
+        assert.strictEqual(
+          parsed,
+          null,
+          `Expected parseLeagueParams to reject unsupported ${slug}/${gid}`
+        );
+
+        const prefetchSandbox = {
+          window: {
+            location: {
+              pathname: `/pt/games/${gid}.html`,
+              search: `?league=${slug}`,
+            },
+          },
+          document: { querySelector: () => null },
+          URLSearchParams,
+          fetch: () => {
+            throw new Error(`Must not prefetch unsupported ${slug}/${gid}`);
+          },
+        };
+        vm.runInNewContext(prefetchSrc, prefetchSandbox);
+        assert.strictEqual(
+          prefetchSandbox.window.__faRoutePrefetch,
+          undefined,
+          `Expected no prefetch for unsupported ${slug}/${gid}`
+        );
+      }
     }
   }
 

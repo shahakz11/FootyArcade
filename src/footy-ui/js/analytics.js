@@ -209,7 +209,9 @@ export const resolveArchiveDateSlug = (p) => trimLow(p).match(ARCHIVE_DATE_RE)?.
 export const trimLow = (v) => `${v || ''}`.trim().toLowerCase();
 
 const LEAGUE_SLUGS = new Set(
-  csv('premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup')
+  csv(
+    'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup,brasileirao,copa-libertadores'
+  )
 );
 export const LEAGUE_PATH_RE =
   /(?:^|\/)(?:ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?$/i;

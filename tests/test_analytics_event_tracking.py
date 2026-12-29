@@ -3505,7 +3505,7 @@ vm.runInContext(
   { filename: 'google-apps-script.js' }
 );
 
-const leagueMatch = analyticsSrc.match(/const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\('([^']+)'\)\s*\)/);
+const leagueMatch = analyticsSrc.match(/const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\(\s*'([^']+)'\s*\)\s*\)/);
 assert.ok(leagueMatch, 'Could not parse LEAGUE_SLUGS from src/footy-ui/js/analytics.js');
 const clientLeagueSlugs = leagueMatch[1].split(',').map((s) => s.trim()).filter(Boolean);
 assert.ok(clientLeagueSlugs.includes('europa-league'), 'Client LEAGUE_SLUGS must include europa-league');

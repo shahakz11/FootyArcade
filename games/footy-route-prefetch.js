@@ -46,6 +46,7 @@
     const params = new URLSearchParams(search);
     const rawSlug = (params.get('league') || '').trim().toLowerCase();
     const slug = rawSlug === 'mundial' ? 'world-cup' : rawSlug;
+    const isLatamSlug = slug === 'brasileirao' || slug === 'copa-libertadores';
     if (
       !slug ||
       !/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(
@@ -54,6 +55,12 @@
       (!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(
         slug
       ) &&
+        !(
+          isLatamSlug &&
+          /^(?:top_transfers|transfer_destination|teammates|more_or_less|club_connect|player_chain|anyone_but)$/.test(
+            gameId
+          )
+        ) &&
         (slug !== 'world-cup' || gameId === 'club_connect'))
     ) {
       return;

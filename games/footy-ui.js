@@ -8966,7 +8966,7 @@
 
   const LEAGUE_SLUGS = new Set(
     csv(
-      'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
+      'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup,brasileirao,copa-libertadores'
     )
   );
   const LEAGUE_PATH_RE =
