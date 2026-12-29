@@ -3021,12 +3021,16 @@ class TestContextualScheduler(unittest.TestCase):
         }
         patched_pw = dict(meta["puzzle_to_played_with_mystery_id"])
         patched_pw_names = dict(meta["puzzle_to_played_with_mystery_name"])
+        patched_pw_clues = dict(meta["puzzle_to_played_with_clue_players"])
         patched_tm = dict(meta["puzzle_to_teammates_player_id"])
         patched_tm_names = dict(meta["puzzle_to_teammates_player_name"])
 
         # Same-day: played_with #2 and more_or_less #2 share same_day_pid
+        # Clear incidental real-data clues on synthetic played_with #2 so cross-day clue guards
+        # do not skip #2 due to unrelated day-1 featured players.
         patched_pw[2] = same_day_pid
         patched_pw_names[2] = "Synthetic SameDay"
+        patched_pw_clues[2] = ()
         patched_mol_players[2] = (same_day_pid,) + tuple(patched_mol_players[2][1:])
         patched_mol_names[2][same_day_pid] = "Synthetic SameDay"
 
@@ -3041,6 +3045,7 @@ class TestContextualScheduler(unittest.TestCase):
         patched_meta["puzzle_to_more_or_less_player_names"] = patched_mol_names
         patched_meta["puzzle_to_played_with_mystery_id"] = patched_pw
         patched_meta["puzzle_to_played_with_mystery_name"] = patched_pw_names
+        patched_meta["puzzle_to_played_with_clue_players"] = patched_pw_clues
         patched_meta["puzzle_to_teammates_player_id"] = patched_tm
         patched_meta["puzzle_to_teammates_player_name"] = patched_tm_names
 
@@ -4086,6 +4091,160 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(
             any("Juventus" in issue for issue in issues_missing),
             f"Expected Missing Fixture-Club Coverage error for TOP_TEAMS club Juventus, got: {issues_missing}",
+        )
+
+    def test_cross_day_clue_matchday_club_and_top_transfers_parity_guards(self):
+        """Verifies cross-day clue separation, matchday non-fixture/boundary club guards, and top_transfers parity."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        sorted_dates = sorted(self.ledger.keys())
+        post_dates = [d for d in sorted_dates if d > cps.EXTENDED_FREEZE_CUTOFF.isoformat()]
+        self.assertGreater(len(post_dates), 30)
+
+        # 1. Cross-day clue-player collision detection (clue->featured, featured->clue, clue->clue)
+        td_by_pid = {pid: pnum for pnum, pid in meta["puzzle_to_destination_player_id"].items()}
+        spoiler_pair = None
+        for pw_pnum, clues in meta["puzzle_to_played_with_clue_players"].items():
+            for clue_pid, _ in clues:
+                if clue_pid in td_by_pid:
+                    spoiler_pair = (pw_pnum, td_by_pid[clue_pid])
+                    break
+            if spoiler_pair:
+                break
+        self.assertIsNotNone(
+            spoiler_pair, "Expected at least one played_with clue overlapping transfer_destination"
+        )
+
+        # 1a. Clue on day D -> featured on day D+1 (next-day answer spoiler)
+        d1, d2 = post_dates[10], post_dates[11]
+        mut_clue_to_feat = json.loads(json.dumps(self.ledger))
+        mut_clue_to_feat[d1]["puzzles"]["played_with"] = spoiler_pair[0]
+        mut_clue_to_feat[d2]["puzzles"]["transfer_destination"] = spoiler_pair[1]
+        ok_cf, viols_cf = audit_schedule_freeze(mut_clue_to_feat)
+        self.assertFalse(ok_cf, "Audit must reject clue->next-day featured player spoiler")
+        self.assertTrue(
+            any("Cross-Mode Clue Player Repeat" in v for v in viols_cf),
+            f"Expected Cross-Mode Clue Player Repeat for clue->featured, got: {viols_cf}",
+        )
+
+        # 1b. Featured on day D -> clue on day D+1
+        mut_feat_to_clue = json.loads(json.dumps(self.ledger))
+        mut_feat_to_clue[d1]["puzzles"]["transfer_destination"] = spoiler_pair[1]
+        mut_feat_to_clue[d2]["puzzles"]["played_with"] = spoiler_pair[0]
+        ok_fc, viols_fc = audit_schedule_freeze(mut_feat_to_clue)
+        self.assertFalse(ok_fc, "Audit must reject featured->next-day clue player repeat")
+        self.assertTrue(
+            any("Cross-Mode Clue Player Repeat" in v for v in viols_fc),
+            f"Expected Cross-Mode Clue Player Repeat for featured->clue, got: {viols_fc}",
+        )
+
+        # 1c. Clue on day D -> clue on day D+1
+        clue_to_pnums = {}
+        for pw_pnum, clues in meta["puzzle_to_played_with_clue_players"].items():
+            for clue_pid, _ in clues:
+                clue_to_pnums.setdefault(clue_pid, []).append(pw_pnum)
+        clue_dup_pair = next((ps[:2] for ps in clue_to_pnums.values() if len(ps) >= 2), None)
+        self.assertIsNotNone(
+            clue_dup_pair, "Expected a shared clue player across two played_with puzzles"
+        )
+        mut_clue_to_clue = json.loads(json.dumps(self.ledger))
+        mut_clue_to_clue[d1]["puzzles"]["played_with"] = clue_dup_pair[0]
+        mut_clue_to_clue[d2]["puzzles"]["played_with"] = clue_dup_pair[1]
+        ok_cc, viols_cc = audit_schedule_freeze(mut_clue_to_clue)
+        self.assertFalse(ok_cc, "Audit must reject clue->next-day clue player repeat")
+        self.assertTrue(
+            any("Cross-Mode Clue Player Repeat" in v for v in viols_cc),
+            f"Expected Cross-Mode Clue Player Repeat for clue->clue, got: {viols_cc}",
+        )
+
+        # 2. Matchday non-fixture club collision & cross-matchday-boundary club repeat
+        md_then_non_md = None
+        for i in range(len(post_dates) - 1):
+            a, b = post_dates[i], post_dates[i + 1]
+            ctx_a = self.ledger[a].get("matchday_context")
+            if ctx_a and not self.ledger[b].get("matchday_context"):
+                md_clubs = {
+                    canonicalize_club_name(ctx_a.get(f, ""))
+                    for f in ("home_club", "away_club", "featured_club")
+                }
+                md_clubs.discard("")
+                if md_clubs:
+                    md_then_non_md = (a, b, md_clubs)
+                    break
+        self.assertIsNotNone(
+            md_then_non_md, "Expected a matchday followed by a non-matchday after cutoff"
+        )
+        md_day, next_non_md_day, md_clubs = md_then_non_md
+
+        # 2a. Same-day non-fixture club collision on a matchday date
+        non_fx_club = next(
+            c
+            for c in meta["transfer_club_puzzles"]
+            if c not in md_clubs and meta["scorers_club_puzzles"].get(c)
+        )
+        mut_md_coll = json.loads(json.dumps(self.ledger))
+        mut_md_coll[md_day]["puzzles"]["club_connect"] = meta["transfer_club_puzzles"][non_fx_club][
+            0
+        ]
+        mut_md_coll[md_day]["puzzles"]["top_scorers"] = meta["scorers_club_puzzles"][non_fx_club][0]
+        ok_mdc, viols_mdc = audit_schedule_freeze(mut_md_coll)
+        self.assertFalse(
+            ok_mdc, "Audit must reject same-day non-fixture club collision on matchday"
+        )
+        self.assertTrue(
+            any(
+                "Cross-Mode Club Collision" in v and "matchday non-fixture" in v for v in viols_mdc
+            ),
+            f"Expected matchday non-fixture club collision violation, got: {viols_mdc}",
+        )
+
+        # 2b. Adjacent-day club repeat across a matchday -> non-matchday boundary
+        md_day_clubs = [
+            c
+            for g in cps.CROSS_MODE_CLUB_GAMES
+            for c, _ in cps._cross_mode_clubs_for_puzzle(g, self.ledger[md_day]["puzzles"][g], meta)
+            if c and meta["passport_club_puzzles"].get(c)
+        ]
+        self.assertTrue(md_day_clubs, "Expected a matchday club present in passport_fc pool")
+        boundary_club = md_day_clubs[0]
+        mut_boundary = json.loads(json.dumps(self.ledger))
+        mut_boundary[next_non_md_day]["puzzles"]["passport_fc"] = meta["passport_club_puzzles"][
+            boundary_club
+        ][0]
+        ok_bnd, viols_bnd = audit_schedule_freeze(mut_boundary)
+        self.assertFalse(
+            ok_bnd, "Audit must reject adjacent-day club repeat across matchday boundary"
+        )
+        self.assertTrue(
+            any("Cross-Mode Club Repeat" in v for v in viols_bnd),
+            f"Expected Cross-Mode Club Repeat across matchday boundary, got: {viols_bnd}",
+        )
+
+        # 3. Post-matchday top_transfers parity alternation & audit detection
+        prev_tt = self.ledger[post_dates[0]]["puzzles"]["top_transfers"]
+        parity_failures = []
+        for d in post_dates[1:]:
+            tt_pnum = self.ledger[d]["puzzles"]["top_transfers"]
+            if not self.ledger[d].get("matchday_context") and (tt_pnum % 2) == (prev_tt % 2):
+                parity_failures.append((d, prev_tt, tt_pnum))
+            prev_tt = tt_pnum
+        self.assertEqual(
+            parity_failures,
+            [],
+            f"Committed ledger must have 0 non-matchday top_transfers parity failures: {parity_failures}",
+        )
+
+        # Inject a non-matchday parity repeat right after a matchday
+        md_tt = self.ledger[md_day]["puzzles"]["top_transfers"]
+        same_parity_pnum = (md_tt + 2) if (md_tt + 2) <= 360 else (md_tt - 2)
+        mut_parity = json.loads(json.dumps(self.ledger))
+        mut_parity[next_non_md_day]["puzzles"]["top_transfers"] = same_parity_pnum
+        ok_par, viols_par = audit_schedule_freeze(mut_parity)
+        self.assertFalse(ok_par, "Audit must reject non-matchday top_transfers parity repeat")
+        self.assertTrue(
+            any("Top Transfers Parity Violation" in v for v in viols_par),
+            f"Expected Top Transfers Parity Violation, got: {viols_par}",
         )
 
 
