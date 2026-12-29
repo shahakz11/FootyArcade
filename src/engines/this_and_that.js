@@ -15,6 +15,8 @@ FootyUI.bootGamePermalink(
             statement_b: 'Played for Real Madrid',
             statement_a_es: 'Jugó en el Barcelona',
             statement_b_es: 'Jugó en el Real Madrid',
+            statement_a_pt: 'Jogou pelo Barcelona',
+            statement_b_pt: 'Jogou pelo Real Madrid',
             total_answers: 6,
             answer_names: [
               'Ronaldo',
@@ -641,17 +643,28 @@ FootyUI.bootGamePermalink(
 
     function initUI() {
       // Puzzle number & dates
-      const isEs = FootyUI.isSpanishLocale();
+      const locale =
+        typeof FootyUI !== 'undefined' && typeof FootyUI.getLocale === 'function'
+          ? FootyUI.getLocale()
+          : FootyUI.isSpanishLocale()
+            ? 'es'
+            : 'en';
+      const isEs = locale === 'es';
+      const isPt = locale === 'pt';
       document.getElementById('puzzle-badge').textContent =
-        `PUZZLE #${puzzleNum}${isBackInTime ? (isEs ? ' — ANTERIOR' : ' — PAST') : ''}`;
+        `PUZZLE #${puzzleNum}${isBackInTime ? (isEs || isPt ? ' — ANTERIOR' : ' — PAST') : ''}`;
 
       // Dual Statements
       const stmtA = isEs
         ? puzzleData.statement_a_es || puzzleData.statement_a
-        : puzzleData.statement_a;
+        : isPt
+          ? puzzleData.statement_a_pt || puzzleData.statement_a
+          : puzzleData.statement_a;
       const stmtB = isEs
         ? puzzleData.statement_b_es || puzzleData.statement_b
-        : puzzleData.statement_b;
+        : isPt
+          ? puzzleData.statement_b_pt || puzzleData.statement_b
+          : puzzleData.statement_b;
 
       document.getElementById('statement-a-display').textContent = stmtA;
       document.getElementById('statement-b-display').textContent = stmtB;
