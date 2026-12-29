@@ -535,104 +535,6 @@
     style.id = 'fa-pnp-styles';
     style.textContent = `
       :root {
-        --fa-pnp-surface: var(--fa-surface-bg, #131313);
-        --fa-pnp-tile-bg: rgba(var(--fa-surface-low-rgb, 28, 27, 27), 0.94);
-        --fa-pnp-tile-waiting-bg: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.9);
-        --fa-pnp-dialog-bg: rgb(var(--fa-surface-low-rgb, 28, 27, 27));
-        --fa-pnp-control-bg: rgb(var(--fa-surface-container-rgb, 32, 31, 31));
-        --fa-pnp-control-hover-bg: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
-        --fa-pnp-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
-        --fa-pnp-border-subtle: var(--fa-border-subtle, rgba(255, 255, 255, 0.08));
-        --fa-pnp-border-strong: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
-        --fa-pnp-dialog-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.38);
-        --fa-pnp-backdrop: rgba(8, 8, 12, 0.78);
-        --fa-pnp-dialog-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-
-        --fa-pnp-text-strong: var(--fa-text-strong, #ffffff);
-        --fa-pnp-text-primary: var(--fa-text-primary, #e5e2e1);
-        --fa-pnp-text-secondary: var(--fa-text-secondary, #d1d5db);
-        --fa-pnp-text-muted: var(--fa-text-muted, #a3a3a3);
-        --fa-pnp-waiting-name: var(--fa-text-secondary, #d1d5db);
-
-        --fa-pnp-pack-bg: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.04));
-        --fa-pnp-pack-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
-        --fa-pnp-pack-text: var(--fa-text-secondary, #d1d5db);
-        --fa-pnp-live-dot: var(--fa-accent-purple, #c084fc);
-        --fa-pnp-live-dot-glow: 0 0 8px rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.75);
-
-        --fa-pnp-link-text: var(--fa-text-secondary, #d1d5db);
-        --fa-pnp-link-hover-text: var(--fa-text-strong, #ffffff);
-        --fa-pnp-link-hover-bg: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
-
-        --fa-pnp-p1-accent: var(--fa-accent-purple, #c084fc);
-        --fa-pnp-p1-tint: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.18);
-        --fa-pnp-p1-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.55);
-        --fa-pnp-p1-border-strong: var(--fa-accent-purple, #c084fc);
-        --fa-pnp-p1-glow: 0 0 18px rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.25);
-        --fa-pnp-p1-pill-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.22);
-        --fa-pnp-p1-pill-text: #ecd3ff;
-
-        --fa-pnp-p2-accent: var(--fa-positive-text, #6ee7b7);
-        --fa-pnp-p2-tint: rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.16);
-        --fa-pnp-p2-border: rgba(var(--fa-positive-border-rgb, 52, 211, 153), 0.52);
-        --fa-pnp-p2-border-strong: var(--fa-positive-text, #6ee7b7);
-        --fa-pnp-p2-glow: 0 0 18px rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.22);
-        --fa-pnp-p2-pill-bg: rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.18);
-        --fa-pnp-p2-pill-text: #86f7c8;
-
-        --fa-pnp-draw-accent: var(--fa-partial-text, #fbbf24);
-
-        --fa-pnp-pill-bg: rgba(255, 255, 255, 0.08);
-        --fa-pnp-pill-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
-        --fa-pnp-pill-text: var(--fa-text-secondary, #d1d5db);
-
-        --fa-pnp-out-pill-bg: var(--fa-badge-missed-bg, rgba(239, 68, 68, 0.16));
-        --fa-pnp-out-pill-border: var(--fa-badge-missed-border, rgba(248, 113, 113, 0.48));
-        --fa-pnp-out-pill-text: var(--fa-badge-missed-text, #fca5a5);
-
-        --fa-pnp-heart: #ff5451;
-        --fa-pnp-heart-lost-opacity: 0.22;
-
-        --fa-pnp-hint-bg: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.16);
-        --fa-pnp-hint-border: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.42);
-        --fa-pnp-hint-text: var(--fa-partial-text, #fbbf24);
-        --fa-pnp-hint-used-bg: rgba(255, 255, 255, 0.06);
-        --fa-pnp-hint-used-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
-        --fa-pnp-hint-used-text: var(--fa-text-muted, #a3a3a3);
-
-        --fa-pnp-input-bg: var(--fa-surface-input-bg, #0e0e0e);
-        --fa-pnp-input-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
-        --fa-pnp-input-focus-border: var(--fa-accent-purple, #c084fc);
-        --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.28);
-
-        --fa-pnp-life-opt-text: var(--fa-pnp-text-secondary);
-        --fa-pnp-life-selected-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.24);
-        --fa-pnp-life-selected-border: var(--fa-accent-purple, #c084fc);
-        --fa-pnp-life-selected-text: var(--fa-text-strong, #ffffff);
-
-        --fa-pnp-btn-primary-bg: #b76dff;
-        --fa-pnp-btn-primary-text: #140524;
-        --fa-pnp-btn-secondary-bg: rgba(255, 255, 255, 0.06);
-        --fa-pnp-btn-secondary-hover-bg: rgba(255, 255, 255, 0.12);
-        --fa-pnp-btn-secondary-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
-        --fa-pnp-btn-secondary-text: var(--fa-text-primary, #e5e2e1);
-        --fa-pnp-btn-share-bg: #4edea3;
-        --fa-pnp-btn-share-text: #062116;
-
-        --fa-pnp-btn-wa-bg: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.14);
-        --fa-pnp-btn-wa-hover-bg: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.24);
-        --fa-pnp-btn-wa-border: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.45);
-        --fa-pnp-btn-wa-text: #86efac;
-
-        --fa-pnp-btn-img-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.16);
-        --fa-pnp-btn-img-hover-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.26);
-        --fa-pnp-btn-img-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.48);
-        --fa-pnp-btn-img-text: #ecd3ff;
-
-        --fa-pnp-focus-ring: var(--fa-text-strong, #ffffff);
-      }
-
-      html[data-theme="light"] {
         --fa-pnp-surface: var(--fa-surface-bg, #ffffff);
         --fa-pnp-tile-bg: var(--fa-surface-bg, #ffffff);
         --fa-pnp-tile-waiting-bg: var(--fa-surface-bg, #ffffff);
@@ -730,98 +632,105 @@
         --fa-pnp-focus-ring: var(--fa-text-strong, #0f172a);
       }
 
-      html[data-contrast="high"] {
-        --fa-pnp-tile-bg: #131313;
-        --fa-pnp-tile-waiting-bg: #131313;
-        --fa-pnp-dialog-bg: #131313;
-        --fa-pnp-control-bg: #1c1b1b;
-        --fa-pnp-border: rgba(255, 255, 255, 0.38);
-        --fa-pnp-border-strong: rgba(255, 255, 255, 0.55);
-        --fa-pnp-dialog-border: var(--fa-correct-hex, #f5793a);
+      html[data-theme="dark"] {
+        --fa-pnp-surface: var(--fa-surface-bg, #131313);
+        --fa-pnp-tile-bg: rgba(var(--fa-surface-low-rgb, 28, 27, 27), 0.94);
+        --fa-pnp-tile-waiting-bg: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.9);
+        --fa-pnp-dialog-bg: rgb(var(--fa-surface-low-rgb, 28, 27, 27));
+        --fa-pnp-control-bg: rgb(var(--fa-surface-container-rgb, 32, 31, 31));
+        --fa-pnp-control-hover-bg: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
+        --fa-pnp-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-border-subtle: var(--fa-border-subtle, rgba(255, 255, 255, 0.08));
+        --fa-pnp-border-strong: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
+        --fa-pnp-dialog-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.38);
+        --fa-pnp-backdrop: rgba(8, 8, 12, 0.78);
+        --fa-pnp-dialog-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 
-        --fa-pnp-text-strong: #ffffff;
-        --fa-pnp-text-primary: #ffffff;
-        --fa-pnp-text-secondary: #e5e7eb;
-        --fa-pnp-text-muted: #d1d5db;
-        --fa-pnp-waiting-name: #e5e7eb;
+        --fa-pnp-text-strong: var(--fa-text-strong, #ffffff);
+        --fa-pnp-text-primary: var(--fa-text-primary, #e5e2e1);
+        --fa-pnp-text-secondary: var(--fa-text-secondary, #d1d5db);
+        --fa-pnp-text-muted: var(--fa-text-muted, #a3a3a3);
+        --fa-pnp-waiting-name: var(--fa-text-secondary, #d1d5db);
 
-        --fa-pnp-pack-bg: #1c1b1b;
-        --fa-pnp-pack-border: rgba(255, 255, 255, 0.42);
-        --fa-pnp-pack-text: #ffffff;
-        --fa-pnp-live-dot: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-live-dot-glow: none;
+        --fa-pnp-pack-bg: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.04));
+        --fa-pnp-pack-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-pack-text: var(--fa-text-secondary, #d1d5db);
+        --fa-pnp-live-dot: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-live-dot-glow: 0 0 8px rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.75);
 
-        --fa-pnp-link-text: #ffffff;
-        --fa-pnp-link-hover-text: var(--fa-positive-text, #ffcfb3);
-        --fa-pnp-link-hover-bg: rgba(255, 255, 255, 0.14);
+        --fa-pnp-link-text: var(--fa-text-secondary, #d1d5db);
+        --fa-pnp-link-hover-text: var(--fa-text-strong, #ffffff);
+        --fa-pnp-link-hover-bg: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
 
-        --fa-pnp-p1-accent: var(--fa-positive-text, #ffcfb3);
-        --fa-pnp-p1-tint: #24160e;
-        --fa-pnp-p1-border: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-p1-border-strong: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-p1-glow: none;
-        --fa-pnp-p1-pill-bg: #24160e;
-        --fa-pnp-p1-pill-text: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-p1-accent: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-p1-tint: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.18);
+        --fa-pnp-p1-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.55);
+        --fa-pnp-p1-border-strong: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-p1-glow: 0 0 18px rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.25);
+        --fa-pnp-p1-pill-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.22);
+        --fa-pnp-p1-pill-text: #ecd3ff;
 
-        --fa-pnp-p2-accent: var(--fa-negative-text, #bae6fd);
-        --fa-pnp-p2-tint: #0c1b29;
-        --fa-pnp-p2-border: var(--fa-error-hex, #38bdf8);
-        --fa-pnp-p2-border-strong: var(--fa-error-hex, #38bdf8);
-        --fa-pnp-p2-glow: none;
-        --fa-pnp-p2-pill-bg: #0c1b29;
-        --fa-pnp-p2-pill-text: var(--fa-negative-text, #bae6fd);
+        --fa-pnp-p2-accent: var(--fa-positive-text, #6ee7b7);
+        --fa-pnp-p2-tint: rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.16);
+        --fa-pnp-p2-border: rgba(var(--fa-positive-border-rgb, 52, 211, 153), 0.52);
+        --fa-pnp-p2-border-strong: var(--fa-positive-text, #6ee7b7);
+        --fa-pnp-p2-glow: 0 0 18px rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.22);
+        --fa-pnp-p2-pill-bg: rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.18);
+        --fa-pnp-p2-pill-text: #86f7c8;
 
-        --fa-pnp-draw-accent: var(--fa-partial-text, #85c0f9);
+        --fa-pnp-draw-accent: var(--fa-partial-text, #fbbf24);
 
-        --fa-pnp-pill-bg: #1c1b1b;
-        --fa-pnp-pill-border: rgba(255, 255, 255, 0.42);
-        --fa-pnp-pill-text: #ffffff;
+        --fa-pnp-pill-bg: rgba(255, 255, 255, 0.08);
+        --fa-pnp-pill-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-pill-text: var(--fa-text-secondary, #d1d5db);
 
-        --fa-pnp-out-pill-bg: var(--fa-rarity-missed-bg, #0c1b29);
-        --fa-pnp-out-pill-border: var(--fa-rarity-missed-border, rgba(56, 189, 248, 0.65));
-        --fa-pnp-out-pill-text: var(--fa-rarity-missed-text, #bae6fd);
+        --fa-pnp-out-pill-bg: var(--fa-badge-missed-bg, rgba(239, 68, 68, 0.16));
+        --fa-pnp-out-pill-border: var(--fa-badge-missed-border, rgba(248, 113, 113, 0.48));
+        --fa-pnp-out-pill-text: var(--fa-badge-missed-text, #fca5a5);
 
-        --fa-pnp-heart: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-heart: #ff5451;
+        --fa-pnp-heart-lost-opacity: 0.22;
 
-        --fa-pnp-hint-bg: #18110c;
-        --fa-pnp-hint-border: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-hint-text: var(--fa-positive-text, #ffcfb3);
-        --fa-pnp-hint-used-bg: #1c1b1b;
-        --fa-pnp-hint-used-border: rgba(255, 255, 255, 0.35);
-        --fa-pnp-hint-used-text: #d1d5db;
+        --fa-pnp-hint-bg: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.16);
+        --fa-pnp-hint-border: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.42);
+        --fa-pnp-hint-text: var(--fa-partial-text, #fbbf24);
+        --fa-pnp-hint-used-bg: rgba(255, 255, 255, 0.06);
+        --fa-pnp-hint-used-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-hint-used-text: var(--fa-text-muted, #a3a3a3);
 
-        --fa-pnp-input-bg: #0b0d0e;
-        --fa-pnp-input-border: rgba(255, 255, 255, 0.45);
-        --fa-pnp-input-focus-border: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-input-focus-ring: rgba(var(--fa-correct-rgb, 245, 121, 58), 0.35);
+        --fa-pnp-input-bg: var(--fa-surface-input-bg, #0e0e0e);
+        --fa-pnp-input-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-input-focus-border: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.28);
 
-        --fa-pnp-life-selected-bg: #24160e;
-        --fa-pnp-life-selected-border: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-life-selected-text: #ffffff;
+        --fa-pnp-life-opt-text: var(--fa-pnp-text-secondary);
+        --fa-pnp-life-selected-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.24);
+        --fa-pnp-life-selected-border: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-life-selected-text: var(--fa-text-strong, #ffffff);
 
-        --fa-pnp-btn-primary-bg: var(--fa-cta-start, #f5793a);
-        --fa-pnp-btn-primary-text: var(--fa-cta-text, #0b0d0e);
-        --fa-pnp-btn-secondary-bg: #1c1b1b;
-        --fa-pnp-btn-secondary-hover-bg: #2a2a2a;
-        --fa-pnp-btn-secondary-border: rgba(255, 255, 255, 0.48);
-        --fa-pnp-btn-secondary-text: #ffffff;
-        --fa-pnp-btn-share-bg: var(--fa-whatsapp-bg, #85c0f9);
-        --fa-pnp-btn-share-text: var(--fa-whatsapp-text, #0b0d0e);
+        --fa-pnp-btn-primary-bg: #b76dff;
+        --fa-pnp-btn-primary-text: #140524;
+        --fa-pnp-btn-secondary-bg: rgba(255, 255, 255, 0.06);
+        --fa-pnp-btn-secondary-hover-bg: rgba(255, 255, 255, 0.12);
+        --fa-pnp-btn-secondary-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-btn-secondary-text: var(--fa-text-primary, #e5e2e1);
+        --fa-pnp-btn-share-bg: #4edea3;
+        --fa-pnp-btn-share-text: #062116;
 
-        --fa-pnp-btn-wa-bg: #0c1b29;
-        --fa-pnp-btn-wa-hover-bg: #12293d;
-        --fa-pnp-btn-wa-border: var(--fa-error-hex, #38bdf8);
-        --fa-pnp-btn-wa-text: var(--fa-negative-text, #bae6fd);
+        --fa-pnp-btn-wa-bg: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.14);
+        --fa-pnp-btn-wa-hover-bg: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.24);
+        --fa-pnp-btn-wa-border: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.45);
+        --fa-pnp-btn-wa-text: #86efac;
 
-        --fa-pnp-btn-img-bg: #24160e;
-        --fa-pnp-btn-img-hover-bg: #362014;
-        --fa-pnp-btn-img-border: var(--fa-correct-hex, #f5793a);
-        --fa-pnp-btn-img-text: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-btn-img-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.16);
+        --fa-pnp-btn-img-hover-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.26);
+        --fa-pnp-btn-img-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.48);
+        --fa-pnp-btn-img-text: #ecd3ff;
 
-        --fa-pnp-focus-ring: #ffffff;
+        --fa-pnp-focus-ring: var(--fa-text-strong, #ffffff);
       }
 
-      html[data-theme="light"][data-contrast="high"] {
+      html[data-contrast="high"] {
         --fa-pnp-surface: #ffffff;
         --fa-pnp-tile-bg: #ffffff;
         --fa-pnp-tile-waiting-bg: #ffffff;
@@ -915,6 +824,97 @@
         --fa-pnp-focus-ring: #0f172a;
       }
 
+      html[data-theme="dark"][data-contrast="high"] {
+        --fa-pnp-tile-bg: #131313;
+        --fa-pnp-tile-waiting-bg: #131313;
+        --fa-pnp-dialog-bg: #131313;
+        --fa-pnp-control-bg: #1c1b1b;
+        --fa-pnp-border: rgba(255, 255, 255, 0.38);
+        --fa-pnp-border-strong: rgba(255, 255, 255, 0.55);
+        --fa-pnp-dialog-border: var(--fa-correct-hex, #f5793a);
+
+        --fa-pnp-text-strong: #ffffff;
+        --fa-pnp-text-primary: #ffffff;
+        --fa-pnp-text-secondary: #e5e7eb;
+        --fa-pnp-text-muted: #d1d5db;
+        --fa-pnp-waiting-name: #e5e7eb;
+
+        --fa-pnp-pack-bg: #1c1b1b;
+        --fa-pnp-pack-border: rgba(255, 255, 255, 0.42);
+        --fa-pnp-pack-text: #ffffff;
+        --fa-pnp-live-dot: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-live-dot-glow: none;
+
+        --fa-pnp-link-text: #ffffff;
+        --fa-pnp-link-hover-text: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-link-hover-bg: rgba(255, 255, 255, 0.14);
+
+        --fa-pnp-p1-accent: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-p1-tint: #24160e;
+        --fa-pnp-p1-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-p1-border-strong: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-p1-glow: none;
+        --fa-pnp-p1-pill-bg: #24160e;
+        --fa-pnp-p1-pill-text: var(--fa-positive-text, #ffcfb3);
+
+        --fa-pnp-p2-accent: var(--fa-negative-text, #bae6fd);
+        --fa-pnp-p2-tint: #0c1b29;
+        --fa-pnp-p2-border: var(--fa-error-hex, #38bdf8);
+        --fa-pnp-p2-border-strong: var(--fa-error-hex, #38bdf8);
+        --fa-pnp-p2-glow: none;
+        --fa-pnp-p2-pill-bg: #0c1b29;
+        --fa-pnp-p2-pill-text: var(--fa-negative-text, #bae6fd);
+
+        --fa-pnp-draw-accent: var(--fa-partial-text, #85c0f9);
+
+        --fa-pnp-pill-bg: #1c1b1b;
+        --fa-pnp-pill-border: rgba(255, 255, 255, 0.42);
+        --fa-pnp-pill-text: #ffffff;
+
+        --fa-pnp-out-pill-bg: var(--fa-rarity-missed-bg, #0c1b29);
+        --fa-pnp-out-pill-border: var(--fa-rarity-missed-border, rgba(56, 189, 248, 0.65));
+        --fa-pnp-out-pill-text: var(--fa-rarity-missed-text, #bae6fd);
+
+        --fa-pnp-heart: var(--fa-correct-hex, #f5793a);
+
+        --fa-pnp-hint-bg: #18110c;
+        --fa-pnp-hint-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-hint-text: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-hint-used-bg: #1c1b1b;
+        --fa-pnp-hint-used-border: rgba(255, 255, 255, 0.35);
+        --fa-pnp-hint-used-text: #d1d5db;
+
+        --fa-pnp-input-bg: #0b0d0e;
+        --fa-pnp-input-border: rgba(255, 255, 255, 0.45);
+        --fa-pnp-input-focus-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-input-focus-ring: rgba(var(--fa-correct-rgb, 245, 121, 58), 0.35);
+
+        --fa-pnp-life-selected-bg: #24160e;
+        --fa-pnp-life-selected-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-life-selected-text: #ffffff;
+
+        --fa-pnp-btn-primary-bg: var(--fa-cta-start, #f5793a);
+        --fa-pnp-btn-primary-text: var(--fa-cta-text, #0b0d0e);
+        --fa-pnp-btn-secondary-bg: #1c1b1b;
+        --fa-pnp-btn-secondary-hover-bg: #2a2a2a;
+        --fa-pnp-btn-secondary-border: rgba(255, 255, 255, 0.48);
+        --fa-pnp-btn-secondary-text: #ffffff;
+        --fa-pnp-btn-share-bg: var(--fa-whatsapp-bg, #85c0f9);
+        --fa-pnp-btn-share-text: var(--fa-whatsapp-text, #0b0d0e);
+
+        --fa-pnp-btn-wa-bg: #0c1b29;
+        --fa-pnp-btn-wa-hover-bg: #12293d;
+        --fa-pnp-btn-wa-border: var(--fa-error-hex, #38bdf8);
+        --fa-pnp-btn-wa-text: var(--fa-negative-text, #bae6fd);
+
+        --fa-pnp-btn-img-bg: #24160e;
+        --fa-pnp-btn-img-hover-bg: #362014;
+        --fa-pnp-btn-img-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-btn-img-text: var(--fa-positive-text, #ffcfb3);
+
+        --fa-pnp-focus-ring: #ffffff;
+      }
+
       .fa-pnp-hud {
         margin: 0 auto 1rem;
         max-width: 42rem;
@@ -973,21 +973,21 @@
         font-size: 0.68rem;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
-        background: rgba(56, 189, 248, 0.16);
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        color: #7dd3fc;
+        background: #e0f2fe;
+        border: 1px solid #0284c7;
+        color: #0c4a6e;
         white-space: nowrap;
       }
       .fa-pnp-timer-pill.is-urgent {
-        background: rgba(239, 68, 68, 0.22);
-        border-color: #ef4444;
-        color: #fca5a5;
+        background: rgba(220, 38, 38, 0.14);
+        border-color: #dc2626;
+        color: #991b1b;
         animation: fa-pnp-timer-pulse 0.85s ease-in-out infinite;
       }
       .fa-pnp-timer-pill.is-paused {
-        background: rgba(148, 163, 184, 0.18);
-        border-color: rgba(148, 163, 184, 0.55);
-        color: #cbd5e1;
+        background: rgba(100, 116, 139, 0.14);
+        border-color: rgba(71, 85, 105, 0.5);
+        color: #334155;
         animation: none;
       }
       @keyframes fa-pnp-timer-pulse {
@@ -998,12 +998,14 @@
         .fa-pnp-timer-pill.is-urgent {
           animation: none;
           border-width: 2px;
-          background: rgba(239, 68, 68, 0.3);
-          color: #ffffff;
+          background: rgba(220, 38, 38, 0.2);
+          color: #7f1d1d;
         }
         .fa-pnp-timer-pill.is-paused {
           animation: none;
           border-style: dashed;
+          background: rgba(100, 116, 139, 0.2);
+          color: #1e293b;
         }
       }
       .fa-pnp-sr-only {
@@ -1612,19 +1614,19 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(145deg, #059669 0%, #047857 100%);
-        color: #fcca66;
-        box-shadow:
-          0 0 0 3px rgba(245, 158, 11, 0.28),
-          0 8px 18px -4px rgba(5, 150, 105, 0.5);
-        animation: fa-pnp-trophy-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
-      }
-      html[data-theme="light"] .fa-pnp-trophy-crest {
         background: #0b6e4f;
         color: #fcca66;
         box-shadow:
           0 0 0 3px #ffffff,
           0 8px 16px -4px rgba(11, 110, 79, 0.35);
+        animation: fa-pnp-trophy-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+      }
+      html[data-theme="dark"] .fa-pnp-trophy-crest {
+        background: linear-gradient(145deg, #059669 0%, #047857 100%);
+        color: #fcca66;
+        box-shadow:
+          0 0 0 3px rgba(245, 158, 11, 0.28),
+          0 8px 18px -4px rgba(5, 150, 105, 0.5);
       }
       .fa-pnp-dialog.is-pnp-win-static .fa-pnp-trophy-crest {
         animation: none !important;
@@ -1798,50 +1800,50 @@
           margin-left: auto;
         }
       }
-      html[data-theme="light"] .fa-pnp-timer-pill {
-        background: #e0f2fe;
-        border-color: #0284c7;
-        color: #0c4a6e;
+      html[data-theme="dark"] .fa-pnp-timer-pill {
+        background: rgba(56, 189, 248, 0.16);
+        border-color: rgba(56, 189, 248, 0.45);
+        color: #7dd3fc;
       }
-      html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
-        background: rgba(220, 38, 38, 0.14);
-        border-color: #dc2626;
-        color: #991b1b;
+      html[data-theme="dark"] .fa-pnp-timer-pill.is-urgent {
+        background: rgba(239, 68, 68, 0.22);
+        border-color: #ef4444;
+        color: #fca5a5;
       }
-      html[data-theme="light"] .fa-pnp-timer-pill.is-paused {
-        background: rgba(100, 116, 139, 0.14);
-        border-color: rgba(71, 85, 105, 0.5);
-        color: #334155;
+      html[data-theme="dark"] .fa-pnp-timer-pill.is-paused {
+        background: rgba(148, 163, 184, 0.18);
+        border-color: rgba(148, 163, 184, 0.55);
+        color: #cbd5e1;
       }
       html[data-contrast="high"] .fa-pnp-timer-pill {
-        background: #0c1b29;
-        border-color: var(--fa-error-hex, #38bdf8);
-        color: var(--fa-negative-text, #bae6fd);
-      }
-      html[data-contrast="high"] .fa-pnp-timer-pill.is-urgent {
-        background: #24160e;
-        border-color: var(--fa-correct-hex, #f5793a);
-        color: var(--fa-positive-text, #ffcfb3);
-      }
-      html[data-contrast="high"] .fa-pnp-timer-pill.is-paused {
-        background: #1e293b;
-        border-color: #cbd5e1;
-        color: #f8fafc;
-      }
-      html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill {
         background: #e0f2fe;
         border-color: #075985;
         color: #0c4a6e;
       }
-      html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill.is-urgent {
+      html[data-contrast="high"] .fa-pnp-timer-pill.is-urgent {
         background: #ffedd5;
         border-color: #8c2d0b;
         color: #7c2d12;
       }
-      html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill.is-paused {
+      html[data-contrast="high"] .fa-pnp-timer-pill.is-paused {
         background: #e2e8f0;
         border-color: #1e293b;
         color: #0f172a;
+      }
+      html[data-theme="dark"][data-contrast="high"] .fa-pnp-timer-pill {
+        background: #0c1b29;
+        border-color: var(--fa-error-hex, #38bdf8);
+        color: var(--fa-negative-text, #bae6fd);
+      }
+      html[data-theme="dark"][data-contrast="high"] .fa-pnp-timer-pill.is-urgent {
+        background: #24160e;
+        border-color: var(--fa-correct-hex, #f5793a);
+        color: var(--fa-positive-text, #ffcfb3);
+      }
+      html[data-theme="dark"][data-contrast="high"] .fa-pnp-timer-pill.is-paused {
+        background: #1e293b;
+        border-color: #cbd5e1;
+        color: #f8fafc;
       }
       @media (prefers-reduced-motion: reduce) {
         .fa-pnp-trophy-crest,
@@ -1851,13 +1853,13 @@
         .fa-pnp-dialog .fa-win-confetti {
           display: none !important;
         }
-        html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
-          background: rgba(220, 38, 38, 0.2);
-          color: #7f1d1d;
+        html[data-theme="dark"] .fa-pnp-timer-pill.is-urgent {
+          background: rgba(239, 68, 68, 0.3);
+          color: #ffffff;
         }
-        html[data-theme="light"] .fa-pnp-timer-pill.is-paused {
-          background: rgba(100, 116, 139, 0.2);
-          color: #1e293b;
+        html[data-theme="dark"] .fa-pnp-timer-pill.is-paused {
+          background: rgba(148, 163, 184, 0.18);
+          color: #cbd5e1;
         }
       }
     `;

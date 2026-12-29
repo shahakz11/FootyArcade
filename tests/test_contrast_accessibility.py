@@ -2007,9 +2007,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 f"{rel_path} must not use legacy #64748b footer-muted",
             )
 
-            hc_light_match = re.search(
-                r':root\[data-theme="light"\]\[data-contrast="high"\]\s*\{([^}]+)\}', html
-            )
+            hc_light_match = re.search(r':root\[data-contrast="high"\]\s*\{([^}]+)\}', html)
             self.assertIsNotNone(
                 hc_light_match, f"{rel_path} missing light high-contrast token block"
             )
@@ -2339,9 +2337,9 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             css = f.read()
 
         for required_selector in (
-            ":root[data-theme='light']",
+            ":root[data-theme='dark']",
             ":root[data-contrast='high']",
-            ":root[data-theme='light'][data-contrast='high']",
+            ":root[data-theme='dark'][data-contrast='high']",
         ):
             self.assertIn(
                 required_selector,
@@ -2783,7 +2781,10 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             encoding="utf-8",
         ) as f:
             theme_overrides_css = f.read()
-        self.assertIn(":is(.text-red-300, .text-red-400)", theme_overrides_css)
+        self.assertRegex(
+            theme_overrides_css,
+            r":root:not\(\[data-theme='dark'\]\)\s*:is\([^)]*\.text-red-300[^)]*\.text-red-400[^)]*\)\s*\{\s*color:\s*var\(--fa-error-hex\);",
+        )
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "accessibility-and-reflow.css"),

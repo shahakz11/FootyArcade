@@ -510,8 +510,15 @@ async function runTests() {
     '.fa-feedback-input:focus-visible must set outline-offset: 2px'
   );
   assert(
-    feedbackFocusVisibleMatch[0].includes('0 0 0 2px #0b0d0e'),
-    '.fa-feedback-input:focus-visible must include the dark inner box-shadow contrast ring'
+    feedbackFocusVisibleMatch[0].includes('0 0 0 2px var(--fa-focus-ring-inner)'),
+    '.fa-feedback-input:focus-visible must include the inner box-shadow contrast ring token'
+  );
+  const darkFeedbackFocusVisibleMatch = feedbackModalCss.match(
+    /:root\[data-theme='dark'\]\s+\.fa-feedback-input:focus-visible\s*\{[^}]*\}/
+  );
+  assert(
+    darkFeedbackFocusVisibleMatch && darkFeedbackFocusVisibleMatch[0].includes('0 0 0 2px #0b0d0e'),
+    ":root[data-theme='dark'] .fa-feedback-input:focus-visible must include the dark inner box-shadow contrast ring"
   );
   for (const tag of ['input', 'select', 'textarea']) {
     assert(
