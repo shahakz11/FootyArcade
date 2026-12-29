@@ -30,16 +30,16 @@ LOCALE_OUTPUT_PATHS: dict[str, Path] = {
 }
 
 _PT_GAME_TITLES: dict[str, str] = {
-    "top_transfers": "Maiores Transferências",
+    "top_transfers": "Top Transferências",
     "transfer_destination": "Destino da Transferência",
-    "top_scorers": "Maiores Artilheiros",
+    "top_scorers": "Artilheiros",
     "club_connect": "Conexão de Clubes",
     "player_chain": "Cadeia de Jogadores",
     "played_with": "Jogou Com",
     "passport_fc": "Passaporte FC",
     "this_and_that": "Isso e Aquilo",
     "anyone_but": "Qualquer Um Menos",
-    "linem_up": "Escalação Histórica",
+    "linem_up": "Escalação",
     "teammates": "Companheiros",
     "more_or_less": "Mais ou Menos",
 }
