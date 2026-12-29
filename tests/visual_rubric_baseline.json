@@ -16,7 +16,7 @@
       "/pt/ligas/brasileirao/": 988.0,
       "/pt/ligas/copa-libertadores/": 956.0
     },
-    "allowed_missing_grid_routes": ["/pt/"]
+    "allowed_missing_grid_routes": []
   },
   "touch_targets": {
     "min_size_px": 44,
@@ -97,7 +97,7 @@
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 833,
+    "max_total_undersized": 830,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
       "/": 19,
@@ -126,7 +126,7 @@
       "/es/games/this_and_that.html": 7,
       "/es/games/anyone_but.html": 7,
       "/es/games/more_or_less.html": 7,
-      "/pt/": 3,
+      "/pt/": 0,
       "/pt/games/top_transfers.html": 4,
       "/pt/games/more_or_less.html": 3,
       "/pt/games/passport_fc.html": 3,
