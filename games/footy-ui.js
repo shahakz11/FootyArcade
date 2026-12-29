@@ -19589,7 +19589,11 @@
     const currentPermission = hasNotif ? Notification.permission || 'default' : 'unsupported';
     const vapidKey = _resolveLocalVapidPublicKey(opts?.vapidPublicKey);
     const apiOrigin = _resolvePushApiOrigin(opts?.apiOrigin);
-    if (!isValidVapidPublicKey(vapidKey) || !isValidPushApiOrigin(apiOrigin)) {
+    const hasLocalVapidKey = Boolean(vapidKey);
+    const vapidKeyOk = hasLocalVapidKey
+      ? isValidVapidPublicKey(vapidKey)
+      : Boolean(opts?.allowRemoteVapidKey);
+    if (!vapidKeyOk || !isValidPushApiOrigin(apiOrigin)) {
       return {
         supported: false,
         permission: currentPermission,
@@ -19654,6 +19658,7 @@
       const support = getPushSupportState({
         vapidPublicKey: opts.vapidPublicKey,
         apiOrigin: opts.apiOrigin,
+        allowRemoteVapidKey: !opts.skipNetwork,
       });
 
       if (support.reason === 'unconfigured') {
@@ -19826,6 +19831,7 @@
       const support = getPushSupportState({
         vapidPublicKey: opts.vapidPublicKey,
         apiOrigin: opts.apiOrigin,
+        allowRemoteVapidKey: !opts.skipNetwork,
       });
       if (support.reason === 'unconfigured') {
         return { ok: false, reason: 'unconfigured' };
@@ -19874,7 +19880,7 @@
         !hasValidKeys(serialized) &&
         reg?.pushManager &&
         typeof reg.pushManager.subscribe === 'function' &&
-        getPushSupportState().permission === 'granted'
+        support.permission === 'granted'
       ) {
         try {
           const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
