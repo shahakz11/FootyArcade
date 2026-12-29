@@ -364,23 +364,27 @@ _DEFAULT_FRESHNESS_CONFIG = {
         "archive_days": 7,
         "en": "Daily puzzles reset at 00:00 UTC",
         "es": "Nuevos retos diarios a las 00:00 UTC",
+        "pt": "Novos desafios diários às 00:00 UTC",
     },
     "editorial_review": {
         "iso_date": "2026-12",
         "en": "December 2026",
         "es": "diciembre de 2026",
+        "pt": "dezembro de 2026",
     },
     "dataset_cutoff": {
         "default": {
             "iso_date": "2026-06",
             "en": "June 2026",
             "es": "junio de 2026",
+            "pt": "junho de 2026",
         },
         "mode_overrides": {
             "more_or_less": {
                 "iso_date": "2026-06",
                 "en": "June 2026",
                 "es": "junio de 2026",
+                "pt": "junho de 2026",
             }
         },
     },
@@ -410,21 +414,34 @@ def get_dataset_cutoff(lang="en", game_id=None, root_dir=None):
     cfg = load_freshness_config(root_dir=root_dir)
     cutoff_cfg = cfg.get("dataset_cutoff", {})
     overrides = cutoff_cfg.get("mode_overrides", {})
-    key = "es" if lang == "es" else "en"
+    norm_lang = str(lang or "en").strip().lower().split("-")[0] or "en"
     if game_id and game_id in overrides:
-        val = overrides[game_id].get(key)
+        entry = overrides[game_id]
+        val = entry.get(norm_lang) or entry.get("en")
         if val:
             return val
     default_entry = cutoff_cfg.get("default", {})
-    return default_entry.get(key, "junio de 2026" if lang == "es" else "June 2026")
+    fallback_defaults = _DEFAULT_FRESHNESS_CONFIG["dataset_cutoff"]["default"]
+    return (
+        default_entry.get(norm_lang)
+        or default_entry.get("en")
+        or fallback_defaults.get(norm_lang)
+        or fallback_defaults["en"]
+    )
 
 
 def get_editorial_review_date(lang="en", root_dir=None):
-    """Returns the editorial review date label (e.g. 'December 2026' / 'diciembre de 2026')."""
+    """Returns the editorial review date label (e.g. 'December 2026' / 'diciembre de 2026' / 'dezembro de 2026')."""
     cfg = load_freshness_config(root_dir=root_dir)
     review_cfg = cfg.get("editorial_review", {})
-    key = "es" if lang == "es" else "en"
-    return review_cfg.get(key, "diciembre de 2026" if lang == "es" else "December 2026")
+    norm_lang = str(lang or "en").strip().lower().split("-")[0] or "en"
+    fallback_defaults = _DEFAULT_FRESHNESS_CONFIG["editorial_review"]
+    return (
+        review_cfg.get(norm_lang)
+        or review_cfg.get("en")
+        or fallback_defaults.get(norm_lang)
+        or fallback_defaults["en"]
+    )
 
 
 def get_daily_cadence_time(root_dir=None):
