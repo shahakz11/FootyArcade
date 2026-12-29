@@ -1183,7 +1183,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
 
         # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>;
-        # only lobby hub routes (index.html, es/index.html) may load footy-lobby-deferred.min.css.
+        # only lobby hub routes (index.html, es/index.html, pt/index.html) may load footy-lobby-deferred.min.css.
         async_deferred_re = re.compile(
             rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s+media="print"\s+onload="this\.media=\'all\'"\s*/>'
         )

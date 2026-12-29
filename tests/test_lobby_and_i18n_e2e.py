@@ -2372,20 +2372,20 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.assertIsNotNone(resp, "/pt/index.html: navigation response was None")
         self.assertEqual(resp.status, 200, f"/pt/index.html: expected HTTP 200, got {resp.status}")
         page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
-        page.wait_for_function(
-            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 12",
-            timeout=5000,
+        page.locator("#games-grid a[data-card-primary]").first.wait_for(
+            state="visible", timeout=5000
         )
 
         lobby_state = page.evaluate(
             """() => ({
                 htmlLang: document.documentElement.lang,
                 i18nLang: window.FootyI18n?.getLang?.() || '',
-                hasProgressStrip: Boolean(document.getElementById('fa-daily-progress-strip')),
-                hasFilterBar: Boolean(document.getElementById('fa-lobby-filters')),
-                hasLeaderboard: Boolean(document.getElementById('fa-daily-leaderboard-section')),
+                hasProgressStrip: Boolean(document.querySelector('#fa-daily-progress-strip')),
+                hasOfflinePill: Boolean(document.querySelector('#fa-hub-offline-pill')),
+                hasLobbyFilters: Boolean(document.querySelector('#fa-lobby-filters .fa-filter-chip')),
+                hasLeaderboardSection: Boolean(document.querySelector('#fa-daily-leaderboard-section')),
                 cards: Array.from(
-                    document.querySelectorAll('#games-grid a[data-game-id]')
+                    document.querySelectorAll('#games-grid a[data-card-primary]')
                 ).map((el) => ({
                     id: el.getAttribute('data-game-id') || '',
                     href: el.getAttribute('href') || '',
@@ -2396,16 +2396,26 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         )
         self.assertEqual(lobby_state["htmlLang"], "pt-BR")
         self.assertEqual(lobby_state["i18nLang"], "pt")
-        self.assertTrue(lobby_state["hasProgressStrip"])
-        self.assertTrue(lobby_state["hasFilterBar"])
-        self.assertTrue(lobby_state["hasLeaderboard"])
+        self.assertTrue(
+            lobby_state["hasProgressStrip"], "/pt/index.html missing #fa-daily-progress-strip"
+        )
+        self.assertTrue(
+            lobby_state["hasOfflinePill"], "/pt/index.html missing #fa-hub-offline-pill"
+        )
+        self.assertTrue(
+            lobby_state["hasLobbyFilters"], "/pt/index.html missing #fa-lobby-filters chips"
+        )
+        self.assertTrue(
+            lobby_state["hasLeaderboardSection"],
+            "/pt/index.html missing #fa-daily-leaderboard-section",
+        )
         self.assertEqual(len(lobby_state["cards"]), 12)
         rendered_ids = {c["id"] for c in lobby_state["cards"]}
         self.assertEqual(rendered_ids, self.expected_game_ids)
         for card in lobby_state["cards"]:
             self.assertEqual(
                 card["href"],
-                f"games/{card['id']}.html",
+                f"/pt/games/{card['id']}.html",
                 f"/pt/index.html invalid card href: {card['href']!r}",
             )
             self.assertEqual(
@@ -2732,7 +2742,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     body="",
                 ),
             )
-            page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
+            page.goto(f"{self.base_url}/pt/about.html", wait_until="networkidle")
             page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
 
             page.locator("#fa-settings-btn").click()

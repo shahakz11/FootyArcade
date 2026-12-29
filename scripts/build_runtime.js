@@ -1284,9 +1284,8 @@ function compactFallbackGamesSource(rawSource) {
       g.link !== `games/${g.id}.html` ||
       g.link_es !== `es/games/${g.id}.html` ||
       g.link_pt !== `pt/games/${g.id}.html`
-    ) {
+    )
       return false;
-    }
     return ks.every((k) => !/[\t\n]/.test(String(g[k] ?? '')));
   });
   if (!canPack) return rawSource;
