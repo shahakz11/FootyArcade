@@ -561,22 +561,22 @@
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-2F73UPYJ.js',
     'chunk-44ADH355.js',
-    'chunk-CEAKR7YB.js',
     'chunk-D5AEM6ST.js',
+    'chunk-HJPF2XLQ.js',
     'chunk-IDPBSEH3.js',
     'chunk-J344KZ37.js',
     'chunk-JBQSG35D.js',
-    'chunk-JMDAJTF7.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
+    'chunk-SIGGX4ND.js',
     'chunk-XAFK6JXQ.js',
     'chunk-Z7H34UFK.js',
-    'daily-scorecard-share-KVZ2T4C2.js',
-    'modal-CX464JAU.js',
+    'daily-scorecard-share-OTHVHHIJ.js',
+    'modal-N7CMT7AC.js',
     'onboarding-NQTQEIID.js',
-    'settings-MFX4CQ3U.js',
+    'settings-42GUE5J5.js',
     'share-3X4BLAHC.js',
-    'stats-TGOVLK4W.js',
+    'stats-OFACCLZU.js',
     'var-DWOUBNLU.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1243,7 +1243,7 @@
     try {
       const raw = localStorage.getItem('footy_v2_reminder_prefs');
       const p = ui()?.getReminderPrefs?.() || (raw ? JSON.parse(raw) : null);
-      return Boolean(typeof p?.addedAt === 'string' && p.addedAt);
+      return Boolean((typeof p?.addedAt === 'string' && p.addedAt) || p?.pushEnabled);
     } catch (_) {
       return false;
     }
