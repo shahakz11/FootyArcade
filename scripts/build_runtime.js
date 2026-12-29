@@ -2339,9 +2339,18 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   );
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
   // Lobby pages load the full footy-i18n.<locale>.min.js bundle; on shell pages,
-  // Day-2 habit nudge strings are only rendered inside the lazy Stats modal.
-  coreKeys.delete('streak_day1_nudge_title');
-  coreKeys.delete('streak_day1_nudge_desc');
+  // Day-2 habit nudge and compact mobile Streak-at-Risk lobby banner strings are
+  // not rendered on non-lobby shell pages.
+  for (const lobbyOnlyKey of [
+    'streak_day1_nudge_title',
+    'streak_day1_nudge_desc',
+    'streak_risk_play_cta_short',
+    'streak_risk_short_desc',
+    'streak_risk_short_title',
+    'streak_risk_short_title_one',
+  ]) {
+    coreKeys.delete(lobbyOnlyKey);
+  }
   for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
     coreKeys.add(k);
   }
@@ -2769,6 +2778,7 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'onboarding',
   'settings',
   'share',
+  'shell-i18n',
   'stats',
   'var',
 ];
@@ -2873,11 +2883,18 @@ function extractPrecacheFootyUiChunks(outputsOrRoot = ROOT) {
 }
 
 function extractDailyPackLazyChunks(outputsOrRoot = ROOT) {
-  const allOfflineChunks = extractStaticFootyUiChunks(outputsOrRoot, {
-    includeOfflineEssential: true,
-  });
+  const allOfflineChunks = new Set([
+    ...extractStaticFootyUiChunks(outputsOrRoot, {
+      includeOfflineEssential: true,
+    }),
+    ...extractStaticFootyShellChunks(outputsOrRoot, {
+      includeOfflineEssential: true,
+    }),
+  ]);
   const precacheSet = new Set(extractPrecacheFootyUiChunks(outputsOrRoot));
-  return allOfflineChunks.filter((chunk) => !precacheSet.has(chunk)).sort();
+  return Array.from(allOfflineChunks)
+    .filter((chunk) => !precacheSet.has(chunk))
+    .sort();
 }
 
 async function syncDailyPackLazyChunksInLobbySource(rawSource, lazyChunks) {

@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "177"
+ASSET_VERSION = "178"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -2425,6 +2425,7 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "onboarding",
     "settings",
     "share",
+    "shell-i18n",
     "stats",
     "var",
 )
@@ -2505,12 +2506,15 @@ def get_static_footy_ui_chunks(
     )
 
 
-def get_static_footy_shell_chunks(root_dir=ROOT_DIR):
+def get_static_footy_shell_chunks(
+    root_dir=ROOT_DIR,
+    include_offline_essential=False,
+):
     """Extracts sorted static ESM chunks imported by games/footy-shell.min.js."""
     return get_static_entry_chunks(
         entry_rel_path="games/footy-shell.min.js",
         root_dir=root_dir,
-        include_offline_essential=False,
+        include_offline_essential=include_offline_essential,
     )
 
 
@@ -2525,9 +2529,9 @@ def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
 
 def get_daily_pack_lazy_chunks(root_dir=ROOT_DIR):
     """Extracts sorted core offline lazy ESM chunks (and non-precached transitive deps) for daily pack caching."""
-    all_offline_chunks = get_static_footy_ui_chunks(
-        root_dir=root_dir, include_offline_essential=True
-    )
+    all_offline_chunks = set(
+        get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=True)
+    ) | set(get_static_footy_shell_chunks(root_dir=root_dir, include_offline_essential=True))
     precache_set = set(get_precache_footy_ui_chunks(root_dir=root_dir))
     return sorted(chunk for chunk in all_offline_chunks if chunk not in precache_set)
 
@@ -2580,7 +2584,7 @@ def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     locale_alt = get_locale_regex_alternation()
     pattern = re.compile(
-        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/[a-z0-9_-]+\.woff2))(?:\?v=[^"\']*)?(["\'])'
     )
     updated = pattern.sub(rf"\1?v={version}\2", html_text)
     inline_i18n_pattern = re.compile(
