@@ -1,4 +1,11 @@
 // ── Global Game Variables ─────────────────────────────
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
 const GAME_ID = 'player_chain';
 const INITIAL_LIVES = 5;
 FootyUI.bootGamePermalink(
@@ -880,14 +887,13 @@ FootyUI.bootGamePermalink(
         } else {
           mutateNatHint();
         }
-        const isEs = FootyI18n.isSpanish();
         const natVal =
           typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
             ? FootyI18n.translateNationality(activeGameData.target_nationality)
             : activeGameData.target_nationality;
-        const msg = isEs
-          ? `¡Nacionalidad revelada: ${natVal}! 💡`
-          : `Nationality revealed: ${natVal} 💡`;
+        const msg = tr('eng_nat_revealed_toast', `Nationality revealed: ${natVal} 💡`, {
+          val: natVal,
+        });
         FootyUI.toast(msg, 'info');
         saveCurrentProgress();
       });
@@ -919,12 +925,13 @@ FootyUI.bootGamePermalink(
         } else {
           mutatePosHint();
         }
-        const isEs = FootyI18n.isSpanish();
         const posVal =
           typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
             ? FootyI18n.translatePosition(activeGameData.target_position)
             : activeGameData.target_position;
-        const msg = isEs ? `¡Posición revelada: ${posVal}! 💡` : `Position revealed: ${posVal} 💡`;
+        const msg = tr('eng_pos_revealed_toast', `Position revealed: ${posVal} 💡`, {
+          val: posVal,
+        });
         FootyUI.toast(msg, 'info');
         saveCurrentProgress();
       });
@@ -2092,7 +2099,6 @@ FootyUI.bootGamePermalink(
       const container = document.getElementById('summary-steps-container');
       container.textContent = '';
 
-      const isEs = FootyI18n.isSpanish();
       const PAGE_SIZE = 100;
 
       const targetNorm = activeGameData.target_player
@@ -2146,12 +2152,15 @@ FootyUI.bootGamePermalink(
         const stepMeta = document.createElement('div');
         stepMeta.className =
           'text-[10px] font-mono uppercase tracking-widest text-accent font-bold';
-        stepMeta.textContent = `${isEs ? 'PASO' : 'STEP'} ${step.step_number} · ${step.club}`;
+        stepMeta.textContent = tr('pc_step_meta', `STEP ${step.step_number} · ${step.club}`, {
+          num: step.step_number,
+          club: step.club,
+        });
 
         const playedForP = document.createElement('p');
         playedForP.className =
           'font-title text-sm sm:text-base font-bold text-on-background mt-0.5';
-        playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));
+        playedForP.appendChild(document.createTextNode(tr('pc_played_for', 'Played for: ')));
         const constraintsSpan = document.createElement('span');
         constraintsSpan.className = 'text-accent';
         constraintsSpan.textContent = constraintsStr;
@@ -2170,7 +2179,7 @@ FootyUI.bootGamePermalink(
           const isWinPick = rec.status === 'instant_win';
           const pickSpan = document.createElement('span');
           pickSpan.className = `text-xs font-mono px-2.5 py-1 rounded-lg ${isWinPick ? 'bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-600/35 dark:border-amber-400/30' : 'bg-correct/15 text-correct border border-correct/30'}`;
-          pickSpan.appendChild(document.createTextNode(isEs ? 'Tu elección: ' : 'Your pick: '));
+          pickSpan.appendChild(document.createTextNode(tr('pc_your_pick', 'Your pick: ')));
           const guessStrong = document.createElement('strong');
           guessStrong.className = 'font-bold';
           guessStrong.textContent = rec.guessed;
@@ -2187,7 +2196,7 @@ FootyUI.bootGamePermalink(
           const skipSpan = document.createElement('span');
           skipSpan.className =
             'text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-400 border border-amber-600/30 dark:border-amber-500/25';
-          skipSpan.textContent = isEs ? 'Saltado' : 'Skipped';
+          skipSpan.textContent = tr('pc_skipped', 'Skipped');
           rightCol.appendChild(skipSpan);
         }
 
@@ -2212,9 +2221,11 @@ FootyUI.bootGamePermalink(
           'text-xs font-mono text-on-surface-variant hover:text-accent cursor-pointer flex items-center justify-between py-1 transition-colors select-none';
         const summaryLabel = document.createElement('span');
         summaryLabel.className = 'font-medium';
-        summaryLabel.textContent = isEs
-          ? `Mostrar los ${totalValidCount} futbolistas válidos`
-          : `Show all ${totalValidCount} valid footballers`;
+        summaryLabel.textContent = tr(
+          'pc_show_valid',
+          `Show all ${totalValidCount} valid footballers`,
+          { count: totalValidCount }
+        );
         const expandIcon = document.createElement('span');
         expandIcon.className =
           'material-symbols-outlined text-sm transition-transform group-open:rotate-180';
@@ -2309,9 +2320,9 @@ FootyUI.bootGamePermalink(
             showMoreBtn.type = 'button';
             showMoreBtn.className =
               'w-full mt-2 px-3 py-2 rounded-lg text-xs font-mono font-bold bg-surface-container-high text-accent border border-accent/30 hover:bg-accent/15 transition-colors cursor-pointer';
-            showMoreBtn.textContent = isEs
-              ? `Mostrar más (${remaining} restantes)`
-              : `Show more (${remaining} remaining)`;
+            showMoreBtn.textContent = tr('pc_show_more', `Show more (${remaining} remaining)`, {
+              remaining,
+            });
             showMoreBtn.addEventListener('click', renderNextPage);
             fragment.appendChild(showMoreBtn);
           }
@@ -2329,9 +2340,7 @@ FootyUI.bootGamePermalink(
             detailsContent.textContent = '';
             const loadingMsg = document.createElement('p');
             loadingMsg.className = 'text-xs font-mono text-on-surface-variant py-1';
-            loadingMsg.textContent = isEs
-              ? 'Cargando futbolistas válidos...'
-              : 'Loading valid footballers...';
+            loadingMsg.textContent = tr('pc_loading_valid', 'Loading valid footballers...');
             detailsContent.appendChild(loadingMsg);
 
             loadStepValidNamesPool(step)
@@ -2360,9 +2369,10 @@ FootyUI.bootGamePermalink(
                 detailsContent.textContent = '';
                 const errMsg = document.createElement('p');
                 errMsg.className = 'text-xs font-mono text-amber-800 dark:text-amber-400 py-1';
-                errMsg.textContent = isEs
-                  ? 'No se pudo cargar la lista completa de futbolistas. Comprueba tu conexión y vuelve a abrir para reintentar.'
-                  : 'Could not load the full footballers list. Check your connection and reopen to try again.';
+                errMsg.textContent = tr(
+                  'pc_load_error',
+                  'Could not load the full footballers list. Check your connection and reopen to try again.'
+                );
                 detailsContent.appendChild(errMsg);
                 initialized = false;
               });

@@ -478,12 +478,12 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 34000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 40000, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 40000, `PT bundle raw size too large: ${ptRaw} B`);
-  assert.ok(enGz9 < 15000, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 17500, `ES bundle gz9 size too large: ${esGz9} B`);
-  assert.ok(ptGz9 < 17500, `PT bundle gz9 size too large: ${ptGz9} B`);
+  assert.ok(enRaw < 44000, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 51000, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 51000, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enGz9 < 18500, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 21500, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(ptGz9 < 21500, `PT bundle gz9 size too large: ${ptGz9} B`);
 
   // 8. PT-BR locale bundle parity, entity translators, 3-way counterpart routing, and negative leakage checks
   const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
@@ -856,6 +856,139 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
       '../../games/puzzles/top_transfers/p1.json',
       'footy-permalink.js must resolve ../../games/ on /pt/games/*_p1.html'
     );
+  }
+
+  // 12. Engine/lobby binary locale-branch guardrails, lb_* parity, modal chunk isolation, and cross-locale leakage
+  {
+    // 12a. Zero binary isSpanishLocale() or isSpanish() checks in src/engines/*.js
+    const enginesDir = path.join(ROOT, 'src', 'engines');
+    const engineFiles = fs.readdirSync(enginesDir).filter((f) => f.endsWith('.js'));
+    assert.ok(engineFiles.length >= 10, `Expected >= 10 engine files, got ${engineFiles.length}`);
+    for (const file of engineFiles) {
+      const code = fs.readFileSync(path.join(enginesDir, file), 'utf8');
+      assert.strictEqual(
+        /\b(?:isSpanishLocale|isSpanish)\s*\(/.test(code),
+        false,
+        `src/engines/${file} must not contain binary isSpanishLocale()/isSpanish() copy checks`
+      );
+    }
+
+    // 12b. Zero binary isEs or isSpanish checks in games/footy-lobby.js
+    const lobbyCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+    assert.strictEqual(
+      /\bisEs\b|\bisSpanish\b/.test(lobbyCode),
+      false,
+      'games/footy-lobby.js must not contain binary isEs/isSpanish checks'
+    );
+
+    // 12c. All lb_* keys referenced via trLeaderboard/_t across lazy-utils/leaderboard/modal have EN/ES/PT parity,
+    //      hydrate via footy-i18n-modals.<locale>.min.js, and NEVER enter footy-i18n-shell.<locale>.min.js
+    const lbSourceFiles = [
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'lazy-utils.js'),
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'modal.js'),
+    ];
+    const lbReferencedKeys = new Set();
+    const lbCallRe = /\b(?:trLeaderboard|_t|FootyI18n\.tr|tr)\s*\(\s*['"](lb_[a-zA-Z0-9_]+)['"]/g;
+    for (const filePath of lbSourceFiles) {
+      const src = fs.readFileSync(filePath, 'utf8');
+      let m;
+      while ((m = lbCallRe.exec(src)) !== null) {
+        lbReferencedKeys.add(m[1]);
+      }
+    }
+    assert.ok(
+      lbReferencedKeys.size >= 100,
+      `Expected >= 100 referenced lb_* keys, got ${lbReferencedKeys.size}`
+    );
+
+    const catalogs = Object.fromEntries(
+      localeCodes.map((loc) => [
+        loc,
+        JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'i18n', `${loc}.json`), 'utf8')).runtime,
+      ])
+    );
+
+    for (const key of lbReferencedKeys) {
+      for (const loc of localeCodes) {
+        assert.strictEqual(
+          typeof catalogs[loc][key],
+          'string',
+          `data/i18n/${loc}.json missing runtime key "${key}"`
+        );
+        assert.ok(
+          catalogs[loc][key].trim().length > 0,
+          `data/i18n/${loc}.json has empty runtime key "${key}"`
+        );
+      }
+    }
+
+    const gameplayOnlyPrefixes = [
+      'ab_',
+      'cc_',
+      'lu_',
+      'mol_',
+      'pc_',
+      'pfc_',
+      'pw_',
+      'tat_',
+      'td_',
+      'tm_',
+    ];
+    for (const loc of localeCodes) {
+      const p = loc === 'en' ? '/' : `/${loc}/`;
+      const env = loadI18n(shellCodes[loc], p);
+      const shellKeys = Object.keys(env.i18n.TRANSLATIONS[loc]);
+      for (const key of shellKeys) {
+        assert.strictEqual(
+          key.startsWith('lb_'),
+          false,
+          `games/footy-i18n-shell.${loc}.min.js must not eagerly bundle leaderboard key "${key}"`
+        );
+        for (const pfx of gameplayOnlyPrefixes) {
+          assert.strictEqual(
+            key.startsWith(pfx),
+            false,
+            `games/footy-i18n-shell.${loc}.min.js must not eagerly bundle gameplay-only key "${key}"`
+          );
+        }
+      }
+
+      vm.runInContext(modalCodes[loc], env.sandbox);
+      for (const key of lbReferencedKeys) {
+        assert.strictEqual(
+          env.i18n.t(key),
+          catalogs[loc][key],
+          `games/footy-i18n-modals.${loc}.min.js missing or mismatched leaderboard key "${key}"`
+        );
+      }
+    }
+
+    // 12d. Cross-locale negative leakage checks for leaderboard & engine PT-BR/EN/ES copy
+    const ptLbLeakStrings = ['Classificação Diária', 'CLASSIFICAÇÃO GLOBAL DO ARCADE'];
+    for (const s of ptLbLeakStrings) {
+      assert.strictEqual(EN_CODE.includes(s), false, `PT string "${s}" leaked into EN bundle`);
+      assert.strictEqual(ES_CODE.includes(s), false, `PT string "${s}" leaked into ES bundle`);
+      assert.strictEqual(
+        modalCodes.en.includes(s),
+        false,
+        `PT string "${s}" leaked into EN modal bundle`
+      );
+      assert.strictEqual(
+        modalCodes.es.includes(s),
+        false,
+        `PT string "${s}" leaked into ES modal bundle`
+      );
+    }
+    const nonPtLbLeakStrings = ['Daily Leaderboard', 'Clasificación Diaria'];
+    for (const s of nonPtLbLeakStrings) {
+      assert.strictEqual(PT_CODE.includes(s), false, `Non-PT string "${s}" leaked into PT bundle`);
+      assert.strictEqual(
+        modalCodes.pt.includes(s),
+        false,
+        `Non-PT string "${s}" leaked into PT modal bundle`
+      );
+    }
   }
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`

@@ -578,21 +578,34 @@
     return false;
   }
 
+  const OFFLINE_PILL_FALLBACKS = {
+    ready: { en: 'Offline Ready', es: 'Listo Offline', pt: 'Pronto Offline' },
+    saving: { en: 'Saving...', es: 'Guardando...', pt: 'Salvando...' },
+    save: { en: 'Save Offline', es: 'Guardar Offline', pt: 'Salvar Offline' },
+  };
+
   const getOfflinePillMeta = (st, lang) => {
     const l = normOfflineLang(lang);
-    if (l === 'pt') {
-      return st === 'ready'
-        ? ['Pronto Offline', CLOUD_CHECK_SVG, true, false]
-        : st === 'saving'
-          ? ['Salvando...', CLOUD_SAVE_SVG, false, true]
-          : ['Salvar Offline', CLOUD_SAVE_SVG, false, false];
-    }
-    const isEs = l === 'es';
     return st === 'ready'
-      ? [isEs ? 'Listo Sin Conexión' : 'Offline Ready', CLOUD_CHECK_SVG, true, false]
+      ? [
+          tr('lobby_offline_ready', OFFLINE_PILL_FALLBACKS.ready[l] || 'Offline Ready', null, l),
+          CLOUD_CHECK_SVG,
+          true,
+          false,
+        ]
       : st === 'saving'
-        ? [isEs ? 'Guardando...' : 'Saving...', CLOUD_SAVE_SVG, false, true]
-        : [isEs ? 'Guardar Offline' : 'Save Offline', CLOUD_SAVE_SVG, false, false];
+        ? [
+            tr('lobby_offline_saving', OFFLINE_PILL_FALLBACKS.saving[l] || 'Saving...', null, l),
+            CLOUD_SAVE_SVG,
+            false,
+            true,
+          ]
+        : [
+            tr('lobby_offline_save', OFFLINE_PILL_FALLBACKS.save[l] || 'Save Offline', null, l),
+            CLOUD_SAVE_SVG,
+            false,
+            false,
+          ];
   };
 
   function syncOfflinePillDom(lang) {
@@ -1035,11 +1048,17 @@
     return calculateArcadeStreakSummary(preloadedStats, referenceDate).currentArcadeStreak;
   }
 
-  function formatLocalResetLabel(isEs) {
+  function formatLocalResetLabel(langOrBool) {
+    const resolvedLang =
+      typeof langOrBool === 'string'
+        ? normOfflineLang(langOrBool)
+        : langOrBool === true
+          ? 'es'
+          : 'en';
     const helper = ui()?.formatLocalUtcResetTime;
     if (typeof helper === 'function') {
       try {
-        const res = helper({ isEs });
+        const res = helper({ lang: resolvedLang });
         if (res && typeof res.label === 'string' && res.label) {
           return res.label;
         }
@@ -1050,11 +1069,17 @@
       const nextUtc = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
       );
-      const localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', {
+      const localeTag = resolvedLang === 'pt' ? 'pt-BR' : resolvedLang === 'es' ? 'es-ES' : 'en-US';
+      const localTime = new Intl.DateTimeFormat(localeTag, {
         hour: '2-digit',
         minute: '2-digit',
       }).format(nextUtc);
-      return isEs ? `00:00 UTC (${localTime} hora local)` : `00:00 UTC (${localTime} local)`;
+      return tr(
+        'lobby_reset_local_time',
+        `00:00 UTC (${localTime} local)`,
+        { time: localTime },
+        resolvedLang
+      );
     } catch (_) {
       return '00:00 UTC';
     }
@@ -1086,10 +1111,23 @@
     }
   }
 
+  function resolveLocaleGamesPrefix(lang) {
+    const resolved = normOfflineLang(lang);
+    const prefix =
+      typeof global.FootyI18n?.getLocalePrefix === 'function'
+        ? global.FootyI18n.getLocalePrefix(resolved)
+        : resolved === 'pt'
+          ? '/pt'
+          : resolved === 'es'
+            ? '/es'
+            : '';
+    return `${prefix}/games/`;
+  }
+
   function resolveLobbyComebackCtaTarget(comebackStatus, opts) {
     if (!comebackStatus || comebackStatus === 'none') return null;
     const cfg = opts || {},
-      prefix = cfg.lang === 'es' ? '/es/games/' : '/games/',
+      prefix = resolveLocaleGamesPrefix(cfg.lang),
       snapshot = cfg.snapshot || null,
       statsByGameId = cfg.statsByGameId || null,
       registry = ui()?.GAMES_REGISTRY || [],
@@ -1151,7 +1189,7 @@
     }
   }
 
-  function bindRemindCta(btn, completed, lang, isEs, source, stopProp) {
+  function bindRemindCta(btn, completed, lang, source, stopProp) {
     btn?.addEventListener?.('click', (e) => {
       if (stopProp) {
         e?.preventDefault?.();
@@ -1160,7 +1198,7 @@
       ui()?.trackEvent?.('reminder_cta_click', {
         from_game: 'lobby',
         daily_completed: completed,
-        locale: lang || (isEs ? 'es' : 'en'),
+        locale: normOfflineLang(lang),
         entry_source: source,
       });
       ui()?.openSettingsModal?.(btn, { focusSection: 'reminders', entrySource: source });
@@ -1181,7 +1219,6 @@
       nextGame: explicitNextGame = null,
       statsByGameId = null,
     } = opts;
-    const isEs = lang === 'es';
     const isRepairAvailable = comebackStatus === 'repair_available' && recoverableStreak > 0;
     const displayStreak = isRepairAvailable
       ? recoverableStreak
@@ -1202,16 +1239,11 @@
     banner.id = 'fa-streak-risk-banner';
     banner.setAttribute('role', 'status');
 
-    const resetLabel = formatLocalResetLabel(isEs);
-    const dismissAria = tr(
-      'streak_risk_dismiss_aria',
-      isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert',
-      null,
-      lang
-    );
+    const resetLabel = formatLocalResetLabel(lang);
+    const dismissAria = tr('streak_risk_dismiss_aria', 'Dismiss streak alert', null, lang);
 
     const hasActiveReminder = hasActiveReminderLocal();
-    const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const remindCtaText = tr('streak_risk_cta', 'Remind Me', null, lang);
     const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
     const remindBtnHtml = hasActiveReminder
       ? ''
@@ -1232,84 +1264,76 @@
       const titleText = isRepair
         ? tr(
             'streak_comeback_repair_title',
-            isEs
-              ? `¡Tu Racha Jugada de ${displayStreak} días se puede reparar!`
-              : `Your ${displayStreak}-day Played Streak can be repaired!`,
+            `Your ${displayStreak}-day Played Streak can be repaired!`,
             { count: displayStreak },
             lang
           )
         : tr(
             'streak_comeback_freeze_title',
-            isEs
-              ? `¡Tu Racha Jugada de ${displayStreak} días está protegida!`
-              : `Your ${displayStreak}-day Played Streak is protected!`,
+            `Your ${displayStreak}-day Played Streak is protected!`,
             { count: displayStreak },
             lang
           );
       descHtml = isRepair
         ? tr(
             'streak_comeback_repair_desc',
-            isEs
-              ? `Completa 1 puzzle del archivo de ayer antes de ${resetLabel} para restaurar tu racha.`
-              : `Complete 1 yesterday archive puzzle before ${resetLabel} to restore your streak.`,
+            `Complete 1 yesterday archive puzzle before ${resetLabel} to restore your streak.`,
             { resetTime: resetLabel },
             lang
           )
         : comebackStatus === 'frozen_grace'
           ? tr(
               'streak_comeback_frozen_desc',
-              isEs
-                ? `Ayer está cubierto por un Escudo de Racha. Completa 1 juego hoy antes de ${resetLabel} para extender tu racha.`
-                : `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetLabel} to extend your streak.`,
+              `Yesterday is covered by a Streak Freeze. Complete 1 game today before ${resetLabel} to extend your streak.`,
               { resetTime: resetLabel },
               lang
             )
           : tr(
               'streak_comeback_freeze_desc',
-              isEs
-                ? `Juega 1 partida hoy antes de ${resetLabel} para aplicar tu Escudo de Racha y mantenerla viva.`
-                : `Play 1 game today before ${resetLabel} to apply your Streak Freeze and keep it alive.`,
+              `Play 1 game today before ${resetLabel} to apply your Streak Freeze and keep it alive.`,
               { resetTime: resetLabel },
               lang
             );
       const ctaText = isRepair
-        ? tr(
-            'streak_comeback_repair_cta',
-            isEs ? 'Reparar puzzle de ayer' : "Repair Yesterday's Puzzle",
-            null,
-            lang
-          )
-        : tr(
-            'streak_comeback_play_cta',
-            isEs ? 'Jugar hoy para salvar' : 'Play Today to Save',
-            null,
-            lang
-          );
+        ? tr('streak_comeback_repair_cta', "Repair Yesterday's Puzzle", null, lang)
+        : tr('streak_comeback_play_cta', 'Play Today to Save', null, lang);
       const shortCtaText = isRepair
-        ? tr('streak_comeback_repair_cta_short', isEs ? 'Reparar' : 'Repair', null, lang)
-        : tr('streak_comeback_play_cta_short', isEs ? 'Jugar' : 'Play', null, lang);
+        ? tr('streak_comeback_repair_cta_short', 'Repair', null, lang)
+        : tr('streak_comeback_play_cta_short', 'Play', null, lang);
       comebackTarget = resolveLobbyComebackCtaTarget(comebackStatus, {
         lang,
         snapshot,
         statsByGameId,
       });
-      const ctaHref = comebackTarget?.href || `${isEs ? '/es' : ''}/games/top_transfers.html`;
+      const ctaHref = comebackTarget?.href || `${resolveLocaleGamesPrefix(lang)}top_transfers.html`;
 
       const shortTitleText = isRepair
-        ? isEs
-          ? `Racha de ${displayStreak} días reparable`
-          : `${displayStreak}-day streak repairable`
-        : isEs
-          ? `Racha de ${displayStreak} días protegida`
-          : `${displayStreak}-day streak protected`;
+        ? tr(
+            'streak_comeback_repair_short_title',
+            `${displayStreak}-day streak repairable`,
+            { count: displayStreak },
+            lang
+          )
+        : tr(
+            'streak_comeback_freeze_short_title',
+            `${displayStreak}-day streak protected`,
+            { count: displayStreak },
+            lang
+          );
       const shortResetLabel = resetLabel.replace(/\s*\([^)]*\)$/, '');
       const shortDescText = isRepair
-        ? isEs
-          ? `1 puzzle de ayer · ${shortResetLabel}`
-          : `1 yesterday puzzle · ${shortResetLabel}`
-        : isEs
-          ? `1 juego hoy · ${shortResetLabel}`
-          : `1 game today · ${shortResetLabel}`;
+        ? tr(
+            'streak_comeback_repair_short_desc',
+            `1 yesterday puzzle · ${shortResetLabel}`,
+            { resetTime: shortResetLabel },
+            lang
+          )
+        : tr(
+            'streak_comeback_freeze_short_desc',
+            `1 game today · ${shortResetLabel}`,
+            { resetTime: shortResetLabel },
+            lang
+          );
       titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> <span class="fa-streak-risk-cta-full">${titleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
       descHtml = `<span class="fa-streak-risk-cta-full">${descHtml}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
       actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}" aria-label="${ctaText}"><span class="fa-streak-risk-cta-full">${ctaText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortCtaText}</span></a>${remindBtnHtml}`;
@@ -1319,17 +1343,13 @@
 
       titleHtml = `🔥 ${tr(
         'streak_risk_title',
-        isEs
-          ? `¡Tu Racha Jugada de ${arcadeStreak} días está en riesgo!`
-          : `Your ${arcadeStreak}-day Played Streak is at risk!`,
+        `Your ${arcadeStreak}-day Played Streak is at risk!`,
         { count: arcadeStreak },
         lang
       )}`;
       const descText = tr(
         'streak_risk_desc',
-        isEs
-          ? `Completa 1 juego hoy antes de ${resetLabel}.`
-          : `Complete 1 game today before ${resetLabel}.`,
+        `Complete 1 game today before ${resetLabel}.`,
         { resetTime: resetLabel },
         lang
       );
@@ -1337,7 +1357,7 @@
         freezes > 0
           ? ` · ❄️ ${tr(
               'streak_risk_freeze_note',
-              isEs ? `${freezes} escudo listo` : `${freezes} freeze ready`,
+              `${freezes} freeze ready`,
               { count: freezes },
               lang
             )}`
@@ -1352,11 +1372,11 @@
       const playLabel = riskNextGame?.title
         ? tr(
             'streak_risk_play_cta',
-            isEs ? `Jugar ${riskNextGame.title}` : `Play ${riskNextGame.title}`,
+            `Play ${riskNextGame.title}`,
             { game: riskNextGame.title },
             lang
           )
-        : tr('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game', null, lang);
+        : tr('streak_risk_play_fallback', 'Play Next Game', null, lang);
       const playBtnHtml =
         riskNextGame && riskNextGame.url
           ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
@@ -1414,7 +1434,6 @@
       banner.querySelector(`#${remindBtnId}`),
       completed,
       lang,
-      isEs,
       isComeback ? 'lobby_comeback_banner' : 'lobby_streak_risk_banner'
     );
   }
@@ -1450,7 +1469,6 @@
   function renderDailyProgressStrip(opts) {
     const cfg = opts || {};
     const lang = cfg.lang === 'es' ? 'es' : cfg.lang === 'pt' ? 'pt' : 'en';
-    const isEs = lang === 'es';
     const strip =
       typeof document !== 'undefined' ? document.getElementById('fa-daily-progress-strip') : null;
     if (!strip) return null;
@@ -1545,20 +1563,15 @@
         : '';
     const streakBaseText =
       displayStreak === 1
-        ? tr('daily_streak_pill_one', isEs ? 'RACHA DE 1 DÍA' : '1-DAY STREAK', null, lang)
-        : tr(
-            'daily_streak_pill',
-            isEs ? `RACHA DE ${displayStreak} DÍAS` : `${displayStreak}-DAY STREAK`,
-            { count: displayStreak },
-            lang
-          );
+        ? tr('daily_streak_pill_one', '1-DAY STREAK', null, lang)
+        : tr('daily_streak_pill', `${displayStreak}-DAY STREAK`, { count: displayStreak }, lang);
     const streakGraceSuffix = isComebackPill
       ? ` · ${
           isRepairPill
-            ? tr('streak_pill_repairable', isEs ? 'REPARABLE' : 'REPAIRABLE', null, lang)
+            ? tr('streak_pill_repairable', 'REPAIRABLE', null, lang)
             : comebackStatus === 'frozen_grace'
-              ? tr('streak_pill_frozen_grace', isEs ? 'PROTEGIDA' : 'PROTECTED', null, lang)
-              : tr('streak_pill_freeze_ready', isEs ? 'ESCUDO LISTO' : 'FREEZE READY', null, lang)
+              ? tr('streak_pill_frozen_grace', 'PROTECTED', null, lang)
+              : tr('streak_pill_freeze_ready', 'FREEZE READY', null, lang)
         }`
       : '';
     const streakPillHtml =
@@ -1566,7 +1579,7 @@
         ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${streakBaseText}${streakGraceSuffix}</span>`
         : '';
 
-    const badgeDefaultText = tr('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf', null, lang);
+    const badgeDefaultText = tr('lobby_trophy_shelf', 'Trophy Shelf', null, lang);
     const badgeTrophySvg = svgIcon(
       'class="fa-badges-chip-icon" width="13" height="13" stroke-width="2.1"',
       '<path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/>'
@@ -1579,12 +1592,7 @@
       const valEl = chip?.querySelector?.('.fa-badges-chip-count');
       if (!valEl) return;
       const setCount = (count) => {
-        valEl.textContent = tr(
-          'm_ch',
-          isEs ? `${count} Logros` : `${count} Badges`,
-          { count },
-          lang
-        );
+        valEl.textContent = tr('lobby_badges_count', `${count} Badges`, { count }, lang);
       };
       let hasMs = false;
       let count = 0;
@@ -1619,7 +1627,7 @@
       tid?.unref?.();
     }
 
-    const resetLabel = tr('daily_reset_in', isEs ? 'REINICIO EN' : 'NEXT RESET IN', null, lang);
+    const resetLabel = tr('daily_reset_in', 'NEXT RESET IN', null, lang);
     const initialCountdown = progressApi.formatUtcCountdown();
 
     const segmentsHtml = snapshot.games
@@ -1629,13 +1637,8 @@
       )
       .join('');
 
-    const shareLabel = tr(
-      'daily_share_scorecard_btn',
-      isEs ? 'COMPARTIR RESUMEN' : 'SHARE SCORECARD',
-      null,
-      lang
-    );
-    const imageLabel = tr('img_btn', isEs ? 'IMAGEN' : 'IMAGE', null, lang);
+    const shareLabel = tr('daily_share_scorecard_btn', 'SHARE SCORECARD', null, lang);
+    const imageLabel = tr('img_btn', 'IMAGE', null, lang);
     const downloadSvg = svgIcon(
       'width="15" height="15" stroke-width="2.2"',
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'
@@ -1649,33 +1652,26 @@
       const nextGame = snapshot.nextGame;
       const isResume = nextGame.status === 'in_progress';
       const playNextText = isResume
-        ? tr(
-            'resume_next_game',
-            isEs ? `REANUDAR: ${nextGame.title}` : `RESUME: ${nextGame.title}`,
-            { game: nextGame.title },
-            lang
-          )
-        : tr(
-            'play_next_game',
-            isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
-            { game: nextGame.title },
-            lang
-          );
+        ? tr('resume_next_game', `RESUME: ${nextGame.title}`, { game: nextGame.title }, lang)
+        : tr('play_next_game', `PLAY NEXT: ${nextGame.title}`, { game: nextGame.title }, lang);
       const leftText =
         snapshot.remaining === 1
-          ? tr('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT', null, lang)
+          ? tr('daily_left_one', '1 LEFT', null, lang)
           : tr(
               'daily_left_count',
-              isEs ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`,
+              `${snapshot.remaining} LEFT`,
               { count: snapshot.remaining },
               lang
             );
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
       actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
-      const sweepBadgeText = isEs
-        ? `PLENO DIARIO ${snapshot.total}/${snapshot.total}`
-        : `DAILY SWEEP ${snapshot.total}/${snapshot.total}`;
+      const sweepBadgeText = tr(
+        'lobby_daily_sweep',
+        `DAILY SWEEP ${snapshot.total}/${snapshot.total}`,
+        { completed: snapshot.total, total: snapshot.total },
+        lang
+      );
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(true) : '';
       actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge fa-daily-sweep-banner"><span class="material-symbols-outlined fa-daily-sweep-badge-icon" aria-hidden="true">emoji_events</span><span>${sweepBadgeText}</span></div>${shareBtnHtml}`;
     }
@@ -1690,9 +1686,8 @@
         : 'save';
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
-    const reminderChipLabel = lang === 'pt' ? 'Lembrete' : isEs ? 'Aviso' : 'Remind';
-    const reminderChipAriaLabel =
-      lang === 'pt' ? 'Lembrete diário' : isEs ? 'Aviso diario' : 'Remind me daily';
+    const reminderChipLabel = tr('lobby_remind_chip', 'Remind', null, lang);
+    const reminderChipAriaLabel = tr('lobby_remind_chip_aria', 'Remind me daily', null, lang);
     const reminderChipHtml = hasActiveReminderLocal()
       ? ''
       : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${reminderChipAriaLabel}"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${reminderChipLabel}</span></button>`;
@@ -1716,7 +1711,6 @@
       findEl('fa-hub-reminder-chip'),
       snapshot.completed,
       lang,
-      isEs,
       'lobby_progress_strip',
       true
     );
@@ -1741,8 +1735,8 @@
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;
         const defaultHtml = shareImageBtnEl.innerHTML;
-        const genLabel = tr('img_wait', isEs ? 'CREANDO...' : 'CREATING...', null, lang);
-        const savedBtnLabel = isEs ? '¡LISTO!' : 'SAVED!';
+        const genLabel = tr('img_wait', 'CREATING...', null, lang);
+        const savedBtnLabel = tr('lobby_saved_btn', 'SAVED!', null, lang);
         const restore = () => {
           shareImageBtnEl.innerHTML = defaultHtml;
           shareImageBtnEl.disabled = false;
