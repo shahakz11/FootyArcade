@@ -172,7 +172,9 @@ class TestOfflinePagesParity(unittest.TestCase):
         )
         self.assertIn("'pt-BR')", pt_html)
         self.assertIn("Você Está Sem Conexão", pt_html)
-        self.assertIn('"top_transfers":"Maiores Transferências"', pt_html)
+        self.assertIn('"top_transfers":"Top Transferências"', pt_html)
+        self.assertIn('"top_scorers":"Artilheiros"', pt_html)
+        self.assertIn('"linem_up":"Escalação"', pt_html)
         self.assertIn("if(p==='/pt/'||p==='/pt'||p==='/pt/index.html')hl=1;", pt_html)
         self.assertIn(
             r"const m=p.match(/^\/pt\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/);",
