@@ -534,6 +534,19 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "scorecard_url_part": "playmaker.best/es/?",
                 "unplayed_showing": "Mostrando 10 de 12",
             },
+            {
+                "lang": "pt",
+                "route": "/pt/index.html",
+                "won_badge": "Resolvido (10/10)",
+                "partial_badge": "Parcial (7/10)",
+                "strip_count": "2 / 12 JOGADOS HOJE",
+                "streak_pill": "SEQUÊNCIA DE 1 DIA",
+                "scorecard_title": "Placar Diário Playmaker",
+                "scorecard_completed": "2/12 Concluídos",
+                "scorecard_streak": "Sequência de 1 dia no Arcade",
+                "scorecard_url_part": "playmaker.best/pt/?",
+                "unplayed_showing": "Mostrando 10 de 12",
+            },
         )
         for cfg in cases:
             route = cfg["route"]
@@ -631,77 +644,6 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertNotIn("top_scorers", remaining_ids)
 
                 guard.assert_no_errors(f"seeded state & unplayed toggle {route}")
-
-        # /pt/index.html is a static PT-BR hub page (uses footy-i18n-shell.pt.min.js without
-        # #games-grid, #fa-daily-progress-strip, or #fa-lobby-filters). Verify seeded progress
-        # persistence and arcade streak on /pt/index.html, then verify localized PT scorecard text
-        # and progress/filter i18n strings in the same seeded browser context on /pt/games/played_with.html.
-        with self.subTest(lang="pt", route="/pt/index.html"):
-            page, guard = self._new_guarded_page()
-            page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
-            page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
-
-            page.evaluate(
-                """() => {
-                    const sWon = new FootyUI.FootyStorage('top_transfers');
-                    sWon.recordResult(101, true, 10, 10, false, 'win');
-                    const sPartial = new FootyUI.FootyStorage('top_scorers');
-                    sPartial.recordResult(101, false, 7, 10, false, 'partial');
-                }"""
-            )
-            page.reload(wait_until="networkidle")
-            page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
-
-            pt_hub_state = page.evaluate(
-                """async () => {
-                    const snap = FootyUI.FootyDailyProgress.getSnapshot({ context: 'hub', lang: 'pt' });
-                    const byId = Object.fromEntries((snap.games || []).map((g) => [g.id, g.status]));
-                    return {
-                        cardCount: document.querySelectorAll(
-                            'section[aria-labelledby="pt-games-heading"] a[href^="/pt/games/"]'
-                        ).length,
-                        completed: snap.completed,
-                        total: snap.total,
-                        topTransfersStatus: byId.top_transfers || '',
-                        topScorersStatus: byId.top_scorers || '',
-                        arcadeStreak: FootyLobby.calculateArcadeStreak(),
-                        scorecardUrl: (await FootyLobby.buildDailyScorecardUrl('pt')) || '',
-                    };
-                }"""
-            )
-            self.assertEqual(pt_hub_state["cardCount"], 12)
-            self.assertEqual(pt_hub_state["completed"], 2)
-            self.assertEqual(pt_hub_state["total"], 12)
-            self.assertEqual(pt_hub_state["topTransfersStatus"], "won")
-            self.assertEqual(pt_hub_state["topScorersStatus"], "partial")
-            self.assertEqual(pt_hub_state["arcadeStreak"], 1)
-            self.assertIn("playmaker.best/pt/?", pt_hub_state["scorecardUrl"])
-            guard.assert_no_errors("seeded state /pt/index.html")
-
-            page.goto(f"{self.base_url}/pt/games/played_with.html", wait_until="networkidle")
-            page.wait_for_function(
-                "() => Boolean(window.FootyUI && window.FootyUI.buildDailyScorecardText && window.FootyI18n)",
-                timeout=5000,
-            )
-            pt_scorecard_state = page.evaluate(
-                """async () => ({
-                    scorecard: await window.FootyUI.buildDailyScorecardText({ lang: 'pt' }),
-                    stripCount: window.FootyI18n.t('daily_progress_played', { completed: 2, total: 12 }),
-                    streakPill: window.FootyI18n.t('daily_streak_pill_one'),
-                    unplayedShowing: window.FootyI18n.t('lobby_showing_count', { shown: 10, total: 12 }),
-                })"""
-            )
-            self.assertEqual(pt_scorecard_state["stripCount"], "2 / 12 JOGADOS HOJE")
-            self.assertEqual(pt_scorecard_state["streakPill"], "SEQUÊNCIA DE 1 DIA")
-            self.assertEqual(pt_scorecard_state["unplayedShowing"], "Mostrando 10 de 12")
-            pt_scorecard = pt_scorecard_state["scorecard"]
-            self.assertIn("Placar Diário Playmaker", pt_scorecard)
-            self.assertIn("2/12 Concluídos", pt_scorecard)
-            self.assertIn("🟩", pt_scorecard)
-            self.assertIn("🟨", pt_scorecard)
-            self.assertIn("Sequência de 1 dia no Arcade", pt_scorecard)
-            self.assertIn("playmaker.best/pt/?", pt_scorecard)
-            guard.assert_no_errors("seeded PT scorecard /pt/games/played_with.html")
 
     def test_lobby_filter_focus_live_region_and_ring_clearance_en_and_es(self):
         """Filter chips, unplayed toggle, and reset preserve focus, live-region node identity, and 4px ring clearance."""
