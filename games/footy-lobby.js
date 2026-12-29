@@ -562,22 +562,22 @@
     'chunk-2F73UPYJ.js',
     'chunk-44ADH355.js',
     'chunk-D5AEM6ST.js',
-    'chunk-E6KCFGUV.js',
+    'chunk-HUDYNXIS.js',
     'chunk-HUV7YGC6.js',
     'chunk-IDPBSEH3.js',
     'chunk-J344KZ37.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-RVDOTVHN.js',
     'chunk-TPGYBJEM.js',
+    'chunk-V527QGWY.js',
     'chunk-XAFK6JXQ.js',
     'chunk-Z7H34UFK.js',
-    'daily-scorecard-share-S7AL6XG5.js',
-    'modal-5JAEEGJY.js',
+    'daily-scorecard-share-U5QHOQBD.js',
+    'modal-EKX6XLD7.js',
     'onboarding-NQTQEIID.js',
-    'settings-VOIBZBMD.js',
+    'settings-JI4U2ZUJ.js',
     'share-UQIM4YNE.js',
-    'stats-2ZHQ7W5O.js',
+    'stats-XNS2LUE6.js',
     'var-DWOUBNLU.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1045,7 +1045,14 @@
     try {
       forEachStatRecord(preloadedStats, (data) => collectPlayedDatesFromRecord(data, dates));
     } catch (_) {
-      return { currentArcadeStreak: 0, bestArcadeStreak: 0, freezes: 0, playedToday: false };
+      return {
+        currentArcadeStreak: 0,
+        bestArcadeStreak: 0,
+        freezes: 0,
+        playedToday: false,
+        isAtRisk: false,
+        riskTier: 'none',
+      };
     }
 
     const stored = readArcadeStreakStateLocal(),
@@ -1119,11 +1126,16 @@
     const storedBest = Math.max(0, Math.floor(Number(stored?.best) || 0));
     const bestArcadeStreak = Math.max(storedBest, streak, recoverableStreak, longestRun);
 
+    const isAtRisk = streak >= 1 && !playedToday;
+    const riskTier = isAtRisk ? (streak >= 2 ? 'at_risk' : 'day1_nudge') : 'none';
+
     const result = {
       currentArcadeStreak: streak,
       bestArcadeStreak,
       freezes,
       playedToday,
+      isAtRisk,
+      riskTier,
       comebackStatus,
       recoverableStreak,
       missedDate,
@@ -1307,6 +1319,8 @@
       lang,
       comebackStatus = 'none',
       recoverableStreak = 0,
+      riskTier = 'none',
+      hasActiveReminder: explicitHasActiveReminder,
       snapshot = null,
       nextGame: explicitNextGame = null,
       statsByGameId = null,
@@ -1319,9 +1333,17 @@
         ? arcadeStreak
         : recoverableStreak;
     const isComeback = comebackStatus !== 'none' && displayStreak > 0;
+    const effectiveRiskTier =
+      !isComeback && completed === 0 && arcadeStreak >= 1
+        ? riskTier && riskTier !== 'none'
+          ? riskTier
+          : arcadeStreak >= 2
+            ? 'at_risk'
+            : 'day1_nudge'
+        : 'none';
 
     if (
-      (!isComeback && arcadeStreak < 2) ||
+      (!isComeback && effectiveRiskTier === 'none') ||
       (completed > 0 && !isRepairAvailable) ||
       isStreakRiskDismissedTodayLocal()
     ) {
@@ -1336,13 +1358,17 @@
     const shortResetLabel = resetLabel.replace(/\s*\([^)]*\)$/, '');
     const dismissAria = tr('streak_risk_dismiss_aria', 'Dismiss streak alert', null, l);
 
-    const hasActiveReminder = hasActiveReminderLocal();
+    const hasActiveReminder =
+      typeof explicitHasActiveReminder === 'boolean'
+        ? explicitHasActiveReminder
+        : hasActiveReminderLocal();
     const remindCtaText = tr('streak_risk_cta', 'Remind Me', null, l);
     const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
     const remindBtnHtml = hasActiveReminder
       ? ''
       : `<button type="button" id="${remindBtnId}" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${remindCtaText}</button>`;
-    const bannerVariant = isComeback ? comebackStatus : 'at_risk';
+    const isDay1Nudge = !isComeback && effectiveRiskTier === 'day1_nudge';
+    const bannerVariant = isComeback ? comebackStatus : effectiveRiskTier;
     const bannerFreezes = Number.isFinite(freezes) ? freezes : 0;
     let titleHtml;
     let descHtml;
@@ -1354,6 +1380,7 @@
       const variant = isRepair ? 'repair' : 'frost';
       banner.className = `fa-streak-risk-banner fa-streak-risk-banner--comeback fa-streak-risk-banner--${variant} mb-3`;
       banner.setAttribute('data-comeback-status', comebackStatus);
+      banner.removeAttribute?.('data-risk-tier');
 
       const titleText = isRepair
         ? tr(
@@ -1431,44 +1458,67 @@
       descHtml = `<span class="fa-streak-risk-cta-full">${descHtml}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
       actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}" aria-label="${ctaText}"><span class="fa-streak-risk-cta-full">${ctaText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortCtaText}</span></a>${remindBtnHtml}`;
     } else {
-      banner.className = 'fa-streak-risk-banner mb-3';
+      banner.className = isDay1Nudge
+        ? 'fa-streak-risk-banner fa-streak-risk-banner--day1 mb-3'
+        : 'fa-streak-risk-banner mb-3';
       banner.removeAttribute?.('data-comeback-status');
+      banner.setAttribute('data-risk-tier', effectiveRiskTier);
 
-      const fullTitleText = tr(
-        'streak_risk_title',
-        `Your ${arcadeStreak}-day Played Streak is at risk!`,
-        { count: arcadeStreak },
-        lang
-      );
-      const shortTitleText = tr(
-        'streak_risk_short_title',
-        `${arcadeStreak}-day streak at risk`,
-        { count: arcadeStreak },
-        l
-      );
-      titleHtml = `<span aria-hidden="true">🔥</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
-      const descText = tr(
-        'streak_risk_desc',
-        `Complete 1 game today before ${resetLabel}.`,
-        { resetTime: resetLabel },
-        lang
-      );
+      if (isDay1Nudge) {
+        titleHtml = `<span aria-hidden="true">✨</span> ${tr(
+          'streak_day1_nudge_title',
+          'Make it a 2-day streak today!',
+          null,
+          l
+        )}`;
+      } else {
+        const fullTitleText = tr(
+          'streak_risk_title',
+          `Your ${arcadeStreak}-day Played Streak is at risk!`,
+          { count: arcadeStreak },
+          l
+        );
+        const shortTitleText = tr(
+          'streak_risk_short_title',
+          `${arcadeStreak}-day streak at risk`,
+          { count: arcadeStreak },
+          l
+        );
+        titleHtml = `<span aria-hidden="true">🔥</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
+      }
+      const descText = isDay1Nudge
+        ? tr(
+            'streak_day1_nudge_desc',
+            `You started a 1-day streak yesterday. Complete 1 game before ${resetLabel} to reach Day 2.`,
+            { resetTime: resetLabel },
+            l
+          )
+        : tr(
+            'streak_risk_desc',
+            `Complete 1 game today before ${resetLabel}.`,
+            { resetTime: resetLabel },
+            l
+          );
       const freezeText =
         freezes > 0
           ? ` · ❄️ ${tr(
               'streak_risk_freeze_note',
               `${freezes} freeze ready`,
               { count: freezes },
-              lang
+              l
             )}`
           : '';
-      const shortDescText = tr(
-        'streak_risk_short_desc',
-        `1 game today · ${shortResetLabel}`,
-        { resetTime: shortResetLabel },
-        l
-      );
-      descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
+      if (isDay1Nudge) {
+        descHtml = `${descText}${freezeText}`;
+      } else {
+        const shortDescText = tr(
+          'streak_risk_short_desc',
+          `1 game today · ${shortResetLabel}`,
+          { resetTime: shortResetLabel },
+          l
+        );
+        descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
+      }
       riskNextGame = explicitNextGame || snapshot?.nextGame || null;
       const escAttr = (val) =>
         String(val ?? '').replace(
@@ -1476,17 +1526,14 @@
           (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
         );
       const playLabel = riskNextGame?.title
-        ? tr(
-            'streak_risk_play_cta',
-            `Play ${riskNextGame.title}`,
-            { game: riskNextGame.title },
-            lang
-          )
-        : tr('streak_risk_play_fallback', 'Play Next Game', null, lang);
+        ? tr('streak_risk_play_cta', `Play ${riskNextGame.title}`, { game: riskNextGame.title }, l)
+        : tr('streak_risk_play_fallback', 'Play Next Game', null, l);
       const shortPlayLabel = tr('streak_risk_play_cta_short', 'Play', null, l);
       const playBtnHtml =
         riskNextGame && riskNextGame.url
-          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" aria-label="${escAttr(playLabel)}"><span class="fa-streak-risk-cta-full">${escAttr(playLabel)} <span aria-hidden="true">→</span></span><span class="fa-streak-risk-cta-short" aria-hidden="true">${escAttr(shortPlayLabel)}</span></a>`
+          ? isDay1Nudge
+            ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
+            : `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" aria-label="${escAttr(playLabel)}"><span class="fa-streak-risk-cta-full">${escAttr(playLabel)} <span aria-hidden="true">→</span></span><span class="fa-streak-risk-cta-short" aria-hidden="true">${escAttr(shortPlayLabel)}</span></a>`
           : '';
       actionsHtml = `${playBtnHtml}${remindBtnHtml}`;
     }
@@ -1615,12 +1662,23 @@
       : arcadeStreak > 0
         ? arcadeStreak
         : recoverableStreak;
+    const riskTier =
+      typeof cfg.arcadeStreak === 'number'
+        ? snapshot.completed === 0 && arcadeStreak >= 1
+          ? arcadeStreak >= 2
+            ? 'at_risk'
+            : 'day1_nudge'
+          : 'none'
+        : streakSummary.riskTier || 'none';
+    const hasActiveReminder = hasActiveReminderLocal();
     renderLobbyStreakRiskBanner(strip, {
       arcadeStreak,
       completed: snapshot.completed,
       freezes: streakSummary.freezes,
       comebackStatus,
       recoverableStreak,
+      riskTier,
+      hasActiveReminder,
       snapshot,
       nextGame: snapshot.nextGame,
       statsByGameId: cfg.statsByGameId,
@@ -1795,7 +1853,7 @@
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
     const reminderChipLabel = tr('lobby_remind_chip', 'Remind', null, lang);
     const reminderChipAriaLabel = tr('lobby_remind_chip_aria', 'Remind me daily', null, lang);
-    const reminderChipHtml = hasActiveReminderLocal()
+    const reminderChipHtml = hasActiveReminder
       ? ''
       : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${reminderChipAriaLabel}"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${reminderChipLabel}</span></button>`;
 
