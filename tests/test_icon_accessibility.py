@@ -521,7 +521,8 @@ class TestIconAccessibility(unittest.TestCase):
             ],
             "club_connect": [
                 "FootyI18n.t('club_connect_hint_aria_locked'",
-                "FootyI18n.t('club_connect_hint_aria'",
+                "'club_connect_hint_aria'",
+                "hintBtn.setAttribute('aria-label', hintAria)",
                 'id="card-revealed-${i}" inert aria-hidden="true"',
                 "revealedFace.removeAttribute('inert')",
             ],

@@ -1,3 +1,11 @@
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
+
 const GAME_ID = 'this_and_that';
 const ACCENT_HEX = '#c084fc';
 const INITIAL_LIVES = 5;
@@ -382,14 +390,14 @@ FootyUI.bootGamePermalink(
         const giveUpTrigger = document.getElementById('give-up-trigger-btn');
         if (giveUpTrigger) giveUpTrigger.classList.add('hidden');
 
-        const isEs = FootyUI.isSpanishLocale();
         document.getElementById('found-count').textContent = score;
         document.getElementById('board-status-text').textContent =
           score >= totalAnswers
-            ? isEs
-              ? '¡Todos los jugadores encontrados!'
-              : 'All players found!'
-            : `${score} / ${totalAnswers} ${isEs ? 'jugadores encontrados' : 'players found'}`;
+            ? tr('tat_all_found', 'All players found!')
+            : tr('tat_players_found', `${score} / ${totalAnswers} players found`, {
+                score,
+                total: totalAnswers,
+              });
 
         const isFullWin = result.won || result.outcome === 'win';
         gameSurrendered = Boolean(
@@ -406,26 +414,33 @@ FootyUI.bootGamePermalink(
 
         document.getElementById('modal-best').textContent = stats.bestStreak || 0;
 
-        let modalTitle = isEs ? 'RETO YA COMPLETADO' : 'PUZZLE ALREADY COMPLETED';
-        let modalMsg = isEs
-          ? `Ya has jugado este desafío hoy. Puntuación final: ${score} de ${totalAnswers}.`
-          : `You already completed this challenge today. Final score: ${score} / ${totalAnswers}.`;
+        let modalTitle = tr('tat_already_completed_title', 'PUZZLE ALREADY COMPLETED');
+        let modalMsg = tr(
+          'tat_already_completed_msg',
+          `You already completed this challenge today. Final score: ${score} / ${totalAnswers}.`,
+          { score, total: totalAnswers }
+        );
 
         if (isFullWin) {
-          modalTitle = isEs ? '¡MAESTRO TOTAL!' : 'MASTERMIND';
-          modalMsg = isEs
-            ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
-            : 'Flawless intersection! You identified every qualifying footballer.';
+          modalTitle = tr('tat_win_title', 'MASTERMIND');
+          modalMsg = tr(
+            'tat_win_msg',
+            'Flawless intersection! You identified every qualifying footballer.'
+          );
         } else if (isPartial) {
-          modalTitle = isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!';
-          modalMsg = isEs
-            ? `¡Gran conocimiento! Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
-            : `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`;
+          modalTitle = tr('tat_partial_title', 'SOLID EFFORT!');
+          modalMsg = tr(
+            'tat_partial_msg',
+            `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`,
+            { score, total: totalAnswers }
+          );
         } else if (gameSurrendered) {
-          modalTitle = isEs ? '¡RETO ABANDONADO!' : 'SURRENDERED';
-          modalMsg = isEs
-            ? `Te has rendido. Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
-            : `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`;
+          modalTitle = tr('tat_surrender_title', 'SURRENDERED');
+          modalMsg = tr(
+            'tat_surrender_msg',
+            `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`,
+            { score, total: totalAnswers }
+          );
         }
 
         modal.show({
@@ -643,28 +658,23 @@ FootyUI.bootGamePermalink(
 
     function initUI() {
       // Puzzle number & dates
-      const locale =
-        typeof FootyUI !== 'undefined' && typeof FootyUI.getLocale === 'function'
-          ? FootyUI.getLocale()
-          : FootyUI.isSpanishLocale()
-            ? 'es'
-            : 'en';
-      const isEs = locale === 'es';
-      const isPt = locale === 'pt';
-      document.getElementById('puzzle-badge').textContent =
-        `PUZZLE #${puzzleNum}${isBackInTime ? (isEs || isPt ? ' — ANTERIOR' : ' — PAST') : ''}`;
+      const activeLang =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function'
+          ? FootyI18n.getLang()
+          : 'en';
+      document.getElementById('puzzle-badge').textContent = isBackInTime
+        ? tr('eng_puzzle_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
+        : `PUZZLE #${puzzleNum}`;
 
       // Dual Statements
-      const stmtA = isEs
-        ? puzzleData.statement_a_es || puzzleData.statement_a
-        : isPt
-          ? puzzleData.statement_a_pt || puzzleData.statement_a
-          : puzzleData.statement_a;
-      const stmtB = isEs
-        ? puzzleData.statement_b_es || puzzleData.statement_b
-        : isPt
-          ? puzzleData.statement_b_pt || puzzleData.statement_b
-          : puzzleData.statement_b;
+      const stmtA =
+        (activeLang === 'pt' && puzzleData.statement_a_pt) ||
+        (activeLang === 'es' && puzzleData.statement_a_es) ||
+        puzzleData.statement_a;
+      const stmtB =
+        (activeLang === 'pt' && puzzleData.statement_b_pt) ||
+        (activeLang === 'es' && puzzleData.statement_b_es) ||
+        puzzleData.statement_b;
 
       document.getElementById('statement-a-display').textContent = stmtA;
       document.getElementById('statement-b-display').textContent = stmtB;
@@ -744,11 +754,12 @@ FootyUI.bootGamePermalink(
       }
 
       if (!silent) {
-        const isEs = FootyUI.isSpanishLocale();
         FootyUI.toast(
-          isEs
-            ? `Pista #${index + 1}: ${displayNat} · ${displayPos}`
-            : `Hint #${index + 1}: ${displayNat} · ${displayPos}`,
+          tr('tat_hint_toast', `Hint #${index + 1}: ${displayNat} · ${displayPos}`, {
+            num: index + 1,
+            nat: displayNat,
+            pos: displayPos,
+          }),
           'info'
         );
         if (typeof FootyUI.trackHint === 'function') {
@@ -771,14 +782,14 @@ FootyUI.bootGamePermalink(
       const name = validAnswerNames[index];
       if (!name) return;
 
-      const isEs = FootyUI.isSpanishLocale();
       FootyUI.confirm({
-        title: isEs ? '¿REVELAR JUGADOR?' : 'REVEAL PLAYER?',
-        message: isEs
-          ? '¿Seguro que deseas revelar este jugador? Contará como fallo.'
-          : 'Are you sure you want to reveal this player? It will count as missed.',
-        confirmText: isEs ? 'REVELAR' : 'REVEAL',
-        cancelText: isEs ? 'CANCELAR' : 'CANCEL',
+        title: tr('tat_reveal_title', 'REVEAL PLAYER?'),
+        message: tr(
+          'tat_reveal_msg',
+          'Are you sure you want to reveal this player? It will count as missed.'
+        ),
+        confirmText: tr('tat_reveal_confirm', 'REVEAL'),
+        cancelText: tr('tat_reveal_cancel', 'CANCEL'),
         onConfirm: () => {
           manuallyRevealed.add(index);
           const hintBtn = document.getElementById(`hint-btn-${index}`);
@@ -959,6 +970,10 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(playerOrName, res) {
+      const tr = (k, fb, v) =>
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+          ? FootyI18n.tr(k, fb, v)
+          : fb;
       if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
         return false;
       }
@@ -1084,11 +1099,10 @@ FootyUI.bootGamePermalink(
           document.getElementById('found-count').textContent = score;
         }
 
-        const isEs = FootyUI.isSpanishLocale();
         FootyUI.toast(
-          isEs
-            ? `¡VAR Aprobado! ${playerName} es válido.`
-            : `VAR Approved! ${playerName} matches both statements.`,
+          tr('tat_var_approved', `VAR Approved! ${playerName} matches both statements.`, {
+            name: playerName,
+          }),
           'success'
         );
         saveCurrentProgress();
@@ -1131,7 +1145,6 @@ FootyUI.bootGamePermalink(
       if (!val) return;
 
       const nVal = norm(val);
-      const isEs = FootyUI.isSpanishLocale();
 
       // Resolve input against unsolved board targets first, then catalog fallback
       const selected =
@@ -1257,10 +1270,7 @@ FootyUI.bootGamePermalink(
             extraDetails: 'duplicate guess',
           });
         }
-        FootyUI.toast(
-          isEs ? '¡Ya has propuesto a este jugador!' : 'You already guessed this player!',
-          'info'
-        );
+        FootyUI.toast(tr('tat_already_guessed', 'You already guessed this player!'), 'info');
         return;
       }
 
@@ -1291,9 +1301,9 @@ FootyUI.bootGamePermalink(
           });
         }
         FootyUI.toast(
-          isEs
-            ? `¡Correcto! ${match.name} cumple ambas condiciones.`
-            : `Correct! ${match.name} matches both statements!`,
+          tr('tat_correct_toast', `Correct! ${match.name} matches both statements!`, {
+            name: match.name,
+          }),
           'success'
         );
 
@@ -1308,9 +1318,9 @@ FootyUI.bootGamePermalink(
         if (pnpActive) {
           const pnpRes = FootyEngineKit.onGuessResult({ isCorrect: false, guess: playerName });
           FootyUI.toast(
-            isEs
-              ? `${playerName} no cumple ambas condiciones.`
-              : `${playerName} does not match both statements!`,
+            tr('tat_wrong_toast', `${playerName} does not match both statements!`, {
+              name: playerName,
+            }),
             'error'
           );
           if (pnpRes?.ended) endGame(false);
@@ -1351,10 +1361,12 @@ FootyUI.bootGamePermalink(
         const appealedPlayer = matchedPlayer;
         FootyUI.showFeedback({
           isCorrect: false,
-          title: isEs ? 'INCORRECTO' : 'INCORRECT!',
-          message: isEs
-            ? `${playerName} no cumple ambas condiciones. Pierdes 1 vida.`
-            : `${playerName} does not match both statements! Lost 1 life.`,
+          title: tr('tat_wrong_title', 'INCORRECT!'),
+          message: tr(
+            'tat_wrong_msg',
+            `${playerName} does not match both statements! Lost 1 life.`,
+            { name: playerName }
+          ),
           guess: playerName,
           player_id: appealedPlayer.player_id != null ? appealedPlayer.player_id : null,
           gameId: GAME_ID,
@@ -1541,12 +1553,12 @@ FootyUI.bootGamePermalink(
       });
 
       // Update board status text
-      const isEs = FootyUI.isSpanishLocale();
       document.getElementById('board-status-text').textContent = won
-        ? isEs
-          ? '¡Todos los jugadores encontrados!'
-          : 'All players found!'
-        : `${score} / ${totalAnswers} ${isEs ? 'jugadores encontrados' : 'players found'}`;
+        ? tr('tat_all_found', 'All players found!')
+        : tr('tat_players_found', `${score} / ${totalAnswers} players found`, {
+            score,
+            total: totalAnswers,
+          });
 
       if (FootyEngineKit.isPassAndPlayActive()) {
         FootyEngineKit.onMatchEnd({
@@ -1635,29 +1647,32 @@ FootyUI.bootGamePermalink(
       document.getElementById('modal-best').textContent = currentStats.bestStreak || 0;
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
-      const isEs = FootyUI.isSpanishLocale();
 
-      let modalTitle = won ? 'MASTERMIND' : isPartial ? 'SOLID EFFORT!' : 'GAME OVER';
-      let modalMsg = won
-        ? 'Flawless intersection! You identified every qualifying footballer.'
+      let modalTitle = won
+        ? tr('tat_win_title', 'MASTERMIND')
         : isPartial
-          ? `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`
-          : `You uncovered ${score} out of ${totalAnswers} matching players.`;
-
-      if (isEs) {
-        modalTitle = won ? '¡MAESTRO TOTAL!' : isPartial ? '¡BUEN INTENTO!' : '¡FIN DEL JUEGO!';
-        modalMsg = won
-          ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
-          : isPartial
-            ? `¡Gran conocimiento! Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
-            : `Descubriste ${score} de ${totalAnswers} futbolistas válidos.`;
-      }
+          ? tr('tat_partial_title', 'SOLID EFFORT!')
+          : tr('tat_loss_title', 'GAME OVER');
+      let modalMsg = won
+        ? tr('tat_win_msg', 'Flawless intersection! You identified every qualifying footballer.')
+        : isPartial
+          ? tr(
+              'tat_partial_msg',
+              `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`,
+              { score, total: totalAnswers }
+            )
+          : tr('tat_loss_msg', `You uncovered ${score} out of ${totalAnswers} matching players.`, {
+              score,
+              total: totalAnswers,
+            });
 
       if (isSurrender) {
-        modalTitle = isEs ? '¡RETO ABANDONADO!' : 'SURRENDERED';
-        modalMsg = isEs
-          ? `Te has rendido. Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
-          : `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`;
+        modalTitle = tr('tat_surrender_title', 'SURRENDERED');
+        modalMsg = tr(
+          'tat_surrender_msg',
+          `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`,
+          { score, total: totalAnswers }
+        );
       }
 
       modal.show({
