@@ -2633,7 +2633,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
         )
         locale_alt = get_locale_regex_alternation()
         sw_updated = re.sub(
-            rf"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            rf"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/[a-z0-9_-]+\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )

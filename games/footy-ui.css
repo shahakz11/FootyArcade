@@ -1725,6 +1725,9 @@ footer div:has(> .fa-social-link) {
   #status-hud {
     min-height: 188px;
   }
+  main:has(#fa-pnp-hud) #status-hud {
+    min-height: 0;
+  }
   #status-hud > div:first-child > div:first-child {
     min-height: 40px;
     align-items: flex-start;
