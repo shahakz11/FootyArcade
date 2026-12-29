@@ -575,7 +575,7 @@
     'modal-KC3CBAJS.js',
     'onboarding-NQTQEIID.js',
     'settings-ZRU4QRP3.js',
-    'share-3X4BLAHC.js',
+    'share-GFOZ4SE7.js',
     'stats-QZ5Q2JEF.js',
     'var-DWOUBNLU.js',
   ];
