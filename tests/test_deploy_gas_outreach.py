@@ -10,6 +10,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 import scripts.deploy_gas_outreach as deploy_gas_outreach
+import scripts.reconcile_outreach_sheets as reconcile_outreach_sheets
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKFLOW_PATH = os.path.join(ROOT_DIR, ".github", "workflows", "deploy.yml")
@@ -370,8 +371,12 @@ class TestDeployGasOutreachScript(unittest.TestCase):
                 ".clasp.json",
                 ".claspignore",
                 "scripts/deploy_gas_outreach.py",
+                "scripts/reconcile_outreach_sheets.py",
                 "scripts/clasp_deploy_utils.py",
                 ".github/actions/deploy-clasp/action.yml",
+                "outreach_english_leads.csv",
+                "outreach_spanish_leads.csv",
+                "outreach_portuguese_leads.csv",
             ),
         )
 
@@ -1080,6 +1085,235 @@ class TestDetectOutreachChanges(unittest.TestCase):
             self.assertEqual(changed_rec, [])
             self.assertEqual(source_rec, "last_successful_deploy")
 
+    def test_detect_outreach_changes_triggers_on_lead_csv_updates(self):
+        for csv_name in (
+            "outreach_english_leads.csv",
+            "outreach_spanish_leads.csv",
+            "outreach_portuguese_leads.csv",
+        ):
+            with self.subTest(csv_name=csv_name):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    _, _, _, sha_before = self._init_repo_with_history(tmpdir)
+
+                    def git(*args):
+                        return subprocess.check_output(
+                            ["git", *args], cwd=tmpdir, text=True
+                        ).strip()
+
+                    with open(os.path.join(tmpdir, csv_name), "w", encoding="utf-8") as fh:
+                        fh.write("Status,Company / Entity\nREADY,New Lead\n")
+                    git("add", csv_name)
+                    git("commit", "-m", f"update {csv_name}")
+                    sha_after = git("rev-parse", "HEAD")
+
+                    should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                        event_name="push",
+                        current_sha=sha_after,
+                        before_sha=sha_before,
+                        repo_dir=tmpdir,
+                    )
+                    self.assertTrue(should_deploy)
+                    self.assertEqual(changed, [csv_name])
+                    self.assertEqual(source, "event_before")
+
+
+class TestReconcileOutreachSheetsRunner(unittest.TestCase):
+    @staticmethod
+    def _sample_response(*, dry_run: bool = False) -> dict:
+        return {
+            "status": "ok",
+            "action": "reconcile_live_outreach_sheets",
+            "dryRun": dry_run,
+            "stepOrder": [
+                "spanishRepair",
+                "dirtyProspectCleanup",
+                "portugueseSetup",
+                "fallbackQueueRefresh",
+            ],
+            "steps": {
+                "spanishRepair": {
+                    "tabName": "Outreach - Spanish",
+                    "found": True,
+                    "headerMigrated": True,
+                    "shiftedRows": 71,
+                    "untouchedRows": 10,
+                    "reconciledDuplicates": 4,
+                    "totalMutations": 76,
+                },
+                "dirtyProspectCleanup": {
+                    "scannedRows": 200,
+                    "protectedSkipped": 45,
+                    "repaired": 5,
+                    "reclassified": 0,
+                    "removed": 0,
+                    "unchanged": 150,
+                },
+                "portugueseSetup": {
+                    "tabName": "Outreach - Portuguese",
+                    "tabCreated": True,
+                    "totalLeads": 15,
+                    "added": 15,
+                    "updated": 0,
+                    "preserved": 0,
+                },
+                "fallbackQueueRefresh": {
+                    "tabName": "Fallback Queue",
+                    "written": not dry_run,
+                    "total": 12,
+                    "bouncedCount": 3,
+                    "needsFallbackCount": 9,
+                    "byTab": {
+                        "Outreach - English": 5,
+                        "Outreach - Spanish": 4,
+                        "Outreach - Portuguese": 3,
+                    },
+                },
+            },
+        }
+
+    def test_reconcile_runner_dry_run_preview_and_step_summary(self):
+        captured = {}
+
+        def fake_urlopen(req, timeout=120):
+            captured["url"] = req.full_url
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            captured["timeout"] = timeout
+            return _FakeResponse(200, json.dumps(self._sample_response(dry_run=True)))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "summary.md")
+            json_out_path = os.path.join(tmpdir, "report.json")
+            env = {
+                "OUTREACH_DEPLOYMENT_ID": "AKfycbReconcileDeployId",
+                "OUTREACH_WEBAPP_URL": "",
+                "OUTREACH_API_TOKEN": "top-secret-reconcile-token",
+                "GITHUB_STEP_SUMMARY": summary_path,
+            }
+            buf = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch(
+                    "scripts.gas_http_client.urllib.request.urlopen", side_effect=fake_urlopen
+                ),
+                redirect_stdout(buf),
+            ):
+                rc = reconcile_outreach_sheets.main(["--dry-run", "--json-out", json_out_path])
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                captured["url"],
+                "https://script.google.com/macros/s/AKfycbReconcileDeployId/exec",
+            )
+            self.assertEqual(
+                captured["body"],
+                {
+                    "action": "reconcile_live_outreach_sheets",
+                    "token": "top-secret-reconcile-token",
+                    "dryRun": True,
+                },
+            )
+            self.assertNotIn("top-secret-reconcile-token", buf.getvalue())
+
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_text = fh.read()
+            self.assertIn("Dry-Run Preview (0 writes)", summary_text)
+            self.assertIn("shiftedRows=`71`", summary_text)
+            self.assertIn("reconciledDuplicates=`4`", summary_text)
+            self.assertIn("repaired=`5`", summary_text)
+            self.assertIn("added=`15`", summary_text)
+            self.assertIn("written=`False`", summary_text)
+            self.assertNotIn("top-secret-reconcile-token", summary_text)
+
+            with open(json_out_path, encoding="utf-8") as fh:
+                saved_json = json.load(fh)
+            self.assertTrue(saved_json["dryRun"])
+            self.assertEqual(saved_json["steps"]["spanishRepair"]["shiftedRows"], 71)
+
+    def test_reconcile_runner_retries_locked_and_busy_errors(self):
+        responses = [
+            _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "error",
+                        "code": "locked",
+                        "retryable": True,
+                        "message": "Could not acquire script lock for reconcile live outreach sheets",
+                    }
+                ),
+            ),
+            _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "busy",
+                        "message": "Server busy, retry shortly",
+                    }
+                ),
+            ),
+            _FakeResponse(200, json.dumps(self._sample_response(dry_run=False))),
+        ]
+        with (
+            mock.patch(
+                "scripts.gas_http_client.urllib.request.urlopen",
+                side_effect=responses,
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
+        ):
+            result = reconcile_outreach_sheets.run_outreach_reconciliation(
+                dry_run=False,
+                webapp_url="https://example.invalid/exec",
+                api_token="secret-reconcile-token",
+                max_retries=4,
+                initial_backoff_seconds=1.0,
+            )
+        self.assertEqual(result["status"], "ok")
+        self.assertFalse(result["dryRun"])
+        self.assertEqual(mock_open.call_count, 3)
+        self.assertEqual(mock_sleep.call_count, 2)
+
+    def test_reconcile_runner_fails_fast_on_unauthorized_and_missing_secrets(self):
+        with (
+            mock.patch(
+                "scripts.gas_http_client.urllib.request.urlopen",
+                side_effect=[
+                    _FakeResponse(
+                        200, json.dumps({"status": "unauthorized", "message": "Bad token"})
+                    )
+                ],
+            ) as mock_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
+        ):
+            stderr_buf = io.StringIO()
+            with mock.patch("sys.stderr", stderr_buf):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "do-not-leak-token-123",
+                    ]
+                )
+        self.assertEqual(rc, 1)
+        self.assertEqual(mock_open.call_count, 1)
+        mock_sleep.assert_not_called()
+        self.assertNotIn("do-not-leak-token-123", stderr_buf.getvalue())
+
+        # Missing credentials fail cleanly without network calls
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"OUTREACH_WEBAPP_URL": "", "OUTREACH_DEPLOYMENT_ID": "", "OUTREACH_API_TOKEN": ""},
+                clear=False,
+            ),
+            mock.patch("scripts.gas_http_client.urllib.request.urlopen") as mock_open_missing,
+        ):
+            stderr_missing = io.StringIO()
+            with mock.patch("sys.stderr", stderr_missing):
+                rc_missing = reconcile_outreach_sheets.main([])
+        self.assertEqual(rc_missing, 1)
+        mock_open_missing.assert_not_called()
+
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
     @classmethod
@@ -1283,6 +1517,44 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             self.assertIn(
                 required_token, readme, msg=f"Missing {required_token!r} in gas_outreach/README.md"
             )
+
+    def test_deploy_workflow_wires_post_deploy_reconciliation_and_dispatch_inputs(self):
+        # workflow_dispatch exposes both reconciliation boolean inputs defaulting to false
+        self.assertIn("reconcile_outreach_sheets:", self.workflow_text)
+        self.assertIn("reconcile_outreach_dry_run:", self.workflow_text)
+
+        # deploy_gas_outreach invokes reconcile_outreach_sheets.py right after clasp deploy
+        job_start = self.workflow_text.index("\n  deploy_gas_outreach:")
+        reconcile_job_start = self.workflow_text.index("\n  reconcile_outreach_sheets:", job_start)
+        deploy_outreach_block = self.workflow_text[job_start:reconcile_job_start]
+
+        clasp_idx = deploy_outreach_block.index(
+            "Deploy Outreach Apps Script via clasp with live smoke test"
+        )
+        reconcile_idx = deploy_outreach_block.index("Reconcile live Outreach sheets")
+        self.assertGreater(
+            reconcile_idx,
+            clasp_idx,
+            "Reconciliation step must run immediately after clasp deploy + live smoke test",
+        )
+        self.assertIn("python3 scripts/reconcile_outreach_sheets.py", deploy_outreach_block)
+        self.assertIn(
+            "python3 scripts/reconcile_outreach_sheets.py --dry-run", deploy_outreach_block
+        )
+
+        # Standalone workflow_dispatch reconciliation job runs when reconcile_outreach_sheets=true
+        # and deploy_gas_outreach is not already running
+        compile_start = self.workflow_text.index("\n  compile_and_stage:", reconcile_job_start)
+        reconcile_job_block = self.workflow_text[reconcile_job_start:compile_start]
+        self.assertIn("github.event_name != 'pull_request'", reconcile_job_block)
+        self.assertIn("github.event_name == 'workflow_dispatch'", reconcile_job_block)
+        self.assertIn("inputs.reconcile_outreach_sheets == true", reconcile_job_block)
+        self.assertIn(
+            "needs.detect_changes.outputs.deploy_gas_outreach != 'true'",
+            reconcile_job_block,
+        )
+        self.assertIn("python3 scripts/reconcile_outreach_sheets.py --dry-run", reconcile_job_block)
+        self.assertIn("python3 scripts/reconcile_outreach_sheets.py", reconcile_job_block)
 
 
 if __name__ == "__main__":
