@@ -1333,6 +1333,7 @@
     banner.setAttribute('role', 'status');
 
     const resetLabel = formatLocalResetLabel(l);
+    const shortResetLabel = resetLabel.replace(/\s*\([^)]*\)$/, '');
     const dismissAria = tr('streak_risk_dismiss_aria', 'Dismiss streak alert', null, l);
 
     const hasActiveReminder = hasActiveReminderLocal();
@@ -1413,7 +1414,6 @@
             { count: displayStreak },
             l
           );
-      const shortResetLabel = resetLabel.replace(/\s*\([^)]*\)$/, '');
       const shortDescText = isRepair
         ? tr(
             'streak_comeback_repair_short_desc',
@@ -1434,12 +1434,19 @@
       banner.className = 'fa-streak-risk-banner mb-3';
       banner.removeAttribute?.('data-comeback-status');
 
-      titleHtml = `🔥 ${tr(
+      const fullTitleText = tr(
         'streak_risk_title',
         `Your ${arcadeStreak}-day Played Streak is at risk!`,
         { count: arcadeStreak },
         lang
-      )}`;
+      );
+      const shortTitleText = tr(
+        'streak_risk_short_title',
+        `${arcadeStreak}-day streak at risk`,
+        { count: arcadeStreak },
+        l
+      );
+      titleHtml = `<span aria-hidden="true">🔥</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
       const descText = tr(
         'streak_risk_desc',
         `Complete 1 game today before ${resetLabel}.`,
@@ -1455,7 +1462,13 @@
               lang
             )}`
           : '';
-      descHtml = `${descText}${freezeText}`;
+      const shortDescText = tr(
+        'streak_risk_short_desc',
+        `1 game today · ${shortResetLabel}`,
+        { resetTime: shortResetLabel },
+        l
+      );
+      descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
       riskNextGame = explicitNextGame || snapshot?.nextGame || null;
       const escAttr = (val) =>
         String(val ?? '').replace(
@@ -1470,9 +1483,10 @@
             lang
           )
         : tr('streak_risk_play_fallback', 'Play Next Game', null, lang);
+      const shortPlayLabel = tr('streak_risk_play_cta_short', 'Play', null, l);
       const playBtnHtml =
         riskNextGame && riskNextGame.url
-          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
+          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" aria-label="${escAttr(playLabel)}"><span class="fa-streak-risk-cta-full">${escAttr(playLabel)} <span aria-hidden="true">→</span></span><span class="fa-streak-risk-cta-short" aria-hidden="true">${escAttr(shortPlayLabel)}</span></a>`
           : '';
       actionsHtml = `${playBtnHtml}${remindBtnHtml}`;
     }
