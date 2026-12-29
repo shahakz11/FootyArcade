@@ -1262,6 +1262,15 @@ html[lang^=pt] .fa-offline-pill {
     box-sizing: border-box;
   }
 }
+@media (max-width: 639px) {
+  .fa-offline-pill,
+  html[lang=es] .fa-offline-pill,
+  html[lang^=pt] .fa-offline-pill {
+    margin-left: 0;
+    min-width: 0;
+    padding: 0.25rem 0.4rem;
+  }
+}
 [data-contrast=high] .fa-offline-pill.is-ready {
   background: rgba(var(--fa-correct-rgb), 0.18);
   border-color: var(--fa-correct-hex);

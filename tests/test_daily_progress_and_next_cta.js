@@ -713,6 +713,21 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     'Partial state must render #fa-hub-share-scorecard-btn'
   );
   assert.ok(
+    enEnv.hubStrip.innerHTML.includes('class="fa-daily-strip-share-row"'),
+    'Partial state must wrap share buttons in .fa-daily-strip-share-row'
+  );
+  const nextCtaIdx = enEnv.hubStrip.innerHTML.indexOf('id="fa-hub-next-game-cta"');
+  const shareScorecardIdx = enEnv.hubStrip.innerHTML.indexOf('id="fa-hub-share-scorecard-btn"');
+  const shareImageIdx = enEnv.hubStrip.innerHTML.indexOf('id="fa-hub-share-image-btn"');
+  assert.ok(
+    nextCtaIdx > -1 && nextCtaIdx < shareScorecardIdx && shareScorecardIdx < shareImageIdx,
+    'Mid-day DOM order must place #fa-hub-next-game-cta before #fa-hub-share-scorecard-btn and #fa-hub-share-image-btn'
+  );
+  assert.ok(
+    enEnv.hubStrip.innerHTML.includes('class="fa-daily-strip-utils"'),
+    'Metadata must group utility pills in .fa-daily-strip-utils'
+  );
+  assert.ok(
     !enEnv.hubStrip.innerHTML.includes('fa-daily-strip-share-btn--primary'),
     'Partial state share button must be outlined (non-primary)'
   );

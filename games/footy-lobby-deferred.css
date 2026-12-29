@@ -364,6 +364,8 @@
   color: #451a03;
 }
 .fa-daily-strip.is-daily-sweep {
+  position: relative;
+  overflow: hidden;
   border-color: #d97706;
   background:
     linear-gradient(
@@ -372,6 +374,45 @@
       rgba(255, 255, 255, 0.98) 52%,
       rgba(254, 243, 199, 0.82));
   box-shadow: 0 8px 22px -8px rgba(123, 89, 0, 0.2);
+}
+.fa-daily-strip.is-daily-sweep > *:not(.fa-lobby-sweep-confetti) {
+  position: relative;
+  z-index: 1;
+}
+.fa-lobby-sweep-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+.fa-lobby-confetti-piece {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.4);
+  animation: fa-lobby-confetti-burst 1.55s cubic-bezier(0.16, 0.88, 0.32, 1) 1 forwards;
+  animation-delay: var(--fa-delay, 0ms);
+  will-change: transform, opacity;
+}
+@keyframes fa-lobby-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--fa-cx, 0px) * 0.72), calc(-50% + var(--fa-cy, 0px) * 0.72)) scale(1.05) rotate(calc(var(--fa-rot, 0deg) * 0.6));
+  }
+  72% {
+    opacity: 0.95;
+    transform: translate(calc(-50% + var(--fa-cx, 0px)), calc(-50% + var(--fa-cy, 0px) + 16px)) scale(1) rotate(var(--fa-rot, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--fa-cx, 0px) * 1.08), calc(-50% + var(--fa-cy, 0px) + 42px)) scale(0.7) rotate(calc(var(--fa-rot, 0deg) * 1.35));
+  }
 }
 .fa-daily-sweep-banner {
   border-color: #d97706;
@@ -387,6 +428,18 @@
   font-size: 17px !important;
   line-height: 1 !important;
   color: #7b5900;
+  animation: fa-lobby-sweep-trophy 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+@keyframes fa-lobby-sweep-trophy {
+  0% {
+    transform: scale(0.72) rotate(-14deg);
+  }
+  60% {
+    transform: scale(1.16) rotate(6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
 }
 @keyframes fa-lobby-milestone-pulse {
   0%, 100% {
@@ -624,8 +677,13 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
 }
 @media (prefers-reduced-motion: reduce) {
   .fa-daily-strip-streak--milestone,
-  .fa-daily-sweep-banner {
+  .fa-daily-sweep-banner,
+  .fa-daily-sweep-badge-icon,
+  .fa-lobby-confetti-piece {
     animation: none !important;
+  }
+  .fa-lobby-sweep-confetti {
+    display: none !important;
   }
   .glass-card:active,
   #fa-hub-next-game-cta:active,

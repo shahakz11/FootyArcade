@@ -411,6 +411,10 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   border-radius: 9999px;
   background: var(--fa-border-subtle);
 }
+.fa-daily-strip-utils,
+.fa-daily-strip-share-row {
+  display: contents;
+}
 .fa-daily-strip-action {
   flex: 0 0 auto;
   display: flex;
@@ -533,41 +537,101 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
 }
 @media (max-width: 639px) {
   #fa-daily-progress-strip {
-    min-height: 173px;
+    min-height: 158px;
   }
   .fa-daily-strip {
-    padding: 0.5rem 0.75rem;
-    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    gap: 0.4rem;
   }
   .fa-daily-strip-main {
-    gap: 0.35rem;
+    gap: 0.3rem;
   }
   .fa-daily-strip-meta {
     font-size: 0.625rem;
-    gap: 0.2rem 0.3rem;
+    gap: 0.25rem 0.3rem;
+  }
+  .fa-daily-strip-count-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
   }
   .fa-daily-strip-count {
     letter-spacing: 0.02em;
+    white-space: nowrap;
   }
   .fa-daily-strip-reset {
+    margin-left: auto;
+    flex-shrink: 0;
     gap: 0.15rem;
     letter-spacing: 0.01em;
   }
   .fa-daily-strip-reset-label {
     display: none;
   }
+  .fa-daily-strip-utils {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    width: 100%;
+    order: 3;
+  }
+  .fa-daily-strip-utils .fa-daily-strip-badges-chip,
+  .fa-daily-strip-utils .fa-daily-strip-reminder-chip,
+  .fa-daily-strip-utils .fa-offline-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    margin-left: 0;
+    padding: 0.25rem 0.4rem;
+    gap: 0.2rem;
+    font-size: 0.5625rem;
+    letter-spacing: 0.02em;
+    overflow: hidden;
+  }
+  .fa-daily-strip-utils .fa-daily-strip-badges-chip > span:last-child,
+  .fa-daily-strip-utils .fa-daily-strip-reminder-chip > span:last-child,
+  .fa-daily-strip-utils .fa-offline-pill > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
   .fa-daily-strip-action {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
+    gap: 0.4rem;
   }
   .fa-daily-strip-cta,
-  .fa-daily-strip-done-badge,
-  .fa-daily-strip-share-btn {
+  .fa-daily-strip-done-badge {
     width: 100%;
   }
+  .fa-daily-strip-share-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.45rem;
+    width: 100%;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-scorecard-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.6875rem;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-image-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.6875rem;
+  }
   html[lang=es] #fa-daily-progress-strip {
-    min-height: 174px;
+    min-height: 158px;
   }
   #fa-lobby-filters {
     min-height: 102px;
@@ -589,6 +653,11 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-meta {
     flex-wrap: nowrap;
   }
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-utils {
+    width: auto;
+    order: 0;
+    flex: 0 1 auto;
+  }
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-streak,
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-offline-pill {
@@ -608,14 +677,29 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
     gap: 0.25rem;
   }
   .fa-daily-strip-meta {
-    font-size: 0.6rem;
+    font-size: 0.5625rem;
     gap: 0.15rem 0.25rem;
     flex-wrap: nowrap;
   }
   .fa-daily-strip-count-group {
     gap: 0.25rem;
     min-width: 0;
+    overflow: hidden;
   }
+  .fa-daily-strip-count {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #fa-hub-arcade-streak-pill {
+    font-size: 0.52rem;
+    padding: 0.08rem 0.32rem;
+    letter-spacing: 0.01em;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #fa-daily-progress-strip .fa-daily-strip-utils,
   #fa-daily-progress-strip .fa-daily-strip-badges-chip,
   #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
   #fa-daily-progress-strip .fa-offline-pill {
@@ -631,6 +715,21 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   .fa-daily-strip-cta-pill {
     font-size: 0.62rem;
     padding: 0.15rem 0.45rem;
+  }
+  .fa-daily-strip-share-row {
+    gap: 0.35rem;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-scorecard-btn {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.625rem;
+    gap: 0.25rem;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-image-btn {
+    padding: 0.4rem 0.55rem;
+    min-width: 44px;
+  }
+  .fa-daily-strip-share-image-label {
+    display: none;
   }
   #fa-lobby-filters,
   html[lang=es] #fa-lobby-filters {
