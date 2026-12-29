@@ -758,6 +758,9 @@
       streak_comeback_repair_short_title: '{count}-day streak repairable',
       streak_comeback_repair_title: 'Your {count}-day Played Streak can be repaired!',
       streak_comeback_repair_title_one: 'Your {count}-day Played Streak can be repaired!',
+      streak_day1_nudge_desc:
+        'You started a 1-day streak yesterday. Complete 1 game before {resetTime} to reach Day 2.',
+      streak_day1_nudge_title: 'Make it a 2-day streak today!',
       streak_freeze_earned: '+1 Freeze earned',
       streak_freeze_used: 'Freeze applied',
       streak_freezes_label: 'Freezes',
@@ -1723,6 +1726,9 @@
       streak_comeback_repair_short_title: 'Racha de {count} días reparable',
       streak_comeback_repair_title: '¡Tu Racha Jugada de {count} días se puede reparar!',
       streak_comeback_repair_title_one: '¡Tu Racha Jugada de {count} día se puede reparar!',
+      streak_day1_nudge_desc:
+        'Ayer empezaste una racha de 1 día. Completa 1 juego antes de {resetTime} para llegar al día 2.',
+      streak_day1_nudge_title: '¡Consigue hoy una racha de 2 días!',
       streak_freeze_earned: '+1 Escudo ganado',
       streak_freeze_used: 'Escudo aplicado',
       streak_freezes_label: 'Escudos',
@@ -2685,6 +2691,9 @@
       streak_comeback_repair_short_title: 'Sequência de {count} dias reparável',
       streak_comeback_repair_title: 'Sua sequência de {count} dias pode ser recuperada!',
       streak_comeback_repair_title_one: 'Sua sequência de {count} dia pode ser recuperada!',
+      streak_day1_nudge_desc:
+        'Você começou uma sequência de 1 dia ontem. Complete 1 jogo antes de {resetTime} para chegar ao dia 2.',
+      streak_day1_nudge_title: 'Chegue a 2 dias seguidos hoje!',
       streak_freeze_earned: '+1 Proteção ganha',
       streak_freeze_used: 'Proteção aplicada',
       streak_freezes_label: 'Proteções',
@@ -3068,23 +3077,21 @@
       )
   );
   _each(
-    'linem-up;once-inicial;escalacao;1\n' +
-      'top-transfers;top-fichajes;top-transferencias;1\n' +
-      'club-connect;conexion-de-clubes;conexao-de-clubes;1\n' +
-      'top-scorers;maximos-goleadores;artilheiros;1\n' +
-      'player-chain;cadena-de-jugadores;cadeia-de-jogadores;1\n' +
-      'this-and-that;esto-y-aquello;isso-e-aquilo;1\n' +
-      'more-or-less;mas-o-menos;mais-ou-menos;1\n' +
-      'transfer-destination;destino-de-fichaje;destino-da-transferencia;1\n' +
-      'teammates;companeros;companheiros;1\n' +
-      'played-with;jugo-con;jogou-com;1\n' +
-      'passport-fc;pasaporte-fc;passaporte-fc;1\n' +
-      'anyone-but;cualquiera-menos;qualquer-um-menos;1',
-    (e, s, p, pt) => {
-      if (pt === '1') {
-        const g = e.replaceAll('-', '_') + '.html';
-        addRoute(`/games/${g}`, `/es/games/${g}`, `/pt/games/${g}`);
-      }
+    'linem-up;once-inicial;escalacao\n' +
+      'top-transfers;top-fichajes;top-transferencias\n' +
+      'club-connect;conexion-de-clubes;conexao-de-clubes\n' +
+      'top-scorers;maximos-goleadores;artilheiros\n' +
+      'player-chain;cadena-de-jugadores;cadeia-de-jogadores\n' +
+      'this-and-that;esto-y-aquello;isso-e-aquilo\n' +
+      'more-or-less;mas-o-menos;mais-ou-menos\n' +
+      'transfer-destination;destino-de-fichaje;destino-da-transferencia\n' +
+      'teammates;companeros;companheiros\n' +
+      'played-with;jugo-con;jogou-com\n' +
+      'passport-fc;pasaporte-fc;passaporte-fc\n' +
+      'anyone-but;cualquiera-menos;qualquer-um-menos',
+    (e, s, p) => {
+      const g = e.replaceAll('-', '_') + '.html';
+      addRoute(`/games/${g}`, `/es/games/${g}`, `/pt/games/${g}`);
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
       'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
         .split(',')
