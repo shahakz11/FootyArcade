@@ -402,6 +402,16 @@ class TestPwaManifests(unittest.TestCase):
                 len(expected_shortcut_ids),
                 f"Expected {len(expected_shortcut_ids)} shortcuts in {spec['rel_path']}",
             )
+            if spec["rel_path"] == "pt/manifest.json":
+                self.assertEqual(
+                    [sc.get("name") for sc in shortcuts],
+                    [
+                        "Top Transferências",
+                        "Cadeia de Jogadores",
+                        "Escalação",
+                        "Conexão de Clubes",
+                    ],
+                )
 
             shortcut_game_ids = []
             for sc in shortcuts:

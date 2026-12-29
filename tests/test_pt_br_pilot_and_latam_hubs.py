@@ -650,6 +650,73 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             ["../../games/puzzles/top_scorers/p12.json"],
         )
 
+    def test_trilingual_og_alternates_pt_report_bug_brazil_preposition_and_404(self):
+        """Verify 3-way og:locale:alternate parity, localized PT report-bug options, idiomatic 'do Brasil', and 404.html."""
+        og_alt_re = re.compile(r'<meta\s+property="og:locale:alternate"\s+content="([^"]+)"')
+        expected_alts_by_lang = {
+            "en": ["es_ES", "pt_BR"],
+            "es": ["en_US", "pt_BR"],
+            "pt": ["en_US", "es_ES"],
+        }
+
+        # Check all 288 EN/ES/PT daily and 7-day archive game HTML files.
+        for lang, base_rel in (("en", "games"), ("es", "es/games"), ("pt", "pt/games")):
+            for gid in i18n_pt.PT_PILOT_GAME_IDS:
+                for suffix in ("", *(f"_d{d}" for d in range(1, 8))):
+                    page_path = REPO_ROOT / base_rel / f"{gid}{suffix}.html"
+                    self.assertTrue(page_path.is_file(), f"Missing game page: {page_path}")
+                    alts = og_alt_re.findall(page_path.read_text(encoding="utf-8"))
+                    self.assertEqual(
+                        alts,
+                        expected_alts_by_lang[lang],
+                        f"{page_path.relative_to(REPO_ROOT)} og:locale:alternate mismatch: {alts}",
+                    )
+
+        # Check all 5 ES support pages emit pt_BR alongside en_US.
+        for slug in ("about", "contact", "privacy", "report-bug", "terms"):
+            es_page = REPO_ROOT / "es" / f"{slug}.html"
+            alts = og_alt_re.findall(es_page.read_text(encoding="utf-8"))
+            self.assertEqual(
+                alts,
+                ["en_US", "pt_BR"],
+                f"es/{slug}.html og:locale:alternate mismatch: {alts}",
+            )
+
+        # Check pt/report-bug.html localizes all 6 graduated game options.
+        pt_bug_html = (REPO_ROOT / "pt" / "report-bug.html").read_text(encoding="utf-8")
+        for val, label in (
+            ("club_connect", "Conexão de Clubes"),
+            ("player_chain", "Cadeia de Jogadores"),
+            ("played_with", "Jogou Com"),
+            ("this_and_that", "Isso e Aquilo"),
+            ("anyone_but", "Qualquer Um Menos"),
+            ("teammates", "Companheiros"),
+        ):
+            self.assertIn(f'<option value="{val}">{label}</option>', pt_bug_html)
+
+        # Check idiomatic 'do Brasil' vs preserved 'de Portugal'.
+        brasil_html = (REPO_ROOT / "pt" / "selecoes" / "brasil" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIsNone(
+            re.search(r"\bde\s+brasil\b", brasil_html, flags=re.IGNORECASE),
+            "pt/selecoes/brasil/index.html must not contain unidiomatic 'de Brasil'",
+        )
+        self.assertIn("Trivia do Brasil:", brasil_html)
+        self.assertIn("SELEÇÃO DO ", brasil_html)
+        self.assertIn("Seleção de futebol do Brasil", brasil_html)
+
+        portugal_html = (REPO_ROOT / "pt" / "selecoes" / "portugal" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Trivia de Portugal:", portugal_html)
+        self.assertIn("Seleção de futebol de Portugal", portugal_html)
+
+        # Check 404.html uses canonical 'Top Transferências'.
+        html_404 = (REPO_ROOT / "404.html").read_text(encoding="utf-8")
+        self.assertIn("'Top Transferências'", html_404)
+        self.assertNotIn("'Maiores Transferências'", html_404)
+
     def test_stage_hosting_permalink_regex_and_pt_archive_chrome_checks(self):
         """Staging must recognize /pt/games/*_p{N}.html permalinks and catch PT-BR archive leaks."""
         for route, expected_prefix, expected_gid, expected_pnum in (

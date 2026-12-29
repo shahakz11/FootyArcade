@@ -527,7 +527,7 @@ for (const localizedTarget of [
   "'Política de Privacidade'",
   "'Termos e Condições'",
   "'Preferências de Cookies'",
-  "'Maiores Transferências'",
+  "'Top Transferências'",
   "'Passaporte FC'",
   "'/games/footy-i18n-shell.pt.min.js?v=",
 ]) {
