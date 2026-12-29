@@ -505,9 +505,17 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             r"Sliding Chain|Pick More or Less|From Club|Nationality|Actions|Apps|Goals|"
             r"Fee|Year|3 MISSING|0/3 FOUND|Club Goals|International Caps|VIEW RESULTS|"
             r"PUZZLE #|TOP TRANSFERS|TRANSFER DESTINATION|TOP SCORERS|LIN'EM UP|"
-            r"PASSPORT FC|MORE OR LESS"
+            r"PASSPORT FC|MORE OR LESS|"
+            r"Daily Football Clube Quiz|Daily Guess the Football|Daily Guess the Jogador|"
+            r"Guess the Mystery Jogador|Mystery Jogador of the Day|Which Club Signed All 5 Players|"
+            r"Jogadors are revealed|Sequential Clues|Guessing the Clube|Instant Win|"
+            r"Per-Round Hints|The Nacionalidade Ladder|Pular this step if stuck|"
+            r"Full Career Path & Answers|Top Modern Era Signings|Top Scorers per League|"
+            r"Hint: Nacionalidade|Hint: Posição|Hint: Shared Clubes|Shared Clube\(s\)|"
+            r"CHUTAR ANY MISSING|CHUTAR THE MYSTERY|GAME CONCLUÍDO|Revealed:"
             r")\b"
         )
+        banned_exact_buttons = frozenset({"GUESS", "SUBMIT", "SHARE", "SUMMARY", "Prev", "Next"})
 
         games_by_id = {
             g["id"]: g for g in json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
@@ -537,7 +545,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                     (m.group(0), t)
                     for t in scanner.texts
                     if (m := english_bleed_re.search(t)) is not None
-                ]
+                ] + [(t, t) for t in scanner.texts if t in banned_exact_buttons]
                 self.assertEqual(
                     text_hits,
                     [],
@@ -708,6 +716,69 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         html_404 = (REPO_ROOT / "404.html").read_text(encoding="utf-8")
         self.assertIn("'Top Transferências'", html_404)
         self.assertNotIn("'Maiores Transferências'", html_404)
+
+    def test_stage_hosting_permalink_regex_and_pt_archive_chrome_checks(self):
+        """Staging must recognize /pt/games/*_p{N}.html permalinks and catch PT-BR archive leaks."""
+        for route, expected_prefix, expected_gid, expected_pnum in (
+            ("/games/top_transfers_p12.html", None, "top_transfers", "12"),
+            ("/es/games/top_transfers_p12.html", "es/", "top_transfers", "12"),
+            ("/pt/games/top_transfers_p12.html", "pt/", "top_transfers", "12"),
+        ):
+            m = stage_hosting_dist._PERMALINK_HREF_RE.fullmatch(route)
+            self.assertIsNotNone(m, f"_PERMALINK_HREF_RE failed to match {route}")
+            assert m is not None
+            self.assertEqual(m.group(1), expected_prefix)
+            self.assertEqual(m.group(2), expected_gid)
+            self.assertEqual(m.group(3), expected_pnum)
+
+        clean_pt_html = (
+            '<html lang="pt-BR"><body><h1>CONEXÃO DE CLUBES</h1>'
+            "<button>CHUTAR</button><span>Dica: Nacionalidade</span></body></html>"
+        )
+        self.assertEqual(stage_hosting_dist._find_pt_english_chrome_leaks(clean_pt_html), [])
+
+        leaky_pt_html = (
+            '<html lang="pt-BR"><body><h2>Which Club Signed All 5 Players?</h2>'
+            "<button>GUESS</button><button>Prev</button><span>Hint: Nacionalidade</span></body></html>"
+        )
+        leaks = stage_hosting_dist._find_pt_english_chrome_leaks(leaky_pt_html)
+        self.assertIn("Which Club Signed All 5 Players", leaks)
+        self.assertIn("GUESS", leaks)
+        self.assertIn("Prev", leaks)
+        self.assertIn("Hint: Nacionalidade", leaks)
+
+        # Verify _verify_pt_pilot_and_latam_hubs reports missing or leaky PT-BR _d1.._d7 archive pages.
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            pt_games = dist / "pt" / "games"
+            pt_games.mkdir(parents=True)
+            # Create one leaky archive file and omit the rest.
+            (pt_games / "top_transfers_d1.html").write_text(
+                '<html lang="en"><body><button>GUESS</button></body></html>',
+                encoding="utf-8",
+            )
+            errs = stage_hosting_dist._verify_pt_pilot_and_latam_hubs(dist)
+            self.assertTrue(
+                any(
+                    'missing <html lang="pt-BR">: /pt/games/top_transfers_d1.html' in e
+                    for e in errs
+                ),
+                errs,
+            )
+            self.assertTrue(
+                any(
+                    "leaks English UI chrome (GUESS): /pt/games/top_transfers_d1.html" in e
+                    for e in errs
+                ),
+                errs,
+            )
+            self.assertTrue(
+                any(
+                    "Missing PT-BR game/archive page in dist/: /pt/games/top_transfers_d2.html" in e
+                    for e in errs
+                ),
+                errs,
+            )
 
     def test_pt_homepage_mounts_trilingual_lobby_shell_and_preserves_hubs(self):
         pt_html = (REPO_ROOT / "pt" / "index.html").read_text(encoding="utf-8")

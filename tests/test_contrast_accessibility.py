@@ -3559,9 +3559,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         const out = [];
                         for (const tbl of g.tables) {
                             if (Array.isArray(tbl.answers)) {
-                                for (const a of tbl.answers.slice(0, 2)) {
-                                    if (!out.includes(a)) out.push(a);
-                                    if (out.length >= 5) return out;
+                                let addedFromTable = 0;
+                                for (const a of tbl.answers) {
+                                    if (!out.includes(a)) {
+                                        out.push(a);
+                                        addedFromTable += 1;
+                                        if (out.length >= 5) return out;
+                                        if (addedFromTable >= 2) break;
+                                    }
                                 }
                             }
                         }
