@@ -347,10 +347,14 @@ function createPwaSandbox(options = {}) {
     encodeURIComponent,
     decodeURIComponent,
     setTimeout(fn, delay) {
-      timeouts.push({ fn, delay });
-      return timeouts.length;
+      const id = timeouts.length + 1;
+      timeouts.push({ id, fn, delay, cleared: false, fired: false });
+      return id;
     },
-    clearTimeout() {},
+    clearTimeout(id) {
+      const entry = timeouts[id - 1];
+      if (entry) entry.cleared = true;
+    },
     document: doc,
     navigator: nav,
     localStorage,
@@ -1871,6 +1875,155 @@ async function runTests() {
 
     console.log(
       'PASS: PT-BR PWA lazy-loads footy-i18n-modals.pt.min.js before mounting and falls back safely offline/on error'
+    );
+  }
+
+  // 12. Manual PWA install from #fa-settings-modal does not queue or mount auto-banners on modal close
+  {
+    const androidUa =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+    const desktopUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36';
+
+    const flushBundleTimers = (ctx) => {
+      for (const t of [...ctx.timeouts]) {
+        if (!t.cleared && !t.fired && (t.delay === 300 || t.delay === 2500)) {
+          t.fired = true;
+          t.fn();
+        }
+      }
+    };
+
+    const makePromptEvent = (outcome) => {
+      if (outcome === 'rejected') {
+        return {
+          preventDefault() {},
+          prompt() {
+            return Promise.reject(new Error('bundle manual prompt rejected'));
+          },
+          userChoice: Promise.resolve({ outcome: 'dismissed' }),
+        };
+      }
+      return {
+        preventDefault() {},
+        prompt() {
+          return Promise.resolve();
+        },
+        userChoice: Promise.resolve({ outcome }),
+      };
+    };
+
+    // 12a. Cold and warm manual installs across Android and Desktop in compiled bundle
+    for (const [platformLabel, userAgent] of [
+      ['Android', androidUa],
+      ['Desktop', desktopUa],
+    ]) {
+      for (const mode of ['cold', 'warm']) {
+        for (const outcome of ['accepted', 'dismissed', 'rejected']) {
+          const ctx = runBundle('games/footy-ui.js', {
+            userAgent,
+            readyState: 'complete',
+            initialStorage: {
+              playmaker_cookie_consent: 'granted',
+              playmaker_pwa_first_visit_utc: '2020-01-01',
+            },
+          });
+          const settingsModal = ctx.doc.createElement('div');
+          settingsModal.id = 'fa-settings-modal';
+          ctx.doc.body.appendChild(settingsModal);
+
+          if (mode === 'cold') {
+            ctx.sandbox.__faPwaBuffer = {
+              prompt: makePromptEvent(outcome),
+              installed: false,
+              onPrompt: null,
+              onInstalled: null,
+            };
+          } else {
+            ctx.sandbox.dispatchWindowEvent('beforeinstallprompt', makePromptEvent(outcome));
+            assert.strictEqual(
+              ctx.doc.getElementById('fa-pwa-banner-wrap'),
+              null,
+              `Bundle ${platformLabel} (${mode}/${outcome}): banner must defer while #fa-settings-modal is open`
+            );
+          }
+
+          const res = await ctx.sandbox.FootyUI.triggerManualPWAInstall({
+            entrySource: 'settings_install_row',
+          });
+          const expectedStatus = outcome === 'rejected' ? 'fallback_toast' : outcome;
+          assert.strictEqual(
+            res.status,
+            expectedStatus,
+            `Bundle ${platformLabel} (${mode}/${outcome}): unexpected manual install status`
+          );
+
+          settingsModal.classList.add('hidden');
+          ctx.sandbox.dispatchWindowEvent('footy:dialog-change');
+          flushBundleTimers(ctx);
+          assert.strictEqual(
+            ctx.doc.getElementById('fa-pwa-banner-wrap'),
+            null,
+            `Bundle ${platformLabel} (${mode}/${outcome}): closing #fa-settings-modal must not mount #fa-pwa-banner-wrap`
+          );
+        }
+      }
+    }
+
+    // 12b. Cold and warm manual installs on iOS in compiled bundle
+    for (const mode of ['cold', 'warm']) {
+      const ctx = runBundle('games/footy-ui.js', {
+        userAgent: iosUa,
+        readyState: 'complete',
+        initialStorage: {
+          playmaker_cookie_consent: 'granted',
+          playmaker_pwa_first_visit_utc: '2020-01-01',
+        },
+      });
+      const settingsModal = ctx.doc.createElement('div');
+      settingsModal.id = 'fa-settings-modal';
+      ctx.doc.body.appendChild(settingsModal);
+
+      if (mode === 'warm') {
+        const bootTimer = ctx.timeouts.find((t) => t.delay === 2500 && !t.cleared && !t.fired);
+        if (bootTimer) {
+          bootTimer.fired = true;
+          bootTimer.fn();
+        }
+        assert.strictEqual(
+          ctx.doc.getElementById('fa-pwa-banner-wrap'),
+          null,
+          'Bundle iOS (warm): banner must defer while #fa-settings-modal is open'
+        );
+      }
+
+      const res = await ctx.sandbox.FootyUI.triggerManualPWAInstall({
+        entrySource: 'settings_install_row',
+      });
+      assert.strictEqual(res.status, 'ios_sheet', `Bundle iOS (${mode}): must open iOS sheet`);
+      const iosModal = ctx.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(iosModal, `Bundle iOS (${mode}): #fa-pwa-ios-modal must render`);
+
+      settingsModal.classList.add('hidden');
+      const closeBtn = ctx.doc.getElementById('fa-pwa-ios-close');
+      if (closeBtn) closeBtn.click();
+      ctx.sandbox.dispatchWindowEvent('footy:dialog-change');
+      flushBundleTimers(ctx);
+
+      assert.strictEqual(
+        ctx.doc.getElementById('fa-pwa-banner-wrap'),
+        null,
+        `Bundle iOS (${mode}): closing #fa-pwa-ios-modal must not mount #fa-pwa-banner-wrap after 300ms or 2500ms`
+      );
+      assert.strictEqual(
+        ctx.localStorage.getItem('playmaker_pwa_dismissed'),
+        null,
+        `Bundle iOS (${mode}): manual iOS sheet close must not set dismissal cooldown`
+      );
+    }
+
+    console.log(
+      'PASS: Compiled bundle guards cold and warm manual installs with #fa-settings-modal open across Android, desktop, and iOS'
     );
   }
 
