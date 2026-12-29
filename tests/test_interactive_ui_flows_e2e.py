@@ -2532,16 +2532,22 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 status_bar.wait_for(state="visible", timeout=5000)
 
                 self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertTrue(
+                    push_toggle.is_disabled(),
+                    f"[{lang}] Expected #fa-toggle-push-reminders to be disabled when permission is denied",
+                )
+                self.assertEqual(push_toggle.get_attribute("aria-disabled"), "true")
                 self.assertIn("is-warn", status_bar.get_attribute("class") or "")
                 self.assertIn(expected_blocked_fragment, status_bar.inner_text().strip())
 
-                # Clicking the toggle while permission is denied must keep it off and send zero API requests
-                push_toggle.click()
+                # Even a forced click on the disabled toggle must keep it off and send zero API requests
+                push_toggle.click(force=True)
                 page.wait_for_function(
                     "() => !document.getElementById('fa-toggle-push-reminders')?.hasAttribute('aria-busy')",
                     timeout=5000,
                 )
                 self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertTrue(push_toggle.is_disabled())
                 self.assertIn("is-warn", status_bar.get_attribute("class") or "")
                 self.assertIn(expected_blocked_fragment, status_bar.inner_text().strip())
                 self.assertEqual(

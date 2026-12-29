@@ -303,15 +303,79 @@ export function openSettingsModal(triggerEl, opts = {}) {
     'Ver pasos de instalación',
     'Ver passos de instalação'
   );
+  const retryCta = _sKey('rem_push_retry', pick('Retry', 'Reintentar', 'Tentar novamente'));
   const pushBlockedMsg = pick(
     'Notifications are blocked in browser settings. Re-enable for this site or use calendar links below.',
     'Las notificaciones están bloqueadas en el navegador. Actívalas para este sitio o usa el calendario.',
     'As notificações estão bloqueadas no navegador. Ative-as para este site ou use a agenda abaixo.'
   );
+  const isPushToggleDisabled = (supportObj) =>
+    Boolean(
+      supportObj.permission === 'denied' ||
+      (!supportObj.supported && !supportObj.isIOSNonStandalone)
+    );
+  const resolvePushErrorMessage = (reason) => {
+    if (reason === 'offline') {
+      return _sKey(
+        'rem_push_err_offline',
+        pick(
+          'Offline. Reconnect and retry.',
+          'Sin conexión. Reconecta y reintenta.',
+          'Offline. Reconecte e tente novamente.'
+        )
+      );
+    }
+    if (reason === 'api_error') {
+      return _sKey(
+        'rem_push_err_api',
+        pick(
+          'Server could not save reminder. Retry.',
+          'Error del servidor. Reintenta.',
+          'O servidor não salvou o horário. Tente novamente.'
+        )
+      );
+    }
+    if (reason === 'network_error' || reason === 'timeout') {
+      return _sKey(
+        'rem_push_err_network',
+        pick(
+          'Connection failed. Retry.',
+          'Error de conexión. Reintenta.',
+          'Falha na conexão. Tente novamente.'
+        )
+      );
+    }
+    if (reason === 'missing_subscription' || reason === 'missing_subscription_keys') {
+      return _sKey(
+        'rem_push_err_missing_sub',
+        pick(
+          'Subscription expired. Retry or re-enable push.',
+          'Suscripción caducada. Reintenta.',
+          'Inscrição expirada. Tente novamente ou reative o push.'
+        )
+      );
+    }
+    return _sKey(
+      'rem_push_err_generic',
+      pick(
+        'Could not save push reminder. Retry.',
+        'No se pudo guardar. Reintenta.',
+        'Não foi possível salvar o alerta push. Tente novamente.'
+      )
+    );
+  };
 
-  const resolvePushStatusBarModel = (prefsObj, supportObj, errorMsg = '') => {
-    if (errorMsg) {
-      return { tone: 'error', text: errorMsg, showIosBtn: false };
+  const resolvePushStatusBarModel = (prefsObj, supportObj, statusOverride = null) => {
+    if (typeof statusOverride === 'string' && statusOverride) {
+      return { tone: 'error', text: statusOverride, showIosBtn: false, showRetryBtn: false };
+    }
+    if (statusOverride && typeof statusOverride === 'object' && statusOverride.text) {
+      return {
+        tone: statusOverride.tone || 'error',
+        text: statusOverride.text,
+        showIosBtn: false,
+        showRetryBtn: Boolean(statusOverride.showRetryBtn),
+      };
     }
     if (supportObj.isIOSNonStandalone) {
       return {
@@ -322,6 +386,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
           'No iPhone/iPad, adicione o Playmaker à Tela Inicial primeiro para ativar alertas push.'
         ),
         showIosBtn: true,
+        showRetryBtn: false,
       };
     }
     if (!supportObj.supported) {
@@ -333,6 +398,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
           'Este navegador não suporta alertas push. Use os links de calendário abaixo.'
         ),
         showIosBtn: false,
+        showRetryBtn: false,
       };
     }
     if (supportObj.permission === 'denied') {
@@ -340,6 +406,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
         tone: 'warn',
         text: pushBlockedMsg,
         showIosBtn: false,
+        showRetryBtn: false,
       };
     }
     if (prefsObj?.pushEnabled) {
@@ -352,9 +419,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
           `Push diário ativo às ${displayTime} (antes do reinício 00:00 UTC)`
         ),
         showIosBtn: false,
+        showRetryBtn: false,
       };
     }
-    return { tone: 'hidden', text: '', showIosBtn: false };
+    return { tone: 'hidden', text: '', showIosBtn: false, showRetryBtn: false };
   };
 
   const renderPushStatusInner = (model) =>
@@ -362,6 +430,9 @@ export function openSettingsModal(triggerEl, opts = {}) {
     `<span class="fa-push-status-text">${esc(model.text)}</span>` +
     (model.showIosBtn
       ? `<button type="button" id="fa-push-ios-guide-btn" class="fa-push-ios-guide-btn">${esc(iosGuideCta)}</button>`
+      : '') +
+    (model.showRetryBtn
+      ? `<button type="button" id="fa-push-retry-btn" class="fa-push-retry-btn">${esc(retryCta)}</button>`
       : '');
 
   const initialPushStatus = resolvePushStatusBarModel(reminderPrefs, pushSupport);
@@ -369,12 +440,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
     initialPushStatus.tone === 'hidden'
       ? 'fa-push-status-bar hidden'
       : `fa-push-status-bar is-${initialPushStatus.tone}`;
+  const initialPushDisabled = isPushToggleDisabled(pushSupport);
 
   const pushSectionHtml = isPushConfigured
     ? `<div class="fa-settings-row fa-push-row"><div class="fa-settings-copy">` +
       `<span id="fa-setting-push-label" class="fa-settings-row-label">${esc(pushLabel)}</span>` +
       `<span id="fa-setting-push-desc" class="fa-settings-row-desc">${esc(pushDesc)}</span>` +
-      `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}" aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
+      `</div><button type="button" id="fa-toggle-push-reminders" class="fa-switch" role="switch" aria-checked="${isPushActive ? 'true' : 'false'}"${initialPushDisabled ? ' disabled="" aria-disabled="true"' : ''} aria-labelledby="fa-setting-push-label" aria-describedby="fa-setting-push-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>` +
       `<div id="fa-push-status-bar" class="${initialPushBarClass}" role="status" aria-live="polite">${initialPushStatus.tone === 'hidden' ? '' : renderPushStatusInner(initialPushStatus)}</div>`
     : '';
   const icsLabel = _sKey('rem_ics', pick('Download .ics', 'Descargar .ics', 'Baixar .ics'));
@@ -542,6 +614,22 @@ export function openSettingsModal(triggerEl, opts = {}) {
     'programmatic';
   let lastCommittedTime = reminderPrefs.time;
   let pushBusy = false;
+  let scheduleRequestSeq = 0;
+  let pendingRetryAction = null;
+
+  const syncPushToggleDisabled = (supportObj) => {
+    if (!pushToggleBtn) return;
+    const disabled = isPushToggleDisabled(supportObj);
+    pushToggleBtn.disabled = disabled;
+    if (disabled) {
+      pushToggleBtn.setAttribute('disabled', '');
+      pushToggleBtn.setAttribute('aria-disabled', 'true');
+    } else {
+      pushToggleBtn.removeAttribute('disabled');
+      pushToggleBtn.removeAttribute('aria-disabled');
+    }
+  };
+  syncPushToggleDisabled(pushSupport);
 
   const bindIosGuideBtn = () => {
     modal.querySelector('#fa-push-ios-guide-btn')?.addEventListener('click', () => {
@@ -553,7 +641,23 @@ export function openSettingsModal(triggerEl, opts = {}) {
   };
   bindIosGuideBtn();
 
-  const refreshReminderStatus = (errorMsg = '') => {
+  let runEnablePush = null;
+  let commitPushScheduleUpdate = null;
+
+  const bindRetryBtn = () => {
+    modal.querySelector('#fa-push-retry-btn')?.addEventListener('click', () => {
+      if (!pendingRetryAction) return;
+      const action = pendingRetryAction;
+      if (action.type === 'schedule' && typeof commitPushScheduleUpdate === 'function') {
+        if (timeInput) timeInput.value = action.time;
+        commitPushScheduleUpdate(action.time, { trackChange: true });
+      } else if (action.type === 'enable' && typeof runEnablePush === 'function') {
+        runEnablePush(action.time);
+      }
+    });
+  };
+
+  const refreshReminderStatus = (statusOverride = null) => {
     const latest = getReminderPrefs();
     const latestSupport = getPushSupportState();
     const pushOn = Boolean(
@@ -565,10 +669,11 @@ export function openSettingsModal(triggerEl, opts = {}) {
     const active = Boolean(latest?.addedAt || pushOn);
     if (pushToggleBtn) {
       pushToggleBtn.setAttribute('aria-checked', pushOn ? 'true' : 'false');
+      syncPushToggleDisabled(latestSupport);
     }
     if (pushStatusBarEl) {
-      const model = resolvePushStatusBarModel(latest, latestSupport, errorMsg);
-      pushStatusBarEl.classList.remove('hidden', 'is-active', 'is-warn', 'is-error');
+      const model = resolvePushStatusBarModel(latest, latestSupport, statusOverride);
+      pushStatusBarEl.classList.remove('hidden', 'is-active', 'is-warn', 'is-error', 'is-saving');
       if (model.tone === 'hidden') {
         pushStatusBarEl.innerHTML = '';
         pushStatusBarEl.classList.add('hidden');
@@ -576,6 +681,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
         pushStatusBarEl.innerHTML = renderPushStatusInner(model);
         pushStatusBarEl.classList.add(`is-${model.tone}`);
         bindIosGuideBtn();
+        bindRetryBtn();
       }
     }
     if (reminderBadgeEl) {
@@ -601,14 +707,133 @@ export function openSettingsModal(triggerEl, opts = {}) {
     }
   };
 
-  pushToggleBtn?.addEventListener('click', () => {
+  const formatSavingStatusText = (targetTime) => {
+    const savingDisplay = formatReminderDisplayTime(targetTime, lang);
+    return _sKey(
+      'rem_push_saving',
+      pick(
+        `Saving ${savingDisplay}...`,
+        `Guardando ${savingDisplay}...`,
+        `Salvando ${savingDisplay}...`
+      ),
+      { time: savingDisplay }
+    );
+  };
+
+  runEnablePush = (selectedTime) => {
     if (pushBusy) return;
+    if (pushToggleBtn?.disabled || pushToggleBtn?.getAttribute('aria-disabled') === 'true') return;
+    pushBusy = true;
+    pendingRetryAction = null;
+    pushToggleBtn?.setAttribute('aria-busy', 'true');
+    refreshReminderStatus({ tone: 'saving', text: formatSavingStatusText(selectedTime) });
+
+    Promise.resolve(enablePushReminders({ time: selectedTime, lang, entry_source }))
+      .then((res) => {
+        if (res?.ok) {
+          lastCommittedTime = selectedTime;
+          pendingRetryAction = null;
+          refreshReminderStatus();
+        } else if (res?.reason === 'ios_not_standalone') {
+          pendingRetryAction = null;
+          refreshReminderStatus();
+          window.FootyUI?.showIOSInstallSheet?.({
+            entrySource: 'settings_push_toggle',
+            fromManual: true,
+          });
+        } else if (
+          res?.reason === 'permission_denied' ||
+          res?.reason === 'unsupported' ||
+          res?.reason === 'permission_dismissed'
+        ) {
+          pendingRetryAction = null;
+          refreshReminderStatus();
+          if (res.reason === 'permission_denied') {
+            FootyAnnouncer.announce(pushBlockedMsg, 'polite');
+          }
+        } else {
+          pendingRetryAction = { type: 'enable', time: selectedTime };
+          const errText = resolvePushErrorMessage(res?.reason);
+          refreshReminderStatus({ tone: 'error', text: errText, showRetryBtn: true });
+          FootyAnnouncer.announce(errText, 'polite');
+        }
+      })
+      .catch(() => {
+        pendingRetryAction = { type: 'enable', time: selectedTime };
+        const errText = resolvePushErrorMessage('network_error');
+        refreshReminderStatus({ tone: 'error', text: errText, showRetryBtn: true });
+        FootyAnnouncer.announce(errText, 'polite');
+      })
+      .finally(() => {
+        pushBusy = false;
+        pushToggleBtn?.removeAttribute('aria-busy');
+      });
+  };
+
+  commitPushScheduleUpdate = (targetTime, { trackChange = true } = {}) => {
+    const confirmedTime = lastCommittedTime;
+    const reqId = ++scheduleRequestSeq;
+    pendingRetryAction = null;
+    refreshReminderStatus({ tone: 'saving', text: formatSavingStatusText(targetTime) });
+
+    const handleFailure = (reason) => {
+      if (reqId !== scheduleRequestSeq) return;
+      lastCommittedTime = confirmedTime;
+      if (timeInput) timeInput.value = confirmedTime;
+      if (gcalBtn)
+        gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: confirmedTime, lang }));
+      pendingRetryAction = { type: 'schedule', time: targetTime };
+      const errText = resolvePushErrorMessage(reason);
+      refreshReminderStatus({ tone: 'error', text: errText, showRetryBtn: true });
+      FootyAnnouncer.announce(errText, 'polite');
+    };
+
+    Promise.resolve(updatePushReminderSchedule({ time: targetTime, lang, entry_source }))
+      .then((res) => {
+        if (reqId !== scheduleRequestSeq) return;
+        if (res?.ok) {
+          lastCommittedTime = targetTime;
+          pendingRetryAction = null;
+          if (timeInput && timeInput.value !== targetTime) timeInput.value = targetTime;
+          if (gcalBtn)
+            gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: targetTime, lang }));
+          if (trackChange) {
+            trackEvent('daily_reminder_time_change', { value: targetTime, entry_source });
+          }
+          refreshReminderStatus();
+          FootyAnnouncer.announce(
+            pick(
+              `Reminder time set to ${targetTime}.`,
+              `Hora fijada a las ${targetTime}.`,
+              `Horário do lembrete definido para ${targetTime}.`
+            ),
+            'polite'
+          );
+        } else {
+          handleFailure(res?.reason || 'api_error');
+        }
+      })
+      .catch(() => {
+        handleFailure('network_error');
+      });
+  };
+
+  pushToggleBtn?.addEventListener('click', () => {
+    if (
+      pushBusy ||
+      pushToggleBtn.disabled ||
+      pushToggleBtn.getAttribute('aria-disabled') === 'true'
+    ) {
+      return;
+    }
     const latest = getReminderPrefs();
     const selectedTime = normalizeReminderTime(timeInput?.value ?? latest.time);
-    pushBusy = true;
-    pushToggleBtn.setAttribute('aria-busy', 'true');
 
     if (latest.pushEnabled) {
+      pushBusy = true;
+      scheduleRequestSeq += 1;
+      pendingRetryAction = null;
+      pushToggleBtn.setAttribute('aria-busy', 'true');
       Promise.resolve(disablePushReminders({ time: selectedTime, lang, entry_source }))
         .then(() => {
           refreshReminderStatus();
@@ -620,44 +845,34 @@ export function openSettingsModal(triggerEl, opts = {}) {
       return;
     }
 
-    Promise.resolve(enablePushReminders({ time: selectedTime, lang, entry_source }))
-      .then((res) => {
-        if (res?.ok) {
-          refreshReminderStatus();
-        } else if (res?.reason === 'ios_not_standalone') {
-          refreshReminderStatus();
-          window.FootyUI?.showIOSInstallSheet?.({
-            entrySource: 'settings_push_toggle',
-            fromManual: true,
-          });
-        } else if (
-          res?.reason === 'permission_denied' ||
-          res?.reason === 'unsupported' ||
-          res?.reason === 'permission_dismissed'
-        ) {
-          refreshReminderStatus();
-          if (res.reason === 'permission_denied') {
-            FootyAnnouncer.announce(pushBlockedMsg, 'polite');
-          }
-        } else {
-          const errText = pick(
-            'Could not save push reminder. Please try again.',
-            'No se pudo guardar el aviso push. Inténtalo de nuevo.',
-            'Não foi possível salvar o alerta push. Tente novamente.'
-          );
-          refreshReminderStatus(errText);
-          FootyAnnouncer.announce(errText, 'polite');
-        }
-      })
-      .finally(() => {
-        pushBusy = false;
-        pushToggleBtn.removeAttribute('aria-busy');
-      });
+    runEnablePush(selectedTime);
   });
 
   const syncReminderTime = (announce) => {
     const nextTime = normalizeReminderTime(timeInput?.value);
     if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
+    const latestPrefs = getReminderPrefs();
+    const latestSupport = getPushSupportState();
+    const isPushSyncActive = Boolean(
+      latestSupport.reason !== 'unconfigured' &&
+      latestPrefs.pushEnabled &&
+      latestSupport.supported &&
+      latestSupport.permission !== 'denied'
+    );
+
+    if (isPushSyncActive) {
+      if (!announce) return nextTime;
+      if (nextTime === lastCommittedTime) {
+        scheduleRequestSeq += 1;
+        pendingRetryAction = null;
+        if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, lang }));
+        refreshReminderStatus();
+        return nextTime;
+      }
+      commitPushScheduleUpdate(nextTime, { trackChange: true });
+      return nextTime;
+    }
+
     setReminderPrefs({ time: nextTime });
     if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, lang }));
     refreshReminderStatus();
@@ -673,11 +888,6 @@ export function openSettingsModal(triggerEl, opts = {}) {
       if (nextTime !== lastCommittedTime) {
         lastCommittedTime = nextTime;
         trackEvent('daily_reminder_time_change', { value: nextTime, entry_source });
-        if (getReminderPrefs().pushEnabled && getPushSupportState().supported) {
-          Promise.resolve(updatePushReminderSchedule({ time: nextTime, lang, entry_source }))
-            .then(() => refreshReminderStatus())
-            .catch(() => {});
-        }
       }
     }
     return nextTime;
