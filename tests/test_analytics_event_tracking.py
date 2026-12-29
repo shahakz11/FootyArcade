@@ -1192,10 +1192,10 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         )
         self.assertIsNotNone(
             re.search(
-                r"isSurrender\s*\?\s*\(?\s*isEs\s*\?\s*'RENDIDO'\s*:\s*'SURRENDERED'\s*\)?",
+                r"isSurrender\s*\?\s*tr\(\s*'eng_surrendered_title'\s*,\s*'SURRENDERED'\s*\)",
                 content,
             ),
-            f"{engine_rel} must preserve SURRENDERED/RENDIDO modal title via isSurrender",
+            f"{engine_rel} must preserve SURRENDERED modal title via isSurrender and eng_surrendered_title",
         )
 
         guess_calls = [

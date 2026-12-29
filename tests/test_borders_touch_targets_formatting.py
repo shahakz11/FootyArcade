@@ -274,9 +274,9 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
             "src/engines/linem_up.js missing FootyUI.formatMatchDate call",
         )
         self.assertIn(
-            "isEs ? 'PISTA' : 'HINT'",
+            "tr('eng_hint_btn', 'HINT')",
             engine,
-            "src/engines/linem_up.js missing bilingual HINT/PISTA label",
+            "src/engines/linem_up.js missing localized eng_hint_btn HINT label",
         )
         for rel in (
             "templates/linem_up_template.html",
