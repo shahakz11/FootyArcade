@@ -576,7 +576,7 @@
     'modal-523WJXYP.js',
     'onboarding-NQTQEIID.js',
     'settings-ZRU4QRP3.js',
-    'share-XKRECOCG.js',
+    'share-UQIM4YNE.js',
     'stats-2SWRPWCN.js',
     'var-DWOUBNLU.js',
   ];
