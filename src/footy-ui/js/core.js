@@ -108,16 +108,15 @@ export const getLocale = (l) => {
   const g = _nl(_i18n()?.getLang?.());
   const p =
     (g !== 'en' && isSupportedLocale(g) && g) ||
-    (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
+    (typeof window < 'u' && _nl(window.location?.pathname?.match(_LRE)?.[1])) ||
     (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
     g;
   if (isSupportedLocale(p)) return p;
   try {
     const s = typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'));
-    return isSupportedLocale(s) ? s : 'en';
-  } catch {
-    return 'en';
-  }
+    if (isSupportedLocale(s)) return s;
+  } catch {}
+  return 'en';
 };
 
 export const resolveActiveLocale = getLocale;
@@ -239,7 +238,7 @@ export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick
   btn.type = 'button';
   btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
   btn.setAttribute('aria-label', ariaLabel);
-  btn.setAttribute('title', title);
+  btn.title = title;
   btn.innerHTML = faIconSvg(iconPath, 20);
   btn.addEventListener('click', () => onClick(btn));
   return btn;
@@ -350,7 +349,7 @@ export function applyDisplayPrefs(prefs) {
     let meta = document.querySelector?.('meta[name="theme-color"]');
     if (!meta && document.head && document.createElement) {
       meta = $el('meta');
-      meta.setAttribute('name', 'theme-color');
+      meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
     meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
