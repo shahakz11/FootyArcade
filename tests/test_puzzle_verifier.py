@@ -9196,39 +9196,70 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 self.assertIn("maximum size (11)", msg_cc12)
 
     def test_main_emits_ai_outage_and_exits_nonzero_with_fail_on_ai_outage(self):
-        """verify_daily_puzzles.main() emits AI_OUTAGE (never PASS) on missing key or 100% AI errors/skips."""
+        """verify_daily_puzzles.main() handles AI_OUTAGE, AI_DEGRADED, thresholds, report fields, and webhook summary counts."""
         import io
-        from contextlib import redirect_stdout
+        from contextlib import redirect_stderr, redirect_stdout
         import scripts.verify_daily_puzzles as vdp
 
-        def _run_main(argv, gemini_key="", fake_ai_checks=None):
+        def _run_main(
+            argv,
+            gemini_key="",
+            fake_ai_checks=None,
+            deterministic_errors=0,
+            work_dir=None,
+        ):
             buf = io.StringIO()
+            err_buf = io.StringIO()
             exited_code = None
+            webhook_calls = []
+
+            def _fake_deterministic(self_verifier, game_id, puzzle_num):
+                for idx in range(deterministic_errors):
+                    self_verifier.log_issue(
+                        game_id, puzzle_num, "ERROR", f"Deterministic error #{idx + 1}"
+                    )
+                return ("Q", "S", {"type": "top_transfers"})
 
             def _fake_tier2(verifier, _game_meta, **_kwargs):
                 for item in fake_ai_checks or []:
                     verifier.ai_checks.append(item)
 
-            with (
-                patch.object(sys, "argv", ["verify_daily_puzzles.py"] + argv),
-                patch.object(vdp, "get_gemini_api_key", return_value=gemini_key),
-                patch.object(
-                    vdp.PuzzleVerifier,
-                    "run_deterministic_audit",
-                    return_value=("Q", "S", {"type": "top_transfers"}),
-                ),
-                patch.object(vdp.PuzzleVerifier, "save_fixes", return_value=0),
-                patch.object(vdp, "execute_tier2_tasks", side_effect=_fake_tier2),
-                redirect_stdout(buf),
-            ):
-                try:
-                    vdp.main()
-                except SystemExit as exc:
-                    exited_code = exc.code
-            return buf.getvalue(), exited_code
+            def _fake_webhook(**kwargs):
+                webhook_calls.append(kwargs)
+                return True
+
+            orig_cwd = os.getcwd()
+            try:
+                if work_dir is not None:
+                    os.chdir(work_dir)
+                with (
+                    patch.object(sys, "argv", ["verify_daily_puzzles.py"] + argv),
+                    patch.object(vdp, "GAMES_JSON", os.path.join(orig_cwd, "games.json")),
+                    patch.object(vdp, "verify_nationality_taxonomy", return_value=[]),
+                    patch.object(vdp.PuzzleVerifier, "audit_supporting_datasets", return_value=0),
+                    patch.object(vdp, "get_gemini_api_key", return_value=gemini_key),
+                    patch.object(
+                        vdp.PuzzleVerifier,
+                        "run_deterministic_audit",
+                        new=_fake_deterministic,
+                    ),
+                    patch.object(vdp.PuzzleVerifier, "save_fixes", return_value=0),
+                    patch.object(vdp, "execute_tier2_tasks", side_effect=_fake_tier2),
+                    patch.object(vdp, "send_webhook_report", side_effect=_fake_webhook),
+                    redirect_stdout(buf),
+                    redirect_stderr(err_buf),
+                ):
+                    try:
+                        vdp.main()
+                    except SystemExit as exc:
+                        exited_code = exc.code
+            finally:
+                if work_dir is not None:
+                    os.chdir(orig_cwd)
+            return buf.getvalue(), err_buf.getvalue(), exited_code, webhook_calls
 
         # Case 1: Missing GEMINI_API_KEY + --fail-on-ai-outage -> AI_OUTAGE + exit 1
-        out_missing, code_missing = _run_main(
+        out_missing, _err, code_missing, _wh = _run_main(
             [
                 "--game",
                 "top_transfers",
@@ -9245,8 +9276,8 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
         self.assertNotIn("VERIFICATION SUMMARY: PASS", out_missing)
         self.assertEqual(code_missing, 1)
 
-        # Case 2: 100% of ai_checks return error/skipped + --fail-on-ai-outage -> AI_OUTAGE + exit 1
-        out_all_err, code_all_err = _run_main(
+        # Case 2: 100% of ai_checks return error/skipped (54/54) + --fail-on-ai-outage -> AI_OUTAGE + exit 1
+        out_all_err, _err, code_all_err, _wh = _run_main(
             [
                 "--game",
                 "top_transfers",
@@ -9259,16 +9290,61 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             ],
             gemini_key="DUMMY_KEY",
             fake_ai_checks=[
-                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "error"}},
-                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "skipped"}},
-            ],
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "error"}}
+                for _ in range(53)
+            ]
+            + [{"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "skipped"}}],
         )
         self.assertIn("VERIFICATION SUMMARY: AI_OUTAGE", out_all_err)
         self.assertNotIn("VERIFICATION SUMMARY: PASS", out_all_err)
         self.assertEqual(code_all_err, 1)
 
-        # Case 3: Partial transient AI error (1 error + 1 success) -> PASS + exit None (0)
-        out_partial, code_partial = _run_main(
+        # Case 3: Partial outage (53 errors + 1 success across 54 checks = 98.15%) ->
+        # AI_DEGRADED, local report fields populated, webhook summary includes counts, exit 1
+        tmpdir = tempfile.mkdtemp(prefix="test_ai_degraded_report_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        checks_53_of_54 = [
+            {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "error"}}
+            for _ in range(53)
+        ] + [{"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}}]
+        out_degraded, _err, code_degraded, wh_degraded = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--report-sheet",
+                "--fail-on-ai-outage",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=checks_53_of_54,
+            work_dir=tmpdir,
+        )
+        self.assertIn("VERIFICATION SUMMARY: AI_DEGRADED", out_degraded)
+        self.assertNotIn("VERIFICATION SUMMARY: PASS", out_degraded)
+        self.assertEqual(code_degraded, 1)
+
+        report_files = [
+            f for f in os.listdir(os.path.join(tmpdir, "reports")) if f.endswith(".json")
+        ]
+        self.assertEqual(len(report_files), 1)
+        with open(os.path.join(tmpdir, "reports", report_files[0]), encoding="utf-8") as rf:
+            report_json = json.load(rf)
+        self.assertEqual(report_json.get("status"), "AI_DEGRADED")
+        self.assertFalse(report_json.get("aiOutage"))
+        self.assertTrue(report_json.get("aiDegraded"))
+        self.assertEqual(report_json.get("aiFailureRate"), 0.9815)
+        self.assertEqual(report_json.get("aiOutageThreshold"), 0.5)
+        self.assertEqual(report_json.get("aiErrorCount"), 53)
+        self.assertEqual(report_json.get("aiSkippedCount"), 0)
+
+        self.assertEqual(len(wh_degraded), 1)
+        self.assertEqual(wh_degraded[0]["status"], "AI_DEGRADED")
+        self.assertIn("AI Checks: 54 (53 errors, 0 skipped)", wh_degraded[0]["summary"])
+
+        # Case 4: Boundary partial outage (1 error + 1 success = 50% >= 0.5) -> AI_DEGRADED + exit 1
+        out_boundary, _err, code_boundary, _wh = _run_main(
             [
                 "--game",
                 "top_transfers",
@@ -9285,8 +9361,136 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
                 {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}},
             ],
         )
-        self.assertIn("VERIFICATION SUMMARY: PASS", out_partial)
-        self.assertIsNone(code_partial)
+        self.assertIn("VERIFICATION SUMMARY: AI_DEGRADED", out_boundary)
+        self.assertEqual(code_boundary, 1)
+
+        # Case 5: Transient error below default 0.5 threshold (1 error + 3 successes = 25%) ->
+        # PASS + exit None (0) + webhook summary includes error/skip counts
+        checks_1_of_4 = [
+            {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "error"}},
+            {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}},
+            {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}},
+            {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}},
+        ]
+        out_transient, _err, code_transient, wh_transient = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--report-sheet",
+                "--fail-on-ai-outage",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=checks_1_of_4,
+        )
+        self.assertIn("VERIFICATION SUMMARY: PASS", out_transient)
+        self.assertIsNone(code_transient)
+        self.assertEqual(len(wh_transient), 1)
+        self.assertEqual(wh_transient[0]["status"], "PASS")
+        self.assertIn("AI Checks: 4 (1 errors, 0 skipped)", wh_transient[0]["summary"])
+
+        # Case 6: Custom --ai-outage-threshold 0.25 makes 1/4 (25%) trigger AI_DEGRADED + exit 1
+        out_strict, _err, code_strict, _wh = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+                "--ai-outage-threshold",
+                "0.25",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=checks_1_of_4,
+        )
+        self.assertIn("VERIFICATION SUMMARY: AI_DEGRADED", out_strict)
+        self.assertEqual(code_strict, 1)
+
+        # Case 7: Custom --ai-outage-threshold 0.75 lets 1/2 (50%) stay PASS + exit 0
+        out_relaxed, _err, code_relaxed, _wh = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+                "--ai-outage-threshold",
+                "0.75",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=[
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "skipped"}},
+                {"game_id": "top_transfers", "puzzle_num": 1, "result": {"status": "success"}},
+            ],
+        )
+        self.assertIn("VERIFICATION SUMMARY: PASS", out_relaxed)
+        self.assertIsNone(code_relaxed)
+
+        # Case 8: --exit-zero suppresses non-zero exit even when AI_DEGRADED + --fail-on-ai-outage
+        out_exit_zero, _err, code_exit_zero, _wh = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+                "--exit-zero",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=checks_53_of_54,
+        )
+        self.assertIn("VERIFICATION SUMMARY: AI_DEGRADED", out_exit_zero)
+        self.assertIsNone(code_exit_zero)
+
+        # Case 9: Deterministic error takes highest priority (FAIL) even during AI_DEGRADED
+        out_det_err, _err, code_det_err, _wh = _run_main(
+            [
+                "--game",
+                "top_transfers",
+                "--puzzle",
+                "1",
+                "--no-fix",
+                "--dry-run",
+                "--no-report-sheet",
+                "--fail-on-ai-outage",
+            ],
+            gemini_key="DUMMY_KEY",
+            fake_ai_checks=checks_53_of_54,
+            deterministic_errors=1,
+        )
+        self.assertIn("VERIFICATION SUMMARY: FAIL", out_det_err)
+        self.assertEqual(code_det_err, 1)
+
+        # Case 10: Invalid --ai-outage-threshold values fail cleanly via argparse (exit code 2)
+        for bad_val in ("0", "0.0", "-0.1", "1.1", "nan", "inf", "abc"):
+            _out_bad, err_bad, code_bad, _wh = _run_main(
+                [
+                    "--game",
+                    "top_transfers",
+                    "--puzzle",
+                    "1",
+                    "--no-fix",
+                    "--dry-run",
+                    "--no-report-sheet",
+                    "--ai-outage-threshold",
+                    bad_val,
+                ],
+                gemini_key="DUMMY_KEY",
+            )
+            self.assertEqual(code_bad, 2, f"Expected argparse exit 2 for {bad_val!r}")
+            self.assertIn("--ai-outage-threshold", err_bad)
 
     def test_top_transfers_tied_cutoff_override_survives_and_protected_cutoff_rejects_cleanly(self):
         from fetch_daily import load_top_transfers
