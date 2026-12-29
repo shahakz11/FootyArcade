@@ -54,6 +54,9 @@ function normalizeSupportedLocale_(rawLocale) {
 }
 
 const CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
+const SHARDED_CACHE_INDEX_THRESHOLD_BYTES = Math.floor(CACHE_MAX_BYTES * 0.7); // Shard index maps above 70% of CACHE_MAX_BYTES
+const SHARDED_CACHE_INDEX_MAX_BUCKETS = 32;
+let shardedCacheIndexVersionSeq_ = 0;
 const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
 const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
 const OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
@@ -850,7 +853,20 @@ function safeCachePutJson_(key, value, ttlSeconds) {
       return false;
     }
     const serialized = JSON.stringify(value);
-    if (getUtf8ByteLength_(serialized) > CACHE_MAX_BYTES) {
+    if (typeof serialized !== 'string') {
+      return false;
+    }
+    const byteLen = getUtf8ByteLength_(serialized);
+    if (byteLen > CACHE_MAX_BYTES) {
+      console.warn(
+        'ScriptCache write skipped for ' +
+          key +
+          ': payload (' +
+          byteLen +
+          ' bytes) exceeds CACHE_MAX_BYTES (' +
+          CACHE_MAX_BYTES +
+          ' bytes).'
+      );
       return false;
     }
     cache.put(key, serialized, ttlSeconds);
@@ -943,6 +959,232 @@ function safeCachePutAllJson_(entries, ttlSeconds, maxEntriesPerBatch) {
 
   flushChunk();
   return written;
+}
+
+/**
+ * Computes a deterministic FNV-1a 32-bit hash bucket index in [0, numBuckets - 1].
+ */
+function hashFnv1aBucket_(value, numBuckets) {
+  if (numBuckets <= 1) return 0;
+  let hash = 2166136261;
+  const s = String(value || '');
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % numBuckets;
+}
+
+function getShardedCacheIndexShardKey_(baseKey, version, bucket) {
+  return baseKey + '_s_' + version + '_' + bucket;
+}
+
+function nextShardedCacheIndexVersion_() {
+  shardedCacheIndexVersionSeq_ += 1;
+  return Date.now().toString(36) + '_' + shardedCacheIndexVersionSeq_.toString(36);
+}
+
+function isShardedCacheIndexManifest_(obj) {
+  return Boolean(
+    obj &&
+    typeof obj === 'object' &&
+    !Array.isArray(obj) &&
+    obj.__sharded === true &&
+    typeof obj.v === 'string' &&
+    obj.v.length > 0 &&
+    Number.isInteger(obj.b) &&
+    obj.b >= 2 &&
+    obj.b <= SHARDED_CACHE_INDEX_MAX_BUCKETS
+  );
+}
+
+/**
+ * Stores a lookup map in ScriptCache under baseKey. Small maps (<= 70% of CACHE_MAX_BYTES)
+ * are stored inline under baseKey for single-read lookups; larger maps are split into
+ * versioned FNV-1a hash shards (up to 32 buckets) referenced by a compact manifest under
+ * baseKey so deleting baseKey invalidates all shards in O(1).
+ */
+function putShardedCacheIndex_(baseKey, mapObj, ttlSeconds) {
+  if (!baseKey || !mapObj || typeof mapObj !== 'object' || Array.isArray(mapObj)) {
+    return false;
+  }
+  let serialized;
+  try {
+    serialized = JSON.stringify(mapObj);
+  } catch (err) {
+    console.warn('Sharded cache index serialization failed for ' + baseKey + ':', err);
+    return false;
+  }
+  if (typeof serialized !== 'string') {
+    return false;
+  }
+
+  const byteLen = getUtf8ByteLength_(serialized);
+  if (byteLen <= SHARDED_CACHE_INDEX_THRESHOLD_BYTES) {
+    const ok = safeCachePutJson_(baseKey, mapObj, ttlSeconds);
+    if (!ok) {
+      safeCacheRemoveKeys_([baseKey]);
+    }
+    return ok;
+  }
+
+  const keys = Object.keys(mapObj);
+  let numBuckets = Math.min(
+    SHARDED_CACHE_INDEX_MAX_BUCKETS,
+    Math.max(2, Math.ceil(byteLen / SHARDED_CACHE_INDEX_THRESHOLD_BYTES))
+  );
+
+  while (numBuckets <= SHARDED_CACHE_INDEX_MAX_BUCKETS) {
+    const buckets = [];
+    for (let b = 0; b < numBuckets; b++) {
+      buckets.push({});
+    }
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const b = hashFnv1aBucket_(k, numBuckets);
+      buckets[b][k] = mapObj[k];
+    }
+
+    let overflowed = false;
+    for (let b = 0; b < numBuckets; b++) {
+      if (getUtf8ByteLength_(JSON.stringify(buckets[b])) > CACHE_MAX_BYTES) {
+        overflowed = true;
+        break;
+      }
+    }
+
+    if (overflowed) {
+      if (numBuckets >= SHARDED_CACHE_INDEX_MAX_BUCKETS) {
+        console.warn(
+          'Sharded cache index for ' +
+            baseKey +
+            ' still exceeds CACHE_MAX_BYTES at max ' +
+            SHARDED_CACHE_INDEX_MAX_BUCKETS +
+            ' buckets; clearing manifest.'
+        );
+        safeCacheRemoveKeys_([baseKey]);
+        return false;
+      }
+      numBuckets = Math.min(SHARDED_CACHE_INDEX_MAX_BUCKETS, numBuckets * 2);
+      continue;
+    }
+
+    const version = nextShardedCacheIndexVersion_();
+    const shardEntries = {};
+    for (let b = 0; b < numBuckets; b++) {
+      shardEntries[getShardedCacheIndexShardKey_(baseKey, version, b)] = buckets[b];
+    }
+    const written = safeCachePutAllJson_(shardEntries, ttlSeconds);
+    if (written !== numBuckets) {
+      safeCacheRemoveKeys_([baseKey]);
+      return false;
+    }
+
+    const manifest = { __sharded: true, v: version, b: numBuckets };
+    const manifestOk = safeCachePutJson_(baseKey, manifest, ttlSeconds);
+    if (!manifestOk) {
+      safeCacheRemoveKeys_([baseKey]);
+      return false;
+    }
+    return true;
+  }
+
+  safeCacheRemoveKeys_([baseKey]);
+  return false;
+}
+
+/**
+ * Looks up a single entry from an inline or sharded cache index.
+ * Returns { hit: boolean, found: boolean, value: * }.
+ * If the manifest or target shard is missing (e.g. LRU eviction), returns { hit: false, ... }
+ * so callers rebuild from the sheet instead of treating eviction as a false negative.
+ */
+function getShardedCacheIndexEntry_(baseKey, entryKey) {
+  if (!baseKey || entryKey === undefined || entryKey === null) {
+    return { hit: false, found: false, value: undefined };
+  }
+  const keyStr = String(entryKey);
+  const root = safeCacheGetJson_(baseKey);
+  if (!root || typeof root !== 'object' || Array.isArray(root)) {
+    return { hit: false, found: false, value: undefined };
+  }
+
+  let targetMap = root;
+  if (isShardedCacheIndexManifest_(root)) {
+    const bucket = hashFnv1aBucket_(keyStr, root.b);
+    const shardKey = getShardedCacheIndexShardKey_(baseKey, root.v, bucket);
+    const shard = safeCacheGetJson_(shardKey);
+    if (!shard || typeof shard !== 'object' || Array.isArray(shard)) {
+      return { hit: false, found: false, value: undefined };
+    }
+    targetMap = shard;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(targetMap, keyStr)) {
+    return { hit: true, found: true, value: targetMap[keyStr] };
+  }
+  return { hit: true, found: false, value: undefined };
+}
+
+/**
+ * Incrementally updates (or deletes when value === undefined) a single entry in an existing
+ * inline or sharded cache index. Promotes inline maps to sharded layout when crossing the
+ * threshold, and removes the manifest key if a shard is missing or overflows CACHE_MAX_BYTES
+ * so the next request safely rebuilds and re-shards from the sheet.
+ */
+function updateShardedCacheIndexEntry_(baseKey, entryKey, value, ttlSeconds) {
+  if (!baseKey || entryKey === undefined || entryKey === null) {
+    return false;
+  }
+  const keyStr = String(entryKey);
+  const root = safeCacheGetJson_(baseKey);
+  if (!root || typeof root !== 'object' || Array.isArray(root)) {
+    return false;
+  }
+
+  if (isShardedCacheIndexManifest_(root)) {
+    const bucket = hashFnv1aBucket_(keyStr, root.b);
+    const shardKey = getShardedCacheIndexShardKey_(baseKey, root.v, bucket);
+    const shard = safeCacheGetJson_(shardKey);
+    if (!shard || typeof shard !== 'object' || Array.isArray(shard)) {
+      safeCacheRemoveKeys_([baseKey]);
+      return false;
+    }
+    if (value === undefined) {
+      delete shard[keyStr];
+    } else {
+      shard[keyStr] = value;
+    }
+    const shardOk = safeCachePutJson_(shardKey, shard, ttlSeconds);
+    if (!shardOk) {
+      safeCacheRemoveKeys_([baseKey]);
+      return false;
+    }
+    return true;
+  }
+
+  if (value === undefined) {
+    delete root[keyStr];
+  } else {
+    root[keyStr] = value;
+  }
+  let serialized;
+  try {
+    serialized = JSON.stringify(root);
+  } catch (err) {
+    console.warn('Sharded cache index update serialization failed for ' + baseKey + ':', err);
+    safeCacheRemoveKeys_([baseKey]);
+    return false;
+  }
+  if (getUtf8ByteLength_(serialized) > SHARDED_CACHE_INDEX_THRESHOLD_BYTES) {
+    return putShardedCacheIndex_(baseKey, root, ttlSeconds);
+  }
+  const inlineOk = safeCachePutJson_(baseKey, root, ttlSeconds);
+  if (!inlineOk) {
+    safeCacheRemoveKeys_([baseKey]);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -5575,17 +5817,16 @@ function handleVarCheck(payload) {
           if (hasSheetsValuesAppend && spreadsheetId) {
             try {
               let fastHeaderMap = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
-              let fastKeyIndex = safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
+              const fastKeyLookup = getShardedCacheIndexEntry_(OVERRIDE_KEYS_CACHE_KEY, dedupKey);
               const headersValid = isCompletePuzzleOverridesHeaderMap_(fastHeaderMap);
-              const keysValid = Boolean(
-                fastKeyIndex && typeof fastKeyIndex === 'object' && !Array.isArray(fastKeyIndex)
-              );
+              const keysValid = fastKeyLookup.hit;
+              let fastKeyIndex = null;
               let fastReady = false;
               let fastAlreadySaved = false;
               let fastIndexRebuiltFromSheet = false;
 
               if (headersValid && keysValid) {
-                fastAlreadySaved = Object.prototype.hasOwnProperty.call(fastKeyIndex, dedupKey);
+                fastAlreadySaved = fastKeyLookup.found;
                 fastReady = true;
               } else if (hasSheetsValuesGet) {
                 if (!keysValid) {
@@ -5608,7 +5849,7 @@ function handleVarCheck(payload) {
                     }
                   }
                 } else {
-                  fastAlreadySaved = Object.prototype.hasOwnProperty.call(fastKeyIndex, dedupKey);
+                  fastAlreadySaved = fastKeyLookup.found;
                   if (fastAlreadySaved) {
                     fastReady = true;
                   } else {
@@ -5647,15 +5888,24 @@ function handleVarCheck(payload) {
                     "'Puzzle Overrides'!A1",
                     { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
                   );
-                  fastKeyIndex[dedupKey] = 1;
-                  safeCachePutJson_(
-                    OVERRIDE_KEYS_CACHE_KEY,
-                    fastKeyIndex,
-                    OVERRIDE_KEYS_CACHE_TTL_SECONDS
-                  );
+                  if (fastIndexRebuiltFromSheet && fastKeyIndex) {
+                    fastKeyIndex[dedupKey] = 1;
+                    putShardedCacheIndex_(
+                      OVERRIDE_KEYS_CACHE_KEY,
+                      fastKeyIndex,
+                      OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                    );
+                  } else {
+                    updateShardedCacheIndexEntry_(
+                      OVERRIDE_KEYS_CACHE_KEY,
+                      dedupKey,
+                      1,
+                      OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                    );
+                  }
                   stagedNewOverride = true;
-                } else if (fastIndexRebuiltFromSheet) {
-                  safeCachePutJson_(
+                } else if (fastIndexRebuiltFromSheet && fastKeyIndex) {
+                  putShardedCacheIndex_(
                     OVERRIDE_KEYS_CACHE_KEY,
                     fastKeyIndex,
                     OVERRIDE_KEYS_CACHE_TTL_SECONDS
@@ -5696,24 +5946,21 @@ function handleVarCheck(payload) {
               overrideHeaderMap = ensurePuzzleOverridesHeaderMap_(overridesSheet);
             }
 
-            let overrideKeyIndex = createdOverridesSheet
-              ? {}
-              : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
+            let overrideKeyIndex = createdOverridesSheet ? {} : null;
             let alreadySaved = false;
-            let indexRebuiltFromSheet = false;
+            let indexRebuiltFromSheet = createdOverridesSheet;
 
-            if (
-              overrideKeyIndex &&
-              typeof overrideKeyIndex === 'object' &&
-              !Array.isArray(overrideKeyIndex)
-            ) {
-              alreadySaved = Object.prototype.hasOwnProperty.call(overrideKeyIndex, dedupKey);
-            } else {
-              const existingRows = overridesSheet.getDataRange().getValues();
-              const dedupScan = buildOverrideKeyIndexFromRows_(existingRows, dedupKey);
-              overrideKeyIndex = dedupScan.overrideKeyIndex;
-              alreadySaved = dedupScan.alreadySaved;
-              indexRebuiltFromSheet = true;
+            if (!createdOverridesSheet) {
+              const keyLookup = getShardedCacheIndexEntry_(OVERRIDE_KEYS_CACHE_KEY, dedupKey);
+              if (keyLookup.hit) {
+                alreadySaved = keyLookup.found;
+              } else {
+                const existingRows = overridesSheet.getDataRange().getValues();
+                const dedupScan = buildOverrideKeyIndexFromRows_(existingRows, dedupKey);
+                overrideKeyIndex = dedupScan.overrideKeyIndex;
+                alreadySaved = dedupScan.alreadySaved;
+                indexRebuiltFromSheet = true;
+              }
             }
 
             if (!alreadySaved) {
@@ -5728,15 +5975,24 @@ function handleVarCheck(payload) {
                   .getRange(newOverrideRow, statusColNumber)
                   .setDataValidation(statusValidationRule);
               }
-              overrideKeyIndex[dedupKey] = 1;
-              safeCachePutJson_(
-                OVERRIDE_KEYS_CACHE_KEY,
-                overrideKeyIndex,
-                OVERRIDE_KEYS_CACHE_TTL_SECONDS
-              );
+              if (indexRebuiltFromSheet && overrideKeyIndex) {
+                overrideKeyIndex[dedupKey] = 1;
+                putShardedCacheIndex_(
+                  OVERRIDE_KEYS_CACHE_KEY,
+                  overrideKeyIndex,
+                  OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                );
+              } else {
+                updateShardedCacheIndexEntry_(
+                  OVERRIDE_KEYS_CACHE_KEY,
+                  dedupKey,
+                  1,
+                  OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                );
+              }
               stagedNewOverride = true;
-            } else if (indexRebuiltFromSheet) {
-              safeCachePutJson_(
+            } else if (indexRebuiltFromSheet && overrideKeyIndex) {
+              putShardedCacheIndex_(
                 OVERRIDE_KEYS_CACHE_KEY,
                 overrideKeyIndex,
                 OVERRIDE_KEYS_CACHE_TTL_SECONDS
@@ -16567,14 +16823,7 @@ function getDailyLeaderboardIndexCacheKey_(period, utcDate, version, bucket) {
 }
 
 function hashDailyLeaderboardBucket_(participantId, numBuckets) {
-  if (numBuckets <= 1) return 0;
-  let hash = 2166136261;
-  const s = String(participantId || '');
-  for (let i = 0; i < s.length; i++) {
-    hash ^= s.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) % numBuckets;
+  return hashFnv1aBucket_(participantId, numBuckets);
 }
 
 function formatSheetPlainTextDate_(utcDate) {
@@ -17923,7 +18172,7 @@ function cachePrivateLeagueParticipantMemberships_(participantIds, allActiveMemb
   if (count > 0) {
     safeCachePutAllJson_(entries, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   }
-  safeCachePutJson_(
+  putShardedCacheIndex_(
     PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
     activeMap,
     PRIVATE_LEAGUE_CACHE_TTL_SECONDS
@@ -17958,9 +18207,16 @@ function updatePrivateLeagueParticipantMembershipCache_(
     } else {
       delete allActiveMembers[participantId];
     }
-    safeCachePutJson_(
+    putShardedCacheIndex_(
       PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
       allActiveMembers,
+      PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+    );
+  } else {
+    updateShardedCacheIndexEntry_(
+      PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
+      participantId,
+      normalized.length > 0 ? normalized : undefined,
       PRIVATE_LEAGUE_CACHE_TTL_SECONDS
     );
   }
@@ -18183,14 +18439,27 @@ function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, k
     if (Array.isArray(cachedCodes)) {
       codes = cachedCodes;
     } else {
-      const allActiveMembers = safeCacheGetJson_(PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY);
-      if (
-        allActiveMembers &&
-        typeof allActiveMembers === 'object' &&
-        !Array.isArray(allActiveMembers) &&
-        Array.isArray(allActiveMembers[participantId])
-      ) {
-        codes = allActiveMembers[participantId];
+      const activeLookup = getShardedCacheIndexEntry_(
+        PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
+        participantId
+      );
+      if (activeLookup.hit) {
+        const rawCodes = Array.isArray(activeLookup.value) ? activeLookup.value : [];
+        const normalizedCodes = [];
+        const seenCodes = new Set();
+        for (let i = 0; i < rawCodes.length; i++) {
+          const code = normalizePrivateLeagueCode_(rawCodes[i]);
+          if (code && !seenCodes.has(code)) {
+            seenCodes.add(code);
+            normalizedCodes.push(code);
+          }
+        }
+        safeCachePutJson_(
+          getPrivateLeagueMemberCacheKey_(participantId),
+          normalizedCodes,
+          PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+        );
+        codes = normalizedCodes;
       }
     }
   }
@@ -18232,20 +18501,26 @@ function touchPrivateLeaguesLastActiveForParticipant_(
         if (code) activeCodes.add(code);
       }
     } else {
-      const allActiveMembers = safeCacheGetJson_(PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY);
-      if (
-        allActiveMembers &&
-        typeof allActiveMembers === 'object' &&
-        !Array.isArray(allActiveMembers)
-      ) {
+      const activeLookup = getShardedCacheIndexEntry_(
+        PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
+        participantId
+      );
+      if (activeLookup.hit) {
         activeCodes = new Set();
-        const pidCodes = Array.isArray(allActiveMembers[participantId])
-          ? allActiveMembers[participantId]
-          : [];
+        const pidCodes = Array.isArray(activeLookup.value) ? activeLookup.value : [];
+        const normalizedCodes = [];
         for (let i = 0; i < pidCodes.length; i++) {
           const code = normalizePrivateLeagueCode_(pidCodes[i]);
-          if (code) activeCodes.add(code);
+          if (code && !activeCodes.has(code)) {
+            activeCodes.add(code);
+            normalizedCodes.push(code);
+          }
         }
+        safeCachePutJson_(
+          getPrivateLeagueMemberCacheKey_(participantId),
+          normalizedCodes,
+          PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+        );
       }
     }
 
