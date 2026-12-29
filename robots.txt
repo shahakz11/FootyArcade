@@ -39,7 +39,6 @@ Allow: /es/clubes/*/$
 Allow: /es/selecciones/*/$
 Allow: /es/premios/*/$
 Allow: /es/jugar/*/$
-Allow: /pt/ligas/$
 Allow: /pt/ligas/*/$
 Allow: /pt/clubes/*/$
 Allow: /pt/selecoes/*/$

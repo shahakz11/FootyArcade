@@ -224,6 +224,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             ("nested_league_route", "/leagues/premier-league/top-transfers/index.html", 8, 10),
             ("mystery_mode_en", "/games/club_connect.html", 2, 5),
             ("ten_row_grid_es", "/es/games/top_transfers.html", 9, 10),
+            ("ten_row_grid_pt", "/pt/games/top_transfers.html", 9, 10),
         )
         for label, route, score, max_score in cases:
             with self.subTest(route_kind=label, route=route):
@@ -1584,11 +1585,19 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         )
 
     def test_daily_sweep_scorecard_share_ctas_and_archive_suppression_mobile_en_es(self):
-        """12/12 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
+        """12/12 Daily Sweep elevates inline scorecard CTAs above the fold on mobile EN/ES/PT, exports a 1080x1080 PNG, and suppresses CTAs on _d1 archive routes."""
         cases = (
             ("en", "/games/played_with.html", "/games/played_with_d1.html", "12/12"),
             ("es", "/es/games/played_with.html", "/es/games/played_with_d1.html", "12/12"),
+            ("pt", "/pt/games/played_with.html", "/pt/games/played_with_d1.html", "12/12"),
         )
+        expected_scorecard_fragments = {
+            "pt": (
+                "Placar Diário Playmaker",
+                "12/12 Concluídos",
+                "playmaker.best/pt/?",
+            ),
+        }
         for lang, daily_route, archive_route, expected_ratio in cases:
             with self.subTest(kind="daily_sweep", lang=lang, route=daily_route):
                 page, guard = self._open_game_page(daily_route, viewport=MOBILE_VIEWPORT)
@@ -1666,6 +1675,13 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{daily_route}: daily-scorecard-share chunk must return HTTP 200",
                 )
                 self.assertIn(expected_ratio, scorecard_text)
+                if lang == "pt":
+                    self.assertIn(
+                        "COMPARTILHAR PLACAR DIÁRIO",
+                        share_text_btn.inner_text().strip().upper(),
+                    )
+                for fragment in expected_scorecard_fragments.get(lang, ()):
+                    self.assertIn(fragment, scorecard_text)
 
                 # Clicking #fa-modal-share-scorecard-image-btn loads footy-scorecard-image.min.js cleanly
                 # and downloads a valid 1080x1080 PNG.
@@ -2319,6 +2335,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         cases = (
             ("en", "/games/played_with.html", "Daily push active for"),
             ("es", "/es/games/played_with.html", "Aviso diario activo a las"),
+            ("pt", "/pt/games/played_with.html", "Push diário ativo às"),
         )
         for lang, route, expected_active_fragment in cases:
             with self.subTest(lang=lang, route=route):
@@ -2479,6 +2496,11 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 "/es/games/played_with.html",
                 "Las notificaciones están bloqueadas en el navegador",
             ),
+            (
+                "pt",
+                "/pt/games/played_with.html",
+                "As notificações estão bloqueadas no navegador",
+            ),
         )
         for lang, route, expected_blocked_fragment in cases:
             with self.subTest(lang=lang, route=route):
@@ -2535,6 +2557,111 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 )
 
                 self.assert_no_page_errors(guard, f"web push permission denied ({lang})")
+
+    def test_web_push_fail_closed_hides_controls_when_vapid_unconfigured_or_invalid(self):
+        """When window.__FA_VAPID_PUBLIC_KEY__ is unset or invalid, push controls stay absent across EN/ES/PT while calendar fallbacks remain visible and zero /api/push/* calls fire."""
+        vapid_modes = (
+            ("unset", None),
+            ("placeholder", "REPLACE_WITH_VAPID_PUBLIC_KEY"),
+        )
+        routes = (
+            ("en", "/games/played_with.html"),
+            ("es", "/es/games/played_with.html"),
+            ("pt", "/pt/games/played_with.html"),
+        )
+        for vapid_mode, vapid_value in vapid_modes:
+            vapid_setup = (
+                "delete window.__FA_VAPID_PUBLIC_KEY__;"
+                if vapid_value is None
+                else f"window.__FA_VAPID_PUBLIC_KEY__ = {json.dumps(vapid_value)};"
+            )
+            browser_support_stub = f"""
+            (() => {{
+                {vapid_setup}
+                if (typeof window.PushManager === 'undefined') {{
+                    window.PushManager = function PushManager() {{}};
+                }}
+                const FakeNotification = function Notification() {{}};
+                Object.defineProperty(FakeNotification, 'permission', {{
+                    configurable: true,
+                    get: () => 'default',
+                }});
+                FakeNotification.requestPermission = () => Promise.resolve('default');
+                Object.defineProperty(window, 'Notification', {{
+                    configurable: true,
+                    writable: true,
+                    value: FakeNotification,
+                }});
+                const fakeReg = {{
+                    pushManager: {{
+                        getSubscription: () => Promise.resolve(null),
+                        subscribe: () => Promise.reject(new Error('Should not subscribe when unconfigured')),
+                    }},
+                }};
+                Object.defineProperty(navigator, 'serviceWorker', {{
+                    configurable: true,
+                    value: {{
+                        controller: null,
+                        register: () => Promise.resolve(fakeReg),
+                        getRegistration: () => Promise.resolve(fakeReg),
+                        ready: Promise.resolve(fakeReg),
+                        addEventListener: () => {{}},
+                        removeEventListener: () => {{}},
+                    }},
+                }});
+            }})();
+            """
+            for lang, route in routes:
+                with self.subTest(vapid_mode=vapid_mode, lang=lang, route=route):
+                    page, guard = self.open_isolated_page(
+                        viewport={"width": 1280, "height": 860},
+                        accept_downloads=True,
+                    )
+                    push_api_calls: list[str] = []
+
+                    def _record_push_api(route_obj):
+                        push_api_calls.append(route_obj.request.url)
+                        route_obj.fulfill(
+                            status=200,
+                            content_type="application/json; charset=utf-8",
+                            body=json.dumps({"ok": True}),
+                        )
+
+                    page.route("**/api/push/**", _record_push_api)
+                    page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                    page.add_init_script(browser_support_stub)
+                    page.goto(self.url_for(route), wait_until="networkidle")
+
+                    page.locator("#fa-settings-btn").click()
+                    page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
+
+                    self.assertEqual(
+                        page.locator("#fa-toggle-push-reminders").count(),
+                        0,
+                        f"[{lang}/{vapid_mode}] #fa-toggle-push-reminders must not render when VAPID is {vapid_mode}",
+                    )
+                    self.assertEqual(
+                        page.locator("#fa-push-status-bar").count(),
+                        0,
+                        f"[{lang}/{vapid_mode}] #fa-push-status-bar must not render when VAPID is {vapid_mode}",
+                    )
+                    self.assertTrue(
+                        page.locator("#fa-reminder-ics-btn").is_visible(),
+                        f"[{lang}/{vapid_mode}] #fa-reminder-ics-btn fallback must remain visible",
+                    )
+                    self.assertTrue(
+                        page.locator("#fa-reminder-gcal-btn").is_visible(),
+                        f"[{lang}/{vapid_mode}] #fa-reminder-gcal-btn fallback must remain visible",
+                    )
+                    self.assertEqual(
+                        push_api_calls,
+                        [],
+                        f"[{lang}/{vapid_mode}] Expected zero /api/push/* requests when VAPID is {vapid_mode}",
+                    )
+
+                    self.assert_no_page_errors(
+                        guard, f"web push fail-closed VAPID ({lang}, {vapid_mode})"
+                    )
 
     def _dismiss_how_to_play_if_visible(self, page) -> None:
         """Dismiss the first-visit How-to-Play modal cleanly if it is open."""
