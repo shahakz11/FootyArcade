@@ -2389,6 +2389,390 @@ async function runTests() {
     assert.strictEqual(legacyRun.sent, 0, 'Legacy last_sent_date must suppress duplicate send');
   });
 
+  await test('Cloudflare Worker separates UTC and legacy local send-date checks across multi-day UTC-, UTC, UTC+, midnight-wrap, and legacy schedules', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    // 1. Direct 4-argument isDueInWindow calls across 4 consecutive days for UTC- evening timezones
+    const utcMinusDirectCases = [
+      {
+        label: 'America/New_York 20:00',
+        time: '20:00',
+        timeZone: 'America/New_York',
+        ticks: [
+          {
+            now: '2026-01-11T01:05:00Z',
+            repeat: '2026-01-11T01:35:00Z',
+            dateKey: '2026-01-10',
+            utcDate: '2026-01-11',
+          },
+          {
+            now: '2026-01-12T01:05:00Z',
+            repeat: '2026-01-12T01:35:00Z',
+            dateKey: '2026-01-11',
+            utcDate: '2026-01-12',
+          },
+          {
+            now: '2026-01-13T01:05:00Z',
+            repeat: '2026-01-13T01:35:00Z',
+            dateKey: '2026-01-12',
+            utcDate: '2026-01-13',
+          },
+          {
+            now: '2026-01-14T01:05:00Z',
+            repeat: '2026-01-14T01:35:00Z',
+            dateKey: '2026-01-13',
+            utcDate: '2026-01-14',
+          },
+        ],
+      },
+      {
+        label: 'America/Los_Angeles 17:00',
+        time: '17:00',
+        timeZone: 'America/Los_Angeles',
+        ticks: [
+          {
+            now: '2026-01-11T01:05:00Z',
+            repeat: '2026-01-11T01:35:00Z',
+            dateKey: '2026-01-10',
+            utcDate: '2026-01-11',
+          },
+          {
+            now: '2026-01-12T01:05:00Z',
+            repeat: '2026-01-12T01:35:00Z',
+            dateKey: '2026-01-11',
+            utcDate: '2026-01-12',
+          },
+          {
+            now: '2026-01-13T01:05:00Z',
+            repeat: '2026-01-13T01:35:00Z',
+            dateKey: '2026-01-12',
+            utcDate: '2026-01-13',
+          },
+          {
+            now: '2026-01-14T01:05:00Z',
+            repeat: '2026-01-14T01:35:00Z',
+            dateKey: '2026-01-13',
+            utcDate: '2026-01-14',
+          },
+        ],
+      },
+      {
+        label: 'America/Sao_Paulo 21:00',
+        time: '21:00',
+        timeZone: 'America/Sao_Paulo',
+        ticks: [
+          {
+            now: '2026-01-11T00:05:00Z',
+            repeat: '2026-01-11T00:35:00Z',
+            dateKey: '2026-01-10',
+            utcDate: '2026-01-11',
+          },
+          {
+            now: '2026-01-12T00:05:00Z',
+            repeat: '2026-01-12T00:35:00Z',
+            dateKey: '2026-01-11',
+            utcDate: '2026-01-12',
+          },
+          {
+            now: '2026-01-13T00:05:00Z',
+            repeat: '2026-01-13T00:35:00Z',
+            dateKey: '2026-01-12',
+            utcDate: '2026-01-13',
+          },
+          {
+            now: '2026-01-14T00:05:00Z',
+            repeat: '2026-01-14T00:35:00Z',
+            dateKey: '2026-01-13',
+            utcDate: '2026-01-14',
+          },
+        ],
+      },
+    ];
+
+    for (const tc of utcMinusDirectCases) {
+      let lastSentUtcDate = null;
+      for (let i = 0; i < tc.ticks.length; i += 1) {
+        const tick = tc.ticks[i];
+        const dueCheck = worker.isDueInWindow(
+          new Date(tick.now),
+          tc.time,
+          tc.timeZone,
+          lastSentUtcDate
+        );
+        assert.strictEqual(
+          dueCheck.due,
+          true,
+          `${tc.label} day ${i + 1} (${tick.now}) must be due (lastSentUtcDate=${lastSentUtcDate})`
+        );
+        assert.strictEqual(dueCheck.dateKey, tick.dateKey);
+        assert.strictEqual(dueCheck.utcDate, tick.utcDate);
+        lastSentUtcDate = dueCheck.utcDate;
+
+        const repeatCheck = worker.isDueInWindow(
+          new Date(tick.repeat),
+          tc.time,
+          tc.timeZone,
+          lastSentUtcDate
+        );
+        assert.strictEqual(
+          repeatCheck.due,
+          false,
+          `${tc.label} day ${i + 1} repeat tick (${tick.repeat}) must be suppressed`
+        );
+      }
+    }
+
+    // Direct isDueInWindow legacy check: empty lastSentUtcDate falls back to lastSentDate against deliveryDateKey
+    const legacyDirectSuppressed = worker.isDueInWindow(
+      new Date('2026-01-11T01:15:00Z'),
+      '20:00',
+      'America/New_York',
+      '',
+      90,
+      '2026-01-10'
+    );
+    assert.strictEqual(legacyDirectSuppressed.due, false);
+    const legacyDirectNextDay = worker.isDueInWindow(
+      new Date('2026-01-12T01:05:00Z'),
+      '20:00',
+      'America/New_York',
+      '',
+      90,
+      '2026-01-10'
+    );
+    assert.strictEqual(legacyDirectNextDay.due, true);
+
+    // 2. handleScheduled across 4 consecutive days for UTC-, UTC, and UTC+ subscribers with repeat ticks
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const seedRow = async (endpoint, time, timeZone, overrides = {}) => {
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time,
+        time_zone: timeZone,
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        updated_at: '2026-01-01T00:00:00.000Z',
+        ...overrides,
+      });
+      return hash;
+    };
+
+    const nyEndpoint = 'https://fcm.googleapis.com/fcm/send/multiday-ny';
+    const laEndpoint = 'https://fcm.googleapis.com/fcm/send/multiday-la';
+    const spEndpoint = 'https://fcm.googleapis.com/fcm/send/multiday-sp';
+    const utcEndpoint = 'https://fcm.googleapis.com/fcm/send/multiday-utc';
+    const tokyoEndpoint = 'https://fcm.googleapis.com/fcm/send/multiday-tokyo';
+
+    const nyHash = await seedRow(nyEndpoint, '20:00', 'America/New_York');
+    const laHash = await seedRow(laEndpoint, '17:00', 'America/Los_Angeles');
+    const spHash = await seedRow(spEndpoint, '21:00', 'America/Sao_Paulo');
+    const utcHash = await seedRow(utcEndpoint, '09:00', 'UTC');
+    const tokyoHash = await seedRow(tokyoEndpoint, '08:00', 'Asia/Tokyo');
+
+    const sentCounts = new Map([
+      [nyEndpoint, 0],
+      [laEndpoint, 0],
+      [spEndpoint, 0],
+      [utcEndpoint, 0],
+      [tokyoEndpoint, 0],
+    ]);
+
+    const runTick = async (isoTime) => {
+      const sentEndpoints = [];
+      const stats = await worker.handleScheduled({ scheduledTime: Date.parse(isoTime) }, env, {
+        sendPush: async ({ subscription }) => {
+          sentEndpoints.push(subscription.endpoint);
+          sentCounts.set(subscription.endpoint, (sentCounts.get(subscription.endpoint) || 0) + 1);
+          return { ok: true, status: 201 };
+        },
+      });
+      return { stats, sentEndpoints };
+    };
+
+    const days = ['2026-01-11', '2026-01-12', '2026-01-13', '2026-01-14'];
+    const prevDays = ['2026-01-10', '2026-01-11', '2026-01-12', '2026-01-13'];
+
+    for (let d = 0; d < days.length; d += 1) {
+      const utcDay = days[d];
+      const localPrevDay = prevDays[d];
+
+      // 00:05 UTC: Sao Paulo (21:05 BRT) and Tokyo (09:05 JST post-rollover catch-up) fire
+      const tick0005 = await runTick(`${utcDay}T00:05:00Z`);
+      assert.deepStrictEqual(
+        new Set(tick0005.sentEndpoints),
+        new Set([spEndpoint, tokyoEndpoint]),
+        `Day ${d + 1} 00:05Z must send to Sao Paulo and Tokyo`
+      );
+      assert.strictEqual(db.rows.get(spHash).last_sent_date, localPrevDay);
+      assert.strictEqual(db.rows.get(spHash).last_sent_utc_date, utcDay);
+      assert.strictEqual(db.rows.get(tokyoHash).last_sent_date, utcDay);
+      assert.strictEqual(db.rows.get(tokyoHash).last_sent_utc_date, utcDay);
+
+      // 00:35 UTC: repeat tick inside 90-min catch-up window must suppress both
+      const tick0035 = await runTick(`${utcDay}T00:35:00Z`);
+      assert.strictEqual(tick0035.stats.sent, 0, `Day ${d + 1} 00:35Z repeat must be suppressed`);
+
+      // 01:05 UTC: New York (20:05 EST) and Los Angeles (17:05 PST) fire
+      const tick0105 = await runTick(`${utcDay}T01:05:00Z`);
+      assert.deepStrictEqual(
+        new Set(tick0105.sentEndpoints),
+        new Set([nyEndpoint, laEndpoint]),
+        `Day ${d + 1} 01:05Z must send to New York and Los Angeles`
+      );
+      assert.strictEqual(db.rows.get(nyHash).last_sent_date, localPrevDay);
+      assert.strictEqual(db.rows.get(nyHash).last_sent_utc_date, utcDay);
+      assert.strictEqual(db.rows.get(laHash).last_sent_date, localPrevDay);
+      assert.strictEqual(db.rows.get(laHash).last_sent_utc_date, utcDay);
+
+      // 01:35 UTC: repeat tick inside 90-min catch-up window must suppress both
+      const tick0135 = await runTick(`${utcDay}T01:35:00Z`);
+      assert.strictEqual(tick0135.stats.sent, 0, `Day ${d + 1} 01:35Z repeat must be suppressed`);
+
+      // 09:05 UTC: UTC subscriber fires
+      const tick0905 = await runTick(`${utcDay}T09:05:00Z`);
+      assert.deepStrictEqual(tick0905.sentEndpoints, [utcEndpoint]);
+      assert.strictEqual(db.rows.get(utcHash).last_sent_date, utcDay);
+      assert.strictEqual(db.rows.get(utcHash).last_sent_utc_date, utcDay);
+
+      // 09:35 UTC: repeat tick inside 90-min catch-up window must suppress UTC subscriber
+      const tick0935 = await runTick(`${utcDay}T09:35:00Z`);
+      assert.strictEqual(tick0935.stats.sent, 0, `Day ${d + 1} 09:35Z repeat must be suppressed`);
+    }
+
+    for (const [ep, count] of sentCounts.entries()) {
+      assert.strictEqual(count, 4, `${ep} must receive exactly 4 sends across 4 consecutive days`);
+    }
+
+    // 3. Midnight catch-up wrap across consecutive days (both UTC- and UTC)
+    db.rows.clear();
+    const wrapNyEndpoint = 'https://fcm.googleapis.com/fcm/send/wrap-ny';
+    const wrapUtcEndpoint = 'https://fcm.googleapis.com/fcm/send/wrap-utc';
+    const wrapNyHash = await seedRow(wrapNyEndpoint, '23:55', 'America/New_York');
+    const wrapUtcHash = await seedRow(wrapUtcEndpoint, '23:55', 'UTC');
+
+    for (let d = 0; d < days.length; d += 1) {
+      const utcDay = days[d];
+      const localPrevDay = prevDays[d];
+
+      // 00:05 UTC: UTC 23:55 wraps to previous UTC/local day
+      const utcWrapSend = await worker.handleScheduled(
+        { scheduledTime: Date.parse(`${utcDay}T00:05:00Z`) },
+        env,
+        { sendPush: async () => ({ ok: true, status: 201 }) }
+      );
+      assert.strictEqual(utcWrapSend.sent, 1, `UTC midnight wrap day ${d + 1} must send`);
+      assert.strictEqual(db.rows.get(wrapUtcHash).last_sent_date, localPrevDay);
+      assert.strictEqual(db.rows.get(wrapUtcHash).last_sent_utc_date, localPrevDay);
+
+      const utcWrapRepeat = await worker.handleScheduled(
+        { scheduledTime: Date.parse(`${utcDay}T00:20:00Z`) },
+        env,
+        { sendPush: async () => ({ ok: true, status: 201 }) }
+      );
+      assert.strictEqual(
+        utcWrapRepeat.sent,
+        0,
+        `UTC midnight wrap day ${d + 1} repeat must be suppressed`
+      );
+
+      // 05:05 UTC (00:05 EST): America/New_York 23:55 wraps to localPrevDay while UTC date is utcDay
+      const nyWrapSend = await worker.handleScheduled(
+        { scheduledTime: Date.parse(`${utcDay}T05:05:00Z`) },
+        env,
+        { sendPush: async () => ({ ok: true, status: 201 }) }
+      );
+      assert.strictEqual(nyWrapSend.sent, 1, `NY midnight wrap day ${d + 1} must send`);
+      assert.strictEqual(db.rows.get(wrapNyHash).last_sent_date, localPrevDay);
+      assert.strictEqual(db.rows.get(wrapNyHash).last_sent_utc_date, utcDay);
+
+      const nyWrapRepeat = await worker.handleScheduled(
+        { scheduledTime: Date.parse(`${utcDay}T05:20:00Z`) },
+        env,
+        { sendPush: async () => ({ ok: true, status: 201 }) }
+      );
+      assert.strictEqual(
+        nyWrapRepeat.sent,
+        0,
+        `NY midnight wrap day ${d + 1} repeat must be suppressed`
+      );
+    }
+
+    // 4. Legacy last_sent_date-only row in UTC- evening timezone suppresses same day, fires next day, then continues daily
+    db.rows.clear();
+    const legacyNyHash = await seedRow(
+      'https://fcm.googleapis.com/fcm/send/legacy-ny',
+      '20:00',
+      'America/New_York',
+      {
+        last_sent_date: '2026-01-10',
+        last_sent_utc_date: null,
+      }
+    );
+
+    const legacySameDay = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-01-11T01:15:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      legacySameDay.sent,
+      0,
+      'Legacy UTC- row with matching local last_sent_date must be suppressed on the same day'
+    );
+    assert.strictEqual(db.rows.get(legacyNyHash).last_sent_utc_date, null);
+
+    const legacyNextDay = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-01-12T01:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      legacyNextDay.sent,
+      1,
+      'Legacy UTC- row must fire on the next day and backfill last_sent_utc_date'
+    );
+    assert.strictEqual(db.rows.get(legacyNyHash).last_sent_date, '2026-01-11');
+    assert.strictEqual(db.rows.get(legacyNyHash).last_sent_utc_date, '2026-01-12');
+
+    const legacyNextDayRepeat = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-01-12T01:20:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(legacyNextDayRepeat.sent, 0, 'Backfilled row must suppress same-day repeat');
+
+    const legacyThirdDay = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-01-13T01:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      legacyThirdDay.sent,
+      1,
+      'Backfilled UTC- row must continue firing on consecutive days'
+    );
+    assert.strictEqual(db.rows.get(legacyNyHash).last_sent_date, '2026-01-12');
+    assert.strictEqual(db.rows.get(legacyNyHash).last_sent_utc_date, '2026-01-13');
+  });
+
   await test('Cloudflare Worker POST /api/push/played sets last_played_utc_date and suppresses delivery in handleScheduled', async () => {
     const workerUrl = pathToFileURL(
       path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
