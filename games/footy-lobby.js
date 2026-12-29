@@ -487,7 +487,7 @@
     'modal-C65EJK2P.js',
     'onboarding-NQTQEIID.js',
     'settings-5PLONAOU.js',
-    'share-3X4BLAHC.js',
+    'share-GFOZ4SE7.js',
     'stats-66NS3UGX.js',
     'var-DWOUBNLU.js',
   ];
