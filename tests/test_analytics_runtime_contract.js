@@ -84,6 +84,7 @@ function createRuntimeEnv({
 } = {}) {
   const parsedUrl = new URL(url);
   const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
+  const isPt = parsedUrl.pathname === '/pt' || parsedUrl.pathname.startsWith('/pt/');
 
   const localStorageStore = sharedLocalStorage || { ...initialLocalStorage };
   if (consent) {
@@ -108,7 +109,7 @@ function createRuntimeEnv({
     visibilityState: 'visible',
     referrer,
     documentElement: {
-      lang: isEs ? 'es' : 'en',
+      lang: isPt ? 'pt-BR' : isEs ? 'es' : 'en',
       style: { setProperty: () => {} },
     },
     head: createMockElement('head', 'HEAD'),
@@ -302,7 +303,7 @@ function createRuntimeEnv({
       },
     },
     navigator: {
-      language: isEs ? 'es-ES' : 'en-US',
+      language: isPt ? 'pt-BR' : isEs ? 'es-ES' : 'en-US',
       userAgent: 'node-vm-test',
       standalone: navigatorStandalone,
       onLine,
@@ -11984,6 +11985,432 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 44 Passed: Synthetic cleanup shifts watermarks accurately (before/at/after + clamp-to-1), preserves incremental rollups & pre-TTL benchmarks, recovers from out-of-band deletion, and honors MAX_EXECUTION_MS guard'
+    );
+  }
+
+  // ── Test 45: South American leagues (brasileirao, copa-libertadores), PT-BR switcher/lobby/explore CTAs, and allowlist parity ──
+  {
+    const CONSENT_INIT_CODE = fs.readFileSync(
+      path.join(REPO_ROOT, 'games', 'footy-consent-init.js'),
+      'utf8'
+    );
+    const LOCALES_JSON = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, 'data', 'locales.json'), 'utf8')
+    );
+
+    // 45a. getActiveGameMetadata & URL sanitization preserve brasileirao and copa-libertadores across EN/ES/PT while stripping private/unknown codes
+    const saHubs = [
+      ['https://playmaker.best/leagues/brasileirao/', 'en', 'brasileirao'],
+      ['https://playmaker.best/es/ligas/brasileirao/', 'es', 'brasileirao'],
+      ['https://playmaker.best/pt/ligas/brasileirao/', 'pt', 'brasileirao'],
+      ['https://playmaker.best/leagues/copa-libertadores/', 'en', 'copa-libertadores'],
+      ['https://playmaker.best/es/ligas/copa-libertadores/', 'es', 'copa-libertadores'],
+      ['https://playmaker.best/pt/ligas/copa-libertadores/', 'pt', 'copa-libertadores'],
+    ];
+    for (const [hubUrl, expectedLocale, expectedLeague] of saHubs) {
+      const env = createRuntimeEnv({ url: hubUrl, consent: 'granted' });
+      const meta = env.FootyUI.getActiveGameMetadata();
+      assert.strictEqual(meta.gameId, 'leagues', `Expected gameId=leagues on ${hubUrl}`);
+      assert.strictEqual(
+        meta.locale,
+        expectedLocale,
+        `Expected locale=${expectedLocale} on ${hubUrl}`
+      );
+      assert.strictEqual(
+        meta.league_id,
+        expectedLeague,
+        `Expected league_id=${expectedLeague} on ${hubUrl}`
+      );
+      const pv = env.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+      assert.ok(pv, `Expected page_view on ${hubUrl}`);
+      assert.strictEqual(pv.body.league_id, expectedLeague);
+      assert.strictEqual(pv.body.locale, expectedLocale);
+    }
+
+    // Daily game URLs with ?league=brasileirao / ?league=copa-libertadores vs private/unknown codes
+    for (const [gameUrl, expectedLeague, expectedPreserved] of [
+      [
+        'https://playmaker.best/games/linem_up.html?league=brasileirao&utm_source=ig',
+        'brasileirao',
+        true,
+      ],
+      [
+        'https://playmaker.best/es/games/top_transfers.html?league=copa-libertadores',
+        'copa-libertadores',
+        true,
+      ],
+      ['https://playmaker.best/pt/games/passport_fc.html?league=brasileirao', 'brasileirao', true],
+      [
+        'https://playmaker.best/pt/games/more_or_less.html?league=copa-libertadores',
+        'copa-libertadores',
+        true,
+      ],
+      [
+        'https://playmaker.best/pt/games/linem_up.html?league=AB12CD&utm_source=whatsapp',
+        '',
+        false,
+      ],
+      ['https://playmaker.best/pt/games/linem_up.html?league=unknown-league', '', false],
+    ]) {
+      const env = createRuntimeEnv({ url: gameUrl, consent: 'granted' });
+      const meta = env.FootyUI.getActiveGameMetadata();
+      assert.strictEqual(meta.league_id, expectedLeague, `league_id mismatch for ${gameUrl}`);
+      const pv = env.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+      assert.ok(pv, `page_view missing for ${gameUrl}`);
+      if (expectedPreserved) {
+        assert.ok(
+          pv.body.url.includes(`league=${expectedLeague}`),
+          `Client sanitizeAnalyticsUrl must preserve league=${expectedLeague} in ${pv.body.url}`
+        );
+      } else {
+        assert.ok(
+          !pv.body.url.includes('league='),
+          `Client sanitizeAnalyticsUrl must strip private/unknown league param from ${pv.body.url}`
+        );
+      }
+
+      // Pre-gtag footy-consent-init.js parity check in isolated VM
+      const consentDataLayer = [];
+      const consentWin = {
+        location: { href: gameUrl },
+        document: {
+          documentElement: {
+            setAttribute: () => {},
+            classList: { add: () => {}, remove: () => {} },
+          },
+          querySelector: () => null,
+          head: null,
+        },
+        dataLayer: consentDataLayer,
+      };
+      const consentCtx = vm.createContext({
+        window: consentWin,
+        localStorage: { getItem: () => null },
+        URL,
+        URLSearchParams,
+        Date,
+      });
+      vm.runInContext(CONSENT_INIT_CODE, consentCtx);
+      const cfgCall = consentDataLayer.find((args) => args[0] === 'config');
+      assert.ok(
+        cfgCall && cfgCall[2] && cfgCall[2].page_location,
+        'consent-init must emit page_location'
+      );
+      if (expectedPreserved) {
+        assert.ok(
+          cfgCall[2].page_location.includes(`league=${expectedLeague}`),
+          `footy-consent-init.js must preserve league=${expectedLeague}`
+        );
+      } else {
+        assert.ok(
+          !cfgCall[2].page_location.includes('league='),
+          `footy-consent-init.js must strip private/unknown league param`
+        );
+      }
+    }
+
+    // 45b. handleLanguageSwitcherClick() emits exact target_locale across EN, ES, PT, and future locales
+    const makeLangLink = ({
+      href = '',
+      hreflang = '',
+      lang = '',
+      onclick = '',
+      text = '',
+      parent = null,
+    } = {}) => ({
+      tagName: 'A',
+      href,
+      textContent: text,
+      parentNode: parent,
+      parentElement: parent,
+      dataset: {},
+      getAttribute: (k) => {
+        if (k === 'href') return href || null;
+        if (k === 'hreflang') return hreflang || null;
+        if (k === 'lang') return lang || null;
+        if (k === 'onclick') return onclick || null;
+        return null;
+      },
+    });
+
+    const langScenarios = [
+      // EN -> PT via hreflang="pt-BR"
+      {
+        url: 'https://playmaker.best/leagues/brasileirao/',
+        link: {
+          href: '/pt/ligas/brasileirao/',
+          hreflang: 'pt-BR',
+          onclick: "FootyI18n.setLang('pt')",
+          text: 'PT',
+        },
+        expectedSource: 'en',
+        expectedTarget: 'pt',
+      },
+      // ES -> PT via onclick setLang('pt') only
+      {
+        url: 'https://playmaker.best/es/ligas/copa-libertadores/',
+        link: { href: '#', onclick: "FootyI18n.setLang('pt')", text: 'Português' },
+        expectedSource: 'es',
+        expectedTarget: 'pt',
+      },
+      // EN -> PT via /pt/ URL prefix only
+      {
+        url: 'https://playmaker.best/',
+        link: { href: '/pt/', text: 'Português' },
+        expectedSource: 'en',
+        expectedTarget: 'pt',
+      },
+      // ES -> PT via link text "PT" only
+      {
+        url: 'https://playmaker.best/es/',
+        link: { href: '#', text: 'PT' },
+        expectedSource: 'es',
+        expectedTarget: 'pt',
+      },
+      // PT -> EN via hreflang="en"
+      {
+        url: 'https://playmaker.best/pt/ligas/brasileirao/',
+        link: {
+          href: '/leagues/brasileirao/',
+          hreflang: 'en',
+          onclick: "FootyI18n.setLang('en')",
+          text: 'EN',
+        },
+        expectedSource: 'pt',
+        expectedTarget: 'en',
+      },
+      // PT -> ES via hreflang="es"
+      {
+        url: 'https://playmaker.best/pt/ligas/brasileirao/',
+        link: {
+          href: '/es/ligas/brasileirao/',
+          hreflang: 'es',
+          onclick: "FootyI18n.setLang('es')",
+          text: 'ES',
+        },
+        expectedSource: 'pt',
+        expectedTarget: 'es',
+      },
+    ];
+    for (const sc of langScenarios) {
+      const env = createRuntimeEnv({ url: sc.url, consent: 'granted' });
+      const switcher = createMockElement('lang-switcher', 'DIV');
+      const link = makeLangLink({ ...sc.link, parent: switcher });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: link });
+      const wh = env.fetchCalls.filter(
+        (c) => c.body && c.body.eventName === 'language_switch_click'
+      );
+      assert.strictEqual(
+        wh.length,
+        1,
+        `Expected 1 language_switch_click for ${sc.url} -> ${sc.expectedTarget}`
+      );
+      assert.strictEqual(wh[0].body.source_locale, sc.expectedSource);
+      assert.strictEqual(wh[0].body.target_locale, sc.expectedTarget);
+      const gt = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'language_switch_click');
+      assert.ok(gt, `Expected gtag language_switch_click for ${sc.url}`);
+      assert.strictEqual(gt[2].target_locale, sc.expectedTarget);
+    }
+
+    // Future locale registered in FootyI18n.SUPPORTED_LOCALES (e.g., 'fr') works without code edits
+    {
+      const env = createRuntimeEnv({ url: 'https://playmaker.best/', consent: 'granted' });
+      env.win.FootyI18n.SUPPORTED_LOCALES.push('fr');
+      const switcher = createMockElement('lang-switcher', 'DIV');
+      const frLink = makeLangLink({ href: '/fr/', text: 'Français', parent: switcher });
+      env.fetchCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: frLink });
+      const wh = env.fetchCalls.filter(
+        (c) => c.body && c.body.eventName === 'language_switch_click'
+      );
+      assert.strictEqual(wh.length, 1);
+      assert.strictEqual(wh[0].body.target_locale, 'fr');
+    }
+
+    // 45c. /pt/ lobby return CTAs inside <main> emit content_cta_click (to_game: 'lobby', cta: lobby_hero), breadcrumbs excluded
+    for (const ptHubUrl of [
+      'https://playmaker.best/pt/ligas/brasileirao/',
+      'https://playmaker.best/pt/clubes/flamengo/',
+      'https://playmaker.best/pt/selecoes/brasil/',
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: ptHubUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      const mainEl = {
+        tagName: 'MAIN',
+        parentNode: null,
+        parentElement: null,
+        getAttribute: () => null,
+      };
+      const ptLobbyLink = makeLangLink({ href: '/pt/', text: 'Voltar ao Arcade', parent: mainEl });
+      env.doc.body.dispatchEvent('click', { target: ptLobbyLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `/pt/ lobby CTA inside <main> on ${ptHubUrl} must fire`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.to_game, 'lobby');
+      assert.ok(
+        beaconCalls[0].body.extraDetails.includes('cta: lobby_hero'),
+        `Expected cta: lobby_hero on ${ptHubUrl}, got: ${beaconCalls[0].body.extraDetails}`
+      );
+
+      // PT breadcrumb nav ("Trilha de navegação") must NOT fire lobby_hero
+      beaconCalls.length = 0;
+      const bcNav = {
+        tagName: 'NAV',
+        parentNode: mainEl,
+        parentElement: mainEl,
+        getAttribute: (k) => (k === 'aria-label' ? 'Trilha de navegação' : null),
+      };
+      const bcLink = makeLangLink({ href: '/pt/', text: 'Início', parent: bcNav });
+      env.doc.body.dispatchEvent('click', { target: bcLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        0,
+        `PT breadcrumb /pt/ link on ${ptHubUrl} must not emit lobby_hero`
+      );
+    }
+
+    // 45d. PT-BR lobby explore grids (pt/index.html) emit content_cta_click with method: lobby_explore_grid
+    {
+      const ptHtml = fs.readFileSync(path.join(REPO_ROOT, 'pt', 'index.html'), 'utf8');
+      const extractByHeading = (headingId) => {
+        const m = ptHtml.match(
+          new RegExp(`<section[^>]+aria-labelledby="${headingId}"[^>]*>[\\s\\S]*?</section>`)
+        );
+        assert.ok(m, `Expected section aria-labelledby="${headingId}" in pt/index.html`);
+        return Array.from(m[0].matchAll(/<a[^>]+href="([^"]+)"/g), (x) => x[1]);
+      };
+      const ptLatamCases = [
+        ['/pt/ligas/brasileirao/', 'brasileirao', 'brasileirao'],
+        ['/pt/ligas/copa-libertadores/', 'copa-libertadores', 'copa-libertadores'],
+      ];
+      const ptLusophoneCases = [
+        ['/pt/selecoes/brasil/', 'brazil', undefined],
+        ['/pt/selecoes/portugal/', 'portugal', undefined],
+        ['/pt/clubes/flamengo/', 'flamengo', undefined],
+        ['/pt/clubes/palmeiras/', 'palmeiras', undefined],
+        ['/pt/clubes/benfica/', 'benfica', undefined],
+        ['/pt/clubes/porto/', 'porto', undefined],
+        ['/pt/clubes/sporting-cp/', 'sporting-cp', undefined],
+      ];
+      assert.deepStrictEqual(
+        extractByHeading('pt-latam-heading'),
+        ptLatamCases.map(([h]) => h),
+        'pt/index.html LatAm competition cards must match expected hrefs'
+      );
+      assert.deepStrictEqual(
+        extractByHeading('pt-lusophone-heading'),
+        ptLusophoneCases.map(([h]) => h),
+        'pt/index.html Lusophone club/nation cards must match expected hrefs'
+      );
+
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/pt/',
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      for (const [headingId, cases] of [
+        ['pt-latam-heading', ptLatamCases],
+        ['pt-lusophone-heading', ptLusophoneCases],
+      ]) {
+        for (const [href, expectedTarget, expectedLeagueId] of cases) {
+          beaconCalls.length = 0;
+          // Test with aria-labelledby only (no id) to prove resilience even without section id
+          const section = {
+            id: '',
+            tagName: 'SECTION',
+            parentNode: null,
+            getAttribute: (k) => (k === 'aria-labelledby' ? headingId : null),
+          };
+          const anchor = makeLangLink({ href, parent: section });
+          env.doc.body.dispatchEvent('click', { target: anchor });
+          assert.strictEqual(
+            beaconCalls.length,
+            1,
+            `PT lobby explore card ${href} must emit 1 event`
+          );
+          assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+          assert.strictEqual(beaconCalls[0].body.from_game, 'lobby');
+          assert.strictEqual(beaconCalls[0].body.method, 'lobby_explore_grid');
+          assert.strictEqual(beaconCalls[0].body.target, expectedTarget);
+          assert.strictEqual(beaconCalls[0].body.league_id, expectedLeagueId);
+          assert.strictEqual(beaconCalls[0].body.locale, 'pt');
+        }
+      }
+    }
+
+    // 45e. League mode clicks & crawlable spoiler_reveal on all 6 Brasileirão and Copa Libertadores hubs
+    for (const [hubUrl, expectedLocale, expectedLeague] of saHubs) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: hubUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      const gamePrefix = expectedLocale === 'en' ? '/games' : `/${expectedLocale}/games`;
+      const modeLink = makeLangLink({
+        href: `${gamePrefix}/top_transfers.html?league=${expectedLeague}`,
+      });
+      env.doc.body.dispatchEvent('click', { target: modeLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Mode link on ${hubUrl} must emit league_hub_game_click`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'league_hub_game_click');
+      assert.strictEqual(beaconCalls[0].body.to_game, 'top_transfers');
+      assert.strictEqual(beaconCalls[0].body.league_id, expectedLeague);
+      assert.strictEqual(beaconCalls[0].body.locale, expectedLocale);
+
+      env.fetchCalls.length = 0;
+      const detailsEl = {
+        tagName: 'DETAILS',
+        open: true,
+        className: '',
+        classList: { contains: () => false },
+        dataset: {},
+        getAttribute: (k) => (k === 'data-quiz-crawlable' ? 'true' : null),
+      };
+      env.doc.body.dispatchEvent('toggle', { target: detailsEl });
+      const reveals = env.fetchCalls.filter((c) => c.body && c.body.eventName === 'spoiler_reveal');
+      assert.strictEqual(
+        reveals.length,
+        1,
+        `Crawlable quiz toggle on ${hubUrl} must emit spoiler_reveal`
+      );
+      assert.strictEqual(reveals[0].body.league_id, expectedLeague);
+      assert.strictEqual(reveals[0].body.locale, expectedLocale);
+    }
+
+    // 45f. Locale registry parity sanity check against data/locales.json
+    const registryCodes = LOCALES_JSON.locales.map((l) => l.code);
+    const parityEnv = createRuntimeEnv({ url: 'https://playmaker.best/', consent: 'granted' });
+    assert.deepStrictEqual(
+      [...parityEnv.win.FootyI18n.SUPPORTED_LOCALES].sort(),
+      [...registryCodes].sort(),
+      'FootyI18n.SUPPORTED_LOCALES must match data/locales.json'
+    );
+
+    console.log(
+      '  ✓ Test 45 Passed: Brasileirão & Copa Libertadores attribution, PT-BR switcher/lobby/explore CTAs, hub/quiz events, and cross-surface allowlist parity verified'
     );
   }
 
