@@ -214,6 +214,17 @@ COMPETITION_CANONICAL_ALIASES = {
     "nations league": ["uefa nations league", "international"],
 }
 
+# Domestic cups do not have dedicated competition-level entries in daily_scorers_games.csv;
+# fall back to their parent top-flight league's competition puzzles when club targets are
+# unavailable or on competition-level cup final milestones.
+DOMESTIC_CUP_FALLBACK_LEAGUE = {
+    "fa cup": "premier league",
+    "copa del rey": "la liga",
+    "dfb pokal": "bundesliga",
+    "coppa italia": "serie a",
+    "coupe de france": "ligue 1",
+}
+
 INTERNATIONAL_COMPETITIONS = {
     "international",
     "nations league",
@@ -624,6 +635,9 @@ def load_puzzle_metadata(base_dir=None):
                 if canon_nat:
                     scorers_nat_counts[canon_nat][pnum] += 1
                     puzzle_to_scorers_nats_raw[pnum].add(canon_nat)
+        for cup_comp, league_comp in DOMESTIC_CUP_FALLBACK_LEAGUE.items():
+            if not scorers_comp_puzzles.get(cup_comp) and scorers_comp_puzzles.get(league_comp):
+                scorers_comp_puzzles[cup_comp] = list(scorers_comp_puzzles[league_comp])
 
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
@@ -2720,9 +2734,9 @@ def build_schedule_ledger(
                 key = (
                     (
                         parity_mismatch,
+                        unplayed_ever,
                         cycle_uses,
                         -entity_rem if cycle_uses == 0 else 0,
-                        unplayed_ever,
                         last_day,
                         usage_count,
                         idx_pos,
@@ -2748,7 +2762,7 @@ def build_schedule_ledger(
                     ):
                         break
             if best_pass1_candidate is not None and (
-                game_id not in _entity_drain_modes or best_pass1_key[1] == 0
+                game_id not in _entity_drain_modes or best_pass1_key[2] == 0
             ):
                 record_selection(game_id, best_pass1_candidate)
                 rotation_cursor[game_id] = (best_pass1_candidate % g_cycle) + 1
@@ -3289,6 +3303,7 @@ def build_schedule_ledger(
                     selected_ts is None
                     and contended_ts_clubs
                     and canon_comp
+                    and canon_comp not in DOMESTIC_CUP_FALLBACK_LEAGUE
                     and len(non_contended_ts_clubs) > 0
                 ):
                     selected_ts = select_first_valid(
@@ -3516,6 +3531,8 @@ def build_schedule_ledger(
                         break
             if selected_pfc is None and matchday_canon_nats:
                 pfc_p_to_club = metadata.get("puzzle_to_passport_club", {})
+                # Prefer non-upcoming clubs across ALL matchday nationalities before
+                # falling back to clubs with upcoming fixtures (e.g. flagship derbies).
                 for nat in matchday_canon_nats:
                     nat_cands = passport_nat_puzzles.get(nat, [])
                     non_upcoming_cands = [
@@ -3527,14 +3544,17 @@ def build_schedule_ledger(
                             non_upcoming_cands,
                             is_matchday=True,
                         )
-                    if selected_pfc is None:
-                        selected_pfc = select_first_valid(
-                            "passport_fc",
-                            nat_cands,
-                            is_matchday=True,
-                        )
                     if selected_pfc is not None:
                         break
+                if selected_pfc is None:
+                    for nat in matchday_canon_nats:
+                        selected_pfc = select_first_valid(
+                            "passport_fc",
+                            passport_nat_puzzles.get(nat, []),
+                            is_matchday=True,
+                        )
+                        if selected_pfc is not None:
+                            break
             if selected_pfc is None:
                 select_from_rotation("passport_fc")
 

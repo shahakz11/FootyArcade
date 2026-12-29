@@ -1,5 +1,6 @@
 // Delegated click/toggle CTA, spoiler, marketing, archive-nav, and language-switch analytics
 import { runtimeState } from './state.js';
+import { getSupportedLocales, isSupportedLocale } from './core.js';
 import { GAMES_REGISTRY } from './registry.js';
 import {
   csv,
@@ -40,16 +41,23 @@ const resolveLeagueModeSlug = (s) => {
 let hasBoundDelegatedAnalyticsTracking = false;
 
 function resolveLanguageSwitchTargetLocale(linkEl) {
-  const isLang = (v) => v === 'en' || v === 'es';
-  const exp = (
-    dataAttr(linkEl, 'target-lang') || trimLow(attr(linkEl, 'hreflang') || attr(linkEl, 'lang'))
-  ).slice(0, 2);
-  if (isLang(exp)) return exp;
-  const m = (attr(linkEl, 'onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
-  if (m) return m[1].toLowerCase();
-  if (/(?:^|\/)es(?:\/|$)/i.test(attr(linkEl, 'href') || linkEl.href || '')) return 'es';
-  const text = trimLow(linkEl.textContent);
-  return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
+  const code = (v) => (isSupportedLocale(v) ? trimLow(v).slice(0, 2) : '');
+  const rawHref = getControlTargetHref(linkEl);
+  const hrefPath = rawHref
+    ? stripQH(rawHref)
+        .replace(/^https?:\/\/[^/]+/i, '')
+        .replace(/^(?:\.\.\/)+/, '/') || '/'
+    : '';
+  const pLoc = code(hrefPath.match(/^\/([a-z]{2})(?:\/|$)/i)?.[1]);
+  return (
+    code(dataAttr(linkEl, 'target-lang') || attr(linkEl, 'hreflang') || attr(linkEl, 'lang')) ||
+    code((attr(linkEl, 'onclick') || '').match(/setLang\(\s*['"]([^'"]+)['"]\s*\)/i)?.[1]) ||
+    (pLoc && pLoc !== 'en' ? pLoc : '') ||
+    code(linkEl.textContent) ||
+    (hrefPath[0] === '/' ? 'en' : '') ||
+    getSupportedLocales().find((c) => c !== getActiveLocale()) ||
+    'en'
+  );
 }
 
 const OVERFLOW_ID = 'fa-header-overflow-menu';
@@ -121,7 +129,11 @@ const SOCIAL_HOST_RE =
   /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
 const GAME_HREF_RE = /(?:^|\/)games\/([\w-]+)\.html$/i;
 const ARCHIVE_HREF_RE = /(?:^|\/)games\/([\w-]+)_(d|p)(\d+)\.html$/i;
-const LOBBY_HREF_RE = /^\/(?:es\/?)?$/i;
+const isLobbyHref = (href) => {
+  if (href === '/') return true;
+  const m = href.match(/^\/([a-z]{2})\/?$/i);
+  return !!(m && m[1].toLowerCase() !== 'en' && isSupportedLocale(m[1]));
+};
 const PLAY_OPEN_CHALLENGE_HREF_RE =
   /(?:^|\/)(?:jugar\/reto-online|play\/online-challenge)(?:\/(?:index\.html)?)?$/i;
 const CONTENT_CTA_ROUTES = new Set([...ROUTE_PREFIXES, 'marketing', '404']);
@@ -189,8 +201,11 @@ export function initDelegatedAnalyticsTracking() {
 
         if (
           gId === 'lobby' &&
-          findAncestor(anchor, (n) =>
-            /^explor[ae]-(?:l(?:eagues|igas)|ent(?:ities|idades))$/.test(n.id)
+          findAncestor(
+            anchor,
+            (n) =>
+              /^explor[ae]-(?:l(?:eagues|igas)|ent(?:ities|idades))$/.test(n.id) ||
+              /^pt-(?:latam|lusophone)-heading$/i.test(attr(n, 'aria-labelledby') || '')
           )
         ) {
           const pn = '/' + cleanHref.replace(/^(?:https?:\/\/[^/]+)?\/+/i, '');
@@ -281,7 +296,9 @@ export function initDelegatedAnalyticsTracking() {
         if (CONTENT_CTA_ROUTES.has(gId)) {
           const isBc = !!findAncestor(
             anchor,
-            (n) => tagOf(n) === 'NAV' && /breadcrumb|ruta/i.test(attr(n, 'aria-label') || '')
+            (n) =>
+              tagOf(n) === 'NAV' &&
+              /breadcrumb|ruta|trilha|caminho/i.test(attr(n, 'aria-label') || '')
           );
           const inMain = !isBc && !!findAncestor(anchor, (n) => tagOf(n) === 'MAIN');
           const daily = matchDailyGame(cleanHref);
@@ -292,7 +309,7 @@ export function initDelegatedAnalyticsTracking() {
           const toGame =
             daily ||
             lgGame ||
-            (isLgHub ? 'leagues' : inMain && LOBBY_HREF_RE.test(cleanHref) ? 'lobby' : '');
+            (isLgHub ? 'leagues' : inMain && isLobbyHref(cleanHref) ? 'lobby' : '');
           if (toGame) {
             const ctaTag = isLgHub ? 'league_hub' : toGame === 'lobby' ? 'lobby_hero' : '';
             return trackCta(

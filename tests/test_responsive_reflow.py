@@ -774,6 +774,195 @@ class TestResponsiveReflow(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_lobby_streak_risk_banner_mobile_reflow(self):
+        import datetime
+        import json
+
+        def utc_day_shift(days: int) -> str:
+            return (datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=days)).strftime(
+                "%Y-%m-%d"
+            )
+
+        d1 = utc_day_shift(-1)
+        history = {
+            str(100 + i): {"won": True, "score": 5, "maxScore": 5, "date": utc_day_shift(-(7 - i))}
+            for i in range(7)
+        }
+        game_state = {
+            "played": 7,
+            "won": 7,
+            "streak": 7,
+            "bestStreak": 7,
+            "lastPlayedDate": d1,
+            "lastPuzzleNum": 106,
+            "history": history,
+        }
+        arcade_streak = {
+            "version": 1,
+            "current": 7,
+            "best": 12,
+            "freezes": 1,
+            "lastPlayedDate": d1,
+            "lastEarnedAtStreak": 7,
+            "frozenDates": [],
+            "repairedDates": [],
+        }
+        seed_script = (
+            "localStorage.setItem('playmaker_cookie_consent', 'accepted');\n"
+            f"localStorage.setItem('footy_v2_top_transfers', {json.dumps(json.dumps(game_state))});\n"
+            f"localStorage.setItem('footy_v2_arcade_streak', {json.dumps(json.dumps(arcade_streak))});\n"
+        )
+
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    routes = (
+                        ("/index.html", "Play"),
+                        ("/es/index.html", "Jugar"),
+                        ("/pt/index.html", "Jogar"),
+                    )
+                    viewports = (
+                        (390, 844, 180.0, True),
+                        (320, 568, 120.0, True),
+                        (480, 844, 300.0, False),
+                    )
+                    for route, expected_short_cta in routes:
+                        for width, height, min_copy_width, is_compact in viewports:
+                            ctx = browser.new_context(
+                                viewport={"width": width, "height": height},
+                                service_workers="block",
+                            )
+                            try:
+                                install_external_route_blocker(ctx)
+                                ctx.add_init_script(seed_script)
+                                page, guard = open_guarded_page(ctx)
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}", wait_until="networkidle"
+                                )
+                                page.wait_for_selector("#fa-streak-risk-banner")
+
+                                metrics = page.evaluate(
+                                    """() => {
+                                        const rect = (sel) => {
+                                            const el = document.querySelector(sel);
+                                            if (!el) return null;
+                                            const r = el.getBoundingClientRect();
+                                            const cs = getComputedStyle(el);
+                                            return {
+                                                left: r.left,
+                                                right: r.right,
+                                                width: r.width,
+                                                height: r.height,
+                                                display: cs.display,
+                                                text: (el.innerText || '').trim(),
+                                                ariaLabel: el.getAttribute('aria-label') || '',
+                                            };
+                                        };
+                                        return {
+                                            innerWidth: window.innerWidth,
+                                            scrollWidth: document.documentElement.scrollWidth,
+                                            copy: rect('#fa-streak-risk-banner .fa-streak-risk-copy'),
+                                            title: rect('#fa-streak-risk-banner .fa-streak-risk-title'),
+                                            desc: rect('#fa-streak-risk-banner .fa-streak-risk-desc'),
+                                            playBtn: rect('#fa-streak-risk-play-btn'),
+                                            remindBtn: rect('#fa-streak-risk-remind-btn'),
+                                            dismissBtn: rect('#fa-streak-risk-dismiss-btn'),
+                                        };
+                                    }"""
+                                )
+                                guard.assert_no_errors(f"{route} {width}x{height}")
+                            finally:
+                                ctx.close()
+
+                            label = f"{route} {width}x{height}"
+                            self.assertEqual(
+                                metrics["scrollWidth"],
+                                width,
+                                f"{label} horizontal overflow (scrollWidth={metrics['scrollWidth']})",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["copy"]["width"],
+                                min_copy_width,
+                                f"{label} .fa-streak-risk-copy width below {min_copy_width}px ({metrics['copy']['width']})",
+                            )
+                            self.assertGreater(
+                                metrics["title"]["height"],
+                                0.0,
+                                f"{label} banner title not visible",
+                            )
+                            self.assertGreater(
+                                metrics["desc"]["height"],
+                                0.0,
+                                f"{label} banner description not visible",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["playBtn"]["width"],
+                                44.0,
+                                f"{label} #fa-streak-risk-play-btn width below 44px",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["playBtn"]["height"],
+                                44.0,
+                                f"{label} #fa-streak-risk-play-btn height below 44px",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["dismissBtn"]["width"],
+                                44.0,
+                                f"{label} #fa-streak-risk-dismiss-btn width below 44px",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["dismissBtn"]["height"],
+                                44.0,
+                                f"{label} #fa-streak-risk-dismiss-btn height below 44px",
+                            )
+                            self.assertLessEqual(
+                                metrics["dismissBtn"]["right"],
+                                float(width),
+                                f"{label} #fa-streak-risk-dismiss-btn clips right edge ({metrics['dismissBtn']['right']})",
+                            )
+                            self.assertTrue(
+                                bool(metrics["playBtn"]["ariaLabel"].strip()),
+                                f"{label} #fa-streak-risk-play-btn missing full aria-label",
+                            )
+                            if is_compact:
+                                self.assertEqual(
+                                    metrics["playBtn"]["text"],
+                                    expected_short_cta,
+                                    f"{label} expected compact CTA {expected_short_cta!r}, got {metrics['playBtn']['text']!r}",
+                                )
+                                self.assertEqual(
+                                    metrics["remindBtn"]["display"],
+                                    "none",
+                                    f"{label} #fa-streak-risk-remind-btn must be hidden under 480px",
+                                )
+                            else:
+                                self.assertNotEqual(
+                                    metrics["remindBtn"]["display"],
+                                    "none",
+                                    f"{label} #fa-streak-risk-remind-btn must be visible at >= 480px",
+                                )
+                                self.assertIn(
+                                    "→",
+                                    metrics["playBtn"]["text"],
+                                    f"{label} expected full Play CTA at >= 480px",
+                                )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
