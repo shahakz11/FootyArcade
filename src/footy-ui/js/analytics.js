@@ -5,6 +5,7 @@ import {
   getDisplayMode,
   getLocale,
   getLocalePrefix,
+  getSupportedLocales,
   stripLocalePrefix,
 } from './core.js';
 import { runtimeState, getBootBit, setBootIsBackInTime } from './state.js';
@@ -26,21 +27,18 @@ export const safeTry = (fn, fb) => {
     return fb;
   }
 };
-const ATTRIBUTION_STORAGE_KEYS = [
-  'fa_url_source',
-  ...csv('medium,campaign,content,term').map((k) => `fa_utm_${k}`),
-];
+const ATTRIBUTION_STORAGE_KEYS = csv('url_source,utm_medium,utm_campaign,utm_content,utm_term').map(
+  (k) => `fa_${k}`
+);
 
 export const W = () => (typeof window < 'u' ? window : null);
 export const D = () => (typeof document < 'u' ? document : null);
 const SS = () => (typeof sessionStorage < 'u' ? sessionStorage : null);
 const LS = () => (typeof localStorage < 'u' ? localStorage : null);
 
-const withSession = (fn, fb = '') =>
-  safeTry(() => {
-    const s = SS();
-    return s ? fn(s) : fb;
-  }, fb);
+const getConsent = () => FootyConsent.getConsent();
+const parseJson = (s, fb = null) => (s ? safeTry(() => JSON.parse(s), fb) : fb);
+const withSession = (fn, fb = '') => safeTry(() => (SS() ? fn(SS()) : fb), fb);
 const getSess = (key) => withSession((s) => s.getItem(key) || '');
 const setSess = (key, value) =>
   withSession((s) => (value ? s.setItem(key, value) : s.removeItem(key)));
@@ -105,18 +103,17 @@ const CLICK_ID_MAP = kv(
  */
 function getAttributionContext() {
   const loc = W()?.location;
-  if (!loc || FootyConsent.getConsent() === 'denied') return emptyAttr();
+  if (!loc || getConsent() === 'denied') return emptyAttr();
   return safeTry(() => {
     const params = new URLSearchParams(loc.search);
     const g = (k) => params.get(k);
     let explicitUrlSource =
       trimLow(g('utm_source') || g('ref') || g('source') || g('referrer')) ||
-      Object.entries(CLICK_ID_MAP).find(([k]) => g(k))?.[1] ||
+      CLICK_ID_MAP[Object.keys(CLICK_ID_MAP).find(g)] ||
       '';
 
     const prevStoredSource = getSess('fa_url_source');
-    const refSource = resolveReferrerSource();
-    let urlSource = explicitUrlSource || prevStoredSource || refSource;
+    let urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
     let isChallengeFallback = false;
     if (!urlSource) {
       const rawC = readRawChallengeParam();
@@ -160,8 +157,8 @@ export const getUrlSource = () => getAttributionContext().urlSource;
 
 // ── Visitor & Session Identification ─────────────────────
 function getOrCreateStorageId(storage, key, prefix) {
-  if (FootyConsent.getConsent() !== 'granted') return null;
-  let id = safeTry(() => storage?.getItem(key), null) || null;
+  if (getConsent() !== 'granted') return null;
+  let id = safeTry(() => storage?.getItem(key));
   if (!id) {
     id =
       (typeof crypto < 'u' && crypto.randomUUID?.()) ||
@@ -326,7 +323,6 @@ const GAME_START_TRIGGER_EVENTS = new Set([
   'extra_life',
   'game_end',
 ]);
-const SOLO_GAMEPLAY_EVENTS = new Set(['game_start', ...GAME_START_TRIGGER_EVENTS]);
 
 export const isPassAndPlayActive = () =>
   safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
@@ -344,17 +340,20 @@ const OFFLINE_Q_MAX = 100;
 const n0 = (v) => (typeof v === 'number' ? v : 0);
 const isOffLine = () => typeof navigator < 'u' && navigator?.onLine === false;
 const isEv = (it) => isAStr(it?.eventName) && it.eventName;
-const rmOfflineQ = () => safeTry(() => LS()?.removeItem(OFFLINE_Q_KEY));
+const ls = (m, ...a) => safeTry(() => LS()?.[m](...a), null);
+const rmOfflineQ = () => ls('removeItem', OFFLINE_Q_KEY);
+const getOfflineQRaw = () => ls('getItem', OFFLINE_Q_KEY);
+const writeOfflineQ = (q) => ls('setItem', OFFLINE_Q_KEY, JSON.stringify(q.slice(-OFFLINE_Q_MAX)));
+const isValidOfflineEv = (it, now) => isEv(it) && now - Date.parse(it.timestamp) <= 6048e5;
+const parseOfflineQ = () => {
+  const raw = getOfflineQRaw(),
+    items = parseJson(raw);
+  return isAArr(items) ? items : (raw && rmOfflineQ(), null);
+};
 const readOfflineQ = () => {
-  const raw = safeTry(() => LS()?.getItem(OFFLINE_Q_KEY));
-  if (!raw) return null;
-  const items = safeTry(() => JSON.parse(raw), null),
+  const items = parseOfflineQ(),
     now = Date.now();
-  return isAArr(items)
-    ? items
-        .filter((it) => isEv(it) && now - Date.parse(it.timestamp) <= 6048e5)
-        .slice(-OFFLINE_Q_MAX)
-    : (rmOfflineQ(), null);
+  return items ? items.filter((it) => isValidOfflineEv(it, now)).slice(-OFFLINE_Q_MAX) : null;
 };
 const PROTECTED_PRE_CONSENT_EVENTS = new Set(
   csv(
@@ -390,8 +389,7 @@ const persistPreConsentQueue = () =>
 function hydratePreConsentQueue() {
   if (preConsentHydrated) return;
   preConsentHydrated = true;
-  const raw = getSess(PRE_CONSENT_QUEUE_KEY),
-    parsed = raw && safeTry(() => JSON.parse(raw));
+  const parsed = parseJson(getSess(PRE_CONSENT_QUEUE_KEY));
   if (isAArr(parsed)) {
     for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
       if (isAArr(it) && isAStr(it[0]) && it[0]) {
@@ -412,13 +410,14 @@ const batchBytes = (events) => {
 };
 
 function canDispatchAnalytics(allowDisabled) {
+  const win = W();
   if (
-    (!allowDisabled && W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true) ||
+    (!allowDisabled && win?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true) ||
     !FEEDBACK_WEBHOOK_URL ||
     FEEDBACK_WEBHOOK_URL.includes('XXXX')
   )
     return false;
-  const loc = W()?.location;
+  const loc = win?.location;
   return !(
     loc &&
     (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
@@ -426,7 +425,7 @@ function canDispatchAnalytics(allowDisabled) {
 }
 
 const stripOfflineMeta = (e) => {
-  if (!isAObj(e) || (!('_oqId' in e) && !('_oqRaw' in e))) return e;
+  if (!isAObj(e) || !('_oqId' in e || '_oqRaw' in e)) return e;
   const clean = { ...e };
   delete clean._oqId;
   delete clean._oqRaw;
@@ -457,8 +456,7 @@ const nextOfflineQId = () =>
 
 const hasOfflineQId = (e) => isAStr(e?._oqId) && !!e._oqId;
 
-const readOfflineReplayLock = () =>
-  safeTry(() => JSON.parse(LS()?.getItem(OFFLINE_Q_LOCK_KEY) || 'null'), null);
+const readOfflineReplayLock = () => parseJson(ls('getItem', OFFLINE_Q_LOCK_KEY));
 
 const acquireOfflineReplayLock = () => {
   if (activeReplayLockToken) return null;
@@ -466,9 +464,7 @@ const acquireOfflineReplayLock = () => {
     existing = readOfflineReplayLock();
   if (isAObj(existing) && typeof existing.exp === 'number' && existing.exp > now) return null;
   const token = nextOfflineQId();
-  safeTry(() =>
-    LS()?.setItem(OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }))
-  );
+  ls('setItem', OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }));
   const stored = readOfflineReplayLock();
   if (isAObj(stored) && isAStr(stored.token) && stored.token !== token) return null;
   activeReplayLockToken = token;
@@ -477,76 +473,60 @@ const acquireOfflineReplayLock = () => {
 
 const releaseOfflineReplayLock = (token) => {
   if (!token || activeReplayLockToken !== token) return;
-  activeReplayLockToken = null;
-  activeReplayDeliveries = null;
+  activeReplayLockToken = activeReplayDeliveries = null;
   const stored = readOfflineReplayLock();
-  if (!isAObj(stored) || stored.token === token) {
-    safeTry(() => LS()?.removeItem(OFFLINE_Q_LOCK_KEY));
-  }
+  if (!isAObj(stored) || stored.token === token) ls('removeItem', OFFLINE_Q_LOCK_KEY);
 };
 
 const finalizeOfflineReplayLock = () => {
-  if (!activeReplayDeliveries) return;
   const token = activeReplayLockToken,
     deliveries = activeReplayDeliveries;
   activeReplayDeliveries = null;
-  if (!token) return;
-  if (deliveries.length) {
-    Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
-  } else {
-    releaseOfflineReplayLock(token);
-  }
+  if (!deliveries || !token) return;
+  if (deliveries.length) Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
+  else releaseOfflineReplayLock(token);
 };
 
 const persistOfflineQ = (events) => {
-  if (!events?.length || FootyConsent.getConsent() !== 'granted') return;
+  if (!events?.length || getConsent() !== 'granted') return;
   const q = readOfflineQ() || [];
   for (const e of events) {
     if (isEv(e)) q.push({ ...stripOfflineMeta(e), _oqId: nextOfflineQId() });
   }
-  safeTry(() => LS()?.setItem(OFFLINE_Q_KEY, JSON.stringify(q.slice(-OFFLINE_Q_MAX))));
+  writeOfflineQ(q);
 };
 
 const pruneOfflineQItems = (confirmedItems) => {
   if (!confirmedItems?.length) return;
-  if (FootyConsent.getConsent() !== 'granted') return rmOfflineQ();
-  const raw = safeTry(() => LS()?.getItem(OFFLINE_Q_KEY));
-  if (!raw) return;
-  const stored = safeTry(() => JSON.parse(raw), null);
-  if (!isAArr(stored)) return rmOfflineQ();
+  if (getConsent() !== 'granted') return rmOfflineQ();
+  const stored = parseOfflineQ();
+  if (!stored) return;
   const confirmedIds = new Set(),
     confirmedLegacy = new Map();
   for (const item of confirmedItems) {
-    if (isAStr(item._oqRaw) && item._oqRaw) {
-      confirmedLegacy.set(item._oqRaw, (confirmedLegacy.get(item._oqRaw) || 0) + 1);
-    } else if (hasOfflineQId(item)) {
-      confirmedIds.add(item._oqId);
-    }
+    const rawKey = item._oqRaw;
+    if (isAStr(rawKey) && rawKey)
+      confirmedLegacy.set(rawKey, (confirmedLegacy.get(rawKey) || 0) + 1);
+    else if (hasOfflineQId(item)) confirmedIds.add(item._oqId);
   }
   const now = Date.now(),
     remaining = [];
   for (const it of stored) {
-    if (!isEv(it) || now - Date.parse(it.timestamp) > 6048e5) continue;
-    if (hasOfflineQId(it) && confirmedIds.has(it._oqId)) {
-      confirmedIds.delete(it._oqId);
-      continue;
-    }
+    if (!isValidOfflineEv(it, now)) continue;
+    if (hasOfflineQId(it) && confirmedIds.delete(it._oqId)) continue;
     if (!hasOfflineQId(it) && confirmedLegacy.size) {
       const key = safeTry(() => JSON.stringify(it), ''),
         cnt = confirmedLegacy.get(key) || 0;
       if (cnt > 0) {
-        if (cnt === 1) confirmedLegacy.delete(key);
-        else confirmedLegacy.set(key, cnt - 1);
+        if (cnt > 1) confirmedLegacy.set(key, cnt - 1);
+        else confirmedLegacy.delete(key);
         continue;
       }
     }
     remaining.push(it);
   }
-  if (!remaining.length) {
-    rmOfflineQ();
-  } else if (FootyConsent.getConsent() === 'granted') {
-    safeTry(() => LS()?.setItem(OFFLINE_Q_KEY, JSON.stringify(remaining.slice(-OFFLINE_Q_MAX))));
-  }
+  if (remaining.length) writeOfflineQ(remaining);
+  else rmOfflineQ();
 };
 
 async function validateBatchResponse(res) {
@@ -558,40 +538,33 @@ async function validateBatchResponse(res) {
     return false;
   }
   let data;
-  if (typeof res.text === 'function') {
+  if (isAnalyticsFn(res.text)) {
     const raw = await res.text();
     if (!isAStr(raw) || !raw.trim()) return true;
-    data = safeTry(() => JSON.parse(raw), null);
-    if (!isAObj(data)) return false;
-  } else if (typeof res.json === 'function') {
+    data = parseJson(raw);
+  } else if (isAnalyticsFn(res.json)) {
     data = await res.json();
     if (data == null) return true;
-    if (!isAObj(data)) return false;
   } else {
     return true;
   }
-  if (data.status === 'error' || data.code === 'lock_timeout' || data.retryable === true) {
-    return false;
-  }
-  return data.status === 'success' || data.status === 'ignored' || data.status === undefined;
+  return (
+    isAObj(data) &&
+    data.code !== 'lock_timeout' &&
+    data.retryable !== true &&
+    ['success', 'ignored', undefined].includes(data.status)
+  );
 }
 
 function dispatchBatchPayload(chunkEvents, useBeacon) {
   const serializedPayload = serializeBatchEnvelope(chunkEvents);
   const replayItems = [],
     liveEvents = [];
-  for (const ev of chunkEvents) {
-    if (hasOfflineQId(ev)) replayItems.push(ev);
-    else liveEvents.push(ev);
-  }
-  const onResult = (delivered) => {
-    if (delivered) {
-      if (replayItems.length) pruneOfflineQItems(replayItems);
-    } else if (liveEvents.length) {
-      persistOfflineQ(liveEvents);
-    }
-    return delivered;
-  };
+  for (const ev of chunkEvents) (hasOfflineQId(ev) ? replayItems : liveEvents).push(ev);
+  const onResult = (delivered) => (
+    delivered ? pruneOfflineQItems(replayItems) : persistOfflineQ(liveEvents),
+    delivered
+  );
   const onErr = (err) => (console.error('Track:', err), onResult(false));
   let p;
   if (
@@ -636,7 +609,7 @@ export function flushAnalyticsBatch(options = {}) {
   clearBatchFlushTimer();
   const useBeacon = !!(options?.useBeacon || pendingBatchUseBeacon);
   pendingBatchUseBeacon = false;
-  const consent = FootyConsent.getConsent();
+  const consent = getConsent();
   if (consent === 'denied') rmOfflineQ();
 
   if (consent !== 'granted' || !outboundBatchQueue.length || !canDispatchAnalytics()) {
@@ -646,8 +619,7 @@ export function flushAnalyticsBatch(options = {}) {
 
   const pending = outboundBatchQueue.splice(0);
   if (isOffLine()) {
-    const livePending = pending.filter((e) => !hasOfflineQId(e));
-    if (livePending.length) persistOfflineQ(livePending);
+    persistOfflineQ(pending.filter((e) => !hasOfflineQId(e)));
     return 0;
   }
   let sentChunks = 0,
@@ -705,10 +677,10 @@ function enqueueAnalyticsEvent(payload, useBeacon, forceFlush) {
     return;
   }
   if (!batchHoldDepth && batchFlushTimer === null && typeof setTimeout === 'function') {
-    batchFlushTimer = setTimeout(() => {
-      batchFlushTimer = null;
-      flushAnalyticsBatch();
-    }, BATCH_FLUSH_DELAY_MS);
+    batchFlushTimer = setTimeout(
+      () => ((batchFlushTimer = null), flushAnalyticsBatch()),
+      BATCH_FLUSH_DELAY_MS
+    );
   }
 }
 
@@ -726,18 +698,12 @@ export function withEventHold(fn, beforeFlush) {
 }
 
 export function replayOfflineTelemetryQueue() {
-  const c = FootyConsent.getConsent();
+  const c = getConsent();
   if (c === 'denied') return (rmOfflineQ(), 0);
-  if (c !== 'granted' || isOffLine()) return 0;
-  if (!safeTry(() => LS()?.getItem(OFFLINE_Q_KEY))) return 0;
-  const token = acquireOfflineReplayLock();
+  const token = c === 'granted' && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
   if (!token) return 0;
   const valid = readOfflineQ();
-  if (!valid?.length) {
-    if (valid) rmOfflineQ();
-    releaseOfflineReplayLock(token);
-    return 0;
-  }
+  if (!valid?.length) return (valid && rmOfflineQ(), releaseOfflineReplayLock(token), 0);
   activeReplayDeliveries = [];
   try {
     withBatchHold(() => {
@@ -780,7 +746,7 @@ export function clearPreConsentEvents() {
 }
 
 export function flushPreConsentEvents() {
-  if (FootyConsent.getConsent() !== 'granted') return;
+  if (getConsent() !== 'granted') return;
   hydratePreConsentQueue();
   const queued = preConsentQueue.slice();
   clearPreConsentEvents();
@@ -812,7 +778,8 @@ export const detachGameStartListeners = () => toggleStartListeners('removeEventL
 
 export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const isOff = !!activeReplayItemMeta;
-  if (SOLO_GAMEPLAY_EVENTS.has(eventName) && !isOff && isPassAndPlayActive()) {
+  const isStart = eventName === 'game_start';
+  if ((isStart || GAME_START_TRIGGER_EVENTS.has(eventName)) && !isOff && isPassAndPlayActive()) {
     return;
   }
   params = isAObj(params) ? params : {};
@@ -830,8 +797,8 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     return;
   }
   const isPageView = eventName === 'page_view';
-  const isStart = eventName === 'game_start';
-  const consent = FootyConsent.getConsent();
+  const ts = queuedTimestamp || nowIso();
+  const consent = getConsent();
   if (consent !== 'granted') {
     if (consent === 'denied') {
       clearPreConsentEvents();
@@ -849,11 +816,11 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       preConsentQueue.push([
         eventName,
         { ...params, ...resolveEventMeta(getActiveGameMetadata()) },
-        queuedTimestamp || nowIso(),
+        ts,
       ]);
       persistPreConsentQueue();
-      if (isPageView) hasQueuedPageView = true;
-      if (isStart) hasQueuedGameStart = true;
+      hasQueuedPageView ||= isPageView;
+      hasQueuedGameStart ||= isStart;
     }
     return;
   }
@@ -947,7 +914,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     referrer: D()?.referrer || '',
     method: params.method || '',
     shareUrl,
-    timestamp: queuedTimestamp || nowIso(),
+    timestamp: ts,
   };
 
   const EXTRA_EVENT_KEYS =
@@ -960,10 +927,8 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   for (const k of EXTRA_EVENT_KEYS) {
     if (params[k] !== undefined) payload[k] = params[k];
   }
-  if (payload.league_id === undefined) {
-    const fallbackLeague = params.leagueId ?? meta.league_id;
-    if (fallbackLeague) payload.league_id = fallbackLeague;
-  }
+  const fbLeague = params.leagueId || meta.league_id;
+  if (payload.league_id === undefined && fbLeague) payload.league_id = fbLeague;
   if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
     payload.is_replay = true;
   }
@@ -999,9 +964,8 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         [csv('utmMedium,utmCampaign,utmContent,utmTerm,shareChannel,shareUrl'), 2],
       ]) {
         for (const pk of keys) {
-          if (!mode || (mode > 1 ? payload[pk] : payload[pk] !== undefined)) {
-            gtagParams[toSnake(pk)] = payload[pk];
-          }
+          const v = payload[pk];
+          if (!mode || (mode > 1 ? v : v !== undefined)) gtagParams[toSnake(pk)] = v;
         }
       }
       if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
@@ -1019,7 +983,7 @@ function detectGameStart(e) {
   if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
   const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
   if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
-  const c = FootyConsent.getConsent();
+  const c = getConsent();
   if (c === 'denied' || (c === null && hasQueuedGameStart)) return;
   trackEvent('game_start');
 }
@@ -1028,7 +992,7 @@ export const bindGameStartListeners = () => toggleStartListeners('addEventListen
 
 const DAY_RE = /_d(\d+)\.html$/i;
 
-export function resolveHeaderArchiveDaysAgo(control, direction, href) {
+function resolveHeaderArchiveDaysAgo(direction, href) {
   const h = stripQH(href);
   const m = h.match(DAY_RE);
   if (m) return +m[1];
@@ -1043,7 +1007,7 @@ export function resolveHeaderArchiveDaysAgo(control, direction, href) {
 
 export function trackHeaderArchiveNavClick(navControl, gId, href) {
   const dir = /back|prev/.test(navControl.id) ? 'prev' : 'next';
-  const daysAgo = resolveHeaderArchiveDaysAgo(navControl, dir, href);
+  const daysAgo = resolveHeaderArchiveDaysAgo(dir, href);
   if (daysAgo <= 0) return;
   trackEvent('archive_replay_click', {
     game_id: gId,
@@ -1055,16 +1019,15 @@ export function trackHeaderArchiveNavClick(navControl, gId, href) {
 // ── Language Switcher ────────────────────────────────────
 export function initLanguageSwitcher(containerId = 'lang-switcher') {
   runtimeState._initDelegatedAnalytics?.();
-  if (typeof FootyI18n > 'u') return;
-  const container = $id(containerId);
+  const i = typeof FootyI18n < 'u' && FootyI18n,
+    container = i && $id(containerId);
   if (!container || container.hasAttribute?.('data-preserve')) return;
-  const i = FootyI18n;
   container.innerHTML = i.renderLanguageSwitcher
     ? i
         .renderLanguageSwitcher()
         .replace(/^<div[^>]*>|<\/div>$/g, '')
         .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-    : csv('en,es')
+    : getSupportedLocales()
         .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
         .join('');
   for (const link of container.querySelectorAll?.('a') || []) {

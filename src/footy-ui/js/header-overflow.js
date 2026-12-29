@@ -1,5 +1,13 @@
 import '../css/header-overflow.css';
-import { $id, $el, getLocale, _tKey, createHeaderIconBtn } from './core.js';
+import {
+  $id,
+  $el,
+  getLocale,
+  isSupportedLocale,
+  normalizeLocale,
+  _tKey,
+  createHeaderIconBtn,
+} from './core.js';
 import { trackEvent } from './analytics.js';
 
 const _moreLabel = () => _tKey('ho_more', 'More options');
@@ -76,12 +84,12 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
       for (const a of langLinks) {
         const link = _hoMk('a', 'fa-overflow-item', 'menuitem');
         _hoAttr(link, 'href', a.getAttribute?.('href') || '#');
-        const txtLang = (a.textContent || '').trim().toLowerCase();
-        const targetLang =
+        const rawTargetLang =
           a.getAttribute?.('data-target-lang') ||
           a.getAttribute?.('hreflang') ||
           a.getAttribute?.('lang') ||
-          (txtLang === 'es' || txtLang === 'pt' ? txtLang : 'en');
+          (a.textContent || '').trim();
+        const targetLang = isSupportedLocale(rawTargetLang) ? normalizeLocale(rawTargetLang) : 'en';
         _hoAttr(link, 'data-target-lang', targetLang);
         link.textContent = _LANG_LABELS[targetLang] || targetLang.toUpperCase();
         link.addEventListener('click', (e) => {
