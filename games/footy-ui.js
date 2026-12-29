@@ -12477,6 +12477,7 @@
       return false;
     }
     if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
+    if (window.FootyPassAndPlay?.active || /[?&]mode=pass-and-play\b/i.test(search)) return false;
     return true;
   }
 
@@ -12561,14 +12562,7 @@
       });
 
       const mountTarget = opts.container || document.querySelector?.('main') || document.body;
-      const suggestionsEl = !opts.container && mountTarget?.querySelector?.('#fa-game-suggestions');
-      if (suggestionsEl && suggestionsEl.parentNode === mountTarget && mountTarget?.insertBefore) {
-        mountTarget.insertBefore(banner, suggestionsEl);
-      } else if (mountTarget?.appendChild) {
-        mountTarget.appendChild(banner);
-      } else if (mountTarget?.insertBefore) {
-        mountTarget.insertBefore(banner, mountTarget.firstChild || null);
-      }
+      mountTarget?.appendChild?.(banner);
     };
 
     const checkRollover = () => {
