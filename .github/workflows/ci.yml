@@ -118,6 +118,37 @@ jobs:
             tests/test_verify_outreach_leads.py \
             tests/test_video_hud_copy_i18n.py
 
+  localization-staging-seo-tests:
+    name: Localization, Staging & SEO Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Compile daily puzzles for staging parity
+        run: python3 fetch_daily.py --max-back-days 7
+
+      - name: Run localization, staging, and SEO test suites
+        run: |
+          python3 scripts/run_unittest.py --fail-on-skip --shard-tests \
+            tests/test_spanish_localization.py \
+            tests/test_pt_br_localization.py \
+            tests/test_stage_hosting_dist.py \
+            tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap
+
   js-tests:
     name: JavaScript Tests
     runs-on: ubuntu-latest
@@ -439,6 +470,7 @@ jobs:
     timeout-minutes: 5
     needs:
       - python-stdlib-tests
+      - localization-staging-seo-tests
       - js-tests
       - css-build-check
       - video-engine-build
@@ -449,6 +481,7 @@ jobs:
       - name: Fail if any upstream CI job did not succeed
         if: >-
           needs.python-stdlib-tests.result != 'success' ||
+          needs.localization-staging-seo-tests.result != 'success' ||
           needs.js-tests.result != 'success' ||
           needs.css-build-check.result != 'success' ||
           needs.video-engine-build.result != 'success' ||

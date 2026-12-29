@@ -3061,6 +3061,37 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
             guard.assert_no_errors("settings backup PT-BR fallback without modal i18n")
 
+    def test_pt_hubs_and_support_pages_hydration(self):
+        """PT-BR league/nation/club hubs and all 5 support pages load with HTTP 200, lang='pt-BR', and zero errors."""
+        pt_routes = (
+            "/pt/ligas/brasileirao/index.html",
+            "/pt/ligas/copa-libertadores/index.html",
+            "/pt/selecoes/brasil/index.html",
+            "/pt/selecoes/portugal/index.html",
+            "/pt/clubes/flamengo/index.html",
+            "/pt/about.html",
+            "/pt/contact.html",
+            "/pt/privacy.html",
+            "/pt/report-bug.html",
+            "/pt/terms.html",
+        )
+        page, guard = self._new_guarded_page()
+        for route in pt_routes:
+            with self.subTest(route=route):
+                guard.clear()
+                resp = page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                self.assertIsNotNone(resp, f"{route}: navigation response was None")
+                self.assertEqual(resp.status, 200, f"{route}: expected HTTP 200, got {resp.status}")
+                state = page.evaluate(
+                    """() => ({
+                        htmlLang: document.documentElement.lang,
+                        h1Text: document.querySelector('h1')?.textContent?.trim() || '',
+                    })"""
+                )
+                self.assertEqual(state["htmlLang"], "pt-BR", f"{route}: expected lang='pt-BR'")
+                self.assertTrue(state["h1Text"], f"{route}: expected non-empty <h1>")
+                guard.assert_no_errors(f"pt hub/support page {route}")
+
 
 if __name__ == "__main__":
     unittest.main()
