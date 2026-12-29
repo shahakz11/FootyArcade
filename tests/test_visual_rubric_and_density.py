@@ -280,10 +280,16 @@ _INSTALL_FETCH_TRACKER_JS = """() => {
 _WAIT_DEFERRED_STYLES_JS = """() => new Promise((resolve) => {
     const deadline = performance.now() + 3000;
     const step = () => {
-        const pending = Array.from(
+        const pendingStyles = Array.from(
             document.querySelectorAll('link[rel="stylesheet"][onload]')
         ).some((link) => link.media === 'print');
-        if (!pending || performance.now() >= deadline) {
+        const supportForm =
+            document.getElementById('report-bug-form') ||
+            document.getElementById('contact-form');
+        const pendingSupportCss = Boolean(
+            supportForm && supportForm.dataset.supportFormBound !== '1'
+        );
+        if ((!pendingStyles && !pendingSupportCss) || performance.now() >= deadline) {
             requestAnimationFrame(() => resolve(true));
             return;
         }
@@ -2020,13 +2026,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
-        # Pin browser clocks to the committed daily puzzle UTC date so post-00:00 UTC
-        # rollover banners (#fa-daily-rollover-banner) do not inject layout shift or push
-        # primary controls below the fold when CI runs after midnight on yesterday's HTML.
-        committed_puzzle_date = _get_embedded_puzzle_utc_date(
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
             "played_with", "games/played_with.html"
         )
-        committed_clock_iso = f"{committed_puzzle_date}T12:00:00Z"
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2044,6 +2047,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2052,7 +2056,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         page, guard = open_guarded_page(ctx)
-                        page.clock.install(time=committed_clock_iso)
 
                         for route in ALL_ROUTES:
                             guard.clear()
@@ -2272,14 +2275,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             guard.assert_no_errors(f"overlay:header_overflow_menu:{vp_label}")
 
                         # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                        played_with_puzzle_date = _get_embedded_puzzle_utc_date(
-                            "played_with", "games/played_with.html"
-                        )
-                        _seed_all_done_and_milestone_storage(page, today=played_with_puzzle_date)
+                        _seed_all_done_and_milestone_storage(page, today=embedded_puzzle_date)
                         result_page, result_guard = open_guarded_page(ctx)
                         try:
                             result_page.set_viewport_size(MOBILE_VIEWPORT)
-                            result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
                             result_page.goto(
                                 f"{base_url}/games/played_with.html",
                                 wait_until="load",
@@ -2437,6 +2436,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         service_workers="block",
                     )
                     try:
+                        motion_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(motion_ctx)
                         motion_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2445,7 +2445,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         motion_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         motion_page, motion_guard = open_guarded_page(motion_ctx)
-                        motion_page.clock.install(time=committed_clock_iso)
                         motion_guard.clear()
                         motion_page.goto(
                             f"{base_url}/games/played_with.html",
@@ -2514,6 +2513,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        desktop_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2522,7 +2522,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
-                        desktop_page.clock.install(time=committed_clock_iso)
                         for route in ALL_ROUTES:
                             desktop_guard.clear()
                             rkind = route_fold_kind(route)
@@ -2550,6 +2549,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        dark_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(dark_ctx)
                         dark_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2562,7 +2562,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         dark_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         dark_page, dark_guard = open_guarded_page(dark_ctx)
-                        dark_page.clock.install(time=committed_clock_iso)
                         for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                             dark_guard.clear()
                             dark_page.goto(f"{base_url}{route}", wait_until="load")
@@ -2583,6 +2582,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             reduced_motion="reduce",
                         )
                         try:
+                            hc_ctx.clock.install(time=embedded_puzzle_clock_iso)
                             install_external_route_blocker(hc_ctx)
                             hc_ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2595,7 +2595,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             )
                             hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                             hc_page, hc_guard = open_guarded_page(hc_ctx)
-                            hc_page.clock.install(time=committed_clock_iso)
                             for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                                 hc_guard.clear()
                                 hc_page.goto(f"{base_url}{route}", wait_until="load")

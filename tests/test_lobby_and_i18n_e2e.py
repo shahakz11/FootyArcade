@@ -1316,6 +1316,38 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 guard.assert_no_errors(f"lobby settings daily reminders {route}")
 
+    def _seed_lobby_comeback_repair_state(self, page) -> None:
+        """Install fixed UTC clock and seed localStorage for a repair_available comeback state."""
+        page.clock.install(time="2026-12-23T12:00:00Z")
+        page.add_init_script(
+            """
+            localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+                version: 1,
+                current: 3,
+                best: 5,
+                lastPlayedDate: '2026-12-21',
+                freezes: 0,
+                maxFreezes: 2,
+                lastEarnedAtStreak: 0,
+                frozenDates: [],
+                repairedDates: []
+            }));
+            localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                played: 3,
+                won: 3,
+                streak: 3,
+                bestStreak: 3,
+                lastPlayedDate: '2026-12-21',
+                lastPuzzleNum: 100,
+                history: {
+                    '98': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-19' },
+                    '99': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' },
+                    '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' }
+                }
+            }));
+            """
+        )
+
     def test_lobby_comeback_states_and_streak_risk_play_ctas_en_and_es(self):
         """Comeback pill/tag labels (repair_available, freeze_ready, frozen_grace) and streak-at-risk Play CTAs work in EN and ES."""
         comeback_cases = (
@@ -1496,6 +1528,200 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     f"{route}: clicking #stats-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
                 )
                 guard.assert_no_errors(f"stats streak-risk play CTA {route}")
+
+    def test_mobile_lobby_chrome_streak_repair_and_compact_counts_en_and_es(self):
+        """Mobile 320x568 and 390x667 EN/ES lobbies render compact streak-repair banner, short CTA copy, compact filter count, and zero overflow."""
+        viewports = (
+            {"width": 320, "height": 568},
+            {"width": 390, "height": 667},
+        )
+        locales = (
+            ("en", "/index.html", "/games/", "12/12", "/12"),
+            ("es", "/es/index.html", "/es/games/", "12 de 12", " de 12"),
+        )
+
+        for lang, route, expected_prefix, expected_compact, filtered_suffix in locales:
+            for viewport in viewports:
+                vp_label = f"{viewport['width']}x{viewport['height']}"
+                with self.subTest(lang=lang, route=route, viewport=vp_label):
+                    page, guard = self._new_guarded_page(viewport=viewport)
+                    self._seed_lobby_comeback_repair_state(page)
+                    page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                    self._wait_for_lobby_cards(page, 12)
+                    page.wait_for_function(
+                        """() => {
+                            const link = document.querySelector('link[href*="footy-lobby-deferred"]');
+                            return !link || (link.media === 'all' && Boolean(link.sheet));
+                        }""",
+                        timeout=5000,
+                    )
+
+                    banner = page.locator("#fa-streak-risk-banner")
+                    banner.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(
+                        banner.get_attribute("data-comeback-status"),
+                        "repair_available",
+                        f"{route} ({vp_label}): expected repair_available banner status",
+                    )
+
+                    banner_state = page.evaluate(
+                        """() => {
+                            const bannerEl = document.getElementById('fa-streak-risk-banner');
+                            const bannerStyle = getComputedStyle(bannerEl);
+                            const bannerRect = bannerEl.getBoundingClientRect();
+                            const shortEls = Array.from(
+                                bannerEl.querySelectorAll('.fa-streak-risk-cta-short')
+                            );
+                            const fullEls = Array.from(
+                                bannerEl.querySelectorAll('.fa-streak-risk-cta-full')
+                            );
+                            const remindEl = bannerEl.querySelector('.fa-streak-risk-remind-cta');
+                            const ctaEl = document.getElementById('fa-streak-comeback-cta');
+                            const ctaRect = ctaEl ? ctaEl.getBoundingClientRect() : null;
+                            const countEl = document.querySelector('.fa-filter-count[data-compact-count]');
+                            const countStyle = countEl ? getComputedStyle(countEl) : null;
+                            const countAfter = countEl ? getComputedStyle(countEl, '::after').content : '';
+                            return {
+                                flexDirection: bannerStyle.flexDirection,
+                                bannerHeight: bannerRect.height,
+                                shortCount: shortEls.length,
+                                shortDisplays: shortEls.map((el) => getComputedStyle(el).display),
+                                fullCount: fullEls.length,
+                                fullDisplays: fullEls.map((el) => getComputedStyle(el).display),
+                                remindPresent: Boolean(remindEl),
+                                remindDisplay: remindEl ? getComputedStyle(remindEl).display : null,
+                                ctaHeight: ctaRect ? ctaRect.height : 0,
+                                ctaAction: ctaEl?.getAttribute('data-comeback-action') || '',
+                                ctaHref: ctaEl?.getAttribute('href') || '',
+                                compactCountAttr: countEl?.getAttribute('data-compact-count') || '',
+                                countFontSize: countStyle ? countStyle.fontSize : '',
+                                countAfterContent: countAfter,
+                                scrollWidth: document.documentElement.scrollWidth,
+                                innerWidth: window.innerWidth,
+                            };
+                        }"""
+                    )
+
+                    self.assertEqual(
+                        banner_state["flexDirection"],
+                        "row",
+                        f"{route} ({vp_label}): #fa-streak-risk-banner must stay single-row",
+                    )
+                    self.assertLess(
+                        banner_state["bannerHeight"],
+                        72,
+                        f"{route} ({vp_label}): #fa-streak-risk-banner height {banner_state['bannerHeight']}px exceeded 72px",
+                    )
+                    self.assertGreater(
+                        banner_state["shortCount"],
+                        0,
+                        f"{route} ({vp_label}): expected .fa-streak-risk-cta-short elements",
+                    )
+                    for disp in banner_state["shortDisplays"]:
+                        self.assertNotEqual(
+                            disp,
+                            "none",
+                            f"{route} ({vp_label}): .fa-streak-risk-cta-short must be visible on mobile",
+                        )
+                    self.assertGreater(
+                        banner_state["fullCount"],
+                        0,
+                        f"{route} ({vp_label}): expected .fa-streak-risk-cta-full elements",
+                    )
+                    for disp in banner_state["fullDisplays"]:
+                        self.assertEqual(
+                            disp,
+                            "none",
+                            f"{route} ({vp_label}): .fa-streak-risk-cta-full must be hidden on mobile",
+                        )
+                    if banner_state["remindPresent"]:
+                        self.assertEqual(
+                            banner_state["remindDisplay"],
+                            "none",
+                            f"{route} ({vp_label}): .fa-streak-risk-remind-cta must be hidden on mobile",
+                        )
+
+                    self.assertGreaterEqual(
+                        banner_state["ctaHeight"],
+                        44,
+                        f"{route} ({vp_label}): #fa-streak-comeback-cta height {banner_state['ctaHeight']}px must be >= 44px",
+                    )
+                    self.assertEqual(
+                        banner_state["ctaAction"],
+                        "repair",
+                        f"{route} ({vp_label}): #fa-streak-comeback-cta data-comeback-action mismatch",
+                    )
+                    self.assertTrue(
+                        banner_state["ctaHref"].startswith(expected_prefix)
+                        and banner_state["ctaHref"].endswith("_d1.html"),
+                        f"{route} ({vp_label}): expected localized *_d1.html href, got {banner_state['ctaHref']!r}",
+                    )
+
+                    self.assertEqual(
+                        banner_state["compactCountAttr"],
+                        expected_compact,
+                        f"{route} ({vp_label}): data-compact-count mismatch",
+                    )
+                    self.assertEqual(
+                        banner_state["countFontSize"],
+                        "0px",
+                        f"{route} ({vp_label}): .fa-filter-count[data-compact-count] must set font-size: 0px on mobile",
+                    )
+                    self.assertIn(
+                        expected_compact,
+                        banner_state["countAfterContent"],
+                        f"{route} ({vp_label}): .fa-filter-count::after content mismatch: {banner_state['countAfterContent']!r}",
+                    )
+                    self.assertLessEqual(
+                        banner_state["scrollWidth"],
+                        banner_state["innerWidth"],
+                        f"{route} ({vp_label}): horizontal overflow detected ({banner_state['scrollWidth']} > {banner_state['innerWidth']})",
+                    )
+
+                    # Click a category filter chip and confirm compact count updates with zero horizontal overflow
+                    category_chip = page.locator(
+                        "#fa-lobby-filters button.fa-filter-chip[data-category='transfers']"
+                    )
+                    category_chip.wait_for(state="visible", timeout=5000)
+                    category_chip.click()
+                    page.wait_for_function(
+                        """(initialCount) => {
+                            const el = document.querySelector('.fa-filter-count[data-compact-count]');
+                            return Boolean(el) && el.getAttribute('data-compact-count') !== initialCount;
+                        }""",
+                        arg=expected_compact,
+                        timeout=5000,
+                    )
+                    post_filter = page.evaluate(
+                        """() => {
+                            const countEl = document.querySelector('.fa-filter-count[data-compact-count]');
+                            return {
+                                compactCountAttr: countEl?.getAttribute('data-compact-count') || '',
+                                scrollWidth: document.documentElement.scrollWidth,
+                                innerWidth: window.innerWidth,
+                            };
+                        }"""
+                    )
+                    self.assertTrue(
+                        post_filter["compactCountAttr"].endswith(filtered_suffix),
+                        f"{route} ({vp_label}): filtered data-compact-count mismatch: {post_filter['compactCountAttr']!r}",
+                    )
+                    self.assertLessEqual(
+                        post_filter["scrollWidth"],
+                        post_filter["innerWidth"],
+                        f"{route} ({vp_label}): horizontal overflow after filter click ({post_filter['scrollWidth']} > {post_filter['innerWidth']})",
+                    )
+
+                    # Click #fa-streak-comeback-cta and verify localized *_d1.html navigation without errors
+                    cta_btn = page.locator("#fa-streak-comeback-cta")
+                    with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                        cta_btn.click()
+                    nav_path = urlsplit(page.url).path
+                    self.assertTrue(
+                        nav_path.startswith(expected_prefix) and nav_path.endswith("_d1.html"),
+                        f"{route} ({vp_label}): clicking #fa-streak-comeback-cta navigated to unexpected path {nav_path!r}",
+                    )
+                    guard.assert_no_errors(f"mobile lobby streak repair {lang} {vp_label}")
 
     def test_lobby_utc_midnight_rollover_and_live_sync(self):
         """Open Lobby refreshes strip, cards, stats, and games.json across 00:00 UTC, storage, and pageshow."""
@@ -2570,6 +2796,54 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.assertEqual(oc_state["sampleCta"], "CRIAR DESAFIO ABERTO")
         self.assertTrue(oc_state["allHaveOcMode"])
         oc_guard.assert_no_errors("pt ?cat=open_challenge hydration")
+
+    def test_mobile_pt_lobby_overflow_and_layout_stability(self):
+        """/pt/index.html renders all 12 /pt/games/*.html cards with zero overflow and zero runtime errors at 320x568 and 390x667."""
+        viewports = (
+            {"width": 320, "height": 568},
+            {"width": 390, "height": 667},
+        )
+        for viewport in viewports:
+            vp_label = f"{viewport['width']}x{viewport['height']}"
+            with self.subTest(route="/pt/index.html", viewport=vp_label):
+                page, guard = self._new_guarded_page(viewport=viewport)
+                resp = page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
+                self.assertIsNotNone(
+                    resp, f"/pt/index.html ({vp_label}): navigation response was None"
+                )
+                self.assertEqual(
+                    resp.status,
+                    200,
+                    f"/pt/index.html ({vp_label}): expected HTTP 200, got {resp.status}",
+                )
+                page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
+                self._wait_for_lobby_cards(page, 12)
+
+                pt_state = page.evaluate(
+                    """() => ({
+                        scrollWidth: document.documentElement.scrollWidth,
+                        innerWidth: window.innerWidth,
+                        cards: Array.from(
+                            document.querySelectorAll('#games-grid a[data-card-primary]')
+                        ).map((el) => el.getAttribute('href') || ''),
+                    })"""
+                )
+                self.assertEqual(
+                    len(pt_state["cards"]),
+                    12,
+                    f"/pt/index.html ({vp_label}): expected 12 PT game cards, got {len(pt_state['cards'])}",
+                )
+                rendered_ids = {
+                    href.removeprefix("/pt/games/").removesuffix(".html")
+                    for href in pt_state["cards"]
+                }
+                self.assertEqual(rendered_ids, self.expected_game_ids)
+                self.assertLessEqual(
+                    pt_state["scrollWidth"],
+                    pt_state["innerWidth"],
+                    f"/pt/index.html ({vp_label}): horizontal overflow detected ({pt_state['scrollWidth']} > {pt_state['innerWidth']})",
+                )
+                guard.assert_no_errors(f"pt mobile lobby {vp_label}")
 
     def test_lang_switcher_en_es_pt_transitions(self):
         """#lang-switcher navigates EN -> ES -> PT-BR -> EN across lobby and game routes with updated <html lang>."""

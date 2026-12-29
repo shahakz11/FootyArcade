@@ -16,6 +16,7 @@ and dialog accessibility (``role="dialog"``, ``aria-modal="true"``, and
 
 from __future__ import annotations
 
+from pathlib import Path
 import re
 import unittest
 
@@ -1405,12 +1406,22 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             ("es/games/teammates.html?mode=pass-and-play", 390, 844, "#active-round-card", False),
         )
 
+        puzzle_html = (
+            Path(__file__).resolve().parent.parent / "games" / "more_or_less.html"
+        ).read_text(encoding="utf-8")
+        puzzle_date_match = re.search(r'PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"', puzzle_html)
+        embedded_clock_iso = (
+            f"{puzzle_date_match.group(1)}T12:00:00Z" if puzzle_date_match else None
+        )
+
         for route, width, height, anchor_sel, is_more_or_less in cases:
             context, page, guard = create_isolated_page(
                 self.browser,
                 viewport={"width": width, "height": height},
             )
             try:
+                if embedded_clock_iso:
+                    context.clock.install(time=embedded_clock_iso)
                 context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
                 page.goto(self.url_for(route), wait_until="domcontentloaded")
                 _assert_setup_visible_and_onboarding_suppressed(page)
@@ -1430,6 +1441,13 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
 
                 # Guess panel stays visible
                 expect(page.locator("#fa-guess-panel")).to_be_visible(timeout=5000)
+
+                # Dismiss the UTC rollover banner if the committed HTML's PUZZLE_DATE
+                # is behind UTC today so it doesn't shift the mobile above-the-fold check.
+                rollover_dismiss = page.locator("#fa-rollover-dismiss-btn")
+                if rollover_dismiss.count() > 0 and rollover_dismiss.is_visible():
+                    rollover_dismiss.click()
+                    expect(page.locator("#fa-daily-rollover-banner")).to_have_count(0, timeout=5000)
 
                 metrics = page.evaluate(
                     """(anchorSel) => {
