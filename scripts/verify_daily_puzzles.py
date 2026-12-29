@@ -32,6 +32,7 @@ Key Capabilities:
 """
 
 import hashlib
+import math
 import os
 import sys
 import json
@@ -15458,6 +15459,20 @@ def recompile_fixed_games(
     return recompiled
 
 
+def _parse_ai_outage_threshold(raw_value):
+    try:
+        value = float(raw_value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(
+            f"invalid --ai-outage-threshold value {raw_value!r}: expected a float in (0.0, 1.0]"
+        ) from exc
+    if not math.isfinite(value) or value <= 0.0 or value > 1.0:
+        raise argparse.ArgumentTypeError(
+            f"invalid --ai-outage-threshold value {raw_value!r}: must be in (0.0, 1.0]"
+        )
+    return value
+
+
 def main():
     start_time = time.time()
     parser = argparse.ArgumentParser(
@@ -15607,7 +15622,20 @@ def main():
         "--fail-on-ai-outage",
         action="store_true",
         default=False,
-        help="Exit non-zero when --ai-guard runs without GEMINI_API_KEY or when 100%% of AI checks return error/skipped.",
+        help=(
+            "Exit non-zero when --ai-guard runs without GEMINI_API_KEY, when 100%% of AI checks "
+            "return error/skipped (AI_OUTAGE), or when AI failure rate meets or exceeds "
+            "--ai-outage-threshold (AI_DEGRADED)."
+        ),
+    )
+    parser.add_argument(
+        "--ai-outage-threshold",
+        type=_parse_ai_outage_threshold,
+        default=0.5,
+        help=(
+            "Failure rate threshold in (0.0, 1.0] for classifying partial AI outages as "
+            "AI_DEGRADED when --ai-guard is active (default: 0.5)."
+        ),
     )
     parser.add_argument(
         "--exit-zero",
@@ -15911,21 +15939,31 @@ def main():
         and check["result"].get("status") == "skipped"
     )
 
+    ai_failure_count = ai_error_count + ai_skipped_count
+    ai_failure_rate = (
+        ai_failure_count / len(verifier.ai_checks) if len(verifier.ai_checks) > 0 else 0.0
+    )
+
     ai_outage = bool(
         args.ai_guard
         and (
             not has_ai_key
-            or (
-                len(verifier.ai_checks) > 0
-                and (ai_error_count + ai_skipped_count) == len(verifier.ai_checks)
-            )
+            or (len(verifier.ai_checks) > 0 and ai_failure_count == len(verifier.ai_checks))
         )
+    )
+    ai_degraded = bool(
+        args.ai_guard
+        and not ai_outage
+        and len(verifier.ai_checks) > 0
+        and ai_failure_rate >= args.ai_outage_threshold
     )
 
     if error_count > 0:
         overall_status = "PARTIAL_FIX" if fixes_count > 0 else "FAIL"
     elif ai_outage:
         overall_status = "AI_OUTAGE"
+    elif ai_degraded:
+        overall_status = "AI_DEGRADED"
     elif fixes_count > 0:
         overall_status = "FIXED"
     else:
@@ -15970,6 +16008,9 @@ def main():
             "aiErrorCount": ai_error_count,
             "aiSkippedCount": ai_skipped_count,
             "aiOutage": ai_outage,
+            "aiDegraded": ai_degraded,
+            "aiFailureRate": round(ai_failure_rate, 4),
+            "aiOutageThreshold": args.ai_outage_threshold,
             "issues": verifier.issues,
             "fixes": verifier.fixes,
             "ai_checks": verifier.ai_checks,
@@ -15987,7 +16028,7 @@ def main():
             f"Status: {overall_status} | "
             f"Games: {', '.join(puzzles_verified.keys())} | "
             f"Errors: {error_count}, Warnings: {warning_count}, Fixes: {fixes_count} | "
-            f"AI Checks: {len(verifier.ai_checks)}"
+            f"AI Checks: {len(verifier.ai_checks)} ({ai_error_count} errors, {ai_skipped_count} skipped)"
         )
         # Collect any flagged discrepancies and suggestions for the 'Puzzle Review' sheet
         flagged_reviews = []
@@ -16052,7 +16093,7 @@ def main():
 
     if not args.exit_zero and (
         overall_status == "FAIL"
-        or (ai_outage and args.fail_on_ai_outage)
+        or ((ai_outage or ai_degraded) and args.fail_on_ai_outage)
         or (args.report_sheet and webhook_required and not webhook_ok)
     ):
         sys.exit(1)

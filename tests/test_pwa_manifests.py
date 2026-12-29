@@ -384,8 +384,9 @@ class TestPwaManifests(unittest.TestCase):
             )
 
     def test_shortcuts_targets_localized_and_redirect_free(self) -> None:
-        """Both manifests define localized shortcuts whose targets exist and avoid firebase.json redirects."""
+        """All manifests define 4 localized shortcuts in canonical order whose targets exist and avoid firebase.json redirects."""
         redirect_sources = _load_firebase_redirect_sources()
+        expected_shortcut_ids = ["top_transfers", "player_chain", "linem_up", "club_connect"]
 
         for spec in self.MANIFEST_SPECS:
             manifest = json.loads((REPO_ROOT / spec["rel_path"]).read_text(encoding="utf-8"))
@@ -396,11 +397,13 @@ class TestPwaManifests(unittest.TestCase):
             )
 
             shortcuts = manifest.get("shortcuts", [])
-            self.assertGreaterEqual(
-                len(shortcuts), 3, f"Expected >=3 shortcuts in {spec['rel_path']}"
+            self.assertEqual(
+                len(shortcuts),
+                len(expected_shortcut_ids),
+                f"Expected {len(expected_shortcut_ids)} shortcuts in {spec['rel_path']}",
             )
-            self.assertLessEqual(len(shortcuts), 4, f"Expected <=4 shortcuts in {spec['rel_path']}")
 
+            shortcut_game_ids = []
             for sc in shortcuts:
                 self.assertTrue(sc.get("name"), f"Shortcut missing name in {spec['rel_path']}")
                 self.assertTrue(
@@ -414,6 +417,7 @@ class TestPwaManifests(unittest.TestCase):
                 resolved = urlparse(urljoin(spec["url"], url))
                 query = parse_qs(resolved.query)
                 game_id = Path(resolved.path).stem
+                shortcut_game_ids.append(game_id)
                 self.assertEqual(
                     query.get("utm_source"),
                     ["pwa"],
@@ -448,6 +452,12 @@ class TestPwaManifests(unittest.TestCase):
                     )
                     w, h = _read_png_dimensions(sc_icon_path)
                     self.assertEqual(f"{w}x{h}", sc_icon.get("sizes"))
+
+            self.assertEqual(
+                shortcut_game_ids,
+                expected_shortcut_ids,
+                f"Shortcut order/IDs mismatch in {spec['rel_path']}",
+            )
 
     def test_screenshots_narrow_and_wide_under_assets_pwa(self) -> None:
         """Both manifests provide valid narrow and wide PNG screenshots matching manifest theme polarity."""

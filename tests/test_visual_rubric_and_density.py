@@ -280,10 +280,16 @@ _INSTALL_FETCH_TRACKER_JS = """() => {
 _WAIT_DEFERRED_STYLES_JS = """() => new Promise((resolve) => {
     const deadline = performance.now() + 3000;
     const step = () => {
-        const pending = Array.from(
+        const pendingStyles = Array.from(
             document.querySelectorAll('link[rel="stylesheet"][onload]')
         ).some((link) => link.media === 'print');
-        if (!pending || performance.now() >= deadline) {
+        const supportForm =
+            document.getElementById('report-bug-form') ||
+            document.getElementById('contact-form');
+        const pendingSupportCss = Boolean(
+            supportForm && supportForm.dataset.supportFormBound !== '1'
+        );
+        if ((!pendingStyles && !pendingSupportCss) || performance.now() >= deadline) {
             requestAnimationFrame(() => resolve(true));
             return;
         }
@@ -2041,6 +2047,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2269,14 +2276,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             guard.assert_no_errors(f"overlay:header_overflow_menu:{vp_label}")
 
                         # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                        played_with_puzzle_date = _get_embedded_puzzle_utc_date(
-                            "played_with", "games/played_with.html"
-                        )
-                        _seed_all_done_and_milestone_storage(page, today=played_with_puzzle_date)
+                        _seed_all_done_and_milestone_storage(page, today=embedded_puzzle_date)
                         result_page, result_guard = open_guarded_page(ctx)
                         try:
                             result_page.set_viewport_size(MOBILE_VIEWPORT)
-                            result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
                             result_page.goto(
                                 f"{base_url}/games/played_with.html",
                                 wait_until="load",
@@ -2434,6 +2437,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         service_workers="block",
                     )
                     try:
+                        motion_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(motion_ctx)
                         motion_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2511,6 +2515,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        desktop_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2547,6 +2552,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        dark_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(dark_ctx)
                         dark_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2580,6 +2586,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             reduced_motion="reduce",
                         )
                         try:
+                            hc_ctx.clock.install(time=embedded_puzzle_clock_iso)
                             install_external_route_blocker(hc_ctx)
                             hc_ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'granted');"
