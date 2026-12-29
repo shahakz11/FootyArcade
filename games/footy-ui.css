@@ -46,54 +46,54 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700.woff2?v=174) format("woff2");
+  src: url(./fonts/barlow-condensed-700.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700-italic.woff2?v=174) format("woff2");
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800.woff2?v=174) format("woff2");
+  src: url(./fonts/barlow-condensed-800.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800-italic.woff2?v=174) format("woff2");
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-400.woff2?v=174) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-600.woff2?v=174) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-700.woff2?v=174) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=175) format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=174) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=175) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1131,54 +1131,6 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 }
 :is(#fa-lives-bar, #status-hud) div:has(> #fa-oc-lobby-btn) {
   flex-wrap: wrap;
-}
-.fa-game-matchday-pill-wrap {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  max-width: 100%;
-}
-.fa-game-matchday-pill {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 8px;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  background-color: #ecfdf5;
-  border: 1px solid rgba(5, 150, 105, 0.32);
-  color: #065f46;
-  font-family: "Plus Jakarta Sans", var(--fa-font-body, sans-serif);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.25;
-  max-width: 100%;
-  box-sizing: border-box;
-  text-align: center;
-}
-:root[data-theme=dark] .fa-game-matchday-pill {
-  background-color: rgba(16, 185, 129, 0.14);
-  border-color: rgba(52, 211, 153, 0.38);
-  color: #6ee7b7;
-}
-.fa-game-matchday-pill-hook {
-  font-family: "Barlow Condensed", var(--fa-font-headline, sans-serif);
-  font-size: 0.82rem;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.fa-game-matchday-pill-sep {
-  opacity: 0.55;
-}
-.fa-game-matchday-pill-clash {
-  color: #0f172a;
-  font-weight: 600;
-}
-:root[data-theme=dark] .fa-game-matchday-pill-clash {
-  color: #e2e8f0;
 }
 
 /* src/footy-ui/css/daily-progress.css */

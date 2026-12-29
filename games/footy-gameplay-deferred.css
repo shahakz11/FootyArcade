@@ -377,6 +377,54 @@ input.fa-has-clear-btn {
     box-sizing: border-box;
   }
 }
+.fa-game-matchday-pill-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+}
+.fa-game-matchday-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: #ecfdf5;
+  border: 1px solid rgba(5, 150, 105, 0.32);
+  color: #065f46;
+  font-family: "Plus Jakarta Sans", var(--fa-font-body, sans-serif);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+:root[data-theme=dark] .fa-game-matchday-pill {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+.fa-game-matchday-pill-hook {
+  font-family: "Barlow Condensed", var(--fa-font-headline, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.fa-game-matchday-pill-sep {
+  opacity: 0.55;
+}
+.fa-game-matchday-pill-clash {
+  color: #0f172a;
+  font-weight: 600;
+}
+:root[data-theme=dark] .fa-game-matchday-pill-clash {
+  color: #e2e8f0;
+}
 
 /* src/footy-ui/css/gameplay-deferred.css */
 :root {
