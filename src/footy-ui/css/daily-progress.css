@@ -241,6 +241,9 @@ html[lang^='pt'] .fa-offline-pill {
   border-width: 2px;
   border-left-width: 5px;
 }
+main:has(#fa-pnp-hud) > .fa-rollover-banner {
+  display: none;
+}
 @media (max-width: 639px) {
   .fa-rollover-banner {
     position: relative;

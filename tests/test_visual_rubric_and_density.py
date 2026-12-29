@@ -2020,6 +2020,16 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
+        # Keep steady-state visual rubric sweeps deterministic after 00:00 UTC before
+        # daily puzzle HTMLs are recompiled: align window.PUZZLE_DATE to today's UTC date
+        # so the stale-tab daily rollover banner does not spuriously inject during CLS/fold audits.
+        rollover_sync_init_js = (
+            "Object.defineProperty(window, 'PUZZLE_DATE', {"
+            "get() { return new Date().toISOString().slice(0, 10); },"
+            "set() {},"
+            "configurable: true,"
+            "});"
+        )
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2040,7 +2050,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            + htp_seen_init_js
+                            + rollover_sync_init_js
                         )
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
@@ -2508,7 +2520,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            + htp_seen_init_js
+                            + rollover_sync_init_js
                         )
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
