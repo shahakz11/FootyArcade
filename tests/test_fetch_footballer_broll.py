@@ -635,5 +635,446 @@ class TestFfmpegCommandsAndPipeline(unittest.TestCase):
             )
 
 
+def _make_textured_photo(height: int = 80, width: int = 45) -> list[list[float]]:
+    """Builds a rich non-periodic 2D textured photo (simulating a footballer portrait)."""
+    import math
+
+    grid: list[list[float]] = []
+    for y in range(height):
+        row: list[float] = []
+        for x in range(width):
+            # Layered blobs + smooth gradients + sharp jersey-like edges
+            val = (
+                110.0
+                + 45.0 * math.sin(x * 0.27) * math.cos(y * 0.19)
+                + 35.0 * math.cos((x - 18) * 0.14 + (y - 35) * 0.11)
+            )
+            if 14 <= x <= 30 and 22 <= y <= 55:
+                val += 40.0
+            if (x - 22) ** 2 + (y - 16) ** 2 <= 36:
+                val = 210.0
+            row.append(max(20.0, min(240.0, val)))
+        grid.append(row)
+    return grid
+
+
+def _warp_photo_ken_burns(
+    photo: list[list[float]],
+    *,
+    scale: float = 1.0,
+    dx: float = 0.0,
+    dy: float = 0.0,
+) -> list[list[float]]:
+    """Applies a pure 2D zoom + pan Ken Burns transform to a still photo."""
+    h = len(photo)
+    w = len(photo[0])
+    cy = (h - 1) * 0.5
+    cx = (w - 1) * 0.5
+    inv_s = 1.0 / scale
+    out: list[list[float]] = []
+    for y in range(h):
+        row: list[float] = []
+        for x in range(w):
+            sy = cy + (y - cy - dy) * inv_s
+            sx = cx + (x - cx - dx) * inv_s
+            row.append(fb._bilinear_sample(photo, sy, sx))
+        out.append(row)
+    return out
+
+
+def _make_real_dynamic_action_frames(
+    count: int = 5, height: int = 80, width: int = 45
+) -> list[list[list[float]]]:
+    """
+    Simulates genuine on-pitch football action: a moving pitch/crowd camera view with
+    an independently moving player silhouette and ball moving in opposite/non-rigid
+    trajectories so no single global zoom/pan can cancel the motion.
+    """
+    frames: list[list[list[float]]] = []
+    for t in range(count):
+        # Moving stadium pitch/crowd background (prevents false static corner watermark)
+        bg = [
+            [90.0 + 40.0 * (((x + y + t * 5) % 14) / 13.0) for x in range(width)]
+            for y in range(height)
+        ]
+        px = 8 + t * 6
+        py = 22 + (t % 2) * 5
+        bx = 36 - t * 6
+        by = 60 - t * 6
+        for y in range(height):
+            for x in range(width):
+                # Player body moving right
+                if px <= x <= px + 10 and py <= y <= py + 22:
+                    bg[y][x] = 235.0 if ((x + y + t * 3) % 4 < 2) else 35.0
+                # Football moving left & up
+                if (x - bx) ** 2 + (y - by) ** 2 <= 16:
+                    bg[y][x] = 245.0
+        frames.append(bg)
+    return frames
+
+
+class TestKenBurnsAndActionContentFiltering(unittest.TestCase):
+    def test_rejects_ken_burns_zoom_only_video(self):
+        photo = _make_textured_photo(height=80, width=45)
+        frames = [
+            _warp_photo_ken_burns(photo, scale=1.0 + 0.04 * t, dx=0.0, dy=0.0) for t in range(5)
+        ]
+        ok, reason = fb.analyze_sampled_frames(frames)
+        self.assertFalse(ok, "Expected zoom-only Ken Burns video to be rejected")
+        self.assertIn("Ken Burns", reason)
+
+    def test_rejects_ken_burns_zoom_and_pan_video(self):
+        photo = _make_textured_photo(height=80, width=45)
+        frames = [
+            _warp_photo_ken_burns(photo, scale=1.0 + 0.03 * t, dx=0.9 * t, dy=-0.6 * t)
+            for t in range(5)
+        ]
+        ok, reason = fb.analyze_sampled_frames(frames)
+        self.assertFalse(ok, "Expected zoom+pan Ken Burns video to be rejected")
+        self.assertIn("Ken Burns", reason)
+
+    def test_rejects_multi_photo_ken_burns_slideshow(self):
+        photo_a = _make_textured_photo(height=80, width=45)
+        # Second distinct photo (inverted brightness)
+        photo_b = [[255.0 - val for val in row] for row in photo_a]
+        frames = [
+            _warp_photo_ken_burns(photo_a, scale=1.0, dx=0.0, dy=0.0),
+            _warp_photo_ken_burns(photo_a, scale=1.04, dx=0.5, dy=0.0),
+            _warp_photo_ken_burns(photo_b, scale=1.0, dx=0.0, dy=0.0),
+            _warp_photo_ken_burns(photo_b, scale=1.04, dx=-0.5, dy=0.0),
+            _warp_photo_ken_burns(photo_b, scale=1.08, dx=-1.0, dy=0.0),
+        ]
+        ok, reason = fb.analyze_sampled_frames(frames)
+        self.assertFalse(ok, "Expected multi-photo Ken Burns slideshow to be rejected")
+        self.assertIn("Ken Burns", reason)
+
+    def test_accepts_real_dynamic_football_action_motion(self):
+        frames = _make_real_dynamic_action_frames(count=5, height=80, width=45)
+        ok, reason = fb.analyze_sampled_frames(frames)
+        self.assertTrue(ok, f"Expected real dynamic action frames to pass, got: {reason}")
+
+    def test_rejects_interviews_podcasts_slideshows_gaming_and_unrelated_footage(self):
+        bad_cases = [
+            (
+                {"title": "Kylian Mbappe post-match interview about Real Madrid"},
+                "talking_head_or_interview",
+            ),
+            (
+                {"title": "Lamine Yamal speaks on Champions League studio talk"},
+                "talking_head_or_interview",
+            ),
+            (
+                {"title": "Pedri photo dump slideshow 2026"},
+                "static_slideshow_or_photo",
+            ),
+            (
+                {"title": "Erling Haaland 4K wallpaper portrait photo"},
+                "static_slideshow_or_photo",
+            ),
+            (
+                {"title": "Jude Bellingham FIFA 25 career mode pack opening"},
+                "non_match_gameplay",
+            ),
+            (
+                {"title": "Football Manager 26 wonderkid tier list"},
+                "non_match_gameplay",
+            ),
+            (
+                {"title": "Erling Haaland luxury car collection house tour"},
+                "non_action_graphic_or_lifestyle",
+            ),
+            (
+                {"title": "Cooking pasta in Madrid travel vlog", "tags": ["food", "vlog"]},
+                "unrelated non-football content",
+            ),
+        ]
+        for overrides, expected_substr in bad_cases:
+            entry = {
+                "webpage_url": "https://www.youtube.com/shorts/action999",
+                "extractor": "youtube",
+                "title": overrides.get("title", "Football clip"),
+                "description": overrides.get("description", ""),
+                "uploader": "SportsCam",
+                "tags": overrides.get("tags", []),
+                "width": 1080,
+                "height": 1920,
+                "duration": 18,
+            }
+            ok, reason = fb.evaluate_candidate_metadata(entry)
+            self.assertFalse(ok, f"Expected rejection for {overrides}")
+            self.assertIn(expected_substr, reason)
+
+    def test_prefers_genuine_football_action_moments_in_ranking(self):
+        goal_clip = {
+            "title": "Lamine Yamal insane dribble and goal celebration Champions League highlights",
+            "description": "Match footage on pitch",
+            "tags": ["football", "goal", "skills"],
+            "duration": 22,
+        }
+        generic_clip = {
+            "title": "Lamine Yamal stadium tunnel walk football",
+            "description": "Pre match",
+            "tags": ["football"],
+            "duration": 90,
+        }
+        self.assertGreater(
+            fb.score_football_action_candidate(goal_clip),
+            fb.score_football_action_candidate(generic_clip),
+        )
+
+
+class TestPeakMarketValueAndOneClipPerPlayer(unittest.TestCase):
+    def test_peak_market_value_strictly_greater_than_50m_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            catalog_path = os.path.join(tmpdir, "all_players.json")
+            with open(catalog_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    [
+                        {"player_id": 1, "Name": "Exact Fifty", "MarketValue": 50_000_000},
+                        {"player_id": 2, "Name": "Fifty Point One", "MarketValue": 50_100_000},
+                        {"player_id": 3, "Name": "Fifty One Star", "MarketValue": 51_000_000},
+                        {"player_id": 4, "Name": "Forty Five", "MarketValue": 45_000_000},
+                        {"player_id": 5, "Name": "Zero Value", "MarketValue": 0},
+                        {"player_id": 6, "Name": "Null Value", "MarketValue": None},
+                        # Homonym pair: lower value first, higher value second -> max(85M) wins
+                        {"player_id": 7, "Name": "Luis Díaz", "MarketValue": 0},
+                        {"player_id": 8, "Name": "Luis Díaz", "MarketValue": 85_000_000},
+                    ],
+                    fh,
+                )
+
+            eligible, excluded = fb.filter_players_by_peak_market_value(
+                [
+                    "Exact Fifty",
+                    "Fifty Point One",
+                    "Fifty One Star",
+                    "Forty Five",
+                    "Zero Value",
+                    "Null Value",
+                    "Unknown Missing Player",
+                    "Luis Diaz",
+                ],
+                players_catalog_path=catalog_path,
+            )
+            self.assertEqual(eligible, ["Fifty Point One", "Fifty One Star", "Luis Diaz"])
+            excluded_names = [item["player"] for item in excluded]
+            self.assertEqual(
+                excluded_names,
+                ["Exact Fifty", "Forty Five", "Zero Value", "Null Value", "Unknown Missing Player"],
+            )
+
+    def test_discover_scheduled_footballers_excludes_players_at_or_below_50m(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            os.makedirs(broll_dir, exist_ok=True)
+            catalog_path = os.path.join(tmpdir, "all_players.json")
+            with open(catalog_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    [
+                        {"player_id": 1, "Name": "Boundary Fifty", "MarketValue": 50_000_000},
+                        {"player_id": 2, "Name": "Under Fifty", "MarketValue": 45_000_000},
+                        {"player_id": 3, "Name": "Star Above Fifty", "MarketValue": 55_000_000},
+                    ],
+                    fh,
+                )
+            games_json = os.path.join(tmpdir, "games.json")
+            with open(games_json, "w", encoding="utf-8") as fh:
+                json.dump(
+                    [
+                        {"id": "played_with", "launchDate": "2026-07-27", "cycleDays": 180},
+                        {"id": "teammates", "launchDate": "2026-07-27", "cycleDays": 180},
+                    ],
+                    fh,
+                )
+            ledger_path = os.path.join(tmpdir, "ledger.json")
+            with open(ledger_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "2026-10-01": {"puzzles": {"played_with": 1, "teammates": 1}},
+                        "2026-10-02": {"puzzles": {"played_with": 2, "teammates": 2}},
+                    },
+                    fh,
+                )
+            with open(
+                os.path.join(tmpdir, "daily_played_with_games.csv"),
+                "w",
+                newline="",
+                encoding="utf-8",
+            ) as fh:
+                w = csv.writer(fh)
+                w.writerow(["game_day", "mystery_player"])
+                w.writerow(["1", "Boundary Fifty"])
+                w.writerow(["2", "Star Above Fifty"])
+            with open(
+                os.path.join(tmpdir, "daily_teammates_games.csv"),
+                "w",
+                newline="",
+                encoding="utf-8",
+            ) as fh:
+                w = csv.writer(fh)
+                w.writerow(["game_day", "name"])
+                w.writerow(["1", "Under Fifty"])
+                w.writerow(["2", "Missing From Catalog"])
+
+            found = fb.discover_scheduled_footballers(
+                base_dir=tmpdir,
+                broll_dir=broll_dir,
+                reference_date=datetime.date(2026, 10, 1),
+                days_back=0,
+                days_ahead=1,
+                games_json_path=games_json,
+                ledger_path=ledger_path,
+                players_catalog_path=catalog_path,
+            )
+            self.assertEqual(found, ["Star Above Fifty"])
+
+    def test_pipeline_enforces_max_one_clip_per_player_and_skips_below_50m(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            catalog_path = os.path.join(tmpdir, "all_players.json")
+            with open(catalog_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    [
+                        {"player_id": 1, "Name": "Lamine Yamal", "MarketValue": 200_000_000},
+                        {"player_id": 2, "Name": "Boundary Fifty", "MarketValue": 50_000_000},
+                    ],
+                    fh,
+                )
+
+            candidates = [
+                {
+                    "webpage_url": f"https://www.youtube.com/shorts/yamal_{i}",
+                    "extractor": "youtube",
+                    "title": f"Lamine Yamal goal dribble football highlights #{i}",
+                    "width": 1080,
+                    "height": 1920,
+                    "duration": 15,
+                }
+                for i in range(1, 4)
+            ]
+
+            def fake_download(url, temp_dir, **_kwargs):
+                vid_id = url.rsplit("/", 1)[-1]
+                p = os.path.join(temp_dir, f"candidate_{vid_id}.mp4")
+                with open(p, "wb") as fh:
+                    fh.write(b"fake video bytes")
+                return p
+
+            def fake_trim(_inp, out_path, **_kwargs):
+                with open(out_path, "wb") as fh:
+                    fh.write(b"\x00" * 150_000)
+                return (True, "copy", "ok")
+
+            with (
+                mock.patch.object(fb, "search_ytdlp_candidates", return_value=candidates),
+                mock.patch.object(fb, "download_candidate_video", side_effect=fake_download),
+                mock.patch.object(
+                    fb,
+                    "probe_video_stream",
+                    return_value={"width": 1080, "height": 1920, "codec_name": "h264"},
+                ),
+                mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
+                mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
+            ):
+                # Even if caller passes max_per_player=3, strictly cap at 1 clip per player
+                report = fb.run_pipeline(
+                    ["Lamine Yamal", "Boundary Fifty"],
+                    broll_dir=broll_dir,
+                    manifest_path=manifest_path,
+                    limit=5,
+                    max_per_player=3,
+                    players_catalog_path=catalog_path,
+                )
+
+            self.assertEqual(len(report.accepted), 1)
+            self.assertEqual(report.accepted[0]["player"], "Lamine Yamal")
+            self.assertEqual(len(report.skipped_market_value), 1)
+            self.assertEqual(report.skipped_market_value[0]["player"], "Boundary Fifty")
+            self.assertEqual(os.listdir(broll_dir), ["clip_lamine_yamal.mp4"])
+
+    def test_wikimedia_player_queries_cap_at_one_clip_per_player_and_dedupe_ytdlp(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            catalog_path = os.path.join(tmpdir, "all_players.json")
+            with open(catalog_path, "w", encoding="utf-8") as fh:
+                json.dump(
+                    [{"player_id": 1, "Name": "Alexander Isak", "MarketValue": 140_000_000}],
+                    fh,
+                )
+
+            wiki_cands = [
+                {
+                    "source": "wikimedia",
+                    "media_type": "video",
+                    "slug": f"wikimedia_isak_goal_{i}",
+                    "label": f"Alexander Isak goal {i}.mp4",
+                    "download_url": f"https://upload.wikimedia.org/isak_{i}.mp4",
+                    "source_url": f"https://commons.wikimedia.org/wiki/File:Isak_{i}.mp4",
+                    "width": 1080,
+                    "height": 1920,
+                    "license": "CC BY 4.0",
+                    "attribution": "Wiki Sports",
+                    "metadata": {"title": f"Alexander Isak goal {i}", "description": "Match goal"},
+                }
+                for i in range(1, 4)
+            ]
+
+            def fake_dl(_url, dest):
+                with open(dest, "wb") as fh:
+                    fh.write(b"\x00" * 150_000)
+
+            def fake_trim(_inp, out_path, **_kwargs):
+                with open(out_path, "wb") as fh:
+                    fh.write(b"\x00" * 150_000)
+                return (True, "copy", "ok")
+
+            def fake_wiki_search(query, **_kwargs):
+                return wiki_cands if "Alexander Isak" in query else []
+
+            with (
+                mock.patch.object(fb, "search_wikimedia_candidates", side_effect=fake_wiki_search),
+                mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
+                mock.patch.object(
+                    fb,
+                    "probe_video_stream",
+                    return_value={"width": 1080, "height": 1920, "codec_name": "h264"},
+                ),
+                mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
+                mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
+                mock.patch.object(fb, "search_ytdlp_candidates") as mock_ytdlp,
+            ):
+                report = fb.run_pipeline(
+                    ["Alexander Isak"],
+                    broll_dir=broll_dir,
+                    manifest_path=manifest_path,
+                    limit=5,
+                    max_per_player=3,
+                    sources=("wikimedia", "ytdlp"),
+                    players_catalog_path=catalog_path,
+                )
+
+            self.assertEqual(len(report.accepted), 1)
+            self.assertEqual(report.accepted[0]["player"], "Alexander Isak")
+            self.assertEqual(report.accepted[0]["slug"], "alexander_isak")
+            # ytdlp must skip Alexander Isak because Wikimedia already saved 1 clip for him
+            mock_ytdlp.assert_not_called()
+
+    def test_cli_rejects_max_per_player_greater_than_one_and_workflow_enforces_one(self):
+        with self.assertRaises(SystemExit) as ctx:
+            fb.main(["--players", "Lamine Yamal", "--max-per-player", "2", "--dry-run"])
+        self.assertEqual(ctx.exception.code, 2)
+
+        workflow_path = os.path.join(
+            fb.BASE_DIR, ".github", "workflows", "fetch_footballer_broll.yml"
+        )
+        with open(workflow_path, encoding="utf-8") as fh:
+            wf_text = fh.read()
+        self.assertIn("--max-per-player 1", wf_text)
+        self.assertIn("--min-peak-market-value 50000000", wf_text)
+        self.assertIn('(must be 1)"', wf_text)
+
+
 if __name__ == "__main__":
     unittest.main()
