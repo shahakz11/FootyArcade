@@ -283,19 +283,26 @@ function loadOutreachSandbox({
     MailApp: {
       getRemainingDailyQuota: () => 100,
     },
-    PropertiesService: {
-      getScriptProperties: () => ({
-        getProperty: (key) => {
-          if (key === 'OUTREACH_API_TOKEN') return apiToken;
-          if (key === 'OUTREACH_SENDER_NAME') return 'Alex Rivera (Playmaker)';
-          if (key === 'OUTREACH_REPLY_TO') return 'alex@playmaker.best';
-          if (key === 'OUTREACH_POSTAL_ADDRESS') {
-            return '123 Football Way, Suite 400, London EC1A 1BB, UK';
-          }
-          return null;
-        },
-      }),
-    },
+    PropertiesService: (() => {
+      const propsStore = {
+        OUTREACH_API_TOKEN: apiToken,
+        OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+        OUTREACH_REPLY_TO: 'alex@playmaker.best',
+        OUTREACH_POSTAL_ADDRESS: '123 Football Way, Suite 400, London EC1A 1BB, UK',
+      };
+      return {
+        getScriptProperties: () => ({
+          getProperty: (key) =>
+            Object.prototype.hasOwnProperty.call(propsStore, key) ? propsStore[key] : null,
+          setProperty: (key, val) => {
+            propsStore[key] = String(val);
+          },
+          deleteProperty: (key) => {
+            delete propsStore[key];
+          },
+        }),
+      };
+    })(),
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
