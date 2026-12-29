@@ -766,10 +766,7 @@ async function runTests() {
       ptRes.cachedList.children[0].href,
       `/pt/games/top_transfers.html${RECOVERY_QS}`
     );
-    assert.strictEqual(
-      ptRes.cachedList.children[0].children[0].textContent,
-      'Maiores Transferências'
-    );
+    assert.strictEqual(ptRes.cachedList.children[0].children[0].textContent, 'Top Transferências');
     assert.strictEqual(
       ptRes.cachedList.children[1].href,
       `/pt/games/club_connect.html${RECOVERY_QS}`
@@ -779,7 +776,7 @@ async function runTests() {
       ptRes.cachedList.children[2].href,
       `/pt/games/top_scorers_d1.html${RECOVERY_QS}`
     );
-    assert.strictEqual(ptRes.cachedList.children[2].children[0].textContent, 'Maiores Artilheiros');
+    assert.strictEqual(ptRes.cachedList.children[2].children[0].textContent, 'Artilheiros');
     const ptQueue = JSON.parse(ptRes.store.playmaker_offline_telemetry_queue);
     assert.strictEqual(ptQueue[0].locale, 'pt-BR');
     assert.strictEqual(ptQueue[0].display_mode, 'browser');
@@ -1099,7 +1096,7 @@ async function runTests() {
     );
     assert.strictEqual(
       ptLeagueRes.cachedList.children[0].children[0].textContent,
-      'Brasileirão Série A · Maiores Transferências'
+      'Brasileirão Série A · Top Transferências'
     );
     assert.strictEqual(
       ptLeagueRes.cachedList.children[1].href,
@@ -1123,7 +1120,7 @@ async function runTests() {
     );
     assert.strictEqual(
       ptLeagueRes.cachedList.children[3].children[0].textContent,
-      'Copa do Mundo · Escalação Histórica'
+      'Copa do Mundo · Escalação'
     );
     ptLeagueRes.cachedList.children[0].click();
     const ptLeagueQueue = JSON.parse(ptLeagueRes.store.playmaker_offline_telemetry_queue);
