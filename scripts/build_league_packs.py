@@ -488,9 +488,62 @@ _LEAGUE_SLUG_TO_MEMBERSHIP_COMP: dict[str, str] = {
     "europa-league": "EL",
 }
 
+# Minimum Europa League season share (EL / (CL + EL)) required for a club to be
+# classified as a primary Europa League club rather than a Champions League regular.
+EL_MIN_SEASON_SHARE: float = 2.0 / 3.0
 
-def _load_membership_index_clubs(root_dir: str) -> dict[str, set[str]]:
-    """Map league slugs to club names derived from data/league_membership_index.json."""
+
+def _parse_club_season_counts(comp_info: dict | None) -> dict[int, int]:
+    """Parse club_season_counts mapping {club_id: season_count} from a competition entry."""
+    if not isinstance(comp_info, dict):
+        return {}
+    raw_counts = comp_info.get("club_season_counts")
+    if not isinstance(raw_counts, dict):
+        return {}
+    parsed: dict[int, int] = {}
+    for raw_cid, raw_cnt in raw_counts.items():
+        cid_int: int | None = None
+        if isinstance(raw_cid, int) and not isinstance(raw_cid, bool):
+            cid_int = raw_cid
+        elif isinstance(raw_cid, str) and raw_cid.isdigit():
+            cid_int = int(raw_cid)
+        if cid_int is None:
+            continue
+        if isinstance(raw_cnt, int) and not isinstance(raw_cnt, bool) and raw_cnt > 0:
+            parsed[cid_int] = raw_cnt
+    return parsed
+
+
+def _is_primary_el_club(
+    club_id: int,
+    cl_season_counts: dict[int, int],
+    el_season_counts: dict[int, int],
+    *,
+    min_share: float = EL_MIN_SEASON_SHARE,
+) -> bool:
+    """Return True when a club's Europa League season share meets the primary-tier threshold."""
+    if not el_season_counts:
+        return True
+    el_n = el_season_counts.get(club_id, 0)
+    cl_n = cl_season_counts.get(club_id, 0)
+    total = cl_n + el_n
+    if total <= 0:
+        return False
+    return (el_n / total) >= min_share
+
+
+def _load_membership_index_clubs(
+    root_dir: str,
+    *,
+    el_excluded_out: set[str] | None = None,
+) -> dict[str, set[str]]:
+    """Map league slugs to club names derived from data/league_membership_index.json.
+
+    Applies primary-competition filtering to ``europa-league`` (``EL``) when
+    ``club_season_counts`` is present so Champions League regulars are excluded.
+    If ``el_excluded_out`` is provided, populates it with canonical names of
+    CL-dominant clubs excluded from ``europa-league``.
+    """
     index_path = os.path.join(root_dir, "data", "league_membership_index.json")
     clubs_path = os.path.join(root_dir, "all_clubs.json")
     if not os.path.isfile(index_path) or not os.path.isfile(clubs_path):
@@ -520,6 +573,9 @@ def _load_membership_index_clubs(root_dir: str) -> dict[str, set[str]]:
         elif isinstance(cid, str) and cid.isdigit():
             club_id_to_name[int(cid)] = name
 
+    cl_season_counts = _parse_club_season_counts(competitions.get("CL"))
+    el_season_counts = _parse_club_season_counts(competitions.get("EL"))
+
     membership_clubs: dict[str, set[str]] = defaultdict(set)
     for slug, comp_id in _LEAGUE_SLUG_TO_MEMBERSHIP_COMP.items():
         comp_info = competitions.get(comp_id)
@@ -531,10 +587,18 @@ def _load_membership_index_clubs(root_dir: str) -> dict[str, set[str]]:
                 cid_int = raw_cid
             elif isinstance(raw_cid, str) and raw_cid.isdigit():
                 cid_int = int(raw_cid)
-            if cid_int is not None:
-                cname = club_id_to_name.get(cid_int)
-                if cname:
-                    membership_clubs[slug].add(cname)
+            if cid_int is None:
+                continue
+            cname = club_id_to_name.get(cid_int)
+            if not cname:
+                continue
+            if comp_id == "EL" and not _is_primary_el_club(
+                cid_int, cl_season_counts, el_season_counts
+            ):
+                if el_excluded_out is not None:
+                    el_excluded_out.add(cname)
+                continue
+            membership_clubs[slug].add(cname)
     return membership_clubs
 
 
@@ -545,9 +609,12 @@ def _build_league_club_matchers(
 
     Combines data/league_membership_index.json (resolved via all_clubs.json) with
     LEAGUE_CONFIGS.transfer_clubs, BIG5_EXTRA_CLUBS, daily_scorers_games.csv, and
-    data/daily_linem_up_games.json.
+    data/daily_linem_up_games.json. For ``europa-league``, excludes CL-dominant
+    clubs that fail the primary-competition season share threshold.
     """
-    membership_clubs = _load_membership_index_clubs(root_dir)
+    el_excluded_names: set[str] = set()
+    membership_clubs = _load_membership_index_clubs(root_dir, el_excluded_out=el_excluded_names)
+    el_excluded_norms: set[str] = {_norm_text(n) for n in el_excluded_names if _norm_text(n)}
 
     scorers_clubs: dict[str, set[str]] = defaultdict(set)
     scorers_csv = os.path.join(root_dir, "daily_scorers_games.csv")
@@ -584,13 +651,21 @@ def _build_league_club_matchers(
         if cfg.get("hub_type") == "international":
             continue
         slug = cfg["slug"]
-        seed_clubs = (
+        raw_extra_seeds = (
             list(cfg.get("transfer_clubs", []))
             + list(BIG5_EXTRA_CLUBS.get(slug, ()))
-            + sorted(membership_clubs.get(slug, set()))
             + sorted(scorers_clubs.get(slug, set()))
             + sorted(linem_clubs.get(slug, set()))
         )
+        if slug == "europa-league" and el_excluded_norms:
+            filtered_extra: list[str] = []
+            for club in raw_extra_seeds:
+                canon = alias_map.get(club.lower()) or alias_map.get(_norm_text(club)) or club
+                if _norm_text(canon) not in el_excluded_norms:
+                    filtered_extra.append(club)
+            seed_clubs = sorted(membership_clubs.get(slug, set())) + filtered_extra
+        else:
+            seed_clubs = sorted(membership_clubs.get(slug, set())) + raw_extra_seeds
         matchers[slug] = _build_club_matcher(
             seed_clubs, alias_map, alias_reverse_index=alias_reverse_index
         )
@@ -763,11 +838,25 @@ def _load_top_scorers_packs(
     return results
 
 
+def _load_supplemental_big5_club_transfers(root_dir: str) -> list[dict]:
+    """Load verified supplemental Big-5 club transfer records from data/big5_supplemental_club_transfers.json."""
+    sup_path = os.path.join(root_dir, "data", "big5_supplemental_club_transfers.json")
+    if not os.path.isfile(sup_path):
+        return []
+    with open(sup_path, encoding="utf-8") as f:
+        payload = json.load(f)
+    clubs = payload.get("clubs") if isinstance(payload, dict) else None
+    if not isinstance(clubs, list):
+        return []
+    return [c for c in clubs if isinstance(c, dict)]
+
+
 def _load_top_transfers_packs(
     root_dir: str,
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]] | None = None,
+    club_index=None,
 ) -> dict[str, list[dict]]:
     """Build Top Transfers packs: club records for domestic/continental, nationality records for World Cup."""
     results: dict[str, list[dict]] = {}
@@ -782,6 +871,7 @@ def _load_top_transfers_packs(
 
     # Deduplicate club puzzles by canonical club name (keep first occurrence in game_day order)
     club_puzzles_by_name: dict[str, dict] = {}
+    seen_club_norms: set[str] = set()
     for day in sorted(by_day_club.keys()):
         rows = by_day_club[day]
         raw_club = (rows[0].get("selected_club") or "").strip()
@@ -807,6 +897,65 @@ def _load_top_transfers_packs(
                 "name": club,
                 "transfers": transfers,
             }
+            norm_club = _norm_text(club)
+            if norm_club:
+                seen_club_norms.add(norm_club)
+
+    # Supplement with verified Big-5 clubs present in league_membership_index.json
+    # but absent from daily_transfer_games.csv.
+    supplemental_clubs = _load_supplemental_big5_club_transfers(root_dir)
+    if supplemental_clubs:
+        if club_index is None:
+            club_index = fetch_daily._get_club_catalog_index()
+        for entry in supplemental_clubs:
+            raw_club = (entry.get("club_name") or "").strip()
+            if not raw_club:
+                continue
+            dedupe_club = (
+                alias_map.get(raw_club.lower()) or alias_map.get(_norm_text(raw_club)) or raw_club
+            )
+            canon_club, _ = fetch_daily._resolve_catalog_club(dedupe_club, club_index=club_index)
+            resolved_name = canon_club or dedupe_club
+            norm_resolved = _norm_text(resolved_name)
+            if (
+                resolved_name in club_puzzles_by_name
+                or dedupe_club in club_puzzles_by_name
+                or (norm_resolved and norm_resolved in seen_club_norms)
+            ):
+                continue
+            raw_transfers = entry.get("transfers")
+            if not isinstance(raw_transfers, list) or not raw_transfers:
+                continue
+            transfers = []
+            for r in raw_transfers:
+                if not isinstance(r, dict):
+                    continue
+                pname = (r.get("player_name") or "").strip()
+                fee_raw = str(r.get("transfer_fee") or "0").strip()
+                try:
+                    fee_val = float(fee_raw)
+                except ValueError:
+                    continue
+                if not pname or fee_val <= 0:
+                    continue
+                transfers.append(
+                    {
+                        "player_id": fetch_daily.normalize_entity_id(r.get("player_id")),
+                        "player_name": pname,
+                        "from_club_name": (r.get("from_club_name") or "").strip(),
+                        "to_club_name": resolved_name,
+                        "transfer_fee": fee_raw,
+                        "transfer_date": (r.get("transfer_date") or "").strip(),
+                    }
+                )
+            if transfers:
+                club_puzzles_by_name[resolved_name] = {
+                    "mode": "club",
+                    "name": resolved_name,
+                    "transfers": transfers,
+                }
+                if norm_resolved:
+                    seen_club_norms.add(norm_resolved)
 
     for cfg in league_configs:
         if cfg.get("hub_type") == "international":
@@ -822,8 +971,10 @@ def _load_top_transfers_packs(
         for target_club in cfg.get("transfer_clubs", []):
             target_matcher = _build_club_matcher([target_club], alias_map)
             for club_name, pdata in club_puzzles_by_name.items():
-                if club_name not in used_names and _club_matches(
-                    club_name, target_matcher, alias_map
+                if (
+                    club_name not in used_names
+                    and _club_matches(club_name, matcher, alias_map)
+                    and _club_matches(club_name, target_matcher, alias_map)
                 ):
                     used_names.add(club_name)
                     ordered_clubs.append(pdata)
@@ -1499,6 +1650,7 @@ def _load_club_connect_packs(
             by_day[day].append(row)
 
     club_puzzles_by_name: dict[str, dict] = {}
+    seen_club_norms: set[str] = set()
     if club_index is None:
         club_index = fetch_daily._get_club_catalog_index()
     for day in sorted(by_day.keys()):
@@ -1529,6 +1681,62 @@ def _load_club_connect_packs(
                 "club_id": club_id,
                 "players": players,
             }
+            for nm in (dedupe_club, canon_club):
+                norm_nm = _norm_text(nm)
+                if norm_nm:
+                    seen_club_norms.add(norm_nm)
+
+    # Supplement with verified Big-5 clubs present in league_membership_index.json
+    # but absent from daily_transfer_games.csv.
+    for entry in _load_supplemental_big5_club_transfers(root_dir):
+        raw_club = (entry.get("club_name") or "").strip()
+        if not raw_club:
+            continue
+        dedupe_club = (
+            alias_map.get(raw_club.lower()) or alias_map.get(_norm_text(raw_club)) or raw_club
+        )
+        canon_club, club_id = fetch_daily._resolve_catalog_club(dedupe_club, club_index=club_index)
+        resolved_name = canon_club or dedupe_club
+        norm_resolved = _norm_text(resolved_name)
+        if (
+            resolved_name in club_puzzles_by_name
+            or dedupe_club in club_puzzles_by_name
+            or (norm_resolved and norm_resolved in seen_club_norms)
+        ):
+            continue
+        raw_transfers = entry.get("transfers")
+        if not isinstance(raw_transfers, list) or not raw_transfers:
+            continue
+        valid_rows: list[tuple[float, dict]] = []
+        for r in raw_transfers:
+            if not isinstance(r, dict):
+                continue
+            pname = (r.get("player_name") or "").strip()
+            try:
+                fee_val = float(r.get("transfer_fee", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if not pname or fee_val <= 0:
+                continue
+            valid_rows.append((fee_val, r))
+        valid_rows.sort(key=lambda item: item[0])
+        players = [
+            {
+                "player_name": (r.get("player_name") or "").strip(),
+                "from_club_name": (r.get("from_club_name") or "").strip(),
+                "transfer_fee": fee_val,
+                "transfer_date": (r.get("transfer_date") or "").strip(),
+            }
+            for fee_val, r in valid_rows[:5]
+        ]
+        if players:
+            club_puzzles_by_name[resolved_name] = {
+                "club": canon_club,
+                "club_id": club_id,
+                "players": players,
+            }
+            if norm_resolved:
+                seen_club_norms.add(norm_resolved)
 
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
@@ -1543,8 +1751,10 @@ def _load_club_connect_packs(
         for target_club in cfg.get("transfer_clubs", []):
             target_matcher = _build_club_matcher([target_club], alias_map)
             for club_name, pdata in club_puzzles_by_name.items():
-                if club_name not in used_names and _club_matches(
-                    club_name, target_matcher, alias_map
+                if (
+                    club_name not in used_names
+                    and _club_matches(club_name, matcher, alias_map)
+                    and _club_matches(club_name, target_matcher, alias_map)
                 ):
                     used_names.add(club_name)
                     ordered_clubs.append(pdata)
@@ -2495,7 +2705,7 @@ def build_all_league_pack_files(
         root_dir, league_configs, alias_map=alias_map, league_matchers=league_matchers
     )
     transfers_packs = _load_top_transfers_packs(
-        root_dir, league_configs, alias_map, league_matchers
+        root_dir, league_configs, alias_map, league_matchers, club_index=club_index
     )
     linem_packs = _load_linem_up_packs(root_dir, league_configs)
     dest_packs = _load_transfer_destination_packs(

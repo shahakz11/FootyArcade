@@ -1580,6 +1580,146 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             f"Found namespaced League Mode puzzleIds exceeding 120 chars: {over_limit[:5]}",
         )
 
+    def test_big5_club_pack_depth_and_cl_el_overlap_guardrails(self):
+        """Enforce >=25 puzzles in Big-5 top_transfers/club_connect and <35% CL/EL overlap."""
+        big5_slugs = ("premier-league", "la-liga", "bundesliga", "serie-a", "ligue-1")
+        for slug in big5_slugs:
+            for mode in ("top_transfers", "club_connect"):
+                manifest, puzzles = self._load_pack_puzzles(slug, mode)
+                self.assertGreaterEqual(
+                    manifest["count"],
+                    25,
+                    f"{slug}/{mode} count ({manifest['count']}) must be >= 25",
+                )
+                self.assertEqual(len(puzzles), manifest["count"])
+
+        # Zero intra-pack duplicate clubs across all domestic/continental packs
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            if cfg.get("hub_type") == "international":
+                continue
+            slug = cfg["slug"]
+            for mode, name_key in (("top_transfers", "name"), ("club_connect", "club")):
+                _, puzzles = self._load_pack_puzzles(slug, mode)
+                ids = [p["id"] for p in puzzles]
+                names = [p["data"][name_key] for p in puzzles]
+                self.assertEqual(
+                    len(ids),
+                    len(set(ids)),
+                    f"Duplicate puzzle IDs detected in {slug}/{mode}",
+                )
+                self.assertEqual(
+                    len(names),
+                    len(set(names)),
+                    f"Duplicate club names detected in {slug}/{mode}",
+                )
+
+        # CL/EL overlap must remain strictly below 35% in all four core modes
+        for mode in ("top_transfers", "club_connect", "top_scorers", "player_chain"):
+            _, cl_puzzles = self._load_pack_puzzles("champions-league", mode)
+            _, el_puzzles = self._load_pack_puzzles("europa-league", mode)
+            if mode == "player_chain":
+                cl_keys = {
+                    p["data"].get("target_player_id") or p["data"].get("target_player")
+                    for p in cl_puzzles
+                }
+                el_keys = {
+                    p["data"].get("target_player_id") or p["data"].get("target_player")
+                    for p in el_puzzles
+                }
+            else:
+                cl_keys = {p["id"] for p in cl_puzzles}
+                el_keys = {p["id"] for p in el_puzzles}
+            overlap = cl_keys & el_keys
+            pct_cl = (len(overlap) / len(cl_keys)) * 100.0 if cl_keys else 0.0
+            pct_el = (len(overlap) / len(el_keys)) * 100.0 if el_keys else 0.0
+            self.assertLess(
+                pct_cl,
+                35.0,
+                f"CL/EL overlap in {mode} too high: {len(overlap)}/{len(cl_keys)} ({pct_cl:.1f}% of CL)",
+            )
+            self.assertLess(
+                pct_el,
+                35.0,
+                f"CL/EL overlap in {mode} too high: {len(overlap)}/{len(el_keys)} ({pct_el:.1f}% of EL)",
+            )
+
+        # Europa League retains >= 25 valid puzzles per club-based mode and excludes CL giants
+        el_club_modes = (
+            "top_transfers",
+            "club_connect",
+            "top_scorers",
+            "player_chain",
+            "passport_fc",
+            "this_and_that",
+            "teammates",
+            "transfer_destination",
+            "played_with",
+            "anyone_but",
+            "more_or_less",
+        )
+        for mode in el_club_modes:
+            manifest, _ = self._load_pack_puzzles("europa-league", mode)
+            self.assertGreaterEqual(
+                manifest["count"],
+                25,
+                f"europa-league/{mode} dropped below 25 puzzles ({manifest['count']})",
+            )
+
+        cl_giants = {"Barcelona", "Liverpool", "Chelsea", "Arsenal", "AC Milan"}
+        for mode, name_key in (("top_transfers", "name"), ("club_connect", "club")):
+            _, el_puzzles = self._load_pack_puzzles("europa-league", mode)
+            el_names = {p["data"][name_key] for p in el_puzzles}
+            self.assertEqual(
+                el_names & cl_giants,
+                set(),
+                f"CL giants leaked into europa-league/{mode}: {sorted(el_names & cl_giants)}",
+            )
+
+    def test_el_primary_tier_filter_and_supplemental_big5_ingestion(self):
+        """Unit test EL season-share filtering and Big-5 supplemental transfer deduplication."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="test_el_and_sup_") as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "data").mkdir(parents=True, exist_ok=True)
+            (tmp / "all_clubs.json").write_text(
+                json.dumps(
+                    [
+                        {"club_id": 131, "name": "Barcelona"},
+                        {"club_id": 1050, "name": "Villarreal"},
+                        {"club_id": 415, "name": "Toulouse"},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            (tmp / "data" / "league_membership_index.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "competitions": {
+                            "CL": {
+                                "club_ids": [131, 1050],
+                                "club_season_counts": {"131": 14, "1050": 2},
+                            },
+                            "EL": {
+                                "club_ids": [131, 1050],
+                                "club_season_counts": {"131": 2, "1050": 7},
+                            },
+                            "FR1": {"club_ids": [415]},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            excluded: set[str] = set()
+            mem = build_league_packs._load_membership_index_clubs(
+                str(tmp), el_excluded_out=excluded
+            )
+            self.assertIn("Villarreal", mem["europa-league"])
+            self.assertNotIn("Barcelona", mem["europa-league"])
+            self.assertIn("Barcelona", excluded)
+            self.assertIn("Toulouse", mem["ligue-1"])
+
 
 class TestBuildPerformanceRegressions(unittest.TestCase):
     def test_fetch_daily_aliases_main_module_during_script_execution(self):
@@ -1900,19 +2040,42 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             shutil.copytree(PACKS_ROOT, packs_root)
             shutil.copytree(REPO_ROOT / "games" / "pools", pools_root)
 
+            # Locate a truly single-reference pool in bundesliga/player_chain across all hubs
+            pool_ref_counts: dict[str, int] = {}
+            for idx_path in sorted(packs_root.glob("*/player_chain/index.json")):
+                idx_payload = json.loads(idx_path.read_text(encoding="utf-8"))
+                for pid in idx_payload.get("puzzle_pools", []):
+                    if pid:
+                        pool_ref_counts[pid] = pool_ref_counts.get(pid, 0) + 1
+
             bundesliga_idx = json.loads(
                 (packs_root / "bundesliga" / "player_chain" / "index.json").read_text(
                     encoding="utf-8"
                 )
             )
-            bundesliga_c0 = json.loads(
-                (packs_root / "bundesliga" / "player_chain" / "c0.json").read_text(encoding="utf-8")
+            single_ref_pos = next(
+                (
+                    i
+                    for i, pid in enumerate(bundesliga_idx["puzzle_pools"])
+                    if pid and pool_ref_counts.get(pid, 0) == 1
+                ),
+                None,
             )
-            old_pool_id = bundesliga_idx["puzzle_pools"][0]
-            self.assertEqual(old_pool_id, "pc_b6b8cc5b46d6")
+            self.assertIsNotNone(
+                single_ref_pos, "Expected at least one single-reference pool in bundesliga"
+            )
+            old_pool_id = bundesliga_idx["puzzle_pools"][single_ref_pos]
             old_pool_path = packs_root / "_pools" / f"{old_pool_id}.json"
             self.assertTrue(old_pool_path.is_file())
-            target_raw_id = bundesliga_c0["puzzles"][0]["id"]
+            chunk_size = int(bundesliga_idx["chunk_size"])
+            chunk_idx = single_ref_pos // chunk_size
+            in_chunk_idx = single_ref_pos % chunk_size
+            bundesliga_chunk = json.loads(
+                (packs_root / "bundesliga" / "player_chain" / f"c{chunk_idx}.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            target_raw_id = bundesliga_chunk["puzzles"][in_chunk_idx]["id"]
 
             ok, msg = vdp.apply_approved_override_to_league_pack(
                 {
@@ -1921,7 +2084,7 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                     "puzzleId": f"league:bundesliga:{target_raw_id}",
                     "player_name": "Casemiro",
                     "player_id": "16306",
-                    "step_number": 2,
+                    "step_number": 1,
                 },
                 ledger_path=str(ledger_path),
                 league_packs_root=str(packs_root),
