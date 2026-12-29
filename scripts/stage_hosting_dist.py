@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, UTC
+import hashlib
 from html.parser import HTMLParser
 import json
 import os
@@ -94,6 +95,16 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
+# Explicit allowlist of compressed web image extensions inside assets/marketing/.
+# Prevents uncompressed social/source PNGs from inflating Firebase Hosting deploys.
+ALLOWED_MARKETING_ASSET_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        ".webp",
+        ".avif",
+        ".svg",
+    }
+)
+
 # Default byte-size ceiling for the staged dist/ directory (112 MiB, accounting for
 # rolling _d1..d7.html pages, 90-day answer archives, 94 bilingual league-mode packs,
 # 116 entity hubs, 154 OG cards, PT-BR localized pages, and EN/ES/PT PWA screenshots).
@@ -136,6 +147,9 @@ MAX_STAGED_GAMES_JSON_BYTES: int = 16 * 1024
 
 # Explicitly allowlisted subdirectory inside games/ for published puzzle JSON archives.
 PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
+# Rolling retention window (in days) for staged games/puzzles/{gameId}/p{N}.json files,
+# matching DATED_ARCHIVE_RETENTION_DAYS (90) for dated answer hubs.
+PUZZLE_ARCHIVE_RETENTION_DAYS: int = 90
 # Explicitly allowlisted subdirectory inside games/ for static League Mode JSON packs.
 LEAGUE_PACKS_SUBDIR: str = "games/league-packs"
 EXPECTED_LEAGUE_PACK_COUNT: int = 109
@@ -200,6 +214,8 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-top10-engine.js",
         "footy-consent-init.js",
         "footy-route-prefetch.js",
+        "footy-pass-and-play.js",
+        "footy-sfx.js",
     }
 )
 
@@ -251,8 +267,56 @@ def _stage_copy_file(src: str | Path, dst: str | Path) -> str:
     return str(shutil.copy2(src_path, dst_path))
 
 
-def _make_copy_ignore(games_root: Path):
+_PUZZLE_JSON_FILE_RE = re.compile(r"p(\d+)\.json")
+
+
+def _compute_puzzle_retention_min(
+    today_puzzle_num: int,
+    retention_days: int | None = PUZZLE_ARCHIVE_RETENTION_DAYS,
+) -> int:
+    """Return the minimum retained 1-based puzzle number for a game's rolling archive window."""
+    if today_puzzle_num < 1 or retention_days is None or retention_days <= 0:
+        return 1
+    return max(1, today_puzzle_num - retention_days)
+
+
+def _load_puzzle_retention_bounds(
+    repo_root: Path,
+    *,
+    today_date: date | None = None,
+    retention_days: int | None = PUZZLE_ARCHIVE_RETENTION_DAYS,
+) -> dict[str, int]:
+    """Compute per-game minimum retained puzzle numbers from repo_root/games.json."""
+    if retention_days is None or retention_days <= 0:
+        return {}
+    games_json_path = repo_root / "games.json"
+    if not games_json_path.is_file():
+        return {}
+    try:
+        games_data = json.loads(games_json_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return {}
+    if not isinstance(games_data, list):
+        return {}
+
+    bounds: dict[str, int] = {}
+    for entry in games_data:
+        if not isinstance(entry, dict) or not entry.get("id"):
+            continue
+        today_num = _compute_live_today_puzzle_num(entry, today_date=today_date)
+        min_retained = _compute_puzzle_retention_min(today_num, retention_days=retention_days)
+        if min_retained > 1:
+            bounds[str(entry["id"])] = min_retained
+    return bounds
+
+
+def _make_copy_ignore(
+    games_root: Path,
+    puzzle_retention_mins: dict[str, int] | None = None,
+):
     pools_root = (games_root / "pools").resolve()
+    puzzles_root = (games_root / "puzzles").resolve()
+    retention_mins = puzzle_retention_mins or {}
 
     def _copy_ignore(directory: str, names: list[str]) -> set[str]:
         ignored = {name for name in names if _is_hidden_or_metadata(name)}
@@ -265,6 +329,12 @@ def _make_copy_ignore(games_root: Path):
                 for name in names
                 if name.startswith("pc_names_") and name.lower().endswith(".json")
             )
+        elif resolved_dir.parent == puzzles_root and resolved_dir.name in retention_mins:
+            min_retained = retention_mins[resolved_dir.name]
+            for name in names:
+                m = _PUZZLE_JSON_FILE_RE.fullmatch(name)
+                if m and int(m.group(1)) < min_retained:
+                    ignored.add(name)
         return ignored
 
     return _copy_ignore
@@ -422,6 +492,7 @@ def _stage_assets_dir(
     copy_ignore,
     allowed_asset_subdirs: Iterable[str] = ALLOWED_ASSET_SUBDIRS,
     allowed_asset_root_extensions: frozenset[str] = ALLOWED_ASSET_ROOT_EXTENSIONS,
+    allowed_marketing_extensions: frozenset[str] = ALLOWED_MARKETING_ASSET_EXTENSIONS,
 ) -> list[str]:
     """Copy only allowlisted root image files and subdirectories from assets/."""
     dst_assets.mkdir(parents=True, exist_ok=True)
@@ -433,12 +504,24 @@ def _stage_assets_dir(
         if entry.is_file() and entry.suffix.lower() in allowed_asset_root_extensions:
             shutil.copy2(entry, dst_assets / entry.name)
 
+    def _marketing_copy_ignore(directory: str, names: list[str]) -> set[str]:
+        ignored = set(copy_ignore(directory, names))
+        dir_path = Path(directory)
+        for name in names:
+            if name in ignored:
+                continue
+            candidate = dir_path / name
+            if candidate.is_file() and candidate.suffix.lower() not in allowed_marketing_extensions:
+                ignored.add(name)
+        return ignored
+
     for subdir in allowed_asset_subdirs:
         src_sub = src_assets / subdir
         if not src_sub.is_dir():
             missing.append(f"assets/{subdir}/")
             continue
-        shutil.copytree(src_sub, dst_assets / subdir, ignore=copy_ignore)
+        subdir_ignore = _marketing_copy_ignore if subdir == "marketing" else copy_ignore
+        shutil.copytree(src_sub, dst_assets / subdir, ignore=subdir_ignore)
 
     return missing
 
@@ -468,6 +551,9 @@ def _stage_games_json(
 def stage_hosting_dist(
     repo_root: Path = REPO_ROOT,
     dist_dir: Path | None = None,
+    *,
+    today_date: date | None = None,
+    puzzle_archive_retention_days: int | None = PUZZLE_ARCHIVE_RETENTION_DAYS,
 ) -> Path:
     """Clean and populate dist_dir with only allowlisted public assets."""
     repo_root = Path(repo_root).resolve()
@@ -492,7 +578,15 @@ def stage_hosting_dist(
         else:
             _stage_copy_file(src, target_dir / filename)
 
-    copy_ignore = _make_copy_ignore((repo_root / "games").resolve())
+    puzzle_retention_mins = _load_puzzle_retention_bounds(
+        repo_root,
+        today_date=today_date,
+        retention_days=puzzle_archive_retention_days,
+    )
+    copy_ignore = _make_copy_ignore(
+        (repo_root / "games").resolve(),
+        puzzle_retention_mins=puzzle_retention_mins,
+    )
     for dirname in ALLOWED_PUBLIC_DIRS:
         src_dir = repo_root / dirname
         if not src_dir.is_dir():
@@ -615,8 +709,9 @@ def _verify_puzzle_archive_dir(
     games_json_path: Path,
     today_date: date | None = None,
     require_puzzle_archive: bool = True,
+    retention_days: int | None = PUZZLE_ARCHIVE_RETENTION_DAYS,
 ) -> tuple[list[str], int]:
-    """Verify staged games/puzzles/{gameId}/p{N}.json files are complete, contiguous (1..today), and contain no future puzzles."""
+    """Verify staged games/puzzles/{gameId}/p{N}.json files are complete within the rolling retention window and contain no future or expired puzzles."""
     puzzles_dir = dist_dir / PUZZLES_ARCHIVE_SUBDIR
     if not puzzles_dir.is_dir():
         if require_puzzle_archive and _has_dated_answer_hub_permalinks(dist_dir):
@@ -659,6 +754,9 @@ def _verify_puzzle_archive_dir(
 
         discovered_game_dirs.add(game_id)
         today_puzzle_num = _compute_live_today_puzzle_num(game_cfg, today_date=today_date)
+        min_retained = _compute_puzzle_retention_min(
+            today_puzzle_num, retention_days=retention_days
+        )
         staged_puzzle_nums: set[int] = set()
         for pfile in sorted(entry.iterdir(), key=lambda p: p.name):
             if _is_hidden_or_metadata(pfile.name):
@@ -677,6 +775,12 @@ def _verify_puzzle_archive_dir(
                 errors.append(
                     f"Future/unpublished puzzle JSON staged in dist/: {rel} "
                     f"(puzzle #{puzzle_num} > live today puzzle #{today_puzzle_num} for {game_id})"
+                )
+                continue
+            if today_puzzle_num >= 1 and puzzle_num < min_retained:
+                errors.append(
+                    f"Expired puzzle JSON outside {retention_days}-day retention window staged in dist/: {rel} "
+                    f"(puzzle #{puzzle_num} < retention cutoff #{min_retained} for {game_id})"
                 )
                 continue
             staged_puzzle_nums.add(puzzle_num)
@@ -701,7 +805,7 @@ def _verify_puzzle_archive_dir(
                     f"(live today puzzle #{today_puzzle_num} for {game_id})"
                 )
             missing_historical = [
-                n for n in range(1, today_puzzle_num) if n not in staged_puzzle_nums
+                n for n in range(min_retained, today_puzzle_num) if n not in staged_puzzle_nums
             ]
             if missing_historical:
                 sample_paths = ", ".join(
@@ -710,7 +814,7 @@ def _verify_puzzle_archive_dir(
                 suffix = ", ..." if len(missing_historical) > 5 else ""
                 errors.append(
                     f"Missing {len(missing_historical)} historical puzzle JSON(s) in staged archive "
-                    f"for {game_id} (expected contiguous p1.json..p{today_puzzle_num}.json): "
+                    f"for {game_id} (expected contiguous p{min_retained}.json..p{today_puzzle_num}.json): "
                     f"{sample_paths}{suffix}"
                 )
 
@@ -719,10 +823,13 @@ def _verify_puzzle_archive_dir(
             continue
         today_puzzle_num = _compute_live_today_puzzle_num(game_cfg, today_date=today_date)
         if today_puzzle_num >= 1 and game_id not in discovered_game_dirs:
+            min_retained = _compute_puzzle_retention_min(
+                today_puzzle_num, retention_days=retention_days
+            )
             errors.append(
                 f"Missing puzzle archive directory for active game in dist/: "
                 f"{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/ "
-                f"(expected p1.json..p{today_puzzle_num}.json for {game_id})"
+                f"(expected p{min_retained}.json..p{today_puzzle_num}.json for {game_id})"
             )
 
     return errors, puzzle_files_checked
@@ -2056,6 +2163,60 @@ def _verify_global_hreflang_reciprocity(
     return errors
 
 
+def _verify_no_unminified_games_siblings(dist_dir: Path) -> list[str]:
+    """Fail if any staged .js or .css file under dist/games/ has a sibling .min.js or .min.css file."""
+    games_dir = dist_dir / "games"
+    if not games_dir.is_dir():
+        return []
+
+    errors: list[str] = []
+    for file_path in sorted(games_dir.rglob("*")):
+        if not file_path.is_file() or _is_hidden_or_metadata(file_path.name):
+            continue
+        name = file_path.name
+        lower = name.lower()
+        sibling_path: Path | None = None
+        if lower.endswith(".js") and not lower.endswith(".min.js"):
+            sibling_path = file_path.with_name(f"{name[:-3]}.min.js")
+        elif lower.endswith(".css") and not lower.endswith(".min.css"):
+            sibling_path = file_path.with_name(f"{name[:-4]}.min.css")
+        if sibling_path is not None and sibling_path.is_file():
+            rel_path = file_path.relative_to(dist_dir).as_posix()
+            sibling_rel = sibling_path.relative_to(dist_dir).as_posix()
+            errors.append(
+                f"Unminified file with minified sibling must not be staged in dist/: {rel_path} "
+                f"(minified sibling: {sibling_rel})"
+            )
+    return errors
+
+
+def _verify_unique_asset_hashes(dist_dir: Path) -> list[str]:
+    """Fail if any byte-identical (exact SHA-256) duplicate files exist under dist/assets/."""
+    assets_dir = dist_dir / "assets"
+    if not assets_dir.is_dir():
+        return []
+
+    by_digest: dict[str, list[tuple[str, int]]] = {}
+    for file_path in sorted(assets_dir.rglob("*")):
+        if not file_path.is_file() or _is_hidden_or_metadata(file_path.name):
+            continue
+        raw = file_path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        rel_path = file_path.relative_to(dist_dir).as_posix()
+        by_digest.setdefault(digest, []).append((rel_path, len(raw)))
+
+    errors: list[str] = []
+    for digest, entries in sorted(by_digest.items(), key=lambda kv: kv[1][0][0]):
+        if len(entries) > 1:
+            size_bytes = entries[0][1]
+            paths = ", ".join(rel for rel, _ in entries)
+            errors.append(
+                f"Duplicate SHA-256 asset files in dist/assets/ "
+                f"({size_bytes} bytes, sha256={digest[:12]}): {paths}"
+            )
+    return errors
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -2063,6 +2224,7 @@ def verify_staged_dist(
     forbidden_extensions: frozenset[str] = FORBIDDEN_EXTENSIONS,
     allowed_asset_subdirs: Iterable[str] = ALLOWED_ASSET_SUBDIRS,
     allowed_asset_root_extensions: frozenset[str] = ALLOWED_ASSET_ROOT_EXTENSIONS,
+    allowed_marketing_extensions: frozenset[str] = ALLOWED_MARKETING_ASSET_EXTENSIONS,
     max_dist_bytes: int | None = MAX_DIST_BYTES,
     today_date: date | None = None,
     allowed_runtime_games_json_keys: Iterable[str] = ALLOWED_RUNTIME_GAMES_JSON_KEYS,
@@ -2070,6 +2232,7 @@ def verify_staged_dist(
     expected_league_pack_count: int | None = EXPECTED_LEAGUE_PACK_COUNT,
     max_league_packs_bytes: int | None = MAX_LEAGUE_PACKS_BYTES,
     require_puzzle_archive: bool = True,
+    puzzle_archive_retention_days: int | None = PUZZLE_ARCHIVE_RETENTION_DAYS,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
@@ -2130,6 +2293,20 @@ def verify_staged_dist(
                         f"Unexpected non-image root file in dist/assets/: assets/{entry.name}"
                     )
 
+        marketing_dir = assets_dir / "marketing"
+        if marketing_dir.is_dir():
+            for mfile in sorted(marketing_dir.rglob("*")):
+                if not mfile.is_file() or _is_hidden_or_metadata(mfile.name):
+                    continue
+                if mfile.suffix.lower() not in allowed_marketing_extensions:
+                    rel_m = mfile.relative_to(dist_dir).as_posix()
+                    errors.append(
+                        f"Uncompressed or non-web marketing asset must not be staged in dist/: {rel_m} "
+                        f"(allowed: {', '.join(sorted(allowed_marketing_extensions))})"
+                    )
+
+        errors.extend(_verify_unique_asset_hashes(dist_dir))
+
     # 4. Walk every file in dist/ and reject dotfiles, OS metadata, and forbidden extensions.
     total_files = 0
     total_bytes = 0
@@ -2157,6 +2334,9 @@ def verify_staged_dist(
                 errors.append(
                     f"Unminified runtime source file must not be staged in dist/: {rel_path}"
                 )
+
+    # 4a. Reject any unminified .js or .css file under dist/games/ that has a .min. sibling.
+    errors.extend(_verify_no_unminified_games_siblings(dist_dir))
 
     # 4b. Enforce byte-size guard.
     if max_dist_bytes is not None and total_bytes > max_dist_bytes:
@@ -2204,12 +2384,13 @@ def verify_staged_dist(
         except (ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Invalid games.json in dist/: {exc}")
 
-    # 8. Verify games/puzzles/ archive contains only published puzzles (1 <= N <= today).
+    # 8. Verify games/puzzles/ archive contains only published puzzles within the rolling retention window.
     puzzle_archive_errors, puzzle_archive_files = _verify_puzzle_archive_dir(
         dist_dir,
         games_json_path,
         today_date=today_date,
         require_puzzle_archive=require_puzzle_archive,
+        retention_days=puzzle_archive_retention_days,
     )
     errors.extend(puzzle_archive_errors)
 

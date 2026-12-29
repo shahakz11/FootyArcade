@@ -4796,8 +4796,8 @@ async function runSupportFormTests() {
     for (const [pageUrl, href, expectedAsset] of [
       [
         'https://playmaker.best/marketing.html',
-        'assets/marketing/banner_ad_16_9.png',
-        'banner_ad_16_9.png',
+        'assets/marketing/banner_ad_16_9.webp',
+        'banner_ad_16_9.webp',
       ],
       ['https://playmaker.best/es/marketing.html', '../assets/logo.png', 'logo.png'],
     ]) {

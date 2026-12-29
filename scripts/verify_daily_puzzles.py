@@ -10197,6 +10197,780 @@ def update_this_and_that_pools(
     return updated
 
 
+HIGH_DISPUTE_LEAGUE_PACKS = (
+    "premier-league",
+    "champions-league",
+    "world-cup",
+    "europa-league",
+)
+STANDARD_LEAGUE_PACKS = (
+    "la-liga",
+    "serie-a",
+    "bundesliga",
+    "ligue-1",
+    "brasileirao",
+    "copa-libertadores",
+)
+HIGH_DISPUTE_LEAGUE_WEIGHT = 2
+STANDARD_LEAGUE_WEIGHT = 1
+DEFAULT_LEAGUE_PACK_SAMPLE_SIZE = 12
+LEAGUE_PACK_GAME_MODES = (
+    "top_transfers",
+    "transfer_destination",
+    "top_scorers",
+    "club_connect",
+    "player_chain",
+    "passport_fc",
+    "anyone_but",
+    "played_with",
+    "this_and_that",
+    "linem_up",
+    "teammates",
+    "more_or_less",
+)
+_ISO_DATE_SEED_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_ISO_WEEK_SEED_RE = re.compile(r"^(\d{4})-W(\d{1,2})$", re.IGNORECASE)
+_CHUNK_FILE_RE = re.compile(r"^c(\d+)\.json$")
+
+
+def _stable_league_hash_int(key):
+    return int(hashlib.sha256(str(key).encode("utf-8")).hexdigest()[:16], 16)
+
+
+def _resolve_league_pack_rotation_index(seed_key=None):
+    """Resolve a deterministic non-negative rotation index from a date, ISO week, or arbitrary seed."""
+    raw = str(seed_key or "").strip()
+    if not raw:
+        raw = datetime.now(UTC).strftime("%Y-%m-%d")
+    m_date = _ISO_DATE_SEED_RE.match(raw)
+    if m_date:
+        y, mo, d = int(m_date.group(1)), int(m_date.group(2)), int(m_date.group(3))
+        try:
+            dt = date(y, mo, d)
+            return max(0, dt.toordinal() - date(2026, 1, 1).toordinal()), raw
+        except ValueError:
+            pass
+    m_week = _ISO_WEEK_SEED_RE.match(raw)
+    if m_week:
+        y, wk = int(m_week.group(1)), int(m_week.group(2))
+        if 1 <= wk <= 53:
+            return max(0, (y - 2026) * 53 + (wk - 1)), raw
+    return _stable_league_hash_int(f"league-pack-seed-v1:{raw}"), raw
+
+
+def _parse_league_pack_leagues_filter(leagues_filter):
+    """Normalize a comma-separated string or iterable of league slugs into a deduplicated list."""
+    if not leagues_filter:
+        return []
+    if isinstance(leagues_filter, str):
+        tokens = leagues_filter.split(",")
+    else:
+        tokens = list(leagues_filter)
+    result = []
+    seen = set()
+    for tok in tokens:
+        slug = str(tok or "").strip().lower()
+        if slug and slug not in seen:
+            seen.add(slug)
+            result.append(slug)
+    return result
+
+
+def discover_league_pack_puzzles(root_dir=PROJECT_ROOT, leagues_filter=None, game_filter=None):
+    """
+    Discover static league-pack puzzle entries under games/league-packs/<league>/<game>/c*.json.
+    Returns a dict mapping league_slug -> list of puzzle descriptor dicts sorted deterministically.
+    """
+    packs_dir = os.path.join(root_dir, "games", "league-packs")
+    if not os.path.isdir(packs_dir):
+        return {}
+
+    available_leagues = sorted(
+        d
+        for d in os.listdir(packs_dir)
+        if not d.startswith("_") and os.path.isdir(os.path.join(packs_dir, d))
+    )
+    requested_leagues = _parse_league_pack_leagues_filter(leagues_filter)
+    if requested_leagues:
+        unknown = [slug for slug in requested_leagues if slug not in available_leagues]
+        if unknown:
+            raise ValueError(
+                f"Unknown league pack slug(s): {', '.join(unknown)}. "
+                f"Available: {', '.join(available_leagues)}"
+            )
+        target_leagues = requested_leagues
+    else:
+        target_leagues = available_leagues
+
+    game_filter_clean = str(game_filter or "").strip()
+    by_league = {}
+    for league_slug in target_leagues:
+        league_dir = os.path.join(packs_dir, league_slug)
+        entries = []
+        mode_dirs = sorted(
+            d
+            for d in os.listdir(league_dir)
+            if not d.startswith("_") and os.path.isdir(os.path.join(league_dir, d))
+        )
+        for game_id in mode_dirs:
+            if game_id not in LEAGUE_PACK_GAME_MODES:
+                continue
+            if game_filter_clean and game_id != game_filter_clean:
+                continue
+            mode_dir = os.path.join(league_dir, game_id)
+            chunk_files = []
+            for fname in os.listdir(mode_dir):
+                m_chunk = _CHUNK_FILE_RE.match(fname)
+                if m_chunk:
+                    chunk_files.append((int(m_chunk.group(1)), fname))
+            chunk_files.sort()
+            for chunk_idx, fname in chunk_files:
+                chunk_path = os.path.join(mode_dir, fname)
+                try:
+                    with open(chunk_path, encoding="utf-8") as f:
+                        chunk_data = json.load(f)
+                except Exception:
+                    continue
+                puzzles = chunk_data.get("puzzles") if isinstance(chunk_data, dict) else None
+                if not isinstance(puzzles, list):
+                    continue
+                for idx, entry in enumerate(puzzles):
+                    if not isinstance(entry, dict):
+                        continue
+                    raw_id = str(entry.get("id") or entry.get("puzzle_num") or idx + 1).strip()
+                    if not raw_id:
+                        continue
+                    entries.append(
+                        {
+                            "league_slug": league_slug,
+                            "game_id": game_id,
+                            "raw_id": raw_id,
+                            "league_puzzle_id": f"league:{league_slug}:{raw_id}",
+                            "puzzle_num": entry.get("puzzle_num", idx + 1),
+                            "chunk_index": chunk_idx,
+                            "chunk_file": os.path.relpath(chunk_path, root_dir),
+                            "entry": entry,
+                        }
+                    )
+        if entries:
+            by_league[league_slug] = entries
+    return by_league
+
+
+def _build_weighted_league_cycle(active_leagues):
+    """
+    Build an interleaved weighted rotation cycle giving high-dispute league packs weight 2
+    and remaining league packs weight 1 so every contiguous batch prioritizes high-dispute packs.
+    """
+    active_set = set(active_leagues)
+    high_ordered = [s for s in HIGH_DISPUTE_LEAGUE_PACKS if s in active_set]
+    std_ordered = [s for s in STANDARD_LEAGUE_PACKS if s in active_set]
+    extra_ordered = sorted(
+        s for s in active_leagues if s not in high_ordered and s not in std_ordered
+    )
+    std_all = std_ordered + extra_ordered
+
+    high_slots = []
+    for _ in range(HIGH_DISPUTE_LEAGUE_WEIGHT):
+        high_slots.extend(high_ordered)
+    std_slots = []
+    for _ in range(STANDARD_LEAGUE_WEIGHT):
+        std_slots.extend(std_all)
+
+    if not high_slots:
+        return std_slots
+    if not std_slots:
+        return high_slots
+
+    # Interleave high-dispute and standard slots proportionally (typically 2 high : 1 standard)
+    cycle = []
+    h_idx = 0
+    s_idx = 0
+    total_h = len(high_slots)
+    total_s = len(std_slots)
+    while h_idx < total_h or s_idx < total_s:
+        if h_idx < total_h:
+            ratio_h = h_idx / total_h
+            ratio_s = s_idx / total_s if total_s else 1.0
+            if s_idx >= total_s or ratio_h <= ratio_s:
+                cycle.append(high_slots[h_idx])
+                h_idx += 1
+                continue
+        if s_idx < total_s:
+            cycle.append(std_slots[s_idx])
+            s_idx += 1
+    return cycle
+
+
+def _build_interleaved_league_queue(league_slug, entries):
+    """
+    Deterministically shuffle each game mode's puzzles within a league and spread each mode
+    uniformly across [0.0, 1.0) so every contiguous window on any calendar date covers a
+    diverse mix of all available game modes without exhausting smaller modes early.
+    """
+    by_mode = {}
+    for rec in entries:
+        by_mode.setdefault(rec["game_id"], []).append(rec)
+
+    positioned = []
+    for mode in sorted(by_mode.keys()):
+        mode_items = sorted(
+            by_mode[mode],
+            key=lambda r: (
+                _stable_league_hash_int(
+                    f"league-puzzle-order-v1:{league_slug}:{mode}:{r['raw_id']}"
+                ),
+                r["raw_id"],
+            ),
+        )
+        count = len(mode_items)
+        phase = (
+            _stable_league_hash_int(f"league-mode-phase-v1:{league_slug}:{mode}") % 10000
+        ) / 10000.0
+        for idx, rec in enumerate(mode_items):
+            frac = (idx + phase) / count
+            positioned.append((frac, mode, rec["raw_id"], rec))
+
+    positioned.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [item[3] for item in positioned]
+
+
+def select_league_pack_sample(
+    sample_size,
+    *,
+    seed_key=None,
+    leagues_filter=None,
+    game_filter=None,
+    root_dir=PROJECT_ROOT,
+):
+    """
+    Select a deterministic rotating sample of `sample_size` league-pack puzzles prioritized
+    towards high-dispute packs (Premier League, Champions League, World Cup, Europa League).
+    Consecutive calendar dates/weeks advance through non-overlapping slices without state files.
+    Returns (sampled_records, resolved_seed_key).
+    """
+    n = int(sample_size or 0)
+    rotation_idx, resolved_seed = _resolve_league_pack_rotation_index(seed_key)
+    if n <= 0:
+        return [], resolved_seed
+
+    by_league = discover_league_pack_puzzles(
+        root_dir=root_dir,
+        leagues_filter=leagues_filter,
+        game_filter=game_filter,
+    )
+    if not by_league:
+        return [], resolved_seed
+
+    queues = {slug: _build_interleaved_league_queue(slug, recs) for slug, recs in by_league.items()}
+    total_available = sum(len(q) for q in queues.values())
+    target_count = min(n, total_available)
+
+    weighted_cycle = _build_weighted_league_cycle(list(queues.keys()))
+    cycle_len = len(weighted_cycle)
+    if cycle_len == 0:
+        return [], resolved_seed
+
+    count_in_cycle = {}
+    for slug in weighted_cycle:
+        count_in_cycle[slug] = count_in_cycle.get(slug, 0) + 1
+
+    start_pos = rotation_idx * target_count
+    selected = []
+    seen_keys = set()
+    probe = 0
+    max_probes = max(total_available * 2, target_count * cycle_len * 2)
+
+    while len(selected) < target_count and probe < max_probes:
+        g_pos = start_pos + probe
+        probe += 1
+        rem = g_pos % cycle_len
+        slug = weighted_cycle[rem]
+        q = queues[slug]
+        if not q:
+            continue
+        full_cycles = g_pos // cycle_len
+        prior_in_cycle = sum(1 for s in weighted_cycle[:rem] if s == slug)
+        pick_idx = (full_cycles * count_in_cycle[slug] + prior_in_cycle) % len(q)
+        rec = q[pick_idx]
+        dedup_key = (rec["game_id"], rec["league_puzzle_id"])
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        selected.append(rec)
+
+    return selected, resolved_seed
+
+
+def _resolve_league_pack_player_chain_step_players(
+    step, *, root_dir=PROJECT_ROOT, players_by_id=None
+):
+    """Extract valid_players list for a league-pack player_chain step, decoding _pools/ if needed."""
+    inline = step.get("valid_players")
+    if isinstance(inline, list) and inline:
+        return [str(p).strip() for p in inline if str(p or "").strip()]
+
+    pool_ref = step.get("valid_players_pool")
+    if not isinstance(pool_ref, dict):
+        return []
+    pool_id = str(pool_ref.get("id") or "").strip()
+    if not pool_id:
+        return []
+    pool_path = os.path.join(root_dir, "games", "league-packs", "_pools", f"{pool_id}.json")
+    if not os.path.isfile(pool_path):
+        return []
+    try:
+        with open(pool_path, encoding="utf-8") as f:
+            pool_payload = json.load(f)
+    except Exception:
+        return []
+    if not isinstance(pool_payload, dict):
+        return []
+
+    # Prefer lazy names pool if present on disk
+    names_ref = pool_payload.get("valid_names_pool")
+    if isinstance(names_ref, dict) and names_ref.get("id"):
+        names_path = os.path.join(
+            root_dir, "games", "league-packs", "_pools", f"{names_ref['id']}.json"
+        )
+        if os.path.isfile(names_path):
+            try:
+                with open(names_path, encoding="utf-8") as f:
+                    names_payload = json.load(f)
+                if isinstance(names_payload, dict) and isinstance(names_payload.get("names"), list):
+                    return [str(n).strip() for n in names_payload["names"] if str(n or "").strip()]
+                if isinstance(names_payload, list):
+                    return [str(n).strip() for n in names_payload if str(n or "").strip()]
+            except Exception:
+                pass
+
+    # Otherwise decode delta-encoded numeric IDs + custom IDs via players_by_id
+    id_map = players_by_id if isinstance(players_by_id, dict) else {}
+    resolved = []
+    acc = 0
+    for delta in pool_payload.get("valid_id_deltas") or []:
+        try:
+            acc += int(delta)
+        except (TypeError, ValueError):
+            continue
+        rec = id_map.get(str(acc))
+        name = (rec.get("Name") or "").strip() if isinstance(rec, dict) else f"player_id:{acc}"
+        if name:
+            resolved.append(name)
+    for cid in pool_payload.get("valid_custom_ids") or []:
+        cid_str = str(cid or "").strip()
+        if not cid_str:
+            continue
+        rec = id_map.get(cid_str)
+        name = (rec.get("Name") or "").strip() if isinstance(rec, dict) else cid_str
+        if name:
+            resolved.append(name)
+    for raw_name in pool_payload.get("valid_names_no_id") or []:
+        clean = str(raw_name or "").strip()
+        if clean:
+            resolved.append(clean)
+    return resolved
+
+
+def _safe_float(val, default=0.0):
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def build_league_pack_tier2_entry(
+    league_slug,
+    game_id,
+    puzzle_entry,
+    *,
+    root_dir=PROJECT_ROOT,
+    players_by_id=None,
+):
+    """
+    Translate a single league-pack JSON puzzle entry across all 12 game modes into
+    (league_puzzle_id, question, summary_str, meta) compatible with build_tier2_tasks,
+    build_fact_check_prompts, cross_examine_fact_with_ai, and cross_examine_pool_with_ai.
+    """
+    if not isinstance(puzzle_entry, dict):
+        return None
+    raw_id = str(puzzle_entry.get("id") or puzzle_entry.get("puzzle_num") or "").strip()
+    if not raw_id:
+        return None
+    data = puzzle_entry.get("data")
+    if not isinstance(data, dict):
+        return None
+
+    gid = str(game_id or "").strip()
+    league_puzzle_id = f"league:{league_slug}:{raw_id}"
+    base_meta = {"league_slug": league_slug, "league_puzzle_id": league_puzzle_id}
+
+    if gid == "top_transfers":
+        mode = str(data.get("mode") or "club").strip()
+        name = str(data.get("name") or raw_id).strip()
+        transfers = data.get("transfers") if isinstance(data.get("transfers"), list) else []
+        lines = []
+        for t in transfers:
+            if not isinstance(t, dict):
+                continue
+            pname = str(t.get("player_name") or "").strip()
+            fc = str(t.get("from_club_name") or "").strip()
+            tc = str(t.get("to_club_name") or "").strip()
+            fee = _safe_float(t.get("transfer_fee"))
+            dt = str(t.get("transfer_date") or "").strip()
+            lines.append(f"- {pname} ({fc} -> {tc}, €{fee:,.0f}, {dt})")
+        if not lines:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Are these the top record signings for "
+            f"{mode.upper()} '{name}'?"
+        )
+        summary_str = f"Target {mode}: {name}\n" + "\n".join(lines)
+        return league_puzzle_id, question, summary_str, {**base_meta, "type": "standard"}
+
+    if gid == "transfer_destination":
+        p_name = str(data.get("player_name") or "").strip()
+        transfers = data.get("transfers") if isinstance(data.get("transfers"), list) else []
+        lines = []
+        for t in transfers:
+            if not isinstance(t, dict):
+                continue
+            fc = str(t.get("from_club_name") or "").strip()
+            tc = str(t.get("to_club_name") or "").strip()
+            fee = _safe_float(t.get("transfer_fee"))
+            dt = str(t.get("transfer_date") or t.get("transfer_date_str") or "").strip()
+            lines.append(
+                f"- Career Transfer: From '{fc}' to '{tc}' | Year/Date: {dt} | Fee: €{fee:,.0f}"
+            )
+        if not p_name or not lines:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Verify the career path for {p_name}: "
+            f"Did they play for these clubs in this chronological order, "
+            f"and are the transfer years and fees historically accurate?"
+        )
+        summary_str = f"Player: {p_name}\n" + "\n".join(lines)
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {**base_meta, "type": "transfer_destination", "player": p_name, "transfers": transfers},
+        )
+
+    if gid == "top_scorers":
+        name = str(data.get("name") or raw_id).strip()
+        scorers = data.get("scorers") if isinstance(data.get("scorers"), list) else []
+        lines = []
+        for s in scorers:
+            if not isinstance(s, dict):
+                continue
+            pname = str(s.get("player_name") or "").strip()
+            club = str(s.get("club_name") or "").strip()
+            goals = s.get("goals", 0)
+            apps = s.get("appearances", 0)
+            nat = str(s.get("nationality") or "").strip()
+            lines.append(f"- {pname} ({club}, {nat}): {goals} goals in {apps} apps")
+        if not lines:
+            return None
+        question = f"[League Pack: {league_slug}] Are these the top scorers for {name}?"
+        summary_str = f"Competition / Target: {name}\n" + "\n".join(lines)
+        return league_puzzle_id, question, summary_str, {**base_meta, "type": "standard"}
+
+    if gid == "club_connect":
+        club = str(data.get("club") or raw_id).strip()
+        players = data.get("players") if isinstance(data.get("players"), list) else []
+        lines = []
+        for p in players:
+            if not isinstance(p, dict):
+                continue
+            pname = str(p.get("player_name") or "").strip()
+            fc = str(p.get("from_club_name") or "").strip()
+            fee = _safe_float(p.get("transfer_fee"))
+            lines.append(f"- {pname} (Signed from {fc} for €{fee:,.0f})")
+        if not club or not lines:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Did all {len(lines)} of these players "
+            f"factually sign for {club}?"
+        )
+        summary_str = f"Target Club: {club}\n" + "\n".join(lines)
+        return league_puzzle_id, question, summary_str, {**base_meta, "type": "standard"}
+
+    if gid == "played_with":
+        mystery_player = str(data.get("mystery_player") or "").strip()
+        steps = data.get("steps") if isinstance(data.get("steps"), list) else []
+        lines = []
+        for st in steps:
+            if not isinstance(st, dict):
+                continue
+            s_num = st.get("step_number", "")
+            t_name = str(st.get("teammate_name") or "").strip()
+            apps = st.get("appearances_together", 0)
+            clubs = [str(c).strip() for c in (st.get("shared_clubs") or []) if str(c).strip()]
+            lines.append(f"- Step {s_num}: {t_name} ({apps} apps together at {', '.join(clubs)})")
+        if not mystery_player or not lines:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Did {mystery_player} share competitive appearances "
+            f"with these {len(lines)} teammates in ascending order?"
+        )
+        summary_str = f"Mystery Player: {mystery_player}\n" + "\n".join(lines)
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {**base_meta, "type": "played_with", "mystery_player": mystery_player, "steps": steps},
+        )
+
+    if gid == "teammates":
+        main_obj = data.get("main_player") if isinstance(data.get("main_player"), dict) else {}
+        main_name = str(main_obj.get("name") or "").strip()
+        main_val = _safe_float(main_obj.get("peak_value_eur"))
+        teammates = data.get("teammates") if isinstance(data.get("teammates"), list) else []
+        parts = []
+        for idx, t in enumerate(teammates, 1):
+            if not isinstance(t, dict):
+                continue
+            t_name = str(t.get("name") or "").strip()
+            t_clubs = [str(c).strip() for c in (t.get("shared_clubs") or []) if str(c).strip()]
+            m_cnt = t.get("matches_together", 0)
+            clubs_txt = ", ".join(t_clubs) if t_clubs else "Unknown"
+            parts.append(f"{idx}. {t_name} ({clubs_txt}; {m_cnt} matches)")
+        if not main_name or not parts:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Did all {len(parts)} teammates ({main_name}) "
+            f"play together at the listed shared clubs?"
+        )
+        summary_str = (
+            f"Main Player: {main_name} (€{int(main_val / 1e6)}M) | "
+            f"Teammates ({len(parts)}): " + "; ".join(parts)
+        )
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {**base_meta, "type": "teammates", "main_player": main_name},
+        )
+
+    if gid == "linem_up":
+        home_club = str(data.get("home_club_name") or "").strip()
+        away_club = str(data.get("away_club_name") or "").strip()
+        clash = str(data.get("clash_name") or f"{home_club} vs {away_club}").strip()
+        stadium = str(data.get("stadium") or "").strip()
+        match_date = str(data.get("date") or "").strip()
+        comp_name = str(data.get("competition_name") or league_slug).strip()
+        home_lineup = data.get("home_lineup") if isinstance(data.get("home_lineup"), list) else []
+        away_lineup = data.get("away_lineup") if isinstance(data.get("away_lineup"), list) else []
+        home_hidden = data.get("home_hidden_players") or []
+        away_hidden = data.get("away_hidden_players") or []
+        home_xi = [
+            str(e.get("player_name") or e.get("autocomplete_name") or "").strip()
+            for e in home_lineup
+            if isinstance(e, dict)
+        ]
+        away_xi = [
+            str(e.get("player_name") or e.get("autocomplete_name") or "").strip()
+            for e in away_lineup
+            if isinstance(e, dict)
+        ]
+        if not clash or (not home_xi and not away_xi):
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Are the starting lineups and hidden players "
+            f"for '{clash}' ({match_date}) accurate?"
+        )
+        summary_str = (
+            f"Match: {clash} ({comp_name}, {match_date})\n"
+            f"Stadium: {stadium}\n"
+            f"Home ({home_club}) Starting XI: {', '.join(p for p in home_xi if p)}\n"
+            f"Away ({away_club}) Starting XI: {', '.join(p for p in away_xi if p)}\n"
+            f"Home ({home_club}) hidden: {home_hidden}\n"
+            f"Away ({away_club}) hidden: {away_hidden}"
+        )
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {
+                **base_meta,
+                "type": "linem_up",
+                "clash_name": clash,
+                "home_hidden": home_hidden,
+                "away_hidden": away_hidden,
+            },
+        )
+
+    if gid == "more_or_less":
+        chain = data.get("chain") if isinstance(data.get("chain"), list) else []
+        total_rounds = int(data.get("total_rounds") or max(0, len(chain) - 1))
+        parts = []
+        for idx, node in enumerate(chain, 1):
+            if not isinstance(node, dict):
+                continue
+            n_name = str(node.get("name") or "").strip()
+            n_sk = str(node.get("stat_key") or "").strip()
+            n_val = node.get("stat_value")
+            disamb = str(node.get("disambiguation") or "").strip()
+            scope_txt = f" ({disamb})" if disamb else ""
+            parts.append(f"{idx}. {n_name}{scope_txt} [{n_sk}={n_val}]")
+        if not parts:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Are the player career stats accurate and all "
+            f"{total_rounds} More or Less stat comparisons distinct and non-tied?"
+        )
+        summary_str = f"Chain nodes: {len(parts)} | Rounds: {total_rounds} | " + "; ".join(parts)
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {**base_meta, "type": "more_or_less", "rounds": total_rounds, "nodes": len(parts)},
+        )
+
+    if gid == "player_chain":
+        target_player = str(data.get("target_player") or "").strip()
+        raw_steps = data.get("steps") if isinstance(data.get("steps"), list) else []
+        step_combos = []
+        lines = []
+        for st in raw_steps:
+            if not isinstance(st, dict):
+                continue
+            s_num = int(st.get("step_number") or (len(step_combos) + 1))
+            active_clubs = [
+                str(c).strip() for c in (st.get("active_clubs") or []) if str(c).strip()
+            ]
+            valid = _resolve_league_pack_player_chain_step_players(
+                st, root_dir=root_dir, players_by_id=players_by_id
+            )
+            step_combos.append(
+                {
+                    "step_number": s_num,
+                    "active_clubs": active_clubs,
+                    "valid_players": valid,
+                }
+            )
+            lines.append(
+                f"- Step {s_num} ({' & '.join(active_clubs)}): {len(valid)} qualifying players (e.g. {valid[:3]})"
+            )
+        if not step_combos:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Are the Player Chain club intersection pools "
+            f"for target '{target_player}' accurate and complete?"
+        )
+        summary_str = f"Target Player: {target_player}\n" + "\n".join(lines)
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {
+                **base_meta,
+                "type": "player_chain",
+                "target_player": target_player,
+                "steps": step_combos,
+            },
+        )
+
+    if gid == "passport_fc":
+        club = str(data.get("club") or "").strip()
+        raw_steps = data.get("steps") if isinstance(data.get("steps"), list) else []
+        step_combos = []
+        lines = []
+        for st in raw_steps:
+            if not isinstance(st, dict):
+                continue
+            s_num = int(st.get("step_number") or (len(step_combos) + 1))
+            nat = str(st.get("nationality") or "").strip()
+            valid = [str(p).strip() for p in (st.get("valid_players") or []) if str(p).strip()]
+            step_combos.append(
+                {
+                    "step_number": s_num,
+                    "nationality": nat,
+                    "valid_players": valid,
+                }
+            )
+            lines.append(
+                f"- Step {s_num} ({nat}): {len(valid)} qualifying players (e.g. {valid[:3]})"
+            )
+        if not club or not step_combos:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Did these players play for {club} with the "
+            f"specified nationalities?"
+        )
+        summary_str = f"Club: {club}\n" + "\n".join(lines)
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {**base_meta, "type": "passport_fc", "club": club, "steps": step_combos},
+        )
+
+    if gid == "anyone_but":
+        excluded_player = str(data.get("excluded_player") or "").strip()
+        raw_tables = data.get("tables") if isinstance(data.get("tables"), list) else []
+        table_list = []
+        lines = []
+        for tbl in raw_tables:
+            if not isinstance(tbl, dict):
+                continue
+            t_num = int(tbl.get("table_number") or (len(table_list) + 1))
+            label = str(tbl.get("label") or "").strip()
+            answers = [str(a).strip() for a in (tbl.get("answers") or []) if str(a).strip()]
+            table_list.append({"table_number": t_num, "label": label, "answers": answers})
+            lines.append(f"- Table {t_num} ({label}): {len(answers)} answers")
+        if not excluded_player or not table_list:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] For excluded player {excluded_player}, are the "
+            f"table criteria and answers accurate without missing prominent qualifying players?"
+        )
+        summary_str = f"Excluded Player: {excluded_player}\n" + "\n".join(lines)
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {
+                **base_meta,
+                "type": "anyone_but",
+                "excluded_player": excluded_player,
+                "tables": table_list,
+            },
+        )
+
+    if gid == "this_and_that":
+        st_a = str(data.get("statement_a") or "").strip()
+        st_b = str(data.get("statement_b") or "").strip()
+        category = str(data.get("category") or "").strip()
+        answers = [str(a).strip() for a in (data.get("answer_names") or []) if str(a).strip()]
+        if not st_a or not st_b:
+            return None
+        question = (
+            f"[League Pack: {league_slug}] Do all listed players satisfy BOTH "
+            f"'{st_a}' AND '{st_b}'?"
+        )
+        summary_str = (
+            f"Statement A: {st_a}\nStatement B: {st_b}\n"
+            f"Answers ({len(answers)}): {', '.join(answers)}"
+        )
+        return (
+            league_puzzle_id,
+            question,
+            summary_str,
+            {
+                **base_meta,
+                "type": "this_and_that",
+                "category": category,
+                "statement_a": st_a,
+                "statement_b": st_b,
+                "answers": answers,
+            },
+        )
+
+    return None
+
+
 def record_game_meta_entry(game_meta, gid, p_num, question, summary_str, meta):
     """Appends a Phase 1 puzzle audit entry to game_meta[gid], deduplicating by puzzle number."""
     if not question or not summary_str:
@@ -10713,7 +11487,7 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
-                if not dry_run and fix_mode:
+                if not dry_run and fix_mode and parse_league_mode_puzzle_id(p_num)[0] is None:
                     for add_p in approved_additions:
                         verifier.log_fix(
                             gid,
@@ -10743,7 +11517,7 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
-                if not dry_run and fix_mode:
+                if not dry_run and fix_mode and parse_league_mode_puzzle_id(p_num)[0] is None:
                     for add_p in approved_additions:
                         verifier.log_fix(
                             gid,
@@ -10782,7 +11556,7 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
             if approved_additions:
-                if not dry_run and fix_mode:
+                if not dry_run and fix_mode and parse_league_mode_puzzle_id(p_num)[0] is None:
                     for add_p in approved_additions:
                         verifier.log_fix(
                             gid,
@@ -10810,7 +11584,7 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, "This & That pool", res)
             _log_single_model_warning(gid, p_num, "This & That pool", res)
             if approved_additions:
-                if not dry_run and fix_mode:
+                if not dry_run and fix_mode and parse_league_mode_puzzle_id(p_num)[0] is None:
                     for canonical_name in approved_additions:
                         verifier.log_fix(
                             gid,
@@ -15641,6 +16415,33 @@ def main():
         ),
     )
     parser.add_argument(
+        "--league-pack-sample",
+        type=int,
+        default=0,
+        help=(
+            "Audit a deterministic rotating sample of N static League Mode puzzles from "
+            "games/league-packs/ in advisory league-only mode (skips daily CSV audits)."
+        ),
+    )
+    parser.add_argument(
+        "--league-pack-seed",
+        type=str,
+        default="",
+        help=(
+            "Optional rotation seed for --league-pack-sample (YYYY-MM-DD date, YYYY-Www ISO week, "
+            "or custom string; defaults to UTC calendar date)."
+        ),
+    )
+    parser.add_argument(
+        "--league-pack-leagues",
+        type=str,
+        default="",
+        help=(
+            "Optional comma-separated league slugs to filter --league-pack-sample "
+            "(e.g. 'premier-league,champions-league')."
+        ),
+    )
+    parser.add_argument(
         "--exit-zero",
         action="store_true",
         default=False,
@@ -15721,6 +16522,10 @@ def main():
             )
         return
 
+    league_pack_mode = int(args.league_pack_sample or 0) > 0
+    if args.league_pack_sample < 0:
+        parser.error("--league-pack-sample must be >= 0")
+
     offsets = parse_offsets_arg(args.offsets, args.offset)
     primary_offset = offsets[0]
 
@@ -15733,11 +16538,16 @@ def main():
             print(f"ERROR: Game ID '{args.game}' not found in {GAMES_JSON}")
             sys.exit(1)
 
-    target_dt = datetime.now(UTC) + timedelta(days=primary_offset)
+    target_dt = (
+        datetime.now(UTC)
+        if league_pack_mode
+        else (datetime.now(UTC) + timedelta(days=primary_offset))
+    )
     target_date_str = target_dt.strftime("%Y-%m-%d")
 
+    effective_fix_mode = False if league_pack_mode else args.fix
     verifier = PuzzleVerifier(
-        fix_mode=args.fix,
+        fix_mode=effective_fix_mode,
         dry_run=args.dry_run,
         strict_league_data=args.strict_league_data,
     )
@@ -15745,12 +16555,20 @@ def main():
     print("\n=======================================================")
     print("🔍 PLAYMAKER PROACTIVE PUZZLE VERIFIER & AI FACT-CHECK")
     print("=======================================================")
-    if args.all_days:
+    if league_pack_mode:
+        print(
+            f"Audit Scope:       LEAGUE PACK SAMPLE (N={args.league_pack_sample}, "
+            f"seed={args.league_pack_seed or target_date_str}, "
+            f"leagues={args.league_pack_leagues or 'all (high-dispute weighted)'})"
+        )
+    elif args.all_days:
         print("Audit Scope:       FULL CYCLE (1..cycleDays per game)")
     else:
         print(f"Target Date:       {target_date_str} (offsets: {offsets})")
     print(f"Games to Audit:    {len(games)} ({', '.join(g['id'] for g in games)})")
-    print(f"Auto-Fix Mode:     {'ENABLED' if args.fix and not args.dry_run else 'DISABLED'}")
+    print(
+        f"Auto-Fix Mode:     {'ENABLED' if effective_fix_mode and not args.dry_run else 'DISABLED'}"
+    )
     print(f"Dry Run:           {args.dry_run}")
     print(f"Strict League Data:{args.strict_league_data}")
     print(f"Proactive AI Guard:{'ENABLED' if args.ai_guard else 'DISABLED'}")
@@ -15760,108 +16578,166 @@ def main():
     puzzles_verified = {}
     puzzles_by_offset = {}
     game_meta = {}
+    league_pack_sample_info = None
+    schedule_ledger = None
 
-    # Phase 0: Sync any Human-Approved Reviews & VAR Overrides from Google Sheet
-    if not args.dry_run and args.fix:
-        sync_approved_reviews()
-        sync_approved_overrides()
+    if league_pack_mode:
+        try:
+            sampled_records, resolved_seed = select_league_pack_sample(
+                args.league_pack_sample,
+                seed_key=args.league_pack_seed or target_date_str,
+                leagues_filter=args.league_pack_leagues or None,
+                game_filter=args.game or None,
+                root_dir=PROJECT_ROOT,
+            )
+        except ValueError as err:
+            print(f"❌ Invalid league-pack sampling parameters: {err}", file=sys.stderr)
+            sys.exit(2)
 
-    # Phase 0.5: Build-time nationality taxonomy & flag integrity check
-    tax_errors = verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=verifier)
-    if not tax_errors:
-        print(
-            "  ✓ [nationality_taxonomy] Zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags."
-        )
-
-    # Phase 0.75: Master catalog & supporting JSON dataset integrity audits
-    if args.all_days or args.audit_master_entities:
-        master_issues = verifier.audit_master_entities()
-        if master_issues == 0:
+        sampled_summary = []
+        for rec in sampled_records:
+            adapted = build_league_pack_tier2_entry(
+                rec["league_slug"],
+                rec["game_id"],
+                rec["entry"],
+                root_dir=PROJECT_ROOT,
+                players_by_id=verifier.players_by_id,
+            )
+            if not adapted:
+                continue
+            lp_id, question, summary_str, meta = adapted
+            record_game_meta_entry(game_meta, rec["game_id"], lp_id, question, summary_str, meta)
+            puzzles_verified.setdefault(rec["game_id"], []).append(lp_id)
+            sampled_summary.append(
+                {
+                    "league": rec["league_slug"],
+                    "game_id": rec["game_id"],
+                    "puzzle_id": lp_id,
+                    "chunk_file": rec["chunk_file"],
+                }
+            )
             print(
-                "  ✓ [master_entities] Zero invisible Unicode characters, duplicate/broken IDs, or custom:* ID collisions."
+                f"🎯 [League Pack Sample] Selected [{rec['game_id']}] {lp_id} ({rec['chunk_file']})"
+            )
+
+        league_pack_sample_info = {
+            "seed": resolved_seed,
+            "requestedSampleSize": args.league_pack_sample,
+            "selectedCount": len(sampled_summary),
+            "leaguesFilter": _parse_league_pack_leagues_filter(args.league_pack_leagues),
+            "gameFilter": args.game or "",
+            "sampledPuzzles": sampled_summary,
+        }
+        print(
+            f"\n  ✓ Selected {len(sampled_summary)} league-pack puzzle(s) for Tier 2 AI audit "
+            f"(seed={resolved_seed})."
+        )
+    else:
+        # Phase 0: Sync any Human-Approved Reviews & VAR Overrides from Google Sheet
+        if not args.dry_run and args.fix:
+            sync_approved_reviews()
+            sync_approved_overrides()
+
+        # Phase 0.5: Build-time nationality taxonomy & flag integrity check
+        tax_errors = verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=verifier)
+        if not tax_errors:
+            print(
+                "  ✓ [nationality_taxonomy] Zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags."
+            )
+
+        # Phase 0.75: Master catalog & supporting JSON dataset integrity audits
+        if args.all_days or args.audit_master_entities:
+            master_issues = verifier.audit_master_entities()
+            if master_issues == 0:
+                print(
+                    "  ✓ [master_entities] Zero invisible Unicode characters, duplicate/broken IDs, or custom:* ID collisions."
+                )
+            else:
+                print(
+                    f"  ❌ [master_entities] Found {master_issues} master catalog integrity issue(s)."
+                )
+
+        dataset_issues = verifier.audit_supporting_datasets(root_dir=PROJECT_ROOT)
+        if dataset_issues == 0:
+            print(
+                "  ✓ [supporting_datasets] data/player_career_stats_summary.json and historical_careers.json passed schema, parity, taxonomy, and ID alignment checks."
             )
         else:
             print(
-                f"  ❌ [master_entities] Found {master_issues} master catalog integrity issue(s)."
+                f"  ❌ [supporting_datasets] Found {dataset_issues} supporting JSON dataset issue(s)."
             )
 
-    dataset_issues = verifier.audit_supporting_datasets(root_dir=PROJECT_ROOT)
-    if dataset_issues == 0:
-        print(
-            "  ✓ [supporting_datasets] data/player_career_stats_summary.json and historical_careers.json passed schema, parity, taxonomy, and ID alignment checks."
-        )
-    else:
-        print(
-            f"  ❌ [supporting_datasets] Found {dataset_issues} supporting JSON dataset issue(s)."
-        )
+        # Phase 1: Tier 1 Deterministic Audits (across all cycleDays or requested offsets)
+        schedule_ledger = load_schedule_ledger()
+        for g in games:
+            gid = g["id"]
+            if g.get("status") == "coming_soon" and not args.game:
+                continue
 
-    # Phase 1: Tier 1 Deterministic Audits (across all cycleDays or requested offsets)
-    schedule_ledger = load_schedule_ledger()
-    for g in games:
-        gid = g["id"]
-        if g.get("status") == "coming_soon" and not args.game:
-            continue
-
-        if args.all_days:
-            cycle_days = int(g.get("cycleDays") or TOTAL_DAYS)
-            before_count = len(verifier.issues)
-            print(
-                f"🔍 [Tier 1 Full-Cycle] Checking [{g['name']}] — all {cycle_days} cycle days (1..{cycle_days})..."
-            )
-            for p_num in range(1, cycle_days + 1):
-                verifier.run_deterministic_audit(gid, p_num)
-            puzzles_verified[gid] = f"1..{cycle_days}"
-            g_errors = sum(1 for i in verifier.issues[before_count:] if i["severity"] == "ERROR")
-            g_warnings = sum(
-                1 for i in verifier.issues[before_count:] if i["severity"] == "WARNING"
-            )
-            icon = "✓" if g_errors == 0 else "❌"
-            print(f"  {icon} [{gid}] 1..{cycle_days}: {g_errors} error(s), {g_warnings} warning(s)")
-            continue
-
-        seen_pnums = []
-        for off in offsets:
-            if args.puzzle > 0:
-                chrono_pnum, content_id = None, args.puzzle
-            else:
-                chrono_pnum, content_id = calculate_puzzle_num(
-                    off,
-                    g.get("launchDate", ""),
-                    cycle_days=g.get("cycleDays"),
-                    game_id=gid,
-                    schedule_ledger=schedule_ledger,
+            if args.all_days:
+                cycle_days = int(g.get("cycleDays") or TOTAL_DAYS)
+                before_count = len(verifier.issues)
+                print(
+                    f"🔍 [Tier 1 Full-Cycle] Checking [{g['name']}] — all {cycle_days} cycle days (1..{cycle_days})..."
                 )
-                if chrono_pnum is None or content_id is None:
-                    print(
-                        f"⏭️ [Tier 1 Deterministic] Skipping [{g['name']}] — offset {off} "
-                        f"(pre-launch date before {g.get('launchDate', 'launch')})."
-                    )
-                    continue
-            audit_pnum = content_id
-            seen_pnums.append(audit_pnum)
-            puzzles_by_offset.setdefault(off, {})[gid] = (chrono_pnum, content_id)
-            if off == primary_offset or gid not in puzzles_verified:
-                puzzles_verified[gid] = (chrono_pnum, content_id)
-            puzzle_label = (
-                f"Puzzle #{chrono_pnum}, content #{audit_pnum}"
-                if chrono_pnum is not None and chrono_pnum != audit_pnum
-                else f"Puzzle #{audit_pnum}"
-            )
-            print(
-                f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — offset {off} ({puzzle_label})..."
-            )
-            question, summary_str, meta = verifier.run_deterministic_audit(gid, audit_pnum)
-            record_game_meta_entry(game_meta, gid, audit_pnum, question, summary_str, meta)
+                for p_num in range(1, cycle_days + 1):
+                    verifier.run_deterministic_audit(gid, p_num)
+                puzzles_verified[gid] = f"1..{cycle_days}"
+                g_errors = sum(
+                    1 for i in verifier.issues[before_count:] if i["severity"] == "ERROR"
+                )
+                g_warnings = sum(
+                    1 for i in verifier.issues[before_count:] if i["severity"] == "WARNING"
+                )
+                icon = "✓" if g_errors == 0 else "❌"
+                print(
+                    f"  {icon} [{gid}] 1..{cycle_days}: {g_errors} error(s), {g_warnings} warning(s)"
+                )
+                continue
 
-        # Freshness check: when auditing multiple offsets without an explicit --puzzle override,
-        # consecutive scheduled daily offsets must resolve to distinct puzzle numbers.
-        if len(seen_pnums) > 1 and args.puzzle == 0 and len(set(seen_pnums)) < len(seen_pnums):
-            verifier.log_issue(
-                gid,
-                seen_pnums[0],
-                "ERROR",
-                f"Puzzle freshness violation across offsets {offsets}: repeated puzzle numbers {seen_pnums}",
-            )
+            seen_pnums = []
+            for off in offsets:
+                if args.puzzle > 0:
+                    chrono_pnum, content_id = None, args.puzzle
+                else:
+                    chrono_pnum, content_id = calculate_puzzle_num(
+                        off,
+                        g.get("launchDate", ""),
+                        cycle_days=g.get("cycleDays"),
+                        game_id=gid,
+                        schedule_ledger=schedule_ledger,
+                    )
+                    if chrono_pnum is None or content_id is None:
+                        print(
+                            f"⏭️ [Tier 1 Deterministic] Skipping [{g['name']}] — offset {off} "
+                            f"(pre-launch date before {g.get('launchDate', 'launch')})."
+                        )
+                        continue
+                audit_pnum = content_id
+                seen_pnums.append(audit_pnum)
+                puzzles_by_offset.setdefault(off, {})[gid] = (chrono_pnum, content_id)
+                if off == primary_offset or gid not in puzzles_verified:
+                    puzzles_verified[gid] = (chrono_pnum, content_id)
+                puzzle_label = (
+                    f"Puzzle #{chrono_pnum}, content #{audit_pnum}"
+                    if chrono_pnum is not None and chrono_pnum != audit_pnum
+                    else f"Puzzle #{audit_pnum}"
+                )
+                print(
+                    f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — offset {off} ({puzzle_label})..."
+                )
+                question, summary_str, meta = verifier.run_deterministic_audit(gid, audit_pnum)
+                record_game_meta_entry(game_meta, gid, audit_pnum, question, summary_str, meta)
+
+            # Freshness check: when auditing multiple offsets without an explicit --puzzle override,
+            # consecutive scheduled daily offsets must resolve to distinct puzzle numbers.
+            if len(seen_pnums) > 1 and args.puzzle == 0 and len(set(seen_pnums)) < len(seen_pnums):
+                verifier.log_issue(
+                    gid,
+                    seen_pnums[0],
+                    "ERROR",
+                    f"Puzzle freshness violation across offsets {offsets}: repeated puzzle numbers {seen_pnums}",
+                )
 
     # Phase 2: Tier 2 Proactive AI Fact-Check & Pool Expansion (Search-Grounded Gemini ONLY)
     gemini_key = get_gemini_api_key()
@@ -15893,16 +16769,16 @@ def main():
                 game_meta,
                 max_workers=max_workers,
                 dry_run=args.dry_run,
-                fix_mode=args.fix,
+                fix_mode=effective_fix_mode,
                 max_pool_candidates=max_pool_candidates,
                 include_step1=args.include_step1,
             )
 
-    # Phase 3: Save database fixes
-    fixes_count = verifier.save_fixes()
+    # Phase 3: Save database fixes (disabled in league-pack advisory mode)
+    fixes_count = 0 if league_pack_mode else verifier.save_fixes()
 
     # Recompile if fixes applied
-    if fixes_count > 0 and not args.dry_run:
+    if fixes_count > 0 and not args.dry_run and not league_pack_mode:
         if args.puzzle > 0:
             for g in games:
                 if g["id"] in puzzles_verified:
@@ -15999,12 +16875,18 @@ def main():
     # Save local audit report (never write files when --dry-run is active)
     if not args.dry_run:
         os.makedirs("reports", exist_ok=True)
-        report_path = os.path.join("reports", f"audit_{target_date_str}.json")
+        report_filename = (
+            f"audit_league_packs_{target_date_str}.json"
+            if league_pack_mode
+            else f"audit_{target_date_str}.json"
+        )
+        report_path = os.path.join("reports", report_filename)
         report_data = {
             "timestamp": datetime.now(UTC).isoformat(),
             "targetDate": target_date_str,
             "offset": args.offset,
             "allDays": args.all_days,
+            "leaguePackSample": league_pack_sample_info,
             "status": overall_status,
             "puzzles": _format_puzzles_verified_for_report(puzzles_verified),
             "skippedLeagueChecks": len(verifier.skipped_league_checks),
@@ -16027,8 +16909,14 @@ def main():
 
     # Post to Google Sheet Webhook
     if args.report_sheet:
+        scope_prefix = (
+            f"[League Pack Sample N={league_pack_sample_info['selectedCount']} "
+            f"seed={league_pack_sample_info['seed']}] "
+            if league_pack_sample_info
+            else ""
+        )
         summary_text = (
-            f"Status: {overall_status} | "
+            f"{scope_prefix}Status: {overall_status} | "
             f"Games: {', '.join(puzzles_verified.keys())} | "
             f"Errors: {error_count}, Warnings: {warning_count}, Fixes: {fixes_count} | "
             f"AI Checks: {len(verifier.ai_checks)} ({ai_error_count} errors, {ai_skipped_count} skipped)"
@@ -16070,7 +16958,15 @@ def main():
                         }
                     )
 
-        sample_pnum = _extract_sample_puzzle_num(puzzles_verified)
+        if league_pack_sample_info:
+            sampled_list = league_pack_sample_info.get("sampledPuzzles") or []
+            sample_pnum = (
+                sampled_list[0]["puzzle_id"]
+                if sampled_list
+                else f"league-sample:{league_pack_sample_info['selectedCount']}"
+            )
+        else:
+            sample_pnum = _extract_sample_puzzle_num(puzzles_verified)
         explicit_report_sheet = "--report-sheet" in sys.argv[1:]
         has_admin_token = bool(get_admin_api_token())
         webhook_ok = send_webhook_report(

@@ -688,6 +688,69 @@
   --fa-badge-solved-border: rgba(245, 121, 58, 0.5);
   --fa-badge-solved-text: #fdba74;
   --fa-accent-btn-text: #0b0d0e;
+  --fa-accent-badge-bg-alpha: 0.14;
+  --fa-accent-badge-border-alpha: 0.65;
+  --fa-accent-hover-border-alpha: 0.8;
+  --fa-accent-cyan: #67e8f9;
+  --fa-accent-cyan-rgb:
+    103,
+    232,
+    249;
+  --fa-accent-green: #6ee7b7;
+  --fa-accent-green-rgb:
+    110,
+    231,
+    183;
+  --fa-accent-amber: #fcd34d;
+  --fa-accent-amber-rgb:
+    252,
+    211,
+    77;
+  --fa-accent-lime: #bef264;
+  --fa-accent-lime-rgb:
+    190,
+    242,
+    100;
+  --fa-accent-fuchsia: #f0abfc;
+  --fa-accent-fuchsia-rgb:
+    240,
+    171,
+    252;
+  --fa-accent-sky: #7dd3fc;
+  --fa-accent-sky-rgb:
+    125,
+    211,
+    252;
+  --fa-accent-orange: #fdba74;
+  --fa-accent-orange-rgb:
+    253,
+    186,
+    116;
+  --fa-accent-emerald: #6ee7b7;
+  --fa-accent-emerald-rgb:
+    110,
+    231,
+    183;
+  --fa-accent-purple: #d8b4fe;
+  --fa-accent-purple-rgb:
+    216,
+    180,
+    254;
+  --fa-accent-pink: #f9a8d4;
+  --fa-accent-pink-rgb:
+    249,
+    168,
+    212;
+  --fa-accent-teal: #5eead4;
+  --fa-accent-teal-rgb:
+    94,
+    234,
+    212;
+  --fa-accent-rose: #fda4af;
+  --fa-accent-rose-rgb:
+    253,
+    164,
+    175;
 }
 html {
   scroll-padding-top: var(--fa-scroll-padding-top);
@@ -1058,7 +1121,8 @@ html[data-contrast=high] .fa-oc-lobby-btn {
     box-sizing: border-box;
   }
 }
-.fa-header-oc-btn {
+.fa-header-oc-btn,
+.fa-header-settings-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1464,10 +1528,11 @@ html[lang^=pt] .fa-offline-pill {
   cursor: pointer;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
   transition:
-    border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    border-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.25s,
+    color 0.25s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (min-width: 1024px) {
   .fa-feedback-dock {
@@ -1535,15 +1600,15 @@ textarea.fa-manual-copy-textarea:focus-visible,
   outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
-  box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
-}
-:root[data-theme=light] input#guess-input:focus-visible,
-:root[data-theme=light] input.fa-feedback-input:focus-visible,
-:root[data-theme=light] select.fa-feedback-input:focus-visible,
-:root[data-theme=light] textarea.fa-feedback-input:focus-visible,
-:root[data-theme=light] textarea.fa-manual-copy-textarea:focus-visible,
-:root[data-theme=light] .fa-feedback-input:focus-visible {
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner), 0 0 12px var(--fa-accent-glow, rgba(13, 122, 58, 0.18));
+}
+:root[data-theme=dark] input#guess-input:focus-visible,
+:root[data-theme=dark] input.fa-feedback-input:focus-visible,
+:root[data-theme=dark] select.fa-feedback-input:focus-visible,
+:root[data-theme=dark] textarea.fa-feedback-input:focus-visible,
+:root[data-theme=dark] textarea.fa-manual-copy-textarea:focus-visible,
+:root[data-theme=dark] .fa-feedback-input:focus-visible {
+  box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
 }
 .fa-icon-action-btn {
   color: rgb(var(--fa-accent-rgb, 4, 120, 87));
@@ -1623,8 +1688,7 @@ footer div:has(> .fa-social-link) {
     display: none;
   }
   header[class] {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-inline: 8px;
     gap: 4px;
   }
   header[class] > a:first-child {
@@ -1782,8 +1846,7 @@ footer div:has(> .fa-social-link) {
 }
 @media (max-width: 380px) {
   header[class] {
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-inline: 4px;
     gap: 2px;
   }
   header[class] > a:first-child {
@@ -1867,38 +1930,29 @@ footer div:has(> .fa-social-link) {
     table-layout: fixed;
     width: 100%;
   }
+  .fa-leaderboard-table thead th,
+  .fa-leaderboard-table :is(th, td):is(:first-child, .text-right, :last-child) {
+    padding-inline: 4px;
+  }
   .fa-leaderboard-table thead th {
     font-size: 0.625rem;
     letter-spacing: 0.03em;
-    padding-left: 4px;
-    padding-right: 4px;
   }
-  .fa-leaderboard-table th:first-child,
-  .fa-leaderboard-table td:first-child {
+  .fa-leaderboard-table :is(th, td):first-child {
     width: 28px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
-  .fa-leaderboard-table th:nth-child(2),
-  .fa-leaderboard-table td:nth-child(2) {
-    padding-left: 6px;
-    padding-right: 6px;
+  .fa-leaderboard-table :is(th, td):nth-child(2) {
+    padding-inline: 6px;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  .fa-leaderboard-table th.text-right,
-  .fa-leaderboard-table td.text-right {
+  .fa-leaderboard-table :is(th, td).text-right {
     width: 60px;
-    padding-left: 4px;
-    padding-right: 4px;
     font-size: 0.75rem;
     overflow-wrap: anywhere;
   }
-  .fa-leaderboard-table th:last-child,
-  .fa-leaderboard-table td:last-child {
+  .fa-leaderboard-table :is(th, td):last-child {
     width: 104px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
   .fa-leaderboard-table td:last-child > div {
     gap: 6px;
@@ -2016,7 +2070,18 @@ footer div:has(> .fa-social-link) {
     font-size: 11.5px !important;
   }
 }
+.fa-scroll-region:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
+  outline-offset: 2px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
 @media (forced-colors: active) {
+  .fa-scroll-region:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
   :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
   textarea.fa-manual-copy-textarea:focus-visible {
     outline: 2px solid CanvasText;
@@ -2159,27 +2224,8 @@ footer div:has(> .fa-social-link) {
 .fa-wrap-club-name {
   line-height: 1.15;
 }
-.fa-scroll-region:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
-  outline-offset: 2px;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
-}
-@media (forced-colors: active) {
-  .fa-scroll-region:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-}
 
 /* src/footy-ui/css/theme-overrides.css */
-.fa-header-settings-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 :root[data-contrast=high] .glass-card:hover {
   border-color: var(--fa-correct-hex);
   box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);
@@ -2250,13 +2296,7 @@ footer div:has(> .fa-social-link) {
 :root:not([data-theme=dark]) :is(.text-emerald-300, .text-emerald-400) {
   color: var(--fa-correct-hex);
 }
-:root:not([data-theme=dark]) :is(.text-rose-300, .text-rose-400) {
-  color: var(--fa-error-hex);
-}
-:root:not([data-theme=dark]) :is(.text-red-300, .text-red-400) {
-  color: var(--fa-error-hex);
-}
-:root:not([data-theme=dark]) :is(.text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
+:root:not([data-theme=dark]) :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400, .text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
   color: var(--fa-error-hex);
 }
 :root:not([data-theme=dark]) :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {

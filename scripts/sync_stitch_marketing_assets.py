@@ -139,8 +139,8 @@ def main():
     banner_img = fetch_image(
         STITCH_ASSETS["banner_16_9"]["url"], STITCH_ASSETS["banner_16_9"]["width"]
     )
-    banner_path = os.path.join(MARKETING_DIR, "banner_ad_16_9.png")
-    banner_img.save(banner_path, "PNG", optimize=True)
+    banner_path = os.path.join(MARKETING_DIR, "banner_ad_16_9.webp")
+    banner_img.save(banner_path, "WEBP", quality=82, method=6)
     print(f"  ✓ Saved {banner_path} ({os.path.getsize(banner_path):,} bytes)")
 
     # Standard WhatsApp / OpenGraph 1200x630
@@ -155,19 +155,17 @@ def main():
     social_card_img = fetch_image(
         STITCH_ASSETS["social_card_1_1"]["url"], STITCH_ASSETS["social_card_1_1"]["width"]
     )
-    social_card_path = os.path.join(MARKETING_DIR, "social_card_1_1.png")
-    social_card_img.save(social_card_path, "PNG", optimize=True)
-    social_square_path = os.path.join(ASSETS_DIR, "social_share_square.png")
-    social_card_img.save(social_square_path, "PNG", optimize=True)
-    print(f"  ✓ Saved {social_card_path} and {social_square_path}")
+    social_card_path = os.path.join(MARKETING_DIR, "social_card_1_1.webp")
+    social_card_img.save(social_card_path, "WEBP", quality=82, method=6)
+    print(f"  ✓ Saved {social_card_path}")
 
     # 3. Email Header Banner
     print("  Downloading Email Header Banner...")
     email_banner_img = fetch_image(
         STITCH_ASSETS["email_header"]["url"], STITCH_ASSETS["email_header"]["width"]
     )
-    email_banner_path = os.path.join(MARKETING_DIR, "email_header_banner.png")
-    email_banner_img.save(email_banner_path, "PNG", optimize=True)
+    email_banner_path = os.path.join(MARKETING_DIR, "email_header_banner.webp")
+    email_banner_img.save(email_banner_path, "WEBP", quality=82, method=6)
     print(f"  ✓ Saved {email_banner_path}")
 
     # 4. Refined Playmaker Logo
@@ -177,8 +175,6 @@ def main():
     )
     logo_path = os.path.join(ASSETS_DIR, "logo.png")
     logo_img.save(logo_path, "PNG", optimize=True)
-    playmaker_logo_path = os.path.join(ASSETS_DIR, "playmaker_logo.png")
-    logo_img.save(playmaker_logo_path, "PNG", optimize=True)
     print(f"  ✓ Saved {logo_path} (1024x1024)")
 
     # 5. App Icon / Geometric Soccer Ball Favicon

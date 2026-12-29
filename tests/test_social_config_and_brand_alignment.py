@@ -399,18 +399,18 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         for token in (
             "Barlow Condensed",
             "Plus Jakarta Sans",
-            "assets/marketing/gameplay_lobby.png",
-            "assets/marketing/gameplay_linem_up.png",
-            "assets/marketing/gameplay_top_transfers.png",
-            "assets/marketing/scorecard_h2h_en.png",
-            "assets/marketing/scorecard_open_challenge_en.png",
-            "assets/marketing/banner_ad_16_9_es.png",
-            "assets/marketing/social_card_1_1_es.png",
-            "assets/marketing/gameplay_lobby_es.png",
-            "assets/marketing/gameplay_linem_up_es.png",
-            "assets/marketing/gameplay_top_transfers_es.png",
-            "assets/marketing/scorecard_h2h_es.png",
-            "assets/marketing/scorecard_open_challenge_es.png",
+            "assets/marketing/gameplay_lobby.webp",
+            "assets/marketing/gameplay_linem_up.webp",
+            "assets/marketing/gameplay_top_transfers.webp",
+            "assets/marketing/scorecard_h2h_en.webp",
+            "assets/marketing/scorecard_open_challenge_en.webp",
+            "assets/marketing/banner_ad_16_9_es.webp",
+            "assets/marketing/social_card_1_1_es.webp",
+            "assets/marketing/gameplay_lobby_es.webp",
+            "assets/marketing/gameplay_linem_up_es.webp",
+            "assets/marketing/gameplay_top_transfers_es.webp",
+            "assets/marketing/scorecard_h2h_es.webp",
+            "assets/marketing/scorecard_open_challenge_es.webp",
         ):
             self.assertIn(token, marketing_md, f"Missing {token!r} in MARKETING.md")
 
@@ -483,8 +483,8 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "Open Challenge",
             "Pass &amp; Play",
             "Pass & Play",
-            "banner_ad_16_9.png",
-            "social_card_1_1.png",
+            "banner_ad_16_9.webp",
+            "social_card_1_1.webp",
         ):
             self.assertNotIn(
                 stale, es_html, f"Stale/unlocalized claim {stale!r} in es/marketing.html"
@@ -644,24 +644,24 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         ):
             self.assertIn(token, es_html, f"Missing {token!r} in es/marketing.html")
 
-        # Localized EN & ES gameplay screenshots, banners, and downloadable Canvas 2D PNG scorecards
+        # Localized EN & ES gameplay screenshots, banners, and downloadable Canvas 2D scorecards
         en_assets = (
-            "assets/marketing/banner_ad_16_9.png",
-            "assets/marketing/social_card_1_1.png",
-            "assets/marketing/gameplay_lobby.png",
-            "assets/marketing/gameplay_linem_up.png",
-            "assets/marketing/gameplay_top_transfers.png",
-            "assets/marketing/scorecard_h2h_en.png",
-            "assets/marketing/scorecard_open_challenge_en.png",
+            "assets/marketing/banner_ad_16_9.webp",
+            "assets/marketing/social_card_1_1.webp",
+            "assets/marketing/gameplay_lobby.webp",
+            "assets/marketing/gameplay_linem_up.webp",
+            "assets/marketing/gameplay_top_transfers.webp",
+            "assets/marketing/scorecard_h2h_en.webp",
+            "assets/marketing/scorecard_open_challenge_en.webp",
         )
         es_assets = (
-            "assets/marketing/banner_ad_16_9_es.png",
-            "assets/marketing/social_card_1_1_es.png",
-            "assets/marketing/gameplay_lobby_es.png",
-            "assets/marketing/gameplay_linem_up_es.png",
-            "assets/marketing/gameplay_top_transfers_es.png",
-            "assets/marketing/scorecard_h2h_es.png",
-            "assets/marketing/scorecard_open_challenge_es.png",
+            "assets/marketing/banner_ad_16_9_es.webp",
+            "assets/marketing/social_card_1_1_es.webp",
+            "assets/marketing/gameplay_lobby_es.webp",
+            "assets/marketing/gameplay_linem_up_es.webp",
+            "assets/marketing/gameplay_top_transfers_es.webp",
+            "assets/marketing/scorecard_h2h_es.webp",
+            "assets/marketing/scorecard_open_challenge_es.webp",
         )
         for rel in en_assets:
             self.assertIn(rel, en_html, f"marketing.html missing {rel}")
@@ -672,9 +672,9 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
 
         # Spanish press kit must not embed English-only gameplay captures
         for en_only in (
-            "../assets/marketing/gameplay_lobby.png",
-            "../assets/marketing/gameplay_linem_up.png",
-            "../assets/marketing/gameplay_top_transfers.png",
+            "../assets/marketing/gameplay_lobby.webp",
+            "../assets/marketing/gameplay_linem_up.webp",
+            "../assets/marketing/gameplay_top_transfers.webp",
         ):
             self.assertNotIn(
                 en_only, es_html, f"es/marketing.html must not embed English {en_only}"
