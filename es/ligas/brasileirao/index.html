@@ -54,8 +54,8 @@
     <link rel="stylesheet" href="../../../games/tailwind.min.css?v=163"/>
     <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=163"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-3IA7MFT2.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-S73564UI.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-VRX5JWLC.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-ZKDGCIZ5.js"/>
     <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=163" media="print" onload="this.media='all'"/>
     <noscript>
         <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=163"/>
@@ -284,7 +284,7 @@
     }
     </script>
 </head>
-<body class="bg-background text-on-surface font-body antialiased min-h-screen hub-hero-glow">
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
         <a href="/es/" class="flex items-center group" aria-label="Inicio de PLAYMAKER">
             <img src="../../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" loading="eager" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
@@ -311,58 +311,58 @@
             <a href="/es/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIARIO</a>
         </div>
     </header>
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10" data-league-hub="true" data-league-slug="brasileirao" data-league-name="Brasileirão Série A">
         <section class="space-y-4">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">HUB DE COMPETICIÓN VERIFICADO · TRANSFERMARKT JUNIO 2026</div>
-            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-white">Brasileirão Série A</h1>
+            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-on-background">Brasileirão Série A</h1>
             <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">Explora la máxima categoría brasileña con fichajes verificados de Transfermarkt, perfiles de carrera y retos diarios instantáneos de trivia de fútbol. Sin registro.</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">Clubes Verificados</div>
                     <div class="font-headline text-3xl font-extrabold text-accent mt-1">17</div>
                 </div>
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">Jugadores Catalogados</div>
-                    <div class="font-headline text-3xl font-extrabold text-white mt-1">252</div>
+                    <div class="font-headline text-3xl font-extrabold text-on-background mt-1">252</div>
                 </div>
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">Fichaje Récord</div>
-                    <div class="font-headline text-xl font-extrabold text-white mt-1">Lucas Paquetá <span class="text-accent">€42M</span></div>
+                    <div class="font-headline text-xl font-extrabold text-on-background mt-1">Lucas Paquetá <span class="text-accent">€42M</span></div>
                 </div>
             </div>
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-white">Juega Trivia de Brasileirão Série A Ahora</h2>
+            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-on-background">Juega Trivia de Brasileirão Série A Ahora</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <a href="/es/games/top_transfers.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/es/games/top_transfers.html" data-game-id="top_transfers" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#0ea5e9">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Top Fichajes</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Top Fichajes</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Adivina los 10 fichajes récord de clubes como Flamengo, Palmeiras y River Plate.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
                 </a>
-                <a href="/es/games/transfer_destination.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/es/games/transfer_destination.html" data-game-id="transfer_destination" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#059669">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Destino de Fichaje</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Destino de Fichaje</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Recorre paso a paso la trayectoria de figuras sudamericanas y europeas.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
                 </a>
-                <a href="/es/games/passport_fc.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/es/games/passport_fc.html" data-game-id="passport_fc" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#10b981">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Pasaporte FC</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Pasaporte FC</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Desbloquea 4 sellos progresivos de nacionalidad por club, hasta unicornios únicos.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
                 </a>
-                <a href="/es/games/more_or_less.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+                <a href="/es/games/more_or_less.html" data-game-id="more_or_less" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#f59e0b">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">Más o Menos</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Más o Menos</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Compara goles, partidos, valores de mercado y fichajes verificados.</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
@@ -371,8 +371,8 @@
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Fichajes Récord Verificados — Brasileirão Série A</h2>
-            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Fichajes Récord Verificados — Brasileirão Série A</h2>
+            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
                         <tr>
@@ -474,8 +474,8 @@
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Figuras Verificadas en el Índice BRA1</h2>
-            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Figuras Verificadas en el Índice BRA1</h2>
+            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
                         <tr>
@@ -558,16 +558,16 @@
 
         <section class="space-y-3">
             <h2 class="font-headline text-xl font-extrabold uppercase italic text-white">Explora Hubs Relacionados</h2>
-            <div class="flex flex-wrap gap-2"><a href="/es/clubes/flamengo/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Hub de Flamengo</a> <a href="/es/clubes/palmeiras/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Hub de Palmeiras</a> <a href="/es/selecciones/brasil/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Selección de Brasil</a> <a href="/es/ligas/copa-libertadores/" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">Hub de Copa Libertadores</a></div>
+            <div class="flex flex-wrap gap-2"><a href="/es/clubes/flamengo/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Hub de Flamengo</a> <a href="/es/clubes/palmeiras/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Hub de Palmeiras</a> <a href="/es/selecciones/brasil/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Selección de Brasil</a> <a href="/es/ligas/copa-libertadores/" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">Hub de Copa Libertadores</a></div>
         </section>
 
         <section class="space-y-4">
-            <article class="rounded-2xl bg-surface-container border border-white/10 p-6 space-y-3">
-                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Por qué dominar el Brasileirão Série A te da ventaja en la trivia diaria</h2>
+            <article class="glass-card rounded-2xl border border-white/10 p-6 space-y-3">
+                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Por qué dominar el Brasileirão Série A te da ventaja en la trivia diaria</h2>
                 <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">La Série A de Brasil es la liga más competitiva de Sudamérica y el mayor semillero de estrellas internacionales. En el índice verificado de Transfermarkt de Playmaker (actualizado a junio de 2026), nuestra cobertura BRA1 incluye 17 clubes verificados y 252 futbolistas catalogados. Recordar los grandes traspasos locales—encabezados por Lucas Paquetá (€42M a Flamengo, 2026)—te ayuda en Top Fichajes, Destino de Fichaje y Pasaporte FC.</p>
             </article>
-            <article class="rounded-2xl bg-surface-container border border-white/10 p-6 space-y-3">
-                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Datos verificados de Transfermarkt para Flamengo, Palmeiras y Botafogo</h2>
+            <article class="glass-card rounded-2xl border border-white/10 p-6 space-y-3">
+                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">Datos verificados de Transfermarkt para Flamengo, Palmeiras y Botafogo</h2>
                 <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">Cada cifra y perfil de carrera de este hub proviene directamente de los registros verificados de Transfermarkt de Playmaker (actualizados a junio de 2026, expresados en euros y sin cesiones temporales). Repasa las tablas verificadas antes del reinicio diario de las 00:00 UTC.</p>
             </article>
         </section>
@@ -575,17 +575,17 @@
         <section class="space-y-3">
             <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">Preguntas Frecuentes</h2>
             <div class="space-y-2.5">
-                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">¿Cuántos clubes y jugadores del Brasileirão están verificados en Playmaker?</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">El índice verificado BRA1 de Playmaker incluye 17 clubes del Brasileirão Série A y 252 futbolistas verificados en Transfermarkt.</p>
+                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuántos clubes y jugadores del Brasileirão están verificados en Playmaker?</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">El índice verificado BRA1 de Playmaker incluye 17 clubes del Brasileirão Série A y 252 futbolistas verificados en Transfermarkt.</p>
                 </details>
-                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">¿Cuál es el fichaje más caro del Brasileirão en el archivo de Playmaker?</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">Lucas Paquetá encabeza los fichajes rastreados del Brasileirão con €42M para Flamengo (2026), en euros y sin cesiones.</p>
+                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuál es el fichaje más caro del Brasileirão en el archivo de Playmaker?</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">Lucas Paquetá encabeza los fichajes rastreados del Brasileirão con €42M para Flamengo (2026), en euros y sin cesiones.</p>
                 </details>
-                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">¿Necesito registrarme para jugar?</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">No. Todos los modos diarios de Playmaker son gratuitos, sin registro y se renuevan cada día a las 00:00 UTC.</p>
+                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Necesito registrarme para jugar?</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">No. Todos los modos diarios de Playmaker son gratuitos, sin registro y se renuevan cada día a las 00:00 UTC.</p>
                 </details>
             </div>
         </section>

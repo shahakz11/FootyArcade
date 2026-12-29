@@ -2020,6 +2020,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
+        audit_puzzle_date = _get_embedded_puzzle_utc_date(
+            "top_transfers", "games/top_transfers.html"
+        )
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2045,6 +2048,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         page, guard = open_guarded_page(ctx)
+                        page.clock.install(time=f"{audit_puzzle_date}T12:00:00Z")
 
                         for route in ALL_ROUTES:
                             guard.clear()
@@ -2513,6 +2517,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
+                        desktop_page.clock.install(time=f"{audit_puzzle_date}T12:00:00Z")
                         for route in ALL_ROUTES:
                             desktop_guard.clear()
                             rkind = route_fold_kind(route)

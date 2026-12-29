@@ -226,6 +226,13 @@ function isLiveDailyGameRoute() {
     return false;
   }
   if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
+  if (
+    window.FootyPassAndPlay?.isActive?.() ||
+    window.FootyPassAndPlay?.active ||
+    /[?&]mode=pass-and-play(?:&|$)/i.test(search)
+  ) {
+    return false;
+  }
   return true;
 }
 
