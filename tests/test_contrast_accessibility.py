@@ -2007,9 +2007,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 f"{rel_path} must not use legacy #64748b footer-muted",
             )
 
-            hc_light_match = re.search(
-                r':root\[data-contrast="high"\]\s*\{([^}]+)\}', html
-            )
+            hc_light_match = re.search(r':root\[data-contrast="high"\]\s*\{([^}]+)\}', html)
             self.assertIsNotNone(
                 hc_light_match, f"{rel_path} missing light high-contrast token block"
             )

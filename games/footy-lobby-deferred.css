@@ -48,6 +48,15 @@
 [data-theme=dark] .fa-streak-risk-banner--comeback .fa-streak-risk-remind-cta {
   background: rgba(15, 23, 42, 0.55);
 }
+.fa-streak-risk-banner--day1 {
+  border-color: rgba(5, 150, 105, 0.42);
+  border-left: 4px solid #059669;
+  background: rgba(5, 150, 105, 0.08);
+  --sr-t: #065f46;
+  --sr-cb: rgba(5, 150, 105, 0.14);
+  --sr-cbr: rgba(4, 120, 87, 0.48);
+  --sr-cf: #065f46;
+}
 .fa-streak-risk-banner--repair {
   border-left: 4px solid #f59e0b;
   --sr-cb: #b45309;
@@ -66,6 +75,15 @@
   --sr-cb: rgba(245, 158, 11, 0.2);
   --sr-cbr: rgba(245, 158, 11, 0.65);
   --sr-cf: #fde68a;
+}
+[data-theme=dark] .fa-streak-risk-banner--day1 {
+  border-color: rgba(16, 185, 129, 0.48);
+  border-left-color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+  --sr-t: #6ee7b7;
+  --sr-cb: rgba(16, 185, 129, 0.2);
+  --sr-cbr: rgba(52, 211, 153, 0.62);
+  --sr-cf: #a7f3d0;
 }
 [data-theme=dark] .fa-streak-risk-banner--repair {
   --sr-cb: #f59e0b;
@@ -93,6 +111,15 @@
   --sr-cf: var(--sr-t);
   border-color: var(--fa-correct-hex);
   background: rgba(var(--fa-positive-rgb), 0.1);
+}
+[data-contrast=high] .fa-streak-risk-banner--day1 {
+  border-color: var(--fa-correct-hex);
+  border-left: 4px solid var(--fa-correct-hex);
+  background: rgba(var(--fa-positive-rgb), 0.12);
+  --sr-t: var(--fa-positive-text);
+  --sr-cb: rgba(var(--fa-positive-rgb), 0.16);
+  --sr-cbr: var(--fa-correct-hex);
+  --sr-cf: var(--fa-positive-text);
 }
 [data-contrast=high] .fa-streak-risk-banner--repair {
   border-left-color: var(--fa-cta-start);
@@ -691,6 +718,35 @@ html[data-theme=dark][data-contrast=high] .fa-filter-chip-2p.is-active {
   }
   #fa-streak-risk-banner .fa-streak-risk-cta-short {
     display: inline;
+  }
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-copy {
+    padding-right: 40px;
+  }
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-title,
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-desc {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-actions > a,
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-actions > button:not(.fa-streak-risk-dismiss) {
+    flex: 1 1 auto;
+  }
+  #fa-streak-risk-banner.fa-streak-risk-banner--day1 .fa-streak-risk-dismiss {
+    position: absolute;
+    top: 2px;
+    right: 2px;
   }
 }
 

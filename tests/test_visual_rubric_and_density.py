@@ -1629,9 +1629,7 @@ def _high_contrast_route_failures(
                 )
             )
             if min_ratio < min_accent_contrast:
-                low_tokens.append(
-                    f"{tok_name}={tok_info.get('value')} ({min_ratio:.2f}:1)"
-                )
+                low_tokens.append(f"{tok_name}={tok_info.get('value')} ({min_ratio:.2f}:1)")
     if low_tokens:
         check_failures["accent_token_contrast"] = (
             f"{label} {route}: accent token(s) below {min_accent_contrast:.2f}:1: "
@@ -3453,8 +3451,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         )
         self.assertTrue(
             any(
-                "[high-contrast:dark]" in msg and "--fa-accent-purple" in msg
-                for msg in hc_failures
+                "[high-contrast:dark]" in msg and "--fa-accent-purple" in msg for msg in hc_failures
             )
         )
         self.assertTrue(
