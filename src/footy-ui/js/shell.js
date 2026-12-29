@@ -65,11 +65,7 @@ const _loadModals = _once(() => _loadI18n('modals'));
 const _ensureI18n = async () => {
   if (!_i18n()) await _loadShell().catch(_noop);
   const i = _i18n();
-  if (
-    i &&
-    !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn &&
-    _g.navigator?.onLine !== false
-  )
+  if (i && !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn)
     await _loadModals().catch(_noop);
 };
 const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
