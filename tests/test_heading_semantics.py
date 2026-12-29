@@ -173,7 +173,7 @@ class TestHeadingSemantics(unittest.TestCase):
             pc_engine = fh.read()
         self.assertIn("const playedForP = document.createElement('p');", pc_engine)
         self.assertIn(
-            "playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));",
+            "playedForP.appendChild(document.createTextNode(tr('pc_played_for', 'Played for: ')));",
             pc_engine,
         )
 
