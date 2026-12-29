@@ -430,7 +430,21 @@
       }
     }
 
+    function focusElementSafely(el) {
+      if (!el || typeof el.focus !== 'function') return;
+      try {
+        el.focus({ preventScroll: true });
+      } catch {
+        el.focus();
+      }
+    }
+
     function finishRound(wasRevealed) {
+      const activeEl = doc.activeElement;
+      const focusWasInside = Boolean(
+        activeEl &&
+        (activeEl === root || (typeof root.contains === 'function' && root.contains(activeEl)))
+      );
       finished = true;
       closeDropdown();
       inputEl.disabled = true;
@@ -445,6 +459,10 @@
       }
       if (completionSub) {
         completionSub.textContent = wasRevealed ? labels.revealedSub : labels.completedSub;
+      }
+      if (focusWasInside) {
+        const focusTarget = resetBtn || completionEl?.querySelector?.('a[href]') || null;
+        focusElementSafely(focusTarget);
       }
       track(wasRevealed ? 'entity_micro_trivia_reveal' : 'entity_micro_trivia_complete');
     }
@@ -518,6 +536,7 @@
         opt.id = `fa-mt-opt-${idx}`;
         opt.setAttribute('role', 'option');
         opt.setAttribute('aria-selected', 'false');
+        opt.setAttribute('tabindex', '-1');
         opt.className =
           'w-full text-left px-3.5 py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-sm hover:bg-white/10 transition-colors border-b border-white/5 last:border-b-0 ' +
           (already ? 'opacity-60 text-on-surface-variant' : 'text-on-background');
@@ -592,6 +611,8 @@
             updateActiveOption(activeIdx - 1);
           }
         } else if (e.key === 'Escape') {
+          closeDropdown();
+        } else if (e.key === 'Tab') {
           closeDropdown();
         } else if (e.key === 'Enter') {
           e.preventDefault();
