@@ -886,6 +886,119 @@ async function runScenario(name) {
     return;
   }
 
+  if (name === 'shell-offline-modal-i18n-load') {
+    const env = createDomEnv({
+      url: 'https://playmaker.best/es/about.html',
+      consent: 'granted',
+    });
+    env.doc.documentElement.lang = 'es';
+    const injectedScripts = [];
+    const cacheChecks = [];
+    let isCachedInStorage = false;
+    let simulateScriptSuccess = false;
+    const origAppend = env.doc.head.appendChild.bind(env.doc.head);
+    env.doc.head.appendChild = (el) => {
+      origAppend(el);
+      if (el && el.tagName === 'SCRIPT' && el.src) {
+        injectedScripts.push(el.src);
+        Promise.resolve().then(() => {
+          if (simulateScriptSuccess) {
+            env.win.FootyI18n.TRANSLATIONS.es.feedback_submit_btn = 'Enviar';
+            env.win.FootyI18n.TRANSLATIONS.es.settings_subtitle = 'PREFERENCIAS DE PANTALLA';
+            el.onload && el.onload();
+          } else {
+            el.onerror && el.onerror();
+          }
+        });
+      }
+      return el;
+    };
+    const origQuerySelector = env.doc.querySelector.bind(env.doc);
+    env.doc.querySelector = (sel) => {
+      if (sel === 'script[src*="i18n-shell."]') {
+        return { getAttribute: () => '../games/footy-i18n-shell.es.min.js?v=174' };
+      }
+      return origQuerySelector(sel);
+    };
+    env.win.FootyI18n = {
+      TRANSLATIONS: { es: { settings_title: 'Ajustes' } },
+      t(key, fb) {
+        return env.win.FootyI18n.TRANSLATIONS.es[key] || fb;
+      },
+    };
+    attachGlobals(env);
+    globalThis.HTMLScriptElement = function HTMLScriptElement() {};
+    globalThis.caches = {
+      async match(req) {
+        cacheChecks.push(req);
+        return isCachedInStorage ? { status: 200 } : undefined;
+      },
+    };
+    Object.defineProperty(globalThis.navigator, 'onLine', {
+      configurable: true,
+      get: () => false,
+    });
+
+    const shellEsmUrl = pathToFileURL(path.join(ROOT, 'games', 'footy-shell.min.js')).href;
+    await import(shellEsmUrl);
+    env.fireDomReady();
+
+    const settingsBtn = env.doc.getElementById('fa-settings-btn');
+    assert.ok(settingsBtn, 'footy-shell.min.js must mount #fa-settings-btn');
+
+    // 1. Offline cache miss: must check Cache Storage and skip script injection (avoiding HTTP 503 console error)
+    env.dispatchClick(settingsBtn);
+    await flushMicrotasks();
+    assert.strictEqual(
+      cacheChecks.length,
+      1,
+      'Offline _ensureI18n must check caches.match() before injecting modal i18n script'
+    );
+    assert.strictEqual(
+      cacheChecks[0],
+      '../games/footy-i18n-modals.es.min.js?v=174',
+      `Expected caches.match() URL to mirror shell version, got ${cacheChecks[0]}`
+    );
+    assert.strictEqual(
+      injectedScripts.length,
+      0,
+      'Offline _ensureI18n must NOT inject modal i18n script when caches.match() misses'
+    );
+    const settingsModal = env.doc.getElementById('fa-settings-modal');
+    assert.ok(settingsModal, 'Settings modal must still open on offline modal i18n cache miss');
+
+    // 2. Offline cache hit whose script load fails: must attempt load without blocking and allow _once retry
+    isCachedInStorage = true;
+    env.dispatchClick(settingsBtn);
+    await flushMicrotasks();
+    assert.strictEqual(
+      injectedScripts.length,
+      1,
+      'Offline _ensureI18n must inject footy-i18n-modals.es.min.js when caches.match() hits'
+    );
+    assert.strictEqual(
+      injectedScripts[0],
+      '../games/footy-i18n-modals.es.min.js?v=174',
+      `Expected modal i18n script src to mirror shell version, got ${injectedScripts[0]}`
+    );
+
+    // 3. Subsequent open with cache hit + script load success while still offline: _once cleared the failed promise and retries
+    simulateScriptSuccess = true;
+    env.dispatchClick(settingsBtn);
+    await flushMicrotasks();
+    assert.strictEqual(
+      injectedScripts.length,
+      2,
+      'Failed offline _loadModals promise must be cleared by _once and retried on subsequent open'
+    );
+    assert.strictEqual(
+      env.win.FootyI18n.TRANSLATIONS.es.feedback_submit_btn,
+      'Enviar',
+      'Retried offline modal i18n load must hydrate modal translations'
+    );
+    return;
+  }
+
   throw new Error(`Unknown scenario: ${name}`);
 }
 
@@ -907,6 +1020,7 @@ if (scenarioIdx !== -1) {
     'shell-eager-feedback-bindings',
     'shell-buffers-early-beforeinstallprompt',
     'ui-buffers-early-beforeinstallprompt',
+    'shell-offline-modal-i18n-load',
   ];
   for (const s of scenarios) {
     const res = spawnSync(process.execPath, [__filename, '--scenario', s], {
