@@ -2455,6 +2455,216 @@ function runTests() {
     );
   }
 
+  // 9. HTTP 402 fast-fail & 300s key-scoped outage cooldown (1 fetch on first appeal, 0 fetches & 0 rate-limit burn during cooldown, recovery on expiry/rotation)
+  {
+    const exhaustedKey = 'CANARY-EXHAUSTED-BILLING-KEY-402';
+    const outageCache = createMockCache();
+    const varSheet = createTrackedSheet([]);
+    const http402Body = JSON.stringify({
+      error: {
+        code: 402,
+        status: 'RESOURCE_EXHAUSTED',
+        message: 'Your prepayment credits are depleted.',
+      },
+    });
+    let billingRestored = false;
+    const outageEnv = loadGasSandbox({
+      geminiKey: exhaustedKey,
+      cache: outageCache,
+      sheets: { 'VAR Reviews': varSheet },
+      fetchHandler: () => {
+        if (!billingRestored) {
+          return makeHttpErrorResponse(402, http402Body);
+        }
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Verified after billing credits were replenished.',
+          goals: 12,
+          stat: '12 Goals',
+        });
+      },
+    });
+
+    // Detector unit checks: HTTP 402 & explicit billing/prepayment depletion match; generic plan/billing 429 does NOT
+    assert.strictEqual(
+      outageEnv.sandbox.isVarKeyBillingOutageError_({
+        ok: false,
+        statusCode: 402,
+        rawResponse: http402Body,
+        error: '',
+      }),
+      true,
+      'HTTP 402 must match isVarKeyBillingOutageError_'
+    );
+    assert.strictEqual(
+      outageEnv.sandbox.isVarKeyBillingOutageError_({
+        ok: false,
+        statusCode: 403,
+        rawResponse: '{"error":{"message":"Your prepayment credits are depleted."}}',
+        error: '',
+      }),
+      true,
+      'Explicit prepayment credit depletion message must match isVarKeyBillingOutageError_'
+    );
+    assert.strictEqual(
+      outageEnv.sandbox.isVarKeyBillingOutageError_({
+        ok: false,
+        statusCode: 429,
+        rawResponse:
+          '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details."}}',
+        error: '',
+      }),
+      false,
+      'Generic per-model plan/billing 429 must NOT trigger key-level billing outage'
+    );
+
+    const outageCacheKey = outageEnv.sandbox.buildVarKeyOutageCacheKey_(exhaustedKey);
+    assert(
+      outageCacheKey.startsWith('var_key_outage_v1_'),
+      `Expected var_key_outage_v1_ prefix, got ${outageCacheKey}`
+    );
+    assert(
+      !outageCacheKey.includes(exhaustedKey),
+      'Outage cache key must hash API key and never include raw key'
+    );
+
+    // First appeal on exhausted key -> exactly 1 UrlFetchApp.fetch (not 18), 0 sleeps, writes 300s cooldown, never caches in var_ruling_*
+    const firstOutageRes = invokeVarCheck(outageEnv.sandbox, {
+      gameId: 'top_scorers',
+      puzzleNum: 402,
+      theme: 'Champions League 2023/24',
+      guess: 'Harry Kane',
+      context: 'Cutoff is 8 goals',
+      visitorId: 'v-402-a',
+      sessionId: 's-402-a',
+    });
+    assert.strictEqual(firstOutageRes.isError, true);
+    assert.strictEqual(firstOutageRes.accepted, false);
+    assert.strictEqual(
+      outageEnv.fetchCalls.length,
+      1,
+      'HTTP 402 must fast-fail after exactly 1 UrlFetchApp.fetch instead of 18'
+    );
+    assert.strictEqual(outageEnv.sleepCalls.length, 0, 'HTTP 402 must not sleep');
+    assert(
+      outageCache.store.has(outageCacheKey),
+      'HTTP 402 must write key-scoped outage cooldown entry'
+    );
+    assert.strictEqual(
+      outageCache.ttls.get(outageCacheKey),
+      300,
+      'Key-scoped outage cooldown TTL must be 300 seconds'
+    );
+    assert(
+      !String(outageCache.store.get(outageCacheKey)).includes(exhaustedKey),
+      'Cached outage payload must never contain raw API key'
+    );
+    const rulingKeysAfter402 = [...outageCache.store.keys()].filter((k) =>
+      k.startsWith('var_ruling_')
+    );
+    assert.strictEqual(
+      rulingKeysAfter402.length,
+      0,
+      'HTTP 402 outage must never be cached in var_ruling_*'
+    );
+
+    // Snapshot all rate-limit counters before second appeal during active cooldown
+    const rlSnapshotBefore = {};
+    for (const [k, v] of outageCache.store.entries()) {
+      if (k.startsWith('var_rl_')) {
+        rlSnapshotBefore[k] = v;
+      }
+    }
+    const dailyPropBefore =
+      outageEnv.sandbox.PropertiesService.getScriptProperties().getProperty('VAR_DAILY_RL_STATE');
+
+    // Second appeal during active 300s cooldown -> 0 UrlFetchApp.fetch calls and 0 rate-limit counter increments
+    const secondOutageRes = invokeVarCheck(outageEnv.sandbox, {
+      gameId: 'top_scorers',
+      puzzleNum: 402,
+      theme: 'Champions League 2023/24',
+      guess: 'Kylian Mbappe',
+      context: 'Cutoff is 8 goals',
+      visitorId: 'v-402-a',
+      sessionId: 's-402-a',
+    });
+    assert.strictEqual(secondOutageRes.isError, true);
+    assert.strictEqual(secondOutageRes.accepted, false);
+    assert.notStrictEqual(
+      secondOutageRes.rateLimited,
+      true,
+      'Cooldown fast-fail must return unavailable error, not rateLimited'
+    );
+    assert.strictEqual(
+      outageEnv.fetchCalls.length,
+      1,
+      'Second appeal during active 300s outage cooldown must make 0 UrlFetchApp.fetch calls'
+    );
+    const rlSnapshotAfter = {};
+    for (const [k, v] of outageCache.store.entries()) {
+      if (k.startsWith('var_rl_')) {
+        rlSnapshotAfter[k] = v;
+      }
+    }
+    assert.deepStrictEqual(
+      rlSnapshotAfter,
+      rlSnapshotBefore,
+      'Appeals during active outage cooldown must not increment visitor, anon-pool, global, or daily rate-limit counters'
+    );
+    assert.strictEqual(
+      outageEnv.sandbox.PropertiesService.getScriptProperties().getProperty('VAR_DAILY_RL_STATE'),
+      dailyPropBefore,
+      'Appeals during active outage cooldown must not increment persisted daily rate-limit state'
+    );
+
+    // Direct runVarModelTierBatch_ call during active cooldown also makes 0 UrlFetchApp.fetch calls
+    const directBatchOut = outageEnv.sandbox.runVarModelTierBatch_(
+      [{ provider: 'gemini', model: 'gemini-3.5-flash-lite', useSearch: true }],
+      'Test prompt',
+      exhaustedKey,
+      Date.now()
+    );
+    assert.strictEqual(directBatchOut.success, false);
+    assert.strictEqual(
+      outageEnv.fetchCalls.length,
+      1,
+      'runVarModelTierBatch_ must short-circuit with 0 fetches while outage cooldown is active'
+    );
+
+    // Simulate 300s cooldown expiry & billing replenishment -> resumes normal rate-limit checks and Gemini waterfall
+    billingRestored = true;
+    outageCache.remove(outageCacheKey);
+    const recoveredRes = invokeVarCheck(outageEnv.sandbox, {
+      gameId: 'top_scorers',
+      puzzleNum: 402,
+      theme: 'Champions League 2023/24',
+      guess: 'Kylian Mbappe',
+      context: 'Cutoff is 8 goals',
+      visitorId: 'v-402-a',
+      sessionId: 's-402-a',
+    });
+    assert.strictEqual(recoveredRes.status, 'success');
+    assert.strictEqual(recoveredRes.isError, false);
+    assert.strictEqual(recoveredRes.accepted, true);
+    assert.strictEqual(
+      outageEnv.fetchCalls.length,
+      2,
+      'After 300s cooldown expires, handleVarCheck must resume normal Gemini waterfall execution'
+    );
+    const visitorKeyAfterRecovery = [...outageCache.store.keys()].find((k) =>
+      k.startsWith('var_rl_v_')
+    );
+    assert.strictEqual(
+      outageCache.store.get(visitorKeyAfterRecovery),
+      '2',
+      'Normal rate-limit counting must resume after cooldown expires (1 from first appeal + 1 from post-recovery appeal)'
+    );
+
+    console.log(
+      '  ✓ HTTP 402 fast-fails after 1 fetch, caches 300s hashed outage cooldown, preserves rate limits during cooldown, and recovers on expiry'
+    );
+  }
+
   console.log(
     '\n✅ All sequential VAR waterfall, backoff, scoped prompt, Sheets caching & telemetry tests passed!'
   );

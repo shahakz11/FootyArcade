@@ -736,9 +736,11 @@ class TestLlmVerifyUtils(unittest.TestCase):
 
         self.assertIs(ModelHealthTracker, VdpModelHealthTracker)
         self.assertIs(NON_RETRYABLE_HTTP_CODES, VdpNonRetryableCodes)
-        self.assertEqual(NON_RETRYABLE_HTTP_CODES, frozenset({400, 401, 403, 404}))
+        self.assertIn(402, NON_RETRYABLE_HTTP_CODES)
+        self.assertEqual(NON_RETRYABLE_HTTP_CODES, frozenset({400, 401, 402, 403, 404}))
 
         tracker = ModelHealthTracker(max_consecutive_429=2)
+        self.assertFalse(tracker.is_provider_unhealthy("gemini"))
         self.assertFalse(tracker.is_unhealthy("gemini", "m1"))
         self.assertFalse(tracker.record_429("gemini", "m1", "transient"))
         self.assertFalse(tracker.is_unhealthy("gemini", "m1"))
@@ -750,7 +752,11 @@ class TestLlmVerifyUtils(unittest.TestCase):
         tracker.mark_unhealthy("gemini", "m2", 404, "Not Found")
         self.assertTrue(tracker.is_unhealthy("gemini", "m2"))
         self.assertEqual(tracker.get_unhealthy()[("gemini", "m2")]["code"], 404)
+        tracker.mark_provider_unhealthy("gemini", 402, "Prepayment credits depleted")
+        self.assertTrue(tracker.is_provider_unhealthy("gemini"))
+        self.assertTrue(tracker.is_unhealthy("gemini", "any-other-model"))
         tracker.reset()
+        self.assertFalse(tracker.is_provider_unhealthy("gemini"))
         self.assertEqual(tracker.get_unhealthy(), {})
 
     def test_max_answers_for_category_and_this_and_that_row_caps(self):
@@ -1296,6 +1302,108 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertLessEqual(concurrent_counts.get("gemini-3.8-flash", 0), 2)
         self.assertEqual(concurrent_counts.get("gemini-2.5-flash"), 2)
         self.assertTrue(tracker_concurrent.is_unhealthy("gemini", "gemini-3.8-flash"))
+
+    def test_call_gemini_http_402_and_401_fast_fail_provider_outage(self):
+        from scripts.llm_verify_utils import ModelHealthTracker, NON_RETRYABLE_HTTP_CODES
+
+        # Case 1: HTTP 402 across two sequential calls sharing ModelHealthTracker executes 1 total request instead of 18
+        tracker_402 = ModelHealthTracker()
+        calls_402 = []
+        body_402 = json.dumps(
+            {
+                "error": {
+                    "code": 402,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Your prepayment credits are depleted.",
+                }
+            }
+        ).encode("utf-8")
+
+        def fake_urlopen_402(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            calls_402.append(model_name)
+            raise urllib.error.HTTPError(
+                req.full_url,
+                402,
+                "Payment Required",
+                Message(),
+                io.BytesIO(body_402),
+            )
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen_402),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res1 = call_gemini(
+                "sys",
+                "usr1",
+                api_key="KEY",
+                models=list(DEFAULT_GEMINI_MODELS),
+                max_attempts=2,
+                health_tracker=tracker_402,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+            res2 = call_gemini(
+                "sys",
+                "usr2",
+                api_key="KEY",
+                models=list(DEFAULT_GEMINI_MODELS),
+                max_attempts=2,
+                health_tracker=tracker_402,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+
+        self.assertEqual(len(calls_402), 1)
+        self.assertTrue(tracker_402.is_provider_unhealthy("gemini"))
+        self.assertEqual(res1["status"], "error")
+        self.assertIn("HTTP 402", res1["reason"])
+        self.assertIn("prepayment credits are depleted", res1["reason"])
+        self.assertEqual(res2["status"], "error")
+        self.assertIn("provider unhealthy", res2["reason"])
+        self.assertIn("HTTP 402", res2["reason"])
+
+        # Case 2: HTTP 401 also marks provider unhealthy and breaks immediately out of model loop
+        tracker_401 = ModelHealthTracker()
+        calls_401 = []
+
+        def fake_urlopen_401(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            calls_401.append(model_name)
+            raise urllib.error.HTTPError(
+                req.full_url,
+                401,
+                "Unauthorized",
+                Message(),
+                io.BytesIO(b'{"error":{"code":401,"message":"API key not valid"}}'),
+            )
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen_401),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res_401_1 = call_gemini(
+                "sys",
+                "usr1",
+                api_key="BAD_KEY",
+                models=list(DEFAULT_GEMINI_MODELS),
+                health_tracker=tracker_401,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+            res_401_2 = call_gemini(
+                "sys",
+                "usr2",
+                api_key="BAD_KEY",
+                models=list(DEFAULT_GEMINI_MODELS),
+                health_tracker=tracker_401,
+                non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+            )
+
+        self.assertEqual(len(calls_401), 1)
+        self.assertTrue(tracker_401.is_provider_unhealthy("gemini"))
+        self.assertEqual(res_401_1["status"], "error")
+        self.assertIn("HTTP 401", res_401_1["reason"])
+        self.assertEqual(res_401_2["status"], "error")
+        self.assertIn("provider unhealthy", res_401_2["reason"])
 
 
 if __name__ == "__main__":
