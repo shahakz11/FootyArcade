@@ -191,14 +191,14 @@
         <!-- Status HUD: Lives + Round Counter + Progress Bar -->
         <section id="status-hud"
             class="bg-surface/80 border border-accent/25 rounded-2xl p-2.5 sm:p-4 shadow-2xl space-y-2 sm:space-y-2.5 min-h-[112px] sm:min-h-[116px]">
-            <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-mono">
-                <div class="flex items-center justify-between gap-2 sm:contents">
+            <div class="flex flex-col gap-2 text-xs font-mono">
+                <div class="flex items-center justify-between gap-2">
                     <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider whitespace-nowrap">
                         {{t.tpl_round}} <span id="current-round-num">1</span>/10
                     </span>
                     <div class="flex items-center gap-1.5 sm:gap-2" data-fa-heart>
                         <span id="lives-label" class="hidden sm:inline text-on-surface-variant uppercase tracking-wider text-[11px]">{{t.tpl_lives_colon}}</span>
-                        <div id="lives-container" class="flex items-center gap-1" aria-hidden="true"></div>
+                        <div id="lives-container" class="flex items-center gap-1 min-w-[66px]" aria-hidden="true"></div>
                         <span class="inline-flex items-center gap-0.5 text-negative-border font-bold tabular-nums">
                             <span id="fa-heart-icon" class="material-symbols-outlined text-sm" aria-hidden="true">favorite</span>
                             <span id="lives-counter">5</span>
@@ -208,7 +208,7 @@
                         {{t.tpl_score_0_10}}
                     </span>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-h-[36px]">
                     <button id="give-up-btn" type="button"
                         class="flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span>
@@ -239,7 +239,7 @@
                 <!-- Anchor Card (Revealed Stat) -->
                 <div id="anchor-card"
                     class="mol-card-slide bg-surface-container border border-white/15 rounded-2xl p-3 sm:p-4 shadow-2xl grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 text-left sm:flex sm:flex-col sm:items-center sm:text-center sm:justify-between sm:gap-0 sm:space-y-3">
-                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between">
+                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between min-h-[24px]">
                         <span id="anchor-role-badge"
                             class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-white/5 border border-white/15 text-on-surface-variant font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-widest">
                             {{t.tpl_anchor}}
@@ -264,7 +264,7 @@
                             class="font-headline text-lg sm:text-2xl leading-tight text-white uppercase italic tracking-wide break-words">
                             ...
                         </h3>
-                        <p id="anchor-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal"></p>
+                        <p id="anchor-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal min-h-[16px]"></p>
                     </div>
 
                     <div class="col-start-3 row-start-1 row-span-2 shrink-0 text-right pl-2.5 border-l border-white/10 sm:w-full sm:text-center sm:pl-3.5 sm:bg-background/70 sm:border sm:border-white/10 sm:rounded-xl sm:p-3.5 space-y-0.5 sm:space-y-1">
@@ -288,7 +288,7 @@
                 <!-- Challenger Card (Hidden Stat + More/Less Controls) -->
                 <div id="challenger-card"
                     class="mol-card-slide bg-surface-container border border-accent/35 rounded-2xl p-3 sm:p-4 shadow-2xl grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 text-left sm:flex sm:flex-col sm:items-center sm:text-center sm:justify-between sm:gap-0 sm:space-y-3">
-                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between">
+                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between min-h-[24px]">
                         <span id="challenger-role-badge"
                             class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-accent/15 border border-accent/40 text-accent font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-widest">
                             {{t.tpl_challenger}}
@@ -313,7 +313,7 @@
                             class="font-headline text-lg sm:text-2xl leading-tight text-white uppercase italic tracking-wide break-words">
                             ...
                         </h3>
-                        <p id="challenger-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal"></p>
+                        <p id="challenger-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal min-h-[16px]"></p>
                     </div>
 
                     <div class="col-start-3 row-start-1 row-span-2 shrink-0 text-right pl-2.5 border-l border-white/10 sm:w-full sm:text-center sm:pl-3.5 sm:bg-background/70 sm:border sm:border-accent/25 sm:rounded-xl sm:p-3.5 space-y-0.5 sm:space-y-1">
