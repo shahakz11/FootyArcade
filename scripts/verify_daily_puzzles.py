@@ -4022,6 +4022,9 @@ class PuzzleVerifier:
                 "FIFA World Cup",
                 "UEFA Euro",
                 "Copa America",
+                "AFC Asian Cup",
+                "CONCACAF Gold Cup",
+                "AFCON",
                 "International",
             }
             try:
