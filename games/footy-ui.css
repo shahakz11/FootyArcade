@@ -1082,10 +1082,6 @@ body.fa-consent-open {
   flex-shrink: 0;
 }
 .fa-oc-lobby-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   min-height: 36px;
   line-height: 1.25;
   cursor: pointer;
@@ -1121,6 +1117,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
     box-sizing: border-box;
   }
 }
+.fa-oc-lobby-btn,
 .fa-header-oc-btn,
 .fa-header-settings-btn {
   display: inline-flex;
@@ -2296,7 +2293,10 @@ footer div:has(> .fa-social-link) {
 :root:not([data-theme=dark]) :is(.text-emerald-300, .text-emerald-400) {
   color: var(--fa-correct-hex);
 }
-:root:not([data-theme=dark]) :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400, .text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
+:root:not([data-theme=dark]) :is(.text-red-300, .text-red-400) {
+  color: var(--fa-error-hex);
+}
+:root:not([data-theme=dark]) :is(.text-rose-300, .text-rose-400, .text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
   color: var(--fa-error-hex);
 }
 :root:not([data-theme=dark]) :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {

@@ -24,10 +24,6 @@
   flex-shrink: 0;
 }
 .fa-oc-lobby-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   min-height: 36px;
   line-height: 1.25;
   cursor: pointer;
@@ -63,6 +59,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
     box-sizing: border-box;
   }
 }
+.fa-oc-lobby-btn,
 .fa-header-oc-btn,
 .fa-header-settings-btn {
   display: inline-flex;
