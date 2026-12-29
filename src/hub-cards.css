@@ -1,16 +1,62 @@
 /* Shared compact card and accordion styles for Trivia and Answer hubs */
 
-.fa-qcard {
-  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
-  border-radius: 1rem;
-  padding: 1.25rem;
+.fa-qcard,
+.fa-acard,
+.fa-faq,
+.fa-dlink,
+.fa-mgrp {
+  background: var(--fa-card-bg);
+  border: 1px solid var(--fa-border-subtle);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
 
-.fa-qcard > * + * {
+.fa-qcard,
+.fa-acard,
+.fa-faq,
+.fa-mgrp {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.fa-qmeta,
+.fa-qfoot,
+.fa-asub,
+.fa-asum,
+.fa-afoot,
+.fa-crumb,
+.fa-shd-sub,
+.fa-cta-acc,
+.fa-cta-cyan,
+.fa-cta-mut,
+.fa-mdates a,
+.fa-abadge {
+  font-family: var(--fa-font-mono);
+}
+
+.fa-atitle,
+.fa-h2,
+.fa-ah1 {
+  font-family: var(--fa-font-headline);
+  font-style: italic;
+  text-transform: uppercase;
+}
+
+.fa-qsum,
+.fa-dtitle,
+.fa-afaq-hd {
+  font-family: var(--fa-font-display);
+  font-weight: 700;
+}
+
+.fa-qcard > * + *,
+.fa-abox > * + *,
+.fa-abox-ok > * + * {
   margin-top: 0.75rem;
+}
+
+.fa-qcard {
+  border-radius: 1rem;
+  padding: 1.25rem;
 }
 
 .fa-qmeta {
@@ -18,17 +64,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  row-gap: 0.5rem;
-  column-gap: 0.5rem;
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
+  gap: 0.5rem;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -37,43 +73,32 @@
 .fa-qbadge {
   padding: 0.125rem 0.625rem;
   border-radius: 9999px;
-  border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.25));
+  border: 1px solid var(--fa-border-default);
+}
+
+.fa-qbadge-easy,
+.fa-qbadge-medium,
+.fa-qbadge-hard {
+  background: rgba(var(--_b-rgb), var(--_b-bg, 0.1));
+  border-color: rgba(var(--_b-rgb), var(--_b-bd, 0.35));
 }
 
 .fa-qbadge-easy {
-  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.09);
-  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.34);
-  color: var(--fa-correct-hex, #047857);
+  --_b-rgb: var(--fa-correct-rgb);
+  color: var(--fa-correct-hex);
 }
 
 .fa-qbadge-medium {
-  background: rgba(var(--fa-accent-cyan-rgb, 56, 189, 248), 0.09);
-  border-color: rgba(var(--fa-accent-cyan-rgb, 56, 189, 248), 0.34);
-  color: var(--fa-accent-cyan, #38bdf8);
+  --_b-rgb: var(--fa-accent-cyan-rgb);
+  color: var(--fa-accent-cyan);
 }
 
 .fa-qbadge-hard {
-  background: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.09);
-  border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.34);
-  color: var(--fa-partial-text, #f59e0b);
+  --_b-rgb: var(--fa-partial-rgb);
+  color: var(--fa-partial-text);
 }
 
-.fa-qlink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0.25rem 0;
-  border-radius: 0.25rem;
-  color: var(--fa-text-muted, #adaaaa);
-  transition: color 150ms ease;
-}
-
-.fa-qlink:hover {
-  color: var(--fa-correct-hex, #047857);
-}
-
+.fa-qlink,
 .fa-qlink-acc {
   display: inline-flex;
   align-items: center;
@@ -82,10 +107,23 @@
   min-height: 24px;
   padding: 0.25rem 0;
   border-radius: 0.25rem;
-  color: var(--fa-correct-hex, #047857);
 }
 
-.fa-qlink-acc:hover {
+.fa-qlink {
+  color: var(--fa-text-muted);
+  transition: color 150ms ease;
+}
+
+.fa-qlink:hover {
+  color: var(--fa-correct-hex);
+}
+
+.fa-qlink-acc {
+  color: var(--fa-correct-hex);
+}
+
+.fa-qlink-acc:hover,
+.fa-actl:hover {
   text-decoration: underline;
 }
 
@@ -99,26 +137,25 @@
   min-width: 24px;
   min-height: 44px;
   border-radius: 0.25rem;
-  font-family: var(--fa-font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
-  font-weight: 700;
   font-size: 1rem;
   line-height: 1.375;
-  color: var(--fa-text-strong, #ffffff);
+  color: var(--fa-text-strong);
 }
 
 .fa-qlink:focus-visible,
 .fa-qlink-acc:focus-visible,
 .fa-qsum:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
 }
 
-.fa-qsum::-webkit-details-marker {
+.fa-qsum::-webkit-details-marker,
+.fa-asum::-webkit-details-marker {
   display: none;
 }
 
 .fa-chev {
-  color: var(--fa-correct-hex, #047857);
+  color: var(--fa-correct-hex);
   font-size: 20px;
   flex-shrink: 0;
   transition: transform 150ms ease;
@@ -131,13 +168,13 @@ details[open] > summary .fa-chev {
 .fa-qbody {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border-top: 1px solid var(--fa-border-subtle);
 }
 
 .fa-qbody > p {
   font-size: 0.875rem;
   line-height: 1.625;
-  color: var(--fa-text-primary, #e5e2e1);
+  color: var(--fa-text-primary);
 }
 
 .fa-qfoot {
@@ -145,30 +182,16 @@ details[open] > summary .fa-chev {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  row-gap: 0.5rem;
-  column-gap: 0.5rem;
+  gap: 0.5rem;
   margin-top: 0.5rem;
   padding-top: 0.25rem;
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 11px;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
 }
 
 /* Compact answer cards (rolling /answers/ hub & dated archive pages) */
 
 .fa-acard {
-  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   border-radius: 1rem;
   padding: 1.25rem;
   display: flex;
@@ -187,8 +210,7 @@ details[open] > summary .fa-chev {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.5rem;
-  border-width: 1px;
-  border-style: solid;
+  border: 1px solid;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -196,45 +218,33 @@ details[open] > summary .fa-chev {
 }
 
 .fa-atitle {
-  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-size: 1.5rem;
   line-height: 1.15;
-  font-style: italic;
-  text-transform: uppercase;
   letter-spacing: 0.025em;
 }
 
 .fa-asub {
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .fa-asub:not([class*='fa-accent-']) {
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
 }
 
 .fa-aprompt {
   font-size: 0.875rem;
   line-height: 1.625;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
   margin-top: 0.75rem;
 }
 
 .fa-adetails {
   margin-top: 0.75rem;
   border-radius: 0.75rem;
-  background: var(--fa-surface-subtle-bg, rgba(0, 0, 0, 0.4));
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-subtle);
   padding: 0.25rem 1rem;
 }
 
@@ -246,23 +256,10 @@ details[open] > summary .fa-chev {
   justify-content: space-between;
   gap: 0.75rem;
   min-height: 44px;
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--fa-text-strong, #ffffff);
-}
-
-.fa-asum::-webkit-details-marker {
-  display: none;
+  color: var(--fa-text-strong);
 }
 
 .fa-asum-l {
@@ -274,14 +271,14 @@ details[open] > summary .fa-chev {
 .fa-alist {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border-top: 1px solid var(--fa-border-subtle);
   list-style: disc inside;
 }
 
 .fa-alist > li {
   font-size: 0.875rem;
   line-height: 1.6;
-  color: var(--fa-text-primary, #e5e2e1);
+  color: var(--fa-text-primary);
 }
 
 .fa-alist > li + li {
@@ -291,21 +288,12 @@ details[open] > summary .fa-chev {
 .fa-afoot {
   margin-top: auto;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border-top: 1px solid var(--fa-border-subtle);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -319,30 +307,26 @@ details[open] > summary .fa-chev {
   font-weight: 700;
 }
 
-.fa-actl:hover {
-  text-decoration: underline;
-}
-
 .fa-actr {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   min-height: 44px;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
   transition: color 150ms ease;
 }
 
 .fa-actr:hover {
-  color: var(--fa-text-strong, #ffffff);
+  color: var(--fa-text-strong);
+}
+
+.fa-actr.opacity-60 {
+  opacity: 0.88;
 }
 
 /* Compact FAQ details and dated archive index cards */
 
 .fa-faq {
-  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   border-radius: 0.75rem;
   padding: 1.125rem 1.25rem;
 }
@@ -351,7 +335,7 @@ details[open] > summary .fa-chev {
   margin-top: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.625;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
 }
 
 .fa-aicon .material-symbols-outlined {
@@ -368,11 +352,9 @@ details[open] > summary .fa-chev {
 }
 
 .fa-dtitle {
-  font-family: var(--fa-font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
-  font-weight: 700;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: var(--fa-text-strong, #ffffff);
+  color: var(--fa-text-strong);
 }
 
 .fa-dlink {
@@ -382,8 +364,6 @@ details[open] > summary .fa-chev {
   gap: 0.75rem;
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
-  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   transition:
     border-color 150ms ease,
     background-color 150ms ease,
@@ -391,20 +371,17 @@ details[open] > summary .fa-chev {
 }
 
 .fa-dlink .material-symbols-outlined {
-  color: var(--fa-correct-hex, #047857);
+  color: var(--fa-correct-hex);
   font-size: 18px;
 }
 
 .fa-dlink:hover {
-  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.45);
-  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.06);
+  border-color: var(--fa-correct-hex);
+  background: rgba(var(--fa-correct-rgb), 0.06);
+  box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
 }
 
 .fa-mgrp {
-  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   border-radius: 0.75rem;
   padding: 0.875rem 1rem;
 }
@@ -427,17 +404,8 @@ details[open] > summary .fa-chev {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 0.75rem;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
 }
 
 .fa-crumb a {
@@ -450,7 +418,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-crumb a:hover {
-  color: var(--fa-correct-hex, #047857);
+  color: var(--fa-correct-hex);
 }
 
 .fa-shd {
@@ -458,33 +426,21 @@ details[open] > summary .fa-chev {
   flex-direction: column;
   justify-content: space-between;
   gap: 0.5rem;
-  border-bottom: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border-bottom: 1px solid var(--fa-border-subtle);
   padding-bottom: 0.75rem;
 }
 
 .fa-h2 {
-  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-size: 1.5rem;
   line-height: 2rem;
-  font-style: italic;
-  text-transform: uppercase;
-  color: var(--fa-text-strong, #ffffff);
+  color: var(--fa-text-strong);
 }
 
 .fa-shd-sub {
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-muted);
 }
 
 .fa-cta-acc,
@@ -496,53 +452,43 @@ details[open] > summary .fa-chev {
   min-height: 44px;
   padding: 0.5rem 1rem;
   border-radius: 0.75rem;
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border-width: 1px;
-  border-style: solid;
+  border: 1px solid;
   transition:
     background-color 150ms ease,
     border-color 150ms ease;
 }
 
 .fa-cta-acc {
-  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.15);
-  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.4);
-  color: var(--fa-correct-hex, #047857);
+  background: rgba(var(--fa-correct-rgb), 0.15);
+  border-color: rgba(var(--fa-correct-rgb), 0.4);
+  color: var(--fa-correct-hex);
 }
 
 .fa-cta-acc:hover {
-  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.25);
+  background: rgba(var(--fa-correct-rgb), 0.25);
 }
 
 .fa-cta-cyan {
-  background: rgba(var(--fa-accent-cyan-rgb, 56, 189, 248), 0.15);
-  border-color: rgba(var(--fa-accent-cyan-rgb, 56, 189, 248), 0.4);
-  color: var(--fa-accent-cyan, #38bdf8);
+  background: rgba(var(--fa-accent-cyan-rgb), 0.15);
+  border-color: rgba(var(--fa-accent-cyan-rgb), 0.4);
+  color: var(--fa-accent-cyan);
 }
 
 .fa-cta-cyan:hover {
-  background: rgba(var(--fa-accent-cyan-rgb, 56, 189, 248), 0.25);
+  background: rgba(var(--fa-accent-cyan-rgb), 0.25);
 }
 
 .fa-cta-mut {
-  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
-  border-color: var(--fa-border-default, rgba(255, 255, 255, 0.15));
-  color: var(--fa-text-strong, #ffffff);
+  background: var(--fa-surface-subtle-bg);
+  border-color: var(--fa-border-default);
+  color: var(--fa-text-strong);
 }
 
 .fa-cta-mut:hover {
-  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.4);
+  border-color: rgba(var(--fa-correct-rgb), 0.4);
 }
 
 @media (min-width: 640px) {
@@ -568,7 +514,7 @@ details[open] > summary .fa-chev {
   gap: 0.375rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border-top: 1px solid var(--fa-border-subtle);
 }
 
 .fa-mdates a {
@@ -579,19 +525,10 @@ details[open] > summary .fa-chev {
   min-height: 44px;
   padding: 0.3rem 0.55rem;
   border-radius: 0.5rem;
-  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-subtle);
   font-size: 0.75rem;
-  color: var(--fa-text-muted, #adaaaa);
+  color: var(--fa-text-primary);
   transition:
     border-color 150ms ease,
     color 150ms ease,
@@ -599,128 +536,74 @@ details[open] > summary .fa-chev {
 }
 
 .fa-mdates a:hover {
-  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.45);
-  color: var(--fa-text-strong, #ffffff);
-  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.08);
-}
-
-/* ── Light Mode Surfaces & Borders (matches .glass-card treatment) ── */
-
-:root[data-theme='light'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink, .fa-mgrp) {
-  background: var(--fa-card-bg, rgba(255, 255, 255, 0.94));
-  border: 1px solid var(--fa-border-subtle);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
-}
-
-:root[data-theme='light'] .fa-dlink:hover {
-  border-color: var(--fa-correct-hex);
-  background: rgba(var(--fa-correct-rgb), 0.06);
-  box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
-}
-
-:root[data-theme='light'] .fa-mdates a {
-  background: var(--fa-surface-subtle-bg);
-  border-color: var(--fa-border-subtle);
-  color: var(--fa-text-primary);
-}
-
-:root[data-theme='light'] .fa-mdates a:hover {
   border-color: var(--fa-correct-hex);
   color: var(--fa-text-strong);
   background: rgba(var(--fa-correct-rgb), 0.08);
 }
 
-:root[data-theme='light'] .fa-adetails {
-  background: var(--fa-surface-subtle-bg);
-  border-color: var(--fa-border-subtle);
+/* ── Dark Mode Surfaces & Overrides ──────────────────────────────── */
+
+:root[data-theme='dark'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink, .fa-mgrp) {
+  background: rgba(var(--fa-surface-rgb), 0.72);
+  box-shadow: none;
 }
 
-:root[data-theme='light'] .fa-actr.opacity-60 {
-  opacity: 0.88;
+:root[data-theme='dark'] .fa-dlink:hover {
+  border-color: rgba(var(--fa-correct-rgb), 0.45);
+  box-shadow: none;
 }
 
-:root[data-theme='light'] .fa-qbadge-easy {
-  background: rgba(var(--fa-correct-rgb), 0.1);
-  border-color: rgba(var(--fa-correct-rgb), 0.35);
-  color: var(--fa-correct-hex);
+:root[data-theme='dark'] .fa-mdates a {
+  color: var(--fa-text-muted);
 }
 
-:root[data-theme='light'] .fa-qbadge-medium {
-  background: rgba(var(--fa-accent-cyan-rgb), 0.1);
-  border-color: rgba(var(--fa-accent-cyan-rgb), 0.35);
-  color: var(--fa-accent-cyan);
+:root[data-theme='dark'] .fa-mdates a:hover {
+  border-color: rgba(var(--fa-correct-rgb), 0.45);
 }
 
-:root[data-theme='light'] .fa-qbadge-hard {
-  background: rgba(var(--fa-partial-rgb), 0.1);
-  border-color: rgba(var(--fa-partial-rgb), 0.35);
-  color: var(--fa-partial-text);
+:root[data-theme='dark'] .fa-actr.opacity-60 {
+  opacity: 0.6;
 }
 
-/* ── Dark High Contrast Mode ─────────────────────────────────────── */
+/* ── High Contrast Mode (Light default) ──────────────────────────── */
 
 :root[data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink, .fa-mgrp) {
-  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.92);
-  border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
-}
-
-:root[data-contrast='high'] .fa-adetails {
-  background: var(--fa-surface-input-bg, rgba(0, 0, 0, 0.65));
-  border-color: var(--fa-border-default, rgba(255, 255, 255, 0.2));
-}
-
-:root[data-contrast='high'] .fa-qbadge-easy {
-  background: rgba(var(--fa-correct-rgb), 0.16);
-  border-color: rgba(var(--fa-correct-rgb), 0.6);
-  color: var(--fa-correct-hex);
-}
-
-:root[data-contrast='high'] .fa-qbadge-medium {
-  background: rgba(var(--fa-accent-cyan-rgb), 0.16);
-  border-color: rgba(var(--fa-accent-cyan-rgb), 0.6);
-  color: var(--fa-accent-cyan);
-}
-
-:root[data-contrast='high'] .fa-qbadge-hard {
-  background: rgba(var(--fa-partial-rgb), 0.16);
-  border-color: rgba(var(--fa-partial-rgb), 0.6);
-  color: var(--fa-partial-text);
-}
-
-/* ── Light High Contrast Mode ────────────────────────────────────── */
-
-:root[data-theme='light'][data-contrast='high']
-  :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink, .fa-mgrp) {
   background: var(--fa-card-bg);
   border-color: var(--fa-border-strong);
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-adetails {
+:root[data-contrast='high'] .fa-adetails {
   background: var(--fa-surface-subtle-bg);
   border-color: var(--fa-border-strong);
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-actr.opacity-60 {
+:root[data-contrast='high'] .fa-actr.opacity-60 {
   opacity: 1;
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-qbadge-easy {
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  border-color: rgba(var(--fa-correct-rgb), 0.55);
-  color: var(--fa-correct-hex);
+:root[data-contrast='high'] .fa-qbadge {
+  --_b-bg: 0.12;
+  --_b-bd: 0.55;
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-qbadge-medium {
-  background: rgba(var(--fa-accent-cyan-rgb), 0.12);
-  border-color: rgba(var(--fa-accent-cyan-rgb), 0.55);
-  color: var(--fa-accent-cyan);
+/* ── Dark High Contrast Mode ─────────────────────────────────────── */
+
+:root[data-theme='dark'][data-contrast='high']
+  :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink, .fa-mgrp) {
+  background: rgba(var(--fa-surface-rgb), 0.92);
+  border-color: var(--fa-border-strong);
+  box-shadow: none;
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-qbadge-hard {
-  background: rgba(var(--fa-partial-rgb), 0.12);
-  border-color: rgba(var(--fa-partial-rgb), 0.55);
-  color: var(--fa-partial-text);
+:root[data-theme='dark'][data-contrast='high'] .fa-adetails {
+  background: var(--fa-surface-input-bg);
+  border-color: var(--fa-border-default);
+}
+
+:root[data-theme='dark'][data-contrast='high'] .fa-qbadge {
+  --_b-bg: 0.16;
+  --_b-bd: 0.6;
 }
 
 /* ── Compact Rolling Answers Hub Section Wrappers ────────────────── */
@@ -728,7 +611,7 @@ details[open] > summary .fa-chev {
 .fa-ahero {
   border-radius: 1.5rem;
   padding: 1.5rem;
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--fa-border-subtle);
 }
 
 .fa-ahero > * + * {
@@ -741,38 +624,26 @@ details[open] > summary .fa-chev {
   gap: 0.5rem;
   padding: 0.25rem 0.75rem;
   border-radius: 9999px;
-  background: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.15);
-  border: 1px solid rgba(var(--fa-accent-rgb, 16, 185, 129), 0.4);
-  font-family: var(
-    --fa-font-mono,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace
-  );
+  background: rgba(var(--fa-accent-rgb), 0.15);
+  border: 1px solid rgba(var(--fa-accent-rgb), 0.4);
   font-size: 0.75rem;
   line-height: 1rem;
-  color: rgb(var(--fa-accent-rgb, 16, 185, 129));
+  color: rgb(var(--fa-accent-rgb));
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
 .fa-ah1 {
-  font-family: var(--fa-font-headline, 'Barlow Condensed', system-ui, sans-serif);
   font-size: 2.25rem;
   line-height: 2.5rem;
-  font-style: italic;
-  text-transform: uppercase;
   letter-spacing: -0.025em;
-  color: var(--fa-text-strong, #ffffff);
+  color: var(--fa-text-strong);
 }
 
 .fa-alock {
   border-radius: 0.75rem;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(var(--fa-correct-rgb), 0.1);
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.4);
   padding: 0.75rem 1rem;
   display: flex;
   align-items: flex-start;
@@ -783,27 +654,20 @@ details[open] > summary .fa-chev {
 .fa-abox-ok {
   border-radius: 1rem;
   padding: 1.5rem;
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--fa-border-subtle);
 }
 
 .fa-abox-ok {
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.fa-abox > * + *,
-.fa-abox-ok > * + * {
-  margin-top: 0.75rem;
+  border-color: rgba(var(--fa-correct-rgb), 0.3);
 }
 
 .fa-afaq-hd {
-  font-family: var(--fa-font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
   font-size: 0.875rem;
   line-height: 1.25rem;
-  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--fa-text-muted, #adaaaa);
-  border-bottom: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  color: var(--fa-text-muted);
+  border-bottom: 1px solid var(--fa-border-subtle);
   padding-bottom: 0.5rem;
 }
 

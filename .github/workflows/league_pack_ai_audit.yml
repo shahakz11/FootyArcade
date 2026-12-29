@@ -1,0 +1,79 @@
+name: League Pack AI Audit
+
+on:
+  schedule:
+    # Daily at 03:15 UTC (offset from 02:30 UTC daily CSV audit and before 05:00 UTC override sync)
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+    inputs:
+      sample_size:
+        description: 'Number of static league-pack puzzles to sample and audit (10-15 recommended)'
+        type: string
+        required: false
+        default: '12'
+      leagues:
+        description: 'Optional comma-separated league slugs to filter (e.g. premier-league,champions-league)'
+        type: string
+        required: false
+        default: ''
+      seed:
+        description: 'Optional deterministic rotation seed (YYYY-MM-DD or YYYY-Www; defaults to UTC date)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: league-pack-ai-audit
+  cancel-in-progress: false
+
+jobs:
+  league_pack_ai_sample_audit:
+    name: League Pack Rotating AI Fact-Check (Advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: League Pack Rotating AI Fact-Check (Advisory — Search-Grounded Gemini)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
+          GEMINI_AUDIT_MODELS: ${{ vars.GEMINI_AUDIT_MODELS }}
+          SAMPLE_SIZE: ${{ inputs.sample_size || '12' }}
+          LEAGUES: ${{ inputs.leagues || '' }}
+          SEED: ${{ inputs.seed || '' }}
+        run: |
+          rm -f reports/audit_*.json
+          args=(
+            --league-pack-sample "${SAMPLE_SIZE}"
+            --no-fix
+            --report-sheet
+            --fail-on-ai-outage
+          )
+          if [ -n "${LEAGUES}" ]; then
+            args+=(--league-pack-leagues "${LEAGUES}")
+          fi
+          if [ -n "${SEED}" ]; then
+            args+=(--league-pack-seed "${SEED}")
+          fi
+          python scripts/verify_daily_puzzles.py "${args[@]}"
+
+      - name: Upload league pack audit report artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: league-pack-audit-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/audit_*.json
+          if-no-files-found: warn
+          retention-days: 14
