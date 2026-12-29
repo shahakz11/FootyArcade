@@ -257,7 +257,15 @@ jobs:
         uses: ./.github/actions/setup-node-cached
 
       - name: Build minified shared runtime assets
+        env:
+          PLAYMAKER_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
         run: npm run build:runtime
+
+      - name: Verify production Web Push VAPID configuration
+        if: github.event_name != 'pull_request'
+        env:
+          PLAYMAKER_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+        run: node scripts/verify_push_config.js --require-vapid-key
 
       - name: Compile, stage, and verify site guardrails
         run: |
