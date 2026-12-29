@@ -5,12 +5,25 @@
    or that are animation-heavy and repeated across all games.
    ============================================================ */
 
-/* ── Metric-adjusted fallback fonts to prevent CLS during async Google Fonts swap ── */
+/* ── Metric-adjusted fallback fonts to prevent CLS if optional web fonts are skipped ── */
 @font-face {
   font-family: 'Barlow Condensed Fallback';
   src: local('Arial Narrow'), local('Arial'), local('Helvetica Neue'), local('Roboto');
-  font-weight: 700 800;
+  font-weight: 400 800;
   font-style: normal;
+  size-adjust: 78%;
+  ascent-override: 112%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed Fallback';
+  src:
+    local('Arial Narrow Italic'), local('Arial Italic'), local('Helvetica Neue Italic'),
+    local('Roboto Italic');
+  font-weight: 400 800;
+  font-style: italic;
   size-adjust: 78%;
   ascent-override: 112%;
   descent-override: 26%;
@@ -28,11 +41,68 @@
   line-gap-override: 0%;
 }
 
+/* ── Self-hosted subsetted Barlow Condensed & Plus Jakarta Sans WOFF2 fonts ── */
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url('./fonts/barlow-condensed-700.woff2?v=169') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url('./fonts/barlow-condensed-700-italic.woff2?v=169') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 800;
+  font-display: optional;
+  src: url('./fonts/barlow-condensed-800.woff2?v=169') format('woff2');
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: italic;
+  font-weight: 800;
+  font-display: optional;
+  src: url('./fonts/barlow-condensed-800-italic.woff2?v=169') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url('./fonts/plus-jakarta-sans-400.woff2?v=169') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: optional;
+  src: url('./fonts/plus-jakarta-sans-600.woff2?v=169') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: url('./fonts/plus-jakarta-sans-700.woff2?v=169') format('woff2');
+}
+
 /* ── Self-hosted subsetted Material Symbols Outlined icon font (zero external dependency) ── */
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-display: block;
-  src: url('./fonts/material-symbols-outlined.woff2?v=168') format('woff2');
+  src: url('./fonts/material-symbols-outlined.woff2?v=169') format('woff2');
 }
 
 .material-symbols-outlined {
