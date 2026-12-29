@@ -595,6 +595,19 @@ export function FootyStorage(gameId, opts) {
       );
       if (u?.length) result.newlyUnlockedMilestones = u;
     }
+    if (isDaily) {
+      try {
+        const rawRem = localStorage.getItem('footy_v2_reminder_prefs');
+        if (rawRem && rawRem.includes('"pushEnabled":true')) {
+          const rem = JSON.parse(rawRem);
+          if (rem?.pushEnabled && rem.lastSyncedPlayedUtcDate !== recordDate) {
+            Promise.resolve(getStorageWin()?.FootyUI?.syncPushPlayedToday?.(recordDate)).catch(
+              () => {}
+            );
+          }
+        }
+      } catch (_) {}
+    }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
     runtimeState._pc?.();
     return result;
