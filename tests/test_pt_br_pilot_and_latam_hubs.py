@@ -642,6 +642,60 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             ["../../games/puzzles/top_scorers/p12.json"],
         )
 
+    def test_pt_homepage_mounts_trilingual_lobby_shell_and_preserves_hubs(self):
+        pt_html = (REPO_ROOT / "pt" / "index.html").read_text(encoding="utf-8")
+
+        # Interactive FootyLobby mount points & runtime assets
+        for marker in (
+            "footy-lobby-critical.min.css",
+            "footy-lobby-deferred.min.css",
+            'id="fa-daily-progress-strip"',
+            'id="fa-lobby-filters"',
+            'id="games-grid"',
+            'id="global-played"',
+            'id="global-wins"',
+            'id="global-streak"',
+            'id="fa-daily-leaderboard-section"',
+            "../games/footy-i18n.pt.min.js",
+            "../games/footy-shell.min.js",
+            "../games/footy-lobby.min.js",
+            "FootyLobby.init({",
+            "lang: 'pt'",
+            "gamesJsonUrl: '../games.json'",
+            "accentColor: '#059669'",
+        ):
+            self.assertIn(marker, pt_html, f"pt/index.html missing required lobby marker: {marker}")
+
+        # Must not load the shell-only PT i18n bundle on the lobby homepage
+        self.assertNotIn("footy-i18n-shell.pt.min.js", pt_html)
+
+        # Crawlability: <noscript> fallback links for all 12 PT games
+        for gid in i18n_pt.PT_PILOT_GAME_IDS:
+            self.assertIn(
+                f'href="/pt/games/{gid}.html"',
+                pt_html,
+                f"pt/index.html missing <noscript> fallback link for {gid}",
+            )
+
+        # Preserve Lusophone & LatAm hub sections, FAQs, and JSON-LD
+        for preserved in (
+            'href="/pt/ligas/brasileirao/"',
+            'href="/pt/ligas/copa-libertadores/"',
+            'href="/pt/selecoes/brasil/"',
+            'href="/pt/selecoes/portugal/"',
+            'href="/pt/clubes/flamengo/"',
+            'href="/pt/clubes/palmeiras/"',
+            'href="/pt/clubes/benfica/"',
+            'href="/pt/clubes/porto/"',
+            'href="/pt/clubes/sporting-cp/"',
+            'id="pt-faq-heading"',
+            'type="application/ld+json"',
+            '"FAQPage"',
+        ):
+            self.assertIn(
+                preserved, pt_html, f"pt/index.html missing preserved hub/SEO marker: {preserved}"
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
