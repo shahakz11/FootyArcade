@@ -230,6 +230,21 @@ class TestPlayedWithE2E(PlaywrightE2ETestCase):
 
         self.assert_no_page_errors(guard, "played_with es")
 
+    def test_portuguese_localization(self) -> None:
+        pt_page, guard = self.open_isolated_page()
+        pt_page.goto(self.url_for("pt/games/played_with.html"), wait_until="domcontentloaded")
+        pt_page.wait_for_selector("h1")
+
+        self.assertEqual(pt_page.evaluate("document.documentElement.lang"), "pt-BR")
+        h1_text = pt_page.locator("h1").inner_text()
+        self.assertIn("JOGOU COM", h1_text)
+
+        article_text = pt_page.locator("article").inner_text()
+        self.assertIn("jogou com", article_text.lower())
+        self.assertNotIn("Played With is a daily football", article_text)
+
+        self.assert_no_page_errors(guard, "played_with pt")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

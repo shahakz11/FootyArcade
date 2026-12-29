@@ -283,6 +283,40 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
 
         self.assert_no_page_errors(guard, "teammates es")
 
+    def test_portuguese_localization(self) -> None:
+        pt_page, guard = self.open_isolated_page()
+        pt_page.goto(self.url_for("pt/games/teammates.html"), wait_until="domcontentloaded")
+        pt_page.wait_for_selector("h1")
+
+        self.assertEqual(pt_page.evaluate("document.documentElement.lang"), "pt-BR")
+        h1_text = pt_page.locator("h1").inner_text().strip()
+        self.assertIn("COMPANHEIROS", h1_text, f"Expected COMPANHEIROS in PT H1, got {h1_text}")
+
+        article_text = pt_page.locator("article").inner_text().lower()
+        self.assertIn("companheiros", article_text)
+
+        htp_modal = pt_page.locator("#how-to-play-modal")
+        if htp_modal.is_visible():
+            pt_page.locator("#close-how-to-play-btn2").click()
+            expect(htp_modal).to_be_hidden(timeout=3000)
+
+        pt_nat_btn = pt_page.locator("#hint-nat-btn")
+        expect(pt_nat_btn).to_be_visible()
+        pt_nat_label = pt_nat_btn.inner_text().strip()
+        self.assertIn(
+            "nacionalidade",
+            pt_nat_label.lower(),
+            f"Expected PT nationality hint label, got {pt_nat_label!r}",
+        )
+        pt_nat_btn.click()
+        expect(pt_page.locator("#teammate-nat-badge")).to_be_visible()
+        pt_nat_flag = pt_page.locator("#teammate-nat-flag").inner_text().strip()
+        pt_nat_text = pt_page.locator("#teammate-nat-text").inner_text().strip()
+        self.assertGreater(len(pt_nat_flag), 0)
+        self.assertGreater(len(pt_nat_text), 1)
+
+        self.assert_no_page_errors(guard, "teammates pt")
+
     def test_back_in_time_d1_autocomplete_and_submit(self) -> None:
         d1_page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
         d1_page.goto(self.url_for("games/teammates_d1.html"), wait_until="domcontentloaded")

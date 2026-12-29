@@ -121,7 +121,12 @@ const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
   'admin',
   'careers',
 ];
-const KNOWN_PARKED_DOMAINS = ['mundomaldini.com', 'rubenmartin.es', 'marcadorint.com'];
+const KNOWN_PARKED_DOMAINS = [
+  'mundomaldini.com',
+  'rubenmartin.es',
+  'marcadorint.com',
+  'cartolafcdicas.com',
+];
 const FREEMAIL_DOMAINS = [
   'gmail.com',
   'googlemail.com',
@@ -3486,7 +3491,7 @@ const PORTUGUESE_LEADS = [
     status: 'READY',
     company: 'Lance!',
     category: 'Portal Esportivo (Brasil)',
-    email: 'redacao@lance.com.br',
+    email: 'contato@lance.com.br',
     fallbackChannel: 'Web Contato',
     fallbackUrl: 'https://www.lance.com.br/fale-conosco',
     subject: '12 desafios diários de futebol e Copa Libertadores prontos para linkar no Lance!',
@@ -3506,7 +3511,7 @@ const PORTUGUESE_LEADS = [
     status: 'READY',
     company: 'Coluna do Fla',
     category: 'Mídia de Clube (Flamengo / Brasil)',
-    email: 'contato@colunadofla.com',
+    email: 'adm@colunadofla.com',
     fallbackChannel: 'Web Contato',
     fallbackUrl: 'https://colunadofla.com/contato/',
     subject: 'Desafio diário do Flamengo para a Nação no Coluna do Fla',
@@ -3518,7 +3523,7 @@ const PORTUGUESE_LEADS = [
     category: 'Mídia de Clube (Palmeiras / Brasil)',
     email: 'contato@nossopalestra.com.br',
     fallbackChannel: 'Web Contato',
-    fallbackUrl: 'https://nossopalestra.com.br/contato/',
+    fallbackUrl: 'https://nossopalestra.com.br/fale-conosco/',
     subject: 'Desafio diário do Palmeiras pronto para linkar no Nosso Palestra',
     body: 'Olá equipe do Nosso Palestra,\n\nO Nosso Palestra é parada obrigatória para os torcedores do Palmeiras acompanharem bastidores, escalações e debates diários. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSeus leitores podem acessar direto o nosso Hub do Palmeiras (parte de 40 Hubs de Clubes, 16 Hubs de Seleções, 10 Hubs de Liga e 3 Hubs de Premiações), montar Ligas Privadas de Amigos (?league=CODE) e jogar Lin\'em Up (Escalação) com Passa e Joga (2 jogadores) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/clubes/palmeiras/?utm_source=nosso_palestra&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=club_palmeiras\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=nosso_palestra&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar 5 minutos sobre destacar o desafio diário para a torcida alviverde?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
   },
@@ -3531,16 +3536,6 @@ const PORTUGUESE_LEADS = [
     fallbackUrl: 'https://www.ogol.com.br/contact.php',
     subject: 'Desafios diários de estatísticas do futebol prontos para linkar no oGol',
     body: 'Olá equipe do oGol,\n\nO oGol é uma das bases de estatísticas e históricos de jogadores mais consultadas pelos fãs de futebol no Brasil. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026 que se renova às 00:00 UTC.\n\nSem esforço de engenharia, vocês podem linkar direto o desafio diário Top Scorers (Artilheiros) — apoiado por 10 Hubs de Liga (incluindo Brasileirão e Copa Libertadores), 3 Hubs de Premiações, 40 Hubs de Clubes, 16 Hubs de Seleções, Raridade de Escolha ao Vivo e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/top_scorers.html?utm_source=ogol_brasil&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=game_top_scorers\n\nMais detalhes sobre o projeto em português: https://playmaker.best/pt/about.html?utm_source=ogol_brasil&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 10 minutos para conversarmos com o time editorial ou de parcerias?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
-  },
-  {
-    status: 'READY',
-    company: 'Cartola FC Dicas',
-    category: 'Fantasy & Escalações (Brasil)',
-    email: 'contato@cartolafcdicas.com',
-    fallbackChannel: 'Web Contato',
-    fallbackUrl: 'https://www.cartolafcdicas.com/contato',
-    subject: 'Desafio diário entre rodadas para cartoleiros no Cartola FC Dicas',
-    body: 'Olá equipe do Cartola FC Dicas,\n\nSabemos que os cartoleiros passam a semana inteira analisando escalações, scouts e mercado entre as rodadas do Brasileirão. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nEntre fechamentos de mercado, sua comunidade pode disputar Ligas Privadas de Amigos (?league=CODE) e jogar Lin\'em Up (Escalação) — com 10 Hubs de Liga (incluindo Brasileirão e Copa Libertadores), 3 Hubs de Premiações, Raridade de Escolha ao Vivo e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/linem_up.html?utm_source=cartola_fc_dicas&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=game_linem_up\n\nSaiba mais sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=cartola_fc_dicas&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam testar um link diário para sua comunidade entre rodadas?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
   },
   {
     status: 'READY',
@@ -3797,20 +3792,26 @@ function getLeadIdentityKey(email, fallbackUrl, company) {
  *   FALLBACK_SENT, SKIP, NEEDS_FALLBACK, ERROR).
  */
 function setupSheetTab(tabName, leads, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = opts.dryRun === true;
   const ss = getTargetSpreadsheet();
   let sheet = ss.getSheetByName(tabName);
+  const existedBefore = Boolean(sheet);
 
-  if (!sheet) {
+  if (!sheet && !dryRun) {
     sheet = ss.insertSheet(tabName);
   }
 
-  if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
-  } else {
-    migrateAndEnsureFollowUpHeaders_(sheet);
+  if (!dryRun) {
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    } else {
+      migrateAndEnsureFollowUpHeaders_(sheet);
+    }
   }
 
-  const headerToCol = readSheetHeaderIndexMap_(sheet);
+  const headerToCol =
+    sheet && sheet.getLastRow() > 0 ? readSheetHeaderIndexMap_(sheet) : Object.create(null);
   const statusCol = headerToCol[normalizeSheetHeader_('Status')] || 1;
   const companyCol = headerToCol[normalizeSheetHeader_('Company / Entity')] || 2;
   const categoryCol = headerToCol[normalizeSheetHeader_('Category')] || 3;
@@ -3820,7 +3821,7 @@ function setupSheetTab(tabName, leads, options) {
   const subjectCol = headerToCol[normalizeSheetHeader_('Subject')] || 7;
   const bodyCol = headerToCol[normalizeSheetHeader_('Email Body')] || 8;
 
-  const existingData = sheet.getDataRange().getValues();
+  const existingData = sheet && sheet.getLastRow() > 0 ? sheet.getDataRange().getValues() : [];
   const existingByKey = new Map();
   const registerEntryKeys = (keys, entry) => {
     for (let k = 0; k < keys.length; k++) {
@@ -3926,88 +3927,93 @@ function setupSheetTab(tabName, leads, options) {
       String(existing.row[bodyCol - 1] || '') !== String(nextBody);
 
     if (hasChanges && existing.rowIndex > 1) {
-      if (shouldDowngradeStatus) {
-        sheet.getRange(existing.rowIndex, statusCol).setValue('NEEDS_FALLBACK');
-        existing.row[statusCol - 1] = 'NEEDS_FALLBACK';
+      if (!dryRun) {
+        if (shouldDowngradeStatus) {
+          sheet.getRange(existing.rowIndex, statusCol).setValue('NEEDS_FALLBACK');
+          existing.row[statusCol - 1] = 'NEEDS_FALLBACK';
+        }
+        sheet.getRange(existing.rowIndex, categoryCol).setValue(nextCategory);
+        if (
+          fallbackUrlCol === fallbackChannelCol + 1 &&
+          subjectCol === fallbackChannelCol + 2 &&
+          bodyCol === fallbackChannelCol + 3
+        ) {
+          sheet
+            .getRange(existing.rowIndex, fallbackChannelCol, 1, 4)
+            .setValues([[nextFallbackChannel, nextFallbackUrl, nextSubject, nextBody]]);
+        } else {
+          sheet.getRange(existing.rowIndex, fallbackChannelCol).setValue(nextFallbackChannel);
+          sheet.getRange(existing.rowIndex, fallbackUrlCol).setValue(nextFallbackUrl);
+          sheet.getRange(existing.rowIndex, subjectCol).setValue(nextSubject);
+          sheet.getRange(existing.rowIndex, bodyCol).setValue(nextBody);
+        }
+        existing.row[categoryCol - 1] = nextCategory;
+        existing.row[fallbackChannelCol - 1] = nextFallbackChannel;
+        existing.row[fallbackUrlCol - 1] = nextFallbackUrl;
+        existing.row[subjectCol - 1] = nextSubject;
+        existing.row[bodyCol - 1] = nextBody;
       }
-      sheet.getRange(existing.rowIndex, categoryCol).setValue(nextCategory);
-      if (
-        fallbackUrlCol === fallbackChannelCol + 1 &&
-        subjectCol === fallbackChannelCol + 2 &&
-        bodyCol === fallbackChannelCol + 3
-      ) {
-        sheet
-          .getRange(existing.rowIndex, fallbackChannelCol, 1, 4)
-          .setValues([[nextFallbackChannel, nextFallbackUrl, nextSubject, nextBody]]);
-      } else {
-        sheet.getRange(existing.rowIndex, fallbackChannelCol).setValue(nextFallbackChannel);
-        sheet.getRange(existing.rowIndex, fallbackUrlCol).setValue(nextFallbackUrl);
-        sheet.getRange(existing.rowIndex, subjectCol).setValue(nextSubject);
-        sheet.getRange(existing.rowIndex, bodyCol).setValue(nextBody);
-      }
-      existing.row[categoryCol - 1] = nextCategory;
-      existing.row[fallbackChannelCol - 1] = nextFallbackChannel;
-      existing.row[fallbackUrlCol - 1] = nextFallbackUrl;
-      existing.row[subjectCol - 1] = nextSubject;
-      existing.row[bodyCol - 1] = nextBody;
       updated++;
     } else {
       preserved++;
     }
   }
 
-  if (rowsToAppend.length > 0) {
-    const startRow = Math.max(sheet.getLastRow(), 1) + 1;
+  if (!dryRun) {
+    if (rowsToAppend.length > 0) {
+      const startRow = Math.max(sheet.getLastRow(), 1) + 1;
+      sheet
+        .getRange(startRow, 1, rowsToAppend.length, rowsToAppend[0].length)
+        .setValues(rowsToAppend);
+    }
+
+    // Format header row
+    const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
+    headerRange
+      .setBackground('#0E0E0E')
+      .setFontColor('#39FF14')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center');
+
+    // Status dropdown validation
+    const statusRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(STATUS_OPTIONS, true)
+      .build();
     sheet
-      .getRange(startRow, 1, rowsToAppend.length, rowsToAppend[0].length)
-      .setValues(rowsToAppend);
-  }
+      .getRange(2, statusCol, Math.max(sheet.getLastRow() - 1, 1), 1)
+      .setDataValidation(statusRule);
 
-  // Format header row
-  const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
-  headerRange
-    .setBackground('#0E0E0E')
-    .setFontColor('#39FF14')
-    .setFontWeight('bold')
-    .setHorizontalAlignment('center');
+    // Column widths
+    sheet.setFrozenRows(1);
+    sheet.setColumnWidth(1, 110); // Status
+    sheet.setColumnWidth(2, 220); // Company
+    sheet.setColumnWidth(3, 160); // Category
+    sheet.setColumnWidth(4, 230); // Primary Email
+    sheet.setColumnWidth(5, 180); // Fallback Channel
+    sheet.setColumnWidth(6, 260); // Fallback URL / Handle
+    sheet.setColumnWidth(7, 300); // Subject
+    sheet.setColumnWidth(8, 420); // Body
+    sheet.setColumnWidth(9, 170); // Timestamp
+    sheet.setColumnWidth(10, 250); // Notes / Log
+    const followUpCols = resolveFollowUpColumns_(sheet);
+    if (followUpCols.threadIdCol) {
+      sheet.setColumnWidth(followUpCols.threadIdCol, 180); // Thread ID
+    }
+    if (followUpCols.followupStageCol) {
+      sheet.setColumnWidth(followUpCols.followupStageCol, 120); // Follow-Up Stage
+    }
+    if (followUpCols.nextActionDateCol) {
+      sheet.setColumnWidth(followUpCols.nextActionDateCol, 140); // Next Action Date
+    }
 
-  // Status dropdown validation
-  const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(STATUS_OPTIONS, true)
-    .build();
-  sheet
-    .getRange(2, statusCol, Math.max(sheet.getLastRow() - 1, 1), 1)
-    .setDataValidation(statusRule);
-
-  // Column widths
-  sheet.setFrozenRows(1);
-  sheet.setColumnWidth(1, 110); // Status
-  sheet.setColumnWidth(2, 220); // Company
-  sheet.setColumnWidth(3, 160); // Category
-  sheet.setColumnWidth(4, 230); // Primary Email
-  sheet.setColumnWidth(5, 180); // Fallback Channel
-  sheet.setColumnWidth(6, 260); // Fallback URL / Handle
-  sheet.setColumnWidth(7, 300); // Subject
-  sheet.setColumnWidth(8, 420); // Body
-  sheet.setColumnWidth(9, 170); // Timestamp
-  sheet.setColumnWidth(10, 250); // Notes / Log
-  const followUpCols = resolveFollowUpColumns_(sheet);
-  if (followUpCols.threadIdCol) {
-    sheet.setColumnWidth(followUpCols.threadIdCol, 180); // Thread ID
+    safeSpreadsheetFlush();
   }
-  if (followUpCols.followupStageCol) {
-    sheet.setColumnWidth(followUpCols.followupStageCol, 120); // Follow-Up Stage
-  }
-  if (followUpCols.nextActionDateCol) {
-    sheet.setColumnWidth(followUpCols.nextActionDateCol, 140); // Next Action Date
-  }
-
-  safeSpreadsheetFlush();
 
   const summaryLine =
     'Tab ' +
     tabName +
-    ' synced: added=' +
+    (dryRun ? ' dry-run preview: ' : ' synced: ') +
+    'added=' +
     added +
     ', updated=' +
     updated +
@@ -4018,7 +4024,7 @@ function setupSheetTab(tabName, leads, options) {
     ').';
   Logger.log(summaryLine);
 
-  const suppressAlert = Boolean(options && options.suppressAlert === true);
+  const suppressAlert = Boolean(opts.suppressAlert === true) || dryRun;
   if (!suppressAlert) {
     showUiAlertIfAvailable(
       'Sync Complete — ' + tabName,
@@ -4033,6 +4039,8 @@ function setupSheetTab(tabName, leads, options) {
 
   return {
     tabName: tabName,
+    dryRun: dryRun,
+    tabCreated: !existedBefore,
     totalLeads: leads.length,
     added: added,
     updated: updated,
@@ -4242,6 +4250,7 @@ function repairLegacySpanishOutreachSchema(options) {
   const dryRun = Boolean(opts.dryRun);
   const tabName = String(opts.tabName || OUTREACH_TAB_ES).trim() || OUTREACH_TAB_ES;
   const suppressAlert = Boolean(opts.suppressAlert);
+  const skipLock = opts.skipLock === true;
 
   const executeRepair = () => {
     const ss = getTargetSpreadsheet();
@@ -4504,13 +4513,14 @@ function repairLegacySpanishOutreachSchema(options) {
     };
   };
 
-  const result = dryRun
-    ? executeRepair()
-    : withOutreachWriteLock_(
-        INGEST_LOCK_WAIT_MS,
-        'repair legacy Spanish outreach schema',
-        executeRepair
-      );
+  const result =
+    dryRun || skipLock
+      ? executeRepair()
+      : withOutreachWriteLock_(
+          INGEST_LOCK_WAIT_MS,
+          'repair legacy Spanish outreach schema',
+          executeRepair
+        );
 
   if (!suppressAlert) {
     const modeLabel = dryRun ? 'Dry-Run Preview' : 'Repair Complete';
@@ -9557,7 +9567,8 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
                 applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
                   pipelineSnapshot: effectiveSnapshot,
                 });
-              } else {
+              }
+              if (!verifiedStaleClaims) {
                 reconcilePendingOutreachSentLedger_(ss, {
                   startTimeMs: startedAt,
                   pipelineSnapshot: effectiveSnapshot,
@@ -9664,6 +9675,13 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
               initOutcome.staleClaims,
               { startTimeMs: startedAt }
             );
+            if (verifiedStaleClaims.length === 0 && Date.now() - startedAt >= MAX_EXECUTION_MS) {
+              return {
+                ...baseResult,
+                stoppedReason: 'time_limit',
+                remainingQuota: MailApp.getRemainingDailyQuota(),
+              };
+            }
             initOutcome = runDailyInitialReadLocked(verifiedStaleClaims);
           }
         } catch (lockErr) {
@@ -10270,7 +10288,8 @@ function sendDueFollowUps(options) {
               applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
                 pipelineSnapshot: effectiveSnapshot,
               });
-            } else {
+            }
+            if (!verifiedStaleClaims) {
               reconcilePendingOutreachSentLedger_(ss, {
                 startTimeMs: startedAt,
                 pipelineSnapshot: effectiveSnapshot,
@@ -10410,6 +10429,21 @@ function sendDueFollowUps(options) {
               initOutcome.staleClaims,
               { startTimeMs: startedAt }
             );
+            if (verifiedStaleClaims.length === 0 && Date.now() - startedAt >= MAX_EXECUTION_MS) {
+              const remainingQuota = MailApp.getRemainingDailyQuota();
+              return {
+                result: {
+                  ...baseResult,
+                  stoppedReason: 'time_limit',
+                  remainingQuota,
+                },
+                alertTitle: showAlert ? 'Follow-Up Pass Complete' : null,
+                alertBody: showAlert
+                  ? 'Sent: 0 (EN: 0, ES: 0)\nSkipped: 0\nErrors: 0\nStopped: time_limit\nRemaining Gmail quota: ' +
+                    remainingQuota
+                  : null,
+              };
+            }
             initOutcome = runFollowUpInitialReadLocked(verifiedStaleClaims);
           }
         } catch (lockErr) {
@@ -12224,6 +12258,132 @@ function dispatchGetAction(action) {
 }
 
 /**
+ * Parses a boolean dryRun flag from a doPost JSON payload or query parameter.
+ */
+function parseDryRunFlag_(payload, e, defaultValue) {
+  if (payload && typeof payload.dryRun === 'boolean') {
+    return payload.dryRun;
+  }
+  if (payload && typeof payload.dryRun === 'string') {
+    return payload.dryRun.trim().toLowerCase() === 'true';
+  }
+  if (e && e.parameter && e.parameter.dryRun !== undefined) {
+    return String(e.parameter.dryRun).trim().toLowerCase() === 'true';
+  }
+  return Boolean(defaultValue);
+}
+
+/**
+ * Produces a compact count-only summary of a collectFallbackLeads / refreshFallbackQueueTab_ result.
+ */
+function summarizeFallbackQueueResult_(collected, written) {
+  const byTabCounts = {};
+  if (collected && collected.byTab && typeof collected.byTab === 'object') {
+    const tabKeys = Object.keys(collected.byTab);
+    for (let i = 0; i < tabKeys.length; i++) {
+      const k = tabKeys[i];
+      byTabCounts[k] = Array.isArray(collected.byTab[k]) ? collected.byTab[k].length : 0;
+    }
+  }
+  return {
+    tabName: FALLBACK_QUEUE_TAB,
+    written: Boolean(written),
+    total: collected ? Number(collected.total || 0) : 0,
+    bouncedCount: collected ? Number(collected.bouncedCount || 0) : 0,
+    needsFallbackCount: collected ? Number(collected.needsFallbackCount || 0) : 0,
+    byTab: byTabCounts,
+  };
+}
+
+/**
+ * Idempotently reconciles live Footy Feedback outreach sheets in deterministic order under
+ * a single ScriptLock (or read-only with zero writes when dryRun is true):
+ *   1. repairLegacySpanishOutreachSchema({ dryRun, suppressAlert: true, skipLock: true })
+ *   2. cleanupDirtyProspectRows({ dryRun, skipLock: true })
+ *   3. setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, dryRun })
+ *   4. refreshFallbackQueueTab_(ss, { skipLock: true }) (or collectFallbackLeads(ss) on dryRun)
+ *
+ * @param {Object=} options { dryRun: boolean (default false) }
+ */
+function reconcileLiveOutreachSheets(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const dryRun = Boolean(opts.dryRun);
+
+  const runSteps = () => {
+    const stepOrder = [];
+
+    stepOrder.push('spanishRepair');
+    const spanishRaw = repairLegacySpanishOutreachSchema({
+      dryRun: dryRun,
+      suppressAlert: true,
+      skipLock: true,
+    });
+
+    stepOrder.push('dirtyProspectCleanup');
+    const cleanupRaw = cleanupDirtyProspectRows({
+      dryRun: dryRun,
+      skipLock: true,
+    });
+
+    stepOrder.push('portugueseSetup');
+    const portugueseRaw = setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, {
+      suppressAlert: true,
+      dryRun: dryRun,
+    });
+
+    stepOrder.push('fallbackQueueRefresh');
+    const ss = getTargetSpreadsheet();
+    const fallbackRaw = dryRun
+      ? collectFallbackLeads(ss)
+      : refreshFallbackQueueTab_(ss, { skipLock: true });
+
+    const steps = {
+      spanishRepair: {
+        tabName: spanishRaw.tabName,
+        found: Boolean(spanishRaw.found),
+        headerMigrated: Boolean(spanishRaw.headerMigrated),
+        shiftedRows: Array.isArray(spanishRaw.shiftedRows) ? spanishRaw.shiftedRows.length : 0,
+        untouchedRows: Array.isArray(spanishRaw.untouchedRows)
+          ? spanishRaw.untouchedRows.length
+          : 0,
+        reconciledDuplicates: Array.isArray(spanishRaw.reconciledDuplicates)
+          ? spanishRaw.reconciledDuplicates.length
+          : 0,
+        totalMutations: Number(spanishRaw.totalMutations || 0),
+      },
+      dirtyProspectCleanup: {
+        scannedRows: Number(cleanupRaw.scannedRows || 0),
+        protectedSkipped: Number(cleanupRaw.protectedSkipped || 0),
+        repaired: Array.isArray(cleanupRaw.repaired) ? cleanupRaw.repaired.length : 0,
+        reclassified: Array.isArray(cleanupRaw.reclassified) ? cleanupRaw.reclassified.length : 0,
+        removed: Array.isArray(cleanupRaw.removed) ? cleanupRaw.removed.length : 0,
+        unchanged: Number(cleanupRaw.unchanged || 0),
+      },
+      portugueseSetup: {
+        tabName: portugueseRaw.tabName,
+        tabCreated: Boolean(portugueseRaw.tabCreated),
+        totalLeads: Number(portugueseRaw.totalLeads || 0),
+        added: Number(portugueseRaw.added || 0),
+        updated: Number(portugueseRaw.updated || 0),
+        preserved: Number(portugueseRaw.preserved || 0),
+      },
+      fallbackQueueRefresh: summarizeFallbackQueueResult_(fallbackRaw, !dryRun),
+    };
+
+    return {
+      dryRun: dryRun,
+      stepOrder: stepOrder,
+      steps: steps,
+    };
+  };
+
+  if (dryRun) {
+    return runSteps();
+  }
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reconcile live outreach sheets', runSteps);
+}
+
+/**
  * HTTP Web App Endpoints
  */
 function doGet(e) {
@@ -12347,6 +12507,36 @@ function doPost(e) {
           status: 'ok',
           action: action,
           result: res,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'reconcile_live_outreach_sheets') {
+      const dryRun = parseDryRunFlag_(payload, e, false);
+      const res = reconcileLiveOutreachSheets({ dryRun: dryRun });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'reconcile_live_outreach_sheets',
+          dryRun: res.dryRun,
+          stepOrder: res.stepOrder,
+          steps: res.steps,
+          result: res.steps,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'refresh_fallback_queue') {
+      const dryRun = parseDryRunFlag_(payload, e, false);
+      const ss = getTargetSpreadsheet();
+      const collected = dryRun ? collectFallbackLeads(ss) : refreshFallbackQueueTab_(ss);
+      const summary = summarizeFallbackQueueResult_(collected, !dryRun);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'refresh_fallback_queue',
+          dryRun: dryRun,
+          result: summary,
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }
@@ -12660,6 +12850,7 @@ function companyNeedsHygieneRepair_(company, domain, subject) {
 function cleanupDirtyProspectRows(options) {
   const opts = options && typeof options === 'object' ? options : {};
   const dryRun = opts.dryRun !== false;
+  const skipLock = opts.skipLock === true;
   const tabNames =
     Array.isArray(opts.tabNames) && opts.tabNames.length > 0
       ? opts.tabNames
@@ -12857,7 +13048,7 @@ function cleanupDirtyProspectRows(options) {
     return report;
   };
 
-  if (dryRun) {
+  if (dryRun || skipLock) {
     return execute();
   }
 
