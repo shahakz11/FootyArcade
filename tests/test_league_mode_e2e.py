@@ -1286,6 +1286,80 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                 self.assertGreaterEqual(page.locator("#cards-grid > *").count(), 5)
                 guard.assert_no_errors(route)
 
+    def test_pass_and_play_preserved_across_bar_and_result_modal_navigation(self):
+        """mode=pass-and-play persists across League Mode bar Next/Prev and result modal Next Puzzle CTA."""
+        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+        route = "/games/played_with.html?league=premier-league&mode=pass-and-play"
+        page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+        page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+        page.wait_for_selector("#fa-pnp-setup-modal", state="visible", timeout=10000)
+        page.wait_for_function(
+            "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+            timeout=10000,
+        )
+
+        # Verify #fa-lm-next and getPackProgress().nextHref both include mode=pass-and-play
+        p1_links = page.evaluate(
+            """() => ({
+                nextHref: document.getElementById('fa-lm-next')?.getAttribute('href') || '',
+                packNextHref: window.FootyLeagueMode?.getPackProgress?.()?.nextHref || '',
+            })"""
+        )
+        self.assertIn("mode=pass-and-play", p1_links["nextHref"])
+        self.assertIn("p=2", p1_links["nextHref"])
+        self.assertEqual(p1_links["nextHref"].count("mode=pass-and-play"), 1)
+        self.assertIn("mode=pass-and-play", p1_links["packNextHref"])
+        self.assertEqual(p1_links["packNextHref"].count("mode=pass-and-play"), 1)
+
+        # 1. Navigate to puzzle 2 via the League Mode bar (#fa-lm-next)
+        page.locator("#fa-pnp-cancel-btn").click()
+        page.wait_for_selector("#fa-pnp-setup-modal", state="detached", timeout=5000)
+        page.locator("#fa-lm-next").click()
+        page.wait_for_url(
+            "**/games/played_with.html?league=premier-league&p=2&mode=pass-and-play*", timeout=10000
+        )
+        page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+        page.wait_for_selector("#fa-pnp-setup-modal", state="visible", timeout=10000)
+        p2_bar = page.evaluate(
+            """() => ({
+                prevHref: document.getElementById('fa-lm-prev')?.getAttribute('href') || '',
+                nextHref: document.getElementById('fa-lm-next')?.getAttribute('href') || '',
+                counter: document.getElementById('fa-lm-counter')?.textContent?.trim() || '',
+            })"""
+        )
+        self.assertTrue(p2_bar["counter"].startswith("2 / "), f"Unexpected counter: {p2_bar}")
+        self.assertIn("mode=pass-and-play", p2_bar["prevHref"])
+        self.assertIn("mode=pass-and-play", p2_bar["nextHref"])
+
+        # 2. Return to puzzle 1, solve it, and advance to puzzle 2 via the result modal CTA
+        page.locator("#fa-pnp-cancel-btn").click()
+        page.wait_for_selector("#fa-pnp-setup-modal", state="detached", timeout=5000)
+        page.locator("#fa-lm-prev").click()
+        page.wait_for_url(
+            "**/games/played_with.html?league=premier-league&p=1&mode=pass-and-play*", timeout=10000
+        )
+        page.wait_for_selector("#fa-pnp-setup-modal", state="visible", timeout=10000)
+        page.locator("#fa-pnp-cancel-btn").click()
+        page.wait_for_selector("#fa-pnp-setup-modal", state="detached", timeout=5000)
+
+        puzzle1 = _load_league_puzzle("premier-league", "played_with", index=0)
+        _solve_league_puzzle(page, "played_with", puzzle1)
+        page.wait_for_selector("#result-modal", state="visible", timeout=10000)
+        next_cta = page.locator("#fa-modal-next-league-cta")
+        next_cta.wait_for(state="visible", timeout=5000)
+        modal_href = next_cta.get_attribute("href") or ""
+        self.assertIn("mode=pass-and-play", modal_href)
+        self.assertIn("p=2", modal_href)
+        self.assertEqual(modal_href.count("mode=pass-and-play"), 1)
+
+        next_cta.click()
+        page.wait_for_url(
+            "**/games/played_with.html?league=premier-league&p=2&mode=pass-and-play*", timeout=10000
+        )
+        page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+        page.wait_for_selector("#fa-pnp-setup-modal", state="visible", timeout=10000)
+        guard.assert_no_errors("pass-and-play league navigation")
+
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONUNBUFFERED", "1")
