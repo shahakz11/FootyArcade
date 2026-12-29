@@ -210,6 +210,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/terms.html"))
+        self.assertNotIn("Allow: /pt/ligas/$", self.robots_content)
+        self.assertIn("Allow: /pt/ligas/*/$", self.robots_content)
 
     def test_back_in_time_variants_are_crawlable(self):
         """Verify day archive pages (_d1.html ... _d7.html) are crawlable so engines can read noindex, follow and canonicals."""

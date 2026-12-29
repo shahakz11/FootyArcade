@@ -534,28 +534,27 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
             f"> Playmaker ({SITE_URL}/) is a free web-based daily football and soccer trivia arcade "
-            f"and football Wordle platform featuring {len(live_games)} daily browser puzzles in English ({SITE_URL}/) and "
-            f"Spanish ({SITE_URL}/es/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt "
-            f"dataset records through {freshness_en}{mol_summary_clause}."
+            f"and football Wordle platform with {len(live_games)} daily browser puzzles in English ({SITE_URL}/), "
+            f"Spanish ({SITE_URL}/es/), and Portuguese ({SITE_URL}/pt/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt "
+            f"records through {freshness_en}{mol_summary_clause}."
         ),
         "",
         "## Hubs, Directories & Sitemaps",
-        f"- **Primary Hubs (EN / ES / PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
-        f"- **LatAm Competition Hubs (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
+        f"- **Primary Hubs (EN/ES/PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
+        f"- **LatAm Hubs (EN/ES/PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
         f"- **Lusophone Hubs (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-        f"- **About & Methodology (EN / ES):** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
-        f"- **Contact & Support (EN / ES):** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
-        f"- **Press & Partner Hub (EN / ES / PT-BR):** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
-        f"- **Report Bug / Privacy / Terms (EN / ES):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
-        f"- **Leagues Index & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} Curated League x Mode Pages (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
-        f"- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
-        f"- **Club, Nation & Awards Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Curated Hubs, EN / ES):** {curated_entity_dir_urls}",
-        f"- **Honours & Awards Hubs (EN / ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
-        f"- **Playable Modifier Hubs — Pass & Play, Online Challenge, Practice & World Cup Packs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN / {len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
-        f"- **Guides Index & Strategy Playbooks (EN / ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/",
-        f"- **Core Guides (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
-        f"- **Trivia Bank & Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES dated pages):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
-        f"- **Full Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
+        f"- **About (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/es/about.html | {SITE_URL}/pt/about.html",
+        f"- **Contact (EN/ES/PT-BR):** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html | {SITE_URL}/pt/contact.html",
+        f"- **Press Hub (EN/ES/PT-BR):** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
+        f"- **Report Bug / Privacy / Terms (EN/ES/PT-BR):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html | {SITE_URL}/pt/terms.html",
+        f"- **Leagues & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages (EN/ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
+        f"- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN/ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
+        f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES):** {curated_entity_dir_urls}",
+        f"- **Honours & Awards (EN/ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
+        f"- **Modifier Hubs & World Cup Packs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN/{len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
+        f"- **Guides (EN/ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/ | {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+        f"- **Trivia & Archives ({len(dated_archive_dates)} EN/{len(dated_archive_dates)} ES dated):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
+        f"- **Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
     ]
     try:
         from scripts.i18n_locale import load_locales_registry

@@ -121,7 +121,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "165"
+ASSET_VERSION = "166"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -392,6 +392,47 @@ def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_
     return updated
 
 
+def _set_or_insert_meta_tags(
+    head_html, attr_name, attr_val, content_vals, insert_after_pattern=None
+):
+    """Replaces all <meta attr_name="attr_val" ...> tags with one tag per value in content_vals."""
+    if isinstance(content_vals, str):
+        values = [content_vals]
+    else:
+        values = list(content_vals or ())
+    cleaned = []
+    seen = set()
+    for val in values:
+        text = str(val).strip()
+        if text and text not in seen:
+            seen.add(text)
+            cleaned.append(text)
+
+    updated = _remove_meta_tag(head_html, attr_name, attr_val)
+    if not cleaned or not insert_after_pattern:
+        return updated
+
+    m = re.search(insert_after_pattern, updated, flags=re.IGNORECASE)
+    if not m:
+        return updated
+
+    prefix_before = updated[: m.start()]
+    is_multiline = "\n" in updated
+    if is_multiline:
+        indent_match = re.search(r"(?:^|\n)([ \t]*)$", prefix_before)
+        indent = indent_match.group(1) if indent_match else "    "
+        new_tags = "".join(
+            f'\n{indent}<meta {attr_name}="{attr_val}" content="{_escape_attr_value(v, chr(34))}"/>'
+            for v in cleaned
+        )
+    else:
+        new_tags = "".join(
+            f'<meta {attr_name}="{attr_val}" content="{_escape_attr_value(v, chr(34))}"/>'
+            for v in cleaned
+        )
+    return updated[: m.end()] + new_tags + updated[m.end() :]
+
+
 def build_game_jsonld_from_registry(
     game_id, lang="en", seo_metadata=None, games=None, date_modified=None
 ):
@@ -554,7 +595,7 @@ def render_head_metadata_and_jsonld(
             entry["og_locale"],
             insert_after_pattern=r'<meta\b[^>]*property\s*=\s*["\']og:type["\'][^>]*>',
         )
-        head_html = _set_or_insert_meta_tag(
+        head_html = _set_or_insert_meta_tags(
             head_html,
             "property",
             "og:locale:alternate",
@@ -1195,18 +1236,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
             </div>
         </section>
     </main>
-{
-        footer_html.replace(
-            "</body>",
-            f'''    <script src="../games/footy-lobby.min.js?v={ASSET_VERSION}"></script>
-    <script>
-        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.initOfflinePackPill === 'function') {{
-            FootyLobby.initOfflinePackPill({{ lang: 'pt' }});
-        }}
-    </script>
-</body>''',
-        )
-    }
+{footer_html}
 """
     out_path = os.path.join(root_dir, "pt", "index.html")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)

@@ -203,7 +203,6 @@
         "/pt/manifest.json",
         "/pt/games/*.html$",
         "/pt/games/transfer_destination.html$",
-        "/pt/ligas/$",
         "/pt/ligas/*/$",
         "/pt/clubes/*/$",
         "/pt/selecoes/*/$"
