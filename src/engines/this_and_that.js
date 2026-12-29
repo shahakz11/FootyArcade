@@ -23,6 +23,8 @@ FootyUI.bootGamePermalink(
             statement_b: 'Played for Real Madrid',
             statement_a_es: 'Jugó en el Barcelona',
             statement_b_es: 'Jugó en el Real Madrid',
+            statement_a_pt: 'Jogou pelo Barcelona',
+            statement_b_pt: 'Jogou pelo Real Madrid',
             total_answers: 6,
             answer_names: [
               'Ronaldo',
