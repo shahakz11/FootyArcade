@@ -121,7 +121,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "161"
+ASSET_VERSION = "162"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -943,6 +943,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
         ],
     }
 
+    asset_ver = build_content_hubs.ASSET_VERSION
     head_html = build_content_hubs.render_head(
         "pt",
         title,
@@ -957,27 +958,54 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
         og_image_alt="Playmaker — Trivia Diária de Futebol em Português",
         pt_path="/pt/",
     )
+    critical_lobby_link = (
+        f'<link rel="stylesheet" href="../games/footy-lobby-critical.min.css?v={asset_ver}"/>'
+    )
+    deferred_ui_link = f'<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v={asset_ver}" media="print" onload="this.media=\'all\'"/>'
+    deferred_lobby_link = f'<link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v={asset_ver}" media="print" onload="this.media=\'all\'"/>'
+    noscript_ui_link = (
+        f'<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v={asset_ver}"/>'
+    )
+    noscript_lobby_link = (
+        f'<link rel="stylesheet" href="../games/footy-lobby-deferred.min.css?v={asset_ver}"/>'
+    )
+    head_html = head_html.replace(
+        deferred_ui_link,
+        f"{critical_lobby_link}\n    {deferred_ui_link}\n    {deferred_lobby_link}",
+        1,
+    ).replace(
+        noscript_ui_link,
+        f"{noscript_ui_link}\n        {noscript_lobby_link}",
+        1,
+    )
     header_html = build_content_hubs.render_header("pt", "../", "/", "/es/", pt_path="/pt/")
     footer_html = build_content_hubs.render_footer("pt", "../")
+    lobby_boot_scripts = (
+        f'    <script defer src="../games/footy-i18n.pt.min.js?v={asset_ver}"></script>\n'
+        f'    <script type="module" src="../games/footy-shell.min.js?v={asset_ver}"></script>\n'
+        f'    <script src="../games/footy-lobby.min.js?v={asset_ver}"></script>\n'
+        "    <script>\n"
+        "        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {\n"
+        "            FootyLobby.init({\n"
+        "                lang: 'pt',\n"
+        "                gamesJsonUrl: '../games.json',\n"
+        "                accentColor: '#059669'\n"
+        "            });\n"
+        "        }\n"
+        "    </script>"
+    )
+    shell_scripts_block = (
+        f'    <script defer src="../games/footy-i18n-shell.pt.min.js?v={asset_ver}"></script>\n'
+        f'    <script type="module" src="../games/footy-shell.min.js?v={asset_ver}"></script>'
+    )
+    footer_html = footer_html.replace(shell_scripts_block, lobby_boot_scripts, 1)
 
-    game_cards_html = "\n".join(
-        f"""                <a href="/pt/games/{gid}.html" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/40 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[11px] uppercase tracking-widest fa-accent-{hue} font-bold">DESAFIO DIÁRIO</span>
-                            <span class="w-9 h-9 rounded-xl flex items-center justify-center border fa-accent-badge-{hue}">
-                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{icon}</span>
-                            </span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase tracking-tight text-on-background group-hover:text-accent transition-colors">{html_lib.escape(name)}</h2>
-                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">{html_lib.escape(desc)}</p>
-                    </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-white/5 font-mono text-xs font-bold text-accent uppercase tracking-wider">
-                        <span>Jogar agora</span>
-                        <span aria-hidden="true">→</span>
-                    </div>
-                </a>"""
-        for gid, name, desc, icon, hue in pilot_cards
+    noscript_cards_html = "\n".join(
+        f"""                        <a href="/pt/games/{gid}.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-{hue} transition-colors">
+                            <h4 class="font-headline text-2xl uppercase italic fa-accent-{hue}">{html_lib.escape(name.upper())}</h4>
+                            <p class="text-on-surface-variant text-sm mt-2">{html_lib.escape(desc)}</p>
+                        </a>"""
+        for gid, name, desc, _icon, hue in pilot_cards
     )
 
     latam_cards_html = "\n".join(
@@ -1023,7 +1051,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
 
     faq_html = "\n".join(
         f"""                <details class="glass-card rounded-2xl p-5 border border-white/10 group"{" open" if idx == 0 else ""}>
-                    <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
+                    <summary class="flex items-center justify-between gap-3 min-h-[44px] font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent">
                         <span>{html_lib.escape(q)}</span>
                         <span class="font-mono text-xs text-accent">+</span>
                     </summary>
@@ -1035,30 +1063,106 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
     page_html = f"""{head_html}
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-3">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-accent/30 bg-accent/10 font-mono text-[11px] uppercase tracking-widest text-accent font-bold">
-                <span>100% GRÁTIS · SEM CADASTRO · REINICIA 00:00 UTC</span>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[72px] sm:pt-[76px] pb-12 space-y-3 sm:space-y-4">
+        <section class="text-center space-y-1">
+            <h1 class="font-headline text-[1.4rem] sm:text-4xl tracking-tight uppercase italic text-on-background leading-none">
                 JOGOS DIÁRIOS DE <span class="text-primary-container neon-text-glow">FUTEBOL</span>
             </h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">
-                12 desafios diários de futebol em português com dados verificados do Transfermarkt até junho de 2026. Escolha um modo e jogue na hora.
+            <p class="font-title text-xs sm:text-sm text-on-surface-variant max-w-xl mx-auto leading-snug">
+                12 desafios diários de futebol em português. Novos jogos todos os dias às 00:00 UTC.
             </p>
         </section>
 
-        <section aria-labelledby="pt-games-heading" class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-                <h2 id="pt-games-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
-                <div class="flex items-center gap-3 ml-auto">
-                    <button id="fa-hub-offline-pill" type="button" class="fa-offline-pill" data-offline-state="save" aria-live="polite" aria-busy="false"><svg width="12" height="12" stroke-width="2.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 12v6"/><path d="m9.5 15.5 2.5 2.5 2.5-2.5"/></svg><span>Salvar Offline</span></button>
-                    <span class="hidden sm:inline font-mono text-xs text-accent">ARCADE COMPLETO PT-BR</span>
+        <!-- Daily Progress Strip (populated by FootyLobby + FootyDailyProgress) -->
+        <section id="fa-daily-progress-strip" class="fa-daily-strip" aria-label="Progresso diário de hoje">
+            <div class="fa-daily-strip-main" aria-hidden="true">
+                <div class="fa-daily-strip-meta">
+                    <span class="fa-skeleton inline-block h-4 w-36"></span>
+                    <span class="fa-skeleton inline-block h-4 w-20"></span>
+                </div>
+                <div class="fa-daily-strip-segments">
+                    <span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span><span class="fa-daily-strip-seg"></span>
                 </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-{game_cards_html}
+            <div class="fa-daily-strip-action" aria-hidden="true">
+                <span class="fa-skeleton inline-block h-11 w-full sm:w-52 rounded-xl"></span>
             </div>
+        </section>
+
+        <!-- Games Grid -->
+        <section aria-labelledby="fa-lobby-heading">
+            <div id="fa-lobby-filters" class="fa-lobby-filters" role="region" aria-label="Filtrar desafios">
+                <h2 id="fa-lobby-heading" class="fa-lobby-heading">SELECIONE UM DESAFIO</h2>
+            </div>
+            <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 min-h-[2160px]">
+                <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Carregando desafios...</div>
+                <noscript>
+                    <div class="col-span-2 space-y-4">
+{noscript_cards_html}
+                    </div>
+                </noscript>
+            </div>
+        </section>
+
+        <!-- Arcade Standings -->
+        <section class="glass-card rounded-2xl p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 border-primary-container/10">
+            <div class="space-y-3 text-center md:text-left">
+                <h2 class="font-headline text-2xl text-accent uppercase italic">DESEMPENHO NO ARCADE</h2>
+                <p class="font-body text-on-surface-variant max-w-md">Suas sequências e resultados ficam salvos localmente e com privacidade no navegador. Jogue todos os dias para aumentar sua sequência.</p>
+                <div class="pt-1">
+                    <button id="lobby-stats-btn" type="button" data-action="open-lobby-stats" class="fa-standings-stats-btn inline-flex items-center min-h-[44px] gap-2 px-4 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+                        <span>Ver Estatísticas</span>
+                    </button>
+                </div>
+            </div>
+            <div class="fa-standings-stats fa-standings-stats-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 w-full md:w-auto">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                    <span id="global-played" class="block font-headline text-3xl text-accent">0</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Jogados</span>
+                </div>
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                    <span id="global-wins" class="block font-headline text-3xl text-accent">0</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Vitórias</span>
+                </div>
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                    <span id="global-arcade-streak" class="block font-headline text-3xl text-accent">0</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Sequência Atual</span>
+                </div>
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                    <span id="global-best-arcade-streak" class="block font-headline text-3xl text-white">0</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Melhor Sequência</span>
+                </div>
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px] col-span-2 sm:col-span-1">
+                    <span id="global-streak" class="block font-headline text-3xl text-accent">0</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Melhor de Vitórias</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Classificação Diária e Semanal Global -->
+        <section id="fa-daily-leaderboard-section" class="glass-card fa-lb-card rounded-2xl p-6 md:p-8 border-primary-container/10" aria-labelledby="fa-lb-title">
+            <div class="fa-lb-header">
+                <div class="fa-lb-title-group">
+                    <h2 id="fa-lb-title" class="fa-lb-title">CLASSIFICAÇÃO DIÁRIA</h2>
+                    <p id="fa-lb-subtitle" class="fa-lb-subtitle">Pontuação normalizada combinada nos 12 jogos diários (máx. 1.200 pts)</p>
+                </div>
+                <div class="fa-lb-tabs" role="tablist" aria-label="Período da classificação">
+                    <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active min-h-[44px] min-w-[44px]" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diária</button>
+                    <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="weekly">Semanal</button>
+                </div>
+            </div>
+            <nav id="fa-lb-scope-bar" class="fa-lb-scope-bar" aria-label="Seletor de liga">
+                <button type="button" class="fa-lb-scope-pill is-active min-h-[44px] min-w-[44px]" data-lb-scope="global" aria-current="page">Global</button>
+                <button type="button" class="fa-lb-scope-pill fa-lb-scope-pill--add min-h-[44px] min-w-[44px]" data-lb-action="open-league-manage">+ Liga</button>
+            </nav>
+            <div id="fa-lb-preview-panel" role="tabpanel" aria-labelledby="fa-lb-tab-daily">
+                <div id="fa-lb-preview-status" class="fa-lb-status">
+                    <p class="fa-lb-status-text">Carregando classificação...</p>
+                </div>
+                <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
+            </div>
+            <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
         </section>
 
         <section aria-labelledby="pt-latam-heading" class="space-y-4">

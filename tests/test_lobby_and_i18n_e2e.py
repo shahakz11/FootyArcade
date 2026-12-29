@@ -65,8 +65,9 @@ def _encode_challenge_payload(
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
-class _ReusableHTTPServer(http.server.HTTPServer):
+class _ReusableHTTPServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = True
+    daemon_threads = True
 
 
 def _make_rewrite_handler(rewrites: list[tuple[str, str]]):
@@ -961,7 +962,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         for case in transitions:
             with self.subTest(case=case["name"]):
                 page, guard = self._new_guarded_page()
-                start_resp = page.goto(f"{self.base_url}{case['start']}", wait_until="networkidle")
+                start_resp = page.goto(f"{self.base_url}{case['start']}", wait_until="load")
                 self.assertIsNotNone(
                     start_resp, f"{case['name']}: initial navigation response was None"
                 )
@@ -987,9 +988,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         f"#lang-switcher a[data-target-lang='{target_lang}']"
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
-                    with page.expect_navigation(
-                        wait_until="networkidle", timeout=10000
-                    ) as nav_info:
+                    with page.expect_navigation(wait_until="load", timeout=10000) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
                     self.assertIsNotNone(
@@ -1386,7 +1385,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         }}));
                         """
                     )
-                    page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
                     self._wait_for_lobby_cards(page, 12)
 
                     expected_pill_text, expected_tag_text = expected_copy[lang]
@@ -1455,7 +1454,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page, guard = self._new_guarded_page()
                 page.clock.install(time="2026-12-23T12:00:00Z")
                 page.add_init_script(risk_seed)
-                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                page.goto(f"{self.base_url}{route}", wait_until="load")
                 self._wait_for_lobby_cards(page, 12)
 
                 play_btn = page.locator("#fa-streak-risk-play-btn")
@@ -1466,7 +1465,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     href,
                     f"{route}: #fa-streak-risk-play-btn href should target a game, got {href!r}",
                 )
-                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                with page.expect_navigation(wait_until="load", timeout=10000):
                     play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -1478,7 +1477,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page, guard = self._new_guarded_page()
                 page.clock.install(time="2026-12-23T12:00:00Z")
                 page.add_init_script(risk_seed)
-                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                page.goto(f"{self.base_url}{route}", wait_until="load")
                 self._wait_for_lobby_cards(page, 12)
 
                 page.locator("#lobby-stats-btn").click()
@@ -1490,7 +1489,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     href,
                     f"{route}: #stats-streak-risk-play-btn href should target a game, got {href!r}",
                 )
-                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                with page.expect_navigation(wait_until="load", timeout=10000):
                     stats_play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -2372,21 +2371,41 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         self.assertIsNotNone(resp, "/pt/index.html: navigation response was None")
         self.assertEqual(resp.status, 200, f"/pt/index.html: expected HTTP 200, got {resp.status}")
         page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
+        page.locator("#games-grid a[data-card-primary]").first.wait_for(
+            state="visible", timeout=5000
+        )
 
         lobby_state = page.evaluate(
             """() => ({
                 htmlLang: document.documentElement.lang,
                 i18nLang: window.FootyI18n?.getLang?.() || '',
+                hasProgressStrip: Boolean(document.querySelector('#fa-daily-progress-strip')),
+                hasOfflinePill: Boolean(document.querySelector('#fa-hub-offline-pill')),
+                hasLobbyFilters: Boolean(document.querySelector('#fa-lobby-filters .fa-filter-chip')),
+                hasLeaderboardSection: Boolean(document.querySelector('#fa-daily-leaderboard-section')),
                 cards: Array.from(
-                    document.querySelectorAll('section[aria-labelledby="pt-games-heading"] a[href^="/pt/games/"]')
+                    document.querySelectorAll('#games-grid a[data-card-primary]')
                 ).map((el) => ({
                     href: el.getAttribute('href') || '',
-                    title: el.querySelector('h2')?.textContent?.trim() || '',
+                    title: el.querySelector('h4')?.textContent?.trim() || '',
                 })),
             })"""
         )
         self.assertEqual(lobby_state["htmlLang"], "pt-BR")
         self.assertEqual(lobby_state["i18nLang"], "pt")
+        self.assertTrue(
+            lobby_state["hasProgressStrip"], "/pt/index.html missing #fa-daily-progress-strip"
+        )
+        self.assertTrue(
+            lobby_state["hasOfflinePill"], "/pt/index.html missing #fa-hub-offline-pill"
+        )
+        self.assertTrue(
+            lobby_state["hasLobbyFilters"], "/pt/index.html missing #fa-lobby-filters chips"
+        )
+        self.assertTrue(
+            lobby_state["hasLeaderboardSection"],
+            "/pt/index.html missing #fa-daily-leaderboard-section",
+        )
         self.assertEqual(len(lobby_state["cards"]), 12)
         rendered_ids = {
             c["href"].removeprefix("/pt/games/").removesuffix(".html") for c in lobby_state["cards"]
@@ -2605,7 +2624,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     body="",
                 ),
             )
-            page.goto(f"{self.base_url}/pt/index.html", wait_until="networkidle")
+            page.goto(f"{self.base_url}/pt/about.html", wait_until="networkidle")
             page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
 
             page.locator("#fa-settings-btn").click()
