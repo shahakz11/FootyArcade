@@ -161,10 +161,18 @@ function createLobbySandbox({
       },
     },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    navigator: { language: lang === 'es' ? 'es-ES' : 'en-US', userAgent: 'node-test' },
+    navigator: {
+      language: lang === 'es' ? 'es-ES' : lang === 'pt' ? 'pt-BR' : 'en-US',
+      userAgent: 'node-test',
+    },
     location: {
-      href: lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/',
-      pathname: lang === 'es' ? '/es/' : '/',
+      href:
+        lang === 'es'
+          ? 'https://playmaker.best/es/'
+          : lang === 'pt'
+            ? 'https://playmaker.best/pt/'
+            : 'https://playmaker.best/',
+      pathname: lang === 'es' ? '/es/' : lang === 'pt' ? '/pt/' : '/',
       hostname: 'playmaker.best',
       origin: 'https://playmaker.best',
       search: '',
@@ -1587,10 +1595,13 @@ async function runTests() {
       'category',
       'name',
       'name_es',
+      'name_pt',
       'description',
       'description_es',
+      'description_pt',
       'link',
       'link_es',
+      'link_pt',
       'icon',
       'accentHex',
       'initialLives',
@@ -1618,8 +1629,141 @@ async function runTests() {
       if (src.livesLabel_es) {
         assert.strictEqual(fb.livesLabel_es, src.livesLabel_es);
       }
+      if (src.livesLabel_pt) {
+        assert.strictEqual(fb.livesLabel_pt, src.livesLabel_pt);
+      }
     }
     console.log('✓ 20. FALLBACK_GAMES in games/footy-lobby.js is strictly synced with games.json');
+  }
+
+  // 21. Portuguese (pt) trilingual lobby rendering, comeback CTA routing, and separate PT offline pack
+  {
+    const env = createLobbySandbox({ lang: 'pt', withFilterBar: true });
+    const res = env.sandbox.FootyLobby.loadGames({ lang: 'pt', gamesJsonUrl: '../games.json' });
+    await res.refreshPromise;
+
+    const cards = env.grid.children.filter((c) => c.getAttribute('data-game-id'));
+    assert.strictEqual(
+      cards.length,
+      liveCount,
+      `PT lobby must render all ${liveCount} live game cards`
+    );
+    const byId = new Map(GAMES_JSON.map((g) => [g.id, g]));
+    for (const card of cards) {
+      const gid = card.getAttribute('data-game-id');
+      const expected = byId.get(gid);
+      assert.ok(expected, `Unexpected game id in PT lobby: ${gid}`);
+      assert.ok(
+        card.innerHTML.includes(`href="/pt/games/${gid}.html"`),
+        `PT card ${gid} must link to /pt/games/${gid}.html`
+      );
+      assert.ok(
+        card.innerHTML.includes(expected.name_pt),
+        `PT card ${gid} must render Portuguese title "${expected.name_pt}"`
+      );
+    }
+
+    // Filter bar uses Portuguese strings
+    const filterNodes = env.filterBar._faFilterNodes;
+    assert.strictEqual(
+      filterNodes.countEl.textContent,
+      `Mostrando ${liveCount} de ${liveCount}`,
+      'PT filter count must render in Portuguese'
+    );
+    assert.strictEqual(filterNodes.chipsByCat.all.textContent, 'Todos');
+    assert.strictEqual(filterNodes.chipsByCat.transfers.textContent, 'Transferências');
+    const toggleTexts = (filterNodes.toggleBtn.children || []).map((c) => c.textContent).join(' ');
+    assert.ok(
+      toggleTexts.includes('Só não jogados'),
+      `PT unplayed toggle must render "Só não jogados", got: ${toggleTexts}`
+    );
+
+    // Offline Daily Pack URLs for PT include /pt/, all 12 /pt/games/<id>.html, and /games/footy-i18n.pt.min.js
+    const ptPackUrls = env.sandbox.FootyLobby.buildDailyPackUrls(GAMES_JSON, 'pt');
+    assert.ok(ptPackUrls.includes('/pt/'), 'PT offline pack must include /pt/');
+    assert.ok(
+      ptPackUrls.includes('/games/footy-i18n.pt.min.js'),
+      'PT offline pack must include /games/footy-i18n.pt.min.js'
+    );
+    assert.ok(
+      !ptPackUrls.includes('/games/footy-i18n.en.min.js') &&
+        !ptPackUrls.includes('/games/footy-i18n.es.min.js'),
+      'PT offline pack must not include EN or ES i18n bundles'
+    );
+    for (const g of GAMES_JSON.filter((item) => item.status !== 'coming_soon')) {
+      assert.ok(
+        ptPackUrls.includes(`/pt/games/${g.id}.html`),
+        `PT offline pack missing /pt/games/${g.id}.html`
+      );
+    }
+
+    // Separate pt stamp in footy_offline_pack_v1 renders PT "Pronto Offline" pill without affecting EN/ES
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const ptStamp = `pt||${todayIso}`;
+    const ptReadyEnv = createLobbySandbox({
+      lang: 'pt',
+      initialStore: {
+        footy_offline_pack_v1: JSON.stringify({ pt: ptStamp }),
+      },
+    });
+    ptReadyEnv.sandbox.navigator.serviceWorker = { ready: new Promise(() => {}) };
+    const ptResReady = ptReadyEnv.sandbox.FootyLobby.loadGames({
+      lang: 'pt',
+      gamesJsonUrl: '../games.json',
+    });
+    await ptResReady.refreshPromise;
+    ptReadyEnv.sandbox.FootyLobby.renderDailyProgressStrip({
+      games: GAMES_JSON,
+      lang: 'pt',
+      statsByGameId: ptResReady.statsByGameId,
+    });
+    assert.ok(
+      ptReadyEnv.strip.innerHTML.includes('Pronto Offline'),
+      'PT lobby must render "Pronto Offline" when pt stamp is set for today'
+    );
+    const enEnv = createLobbySandbox({
+      lang: 'en',
+      initialStore: {
+        footy_offline_pack_v1: JSON.stringify({ pt: ptStamp }),
+      },
+    });
+    enEnv.sandbox.navigator.serviceWorker = { ready: new Promise(() => {}) };
+    const enResNotReady = enEnv.sandbox.FootyLobby.loadGames({
+      lang: 'en',
+      gamesJsonUrl: 'games.json',
+    });
+    await enResNotReady.refreshPromise;
+    enEnv.sandbox.FootyLobby.renderDailyProgressStrip({
+      games: GAMES_JSON,
+      lang: 'en',
+      statsByGameId: enResNotReady.statsByGameId,
+    });
+    assert.ok(
+      enEnv.strip.innerHTML.includes('Save Offline'),
+      'EN lobby must not treat PT offline pack stamp as EN ready'
+    );
+
+    // Share URL for PT uses /pt/
+    const shareEvents = [];
+    env.sandbox.FootyUI.trackEvent = (name, params) => shareEvents.push({ name, params });
+    delete env.sandbox.navigator.share;
+    env.sandbox.navigator.clipboard = { writeText: async () => {} };
+    await env.sandbox.FootyLobby.shareDailyScorecard({
+      snapshot: { completed: 3, total: liveCount, games: [] },
+      arcadeStreak: 2,
+      lang: 'pt',
+      dateStr: '2026-12-28',
+    });
+    const ptShareEv = shareEvents.find((e) => e.name === 'daily_scorecard_share');
+    assert.ok(ptShareEv, 'Expected daily_scorecard_share event for PT');
+    assert.strictEqual(ptShareEv.params.locale, 'pt');
+    assert.strictEqual(
+      ptShareEv.params.shareUrl,
+      'https://playmaker.best/pt/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
+    console.log(
+      '✓ 21. Portuguese (pt) lobby renders localized cards, PT filter bar, PT share URL, and separate PT offline pack'
+    );
   }
 
   console.log('\n✅ ALL LOBBY INLINE CATALOG, BACKGROUND REFRESH & CACHE TESTS PASSED!');
