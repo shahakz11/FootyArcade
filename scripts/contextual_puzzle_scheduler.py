@@ -201,6 +201,7 @@ COMPETITION_CANONICAL_ALIASES = {
     "ligue 1": ["ligue-1"],
     "europa league": ["uefa europa league", "uefa-europa-league", "uel"],
     "conference league": ["uefa conference league", "uefa europa conference league", "uecl"],
+    "uefa super cup": ["uefa-super-cup", "european super cup"],
     "fa cup": ["fa-cup", "english fa cup"],
     "copa del rey": ["copa-del-rey", "spanish copa del rey"],
     "dfb pokal": ["dfb-pokal", "german dfb pokal", "german cup"],
@@ -214,24 +215,194 @@ INTERNATIONAL_COMPETITIONS = {
     "nations league",
 }
 
-MARQUEE_CLUBS = {
-    "Real Madrid",
-    "Barcelona",
-    "Arsenal",
-    "Chelsea",
-    "Manchester City",
-    "Manchester United",
-    "Liverpool",
-    "Tottenham",
-    "Bayern Munich",
-    "Borussia Dortmund",
-    "Inter",
-    "Milan",
-    "Juventus",
-    "Paris Saint-Germain",
-    "Atletico Madrid",
-    "Roma",
-    "Lazio",
+# Deterministic competition-to-clubs fallback mapping (canonical names from all_clubs.json)
+# used when a fixture is a competition milestone without named clubs yet.
+COMPETITION_FALLBACK_CLUBS = {
+    "champions league": (
+        "Real Madrid",
+        "Bayern Munich",
+        "AC Milan",
+        "Liverpool",
+        "Barcelona",
+        "Inter",
+        "Ajax",
+        "Manchester United",
+        "Juventus",
+        "Chelsea",
+        "Benfica",
+        "Porto",
+        "Borussia Dortmund",
+        "Paris Saint-Germain",
+        "Arsenal",
+        "Manchester City",
+        "Atletico Madrid",
+        "Celtic",
+        "PSV Eindhoven",
+        "Feyenoord",
+        "Napoli",
+        "RB Leipzig",
+        "AS Monaco",
+        "Bayer Leverkusen",
+        "Galatasaray",
+        "Rangers",
+        "Bologna",
+        "Girona",
+        "Lens",
+        "Besiktas",
+    ),
+    "europa league": (
+        "Sevilla",
+        "Eintracht Frankfurt",
+        "Atalanta",
+        "Villarreal",
+        "Roma",
+        "Lazio",
+        "Marseille",
+        "Lyon",
+        "Sporting CP",
+        "Tottenham",
+        "Manchester United",
+        "Porto",
+        "Benfica",
+        "Ajax",
+        "Bayer Leverkusen",
+        "Real Betis",
+        "Real Sociedad",
+        "Athletic Club",
+        "Fenerbahçe",
+        "Galatasaray",
+        "West Ham United",
+        "Fiorentina",
+        "Valencia",
+        "Lille",
+        "Rangers",
+        "Braga",
+        "Freiburg",
+        "Besiktas",
+        "Toulouse",
+        "Celta Vigo",
+        "Brighton",
+        "Nice",
+    ),
+    "conference league": (
+        "Roma",
+        "West Ham United",
+        "Fiorentina",
+        "Chelsea",
+        "Real Betis",
+        "Aston Villa",
+        "Lille",
+        "Feyenoord",
+        "Marseille",
+        "Lazio",
+        "Villarreal",
+        "Eintracht Frankfurt",
+        "Fenerbahçe",
+        "Ajax",
+        "Crystal Palace",
+        "Nottingham Forest",
+        "Brighton",
+        "Nice",
+        "Real Sociedad",
+        "Galatasaray",
+        "Rayo Vallecano",
+        "R. Strasbourg",
+        "Mainz 05",
+        "Freiburg",
+        "Besiktas",
+        "Celta Vigo",
+        "Braga",
+        "Toulouse",
+    ),
+    "uefa super cup": (
+        "Real Madrid",
+        "Barcelona",
+        "AC Milan",
+        "Liverpool",
+        "Atletico Madrid",
+        "Bayern Munich",
+        "Chelsea",
+        "Ajax",
+        "Juventus",
+        "Manchester City",
+        "Paris Saint-Germain",
+        "Sevilla",
+        "Manchester United",
+        "Inter",
+        "Porto",
+        "Valencia",
+        "Atalanta",
+        "Eintracht Frankfurt",
+        "Villarreal",
+        "Galatasaray",
+        "Aston Villa",
+        "Lazio",
+        "Borussia Dortmund",
+        "Arsenal",
+        "Nottingham Forest",
+        "Rangers",
+        "Feyenoord",
+    ),
+    "fa cup": (
+        "Arsenal",
+        "Manchester United",
+        "Chelsea",
+        "Liverpool",
+        "Tottenham",
+        "Manchester City",
+        "Aston Villa",
+        "Newcastle United",
+        "Everton",
+        "West Ham United",
+        "Leicester City",
+        "Nottingham Forest",
+        "Crystal Palace",
+        "Brighton",
+        "Fulham",
+        "Leeds United",
+    ),
+    "copa del rey": (
+        "Barcelona",
+        "Athletic Club",
+        "Real Madrid",
+        "Atletico Madrid",
+        "Valencia",
+        "Sevilla",
+        "Real Sociedad",
+        "Real Betis",
+        "Villarreal",
+    ),
+    "dfb pokal": (
+        "Bayern Munich",
+        "Eintracht Frankfurt",
+        "Borussia Dortmund",
+        "Bayer Leverkusen",
+        "RB Leipzig",
+        "Stuttgart",
+        "Wolfsburg",
+        "Schalke",
+        "Borussia Mönchengladbach",
+        "Hoffenheim",
+    ),
+    "coppa italia": (
+        "Juventus",
+        "Roma",
+        "Inter",
+        "Lazio",
+        "Fiorentina",
+        "Napoli",
+        "AC Milan",
+        "Atalanta",
+        "Sampdoria",
+    ),
+    "coupe de france": (
+        "Paris Saint-Germain",
+        "Marseille",
+        "Lyon",
+        "AS Monaco",
+        "Lille",
+        "Nice",
+    ),
 }
 
 try:
@@ -2593,17 +2764,21 @@ def build_schedule_ledger(
         away = ""
         comp = ""
         is_international = False
+        prepared_fixtures = []
+        secondary_matchday_clubs = []
+        secondary_derby_keys = []
+        is_milestone = False
+        milestone_comp_clubs = []
 
         if day_fixtures:
             prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
-            active_prep = prepared_fixtures[0]
             if len(prepared_fixtures) > 1:
-                best_score = _fixture_alignment_score(active_prep)
-                for secondary_prep in prepared_fixtures[1:]:
-                    sec_score = _fixture_alignment_score(secondary_prep)
-                    if sec_score > best_score:
-                        active_prep = secondary_prep
-                        best_score = sec_score
+                prepared_fixtures = sorted(
+                    prepared_fixtures,
+                    key=_fixture_alignment_score,
+                    reverse=True,
+                )
+            active_prep = prepared_fixtures[0]
 
             fixture = active_prep["fixture"]
             home = active_prep["home"]
@@ -2617,6 +2792,58 @@ def build_schedule_ledger(
             alt_club = active_prep["alt_club"]
             canon_chosen = active_prep["canon_chosen"]
             canon_alt = active_prep["canon_alt"]
+
+            # Build ordered secondary colliding-fixture clubs and derby pairs from remaining fixtures
+            seen_sec_clubs = {c for c in (canon_chosen, canon_alt) if c}
+            seen_sec_derbies = {derby_key} if derby_key else set()
+            for sec_prep in prepared_fixtures[1:]:
+                if sec_prep["is_international"]:
+                    continue
+                sec_dk = sec_prep["derby_key"]
+                if sec_dk and sec_dk not in seen_sec_derbies:
+                    seen_sec_derbies.add(sec_dk)
+                    secondary_derby_keys.append(sec_dk)
+                for sec_raw, sec_canon in (
+                    (sec_prep["chosen_club"], sec_prep["canon_chosen"]),
+                    (sec_prep["alt_club"], sec_prep["canon_alt"]),
+                ):
+                    if sec_canon and sec_canon not in seen_sec_clubs:
+                        seen_sec_clubs.add(sec_canon)
+                        secondary_matchday_clubs.append((sec_raw, sec_canon))
+
+            # Competition-affiliated fallback clubs for milestone dates (empty home/away clubs)
+            is_milestone = bool(
+                not is_international and not canon_chosen and not canon_alt and canon_comp
+            )
+            if is_milestone:
+                seen_ms_clubs = set()
+                for raw_ms_club in COMPETITION_FALLBACK_CLUBS.get(canon_comp, ()):
+                    canon_ms_club = canonicalize_club_name(raw_ms_club)
+                    if canon_ms_club and canon_ms_club not in seen_ms_clubs:
+                        seen_ms_clubs.add(canon_ms_club)
+                        milestone_comp_clubs.append((raw_ms_club, canon_ms_club))
+
+        secondary_canon_clubs = [canon_c for _, canon_c in secondary_matchday_clubs]
+
+        def _order_milestone_clubs(club_pairs, upcoming_entities):
+            """Order milestone fallback clubs deterministically, preferring non-upcoming clubs first and farthest/fewest upcoming fixtures next."""
+            if not club_pairs or not upcoming_entities:
+                return club_pairs
+
+            def _upcoming_sort_key(item):
+                idx_pos, pair = item
+                canon_c = pair[1]
+                entries = (
+                    upcoming_entities.get(canon_c) if isinstance(upcoming_entities, dict) else None
+                )
+                if not entries:
+                    if canon_c not in upcoming_entities:
+                        return (0, 0, 0, idx_pos)
+                    return (1, 0, 0, idx_pos)
+                earliest_fx_day = min(e[0] for e in entries)
+                return (1, len(entries), -earliest_fx_day, idx_pos)
+
+            return [pair for _, pair in sorted(enumerate(club_pairs), key=_upcoming_sort_key)]
 
         def record_selection(game_id, pnum):
             last_used_puzzles[game_id][pnum] = day_idx
@@ -3082,7 +3309,7 @@ def build_schedule_ledger(
 
         chosen_club_actual = None
 
-        # A. Club Connect (Club Matchday Target)
+        # A. Club Connect (Club Matchday Target -> Secondary Colliding Fixtures -> Milestone Fallback)
         if "club_connect" in game_meta_map:
             selected_cc = None
             if fixture and not is_international:
@@ -3099,10 +3326,33 @@ def build_schedule_ledger(
                         selected_cc = p
                         chosen_club_actual = raw_c
                         break
+                if selected_cc is None and secondary_matchday_clubs:
+                    for raw_c, canon_c in secondary_matchday_clubs:
+                        p = select_first_valid(
+                            "club_connect",
+                            club_puzzles.get(canon_c, []),
+                            target_club=raw_c,
+                            is_matchday=False,
+                        )
+                        if p is not None:
+                            selected_cc = p
+                            break
+                if selected_cc is None and milestone_comp_clubs:
+                    upcoming_cc = upcoming_fixture_entities[day_idx].get("club_connect", ())
+                    for raw_c, canon_c in _order_milestone_clubs(milestone_comp_clubs, upcoming_cc):
+                        p = select_first_valid(
+                            "club_connect",
+                            club_puzzles.get(canon_c, []),
+                            target_club=raw_c,
+                            is_matchday=False,
+                        )
+                        if p is not None:
+                            selected_cc = p
+                            break
             if selected_cc is None:
                 select_from_rotation("club_connect")
 
-        # B. Top Transfers (Club or Nationality Matchday Target)
+        # B. Top Transfers (Club/Nationality Matchday Target -> Secondary Colliding Fixtures -> Milestone Fallback)
         if "top_transfers" in game_meta_map:
             selected_tt = None
             if fixture:
@@ -3147,6 +3397,33 @@ def build_schedule_ledger(
                             selected_tt = p
                             if not chosen_club_actual:
                                 chosen_club_actual = raw_c
+                            break
+
+                if selected_tt is None and not is_international and secondary_matchday_clubs:
+                    for raw_c, canon_c in secondary_matchday_clubs:
+                        club_cands = [p for p in club_puzzles.get(canon_c, []) if p % 2 == 1]
+                        p = select_first_valid(
+                            "top_transfers",
+                            club_cands,
+                            target_club=raw_c,
+                            is_matchday=False,
+                        )
+                        if p is not None:
+                            selected_tt = p
+                            break
+
+                if selected_tt is None and not is_international and milestone_comp_clubs:
+                    upcoming_tt = upcoming_fixture_entities[day_idx].get("top_transfers_club", ())
+                    for raw_c, canon_c in _order_milestone_clubs(milestone_comp_clubs, upcoming_tt):
+                        club_cands = [p for p in club_puzzles.get(canon_c, []) if p % 2 == 1]
+                        p = select_first_valid(
+                            "top_transfers",
+                            club_cands,
+                            target_club=raw_c,
+                            is_matchday=False,
+                        )
+                        if p is not None:
+                            selected_tt = p
                             break
 
             if selected_tt is None:
@@ -3257,10 +3534,28 @@ def build_schedule_ledger(
                         scorers_comp_puzzles.get(canon_comp, []),
                         is_matchday=True,
                     )
+                if selected_ts is None and secondary_canon_clubs:
+                    for c in secondary_canon_clubs:
+                        selected_ts = select_first_valid(
+                            "top_scorers",
+                            scorers_club_puzzles.get(c, []),
+                            is_matchday=False,
+                        )
+                        if selected_ts is not None:
+                            break
+                if selected_ts is None and milestone_comp_clubs:
+                    for _, c in _order_milestone_clubs(milestone_comp_clubs, upcoming_ts_clubs):
+                        selected_ts = select_first_valid(
+                            "top_scorers",
+                            scorers_club_puzzles.get(c, []),
+                            is_matchday=False,
+                        )
+                        if selected_ts is not None:
+                            break
             if selected_ts is None:
                 select_from_rotation("top_scorers")
 
-        # D. Lin'em Up (Clash -> Club -> International Nationality -> Competition Matchday Target)
+        # D. Lin'em Up (Clash -> Club -> International Nationality -> Competition -> Secondary/Milestone Fallback)
         if "linem_up" in game_meta_map:
             selected_lu = None
             if fixture:
@@ -3294,10 +3589,39 @@ def build_schedule_ledger(
                         linem_up_comp_puzzles.get(canon_comp, []),
                         is_matchday=True,
                     )
+                if selected_lu is None and secondary_derby_keys:
+                    for sec_dk in secondary_derby_keys:
+                        if sec_dk in linem_up_clash_puzzles:
+                            selected_lu = select_first_valid(
+                                "linem_up",
+                                linem_up_clash_puzzles[sec_dk],
+                                is_matchday=False,
+                            )
+                            if selected_lu is not None:
+                                break
+                if selected_lu is None and secondary_canon_clubs:
+                    for c in secondary_canon_clubs:
+                        selected_lu = select_first_valid(
+                            "linem_up",
+                            linem_up_club_puzzles.get(c, []),
+                            is_matchday=False,
+                        )
+                        if selected_lu is not None:
+                            break
+                if selected_lu is None and milestone_comp_clubs:
+                    upcoming_lu = upcoming_fixture_entities[day_idx].get("linem_up_club", ())
+                    for _, c in _order_milestone_clubs(milestone_comp_clubs, upcoming_lu):
+                        selected_lu = select_first_valid(
+                            "linem_up",
+                            linem_up_club_puzzles.get(c, []),
+                            is_matchday=False,
+                        )
+                        if selected_lu is not None:
+                            break
             if selected_lu is None:
                 select_from_rotation("linem_up")
 
-        # E. Transfer Destination (Shared-Club "Played For Both" -> Single-Club Matchday Target)
+        # E. Transfer Destination (Shared-Club "Played For Both" -> Single-Club -> Secondary/Milestone Fallback)
         if "transfer_destination" in game_meta_map:
             selected_td = None
             upcoming_td_pairs = upcoming_fixture_entities[day_idx].get(
@@ -3355,10 +3679,62 @@ def build_schedule_ledger(
                     if selected_td is not None:
                         break
 
+            if selected_td is None and secondary_derby_keys:
+                for sec_dk in secondary_derby_keys:
+                    pair_cands = destination_pair_puzzles.get(sec_dk, [])
+                    if not pair_cands:
+                        continue
+                    non_conflicting_pair = [
+                        p for p in pair_cands if not _bridges_other_upcoming_pair(p, sec_dk)
+                    ]
+                    conflicting_pair = [
+                        p for p in pair_cands if _bridges_other_upcoming_pair(p, sec_dk)
+                    ]
+                    selected_td = select_first_valid_tiered(
+                        "transfer_destination",
+                        (non_conflicting_pair, conflicting_pair),
+                        is_matchday=False,
+                    )
+                    if selected_td is not None:
+                        break
+
+            if selected_td is None and secondary_canon_clubs:
+                for c in secondary_canon_clubs:
+                    club_cands = destination_club_puzzles.get(c, [])
+                    if not club_cands:
+                        continue
+                    non_bridge = [p for p in club_cands if not _bridges_other_upcoming_pair(p)]
+                    bridge = [p for p in club_cands if _bridges_other_upcoming_pair(p)]
+                    selected_td = select_first_valid_tiered(
+                        "transfer_destination",
+                        (non_bridge, bridge),
+                        is_matchday=False,
+                    )
+                    if selected_td is not None:
+                        break
+
+            if selected_td is None and milestone_comp_clubs:
+                upcoming_td_clubs = upcoming_fixture_entities[day_idx].get(
+                    "transfer_destination_clubs", ()
+                )
+                for _, c in _order_milestone_clubs(milestone_comp_clubs, upcoming_td_clubs):
+                    club_cands = destination_club_puzzles.get(c, [])
+                    if not club_cands:
+                        continue
+                    non_bridge = [p for p in club_cands if not _bridges_other_upcoming_pair(p)]
+                    bridge = [p for p in club_cands if _bridges_other_upcoming_pair(p)]
+                    selected_td = select_first_valid_tiered(
+                        "transfer_destination",
+                        (non_bridge, bridge),
+                        is_matchday=False,
+                    )
+                    if selected_td is not None:
+                        break
+
             if selected_td is None:
                 select_from_rotation("transfer_destination")
 
-        # F. Played With (shared_clubs / international mystery_nationality Matchday Target)
+        # F. Played With (shared_clubs / international mystery_nationality -> Secondary/Milestone Fallback)
         if "played_with" in game_meta_map:
             selected_pw = None
             for c in matchday_canon_clubs:
@@ -3378,10 +3754,28 @@ def build_schedule_ledger(
                     )
                     if selected_pw is not None:
                         break
+            if selected_pw is None and secondary_canon_clubs:
+                for c in secondary_canon_clubs:
+                    selected_pw = select_first_valid(
+                        "played_with",
+                        played_with_club_puzzles.get(c, []),
+                        is_matchday=False,
+                    )
+                    if selected_pw is not None:
+                        break
+            if selected_pw is None and milestone_comp_clubs:
+                for _, c in milestone_comp_clubs:
+                    selected_pw = select_first_valid(
+                        "played_with",
+                        played_with_club_puzzles.get(c, []),
+                        is_matchday=False,
+                    )
+                    if selected_pw is not None:
+                        break
             if selected_pw is None:
                 select_from_rotation("played_with")
 
-        # G. Teammates (shared_clubs / international nationality Matchday Target)
+        # G. Teammates (shared_clubs / international nationality -> Secondary/Milestone Fallback)
         if "teammates" in game_meta_map:
             selected_tm = None
             for c in matchday_canon_clubs:
@@ -3401,44 +3795,60 @@ def build_schedule_ledger(
                     )
                     if selected_tm is not None:
                         break
+            if selected_tm is None and secondary_canon_clubs:
+                for c in secondary_canon_clubs:
+                    selected_tm = select_first_valid(
+                        "teammates",
+                        teammates_club_puzzles.get(c, []),
+                        is_matchday=False,
+                    )
+                    if selected_tm is not None:
+                        break
+            if selected_tm is None and milestone_comp_clubs:
+                for _, c in milestone_comp_clubs:
+                    selected_tm = select_first_valid(
+                        "teammates",
+                        teammates_club_puzzles.get(c, []),
+                        is_matchday=False,
+                    )
+                    if selected_tm is not None:
+                        break
             if selected_tm is None:
                 select_from_rotation("teammates")
 
-        # H. Passport FC (club / international nationality Matchday Target with entity freeze + LRU fallback)
+        # H. Passport FC (club / international nationality -> Secondary/Milestone Fallback)
         if "passport_fc" in game_meta_map and "passport_fc" not in day_entry["puzzles"]:
             selected_pfc = None
             pfc_upcoming_clubs = upcoming_fixture_entities[day_idx].get("passport_fc", {})
+            pfc_store = _entity_store("passport_fc")
+            pfc_min_gap = effective_min_days["passport_fc"]
+            pfc_valid_pool = bucket_valid_entities.get("passport_fc")
+
+            def _pfc_club_priority(item):
+                idx_pos, club_key = item
+                upcoming_list = pfc_upcoming_clubs.get(club_key, ())
+                kills_derby = 0
+                kills_primary = 0
+                kills_any = 0
+                for fx_day_idx, is_primary, opponent in upcoming_list:
+                    opp_last = (
+                        pfc_store.get(opponent) if (pfc_store is not None and opponent) else None
+                    )
+                    opp_missing = (not opponent) or (
+                        pfc_valid_pool is not None and opponent not in pfc_valid_pool
+                    )
+                    opp_frozen = opp_missing or (
+                        opp_last is not None and (fx_day_idx - opp_last) < pfc_min_gap
+                    )
+                    if opp_frozen:
+                        kills_any += 1
+                        if is_primary:
+                            kills_primary += 1
+                            if fx_day_idx in named_derby_days:
+                                kills_derby += 1
+                return (kills_derby, kills_primary, kills_any, len(upcoming_list), idx_pos)
+
             if matchday_canon_clubs:
-                pfc_store = _entity_store("passport_fc")
-                pfc_min_gap = effective_min_days["passport_fc"]
-                pfc_valid_pool = bucket_valid_entities.get("passport_fc")
-
-                def _pfc_club_priority(item):
-                    idx_pos, club_key = item
-                    upcoming_list = pfc_upcoming_clubs.get(club_key, ())
-                    kills_derby = 0
-                    kills_primary = 0
-                    kills_any = 0
-                    for fx_day_idx, is_primary, opponent in upcoming_list:
-                        opp_last = (
-                            pfc_store.get(opponent)
-                            if (pfc_store is not None and opponent)
-                            else None
-                        )
-                        opp_missing = (not opponent) or (
-                            pfc_valid_pool is not None and opponent not in pfc_valid_pool
-                        )
-                        opp_frozen = opp_missing or (
-                            opp_last is not None and (fx_day_idx - opp_last) < pfc_min_gap
-                        )
-                        if opp_frozen:
-                            kills_any += 1
-                            if is_primary:
-                                kills_primary += 1
-                                if fx_day_idx in named_derby_days:
-                                    kills_derby += 1
-                    return (kills_derby, kills_primary, kills_any, len(upcoming_list), idx_pos)
-
                 ordered_pfc_clubs = sorted(
                     enumerate(matchday_canon_clubs),
                     key=_pfc_club_priority,
@@ -3472,18 +3882,51 @@ def build_schedule_ledger(
                         )
                     if selected_pfc is not None:
                         break
+            if selected_pfc is None and secondary_canon_clubs:
+                # Only cascade to secondary clubs that do not jeopardize an upcoming primary fixture
+                safe_sec_pfc = [
+                    c
+                    for c in secondary_canon_clubs
+                    if not any(is_prim for _, is_prim, _ in pfc_upcoming_clubs.get(c, ()))
+                ]
+                ordered_sec_pfc = sorted(
+                    enumerate(safe_sec_pfc),
+                    key=_pfc_club_priority,
+                )
+                for _, c in ordered_sec_pfc:
+                    selected_pfc = select_first_valid(
+                        "passport_fc",
+                        passport_club_puzzles.get(c, []),
+                        is_matchday=False,
+                    )
+                    if selected_pfc is not None:
+                        break
+            if selected_pfc is None and milestone_comp_clubs:
+                # Only use milestone clubs not reserved by an upcoming fixture within passport_fc's 75-day freeze window
+                safe_ms_pfc = [c for _, c in milestone_comp_clubs if c not in pfc_upcoming_clubs]
+                for c in safe_ms_pfc:
+                    selected_pfc = select_first_valid(
+                        "passport_fc",
+                        passport_club_puzzles.get(c, []),
+                        is_matchday=False,
+                    )
+                    if selected_pfc is not None:
+                        break
             if selected_pfc is None:
                 select_from_rotation("passport_fc")
 
         def select_pair_and_club_matchday(game_id, secondary_pair_puzzles=None):
             """
             Select a matchday puzzle for pair-and-club modes (player_chain, anyone_but,
-            this_and_that): exact derby-pair match first (avoiding burning puzzles that
-            bridge other upcoming derby pairs), optional secondary dual-club match, then
-            single-club match in matchday_canon_clubs order, else rotation fallback.
+            this_and_that, more_or_less): exact derby-pair match first (avoiding burning
+            puzzles that bridge other upcoming derby pairs), optional secondary dual-club
+            match, single-club match in matchday_canon_clubs order, international nationality
+            match, secondary colliding-fixture cascade, milestone competition-affiliated club
+            fallback, else rotation fallback.
             """
             pc_cfg = pair_club_lookahead[game_id]
             upcoming_pairs = upcoming_fixture_entities[day_idx].get(pc_cfg["pairs_bucket"], {})
+            upcoming_clubs = upcoming_fixture_entities[day_idx].get(pc_cfg["clubs_bucket"], ())
             p_to_clubs = pc_cfg["puzzle_to_clubs"]
             p_to_explicit_pairs = pc_cfg["puzzle_to_pairs"]
 
@@ -3503,51 +3946,62 @@ def build_schedule_ledger(
                         return True
                 return False
 
-            selected = None
-            if fixture and not is_international and derby_key:
-                pair_cands = pc_cfg["pair_puzzles"].get(derby_key, [])
+            def _select_for_derby_pair(target_pair, matchday_flag):
+                res = None
+                pair_cands = pc_cfg["pair_puzzles"].get(target_pair, [])
                 if pair_cands:
                     non_conflicting = [
-                        p for p in pair_cands if not _bridges_other_upcoming_pair(p, derby_key)
+                        p for p in pair_cands if not _bridges_other_upcoming_pair(p, target_pair)
                     ]
                     conflicting = [
-                        p for p in pair_cands if _bridges_other_upcoming_pair(p, derby_key)
+                        p for p in pair_cands if _bridges_other_upcoming_pair(p, target_pair)
                     ]
-                    selected = select_first_valid_tiered(
+                    res = select_first_valid_tiered(
                         game_id,
                         (non_conflicting, conflicting),
-                        is_matchday=True,
+                        is_matchday=matchday_flag,
                     )
 
-                if selected is None and secondary_pair_puzzles is not None:
-                    dual_cands = secondary_pair_puzzles.get(derby_key, [])
+                if res is None and secondary_pair_puzzles is not None:
+                    dual_cands = secondary_pair_puzzles.get(target_pair, [])
                     if dual_cands:
                         non_conflicting = [
-                            p for p in dual_cands if not _bridges_other_upcoming_pair(p, derby_key)
+                            p
+                            for p in dual_cands
+                            if not _bridges_other_upcoming_pair(p, target_pair)
                         ]
                         conflicting = [
-                            p for p in dual_cands if _bridges_other_upcoming_pair(p, derby_key)
+                            p for p in dual_cands if _bridges_other_upcoming_pair(p, target_pair)
                         ]
-                        selected = select_first_valid_tiered(
+                        res = select_first_valid_tiered(
                             game_id,
                             (non_conflicting, conflicting),
-                            is_matchday=True,
+                            is_matchday=matchday_flag,
                         )
+                return res
 
-            if selected is None:
-                for c in matchday_canon_clubs:
+            def _select_for_clubs(club_keys, matchday_flag):
+                for c in club_keys:
                     club_cands = pc_cfg["club_puzzles"].get(c, [])
                     if not club_cands:
                         continue
                     non_bridge = [p for p in club_cands if not _bridges_other_upcoming_pair(p)]
                     bridge = [p for p in club_cands if _bridges_other_upcoming_pair(p)]
-                    selected = select_first_valid_tiered(
+                    res = select_first_valid_tiered(
                         game_id,
                         (non_bridge, bridge),
-                        is_matchday=True,
+                        is_matchday=matchday_flag,
                     )
-                    if selected is not None:
-                        break
+                    if res is not None:
+                        return res
+                return None
+
+            selected = None
+            if fixture and not is_international and derby_key:
+                selected = _select_for_derby_pair(derby_key, matchday_flag=True)
+
+            if selected is None:
+                selected = _select_for_clubs(matchday_canon_clubs, matchday_flag=True)
 
             if selected is None and matchday_canon_nats and game_id in mode_nat_lookahead:
                 nat_puzzles_map = mode_nat_lookahead[game_id]["nat_puzzles"]
@@ -3564,6 +4018,21 @@ def build_schedule_ledger(
                     )
                     if selected is not None:
                         break
+
+            if selected is None and secondary_derby_keys:
+                for sec_dk in secondary_derby_keys:
+                    selected = _select_for_derby_pair(sec_dk, matchday_flag=False)
+                    if selected is not None:
+                        break
+
+            if selected is None and secondary_canon_clubs:
+                selected = _select_for_clubs(secondary_canon_clubs, matchday_flag=False)
+
+            if selected is None and milestone_comp_clubs:
+                ordered_ms = [
+                    c for _, c in _order_milestone_clubs(milestone_comp_clubs, upcoming_clubs)
+                ]
+                selected = _select_for_clubs(ordered_ms, matchday_flag=False)
 
             if selected is None:
                 select_from_rotation(game_id)
