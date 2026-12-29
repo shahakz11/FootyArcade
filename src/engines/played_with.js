@@ -1,3 +1,11 @@
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
+
 const GAME_ID = 'played_with';
 const ACCENT_HEX = '#f97316';
 const INITIAL_LIVES = 5;
@@ -60,21 +68,25 @@ FootyUI.bootGamePermalink(
         FootyEngineKit.appendGuessHistory(guessHistory, entry);
       }
     };
-    const describeClueStep = (idx, isEs) => {
+    const describeClueStep = (idx) => {
       const st = activeGameData?.steps?.[idx];
       if (!st || !st.teammate_name) {
-        return isEs ? `Desbloqueó Pista ${idx + 1}.` : `Unlocked Clue ${idx + 1}.`;
+        return tr('pw_unlocked_clue', `Unlocked Clue ${idx + 1}.`, { num: idx + 1 });
       }
       const clubs = Array.isArray(st.shared_clubs)
         ? st.shared_clubs.filter(Boolean).slice(0, 2).join(', ')
         : '';
-      return isEs
-        ? clubs
-          ? `Desbloqueó Pista ${idx + 1}: Jugó con ${st.teammate_name} (${clubs}).`
-          : `Desbloqueó Pista ${idx + 1}: Jugó con ${st.teammate_name}.`
-        : clubs
-          ? `Unlocked Clue ${idx + 1}: Played with ${st.teammate_name} at ${clubs}.`
-          : `Unlocked Clue ${idx + 1}: Played with ${st.teammate_name}.`;
+      return clubs
+        ? tr(
+            'pw_unlocked_clue_clubs',
+            `Unlocked Clue ${idx + 1}: Played with ${st.teammate_name} at ${clubs}.`,
+            { num: idx + 1, name: st.teammate_name, clubs }
+          )
+        : tr(
+            'pw_unlocked_clue_player',
+            `Unlocked Clue ${idx + 1}: Played with ${st.teammate_name}.`,
+            { num: idx + 1, name: st.teammate_name }
+          );
     };
 
     // FootyUI Controller Instances
@@ -391,11 +403,10 @@ FootyUI.bootGamePermalink(
         } else {
           mutateNatHint();
         }
-        const isEs = FootyI18n.isSpanish();
         recordTimelineStep({
           action: 'hint',
           outcome: 'revealed',
-          label: isEs ? 'Pista de nacionalidad' : 'Nationality hint',
+          label: tr('pw_nat_hint_label', 'Nationality hint'),
           context: natVal,
           livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           clueNum: revealedClues.length,
@@ -408,9 +419,9 @@ FootyUI.bootGamePermalink(
           step: revealedClues.length,
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         });
-        const msg = isEs
-          ? `¡Nacionalidad revelada: ${natVal}! 💡`
-          : `Nationality revealed: ${natVal} 💡`;
+        const msg = tr('eng_nat_revealed_toast', `Nationality revealed: ${natVal} 💡`, {
+          val: natVal,
+        });
         FootyUI.toast(msg, 'info');
       });
 
@@ -447,11 +458,10 @@ FootyUI.bootGamePermalink(
         } else {
           mutatePosHint();
         }
-        const isEs = FootyI18n.isSpanish();
         recordTimelineStep({
           action: 'hint',
           outcome: 'revealed',
-          label: isEs ? 'Pista de posición' : 'Position hint',
+          label: tr('pw_pos_hint_label', 'Position hint'),
           context: posVal,
           livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           clueNum: revealedClues.length,
@@ -464,7 +474,9 @@ FootyUI.bootGamePermalink(
           step: revealedClues.length,
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         });
-        const msg = isEs ? `¡Posición revelada: ${posVal}! 💡` : `Position revealed: ${posVal} 💡`;
+        const msg = tr('eng_pos_revealed_toast', `Position revealed: ${posVal} 💡`, {
+          val: posVal,
+        });
         FootyUI.toast(msg, 'info');
       });
 
@@ -500,14 +512,6 @@ FootyUI.bootGamePermalink(
             renderClueCards();
           }
           const matchCount = step.appearances_together || 0;
-          const matchLang =
-            typeof FootyI18n !== 'undefined' && FootyI18n.getLang
-              ? FootyI18n.getLang()
-              : FootyI18n.isSpanish()
-                ? 'es'
-                : 'en';
-          const matchLabelPrefix =
-            { es: 'Partidos con', pt: 'Partidas com' }[matchLang] || 'Matches with';
           const matchContext =
             typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
               ? FootyI18n.trPlural(
@@ -519,11 +523,19 @@ FootyUI.bootGamePermalink(
                   },
                   { count: matchCount }
                 )
-              : `${matchCount} match${matchCount === 1 ? '' : 'es'} together`;
+              : tr(
+                  matchCount === 1
+                    ? 'teammates_matches_together_one'
+                    : 'teammates_matches_together',
+                  `${matchCount} match${matchCount === 1 ? '' : 'es'} together`,
+                  { count: matchCount }
+                );
           recordTimelineStep({
             action: 'hint',
             outcome: 'revealed',
-            label: `${matchLabelPrefix} ${step.teammate_name || ''}`,
+            label: tr('pw_matches_with', `Matches with ${step.teammate_name || ''}`, {
+              name: step.teammate_name || '',
+            }),
             context: matchContext,
             livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             clueNum: idx + 1,
@@ -797,15 +809,16 @@ FootyUI.bootGamePermalink(
           });
           return;
         }
-        const isEsWin = FootyI18n.isSpanish();
         const winLives = livesCtrl ? livesCtrl.get() : INITIAL_LIVES;
         recordTimelineStep({
           action: 'guess',
           outcome: 'correct',
           label: playerName,
-          context: isEsWin
-            ? `Resuelto en la Pista ${clueStep} con ${winLives} vidas restantes.`
-            : `Solved on Clue ${clueStep} with ${winLives} lives left.`,
+          context: tr(
+            'eng_solved_clue_lives',
+            `Solved on Clue ${clueStep} with ${winLives} lives left.`,
+            { clue: clueStep, lives: winLives }
+          ),
           livesLeft: winLives,
           clueNum: clueStep,
           totalClues,
@@ -858,17 +871,14 @@ FootyUI.bootGamePermalink(
         }
 
         livesCtrl.lose(1);
-        const isEsWrong = FootyI18n.isSpanish();
         recordTimelineStep({
           action: 'guess',
           outcome: 'wrong',
           label: playerName,
           context:
             remainingLives > 0 && nextClue < totalClues
-              ? describeClueStep(nextClue, isEsWrong)
-              : isEsWrong
-                ? 'Sin vidas restantes.'
-                : 'Out of lives.',
+              ? describeClueStep(nextClue)
+              : tr('eng_out_of_lives', 'Out of lives.'),
           livesLeft: remainingLives,
           clueNum: clueStep,
           totalClues,
@@ -911,12 +921,13 @@ FootyUI.bootGamePermalink(
           revealedClues.push(nextClue);
           renderClueCards();
           if (!pnpActive) {
-            const isEsSkip = FootyI18n.isSpanish();
             recordTimelineStep({
               action: 'skip',
               outcome: 'skipped',
-              label: isEsSkip ? `Pista ${nextClue + 1} saltada` : `Skipped to Clue ${nextClue + 1}`,
-              context: describeClueStep(nextClue, isEsSkip),
+              label: tr('pw_skipped_to_clue', `Skipped to Clue ${nextClue + 1}`, {
+                num: nextClue + 1,
+              }),
+              context: describeClueStep(nextClue),
               livesLeft: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
               clueNum: nextClue + 1,
               totalClues: activeGameData?.steps?.length || 5,
@@ -986,9 +997,7 @@ FootyUI.bootGamePermalink(
           action: 'reveal',
           outcome: 'revealed',
           label: pLabel,
-          context: FootyI18n.isSpanish()
-            ? 'Jugador misterioso revelado.'
-            : 'Mystery player revealed.',
+          context: tr('pw_mystery_revealed', 'Mystery player revealed.'),
           livesLeft: livesCtrl ? livesCtrl.get() : 0,
           clueNum: revealedClues.length,
           totalClues: total,
