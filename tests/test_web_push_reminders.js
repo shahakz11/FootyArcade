@@ -842,7 +842,11 @@ async function runTests() {
       assert.strictEqual(support.supported, false);
       assert.strictEqual(support.reason, 'unconfigured');
 
-      const res = await remSandbox.__rem.enablePushReminders({ time: '09:00' });
+      // Explicitly invalid/dummy local keys (or missing key with skipNetwork/invalid origin) must still fail closed.
+      const res = await remSandbox.__rem.enablePushReminders({
+        time: '09:00',
+        ...(badKey === '' ? { skipNetwork: true } : {}),
+      });
       assert.strictEqual(res.ok, false);
       assert.strictEqual(res.reason, 'unconfigured');
       assert.strictEqual(h.getRequestPermissionCalls(), 0, 'Must not prompt permission');
@@ -1187,9 +1191,188 @@ async function runTests() {
         d1PlaceholderCheck.errors.some((e) => e.includes('REPLACE_WITH_D1_DATABASE_ID')),
         'Error message should mention REPLACE_WITH_D1_DATABASE_ID'
       );
+
+      // --require-vapid-key rejects empty env/bundle keys, dummy/invalid keys, and mismatched keys
+      const gamesDir = path.join(tmpRoot, 'games');
+      fs.mkdirSync(gamesDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-ui.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = '';\n",
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = '';\n",
+        'utf8'
+      );
+
+      const emptyRequiredCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: true,
+        env: {},
+      });
+      assert.strictEqual(
+        emptyRequiredCheck.ok,
+        false,
+        '--require-vapid-key must reject empty env and bundle VAPID keys'
+      );
+      assert.ok(
+        emptyRequiredCheck.errors.some((e) => e.includes('PLAYMAKER_VAPID_PUBLIC_KEY')),
+        'Error must mention missing PLAYMAKER_VAPID_PUBLIC_KEY'
+      );
+      assert.ok(
+        emptyRequiredCheck.errors.some((e) => e.includes('footy-ui.js')),
+        'Error must mention empty footy-ui.js PUSH_VAPID_PUBLIC_KEY'
+      );
+      assert.ok(
+        emptyRequiredCheck.errors.some((e) => e.includes('footy-shell.js')),
+        'Error must mention empty footy-shell.js PUSH_VAPID_PUBLIC_KEY'
+      );
+
+      const invalidKeyCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: true,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: 'too-short' },
+      });
+      assert.strictEqual(
+        invalidKeyCheck.ok,
+        false,
+        '--require-vapid-key must reject invalid base64url VAPID keys'
+      );
+
+      const dummyRequiredCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: true,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: DUMMY_CODELAB_VAPID_KEY },
+      });
+      assert.strictEqual(
+        dummyRequiredCheck.ok,
+        false,
+        '--require-vapid-key must reject dummy codelab VAPID key'
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-ui.js'),
+        `const PUSH_VAPID_PUBLIC_KEY = '${VALID_TEST_VAPID_PUBLIC_KEY}';\n`,
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        `const PUSH_VAPID_PUBLIC_KEY = '${TEST_VALID_VAPID_KEY}';\n`,
+        'utf8'
+      );
+      const mismatchCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: true,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        mismatchCheck.ok,
+        false,
+        '--require-vapid-key must reject bundles whose key differs from PLAYMAKER_VAPID_PUBLIC_KEY'
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        `const PUSH_VAPID_PUBLIC_KEY = '${VALID_TEST_VAPID_PUBLIC_KEY}';\n`,
+        'utf8'
+      );
+      const validRequiredCheck = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: true,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        validRequiredCheck.ok,
+        true,
+        `--require-vapid-key must pass with valid injected key: ${validRequiredCheck.errors.join('; ')}`
+      );
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
+  });
+
+  await test('enablePushReminders and updatePushReminderSchedule fall back to GET /api/push/config when no local VAPID key is present', async () => {
+    // 1. enablePushReminders with empty local VAPID key and valid PUSH_API_ORIGIN fetches GET /api/push/config
+    const hEnable = createClientHarness('/index.html', {
+      vapidPublicKey: '',
+      permission: 'default',
+      requestPermissionResult: 'granted',
+    });
+    const enableRes = await hEnable.remindersApi.enablePushReminders({ time: '08:30' });
+    assert.strictEqual(
+      enableRes.ok,
+      true,
+      `enablePushReminders should succeed via GET /api/push/config fallback (got ${JSON.stringify(enableRes)})`
+    );
+    const enableConfigCalls = hEnable.fetchCalls.filter((c) =>
+      String(c.url).endsWith('/api/push/config')
+    );
+    assert.strictEqual(
+      enableConfigCalls.length,
+      1,
+      'enablePushReminders must call GET /api/push/config when local VAPID key is absent'
+    );
+    assert.strictEqual(enableConfigCalls[0].url, 'https://push.playmaker.best/api/push/config');
+    assert.ok(
+      hEnable.fetchCalls.some((c) => String(c.url).endsWith('/api/push/subscribe')),
+      'enablePushReminders must subscribe after hydrating key from /api/push/config'
+    );
+
+    // 2. updatePushReminderSchedule with empty local VAPID key and missing browser subscription re-subscribes via GET /api/push/config
+    const hUpdate = createClientHarness('/index.html', {
+      vapidPublicKey: '',
+      permission: 'granted',
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/old-endpoint',
+        timeZone: 'UTC',
+      },
+      initialSubscription: null,
+    });
+    const updateRes = await hUpdate.remindersApi.updatePushReminderSchedule({ time: '17:15' });
+    assert.strictEqual(
+      updateRes.ok,
+      true,
+      `updatePushReminderSchedule should re-subscribe via GET /api/push/config fallback (got ${JSON.stringify(updateRes)})`
+    );
+    const updateConfigCalls = hUpdate.fetchCalls.filter((c) =>
+      String(c.url).endsWith('/api/push/config')
+    );
+    assert.strictEqual(
+      updateConfigCalls.length,
+      1,
+      'updatePushReminderSchedule must call GET /api/push/config when local VAPID key is absent'
+    );
+    assert.ok(
+      hUpdate.fetchCalls.some((c) => String(c.url).endsWith('/api/push/subscribe')),
+      'updatePushReminderSchedule must POST /api/push/subscribe after re-subscribing'
+    );
+
+    // 3. When GET /api/push/config returns no valid key, enablePushReminders returns vapid_unavailable
+    const hUnavailable = createClientHarness('/index.html', {
+      vapidPublicKey: '',
+      permission: 'granted',
+      noVapidConfig: true,
+    });
+    const unavailableRes = await hUnavailable.remindersApi.enablePushReminders({ time: '09:00' });
+    assert.strictEqual(unavailableRes.ok, false);
+    assert.strictEqual(unavailableRes.reason, 'vapid_unavailable');
+
+    // 4. When PUSH_API_ORIGIN is invalid, enablePushReminders still fails closed as unconfigured without hitting network
+    const hBadOrigin = createClientHarness('/index.html', {
+      vapidPublicKey: '',
+      pushApiUrl: 'http://insecure.example.com',
+      permission: 'default',
+    });
+    const badOriginRes = await hBadOrigin.remindersApi.enablePushReminders({ time: '09:00' });
+    assert.strictEqual(badOriginRes.ok, false);
+    assert.strictEqual(badOriginRes.reason, 'unconfigured');
+    const badOriginPushCalls = hBadOrigin.fetchCalls.filter(
+      (c) => String(c.url).includes('/api/push/') || String(c.url).includes('insecure.example.com')
+    );
+    assert.strictEqual(badOriginPushCalls.length, 0);
   });
 
   await test('Client removes GoogleChromeLabs demo VAPID key, enforces AbortController timeouts, and guards empty keys on schedule update', async () => {

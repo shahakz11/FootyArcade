@@ -1,9 +1,8 @@
 {
-  "assetVersion": "173",
+  "assetVersion": "174",
   "chunks": [
     "challenge-CNGS3IKS.js",
     "chunk-2F73UPYJ.js",
-    "chunk-2GCFC4GM.js",
     "chunk-34QPXOSL.js",
     "chunk-44ADH355.js",
     "chunk-5VEYHLF3.js",
@@ -12,6 +11,7 @@
     "chunk-E7LZKYV7.js",
     "chunk-HNDPFLPC.js",
     "chunk-I5FMXJQZ.js",
+    "chunk-IMH24LX4.js",
     "chunk-J344KZ37.js",
     "chunk-NWOGPJ3Z.js",
     "chunk-OS7GAGEE.js",
@@ -27,19 +27,19 @@
     "gas-client-SAOPW2WM.js",
     "header-overflow-CLIVE6ZQ.js",
     "leaderboard-DFKMNYWU.js",
-    "modal-BKZQIH6E.js",
+    "modal-7LAKDP4B.js",
     "onboarding-DZSHUGRP.js",
     "pwa-EMDWD7LG.js",
     "scorecard-image-GZHYMMIN.js",
-    "settings-IGUCCYWW.js",
+    "settings-TF2WRC4W.js",
     "share-EBECWMWU.js",
-    "stats-4DUWC4B6.js",
+    "stats-XAWVDT37.js",
     "var-ZHQ6S3CK.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "6846eb7f66334038",
-    "games/footy-shell.min.js": "dc562aaf65d8387a",
-    "games/footy-ui.min.css": "24f4e7c4fd005883",
+    "games/footy-ui.min.js": "8fd602ab8f9855d5",
+    "games/footy-shell.min.js": "4646122869860bdb",
+    "games/footy-ui.min.css": "a4c2f5636973890a",
     "games/footy-lobby-critical.min.css": "21a340a9ac6d8162",
     "games/footy-ui-deferred.min.css": "d62ecf3e1e8ed84d",
     "games/footy-lobby-deferred.min.css": "3023985b14a87ec3",
@@ -50,7 +50,7 @@
     "games/footy-i18n-shell.en.min.js": "e877af64fbe1ca04",
     "games/footy-i18n-shell.es.min.js": "8def49d28861817f",
     "games/footy-i18n-shell.pt.min.js": "680895c460dc20a5",
-    "games/footy-lobby.min.js": "fd37eff141e86741",
+    "games/footy-lobby.min.js": "7d1f9e5aa99d87a0",
     "games/footy-permalink.min.js": "112bbc4280ad4771",
     "games/footy-league-mode.min.js": "0ec81ef205244d0e",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -60,5 +60,5 @@
     "games/footy-pass-and-play.min.js": "495d7960d0cb4508",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "d4b4a60af4eb7e28"
+  "runtimeFingerprint": "aaf89b559e886cb8"
 }
