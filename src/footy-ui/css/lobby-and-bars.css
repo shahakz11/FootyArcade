@@ -63,7 +63,8 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
     box-sizing: border-box;
   }
 }
-.fa-header-oc-btn {
+.fa-header-oc-btn,
+.fa-header-settings-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
