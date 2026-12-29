@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=164) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=165) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1268,10 +1268,14 @@ html[lang^=pt] .fa-offline-pill {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: filter 0.15s ease, transform 0.12s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
 }
 .fa-rollover-banner-cta:hover {
-  filter: brightness(1.06);
+  background: #065f46;
+  border-color: #065f46;
 }
 .fa-rollover-banner-cta:active {
   transform: scale(0.98);
