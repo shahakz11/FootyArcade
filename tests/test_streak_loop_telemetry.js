@@ -1265,6 +1265,117 @@ async function run() {
     assert.strictEqual(zeroRow[headers.indexOf('Streak Freezes Remaining')], 0);
   });
 
+  // Test 9: Day-2 habit nudge (1-day streak) emits reason: 'day1_nudge' across Lobby and Stats modal
+  await test('lobby and stats modal emit reason: day1_nudge on view, play CTA click, and dismiss for 1-day streaks', () => {
+    const initialLocal = {
+      footy_v2_top_transfers: {
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: d1,
+        lastPuzzleNum: 10,
+        history: {
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d1 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 1,
+        best: 1,
+        freezes: 0,
+        lastPlayedDate: d1,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    };
+
+    // 1. Lobby surface
+    const hLobby = createHarness({ pathname: '/index.html', loadLobby: true, initialLocal });
+    const container = hLobby.createEl('div', 'lobby-wrap');
+    const strip = hLobby.createEl('div', 'fa-daily-progress-strip');
+    container.appendChild(strip);
+    hLobby.document.body.appendChild(container);
+
+    hLobby.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+    hLobby.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+
+    let events = hLobby.flushEvents();
+    const lobbyViews = events.filter((e) => e.eventName === 'streak_risk_banner_view');
+    assert.strictEqual(lobbyViews.length, 1, 'Expected 1 lobby day1_nudge view per session');
+    assert.strictEqual(lobbyViews[0].surface, 'lobby');
+    assert.strictEqual(lobbyViews[0].reason, 'day1_nudge');
+    assert.strictEqual(lobbyViews[0].arcade_streak, 1);
+
+    hLobby.clearEvents();
+    const lobbyPlayBtn = hLobby.document.getElementById('fa-streak-risk-play-btn');
+    assert.ok(lobbyPlayBtn, 'Expected #fa-streak-risk-play-btn for 1-day streak');
+    lobbyPlayBtn.click();
+    events = hLobby.flushEvents();
+    const lobbyClicks = events.filter((e) => e.eventName === 'streak_risk_banner_click');
+    assert.strictEqual(lobbyClicks.length, 1);
+    assert.strictEqual(lobbyClicks[0].surface, 'lobby');
+    assert.strictEqual(lobbyClicks[0].reason, 'day1_nudge');
+    assert.strictEqual(lobbyClicks[0].arcade_streak, 1);
+
+    hLobby.clearEvents();
+    hLobby.document.getElementById('fa-streak-risk-remind-btn').click();
+    events = hLobby.flushEvents();
+    assert.strictEqual(
+      events.find((e) => e.eventName === 'reminder_cta_click')?.entry_source,
+      'lobby_streak_risk_banner'
+    );
+
+    hLobby.clearEvents();
+    hLobby.document.getElementById('fa-streak-risk-dismiss-btn').click();
+    events = hLobby.flushEvents();
+    const lobbyDismiss = events.find((e) => e.eventName === 'streak_risk_banner_dismiss');
+    assert.ok(lobbyDismiss);
+    assert.strictEqual(lobbyDismiss.surface, 'lobby');
+    assert.strictEqual(lobbyDismiss.reason, 'day1_nudge');
+    assert.strictEqual(lobbyDismiss.arcade_streak, 1);
+
+    // 2. Stats modal surface
+    const hStats = createHarness({ pathname: '/index.html', initialLocal });
+    hStats.FootyUI.openStatsModal('lobby');
+    events = hStats.flushEvents();
+    const statsViews = events.filter((e) => e.eventName === 'streak_risk_banner_view');
+    assert.strictEqual(statsViews.length, 1);
+    assert.strictEqual(statsViews[0].surface, 'stats_modal');
+    assert.strictEqual(statsViews[0].reason, 'day1_nudge');
+    assert.strictEqual(statsViews[0].arcade_streak, 1);
+
+    hStats.clearEvents();
+    const statsPlayBtn = hStats.document.getElementById('stats-streak-risk-play-btn');
+    assert.ok(statsPlayBtn);
+    assert.strictEqual(statsPlayBtn.getAttribute('data-banner-variant'), 'day1_nudge');
+    statsPlayBtn.click();
+    events = hStats.flushEvents();
+    const statsClicks = events.filter((e) => e.eventName === 'stats_modal_game_click');
+    assert.strictEqual(statsClicks.length, 1);
+    assert.strictEqual(statsClicks[0].reason, 'day1_nudge');
+    assert.strictEqual(statsClicks[0].extraDetails, 'surface: streak_risk_banner');
+
+    hStats.clearEvents();
+    hStats.document.getElementById('stats-streak-risk-remind-btn').click();
+    events = hStats.flushEvents();
+    assert.strictEqual(
+      events.find((e) => e.eventName === 'reminder_cta_click')?.entry_source,
+      'stats_streak_risk_banner'
+    );
+
+    hStats.FootyUI.openStatsModal('lobby');
+    hStats.clearEvents();
+    hStats.document.getElementById('stats-streak-risk-dismiss-btn').click();
+    events = hStats.flushEvents();
+    const statsDismiss = events.find((e) => e.eventName === 'streak_risk_banner_dismiss');
+    assert.ok(statsDismiss);
+    assert.strictEqual(statsDismiss.surface, 'stats_modal');
+    assert.strictEqual(statsDismiss.reason, 'day1_nudge');
+    assert.strictEqual(statsDismiss.arcade_streak, 1);
+  });
+
   console.log(`\nAll ${passed} streak-loop accuracy & telemetry tests passed!`);
 }
 
