@@ -1227,27 +1227,34 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
 
     const injectedStyle = sandbox.document.getElementById('fa-league-hub-styles');
-    assert.ok(injectedStyle && injectedStyle.textContent, 'Injected hub styles must be present');
-    assert.ok(
-      injectedStyle.textContent.includes('var(--fa-strip-bg)') &&
-        injectedStyle.textContent.includes('var(--fa-strip-shadow)') &&
-        injectedStyle.textContent.includes('var(--fa-stats-bar-bg') &&
-        injectedStyle.textContent.includes('var(--fa-input-border-resting)') &&
-        injectedStyle.textContent.includes('var(--fa-text-strong)') &&
-        injectedStyle.textContent.includes('var(--fa-text-muted)') &&
-        injectedStyle.textContent.includes('var(--fa-cta-start)') &&
-        injectedStyle.textContent.includes('var(--fa-cta-text)') &&
-        injectedStyle.textContent.includes('border-color:currentColor'),
-      'Injected hub styles must use semantic --fa-* tokens and currentColor badge borders'
+    assert.strictEqual(
+      injectedStyle,
+      null,
+      'League hub styles must be loaded statically via games/footy-league-hub.min.css, not injected at runtime'
+    );
+    const staticHubCss = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-league-hub.min.css'),
+      'utf8'
     );
     assert.ok(
-      /\.fa-lm-hub-cta\{[^}]*min-height:44px/.test(injectedStyle.textContent),
+      staticHubCss.includes('var(--fa-strip-bg)') &&
+        staticHubCss.includes('var(--fa-strip-shadow)') &&
+        staticHubCss.includes('var(--fa-stats-bar-bg') &&
+        staticHubCss.includes('var(--fa-input-border-resting)') &&
+        staticHubCss.includes('var(--fa-text-strong)') &&
+        staticHubCss.includes('var(--fa-text-muted)') &&
+        staticHubCss.includes('var(--fa-cta-start)') &&
+        staticHubCss.includes('var(--fa-cta-text)') &&
+        staticHubCss.includes('border-color:currentColor'),
+      'Static hub stylesheet must use semantic --fa-* tokens and currentColor badge borders'
+    );
+    assert.ok(
+      /\.fa-lm-hub-cta\{[^}]*min-height:44px/.test(staticHubCss),
       '.fa-lm-hub-cta must enforce a 44px+ touch target height'
     );
     assert.ok(
-      !injectedStyle.textContent.includes('#39ff14') &&
-        !injectedStyle.textContent.includes('rgba(255,255,255,.1)'),
-      'Injected styles must not contain hardcoded #39ff14 or dark-only track rgba'
+      !staticHubCss.includes('#39ff14') && !staticHubCss.includes('rgba(255,255,255,.1)'),
+      'Static hub stylesheet must not contain hardcoded #39ff14 or dark-only track rgba'
     );
 
     const hubRelPaths = [

@@ -2387,13 +2387,10 @@ def render_head(
     {render_inline_consent_init_tag()}
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com"/>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" media="print" onload="this.media='all'"/>
-    <noscript>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
-    </noscript>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{asset_prefix}games/fonts/barlow-condensed-700-italic.woff2?v={ASSET_VERSION}"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{asset_prefix}games/fonts/barlow-condensed-700.woff2?v={ASSET_VERSION}"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{asset_prefix}games/fonts/plus-jakarta-sans-400.woff2?v={ASSET_VERSION}"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{asset_prefix}games/fonts/plus-jakarta-sans-700.woff2?v={ASSET_VERSION}"/>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
     <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>{shell_preload_links}
     <link rel="stylesheet" href="{asset_prefix}games/footy-ui-deferred.min.css?v={ASSET_VERSION}" media="print" onload="this.media='all'"/>
@@ -2690,6 +2687,7 @@ def render_hub_page_shell(
     og_image_alt=None,
     pt_path=None,
     extra_scripts=None,
+    extra_stylesheets=None,
     main_class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12",
     main_attrs="",
     body_class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col",
@@ -2708,6 +2706,7 @@ def render_hub_page_shell(
         og_image_url=og_image_url,
         og_image_alt=og_image_alt,
         pt_path=pt_path,
+        extra_stylesheets=extra_stylesheets or (),
     )
     header_html = render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
     footer_html = render_footer(lang, asset_prefix, extra_scripts=extra_scripts)
@@ -3533,7 +3532,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             </p>
         </section>
 
-        <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}" class="min-h-[116px] sm:min-h-[72px]" aria-label="{"Progreso de Liga" if is_es else "League Progress"}"></section>
+        <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}" class="min-h-[136px] sm:min-h-[76px]" aria-label="{"Progreso de Liga" if is_es else "League Progress"}"></section>
 
         <section class="space-y-3 sm:space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2 sm:pb-3">
@@ -3601,6 +3600,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         og_type="website",
         og_image_url=og_image_url,
         extra_scripts=["games/footy-league-hub.min.js", "games/league-quiz.js"],
+        extra_stylesheets=[f"{asset_prefix}games/footy-league-hub.min.css?v={ASSET_VERSION}"],
         main_class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-28 pb-12 space-y-4 sm:space-y-14",
         main_attrs=f'data-league-hub="true" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}"',
     )

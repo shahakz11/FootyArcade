@@ -102,6 +102,7 @@ PT_GAME_ROUTES: tuple[str, ...] = (
 )
 
 LEAGUE_HUB_ROUTES: tuple[str, ...] = (
+    "/leagues/premier-league/",
     "/leagues/europa-league/",
     "/es/ligas/europa-league/",
     "/leagues/brasileirao/",
@@ -109,6 +110,7 @@ LEAGUE_HUB_ROUTES: tuple[str, ...] = (
     "/pt/ligas/brasileirao/",
     "/pt/ligas/copa-libertadores/",
 )
+PLAY_MODIFIER_ROUTES: tuple[str, ...] = ("/play/pass-and-play/",)
 LEAGUE_MODE_ROUTES: tuple[str, ...] = (
     "/leagues/europa-league/top-transfers/",
     "/es/ligas/europa-league/top-fichajes/",
@@ -163,6 +165,7 @@ NON_CORE_REPRESENTATIVE_ROUTES: tuple[str, ...] = (
     PT_LOBBY_ROUTES
     + PT_GAME_ROUTES
     + LEAGUE_HUB_ROUTES
+    + PLAY_MODIFIER_ROUTES
     + LEAGUE_MODE_ROUTES
     + ANSWERS_HUB_ROUTES
     + LATEST_ANSWERS_ROUTES
@@ -1773,7 +1776,11 @@ def evaluate_baseline_drift(
     for bkey, vp_caps in cls_cfg.get("per_route_max_cls", {}).items():
         if bkey not in routes_by_bkey or not isinstance(vp_caps, dict):
             continue
-        for vp_label, metric_key in (("390x844", "cls_mobile"), ("1280x800", "cls_desktop")):
+        for vp_label, metric_key in (
+            ("390x844", "cls_mobile"),
+            ("320x568", "cls_narrow"),
+            ("1280x800", "cls_desktop"),
+        ):
             if vp_label not in vp_caps:
                 continue
             cap_val = float(vp_caps[vp_label])
@@ -1824,6 +1831,7 @@ def evaluate_cls_budget(
         route_cap = per_route_max_cls.get(bkey)
         for vp_label, key, src_key in (
             ("390x844", "cls_mobile", "cls_mobile_sources"),
+            ("320x568", "cls_narrow", "cls_narrow_sources"),
             ("1280x800", "cls_desktop", "cls_desktop_sources"),
         ):
             if isinstance(route_cap, dict) and vp_label in route_cap:
@@ -2020,6 +2028,30 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
+        stamped_date_match = re.search(
+            r'PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"',
+            (REPO_ROOT / "games" / "top_transfers.html").read_text(encoding="utf-8"),
+        )
+        puzzle_date_clock_init_js = ""
+        if stamped_date_match:
+            target_iso = f"{stamped_date_match.group(1)}T12:00:00.000Z"
+            puzzle_date_clock_init_js = (
+                "(() => {"
+                f"const targetMs = Date.parse({json.dumps(target_iso)});"
+                "const OrigDate = Date;"
+                "const deltaMs = targetMs - OrigDate.now();"
+                "class FixedDate extends OrigDate {"
+                "  constructor(...args) {"
+                "    if (args.length === 0) super(OrigDate.now() + deltaMs);"
+                "    else super(...args);"
+                "  }"
+                "  static now() { return OrigDate.now() + deltaMs; }"
+                "}"
+                "FixedDate.parse = OrigDate.parse;"
+                "FixedDate.UTC = OrigDate.UTC;"
+                "window.Date = FixedDate;"
+                "})();"
+            )
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2040,7 +2072,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            + htp_seen_init_js
+                            + puzzle_date_clock_init_js
                         )
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
@@ -2079,7 +2113,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 }
 
                             page.set_viewport_size(NARROW_VIEWPORT)
-                            _flush_layout_after_resize(page)
+                            page.goto(f"{base_url}{route}", wait_until="load")
+                            page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                            if rkind != "content":
+                                page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            narrow_cls = page.evaluate(_READ_CLS_JS)
+                            page.evaluate(_DISMISS_HTP_JS)
                             narrow_metrics = page.evaluate(
                                 _MEASURE_MOBILE_JS,
                                 {
@@ -2119,6 +2158,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 ],
                                 "cls_mobile": mobile_cls["cls"],
                                 "cls_mobile_sources": mobile_cls["sources"],
+                                "cls_narrow": narrow_cls["cls"],
+                                "cls_narrow_sources": narrow_cls["sources"],
                                 "cls_desktop": 0.0,
                                 "cls_desktop_sources": [],
                             }
@@ -2508,7 +2549,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            + htp_seen_init_js
+                            + puzzle_date_clock_init_js
                         )
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
