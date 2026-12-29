@@ -575,7 +575,7 @@
     'modal-VALL2RRJ.js',
     'onboarding-NQTQEIID.js',
     'settings-LPFDCRLT.js',
-    'share-3X4BLAHC.js',
+    'share-GFOZ4SE7.js',
     'stats-PYU6KU23.js',
     'var-DWOUBNLU.js',
   ];
