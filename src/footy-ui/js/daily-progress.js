@@ -226,9 +226,7 @@ function isLiveDailyGameRoute() {
     return false;
   }
   if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
-  if (window.FootyPassAndPlay?.active || /[?&]mode=pass-and-play(?:&|$)/i.test(search)) {
-    return false;
-  }
+  if (window.FootyPassAndPlay?.active || /[?&]mode=pass-and-play\b/i.test(search)) return false;
   return true;
 }
 
@@ -313,11 +311,7 @@ export function initDailyRolloverBanner(opts = {}) {
     });
 
     const mountTarget = opts.container || document.querySelector?.('main') || document.body;
-    if (mountTarget?.insertBefore) {
-      mountTarget.insertBefore(banner, mountTarget.firstChild || null);
-    } else {
-      mountTarget?.appendChild?.(banner);
-    }
+    mountTarget?.appendChild?.(banner);
   };
 
   const checkRollover = () => {

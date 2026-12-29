@@ -1394,7 +1394,7 @@ async function run() {
     );
     stopLeague();
 
-    // Pass & Play route (?mode=pass-and-play) must suppress rollover banner
+    // Pass-and-Play route (?mode=pass-and-play) must suppress rollover banner
     const pnpEnv = createHarness({
       pathname: '/games/more_or_less.html',
       nowIso: '2026-12-24T00:05:00.000Z',
@@ -1407,7 +1407,7 @@ async function run() {
     assert.strictEqual(
       pnpEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
       null,
-      'Pass & Play pages must never show rollover banner'
+      'Pass-and-Play pages must never show rollover banner'
     );
     stopPnp();
     stopBanner();
