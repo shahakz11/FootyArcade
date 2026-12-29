@@ -207,11 +207,24 @@ COMPETITION_CANONICAL_ALIASES = {
     "coppa italia": ["coppa-italia", "italian cup"],
     "coupe de france": ["coupe-de-france", "french cup"],
     "nations league": ["uefa nations league", "international"],
+    "afc asian cup": ["asian cup", "afc-asian-cup"],
+    "concacaf gold cup": ["gold cup", "concacaf-gold-cup"],
+    "afcon": ["africa cup of nations", "caf afcon", "copa africana de naciones"],
+    "brasileirao": ["brasileirão", "campeonato brasileiro", "serie a brazil", "brazilian serie a"],
+    "copa libertadores": ["conmebol libertadores", "libertadores"],
+    "argentine primera division": [
+        "argentine primera división",
+        "liga profesional",
+        "primera division argentina",
+    ],
 }
 
 INTERNATIONAL_COMPETITIONS = {
     "international",
     "nations league",
+    "afc asian cup",
+    "concacaf gold cup",
+    "afcon",
 }
 
 MARQUEE_CLUBS = {
@@ -262,15 +275,15 @@ except ImportError:
 
 try:
     from scripts.sync_fixtures_calendar import (
+        EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
-        TOP_TEAMS as _SYNC_TOP_TEAMS,
         generate_hook_es,
         normalize_club_name as _canonical_club_display,
     )
 except ImportError:
     from sync_fixtures_calendar import (
+        EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
-        TOP_TEAMS as _SYNC_TOP_TEAMS,
         generate_hook_es,
         normalize_club_name as _canonical_club_display,
     )
@@ -2597,9 +2610,13 @@ def build_schedule_ledger(
         if day_fixtures:
             prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
             active_prep = prepared_fixtures[0]
-            if len(prepared_fixtures) > 1:
+            latam_comps = {"brasileirao", "copa libertadores", "argentine primera division"}
+            if len(prepared_fixtures) > 1 and not active_prep["fixture"].get("milestone"):
                 best_score = _fixture_alignment_score(active_prep)
+                active_is_latam = active_prep["canon_comp"] in latam_comps
                 for secondary_prep in prepared_fixtures[1:]:
+                    if not active_is_latam and secondary_prep["canon_comp"] in latam_comps:
+                        continue
                     sec_score = _fixture_alignment_score(secondary_prep)
                     if sec_score > best_score:
                         active_prep = secondary_prep
@@ -3044,7 +3061,14 @@ def build_schedule_ledger(
         def select_first_valid(game_id, candidates, target_club=None, is_matchday=True):
             best_key = None
             best_p = None
+            g_cycle = game_meta_map.get(game_id, {}).get("cycle_days", 0)
             for orig_idx, p in enumerate(candidates):
+                if (
+                    g_cycle > 0
+                    and _puzzle_cycle_window_uses(game_id, p, day_idx, g_cycle)
+                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                ):
+                    continue
                 if not is_puzzle_valid(
                     game_id,
                     p,
@@ -3710,7 +3734,7 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
 
     top_team_keys = {
         canonicalize_club_name(_canonical_club_display(c) if _canonical_club_display else c)
-        for c in _SYNC_TOP_TEAMS
+        for c in _SYNC_EUROPEAN_TOP_TEAMS
     }
     tat_clubs = meta.get("this_and_that_club_puzzles", {})
     if tat_clubs:

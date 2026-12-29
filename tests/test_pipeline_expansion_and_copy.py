@@ -115,7 +115,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                         "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                         **{
                             cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
-                            for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                            for cup in sync_fixtures_calendar.OPTIONAL_COMPETITIONS
                         },
                     },
                     f,
@@ -264,7 +264,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 **{
                     cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
-                    for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                    for cup in sync_fixtures_calendar.OPTIONAL_COMPETITIONS
                 },
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
@@ -298,7 +298,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertNotEqual(after_ttl["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
 
             # 2. --refresh forces all competitions to refresh: 6 via Football-Data.org (with 6.5s delay)
-            #    and 7 ESPN-only competitions (EL, ECL + 5 domestic cups) directly via ESPN without extra sleeps.
+            #    and ESPN-only competitions (EL, ECL + domestic cups + LatAm) directly via ESPN without extra sleeps.
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
                 mock.patch(
@@ -321,11 +321,13 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 )
             self.assertEqual(mock_open_all.call_count, 6)
             self.assertEqual(mock_sleep_all.call_count, 6)
-            self.assertEqual(mock_espn_all.call_count, 7)
+            self.assertEqual(
+                mock_espn_all.call_count, len(sync_fixtures_calendar.ESPN_ONLY_COMPETITIONS)
+            )
             espn_comps = [c[0][0] for c in mock_espn_all.call_args_list]
             self.assertEqual(
                 set(espn_comps),
-                {"EL", "ECL", *sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS},
+                set(sync_fixtures_calendar.ESPN_ONLY_COMPETITIONS),
             )
             fetched_urls = [c[0][0].full_url for c in mock_open_all.call_args_list]
             for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1"):
@@ -563,7 +565,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 **{
                     cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
-                    for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                    for cup in sync_fixtures_calendar.OPTIONAL_COMPETITIONS
                 },
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
@@ -1017,7 +1019,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "ECL": {"matches": [existing_pd_match], "fetched_at": "2099-01-01T00:00:00Z"},
                 **{
                     cup: {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"}
-                    for cup in sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS
+                    for cup in sync_fixtures_calendar.OPTIONAL_COMPETITIONS
                 },
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
@@ -1286,7 +1288,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                     "BL1",
                     "PL",
                     "FL1",
-                    *sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS,
+                    *sync_fixtures_calendar.OPTIONAL_COMPETITIONS,
                 )
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
@@ -1446,8 +1448,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         late_intl = [
             ev
             for ev in curated
-            if ev["competition"] in sync_fixtures_calendar.INTERNATIONAL_COMPETITIONS
-            and ev["date"] >= "2027-06-01"
+            if ev["competition"] == "International" and ev["date"] >= "2027-06-01"
         ]
         self.assertGreaterEqual(len(late_intl), 7)
         for ev in late_intl:
@@ -2081,6 +2082,253 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 f"TikTok ES caption leaked/missed hook_es on {date_key}: {tt_cap.splitlines()[0]}",
             )
             self.assertNotIn(hook_en, tt_cap, f"TikTok ES caption leaked EN hook on {date_key}")
+
+    def test_latam_espn_slugs_canonicalization_inclusion_derbies_and_graceful_degradation(self):
+        """Verify ESPN LatAm slugs, canonical club normalization, Libertadores inclusion, derbies, and graceful degradation."""
+        expected_latam = {
+            "BSA": ("bra.1", "Brasileirão"),
+            "LIB": ("conmebol.libertadores", "Copa Libertadores"),
+            "ARG": ("arg.1", "Argentine Primera División"),
+        }
+        for code, (slug, comp_name) in expected_latam.items():
+            self.assertEqual(sync_fixtures_calendar.ESPN_COMPETITION_SLUGS.get(code), slug)
+            self.assertIn(code, sync_fixtures_calendar.ESPN_ONLY_COMPETITIONS)
+            self.assertEqual(sync_fixtures_calendar.COMP_NAMES.get(code), comp_name)
+            self.assertNotIn(code, sync_fixtures_calendar.REQUIRED_COMPETITIONS)
+
+        canonical_clubs = sync_fixtures_calendar._get_canonical_club_names()
+        for club in sync_fixtures_calendar.SOUTH_AMERICAN_TOP_TEAMS:
+            self.assertIn(club, canonical_clubs, f"SA TOP_TEAMS club not in all_clubs.json: {club}")
+            self.assertIn(club, sync_fixtures_calendar.TOP_TEAMS)
+
+        # Canonicalization of ESPN LatAm display names & ASCII variants
+        for raw, expected in (
+            ("Atletico Mineiro", "Atlético-MG"),
+            ("Atlético Mineiro", "Atlético-MG"),
+            ("Sao Paulo", "São Paulo"),
+            ("Gremio", "Grêmio"),
+            ("Vasco da Gama", "Vasco Da Gama"),
+            ("Liga de Quito", "LDU Quito"),
+            ("Melgar", "FBC Melgar"),
+        ):
+            self.assertEqual(sync_fixtures_calendar.normalize_club_name(raw), expected)
+
+        # Copa Libertadores disambiguates Liverpool (Uruguay) -> Liverpool Montevideo
+        lib_liv = sync_fixtures_calendar._normalize_espn_event(
+            {
+                "id": "lib-1",
+                "date": "2027-02-18T00:30Z",
+                "status": {"type": {"name": "STATUS_SCHEDULED"}},
+                "competitions": [
+                    {
+                        "competitors": [
+                            {"homeAway": "home", "team": {"displayName": "Liverpool"}},
+                            {"homeAway": "away", "team": {"displayName": "Peñarol"}},
+                        ]
+                    }
+                ],
+            },
+            comp="LIB",
+        )
+        self.assertEqual(lib_liv["homeTeam"]["name"], "Liverpool Montevideo")
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "LIB", "Liverpool Montevideo", "Peñarol", canonical_clubs=canonical_clubs
+            )
+        )
+
+        # Single-giant and two-giant inclusion for Copa Libertadores (LIB)
+        self.assertTrue(
+            sync_fixtures_calendar.should_include_fixture(
+                "LIB", "Flamengo", "Peñarol", canonical_clubs=canonical_clubs
+            )
+        )
+        self.assertTrue(
+            sync_fixtures_calendar.should_include_fixture(
+                "LIB", "Flamengo", "River Plate", canonical_clubs=canonical_clubs
+            )
+        )
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "LIB", "Flamengo", "Unknown Club FC", canonical_clubs=canonical_clubs
+            )
+        )
+
+        # Two-giant inclusion for Brasileirão (BSA) and Argentine Primera (ARG)
+        self.assertTrue(
+            sync_fixtures_calendar.should_include_fixture(
+                "BSA", "Flamengo", "Palmeiras", canonical_clubs=canonical_clubs
+            )
+        )
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "BSA", "Flamengo", "Mirassol", canonical_clubs=canonical_clubs
+            )
+        )
+        self.assertTrue(
+            sync_fixtures_calendar.should_include_fixture(
+                "ARG", "River Plate", "Boca Juniors", canonical_clubs=canonical_clubs
+            )
+        )
+
+        # South American derby metadata & distinct Spanish hooks
+        sc_clash, sc_hook, sc_tags = sync_fixtures_calendar.get_derby_metadata(
+            "River Plate", "Boca Juniors", "Argentine Primera División"
+        )
+        self.assertEqual(sc_clash, "Superclásico")
+        self.assertIn("#Superclasico", sc_tags)
+        self.assertEqual(
+            sync_fixtures_calendar.generate_hook_es(
+                sc_hook, clash_name=sc_clash, competition="Argentine Primera División"
+            ),
+            "⚔️ ¡ESPECIAL DEL SUPERCLÁSICO!",
+        )
+
+        ff_clash, ff_hook, ff_tags = sync_fixtures_calendar.get_derby_metadata(
+            "Flamengo", "Fluminense", "Brasileirão"
+        )
+        self.assertEqual(ff_clash, "Fla-Flu")
+        self.assertIn("#FlaFlu", ff_tags)
+        self.assertEqual(
+            sync_fixtures_calendar.generate_hook_es(
+                ff_hook, clash_name=ff_clash, competition="Brasileirão"
+            ),
+            "⚔️ ¡ESPECIAL DEL CLÁSICO FLA-FLU!",
+        )
+
+        # Graceful degradation under strict_sync=True when optional LatAm feeds fail
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            seeded = {
+                comp: {
+                    "matches": [
+                        {
+                            "utcDate": "2027-02-07T15:00:00Z",
+                            "status": "SCHEDULED",
+                            "homeTeam": {"name": "Arsenal"},
+                            "awayTeam": {"name": "Chelsea"},
+                        }
+                    ],
+                    "fetched_at": "2099-01-01T00:00:00Z",
+                }
+                for comp in (
+                    *sync_fixtures_calendar.REQUIRED_COMPETITIONS,
+                    *sync_fixtures_calendar.DOMESTIC_CUP_COMPETITIONS,
+                )
+            }
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_espn_competition_matches",
+                    return_value=None,
+                ),
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key=None, raw_cache_path=raw_cache, strict_sync=True
+                )
+
+            ok, errs = sync_fixtures_calendar.validate_raw_api_cache(raw_cache)
+            self.assertTrue(ok, f"Expected strict raw cache validation to pass, got: {errs}")
+
+    def test_2027_international_tournaments_collision_scoping_and_h2_coverage(self):
+        """Verify 2027 tournament registration, collision scoping, and H2 2027 matchday coverage."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        # International competition labels registered in both sync and scheduler
+        for label, sched_canon in (
+            ("AFC Asian Cup", "afc asian cup"),
+            ("CONCACAF Gold Cup", "concacaf gold cup"),
+            ("AFCON", "afcon"),
+            ("UEFA Nations League", "nations league"),
+        ):
+            self.assertIn(label, sync_fixtures_calendar.INTERNATIONAL_COMPETITIONS)
+            self.assertEqual(cps.canonicalize_competition_name(label), sched_canon)
+            self.assertIn(sched_canon, cps.INTERNATIONAL_COMPETITIONS)
+
+        # Continental tournaments (e.g. AFC Asian Cup, AFCON) do NOT fail when out-of-confederation
+        # domestic club leagues play on the same date, whereas FIFA-window UEFA Nations League MUST fail
+        # when colliding with a European league fixture.
+        continental_with_club = [
+            {
+                "date": "2027-01-12",
+                "clash_name": "Japan vs South Korea",
+                "competition": "AFC Asian Cup",
+                "home_club": "Japan",
+                "away_club": "South Korea",
+            },
+            {
+                "date": "2027-01-12",
+                "clash_name": "Arsenal vs Chelsea",
+                "competition": "Premier League",
+                "home_club": "Arsenal",
+                "away_club": "Chelsea",
+            },
+        ]
+        self.assertTrue(
+            sync_fixtures_calendar.validate_fixtures(continental_with_club, raw_cache_path=None)
+        )
+
+        fifa_window_with_euro_club = [
+            {
+                "date": "2027-06-11",
+                "clash_name": "Spain vs England",
+                "competition": "International",
+                "home_club": "Spain",
+                "away_club": "England",
+            },
+            {
+                "date": "2027-06-11",
+                "clash_name": "Real Madrid vs Barcelona",
+                "competition": "La Liga",
+                "home_club": "Real Madrid",
+                "away_club": "Barcelona",
+            },
+        ]
+        self.assertFalse(
+            sync_fixtures_calendar.validate_fixtures(
+                fifa_window_with_euro_club, raw_cache_path=None
+            )
+        )
+
+        # Committed fixtures_calendar.json meets H2 2027 coverage targets (>= 50 distinct matchdays
+        # and non-zero club fixtures in every month June through December 2027)
+        cal = sync_fixtures_calendar.load_fixtures()
+        h2 = [e for e in cal if "2027-06-06" <= e["date"] <= "2027-12-27"]
+        h2_dates = {e["date"] for e in h2}
+        self.assertGreaterEqual(
+            len(h2_dates),
+            50,
+            f"Expected >= 50 distinct matchdays in H2 2027, got {len(h2_dates)}",
+        )
+        h2_comps = {e["competition"] for e in h2}
+        for expected_comp in (
+            "Brasileirão",
+            "Copa Libertadores",
+            "CONCACAF Gold Cup",
+            "AFCON",
+            "UEFA Nations League",
+        ):
+            self.assertIn(expected_comp, h2_comps, f"Missing {expected_comp} in H2 2027 calendar")
+        self.assertTrue(
+            any(e["competition"] == "AFC Asian Cup" for e in cal),
+            "Missing 2027 AFC Asian Cup entries in committed calendar",
+        )
+        for month in ("2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11", "2027-12"):
+            month_clubs = [
+                e
+                for e in h2
+                if e["date"].startswith(month)
+                and e["competition"] not in sync_fixtures_calendar.INTERNATIONAL_COMPETITIONS
+                and not e.get("milestone")
+            ]
+            self.assertGreater(
+                len(month_clubs), 0, f"Expected non-zero club fixtures in {month}, got 0"
+            )
 
 
 if __name__ == "__main__":
