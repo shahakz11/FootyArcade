@@ -575,7 +575,8 @@ details[open] > summary .fa-chev {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2.35rem;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0.3rem 0.55rem;
   border-radius: 0.5rem;
   background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
