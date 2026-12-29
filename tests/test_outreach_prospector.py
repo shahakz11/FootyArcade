@@ -1731,6 +1731,53 @@ class TestOutreachProspector(unittest.TestCase):
             ["https://matchdayhub.example", "https://matchdayhub.example/contact"],
         )
 
+    def test_hard_bounced_emails_filtered_from_candidates_and_scan_results(self):
+        self.assertEqual(len(outreach_prospector.KNOWN_HARD_BOUNCED_EMAILS), 15)
+        for bounced_email in sorted(outreach_prospector.KNOWN_HARD_BOUNCED_EMAILS):
+            self.assertFalse(
+                outreach_prospector._is_viable_email_candidate(bounced_email),
+                f"Expected _is_viable_email_candidate to reject {bounced_email}",
+            )
+            self.assertFalse(
+                outreach_prospector._is_viable_email_candidate(f"  {bounced_email.upper()}  "),
+                f"Expected _is_viable_email_candidate to reject uppercase {bounced_email}",
+            )
+        self.assertTrue(
+            outreach_prospector._is_viable_email_candidate("editorial@validclub.example")
+        )
+
+        bounced_email = "show@stak.london"
+        fetched_urls: list[str] = []
+
+        def fake_fetch_bounced(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://stakpod.example":
+                return (
+                    f"<html><head><title>Stak Pod</title></head><body>"
+                    f"<p>Football podcast contact: {bounced_email}</p>"
+                    f"<a href='/contact'>Contact</a></body></html>",
+                    "https://stakpod.example",
+                )
+            if url == "https://stakpod.example/contact":
+                return (
+                    "<html><body><p>Editorial: editorial@stakpod.example</p></body></html>",
+                    "https://stakpod.example/contact",
+                )
+            return None, "https://stakpod.example"
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch_bounced),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res = outreach_prospector.scan_prospect_domain("stakpod.example", language="en")
+
+        self.assertEqual(res["primary_email"], "editorial@stakpod.example")
+        self.assertIn(bounced_email, res["rejected_emails"])
+        self.assertEqual(
+            fetched_urls,
+            ["https://stakpod.example", "https://stakpod.example/contact"],
+        )
+
     def test_extract_contacts_ranks_direct_contact_and_advertise_above_dated_blog_slugs(self):
         html = """
         <html>
