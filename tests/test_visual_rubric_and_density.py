@@ -1864,7 +1864,7 @@ def _capture_viewport_screenshot(
     target_dir = artifact_dir / subdir
     target_dir.mkdir(parents=True, exist_ok=True)
     target_path = target_dir / f"{slug}.png"
-    page.screenshot(path=str(target_path), full_page=False)
+    page.screenshot(path=str(target_path), full_page=False, animations="disabled")
     return str(target_path.relative_to(artifact_dir))
 
 
@@ -2020,13 +2020,17 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
-        overlay_min_px = int(cls.baseline.get("interactive_overlays", {}).get("min_size_px", 44))
 
-        def _run_mobile_and_overlays(base_url: str) -> None:
+        def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
+            local_routes: dict[str, dict[str, Any]] = {}
+            local_editorial_default: dict[str, dict[str, Any]] = {}
+            local_screenshots: dict[str, dict[str, Any]] = {}
+            local_celebration: dict[str, Any] = {}
+
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
                 try:
-                    # Pass 1: All audited routes (mobile 390x844 + narrow 320x568)
+                    # Pass 1: All routes at mobile (390x844) and narrow (320x568)
                     ctx = browser.new_context(
                         viewport=MOBILE_VIEWPORT,
                         service_workers="block",
@@ -2063,12 +2067,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             )
 
                             if route in EDITORIAL_REPRESENTATIVE_ROUTES:
-                                editorial_data["default"][route] = page.evaluate(
+                                local_editorial_default[route] = page.evaluate(
                                     _MEASURE_EDITORIAL_JS, "default"
                                 )
 
                             if cls.artifact_dir is not None:
-                                screenshot_manifest[route] = {
+                                local_screenshots[route] = {
                                     "mobile": _capture_viewport_screenshot(
                                         page, route, cls.artifact_dir, "mobile_390x844"
                                     ),
@@ -2087,7 +2091,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
                             guard.assert_no_errors(route)
 
-                            routes_data[route] = {
+                            local_routes[route] = {
                                 "baseline_key": baseline_route_key(route),
                                 "route_kind": rkind,
                                 "overflow_390_px": mobile_metrics["overflowPx"],
@@ -2119,62 +2123,83 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "cls_desktop_sources": [],
                             }
 
-                        # Pass 3: Interactive overlays (measured at both 390x844 & 320x568)
-                        def _measure_overlay_both_viewports(
-                            overlay_key: str,
-                            container_selector: str,
-                            extra_selectors: list[str] | None = None,
-                        ) -> None:
-                            for vp_label, vp in (
-                                ("390x844", MOBILE_VIEWPORT),
-                                ("320x568", NARROW_VIEWPORT),
-                            ):
-                                page.set_viewport_size(vp)
-                                _flush_layout_after_resize(page)
-                                overlays_data[overlay_key][vp_label] = page.evaluate(
-                                    _MEASURE_OVERLAY_JS,
-                                    {
-                                        "containerSelector": container_selector,
-                                        "extraSelectors": extra_selectors or [],
-                                        "minTouchPx": overlay_min_px,
-                                    },
-                                )
-
-                        # 1. Settings modal on /
-                        guard.clear()
-                        page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.goto(f"{base_url}/", wait_until="load")
-                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        page.locator("#fa-settings-btn").click()
-                        page.wait_for_selector("#fa-settings-modal:not(.hidden)", timeout=3000)
-                        _measure_overlay_both_viewports("settings_modal:/", "#fa-settings-modal")
-                        guard.assert_no_errors("overlay:settings")
-
-                        # 2. Stats modal on /
-                        guard.clear()
-                        page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.goto(f"{base_url}/", wait_until="load")
-                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        page.locator("#stats-btn").click()
-                        page.wait_for_selector("#stats-modal:not(.hidden)", timeout=5000)
-                        _measure_overlay_both_viewports("stats_modal:/", "#stats-modal")
-                        guard.assert_no_errors("overlay:stats")
-
-                        # 3. Club Connect autocomplete dropdown on /games/club_connect.html
-                        guard.clear()
-                        page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.goto(f"{base_url}/games/club_connect.html", wait_until="load")
-                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        page.evaluate(_DISMISS_HTP_JS)
-                        guess_input = page.locator("#guess-input")
+                        # Pass 3: Interactive overlays (core modals/dropdowns at 390x844 & 320x568)
+                        overlay_min_px = int(
+                            cls.baseline.get("interactive_overlays", {}).get("min_size_px", 44)
+                        )
                         for vp_label, vp in (
                             ("390x844", MOBILE_VIEWPORT),
                             ("320x568", NARROW_VIEWPORT),
                         ):
+                            # 1, 2, 7. Settings, Stats, and Daily Leaderboard modals on /
+                            guard.clear()
                             page.set_viewport_size(vp)
-                            _flush_layout_after_resize(page)
+                            page.goto(f"{base_url}/", wait_until="load")
+                            page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            page.locator("#fa-settings-btn").click()
+                            page.wait_for_selector("#fa-settings-modal:not(.hidden)", timeout=3000)
+                            overlays_data["settings_modal:/"][vp_label] = page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#fa-settings-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                            guard.assert_no_errors(f"overlay:settings:{vp_label}")
+                            page.keyboard.press("Escape")
+                            page.wait_for_selector(
+                                "#fa-settings-modal.hidden", state="attached", timeout=3000
+                            )
+
+                            # 2. Stats modal on /
+                            guard.clear()
+                            page.locator("#stats-btn").click()
+                            page.wait_for_selector("#stats-modal:not(.hidden)", timeout=5000)
+                            overlays_data["stats_modal:/"][vp_label] = page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#stats-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                            guard.assert_no_errors(f"overlay:stats:{vp_label}")
+                            page.keyboard.press("Escape")
+                            page.wait_for_selector(
+                                "#stats-modal.hidden", state="attached", timeout=3000
+                            )
+
+                            # 7. Daily Leaderboard modal (#fa-daily-leaderboard-modal) on /
+                            guard.clear()
+                            page.wait_for_function(
+                                "() => Boolean(window.FootyUI && typeof window.FootyUI.openDailyLeaderboardModal === 'function')",
+                                timeout=5000,
+                            )
+                            page.evaluate("() => window.FootyUI.openDailyLeaderboardModal()")
+                            page.wait_for_selector(
+                                "#fa-daily-leaderboard-modal:not(.hidden)", timeout=5000
+                            )
+                            overlays_data["daily_leaderboard_modal:/"][vp_label] = page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#fa-daily-leaderboard-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                            guard.assert_no_errors(f"overlay:daily_leaderboard:{vp_label}")
+
+                            # 3. Club Connect autocomplete dropdown on /games/club_connect.html
+                            guard.clear()
+                            page.goto(
+                                f"{base_url}/games/club_connect.html",
+                                wait_until="load",
+                            )
+                            page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            page.evaluate(_DISMISS_HTP_JS)
+                            guess_input = page.locator("#guess-input")
                             guess_input.click()
-                            guess_input.fill("")
                             guess_input.fill("Real")
                             page.wait_for_selector(".fa-dropdown-row", timeout=5000)
                             overlays_data["club_connect_dropdown:/games/club_connect.html"][
@@ -2187,62 +2212,56 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                     "minTouchPx": overlay_min_px,
                                 },
                             )
-                        guard.assert_no_errors("overlay:club_connect_dropdown")
+                            guard.assert_no_errors(f"overlay:club_connect_dropdown:{vp_label}")
 
-                        # 4. How-To-Play modal on /games/top_transfers.html BEFORE _DISMISS_HTP_JS
-                        guard.clear()
-                        page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.evaluate(
-                            "() => localStorage.removeItem('footy_v2_top_transfers_htp_seen')"
-                        )
-                        page.goto(f"{base_url}/games/top_transfers.html", wait_until="load")
-                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        try:
-                            page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=2000)
-                        except Exception:
-                            page.locator("#how-to-play-btn").click()
-                            page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=3000)
-                        _measure_overlay_both_viewports(
-                            "how_to_play_modal:/games/top_transfers.html",
-                            "#how-to-play-modal",
-                        )
-                        page.evaluate(_DISMISS_HTP_JS)
-                        guard.assert_no_errors("overlay:how_to_play")
+                            # 4 & 8. How-To-Play modal and Header overflow menu on /games/top_transfers.html
+                            guard.clear()
+                            page.evaluate(
+                                "() => localStorage.removeItem('footy_v2_top_transfers_htp_seen')"
+                            )
+                            page.goto(
+                                f"{base_url}/games/top_transfers.html",
+                                wait_until="load",
+                            )
+                            page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            try:
+                                page.wait_for_selector(
+                                    "#how-to-play-modal:not(.hidden)", timeout=2000
+                                )
+                            except Exception:
+                                page.locator("#how-to-play-btn").click()
+                                page.wait_for_selector(
+                                    "#how-to-play-modal:not(.hidden)", timeout=3000
+                                )
+                            overlays_data["how_to_play_modal:/games/top_transfers.html"][
+                                vp_label
+                            ] = page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#how-to-play-modal",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                            page.evaluate(_DISMISS_HTP_JS)
+                            guard.assert_no_errors(f"overlay:how_to_play:{vp_label}")
 
-                        # 7. Daily Leaderboard modal (#fa-daily-leaderboard-modal) on /
-                        guard.clear()
-                        page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.goto(f"{base_url}/", wait_until="load")
-                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        page.wait_for_function(
-                            "() => Boolean(window.FootyUI && typeof window.FootyUI.openDailyLeaderboardModal === 'function')",
-                            timeout=5000,
-                        )
-                        page.evaluate("() => window.FootyUI.openDailyLeaderboardModal()")
-                        page.wait_for_selector(
-                            "#fa-daily-leaderboard-modal:not(.hidden)", timeout=5000
-                        )
-                        _measure_overlay_both_viewports(
-                            "daily_leaderboard_modal:/",
-                            "#fa-daily-leaderboard-modal",
-                        )
-                        guard.assert_no_errors("overlay:daily_leaderboard")
-
-                        # 8. Header overflow menu (#fa-header-overflow-menu) on /games/top_transfers.html
-                        guard.clear()
-                        page.set_viewport_size(MOBILE_VIEWPORT)
-                        page.goto(f"{base_url}/games/top_transfers.html", wait_until="load")
-                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                        page.evaluate(_DISMISS_HTP_JS)
-                        page.locator("#fa-header-more-btn").click()
-                        page.wait_for_selector(
-                            "#fa-header-overflow-menu:not(.hidden)", timeout=3000
-                        )
-                        _measure_overlay_both_viewports(
-                            "header_overflow_menu:/games/top_transfers.html",
-                            "#fa-header-overflow-menu",
-                        )
-                        guard.assert_no_errors("overlay:header_overflow_menu")
+                            guard.clear()
+                            page.locator("#fa-header-more-btn").click()
+                            page.wait_for_selector(
+                                "#fa-header-overflow-menu:not(.hidden)", timeout=3000
+                            )
+                            overlays_data["header_overflow_menu:/games/top_transfers.html"][
+                                vp_label
+                            ] = page.evaluate(
+                                _MEASURE_OVERLAY_JS,
+                                {
+                                    "containerSelector": "#fa-header-overflow-menu",
+                                    "extraSelectors": [],
+                                    "minTouchPx": overlay_min_px,
+                                },
+                            )
+                            guard.assert_no_errors(f"overlay:header_overflow_menu:{vp_label}")
 
                         # 5. Result modal (#result-modal) with milestone banner + all-done CTA
                         played_with_puzzle_date = _get_embedded_puzzle_utc_date(
@@ -2255,9 +2274,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
                             result_page.goto(
                                 f"{base_url}/games/played_with.html",
-                                wait_until="domcontentloaded",
+                                wait_until="load",
                             )
-                            result_page.wait_for_load_state("networkidle")
+                            result_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                             _win_played_with_clue_one(result_page)
                             result_page.wait_for_selector(
                                 "#fa-modal-milestone-banner", timeout=5000
@@ -2312,9 +2331,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         page.set_viewport_size(MOBILE_VIEWPORT)
                         page.goto(
                             f"{base_url}/games/top_transfers.html?mode=pass-and-play",
-                            wait_until="domcontentloaded",
+                            wait_until="load",
                         )
-                        page.wait_for_load_state("networkidle")
+                        page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                         page.wait_for_selector("#fa-pnp-setup-modal", state="visible", timeout=5000)
                         page.wait_for_selector("#fa-pnp-p1-input", timeout=5000)
                         for vp_label, vp in (
@@ -2403,14 +2422,79 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                     finally:
                         ctx.close()
+
+                    # Pass 6: Default-motion celebration check (NO reduced_motion="reduce")
+                    motion_ctx = browser.new_context(
+                        viewport=MOBILE_VIEWPORT,
+                        service_workers="block",
+                    )
+                    try:
+                        install_external_route_blocker(motion_ctx)
+                        motion_ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            "localStorage.setItem('footy_v2_played_with_htp_seen', '1');"
+                        )
+                        motion_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                        motion_page, motion_guard = open_guarded_page(motion_ctx)
+                        motion_guard.clear()
+                        motion_page.goto(
+                            f"{base_url}/games/played_with.html",
+                            wait_until="load",
+                        )
+                        motion_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                        reduced_motion_matched = bool(
+                            motion_page.evaluate(
+                                "() => window.matchMedia('(prefers-reduced-motion: reduce)').matches"
+                            )
+                        )
+                        _win_played_with_clue_one(motion_page)
+                        celebration_state = motion_page.evaluate(
+                            """() => {
+                                const modal = document.getElementById('result-modal');
+                                const confetti = document.getElementById('fa-win-confetti');
+                                const pieces = confetti
+                                    ? confetti.querySelectorAll('.fa-confetti-piece').length
+                                    : 0;
+                                const modalVisible = Boolean(
+                                    modal && !modal.classList.contains('hidden')
+                                );
+                                return {
+                                    resultModalVisible: modalVisible,
+                                    confettiPresent: Boolean(confetti),
+                                    confettiPieceCount: pieces,
+                                };
+                            }"""
+                        )
+                        motion_guard.assert_no_errors("default_motion_celebration")
+                        local_celebration = {
+                            "route": "/games/played_with.html",
+                            "reduced_motion_matched": reduced_motion_matched,
+                            "result_modal_visible": bool(celebration_state["resultModalVisible"]),
+                            "confetti_present": bool(celebration_state["confettiPresent"]),
+                            "confetti_piece_count": int(celebration_state["confettiPieceCount"]),
+                            "celebration_observed": bool(
+                                celebration_state["confettiPresent"]
+                                and int(celebration_state["confettiPieceCount"]) > 0
+                            ),
+                        }
+                    finally:
+                        motion_ctx.close()
                 finally:
                     browser.close()
 
-        desktop_cls_results: dict[str, dict[str, Any]] = {}
-        desktop_screenshots: dict[str, str] = {}
+            return {
+                "routes": local_routes,
+                "editorial_default": local_editorial_default,
+                "screenshots": local_screenshots,
+                "celebration": local_celebration,
+            }
 
         def _run_desktop_and_theme_passes(base_url: str) -> dict[str, Any]:
-            celebration_result: dict[str, Any] = {}
+            local_desktop_cls: dict[str, dict[str, Any]] = {}
+            local_desktop_screenshots: dict[str, Any] = {}
+            local_editorial_dark: dict[str, dict[str, Any]] = {}
+
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
                 try:
@@ -2436,20 +2520,20 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             if rkind != "content":
                                 desktop_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                             desktop_cls = desktop_page.evaluate(_READ_CLS_JS)
-                            desktop_cls_results[route] = {
-                                "cls": desktop_cls["cls"],
-                                "sources": desktop_cls["sources"],
+                            local_desktop_cls[route] = {
+                                "cls_desktop": desktop_cls["cls"],
+                                "cls_desktop_sources": desktop_cls["sources"],
                             }
                             if cls.artifact_dir is not None:
                                 desktop_page.evaluate(_DISMISS_HTP_JS)
-                                desktop_screenshots[route] = _capture_viewport_screenshot(
+                                local_desktop_screenshots[route] = _capture_viewport_screenshot(
                                     desktop_page, route, cls.artifact_dir, "desktop_1280x800"
                                 )
                             desktop_guard.assert_no_errors(f"desktop_cls:{route}")
                     finally:
                         desktop_ctx.close()
 
-                    # Pass 2: Dark-mode editorial & neon-leak parity check on representative routes
+                    # Pass 2: Dark-mode editorial & neon-leak parity check on 5 representative routes
                     dark_ctx = browser.new_context(
                         viewport=MOBILE_VIEWPORT,
                         service_workers="block",
@@ -2471,10 +2555,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                             dark_guard.clear()
                             dark_page.goto(f"{base_url}{route}", wait_until="load")
-                            if route_fold_kind(route) != "content":
-                                dark_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            dark_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                             dark_page.evaluate(_DISMISS_HTP_JS)
-                            editorial_data["dark"][route] = dark_page.evaluate(
+                            local_editorial_dark[route] = dark_page.evaluate(
                                 _MEASURE_EDITORIAL_JS, "dark"
                             )
                             dark_guard.assert_no_errors(f"dark:{route}")
@@ -2504,8 +2587,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                                 hc_guard.clear()
                                 hc_page.goto(f"{base_url}{route}", wait_until="load")
-                                if route_fold_kind(route) != "content":
-                                    hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                                hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
                                 hc_page.evaluate(_DISMISS_HTP_JS)
                                 high_contrast_data[hc_theme][route] = hc_page.evaluate(
                                     _MEASURE_HIGH_CONTRAST_JS
@@ -2513,78 +2595,35 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 hc_guard.assert_no_errors(f"high_contrast:{hc_theme}:{route}")
                         finally:
                             hc_ctx.close()
-
-                    # Pass 6: Default-motion celebration check (NO reduced_motion="reduce")
-                    motion_ctx = browser.new_context(
-                        viewport=MOBILE_VIEWPORT,
-                        service_workers="block",
-                    )
-                    try:
-                        install_external_route_blocker(motion_ctx)
-                        motion_ctx.add_init_script(
-                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');"
-                            "localStorage.setItem('footy_v2_played_with_htp_seen', '1');"
-                        )
-                        motion_page, motion_guard = open_guarded_page(motion_ctx)
-                        motion_guard.clear()
-                        motion_page.goto(
-                            f"{base_url}/games/played_with.html",
-                            wait_until="domcontentloaded",
-                        )
-                        motion_page.wait_for_load_state("networkidle")
-                        reduced_motion_matched = bool(
-                            motion_page.evaluate(
-                                "() => window.matchMedia('(prefers-reduced-motion: reduce)').matches"
-                            )
-                        )
-                        _win_played_with_clue_one(motion_page)
-                        celebration_state = motion_page.evaluate(
-                            """() => {
-                                const modal = document.getElementById('result-modal');
-                                const confetti = document.getElementById('fa-win-confetti');
-                                const pieces = confetti
-                                    ? confetti.querySelectorAll('.fa-confetti-piece').length
-                                    : 0;
-                                const modalVisible = Boolean(
-                                    modal && !modal.classList.contains('hidden')
-                                );
-                                return {
-                                    resultModalVisible: modalVisible,
-                                    confettiPresent: Boolean(confetti),
-                                    confettiPieceCount: pieces,
-                                };
-                            }"""
-                        )
-                        motion_guard.assert_no_errors("default_motion_celebration")
-                        celebration_result = {
-                            "route": "/games/played_with.html",
-                            "reduced_motion_matched": reduced_motion_matched,
-                            "result_modal_visible": bool(celebration_state["resultModalVisible"]),
-                            "confetti_present": bool(celebration_state["confettiPresent"]),
-                            "confetti_piece_count": int(celebration_state["confettiPieceCount"]),
-                            "celebration_observed": bool(
-                                celebration_state["confettiPresent"]
-                                and int(celebration_state["confettiPieceCount"]) > 0
-                            ),
-                        }
-                    finally:
-                        motion_ctx.close()
                 finally:
                     browser.close()
-            return celebration_result
 
-        with LocalStaticServer(REPO_ROOT) as server, ThreadPoolExecutor(max_workers=2) as pool:
-            mobile_future = pool.submit(_run_mobile_and_overlays, server.base_url)
-            desktop_future = pool.submit(_run_desktop_and_theme_passes, server.base_url)
-            mobile_future.result()
-            default_motion_celebration = desktop_future.result()
+            return {
+                "desktop_cls": local_desktop_cls,
+                "desktop_screenshots": local_desktop_screenshots,
+                "editorial_dark": local_editorial_dark,
+            }
 
-        for route, cls_entry in desktop_cls_results.items():
-            routes_data[route]["cls_desktop"] = cls_entry["cls"]
-            routes_data[route]["cls_desktop_sources"] = cls_entry["sources"]
-        for route, desktop_shot in desktop_screenshots.items():
+        with (
+            LocalStaticServer(REPO_ROOT) as server,
+            ThreadPoolExecutor(max_workers=2) as executor,
+        ):
+            mobile_future = executor.submit(_run_mobile_and_overlay_passes, server.base_url)
+            desktop_future = executor.submit(_run_desktop_and_theme_passes, server.base_url)
+            mobile_result = mobile_future.result()
+            desktop_result = desktop_future.result()
+
+        routes_data.update(mobile_result["routes"])
+        for route, cls_fields in desktop_result["desktop_cls"].items():
+            routes_data[route]["cls_desktop"] = cls_fields["cls_desktop"]
+            routes_data[route]["cls_desktop_sources"] = cls_fields["cls_desktop_sources"]
+        editorial_data["default"].update(mobile_result["editorial_default"])
+        editorial_data["dark"].update(desktop_result["editorial_dark"])
+        for route, shot_entry in mobile_result["screenshots"].items():
+            screenshot_manifest[route] = dict(shot_entry)
+        for route, desktop_shot in desktop_result["desktop_screenshots"].items():
             screenshot_manifest.setdefault(route, {})["desktop"] = desktop_shot
+        default_motion_celebration = mobile_result["celebration"]
 
         elapsed_seconds = round(time.monotonic() - started, 2)
         cls.audit_report = {

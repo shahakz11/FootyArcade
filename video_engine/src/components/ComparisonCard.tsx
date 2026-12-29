@@ -39,7 +39,7 @@ interface ComparisonCardProps {
   criterion?: string;
   localFrame: number;
   decisionOffsetFrames?: number;
-  lang?: 'en' | 'es';
+  lang?: 'en' | 'es' | 'pt';
 }
 
 export const ComparisonCard: React.FC<ComparisonCardProps> = ({
@@ -96,7 +96,13 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   const filterStyle =
     isDecided && !isWinner ? `grayscale(${interpolate(decisionSpring, [0, 1], [0, 65])}%)` : 'none';
 
-  const name = player.name || (lang === 'es' ? 'Jugador desconocido' : 'Unknown Player');
+  const name =
+    player.name ||
+    (lang === 'es'
+      ? 'Jugador desconocido'
+      : lang === 'pt'
+        ? 'Jogador desconhecido'
+        : 'Unknown Player');
   const initials = getPlayerInitials(name);
   const formattedStat = getPlayerFormattedValue(player);
   const crestPath = player.club_crest || '';
@@ -225,7 +231,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
           }}
         >
           <span>✓</span>
-          <span>{lang === 'es' ? 'GANADOR' : 'WINNER'}</span>
+          <span>{lang === 'es' ? 'GANADOR' : lang === 'pt' ? 'VENCEDOR' : 'WINNER'}</span>
         </div>
       )}
 
@@ -441,7 +447,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            {criterion || (lang === 'es' ? 'Valor Máximo' : 'Career Peak')}
+            {criterion ||
+              (lang === 'es' ? 'Valor Máximo' : lang === 'pt' ? 'Valor Máximo' : 'Career Peak')}
           </span>
           <span
             style={{

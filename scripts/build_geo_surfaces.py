@@ -445,7 +445,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     home_urls = 2
     live_game_urls = len(live_games) * 2
     trust_legal_urls = len(TRUST_FOOTER_PAGES)
-    press_hub_urls = 2
+    press_hub_urls = 3
     league_hub_urls = len(LLMS_FULL_LEAGUE_HUBS) * 2
     league_mode_urls = len(CURATED_LEAGUE_MODE_ROUTES) * 2
     entity_dir_urls = len(LLMS_FULL_ENTITY_DIRECTORY_HUBS) * 2
@@ -545,7 +545,7 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Lusophone Hubs (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
         f"- **About & Methodology (EN / ES):** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
         f"- **Contact & Support (EN / ES):** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
-        f"- **Press & Partner Hub (EN / ES):** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html",
+        f"- **Press & Partner Hub (EN / ES / PT-BR):** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
         f"- **Report Bug / Privacy / Terms (EN / ES):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
         f"- **Leagues Index & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} Curated League x Mode Pages (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
         f"- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
@@ -1702,7 +1702,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         "## Trust & Utility Pages (EN / ES)",
         f"- **About & Methodology:** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
         f"- **Contact & Support:** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
-        f"- **Press & Partner Hub:** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html",
+        f"- **Press & Partner Hub:** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
         f"- **Report a Bug / Data Error:** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html",
         f"- **Privacy Policy:** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
         f"- **Terms & Conditions:** {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",

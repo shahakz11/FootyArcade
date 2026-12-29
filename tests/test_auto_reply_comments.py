@@ -3089,5 +3089,71 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
         )
 
 
+class TestPortugueseCommentLanguageDetection(unittest.TestCase):
+    def setUp(self):
+        from scripts.auto_reply_comments import detect_comment_language as _detect
+
+        self.detect = _detect
+
+    def test_portuguese_caption_cues_detect_pt(self):
+        self.assertEqual(
+            self.detect("Kaká", "Jogue em playmaker.best/pt/ #futebol"),
+            "pt",
+        )
+        self.assertEqual(
+            self.detect(
+                "Neymar",
+                "Play now https://playmaker.best/pt/games/played_with.html?utm_content=pt",
+            ),
+            "pt",
+        )
+        self.assertEqual(
+            self.detect("Ronaldo", "QUEM SOU EU? #12 #futebolbrasileiro #brasileirao"),
+            "pt",
+        )
+
+    def test_portuguese_comments_on_english_caption_detect_pt(self):
+        en_caption = "WHO AM I? #12 | Play at playmaker.best/ #football"
+        for comment in (
+            "Com certeza é o Kaká!",
+            "Não, acho que é o Ronaldo",
+            "Fácil demais, seleção brasileira",
+            "É o Vinícius Júnior sem dúvida, jogou muito",
+        ):
+            with self.subTest(comment=comment):
+                self.assertEqual(
+                    self.detect(comment, en_caption, matched_player="Kaká"),
+                    "pt",
+                )
+
+    def test_spanish_comments_are_not_misclassified_as_portuguese(self):
+        es_caption = "¿QUIÉN SOY? #12 | Juega en playmaker.best/es/ #futbol"
+        en_caption = "WHO AM I? #12 | Play at playmaker.best/ #football"
+        for comment in (
+            "Creo que es Kaká",
+            "Sin duda el mejor jugador",
+            "Demasiado fácil, es Messi obviamente",
+        ):
+            with self.subTest(comment=comment, caption="es"):
+                self.assertEqual(self.detect(comment, es_caption), "es")
+            with self.subTest(comment=comment, caption="en"):
+                self.assertEqual(self.detect(comment, en_caption), "es")
+
+    def test_english_comments_with_lusophone_player_names_stay_english(self):
+        en_caption = "WHO AM I? #12 | Play at playmaker.best/ #football"
+        cases = [
+            ("João Félix for sure", "João Félix"),
+            ("Definitely Gonçalo Ramos", "Gonçalo Ramos"),
+            ("It's Luizão", "Luizão"),
+            ("Fábio Coentrão easily", "Fábio Coentrão"),
+        ]
+        for comment, matched_player in cases:
+            with self.subTest(comment=comment, matched_player=matched_player):
+                self.assertEqual(
+                    self.detect(comment, en_caption, matched_player=matched_player),
+                    "en",
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -107,7 +107,7 @@ def build_slide_payload(stats_a: dict, stats_b: dict, img_path_a: str, img_path_
     return {"playerA": p_a, "playerB": p_b}
 
 
-def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
+def generate_h2h_caption(stats_a: dict, stats_b: dict, lang: str = "en") -> str:
     """
     Generates high-converting Instagram copy optimized for saves, shares, and comments
     following the /social-content and /instagram skill frameworks.
@@ -124,13 +124,51 @@ def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
     tag_a = "#" + sanitize_filename(name_a).replace("_", "")
     tag_b = "#" + sanitize_filename(name_b).replace("_", "")
 
+    norm_lang = str(lang or "en").strip().lower()
+    if norm_lang.startswith("pt"):
+        norm_lang = "pt"
+    elif norm_lang.startswith("es"):
+        norm_lang = "es"
+    else:
+        norm_lang = "en"
+
     mode_count = get_active_mode_count()
     play_url = format_platform_cta_url(
         platform="instagram",
         medium="carousel",
         campaign="h2h_showdown",
-        lang="en",
+        lang=norm_lang,
     )
+
+    if norm_lang == "pt":
+        return (
+            f"AUGE VS AUGE: {name_a} ou {name_b}? ⚔️⚽\n\n"
+            f"Dois dos jogadores mais talentosos da sua geração, mas quem teve a melhor carreira olhando para todos os números oficiais?\n\n"
+            f"📊 NÚMEROS NA CARREIRA:\n"
+            f"🔹 {name_a}: {apps_a} Jogos | {goals_a} Gols | {assists_a} Assistências ({goals_a + assists_a} G+A)\n"
+            f"🔸 {name_b}: {apps_b} Jogos | {goals_b} Gols | {assists_b} Assistências ({goals_b + assists_b} G+A)\n\n"
+            f"Arraste para o lado e veja a comparação completa de Clubes, Seleção e Eficiência 👉\n\n"
+            f"💬 O DEBATE:\n"
+            f"Se você pudesse montar um time em torno de um deles no auge, quem você escolheria?\n\n"
+            f"Deixe seu palpite abaixo! 👇\n\n"
+            f"🎮 Teste seu QI de futebol nos {mode_count} jogos diários grátis em {play_url} (link na bio)\n\n"
+            f"{tag_a} {tag_b} #futebol #quizdefutebol #triviafutebol #ucl #championsleague #premierleague #laliga #playmaker"
+        )
+
+    if norm_lang == "es":
+        return (
+            f"PRIME VS PRIME: ¿{name_a} o {name_b}? ⚔️⚽\n\n"
+            f"Dos de los futbolistas más talentosos de su generación, pero ¿quién tuvo mejor carrera según los números oficiales?\n\n"
+            f"📊 NÚMEROS DE CARRERA:\n"
+            f"🔹 {name_a}: {apps_a} Partidos | {goals_a} Goles | {assists_a} Asistencias ({goals_a + assists_a} G+A)\n"
+            f"🔸 {name_b}: {apps_b} Partidos | {goals_b} Goles | {assists_b} Asistencias ({goals_b + assists_b} G+A)\n\n"
+            f"Desliza para ver el desglose completo por Club, Selección y Eficiencia 👉\n\n"
+            f"💬 EL DEBATE:\n"
+            f"Si pudieras construir un equipo alrededor de uno en su mejor temporada, ¿a quién eliges?\n\n"
+            f"¡Deja tu elección abajo! 👇\n\n"
+            f"🎮 Pon a prueba tu fútbol en los {mode_count} juegos diarios gratis en {play_url} (enlace en la bio)\n\n"
+            f"{tag_a} {tag_b} #futbol #fútbol #quizdefutbol #triviafutbol #ucl #championsleague #premierleague #laliga #playmaker"
+        )
 
     caption = (
         f"PRIME VS PRIME: {name_a} or {name_b}? ⚔️⚽\n\n"
@@ -149,7 +187,7 @@ def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
 
 
 async def render_carousel_slides_async(
-    player_a_name: str, player_b_name: str, date_str: str | None = None
+    player_a_name: str, player_b_name: str, date_str: str | None = None, lang: str = "en"
 ) -> tuple[list[str], str]:
     """
     Renders 6 PNG slides (1080x1350) using Playwright.
@@ -174,7 +212,7 @@ async def render_carousel_slides_async(
     img_path_b = resolve_player_image_path(stats_b["name"], stats_b.get("image_url"))
 
     slide_payload = build_slide_payload(stats_a, stats_b, img_path_a, img_path_b)
-    caption = generate_h2h_caption(stats_a, stats_b)
+    caption = generate_h2h_caption(stats_a, stats_b, lang=lang)
 
     slug_a = sanitize_filename(stats_a["name"])
     slug_b = sanitize_filename(stats_b["name"])
@@ -218,10 +256,12 @@ async def render_carousel_slides_async(
 
 
 def render_carousel_slides(
-    player_a_name: str, player_b_name: str, date_str: str | None = None
+    player_a_name: str, player_b_name: str, date_str: str | None = None, lang: str = "en"
 ) -> tuple[list[str], str]:
     """Synchronous entrypoint for carousel rendering."""
-    return asyncio.run(render_carousel_slides_async(player_a_name, player_b_name, date_str))
+    return asyncio.run(
+        render_carousel_slides_async(player_a_name, player_b_name, date_str, lang=lang)
+    )
 
 
 if __name__ == "__main__":
@@ -229,6 +269,13 @@ if __name__ == "__main__":
     parser.add_argument("--player-a", type=str, default="", help="Player A name")
     parser.add_argument("--player-b", type=str, default="", help="Player B name")
     parser.add_argument("--date", type=str, default="", help="Date (YYYY-MM-DD)")
+    parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es", "pt"],
+        help="Caption language (en, es, or pt)",
+    )
 
     args = parser.parse_args()
 
@@ -237,7 +284,7 @@ if __name__ == "__main__":
     if not p_a or not p_b:
         p_a, p_b = get_daily_h2h_matchup(args.date)
 
-    print(f"🚀 Generating Head-to-Head Carousel: {p_a} vs {p_b}")
-    slides, caption = render_carousel_slides(p_a, p_b, args.date)
+    print(f"🚀 Generating Head-to-Head Carousel: {p_a} vs {p_b} [{args.lang.upper()}]")
+    slides, caption = render_carousel_slides(p_a, p_b, args.date, lang=args.lang)
     print("\n--- GENERATED CAPTION ---")
     print(caption)

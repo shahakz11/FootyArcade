@@ -913,15 +913,17 @@ def clean_tiktok_caption(caption: str, lang: str = "en") -> str:
 
     norm_lang = _normalize_lang(lang)
     text = caption
-    # Remove #reels, #reel, #linkinbio, #enlaceenlabio hashtags (case-insensitive)
+    # Remove #reels, #reel, #linkinbio, #enlaceenlabio, #linknabio hashtags (case-insensitive)
     text = re.sub(r"(?i)#reels\b", "", text)
     text = re.sub(r"(?i)#reel\b", "", text)
     text = re.sub(r"(?i)#linkinbio\b", "", text)
     text = re.sub(r"(?i)#enlaceenlabio\b", "", text)
+    text = re.sub(r"(?i)#linknabio\b", "", text)
 
-    # Remove "(link in bio!)", "link in bio", "(enlace en la bio)", "enlace en la bio"
+    # Remove "(link in bio!)", "link in bio", "(enlace en la bio)", "(link na bio)"
     text = re.sub(r"(?i)\(?\s*link\s+in\s+bio\s*!?\s*\)?", "", text)
     text = re.sub(r"(?i)\(?\s*(?:enlace|link)\s+en\s+la\s+bio\s*!?\s*\)?", "", text)
+    text = re.sub(r"(?i)\(?\s*link\s+na\s+bio\s*!?\s*\)?", "", text)
 
     # Clean up empty parens and normalize spaces
     text = re.sub(r"\(\s*\)", "", text)
@@ -936,6 +938,8 @@ def clean_tiktok_caption(caption: str, lang: str = "en") -> str:
     if "#fyp" not in text.lower():
         if norm_lang == "es":
             text = text.strip() + " #fyp #futboltiktok #parati"
+        elif norm_lang == "pt":
+            text = text.strip() + " #fyp #futeboltiktok #paravoce"
         else:
             text = text.strip() + " #fyp #footballtiktok #foryou"
 
@@ -969,6 +973,11 @@ def build_tiktok_caption(
         if norm_lang == "es":
             return clean_tiktok_caption(
                 f"¡Reto diario de fútbol! ¿Adivinas {target_name or 'la respuesta'}? ⚽ Juega en {play_url} #futbol #triviafutbol #playmaker",
+                lang=norm_lang,
+            )
+        if norm_lang == "pt":
+            return clean_tiktok_caption(
+                f"Desafio diário de futebol! Consegue adivinhar {target_name or 'a resposta'}? ⚽ Jogue em {play_url} #futebol #triviafutebol #playmaker",
                 lang=norm_lang,
             )
         return clean_tiktok_caption(

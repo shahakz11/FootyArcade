@@ -563,7 +563,9 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(res["ig_status"], "Dry Run")
         mock_matchup.assert_called_once_with(date_str="2026-12-20")
-        mock_render.assert_awaited_once_with("Eden Hazard", "Neymar", date_str="2026-12-20")
+        mock_render.assert_awaited_once_with(
+            "Eden Hazard", "Neymar", date_str="2026-12-20", lang="en"
+        )
 
     async def test_render_carousel_slides_async_defaults_to_operational_date(self):
         """render_carousel_slides_async uses get_operational_date() when date_str is omitted."""
@@ -1087,7 +1089,7 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
                         line.split("=", 1) for line in f.read().splitlines() if "=" in line
                     )
                 self.assertEqual(outputs["mode"], expected_mode)
-                self.assertNotIn("lang", outputs)
+                self.assertEqual(outputs["lang"], "en")
                 self.assertEqual(outputs["dry_run"], "false")
                 self.assertEqual(outputs["game"], "")
                 self.assertEqual(outputs["trigger_source"], "schedule")
@@ -1115,7 +1117,7 @@ class TestDailyShortsNativeScheduleParity(unittest.TestCase):
                     line.split("=", 1) for line in f.read().splitlines() if "=" in line
                 )
             self.assertEqual(dispatch_outputs["mode"], "this_and_that")
-            self.assertNotIn("lang", dispatch_outputs)
+            self.assertEqual(dispatch_outputs["lang"], "en")
             self.assertEqual(dispatch_outputs["dry_run"], "true")
             self.assertEqual(dispatch_outputs["fast"], "true")
             self.assertEqual(dispatch_outputs["trigger_source"], "manual")

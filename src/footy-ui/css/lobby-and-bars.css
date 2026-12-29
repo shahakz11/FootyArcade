@@ -1,7 +1,4 @@
-/* ── Glass card (for lobby) ───────────────────────────────── */
-#games-grid > [hidden] {
-  display: none;
-}
+/* ── Glass card (shared across lobby, hubs, and archive pages) ── */
 .glass-card {
   background: rgba(30, 41, 59, 0.4);
   backdrop-filter: blur(20px);
@@ -20,321 +17,6 @@
   transform: translateY(-4px);
 }
 
-/* ── Lobby Card Primary + Archive Sibling Layout ─────────── */
-.fa-lobby-game-card {
-  padding: 0;
-  overflow: hidden;
-}
-.fa-lobby-game-card[hidden],
-.fa-card-primary-link[hidden] {
-  display: none;
-}
-.fa-card-primary-link {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  flex: 1 1 auto;
-  padding: 24px 24px 16px;
-}
-.fa-card-archive-row {
-  border-top: 1px solid var(--fa-border-subtle);
-  padding: 4px 16px;
-}
-.fa-card-archive-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px;
-  font-family: var(--fa-font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.fa-card-archive-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.fa-card-archive-icon {
-  font-size: 14px;
-  line-height: 1;
-}
-.fa-card-archive-progress {
-  padding: 2px 7px;
-  border: 1px solid transparent;
-  font-size: 0.65rem;
-}
-
-/* ── Lobby Filter Bar & Card Format Cues ──────────────────── */
-.fa-lobby-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.fa-lobby-filters:empty,
-.fa-filter-pills::-webkit-scrollbar {
-  display: none;
-}
-.fa-filter-pills-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.fa-filter-pills {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  overflow-x: auto;
-  padding: 4px;
-  scrollbar-width: none;
-}
-.fa-filter-pills-cue {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: 4px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  color: var(--fa-text-muted);
-  background: linear-gradient(
-    90deg,
-    rgba(var(--fa-bg-rgb, 248, 250, 252), 0) 0%,
-    rgb(var(--fa-bg-rgb, 248, 250, 252)) 52%,
-    rgb(var(--fa-bg-rgb, 248, 250, 252)) 100%
-  );
-}
-.fa-filter-pills-wrap.has-overflow-right .fa-filter-pills-cue {
-  opacity: 1;
-}
-.fa-filter-pills-chevron {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-.fa-filter-chip,
-.fa-filter-toggle {
-  border-radius: 9999px;
-  border: 1px solid var(--fa-border-default);
-  background: var(--fa-surface-elevated-bg);
-  color: var(--fa-text-muted);
-  font-weight: 500;
-  line-height: 1.25;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    background-color 0.2s,
-    color 0.2s,
-    box-shadow 0.2s;
-}
-.fa-filter-chip {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 8px 14px;
-  font-size: 0.78rem;
-}
-.fa-filter-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 5px 12px;
-  font-size: 0.74rem;
-  box-sizing: border-box;
-}
-@media (max-width: 640px), (pointer: coarse) {
-  .fa-filter-chip,
-  .fa-filter-toggle {
-    min-width: 44px;
-    min-height: 44px;
-    box-sizing: border-box;
-  }
-}
-.fa-filter-chip:hover,
-.fa-filter-toggle:hover {
-  color: var(--fa-text-strong);
-  border-color: var(--fa-border-strong);
-}
-.fa-filter-chip.is-active,
-.fa-filter-toggle.is-active {
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  border-color: var(--fa-correct-hex);
-  color: var(--fa-correct-hex);
-}
-.fa-filter-chip.is-active {
-  font-weight: 700;
-  box-shadow: 0 0 12px rgba(var(--fa-correct-rgb), 0.18);
-}
-.fa-filter-chip-2p {
-  gap: 6px;
-}
-.fa-filter-chip-2p-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.fa-2p-badge {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid rgba(168, 85, 247, 0.6);
-  background: rgba(168, 85, 247, 0.12);
-  color: #d8b4fe;
-}
-html[data-theme='light'] .fa-2p-badge {
-  border-color: rgba(126, 34, 206, 0.45);
-  background: rgba(147, 51, 234, 0.1);
-  color: #6b21a8;
-}
-html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
-  border-color: #581c87;
-  color: #581c87;
-  background: rgba(126, 34, 206, 0.14);
-}
-.fa-filter-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-.fa-lobby-heading {
-  margin: 0;
-  font-family: var(--fa-font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--fa-text-muted);
-  white-space: nowrap;
-}
-.fa-filter-meta-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-@media (max-width: 640px) {
-  .fa-lobby-filters {
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-  .fa-filter-meta {
-    flex-wrap: nowrap;
-    gap: 4px;
-  }
-  .fa-lobby-heading {
-    font-size: 0.625rem;
-    letter-spacing: 0.04em;
-    min-width: 0;
-  }
-  .fa-filter-meta-controls {
-    gap: 5px;
-    flex-shrink: 0;
-  }
-  .fa-filter-toggle {
-    padding: 4px 8px;
-    gap: 3px;
-    font-size: 0.68rem;
-    white-space: nowrap;
-  }
-  .fa-filter-count {
-    font-size: 0.62rem;
-    white-space: nowrap;
-  }
-  .fa-filter-count[data-compact-count] {
-    font-size: 0;
-  }
-  .fa-filter-count[data-compact-count]::after {
-    content: attr(data-compact-count);
-    font-size: 0.64rem;
-  }
-}
-@media (max-width: 360px) {
-  .fa-lobby-filters {
-    gap: 4px;
-    margin-bottom: 8px;
-  }
-  .fa-lobby-heading {
-    font-size: 0.575rem;
-    letter-spacing: 0.02em;
-  }
-  .fa-filter-meta-controls {
-    gap: 4px;
-  }
-  .fa-filter-toggle {
-    padding: 4px 6px;
-    font-size: 0.64rem;
-  }
-  .fa-filter-count[data-compact-count]::after {
-    font-size: 0.58rem;
-  }
-  .fa-card-primary-link {
-    padding: 12px 14px 10px;
-  }
-  .fa-card-primary-link > .space-y-4 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 0.45rem;
-  }
-  .fa-lobby-card-icon {
-    font-size: 1.5rem;
-    padding: 6px;
-  }
-  .fa-card-primary-link p.fa-wrap-card-copy {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 0.78rem;
-    line-height: 1.3;
-  }
-  .fa-card-format-cue {
-    margin-top: 4px;
-    font-size: 0.65rem;
-  }
-  .fa-card-primary-link > div:last-child {
-    padding-top: 8px;
-    margin-top: 8px;
-  }
-}
-.fa-filter-check {
-  font-size: 14px;
-  line-height: 1;
-  opacity: 0.55;
-}
-.fa-filter-toggle.is-active .fa-filter-check {
-  opacity: 1;
-}
-.fa-filter-count,
-.fa-card-format-cue {
-  font-family: var(--fa-font-mono);
-  font-size: 0.7rem;
-  color: var(--fa-text-muted);
-}
-.fa-card-format-cue {
-  margin-top: 10px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.fa-filter-chip:focus-visible,
-.fa-filter-toggle:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb));
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
-}
-
 /* ── Open Challenge Trigger Controls ──────────────────────── */
 .fa-oc-lobby-btn svg {
   width: 14px;
@@ -342,6 +24,13 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
   flex-shrink: 0;
 }
 .fa-oc-lobby-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 36px;
+  line-height: 1.25;
+  cursor: pointer;
   color: var(--fa-partial-text);
   border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
   background: rgba(var(--fa-partial-rgb), 0.14);
@@ -351,6 +40,16 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.fa-oc-lobby-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb));
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-oc-lobby-btn:hover,
 .fa-oc-lobby-btn.is-active,

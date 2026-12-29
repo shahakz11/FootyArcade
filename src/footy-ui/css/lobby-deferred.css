@@ -7,4 +7,5 @@
  * by `npm run build:runtime`.
  */
 
+@import './streak-risk-banner.css';
 @import './lobby-secondary.css';

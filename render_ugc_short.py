@@ -145,9 +145,18 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
         }
 
 
+def _norm_ugc_lang(lang: str | None = "en") -> str:
+    raw = str(lang or "en").strip().replace("_", "-").lower()
+    if raw == "es" or raw.startswith("es-"):
+        return "es"
+    if raw == "pt" or raw.startswith("pt-"):
+        return "pt"
+    return "en"
+
+
 def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     """Builds the 1080x1920 RGBA typography overlay for UGC shorts strictly inside safe zones."""
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_ugc_lang(lang)
 
     static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
     draw = ImageDraw.Draw(static_overlay)
@@ -204,7 +213,9 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
 
     # 1. TOP HEADER (strictly below SAFE_TOP = 240)
     _fit_and_draw(
-        "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST",
+        "TEST DE FÚTBOL"
+        if norm_lang == "es"
+        else ("TESTE DE FUTEBOL" if norm_lang == "pt" else "BALL KNOWLEDGE TEST"),
         460,
         max_size=62,
         min_size=36,
@@ -214,25 +225,35 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
         max_lines=1,
     )
 
-    main_max_size = 50 if norm_lang == "es" else 54
-    highlight_max_size = 58 if norm_lang == "es" else 62
-    seed_max_size = 50 if norm_lang == "es" else 54
+    main_max_size = 50 if norm_lang in ("es", "pt") else 54
+    highlight_max_size = 58 if norm_lang in ("es", "pt") else 62
+    seed_max_size = 50 if norm_lang in ("es", "pt") else 54
     sub_prompt = (
         "que nadie más dirá en comentarios"
         if norm_lang == "es"
-        else "no one else in the comments will say"
+        else (
+            "que ninguém mais vai dizer nos comentários"
+            if norm_lang == "pt"
+            else "no one else in the comments will say"
+        )
     )
     seed_text = (
         f"Empiezo yo... {data['seed_player']}"
         if norm_lang == "es"
-        else f"I'll start... {data['seed_player']}"
+        else (
+            f"Eu começo... {data['seed_player']}"
+            if norm_lang == "pt"
+            else f"I'll start... {data['seed_player']}"
+        )
     )
     cta_top_guard = SAFE_BOTTOM - 285  # Keep seed line clear of CTA footer at SAFE_BOTTOM - 240
 
     # 2. MAIN PROMPT
     if data["mode"] == "player_chain" and not data.get("is_country"):
         b1 = _fit_and_draw(
-            "Nombra UN jugador" if norm_lang == "es" else "Name ONE player",
+            "Nombra UN jugador"
+            if norm_lang == "es"
+            else ("Cite UM jogador" if norm_lang == "pt" else "Name ONE player"),
             635,
             max_size=main_max_size,
             min_size=28,
@@ -241,7 +262,9 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
             max_lines=1,
         )
         b2 = _fit_and_draw(
-            "que jugó en AMBOS" if norm_lang == "es" else "who played for BOTH",
+            "que jugó en AMBOS"
+            if norm_lang == "es"
+            else ("que jogou nos DOIS" if norm_lang == "pt" else "who played for BOTH"),
             715,
             max_size=main_max_size,
             min_size=28,
@@ -253,7 +276,11 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
         clubs_text = (
             f"{data['entity_1']} y {data['entity_2']}"
             if norm_lang == "es"
-            else f"{data['entity_1']} & {data['entity_2']}"
+            else (
+                f"{data['entity_1']} e {data['entity_2']}"
+                if norm_lang == "pt"
+                else f"{data['entity_1']} & {data['entity_2']}"
+            )
         )
         b3 = _fit_and_draw(
             clubs_text,
@@ -335,7 +362,9 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
 
     # 3. CTA FOOTER + VISIBLE PLAYMAKER.BEST LINE (strictly above caption safe zone & SAFE_BOTTOM = 1520)
     _fit_and_draw(
-        "Deja el tuyo en comentarios" if norm_lang == "es" else "Drop yours in the comments",
+        "Deja el tuyo en comentarios"
+        if norm_lang == "es"
+        else ("Deixe o seu nos comentários" if norm_lang == "pt" else "Drop yours in the comments"),
         SAFE_BOTTOM - 240,
         max_size=40,
         min_size=24,
@@ -347,9 +376,13 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     _fit_and_draw(
         f"JUEGA DIARIO EN {get_cta_display_url('es', uppercase=True)}"
         if norm_lang == "es"
-        else f"PLAY DAILY AT {get_cta_display_url('en', uppercase=True)}",
+        else (
+            f"JOGUE DIÁRIO EM {get_cta_display_url('pt', uppercase=True)}"
+            if norm_lang == "pt"
+            else f"PLAY DAILY AT {get_cta_display_url('en', uppercase=True)}"
+        ),
         SAFE_BOTTOM - 175,
-        max_size=34 if norm_lang == "es" else 36,
+        max_size=34 if norm_lang in ("es", "pt") else 36,
         min_size=22,
         role="data",
         fill_color=DARK_EMERALD_RGBA,
@@ -370,7 +403,7 @@ def render_ugc_video(
     lang="en",
 ):
     """Renders authentic clean white text over background video with mixed music bed and SFX."""
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_ugc_lang(lang)
 
     if not bg_video_path or not os.path.exists(bg_video_path):
         raise FileNotFoundError(f"❌ Background video file not found: {bg_video_path}")
@@ -435,7 +468,7 @@ def generate_social_copy(data, lang="en"):
     """Generates viral Instagram/TikTok captions with clean Playmaker domain CTAs."""
     from scripts.social_config import format_platform_cta_url
 
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = _norm_ugc_lang(lang)
     mode = data.get("mode") or "player_chain"
     play_url = format_platform_cta_url(
         platform="instagram",
@@ -444,6 +477,39 @@ def generate_social_copy(data, lang="en"):
         game_id=mode,
         lang=norm_lang,
     )
+    if norm_lang == "pt":
+        if mode == "player_chain":
+            if data.get("is_country"):
+                flag = data.get("flag") or get_country_flag(data["entity_2"])
+                lead = format_ugc_nationality_caption_lead(
+                    data["entity_1"], data["entity_2"], lang="pt"
+                )
+                return (
+                    f"{flag} {lead} "
+                    f"que NINGUÉM MAIS vai dizer nos comentários.\n\n"
+                    f"Eu começo... {data['seed_player']}\n\n"
+                    f"Deixe o seu abaixo 👇⚽️\n\n"
+                    f"Jogue o desafio completo de Cadeia de Jogadores hoje em {play_url} (link na bio)\n\n"
+                    f"#futebol #quizdefutebol #triviafutebol #laliga #premierleague #seriea #championsleague #reels"
+                )
+            return (
+                f"Cite UM jogador que jogou pelos DOIS: {data['entity_1']} e {data['entity_2']} "
+                f"que NINGUÉM MAIS vai dizer nos comentários.\n\n"
+                f"Eu começo... {data['seed_player']}\n\n"
+                f"Deixe o seu abaixo 👇⚽️\n\n"
+                f"Jogue o desafio completo de Cadeia de Jogadores hoje em {play_url} (link na bio)\n\n"
+                f"#futebol #quizdefutebol #triviafutebol #laliga #premierleague #seriea #championsleague #reels"
+            )
+        flag = data.get("flag") or get_country_flag(data["entity_2"])
+        lead = format_ugc_nationality_caption_lead(data["entity_1"], data["entity_2"], lang="pt")
+        return (
+            f"{flag} {lead} "
+            f"que NINGUÉM MAIS vai dizer nos comentários.\n\n"
+            f"Eu começo... {data['seed_player']}\n\n"
+            f"Deixe o seu abaixo 👇⚽️\n\n"
+            f"Jogue o desafio completo de Passaporte FC hoje em {play_url} (link na bio)\n\n"
+            f"#futebol #quizdefutebol #triviafutebol #barcelona #realmadrid #championsleague #reels"
+        )
     if norm_lang == "es":
         if mode == "player_chain":
             if data.get("is_country"):
@@ -536,8 +602,8 @@ def main():
         "--lang",
         type=str,
         default="en",
-        choices=["en", "es"],
-        help="Language for on-screen text and post metadata (en or es)",
+        choices=["en", "es", "pt"],
+        help="Language for on-screen text and post metadata (en, es, or pt)",
     )
     parser.add_argument(
         "--upload",
@@ -555,7 +621,7 @@ def main():
 
     if not args.output:
         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
-        lang_suffix = "_es" if args.lang == "es" else ""
+        lang_suffix = f"_{args.lang}" if args.lang in ("es", "pt") else ""
         filename = f"ugc_rarity_{args.game}_day{data['game_day']}{lang_suffix}.mp4"
         output_path = os.path.join(BASE_DIR, "output_shorts", filename)
     else:

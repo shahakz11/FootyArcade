@@ -1286,6 +1286,13 @@ async function runTests() {
           for (let i = 0; i < 6; i++) await Promise.resolve();
           await new Promise((r) => realSetTimeout(r, 30));
         };
+        const waitFor = async (predicate, timeoutMs = 1500) => {
+          const deadline = Date.now() + timeoutMs;
+          while (!predicate() && Date.now() < deadline) {
+            await new Promise((r) => realSetTimeout(r, 10));
+          }
+          for (let i = 0; i < 6; i++) await Promise.resolve();
+        };
         Object.defineProperty(globalThis, 'navigator', {
           value: {
             language: 'en-US',
@@ -1341,6 +1348,9 @@ async function runTests() {
         }
 
         await import(${JSON.stringify(entryUrl)});
+        if (opts.headBuffer?.type === 'beforeinstallprompt') {
+          await waitFor(() => Boolean(doc.getElementById('fa-pwa-banner-wrap')));
+        }
         await flush();
 
         const countInstalledEvents = () => {
@@ -1378,17 +1388,17 @@ async function runTests() {
           };
           dispatchWin('beforeinstallprompt', ev);
           result.preventedSync = prevented;
-          await flush();
+          await waitFor(() => Boolean(doc.getElementById('fa-pwa-banner-wrap')));
           result.hasBannerAfterAction = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
           const btn = doc.getElementById('fa-pwa-btn-install');
           if (btn) await btn.click();
-          await flush();
+          await waitFor(() => !doc.getElementById('fa-pwa-banner-wrap'));
           result.hasBannerAfterInstallClick = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
           result.dismissedKeyAfterClick = localStorage.getItem('playmaker_pwa_dismissed');
         } else if (opts.action === 'click-install-buffered') {
           const btn = doc.getElementById('fa-pwa-btn-install');
           if (btn) await btn.click();
-          await flush();
+          await waitFor(() => !doc.getElementById('fa-pwa-banner-wrap'));
           result.promptCalls = bufferedPromptCalls;
           result.hasBannerAfterInstallClick = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
           result.dismissedKeyAfterClick = localStorage.getItem('playmaker_pwa_dismissed');
@@ -1397,7 +1407,7 @@ async function runTests() {
         } else if (opts.action === 'run-ios-timer') {
           const timer = timeouts.find((t) => t.delay === 2500);
           if (timer) timer.fn();
-          await flush();
+          await waitFor(() => Boolean(doc.getElementById('fa-pwa-banner-wrap')));
           result.hasBannerAfterAction = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
         } else if (opts.action === 'appinstalled') {
           dispatchWin('appinstalled');
