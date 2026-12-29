@@ -56,6 +56,7 @@ export {
   enablePushReminders,
   updatePushReminderSchedule,
   disablePushReminders,
+  syncPushPlayedToday,
   trackPushLanding,
 } from './reminders.js';
 
@@ -900,7 +901,10 @@ export function openSettingsModal(triggerEl, opts = {}) {
   if (opts?.focusSection === 'reminders') {
     const remindersSec = modal.querySelector('#fa-settings-reminders');
     remindersSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
-    modal.querySelector('#fa-reminder-time-input')?.focus?.();
+    const pushToggle = modal.querySelector('#fa-toggle-push-reminders');
+    const canFocusPushToggle =
+      pushToggle && !pushToggle.disabled && pushToggle.getAttribute?.('aria-disabled') !== 'true';
+    (canFocusPushToggle ? pushToggle : modal.querySelector('#fa-reminder-time-input'))?.focus?.();
   } else if (opts?.focusSection === 'backup') {
     const backupSec = modal.querySelector('#fa-backup-section');
     backupSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
