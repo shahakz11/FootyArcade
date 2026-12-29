@@ -47,6 +47,10 @@ function getCanonicalHtmlPathname(pathname) {
   return pathname.replace(/^(\/(?:(?:es|pt)\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
 }
 
+function isGamesCatalogPathname(pathname) {
+  return pathname === '/games.json' || pathname.endsWith('/games.json');
+}
+
 function trackCacheWrite(event, promise) {
   if (typeof event.waitUntil === 'function') {
     event.waitUntil(promise.catch(() => {}));
@@ -152,16 +156,23 @@ async function handleCacheDailyPack(data, event) {
         const results = await Promise.allSettled(
           batch.map(async (urlObj) => {
             const isHtml = urlObj.pathname.endsWith('.html') || urlObj.pathname.endsWith('/');
+            const isGamesCatalog = isGamesCatalogPathname(urlObj.pathname);
+            const isDailyMutable = isHtml || isGamesCatalog;
             const cacheKey = isHtml
               ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
-              : urlObj.href;
-            if (!isHtml) {
+              : isGamesCatalog
+                ? urlObj.origin + urlObj.pathname
+                : urlObj.href;
+            if (!isDailyMutable) {
               const existing = await cache.match(cacheKey);
               if (existing && existing.status === 200) {
                 return true;
               }
             }
-            const response = await fetch(urlObj.href, isHtml ? { cache: 'no-cache' } : undefined);
+            const response = await fetch(
+              urlObj.href,
+              isDailyMutable ? { cache: 'no-cache' } : undefined
+            );
             if (!response || response.status !== 200) {
               return false;
             }
@@ -596,7 +607,7 @@ self.addEventListener('fetch', (event) => {
 
   // 2a. Network-First keyed by canonical pathname for games.json so UTC midnight rollovers
   // serve fresh daily catalog metadata immediately while preserving offline cache fallback.
-  const isGamesCatalog = url.pathname === '/games.json' || url.pathname.endsWith('/games.json');
+  const isGamesCatalog = isGamesCatalogPathname(url.pathname);
 
   if (isGamesCatalog) {
     const canonicalCatalogKey = url.origin + url.pathname;
