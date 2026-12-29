@@ -1523,7 +1523,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
     def test_more_or_less_game_start_preconsent_session_storage_and_archive_day0_guard(self):
         """Verify detectGameStart uses #btn-more/#btn-less, preConsentQueue persists in sessionStorage, and days_ago<=0 skips archive_replay_click."""
-        for rel_path in ("src/footy-ui/js/analytics.js", "games/footy-ui.js"):
+        for rel_path in ("src/footy-ui/js/gameplay-boot.js", "games/footy-ui.js"):
             with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                 content = f.read()
 
@@ -1537,11 +1537,26 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 content,
                 f'{rel_path} must remove dead button[onclick*="reveal"] selector',
             )
+
+        for rel_path in ("src/footy-ui/js/analytics.js", "games/footy-ui.js"):
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertNotIn(
+                'button[onclick*="reveal"]',
+                content,
+                f'{rel_path} must remove dead button[onclick*="reveal"] selector',
+            )
             self.assertIn(
                 "fa_pre_consent_queue",
                 content,
                 f"{rel_path} must persist preConsentQueue in sessionStorage",
             )
+
+        for rel_path in ("src/footy-ui/js/delegated-analytics.js", "games/footy-ui.js"):
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
+                content = f.read()
+
             self.assertRegex(
                 content,
                 r"if\s*\(\s*daysAgo\s*<=\s*0\s*\)\s*return;",
