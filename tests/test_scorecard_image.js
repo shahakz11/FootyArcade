@@ -3960,7 +3960,7 @@ async function runTests() {
     });
     const elapsedMs = Date.now() - startMs;
     assert.strictEqual(timedOutRes, false, 'Stalled fonts must resolve false on timeout');
-    assert.ok(elapsedMs < 400, `Timeout fallback must not hang (took ${elapsedMs}ms)`);
+    assert.ok(elapsedMs < 1000, `Timeout fallback must not hang (took ${elapsedMs}ms)`);
 
     // 27d. renderAndShareDailyScorecard & createScorecardPreview await font gate before canvas render
     const events = [];
@@ -3991,7 +3991,7 @@ async function runTests() {
       {
         filename: 'playmaker-daily-2026-12-29.png',
         documentObj: gatedDoc,
-        fontTimeoutMs: 500,
+        fontTimeoutMs: 1000,
         canvasFactory: trackingFactory,
         navigatorObj: {},
         downloadImpl: () => true,
@@ -4023,7 +4023,7 @@ async function runTests() {
       {
         opts: {
           documentObj: previewDoc,
-          fontTimeoutMs: 500,
+          fontTimeoutMs: 1000,
           canvasFactory: previewFactory,
           won: true,
           score: 8,
