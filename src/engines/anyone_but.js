@@ -1,3 +1,11 @@
+const tr = (key, fallback, vars) => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function') {
+    return FootyI18n.tr(key, fallback, vars);
+  }
+  if (!vars || typeof fallback !== 'string') return fallback;
+  return fallback.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+};
+
 const GAME_ID = 'anyone_but';
 const ACCENT_HEX = '#ff94b8';
 const INITIAL_LIVES = 5;
@@ -335,9 +343,8 @@ FootyUI.bootGamePermalink(
           ? FootyUI.FootyCatalog.findCached('players', name)
           : null);
       const nat = p && p.Nationality ? p.Nationality : '';
-      const isEs = FootyUI.isSpanishLocale();
       const natDisplay = nat
-        ? isEs && typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
+        ? typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
           ? FootyI18n.translateNationality(nat)
           : nat
         : '';
@@ -381,8 +388,7 @@ FootyUI.bootGamePermalink(
         renderTables();
       }
       saveCurrentProgress();
-      const isEs = FootyUI.isSpanishLocale();
-      FootyUI.toast(isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡', 'info', {
+      FootyUI.toast(tr('toast_hint_revealed', 'Hint revealed! 💡'), 'info', {
         silentAnnounce: true,
       });
       FootyUI.announceHint(getHintText(ans));
@@ -901,7 +907,6 @@ FootyUI.bootGamePermalink(
       if (!rawVal) return;
 
       const normRaw = normalizePlayerName(rawVal);
-      const isEs = FootyUI.isSpanishLocale();
 
       // Validate against unsolved board targets first, then excluded/solved, then catalog
       const selected =
@@ -981,9 +986,7 @@ FootyUI.bootGamePermalink(
       // CHECK 1: Excluded Player Trap (friendly reminder, no life lost)
       if (isExcludedPlayer(matchCandidate)) {
         FootyUI.toast(
-          isEs
-            ? `🚫 ¡Ese es el jugador del día! (Cualquiera menos...)`
-            : `🚫 That's the player of the day! (Anyone but...)`,
+          tr('ab_excluded_toast', "🚫 That's the player of the day! (Anyone but...)"),
           'info'
         );
         return;
@@ -1010,7 +1013,9 @@ FootyUI.bootGamePermalink(
           });
         }
         FootyUI.toast(
-          isEs ? `¡Ya adivinaste a ${canonicalName}!` : `Already guessed ${canonicalName}!`,
+          tr('ab_already_guessed', `Already guessed ${canonicalName}!`, {
+            name: canonicalName,
+          }),
           'info'
         );
         return;
@@ -1074,14 +1079,18 @@ FootyUI.bootGamePermalink(
 
         if (matchedTableIndices.length > 1) {
           FootyUI.toast(
-            isEs
-              ? `🔥 ¡MULTI-ACIERTO! ¡${canonicalName} completó casillas en ${matchedTableIndices.length} tablas!`
-              : `🔥 MULTI-HIT! ${canonicalName} solved slots in ${matchedTableIndices.length} tables!`,
+            tr(
+              'ab_multi_hit',
+              `🔥 MULTI-HIT! ${canonicalName} solved slots in ${matchedTableIndices.length} tables!`,
+              { name: canonicalName, count: matchedTableIndices.length }
+            ),
             'success'
           );
         } else {
           FootyUI.toast(
-            isEs ? `✅ ¡Correcto: ${canonicalName}!` : `✅ Correct: ${canonicalName}!`,
+            tr('ab_correct_toast', `✅ Correct: ${canonicalName}!`, {
+              name: canonicalName,
+            }),
             'success'
           );
         }
@@ -1097,9 +1106,9 @@ FootyUI.bootGamePermalink(
             guess: canonicalName,
           });
           FootyUI.toast(
-            isEs
-              ? `${canonicalName} no encaja en las tablas activas.`
-              : `${canonicalName} doesn't fit any active table.`,
+            tr('ab_wrong_toast', `${canonicalName} doesn't fit any active table.`, {
+              name: canonicalName,
+            }),
             'error'
           );
           if (pnpRes?.ended) endGame(false);
@@ -1155,10 +1164,12 @@ FootyUI.bootGamePermalink(
 
         FootyUI.showFeedback({
           isCorrect: false,
-          title: isEs ? 'JUGADOR INCORRECTO' : 'INCORRECT GUESS',
-          message: isEs
-            ? `${canonicalName} no encaja en las tablas activas. Perdiste 1 vida.`
-            : `${canonicalName} doesn't fit any active table. Lost 1 life.`,
+          title: tr('ab_wrong_title', 'INCORRECT GUESS'),
+          message: tr(
+            'ab_wrong_msg',
+            `${canonicalName} doesn't fit any active table. Lost 1 life.`,
+            { name: canonicalName }
+          ),
           guess: canonicalName,
           player_id:
             matchCandidate && typeof matchCandidate === 'object' && matchCandidate.player_id != null
@@ -1351,6 +1362,10 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(matched, res) {
+      const tr = (k, fb, v) =>
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+          ? FootyI18n.tr(k, fb, v)
+          : fb;
       if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
         return false;
       }
@@ -1423,20 +1438,22 @@ FootyUI.bootGamePermalink(
             : matchedPid || normalizePlayerName(matchedName);
         if (guessKey) guessedPlayers.add(guessKey);
 
-        const isEs = FootyUI.isSpanishLocale();
         if (assignedTableIndices.length > 1) {
           FootyUI.toast(
-            isEs
-              ? `🔥 VAR Aprobado: ¡"${matchedName}" completó casillas en ${assignedTableIndices.length} tablas!`
-              : `🔥 VAR Overruled: "${matchedName}" solved slots in ${assignedTableIndices.length} tables!`,
+            tr(
+              'ab_var_multi',
+              `🔥 VAR Overruled: "${matchedName}" solved slots in ${assignedTableIndices.length} tables!`,
+              { name: matchedName, count: assignedTableIndices.length }
+            ),
             'success'
           );
         } else {
           const tblNum = assignedTableIndices[0] + 1;
           FootyUI.toast(
-            isEs
-              ? `✅ VAR Aprobado: ¡"${matchedName}" añadido a la Tabla ${tblNum}!`
-              : `✅ VAR Overruled: "${matchedName}" added to Table ${tblNum}!`,
+            tr('ab_var_single', `✅ VAR Overruled: "${matchedName}" added to Table ${tblNum}!`, {
+              name: matchedName,
+              num: tblNum,
+            }),
             'success'
           );
         }
@@ -1702,23 +1719,23 @@ FootyUI.bootGamePermalink(
       bitLinks,
       isRestore,
     }) {
-      const isEs = FootyUI.isSpanishLocale();
-
-      let modalTitle = isEs ? '¡PARTIDA TERMINADA!' : 'PUZZLE OVER!';
-      let modalMsg = isEs
-        ? `Completaste ${totalSolved} de ${totalTarget} casillas válidas.`
-        : `You solved ${totalSolved} of ${totalTarget} qualifying slots.`;
+      let modalTitle = tr('ab_over_title', 'PUZZLE OVER!');
+      let modalMsg = tr(
+        'ab_over_msg',
+        `You solved ${totalSolved} of ${totalTarget} qualifying slots.`,
+        { solved: totalSolved, total: totalTarget }
+      );
 
       if (isFullWin) {
-        modalTitle = isEs ? '¡TABLAS CONQUISTADAS!' : 'ALL TABLES CONQUERED!';
-        modalMsg = isEs
-          ? '¡Brillante! Encontraste a todos los jugadores válidos.'
-          : 'Brilliant! You found all qualifying players!';
+        modalTitle = tr('ab_win_title', 'ALL TABLES CONQUERED!');
+        modalMsg = tr('ab_win_msg', 'Brilliant! You found all qualifying players!');
       } else if (isPartial) {
-        modalTitle = isEs ? '¡TABLAS SUPERADAS!' : 'TABLES SURVIVED!';
-        modalMsg = isEs
-          ? `¡Gran esfuerzo! Superaste más del 50% de las casillas (${totalSolved}/${totalTarget})!`
-          : `Solid effort! You completed over 50% of the targets (${totalSolved}/${totalTarget})!`;
+        modalTitle = tr('ab_partial_title', 'TABLES SURVIVED!');
+        modalMsg = tr(
+          'ab_partial_msg',
+          `Solid effort! You completed over 50% of the targets (${totalSolved}/${totalTarget})!`,
+          { solved: totalSolved, total: totalTarget }
+        );
       }
 
       modal.show({
