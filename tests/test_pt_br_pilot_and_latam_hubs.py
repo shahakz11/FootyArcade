@@ -575,6 +575,103 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                     self.assertIn("· Quiz Diário de Artilheiros", html_text)
                     self.assertNotIn("· Daily Football Artilheiros Quiz", html_text)
 
+        # Scan <head> metadata, <script type="application/ld+json"> blocks, and embedded
+        # game payload scripts (including DAILY_THISANDTHAT_GAME) across all pt/**/*.html pages.
+        pt_all_html_pages = sorted((REPO_ROOT / "pt").rglob("*.html"))
+        self.assertGreaterEqual(len(pt_all_html_pages), 112)
+
+        head_re = re.compile(r"<head[^>]*>([\s\S]*?)</head>", re.IGNORECASE)
+        title_re = re.compile(r"<title[^>]*>([\s\S]*?)</title>", re.IGNORECASE)
+        meta_content_re = re.compile(
+            r'<meta\s+[^>]*(?:name|property)=["\']'
+            r"(?:description|keywords|og:title|og:description|twitter:title|twitter:description)"
+            r'["\'][^>]*content=["\']([^"\']*)["\']',
+            re.IGNORECASE,
+        )
+        jsonld_re = re.compile(
+            r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>([\s\S]*?)</script>',
+            re.IGNORECASE,
+        )
+        en_month_year_re = re.compile(
+            r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d\d\b"
+        )
+        en_head_bleed_re = re.compile(
+            r"\b("
+            r"Daily Football|How to Play|Guess the Mystery|Top Transfers|Club Connect|"
+            r"Player Chain|Played With|More or Less|Anyone But|This & That|"
+            r"Transfer Destination|Passport FC|Daily Guess the"
+            r")\b"
+        )
+        tat_payload_re = re.compile(r"DAILY_THISANDTHAT_GAME\s*=\s*(\{.*?\});")
+        en_tat_prefix_re = re.compile(
+            r"^(?:Played for |Won the |Represented |Scored |Born in |Managed )",
+            re.IGNORECASE,
+        )
+
+        head_leaks: list[tuple[str, str]] = []
+        jsonld_leaks: list[tuple[str, str]] = []
+        tat_payload_leaks: list[tuple[str, str]] = []
+
+        for page_path in pt_all_html_pages:
+            rel = page_path.relative_to(REPO_ROOT).as_posix()
+            html_text = page_path.read_text(encoding="utf-8")
+
+            head_match = head_re.search(html_text)
+            if head_match:
+                head_html = head_match.group(1)
+                title_match = title_re.search(head_html)
+                if title_match:
+                    title_val = title_match.group(1).strip()
+                    if en_head_bleed_re.search(title_val) or en_month_year_re.search(title_val):
+                        head_leaks.append((rel, f"title={title_val!r}"))
+                for meta_val in meta_content_re.findall(head_html):
+                    if en_head_bleed_re.search(meta_val) or en_month_year_re.search(meta_val):
+                        head_leaks.append((rel, f"meta={meta_val[:120]!r}"))
+
+            for block in jsonld_re.findall(html_text):
+                month_hit = en_month_year_re.search(block)
+                if month_hit:
+                    jsonld_leaks.append((rel, f"date={month_hit.group(0)!r}"))
+                    continue
+                bleed_hit = en_head_bleed_re.search(block)
+                if bleed_hit:
+                    jsonld_leaks.append((rel, f"text={bleed_hit.group(0)!r}"))
+
+            if page_path.parent == REPO_ROOT / "pt" / "games" and page_path.name.startswith(
+                "this_and_that"
+            ):
+                tat_match = tat_payload_re.search(html_text)
+                if not tat_match:
+                    tat_payload_leaks.append((rel, "missing DAILY_THISANDTHAT_GAME"))
+                else:
+                    payload = json.loads(tat_match.group(1))
+                    for pt_field, en_field in (
+                        ("statement_a_pt", "statement_a"),
+                        ("statement_b_pt", "statement_b"),
+                    ):
+                        pt_val = str(payload.get(pt_field, "")).strip()
+                        en_val = str(payload.get(en_field, "")).strip()
+                        if not pt_val:
+                            tat_payload_leaks.append((rel, f"empty {pt_field}"))
+                        elif pt_val == en_val or en_tat_prefix_re.search(pt_val):
+                            tat_payload_leaks.append((rel, f"{pt_field}={pt_val!r}"))
+
+        self.assertEqual(
+            head_leaks,
+            [],
+            f"English bleed in <head> metadata across pt/**/*.html: {head_leaks[:10]}",
+        )
+        self.assertEqual(
+            jsonld_leaks,
+            [],
+            f"English bleed in JSON-LD <script> blocks across pt/**/*.html: {jsonld_leaks[:10]}",
+        )
+        self.assertEqual(
+            tat_payload_leaks,
+            [],
+            f"English bleed in embedded DAILY_THISANDTHAT_GAME payloads: {tat_payload_leaks[:10]}",
+        )
+
     def test_locale_aware_path_depth_supports_pt_and_es(self):
         """Shared templates and runtime JS helpers must resolve two-level depth for both /es/ and /pt/."""
         linem_up_tmpl = (REPO_ROOT / "templates" / "linem_up_template.html").read_text(

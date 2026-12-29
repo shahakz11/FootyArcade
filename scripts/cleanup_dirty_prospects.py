@@ -91,12 +91,32 @@ def _needs_brand_repair(company: str, domain: str, subject: str) -> bool:
     return sanitize_company_name(raw_company, domain) != raw_company.strip()
 
 
+_PT_TAB_TOKEN_RE = re.compile(r"(?:^|[\s\-_/])pt(?:[-_]br)?(?:$|[\s\-_/])", re.IGNORECASE)
+_ES_TAB_TOKEN_RE = re.compile(r"(?:^|[\s\-_/])es(?:$|[\s\-_/])", re.IGNORECASE)
+
+
+def _infer_tab_language(tab_name: str) -> str:
+    """Infers outreach language ('pt', 'es', or 'en') from a sheet tab name."""
+    norm = str(tab_name or "").strip().lower()
+    if (
+        "portuguese" in norm
+        or "português" in norm
+        or "portugues" in norm
+        or _PT_TAB_TOKEN_RE.search(norm)
+    ):
+        return "pt"
+    if "spanish" in norm or "español" in norm or "espanol" in norm or _ES_TAB_TOKEN_RE.search(norm):
+        return "es"
+    return "en"
+
+
 def evaluate_rows_for_cleanup(
     rows: list[dict[str, str]],
     *,
     tab_name: str = "Outreach - English",
 ) -> dict[str, Any]:
     """Evaluates outreach sheet rows and returns a dry-run remediation plan."""
+    tab_language = _infer_tab_language(tab_name)
     report: dict[str, Any] = {
         "dryRun": True,
         "tab": tab_name,
@@ -126,7 +146,7 @@ def evaluate_rows_for_cleanup(
 
         domain = _extract_row_domain(email, fallback_url)
         if domain and (
-            is_excluded_discovery_domain(domain)
+            is_excluded_discovery_domain(domain, language=tab_language)
             or any(
                 domain == blocked or domain.endswith(f".{blocked}")
                 for blocked in COMPETITOR_AND_INSTITUTIONAL_DOMAINS

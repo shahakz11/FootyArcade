@@ -83,6 +83,7 @@ MIN_NODE24_ACTION_MAJORS: dict[str, int] = {
 
 EXPECTED_CI_JOBS = (
     "python-stdlib-tests",
+    "localization-staging-seo-tests",
     "js-tests",
     "css-build-check",
     "video-engine-build",
@@ -113,6 +114,7 @@ PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
 }
 JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
     "python-stdlib-tests": set(),
+    "localization-staging-seo-tests": set(),
     "compile_and_stage": set(),
     "verify_daily_puzzles": set(),
     "verify_puzzle_integrity": set(),
@@ -1808,7 +1810,12 @@ class TestCiParity(unittest.TestCase):
             deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
 
         allowed_dual_gate_overlap: frozenset[str] = frozenset(
-            {"tests/test_pwa_manifest_and_metadata.py"}
+            {
+                "tests/test_pwa_manifest_and_metadata.py",
+                "tests/test_spanish_localization.py",
+                "tests/test_stage_hosting_dist.py",
+                "tests/test_seo_robots_sitemap.py",
+            }
         )
         overlap: list[str] = []
         for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
@@ -1874,6 +1881,39 @@ class TestCiParity(unittest.TestCase):
                 stdlib_targets,
                 f"{rel_path} must remain wired in python-stdlib-tests in .github/workflows/ci.yml",
             )
+
+    def test_localization_staging_and_seo_suites_promoted_to_pr_ci(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        self.assertIn("localization-staging-seo-tests", ci_blocks)
+        job_block = ci_blocks["localization-staging-seo-tests"]
+        self.assertIn(
+            "actions/setup-node@",
+            job_block,
+            "localization-staging-seo-tests must set up Node.js for i18n dictionary checks",
+        )
+        self.assertIn(
+            "fetch_daily.py --max-back-days 7",
+            job_block,
+            "localization-staging-seo-tests must compile daily puzzles before staging checks",
+        )
+        job_targets = {
+            (str(test_file.relative_to(REPO_ROOT)), cls_name)
+            for test_file, cls_name in _extract_python_test_targets(job_block)
+        }
+        for expected in (
+            ("tests/test_spanish_localization.py", None),
+            ("tests/test_pt_br_localization.py", None),
+            ("tests/test_stage_hosting_dist.py", None),
+            ("tests/test_seo_robots_sitemap.py", "TestSeoRobotsAndSitemap"),
+        ):
+            self.assertIn(
+                expected,
+                job_targets,
+                f"{expected} must be wired in localization-staging-seo-tests in .github/workflows/ci.yml",
+            )
+        ci_gate_block = ci_blocks["ci-gate"]
+        self.assertIn("localization-staging-seo-tests", ci_gate_block)
+        self.assertIn("needs.localization-staging-seo-tests.result != 'success'", ci_gate_block)
 
     def test_video_engine_build_enables_pip_cache_and_daily_shorts_aligns_caches(self):
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -2213,6 +2253,7 @@ class TestCiParity(unittest.TestCase):
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
         for job_id in (
             "python-stdlib-tests",
+            "localization-staging-seo-tests",
             "python-pipeline-tests",
             "video-engine-build",
             "playwright-e2e-shard",
