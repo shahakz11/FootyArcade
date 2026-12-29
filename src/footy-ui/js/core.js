@@ -109,8 +109,13 @@ export const getLocale = (l) => {
     g;
   if (p && _LOCALE_META[p]) return p;
   try {
-    const stored = typeof localStorage < 'u' ? _nl(localStorage.getItem('footy_lang')) : '';
-    return _LOCALE_META[stored] ? stored : 'en';
+    if (typeof localStorage < 'u') {
+      const primary = _nl(localStorage.getItem('playmaker_lang'));
+      if (_LOCALE_META[primary]) return primary;
+      const legacy = _nl(localStorage.getItem('footy_lang'));
+      if (_LOCALE_META[legacy]) return legacy;
+    }
+    return 'en';
   } catch {
     return 'en';
   }

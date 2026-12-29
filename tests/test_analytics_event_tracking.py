@@ -3505,10 +3505,15 @@ vm.runInContext(
   { filename: 'google-apps-script.js' }
 );
 
-const leagueMatch = analyticsSrc.match(/const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\('([^']+)'\)\s*\)/);
+const leagueMatch = analyticsSrc.match(/const\s+LEAGUE_SLUGS\s*=\s*new\s+Set\(\s*csv\(\s*'([^']+)'\s*\)\s*\)/);
 assert.ok(leagueMatch, 'Could not parse LEAGUE_SLUGS from src/footy-ui/js/analytics.js');
 const clientLeagueSlugs = leagueMatch[1].split(',').map((s) => s.trim()).filter(Boolean);
 assert.ok(clientLeagueSlugs.includes('europa-league'), 'Client LEAGUE_SLUGS must include europa-league');
+assert.ok(clientLeagueSlugs.includes('brasileirao'), 'Client LEAGUE_SLUGS must include brasileirao');
+assert.ok(
+  clientLeagueSlugs.includes('copa-libertadores'),
+  'Client LEAGUE_SLUGS must include copa-libertadores'
+);
 
 const serverLeagueSlugs = gasCtx.__PUBLIC_EVENT_URL_LEAGUE_SLUGS_;
 for (const slug of clientLeagueSlugs) {
@@ -3519,11 +3524,25 @@ for (const slug of clientLeagueSlugs) {
   );
 }
 assert.strictEqual(serverLeagueSlugs.mundial, true, 'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include mundial');
+assert.strictEqual(serverLeagueSlugs.brasileirao, true, 'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include brasileirao');
+assert.strictEqual(
+  serverLeagueSlugs['copa-libertadores'],
+  true,
+  'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include copa-libertadores'
+);
 
-// 2. Verify scrubEventUrl_() behavior across europa-league, unknown leagues, c= queries/hashes, and edge cases
+// 2. Verify scrubEventUrl_() behavior across europa-league, brasileirao, copa-libertadores, unknown leagues, c= queries/hashes, and edge cases
 assert.strictEqual(
   gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=europa-league'),
   'https://playmaker.best/games/linem_up.html?league=europa-league'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/pt/games/linem_up.html?league=brasileirao&utm_source=ig'),
+  'https://playmaker.best/pt/games/linem_up.html?league=brasileirao&utm_source=ig'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/pt/games/linem_up.html?league=copa-libertadores&league=AB12CD&fbclid=123'),
+  'https://playmaker.best/pt/games/linem_up.html?league=copa-libertadores'
 );
 assert.strictEqual(
   gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=Europa-League&utm_source=ig'),
