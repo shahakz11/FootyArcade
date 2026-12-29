@@ -78,13 +78,12 @@ const EXPECTED_CRITICAL_CSS_PARTIALS = [
 const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'deferred-tokens.css',
   'notifications.css',
-  'streak-risk-banner.css',
   'consent.css',
   'below-the-fold-reflow.css',
   'suggestions.css',
 ];
 
-const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['streak-risk-banner.css', 'lobby-secondary.css'];
 
 const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css'];
 
@@ -99,6 +98,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
   'stats-modal.css',
   'modal-daily-progress.css',
   'modal-leaderboard-card.css',
+  'post-game-bar.css',
   'onboarding.css',
   'settings.css',
   'challenge.css',
@@ -107,6 +107,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
 
 const EXPECTED_CSS_PARTIALS = [
   'index.css',
+  'lobby-critical.css',
   'deferred.css',
   'lobby-deferred.css',
   'gameplay-deferred.css',

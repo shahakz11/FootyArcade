@@ -1,40 +1,9 @@
-/* ── Header Settings Trigger, Lobby Status Badges & Theme/High-Contrast Overrides ── */
+/* ── Header Settings Trigger & Theme/High-Contrast Overrides ── */
 .fa-header-settings-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-/* ── Semantic Lobby Status Badges (Theme & High-Contrast Aware) ── */
-.fa-status-badge-won {
-  background-color: rgba(var(--fa-correct-rgb), 0.15) !important;
-  border-color: rgba(var(--fa-correct-rgb), 0.38) !important;
-  color: var(--fa-correct-hex) !important;
-}
-.fa-status-badge-partial {
-  background-color: rgba(var(--fa-partial-rgb), 0.16) !important;
-  border-color: rgba(var(--fa-partial-rgb), 0.38) !important;
-  color: var(--fa-partial-text) !important;
-}
-.fa-status-badge-loss {
-  background-color: rgba(var(--fa-error-rgb), 0.15) !important;
-  border-color: rgba(var(--fa-error-rgb), 0.38) !important;
-  color: var(--fa-error-hex) !important;
-}
-.fa-status-badge-in-progress {
-  background-color: rgba(var(--fa-in-progress-rgb), 0.16) !important;
-  border-color: rgba(var(--fa-in-progress-rgb), 0.4) !important;
-  color: var(--fa-in-progress-text) !important;
-}
-:is(
-    .fa-status-badge-won,
-    .fa-status-badge-partial,
-    .fa-status-badge-loss,
-    .fa-status-badge-in-progress
-  )
-  .material-symbols-outlined {
-  color: inherit !important;
 }
 
 /* ── High Contrast Mode Overrides (Dark + High Contrast) ─── */

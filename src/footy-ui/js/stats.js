@@ -1,6 +1,7 @@
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
 import '../css/lazy-tokens.css';
 import '../css/modals.css';
+import '../css/streak-risk-banner.css';
 import '../css/stats-modal.css';
 import {
   $id,

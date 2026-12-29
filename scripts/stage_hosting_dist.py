@@ -188,6 +188,7 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-shell.js",
         "footy-i18n.js",
         "footy-ui.css",
+        "footy-lobby-critical.css",
         "footy-ui-deferred.css",
         "footy-lobby-deferred.css",
         "footy-gameplay-deferred.css",
@@ -1856,7 +1857,7 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
         trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
     for en_path, es_path, pt_path in PT_PILOT_ENTITY_ROUTES:
         trilingual_groups.append((en_path, es_path, pt_path))
-    for slug in ("about", "contact", "privacy", "terms", "report-bug"):
+    for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
         trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
     sitemap_core_path = dist_dir / "sitemap-core.xml"

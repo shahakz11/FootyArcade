@@ -341,7 +341,7 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
     written.append(
         render_og_card(
             title="Trivia Diária de Futebol",
-            subtitle="6 jogos diários grátis de futebol em português: transferências, carreiras, artilheiros, escalações e Passaporte FC.",
+            subtitle=f"{mode_count} jogos diários grátis de futebol em português: transferências, carreiras, artilheiros, escalações e Passaporte FC.",
             badge="ARCADE DIÁRIO · PT-BR",
             chips=pt_chips,
             cta="JOGAR AGORA →",

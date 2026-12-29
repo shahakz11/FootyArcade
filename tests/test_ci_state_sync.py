@@ -784,7 +784,10 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertNotIn("INSTAGRAM_CONFIG_ES", content)
         self.assertNotIn("TIKTOK_CONFIG_ES", content)
         self.assertNotIn("es-readiness", content)
-        self.assertNotIn("INPUT_LANG", content)
+        self.assertIn("INPUT_LANG", content)
+        self.assertIn("- en\n          - es\n          - pt", content)
+        self.assertIn('RESOLVED_LANG="en"', content)
+        self.assertIn('--lang "${INPUT_LANG:-en}"', content)
         self.assertIn(
             "TIKTOK_SECRET_NAME: ${{ steps.restore-credentials.outputs.tiktok-secret-name || 'TIKTOK_CONFIG' }}",
             content,
@@ -2003,6 +2006,22 @@ class TestShortsSlotLedgerDeduplication(unittest.TestCase):
             self.assertEqual(ledger["2026-12-26|this_and_that|en"]["trigger_source"], "schedule")
             self.assertEqual(ledger["2026-12-26|linem_up|en"]["trigger_source"], "cronjob_org")
             self.assertEqual(ledger["2026-12-26|career_flight|en"]["trigger_source"], "manual")
+
+    def test_pt_br_slot_key_scoping_is_isolated_from_en_and_es(self):
+        with tempfile.TemporaryDirectory() as priv_dir:
+            state_sync.record_slot_completion(
+                mode="played_with",
+                lang="pt-BR",
+                utc_date="2026-12-28",
+                run_id="9101",
+                event_name="workflow_dispatch",
+                trigger_source="manual",
+                private_dir=priv_dir,
+            )
+            ledger = state_sync._load_slot_ledger(priv_dir)
+            self.assertIn("2026-12-28|played_with|pt", ledger)
+            self.assertNotIn("2026-12-28|played_with|en", ledger)
+            self.assertEqual(ledger["2026-12-28|played_with|pt"]["lang"], "pt")
 
 
 if __name__ == "__main__":

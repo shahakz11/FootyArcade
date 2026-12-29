@@ -874,7 +874,7 @@
       "lastmod": "2026-12-28"
     },
     "es/marketing.html": {
-      "sha256": "610bcde0ba5104954be1f6c40c807be410f31d755232b7838e2fb3d5c69f149a",
+      "sha256": "9692201e9e1c912dc5510065925af759ff8f4d457cc52d327bd5c60d4474a0ce",
       "lastmod": "2026-12-28"
     },
     "es/premios/balon-de-oro/index.html": {
@@ -1478,7 +1478,7 @@
       "lastmod": "2026-12-28"
     },
     "marketing.html": {
-      "sha256": "9a0bcc7c6017b1dc35ff3853e19c7eda9aa06759055244dca3d9c6cb757d3290",
+      "sha256": "1bcf08545ee9cc5c150e009bd7b07a435f17c51022f602ac98c9c89389cd0878",
       "lastmod": "2026-12-28"
     },
     "nations/argentina/index.html": {
@@ -1599,6 +1599,10 @@
     },
     "pt/ligas/copa-libertadores/index.html": {
       "sha256": "dc3fc1574f5a56bace0a900710805eba70da308824fc8d3494c9bbc164c5ba07",
+      "lastmod": "2026-12-28"
+    },
+    "pt/marketing.html": {
+      "sha256": "f738b82ad304a012c90014a8f793caea306c2d2259463ad9341a8983ed6f4567",
       "lastmod": "2026-12-28"
     },
     "pt/privacy.html": {
