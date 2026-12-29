@@ -2729,7 +2729,7 @@ def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     locale_alt = get_locale_regex_alternation()
     pattern = re.compile(
-        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/[a-z0-9_-]+\.woff2))(?:\?v=[^"\']*)?(["\'])'
     )
     updated = pattern.sub(rf"\1?v={version}\2", html_text)
     inline_i18n_pattern = re.compile(
