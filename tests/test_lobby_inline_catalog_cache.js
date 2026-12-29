@@ -1766,6 +1766,142 @@ async function runTests() {
     );
   }
 
+  // 22. localizeGame prefers locale-specific fallback livesLabel over English during catalog revalidation
+  {
+    const strippedCatalog = GAMES_JSON.map((g) => {
+      const copy = Object.assign({}, g);
+      delete copy.livesLabel_pt;
+      delete copy.livesLabel_es;
+      return copy;
+    });
+    const catalogWithEdgeCases = strippedCatalog.concat([
+      {
+        id: 'custom_english_lives_only',
+        category: 'connections',
+        name: 'Custom English Lives',
+        name_es: 'Custom ES Lives',
+        name_pt: 'Custom PT Lives',
+        description: 'Desc',
+        description_es: 'Desc ES',
+        description_pt: 'Desc PT',
+        link: 'games/custom.html',
+        link_es: 'es/games/custom.html',
+        link_pt: 'pt/games/custom.html',
+        icon: 'sports_soccer',
+        accentHex: '#059669',
+        livesLabel: '3 attempts',
+        launchDate: '2026-01-01',
+        cycleDays: 365,
+      },
+      {
+        id: 'custom_no_lives',
+        category: 'connections',
+        name: 'Custom No Lives',
+        name_es: 'Custom ES No Lives',
+        name_pt: 'Custom PT No Lives',
+        description: 'Desc',
+        description_es: 'Desc ES',
+        description_pt: 'Desc PT',
+        link: 'games/custom_no_lives.html',
+        link_es: 'es/games/custom_no_lives.html',
+        link_pt: 'pt/games/custom_no_lives.html',
+        icon: 'sports_soccer',
+        accentHex: '#059669',
+        launchDate: '2026-01-01',
+        cycleDays: 365,
+      },
+    ]);
+
+    const makeFetch = (payload) => async () => ({ ok: true, json: async () => payload });
+
+    // PT-BR revalidation against stripped catalog keeps Portuguese livesLabel fallback ("10 rodadas")
+    const ptEnv = createLobbySandbox({ lang: 'pt', fetchImpl: makeFetch(catalogWithEdgeCases) });
+    const ptRes = ptEnv.sandbox.FootyLobby.loadGames({
+      lang: 'pt',
+      gamesJsonUrl: '../games.json',
+      revalidateCatalog: true,
+    });
+    await ptRes.refreshPromise;
+    const ptTeammates = ptEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'teammates'
+    );
+    assert.ok(ptTeammates, 'PT teammates card must be rendered after revalidation');
+    assert.ok(
+      ptTeammates.innerHTML.includes('10 rodadas'),
+      `PT teammates card must use Portuguese fallback livesLabel, got: ${ptTeammates.innerHTML}`
+    );
+    assert.ok(
+      !ptTeammates.innerHTML.includes('10 rounds') && !ptTeammates.innerHTML.includes('Unlimited'),
+      `PT teammates card must not revert to English livesLabel, got: ${ptTeammates.innerHTML}`
+    );
+    const ptEnglishOnly = ptEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'custom_english_lives_only'
+    );
+    assert.ok(
+      ptEnglishOnly && ptEnglishOnly.innerHTML.includes('3 attempts'),
+      'Games without localized livesLabel must fall back cleanly to English livesLabel'
+    );
+    const ptNoLives = ptEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'custom_no_lives'
+    );
+    assert.ok(
+      ptNoLives && !ptNoLives.innerHTML.includes('undefined'),
+      'Games without any livesLabel must not render "undefined"'
+    );
+
+    // ES revalidation against stripped catalog keeps Spanish livesLabel fallback ("10 rondas")
+    const esEnv = createLobbySandbox({ lang: 'es', fetchImpl: makeFetch(catalogWithEdgeCases) });
+    const esRes = esEnv.sandbox.FootyLobby.loadGames({
+      lang: 'es',
+      gamesJsonUrl: '../games.json',
+      revalidateCatalog: true,
+    });
+    await esRes.refreshPromise;
+    const esTeammates = esEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'teammates'
+    );
+    assert.ok(esTeammates, 'ES teammates card must be rendered after revalidation');
+    assert.ok(
+      esTeammates.innerHTML.includes('10 rondas'),
+      `ES teammates card must use Spanish fallback livesLabel, got: ${esTeammates.innerHTML}`
+    );
+    assert.ok(
+      !esTeammates.innerHTML.includes('10 rounds') && !esTeammates.innerHTML.includes('Unlimited'),
+      `ES teammates card must not revert to English livesLabel, got: ${esTeammates.innerHTML}`
+    );
+
+    // When fetched catalog provides updated localized livesLabel_pt / livesLabel_es, it overrides fallback
+    const updatedCatalog = GAMES_JSON.map((g) =>
+      g.id === 'teammates'
+        ? Object.assign({}, g, {
+            livesLabel_pt: 'Sem limite (12 rodadas)',
+            livesLabel_es: 'Sin límite (12 rondas)',
+          })
+        : g
+    );
+    const ptOverrideEnv = createLobbySandbox({
+      lang: 'pt',
+      fetchImpl: makeFetch(updatedCatalog),
+    });
+    const ptOverrideRes = ptOverrideEnv.sandbox.FootyLobby.loadGames({
+      lang: 'pt',
+      gamesJsonUrl: '../games.json',
+      revalidateCatalog: true,
+    });
+    await ptOverrideRes.refreshPromise;
+    const ptOverrideTeammates = ptOverrideEnv.grid.children
+      .filter((c) => c.getAttribute('data-game-id') === 'teammates')
+      .at(-1);
+    assert.ok(
+      ptOverrideTeammates && ptOverrideTeammates.innerHTML.includes('12 rodadas'),
+      'Fetched livesLabel_pt must override inline fallback when present'
+    );
+
+    console.log(
+      '✓ 22. localizeGame checks PT/ES fallback livesLabel before English and handles missing localized labels cleanly'
+    );
+  }
+
   console.log('\n✅ ALL LOBBY INLINE CATALOG, BACKGROUND REFRESH & CACHE TESTS PASSED!');
 }
 

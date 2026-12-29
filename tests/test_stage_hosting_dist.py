@@ -852,10 +852,13 @@ class TestStageHostingDist(unittest.TestCase):
             "category",
             "name",
             "name_es",
+            "name_pt",
             "description",
             "description_es",
+            "description_pt",
             "link",
             "link_es",
+            "link_pt",
             "icon",
             "accentHex",
             "initialLives",
@@ -892,9 +895,9 @@ class TestStageHostingDist(unittest.TestCase):
             [g["id"] for g in staged_games],
             [g["id"] for g in source_games],
         )
-        self.assertLessEqual(len(staged_bytes), 7000)
+        self.assertLessEqual(len(staged_bytes), 9000)
         self.assertLessEqual(len(staged_bytes), MAX_STAGED_GAMES_JSON_BYTES)
-        self.assertLessEqual(len(staged_gzip_bytes), 2500)
+        self.assertLessEqual(len(staged_gzip_bytes), 3000)
 
         for src_entry, staged_entry in zip(source_games, staged_games):
             staged_keys = set(staged_entry.keys())
@@ -907,7 +910,7 @@ class TestStageHostingDist(unittest.TestCase):
             for key in expected_runtime_keys:
                 self.assertIn(key, staged_entry)
                 self.assertEqual(staged_entry[key], src_entry[key])
-            for optional_key in ("livesLabel", "livesLabel_es"):
+            for optional_key in ("livesLabel", "livesLabel_es", "livesLabel_pt"):
                 if optional_key in src_entry:
                     self.assertEqual(staged_entry.get(optional_key), src_entry[optional_key])
 
