@@ -1103,7 +1103,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             )
             guard.assert_no_errors("offline ES league mode discovery")
 
-            # 3. PT-BR fallback: shows Jogou Com and grouped Maiores Transferências
+            # 3. PT-BR fallback: shows Jogou Com and grouped Top Transferências
             #    (and blocks copa-do-mundo/conexao-de-clubes)
             page.goto(f"{self.base_url}/pt/games/club_connect.html", wait_until="load")
             page.wait_for_function(
@@ -1122,7 +1122,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 pt_by_label.get("Jogou Com"),
                 "/pt/games/played_with.html?utm_source=offline_fallback&utm_medium=cached_game",
             )
-            self.assertIn("Maiores Transferências", pt_by_label)
+            self.assertIn("Top Transferências", pt_by_label)
             self.assertFalse(any("D1" in lbl or "D2" in lbl for lbl in pt_by_label))
             self.assertNotIn("Copa do Mundo · Conexão de Clubes", pt_by_label)
 

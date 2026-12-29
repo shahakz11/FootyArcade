@@ -1418,6 +1418,12 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 page.locator("#fa-pnp-start-btn").click()
                 expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
 
+                # Dismiss the UTC midnight rollover banner if committed HTML has yesterday's PUZZLE_DATE
+                rollover_dismiss = page.locator("#fa-rollover-dismiss-btn")
+                if rollover_dismiss.is_visible():
+                    rollover_dismiss.click()
+                    expect(page.locator("#fa-daily-rollover-banner")).to_be_hidden(timeout=5000)
+
                 # Solo Give Up and Pass & Play trigger buttons stay hidden during active match
                 expect(page.locator("#give-up-btn")).to_be_hidden(timeout=5000)
                 expect(page.locator("#pnp-trigger-btn")).to_be_hidden(timeout=5000)
