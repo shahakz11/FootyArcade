@@ -573,7 +573,7 @@
     'chunk-U2GGWASX.js',
     'chunk-XAFK6JXQ.js',
     'daily-scorecard-share-SNMQUZS7.js',
-    'modal-66J7FI4V.js',
+    'modal-NDCW26FM.js',
     'onboarding-NQTQEIID.js',
     'settings-JI4U2ZUJ.js',
     'share-SG2IDOHW.js',
