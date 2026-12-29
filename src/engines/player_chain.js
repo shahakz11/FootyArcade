@@ -384,8 +384,19 @@ FootyUI.bootGamePermalink(
             typeof window !== 'undefined' && window.location && window.location.pathname
               ? window.location.pathname
               : '';
-          if (pathname.includes('/es/games/')) base = '../../games/pools';
-          else if (pathname.includes('/games/')) base = '../games/pools';
+          const localePrefix =
+            typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLocalePrefix === 'function'
+              ? FootyI18n.getLocalePrefix()
+              : '';
+          if (
+            pathname.includes('/es/games/') ||
+            pathname.includes('/pt/games/') ||
+            (localePrefix && pathname.includes(`${localePrefix}/games/`))
+          ) {
+            base = '../../games/pools';
+          } else if (pathname.includes('/games/')) {
+            base = '../games/pools';
+          }
         }
       } catch (_) {}
       const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';

@@ -595,12 +595,20 @@ FootyUI.bootGamePermalink(
 
       const metaParts = [];
       if (teammate.matches_together > 0) {
+        const count = teammate.matches_together;
         metaParts.push(
-          FootyI18n.tr(
-            'teammates_matches_together',
-            `${teammate.matches_together} matches together`,
-            { count: teammate.matches_together }
-          )
+          typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+            ? FootyI18n.trPlural(
+                'teammates_matches_together',
+                count,
+                { one: `${count} match together`, other: `${count} matches together` },
+                { count }
+              )
+            : FootyI18n.tr(
+                count === 1 ? 'teammates_matches_together_one' : 'teammates_matches_together',
+                `${count} match${count === 1 ? '' : 'es'} together`,
+                { count }
+              )
         );
       }
       if (teammate.position) {

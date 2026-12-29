@@ -3649,6 +3649,67 @@ async function runTests() {
     }
   }
 
+  // 25. PT-BR scorecard rendering and playmaker.best/pt watermark
+  {
+    const { factory: ptGameFactory } = createMockCanvasFactory();
+    const ptGameCanvas = scorecardMod.renderGameScorecardCanvas(
+      {
+        lang: 'pt',
+        gameId: 'top_transfers',
+        gameName: 'Top Transferências',
+        puzzleNum: 158,
+        won: true,
+        score: 9,
+        maxScore: 10,
+        lives: 2,
+        maxLives: 3,
+        streak: 7,
+        rarityScore: 18,
+        rarityTier: 'Joia Oculta',
+        emojiGrid: '🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟥',
+      },
+      ptGameFactory
+    );
+    const ptTexts = ptGameCanvas._texts.join(' | ');
+    assert.ok(ptTexts.includes('VITÓRIA!'), `Expected PT-BR VITÓRIA! in ${ptTexts}`);
+    assert.ok(ptTexts.includes('PONTOS'), `Expected PT-BR PONTOS in ${ptTexts}`);
+    assert.ok(ptTexts.includes('VIDAS'), `Expected PT-BR VIDAS in ${ptTexts}`);
+    assert.ok(ptTexts.includes('SEQUÊNCIA'), `Expected PT-BR SEQUÊNCIA in ${ptTexts}`);
+    assert.ok(ptTexts.includes('playmaker.best/pt'), `Expected playmaker.best/pt in ${ptTexts}`);
+    assert.ok(!ptTexts.includes('VICTORY!'), `Unexpected English VICTORY! in ${ptTexts}`);
+
+    const { factory: ptDailyFactory } = createMockCanvasFactory();
+    const ptDailyCanvas = scorecardMod.renderDailyScorecardCanvas(
+      {
+        lang: 'pt',
+        date: '2026-12-28',
+        completedCount: 3,
+        totalGames: 12,
+        winsCount: 3,
+        arcadeStreak: 5,
+        games: [
+          {
+            id: 'top_transfers',
+            name: 'Top Transferências',
+            status: 'won',
+            score: 10,
+            maxScore: 10,
+          },
+        ],
+      },
+      ptDailyFactory
+    );
+    const ptDailyTexts = ptDailyCanvas._texts.join(' | ');
+    assert.ok(
+      ptDailyTexts.includes('playmaker.best/pt'),
+      `Expected playmaker.best/pt on PT daily scorecard, got: ${ptDailyTexts}`
+    );
+    assert.ok(
+      !ptDailyTexts.includes('DAILY SCORECARD'),
+      `Unexpected English DAILY SCORECARD on PT daily scorecard: ${ptDailyTexts}`
+    );
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 

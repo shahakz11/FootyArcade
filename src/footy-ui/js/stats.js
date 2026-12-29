@@ -57,6 +57,10 @@ let activeStatsGameId = null;
 let lobbyModalState = null;
 
 const statsT = uiT;
+const statsTPlural = (key, count, params, fallback) =>
+  typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+    ? FootyI18n.trPlural(key, count, fallback, params)
+    : statsT(Number(count) === 1 ? `${key}_one` : key, params, fallback);
 
 function classifyStatsBucket(gameId, entry) {
   if (!entry || typeof entry !== 'object') return null;
@@ -681,13 +685,15 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         : 'fa-streak-risk-banner--frost';
       const iconText = isRepairComeback ? '🛠️' : '❄️';
       const bannerTitle = isRepairComeback
-        ? statsT(
+        ? statsTPlural(
             'streak_comeback_repair_title',
+            count,
             { count },
             `Your ${count}-day Played Streak can be repaired!`
           )
-        : statsT(
+        : statsTPlural(
             'streak_comeback_freeze_title',
+            count,
             { count },
             `Your ${count}-day Played Streak is protected!`
           );
@@ -728,8 +734,9 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}" data-lobby-cta-game="${escapeStatsHtml(ctaGameId)}" data-lobby-cta-surface="streak_comeback_banner" data-banner-variant="${escapeStatsHtml(bannerVariant)}">${escapeStatsHtml(ctaLabel)}</a></div>` +
         `</div>`;
     } else {
-      const riskTitle = statsT(
+      const riskTitle = statsTPlural(
         'streak_risk_title',
+        lobbyData.arcadeStreak,
         { count: lobbyData.arcadeStreak },
         `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
       );
