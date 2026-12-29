@@ -1327,16 +1327,25 @@
     const resetLabel = formatLocalResetLabel(l);
     const dismissAria = tr(
       'streak_risk_dismiss_aria',
-      isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert',
+      isPt
+        ? 'Dispensar alerta de sequência'
+        : isEs
+          ? 'Ocultar aviso de racha'
+          : 'Dismiss streak alert',
       null,
-      lang
+      l
     );
 
     const hasActiveReminder =
       typeof explicitHasActiveReminder === 'boolean'
         ? explicitHasActiveReminder
         : hasActiveReminderLocal();
-    const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const remindCtaText = tr(
+      'streak_risk_cta',
+      isPt ? 'Lembrar' : isEs ? 'Recordatorio' : 'Remind Me',
+      null,
+      l
+    );
     const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
     const remindBtnHtml = hasActiveReminder
       ? ''
@@ -1463,9 +1472,13 @@
       titleHtml = isDay1Nudge
         ? `<span aria-hidden="true">✨</span> ${tr(
             'streak_day1_nudge_title',
-            isEs ? '¡Consigue hoy una racha de 2 días!' : 'Make it a 2-day streak today!',
+            isPt
+              ? 'Chegue a 2 dias seguidos hoje!'
+              : isEs
+                ? '¡Consigue hoy una racha de 2 días!'
+                : 'Make it a 2-day streak today!',
             null,
-            lang
+            l
           )}`
         : `🔥 ${tr(
             'streak_risk_title',
@@ -1473,16 +1486,18 @@
               ? `¡Tu Racha Jugada de ${arcadeStreak} días está en riesgo!`
               : `Your ${arcadeStreak}-day Played Streak is at risk!`,
             { count: arcadeStreak },
-            lang
+            l
           )}`;
       const descText = isDay1Nudge
         ? tr(
             'streak_day1_nudge_desc',
-            isEs
-              ? `Ayer empezaste una racha de 1 día. Completa 1 juego antes de ${resetLabel} para llegar al día 2.`
-              : `You started a 1-day streak yesterday. Complete 1 game before ${resetLabel} to reach Day 2.`,
+            isPt
+              ? `Você começou uma sequência de 1 dia ontem. Complete 1 jogo antes de ${resetLabel} para chegar ao dia 2.`
+              : isEs
+                ? `Ayer empezaste una racha de 1 día. Completa 1 juego antes de ${resetLabel} para llegar al día 2.`
+                : `You started a 1-day streak yesterday. Complete 1 game before ${resetLabel} to reach Day 2.`,
             { resetTime: resetLabel },
-            lang
+            l
           )
         : tr(
             'streak_risk_desc',
@@ -1490,7 +1505,7 @@
               ? `Completa 1 juego hoy antes de ${resetLabel}.`
               : `Complete 1 game today before ${resetLabel}.`,
             { resetTime: resetLabel },
-            lang
+            l
           );
       const freezeText =
         freezes > 0
@@ -1919,7 +1934,12 @@
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;
         const defaultHtml = shareImageBtnEl.innerHTML;
-        const genLabel = tr('img_wait', isEs ? 'CREANDO...' : 'CREATING...', null, lang);
+        const genLabel = tr(
+          'img_wait',
+          isPt ? 'CRIANDO...' : isEs ? 'CREANDO...' : 'CREATING...',
+          null,
+          lang
+        );
         const savedBtnLabel = isPt ? 'SALVO!' : isEs ? '¡LISTO!' : 'SAVED!';
         const restore = () => {
           shareImageBtnEl.innerHTML = defaultHtml;
@@ -2203,15 +2223,16 @@
 
     const isOcActive = activeCategory === 'open_challenge';
     const ocChip = nodes.chipsByCat?.open_challenge;
+    const ocCallout = tr('lobby_oc_callout', copy.ocCalloutText, null, lang);
     if (ocChip) {
-      setAttr(ocChip, 'title', copy.ocCalloutText);
+      setAttr(ocChip, 'title', ocCallout);
     }
     if (nodes.ocHintEl) {
       nodes.ocHintEl.hidden = !isOcActive;
       if (isOcActive) {
         nodes.ocHintEl.removeAttribute?.('hidden');
-        if (nodes.ocHintEl.textContent !== copy.ocCalloutText) {
-          nodes.ocHintEl.textContent = copy.ocCalloutText;
+        if (nodes.ocHintEl.textContent !== ocCallout) {
+          nodes.ocHintEl.textContent = ocCallout;
         }
       } else {
         nodes.ocHintEl.setAttribute?.('hidden', '');

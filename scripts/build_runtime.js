@@ -1157,10 +1157,13 @@ function loadFallbackGamesFromCatalog(rootDir = ROOT) {
     'category',
     'name',
     'name_es',
+    'name_pt',
     'description',
     'description_es',
+    'description_pt',
     'link',
     'link_es',
+    'link_pt',
     'icon',
     'accentHex',
     'launchDate',
@@ -2366,7 +2369,19 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   return { coreKeys, modalKeys };
 }
 
-function packLocaleDictExpression(keys, localeDict) {
+const I18N_VALUE_TOKEN_MAP = [
+  ['~', 'player'],
+  ['^', 'count'],
+  ['|', 'total'],
+  ['[', 'score'],
+  [']', 'num'],
+  ['<', 'name'],
+  ['>', 'club'],
+  ['=', 'game'],
+];
+const I18N_VALUE_TOKEN_SENTINEL_RE = /[~^|[\]<>=]/;
+
+function packLocaleDictExpression(keys, localeDict, options = {}) {
   const canPack = keys.every(
     (k) =>
       /^[a-z0-9_]+$/.test(k) &&
@@ -2383,8 +2398,28 @@ function packLocaleDictExpression(keys, localeDict) {
     prevKey = k;
     return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
   });
-  const parts = [...packedKeys, ...keys.map((k) => localeDict[k])];
-  return parts.join('\t').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+  let values = keys.map((k) => localeDict[k]);
+  let usedTokens = false;
+  if (
+    options.compressValueTokens &&
+    values.every((v) => !I18N_VALUE_TOKEN_SENTINEL_RE.test(String(v)))
+  ) {
+    values = values.map((v) => {
+      let out = String(v);
+      for (const [ch, name] of I18N_VALUE_TOKEN_MAP) {
+        out = out.split(`{${name}}`).join(ch);
+      }
+      return out;
+    });
+    usedTokens = true;
+  }
+  const parts = [...packedKeys, ...values];
+  const encoded = parts
+    .join('\t')
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$\{/g, '\\${');
+  return options.returnMeta ? { encoded, usedTokens } : encoded;
 }
 
 function buildModalI18nChunkSource(locale, localeDict, modalKeys) {
@@ -2489,12 +2524,22 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
   const keys = Object.keys(localeDict)
     .filter((k) => !allowedKeys || allowedKeys.has(k))
     .sort();
-  const packed = packLocaleDictExpression(keys, localeDict);
+  const packedMeta = packLocaleDictExpression(keys, localeDict, {
+    compressValueTokens: !shellOnly,
+    returnMeta: true,
+  });
+  const packed = packedMeta ? packedMeta.encoded : null;
   const emptyLocalesObj = LOCALE_CODES.map((c) => `${c}: {}`).join(', ');
   let replacement;
   if (packed !== null) {
+    const tokenNames = I18N_VALUE_TOKEN_MAP.map(([, name]) => name).join('|');
+    const tokenChars = I18N_VALUE_TOKEN_MAP.map(([ch]) => ch).join('');
+    const valueDecodeExpr = packedMeta.usedTokens
+      ? `_p[i + _n].replace(/[~^|[\\]<>=]/g, (m) => '{' + _tk[${JSON.stringify(tokenChars)}.indexOf(m)] + '}')`
+      : '_p[i + _n]';
     replacement =
       `const TRANSLATIONS = { ${emptyLocalesObj} };\n` +
+      (packedMeta.usedTokens ? `  const _tk = ${JSON.stringify(tokenNames)}.split('|');\n` : '') +
       `  const _p = \`${packed}\`.split('\\t');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
@@ -2503,7 +2548,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       `    const _c = k.charCodeAt(0);\n` +
       `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
       `    _pre = k;\n` +
-      `    TRANSLATIONS[${JSON.stringify(activeLocale)}][k] = _p[i + _n];\n` +
+      `    TRANSLATIONS[${JSON.stringify(activeLocale)}][k] = ${valueDecodeExpr};\n` +
       `  }`;
   } else {
     const filteredDict = Object.fromEntries(keys.map((k) => [k, localeDict[k]]));

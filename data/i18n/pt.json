@@ -668,7 +668,22 @@
     "lb_share_png": "Cartão PNG",
     "lb_share_png_aria": "Baixar ou compartilhar imagem 1080x1080 da sua posição",
     "lb_invite_friends": "Convidar Amigos",
-    "lb_share_group_aria": "Ações de compartilhamento e convite"
+    "lb_share_group_aria": "Ações de compartilhamento e convite",
+    "lb_title_daily": "CLASSIFICAÇÃO DIÁRIA",
+    "lb_title_weekly": "CLASSIFICAÇÃO SEMANAL",
+    "lb_subtitle_daily": "Pontuação normalizada combinada nos 12 jogos diários (máx. 1.200 pts)",
+    "lb_subtitle_weekly": "Pontuação normalizada acumulada dos últimos 7 dias",
+    "lb_scope_switcher_aria": "Seletor de liga",
+    "lb_add_league_btn": "+ Liga",
+    "lb_loading": "Carregando classificação...",
+    "lb_offline_error": "Não foi possível carregar a classificação global agora.",
+    "lb_retry_btn": "Tentar novamente",
+    "lb_join_cta": "Entrar na Classificação",
+    "lb_view_full": "Ver Classificação",
+    "lb_join_prompt": "Escolha um apelido para publicar sua pontuação global sem cadastro.",
+    "lb_deeplink_modal_title": "CONVITE PARA LIGA",
+    "lb_deeplink_heading": "Entrar na Liga Privada",
+    "lb_confirm_join_btn": "Entrar na Liga"
   },
   "glossary": {
     "positions": {
