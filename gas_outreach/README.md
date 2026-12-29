@@ -1,6 +1,6 @@
 # Playmaker Outreach Google Apps Script (`gas_outreach/`)
 
-Container-bound Google Apps Script project powering bilingual (`Outreach - Spanish` and `Outreach - English`) partner outreach, idempotent sheet synchronization, resumable batch email dispatch, and Gmail bounce detection.
+Container-bound Google Apps Script project powering tri-locale (`Outreach - Spanish`, `Outreach - English`, and `Outreach - Portuguese`) partner outreach, idempotent sheet synchronization, resumable batch email dispatch, and Gmail bounce detection.
 
 ## Project Identifiers & Isolation
 
@@ -81,7 +81,7 @@ Configure these in **Apps Script → Project Settings → Script Properties**:
 | `OUTREACH_QUOTA_RESERVE` | `15` | Minimum `MailApp.getRemainingDailyQuota()` buffer preserved; sending halts at or below this threshold. |
 | `OUTREACH_AUTO_RESUME_ENABLED` | `true` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) 2 minutes later if a batch stops on `time_limit` (270s execution budget). Set to `false` to disable automatic time-limit resumes. |
 | `OUTREACH_AUTO_RESUME_BATCH_CAP` | `false` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) for the next 24-hour window if a batch stops on `batch_cap`. Keep `false` for manual operator pacing. |
-| `OUTREACH_RESUME_TAB` | *(managed automatically)* | Stores the target tab name (`Outreach - Spanish` or `Outreach - English`) for headless `resumeBatchSendOutreach` trigger invocations; cleared automatically on completion. |
+| `OUTREACH_RESUME_TAB` | *(managed automatically)* | Stores the target tab name (`Outreach - Spanish`, `Outreach - English`, or `Outreach - Portuguese`) for headless `resumeBatchSendOutreach` trigger invocations; cleared automatically on completion. |
 
 ### Optional Bulk-Volume `List-Unsubscribe` Headers
 
@@ -89,7 +89,7 @@ Standard `GmailApp.sendEmail()` supports `name` and `replyTo` (both configured a
 
 ## Operator Workflow in Google Sheets
 
-1. **Sync Leads (Idempotent)**: Click **1. Inicializar pestaña 'Outreach - Spanish'** or **2. Inicializar pestaña 'Outreach - English'** in the **⚽ Playmaker Outreach** menu.
+1. **Sync Leads (Idempotent)**: Click **1. Inicializar pestaña 'Outreach - Spanish'**, **2. Inicializar pestaña 'Outreach - English'**, or **2b. Inicializar pestaña 'Outreach - Portuguese'** in the **⚽ Playmaker Outreach** menu.
    - Missing leads are appended in a single batched write.
    - Templates (`Category`, `Fallback Channel`, `Fallback URL / Handle`, `Subject`, `Email Body`) are refreshed **only** on `READY` and `PENDING_REVIEW` rows.
    - Terminal and non-refreshable rows (`SENT`, `BOUNCED`, `UNSUBSCRIBED`, `FALLBACK_SENT`, `SKIP`, `NEEDS_FALLBACK`, `ERROR`) are preserved untouched.

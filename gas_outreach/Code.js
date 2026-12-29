@@ -3603,7 +3603,7 @@ function onOpen() {
       'installDailyOutreachMonitorTrigger'
     )
     .addItem(
-      '9. 🚀 Activar pipeline diario completo (Monitor + Auto-Envío EN/ES — reemplaza monitor)',
+      '9. 🚀 Activar pipeline diario completo (Monitor + Auto-Envío EN/ES/PT — reemplaza monitor)',
       'installDailyOutreachPipelineTrigger'
     )
     .addSeparator()
@@ -4590,11 +4590,11 @@ function promptProspectDomains() {
 
   const langResponse = ui.prompt(
     'Idioma de la propuesta',
-    '¿En qué idioma quieres redactar las propuestas para estos dominios?\nEscribe ES (Español) o EN (Inglés):',
+    '¿En qué idioma quieres redactar las propuestas para estos dominios?\nEscribe ES (Español), EN (Inglés) o PT (Portugués):',
     ui.ButtonSet.OK_CANCEL
   );
   if (langResponse.getSelectedButton() !== ui.Button.OK) return;
-  const isSpanish = !langResponse.getResponseText().trim().toUpperCase().includes('EN');
+  const lang = resolveOutreachLanguage_(langResponse.getResponseText());
 
   const rawDomains = text.split(/[\n,;]+/);
   const domains = rawDomains.map((raw) => raw.trim()).filter(Boolean);
@@ -4613,7 +4613,7 @@ function promptProspectDomains() {
       break;
     }
     try {
-      const res = prospectAndAddDomain(d, isSpanish, startTimeMs);
+      const res = prospectAndAddDomain(d, lang, startTimeMs);
       if (res && res.timedOut) {
         for (let j = i; j < domains.length; j++) {
           skippedTimeoutDomains.push(domains[j]);
@@ -4630,7 +4630,7 @@ function promptProspectDomains() {
     }
   }
 
-  const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
+  const tabName = getOutreachTabForLanguage_(lang);
   let summaryMsg =
     '✅ ¡Proceso completado!\nSe agregaron ' +
     addedCount +
@@ -4684,9 +4684,10 @@ function isValidProspectEmail(rawEmail) {
 /**
  * Crawls a domain, extracts emails/forms/socials, creates tailored pitch, and appends to Sheet
  */
-function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
+function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
   const effectiveStartTimeMs =
     typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
+  const lang = resolveOutreachLanguage_(langOrIsSpanish);
   const domain = validateAndNormalizeDomain(rawDomain);
 
   if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
@@ -4697,7 +4698,7 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
   }
 
   const ss = getTargetSpreadsheet();
-  const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
+  const tabName = getOutreachTabForLanguage_(lang);
 
   // Prevent duplicates across both Spanish and English tabs before any HTTP call
   if (isDomainDuplicateAcrossTabs(ss, domain)) {
@@ -4777,9 +4778,12 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
 
   // 2. Fetch Contact subpage only if homepage scraping found no valid emails
   let fallbackFormUrl = '';
-  const subpages = isSpanish
-    ? ['contacto', 'contact', 'acerca', 'about', 'publicidad', 'aviso-legal']
-    : ['contact', 'contact-us', 'about', 'about-us', 'advertise'];
+  const subpages =
+    lang === 'pt'
+      ? ['contato', 'fale-conosco', 'contact', 'sobre', 'about', 'anuncie', 'publicidade']
+      : lang === 'es'
+        ? ['contacto', 'contact', 'acerca', 'about', 'publicidad', 'aviso-legal']
+        : ['contact', 'contact-us', 'about', 'about-us', 'advertise'];
 
   if (cleanEmails.length === 0) {
     for (let s = 0; s < subpages.length; s++) {
@@ -4832,10 +4836,13 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
     const preferred = cleanEmails.find(
       (e) =>
         e.includes('contact') ||
+        e.includes('contato') ||
         e.includes('info') ||
         e.includes('partner') ||
+        e.includes('parceria') ||
         e.includes('sales') ||
-        e.includes('redaccion')
+        e.includes('redaccion') ||
+        e.includes('redacao')
     );
     primaryEmail = preferred || cleanEmails[0];
   }
@@ -4852,12 +4859,12 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
   }
 
   // Detect partner category & build category-aware live-link pitch
-  const detectedCategory = detectProspectCategory(domain, company, html, isSpanish);
+  const detectedCategory = detectProspectCategory(domain, company, html, lang);
   const pitch = buildDynamicOutreachPitch({
     company: company,
     domain: domain,
     categoryKey: detectedCategory.key,
-    isSpanish: isSpanish,
+    language: lang,
   });
   const subject = pitch.subject;
   const body = pitch.body;
@@ -4901,7 +4908,9 @@ function prospectAndAddDomain(rawDomain, isSpanish, startTimeMs) {
 
     let sheet = ss.getSheetByName(tabName);
     if (!sheet) {
-      if (isSpanish) setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true });
+      if (lang === 'pt') setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true });
+      else if (lang === 'es')
+        setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true });
       else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true });
       sheet = ss.getSheetByName(tabName);
       const conflictAfterSetup = checkWriteConflicts();
@@ -9577,7 +9586,7 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
  * immediate SpreadsheetApp.flush(), and MAX_EXECUTION_MS budgeting.
  */
 function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot) {
-  const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
+  const baseResult = { sent: 0, sentEn: 0, sentEs: 0, sentPt: 0, skipped: 0, errors: 0 };
   const lockedResult = { ...baseResult, stoppedReason: 'locked', remainingQuota: null };
   return withOutreachSendLease_(
     {
@@ -9734,8 +9743,33 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
         const { complianceConfig, quotaReserve } = preflight;
         let { remainingQuota } = preflight;
 
-        const targetEn = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * enShare)));
-        const targetEs = Math.max(0, dailyCap - targetEn);
+        let targetEn = 0;
+        let targetEs = 0;
+        let targetPt = 0;
+        const hasEnInit = enQueue.rows.length > 0;
+        const hasEsInit = esQueue.rows.length > 0;
+        const hasPtInit = ptQueue.rows.length > 0;
+
+        if (!hasPtInit) {
+          targetEn = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * enShare)));
+          targetEs = Math.max(0, dailyCap - targetEn);
+        } else if (hasEnInit && hasEsInit) {
+          targetPt = Math.floor(dailyCap / 3);
+          const remainingForEnEs = Math.max(0, dailyCap - targetPt);
+          targetEn = Math.min(
+            remainingForEnEs,
+            Math.max(remainingForEnEs > 0 ? 1 : 0, Math.round(remainingForEnEs * enShare))
+          );
+          targetEs = Math.max(0, remainingForEnEs - targetEn);
+        } else if (hasEnInit) {
+          targetEn = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * enShare)));
+          targetPt = Math.max(0, dailyCap - targetEn);
+        } else if (hasEsInit) {
+          targetEs = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * (1 - enShare))));
+          targetPt = Math.max(0, dailyCap - targetEs);
+        } else {
+          targetPt = dailyCap;
+        }
 
         let totalSent = 0;
         let skippedCount = 0;
@@ -9755,28 +9789,15 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
           }
 
           // Interleave active tabs up to their per-tab share; allow spillover when a tab is empty
-          let chosen = null;
-          if (ptHasMore && !enHasMore && !esHasMore) {
-            chosen = ptQueue;
-          } else if (ptHasMore && turnIndex % 3 === 2) {
-            chosen = ptQueue;
-            turnIndex++;
-          } else {
-            const enEligible = enHasMore && (enQueue.sent < targetEn || !esHasMore);
-            const esEligible = esHasMore && (esQueue.sent < targetEs || !enHasMore);
-            if (enEligible && esEligible) {
-              chosen = turnIndex % 2 === 0 ? enQueue : esQueue;
-              turnIndex++;
-            } else if (enEligible) {
-              chosen = enQueue;
-              turnIndex++;
-            } else if (esEligible) {
-              chosen = esQueue;
-              turnIndex++;
-            } else {
-              chosen = enHasMore ? enQueue : esHasMore ? esQueue : ptQueue;
-            }
-          }
+          const queues = [
+            { queue: enQueue, hasMore: enHasMore, target: targetEn },
+            { queue: esQueue, hasMore: esHasMore, target: targetEs },
+            { queue: ptQueue, hasMore: ptHasMore, target: targetPt },
+          ];
+          const underTarget = queues.filter((q) => q.hasMore && q.queue.sent < q.target);
+          const candidates = underTarget.length > 0 ? underTarget : queues.filter((q) => q.hasMore);
+          const chosen = candidates[turnIndex % candidates.length].queue;
+          turnIndex++;
 
           const item = chosen.rows[chosen.cursor++];
           const dispatchResult = dispatchInitialOutreachRow_(chosen.sheet, item, {
@@ -9849,6 +9870,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
           sent: totalSent,
           sentEn: enQueue.sent,
           sentEs: esQueue.sent,
+          sentPt: ptQueue.sent,
           skipped: skippedCount,
           errors: errorCount,
           stoppedReason,
@@ -9897,6 +9919,7 @@ function runDailyOutreachPipeline() {
       sent: 0,
       sentEn: 0,
       sentEs: 0,
+      sentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'auto_send_disabled',
@@ -9928,6 +9951,7 @@ function runDailyOutreachPipeline() {
       sent: 0,
       sentEn: 0,
       sentEs: 0,
+      sentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'bounce_circuit_breaker',
@@ -9952,6 +9976,7 @@ function runDailyOutreachPipeline() {
       sent: 0,
       sentEn: 0,
       sentEs: 0,
+      sentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'time_limit',
@@ -9966,6 +9991,7 @@ function runDailyOutreachPipeline() {
     sent: 0,
     sentEn: 0,
     sentEs: 0,
+    sentPt: 0,
     skipped: 0,
     errors: 0,
     stoppedReason: followupEnabled ? 'skipped' : 'followup_disabled',
@@ -9988,6 +10014,7 @@ function runDailyOutreachPipeline() {
       sent: 0,
       sentEn: 0,
       sentEs: 0,
+      sentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'time_limit',
@@ -9998,6 +10025,7 @@ function runDailyOutreachPipeline() {
       sent: 0,
       sentEn: 0,
       sentEs: 0,
+      sentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'daily_cap',
@@ -10016,12 +10044,16 @@ function runDailyOutreachPipeline() {
       batch.sentEn +
       ', ES: ' +
       batch.sentEs +
+      ', PT: ' +
+      batch.sentPt +
       '), FollowUps: ' +
       followups.sent +
       ' (EN: ' +
       followups.sentEn +
       ', ES: ' +
       followups.sentEs +
+      ', PT: ' +
+      followups.sentPt +
       '), Skipped: ' +
       batch.skipped +
       ', Errors: ' +
@@ -10041,6 +10073,7 @@ function runDailyOutreachPipeline() {
     sent: batch.sent,
     sentEn: batch.sentEn,
     sentEs: batch.sentEs,
+    sentPt: batch.sentPt,
     skipped: batch.skipped,
     errors: batch.errors,
     stoppedReason: batch.stoppedReason,
@@ -10283,6 +10316,7 @@ function sendDueFollowUps(options) {
       sent: 0,
       sentEn: 0,
       sentEs: 0,
+      sentPt: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'followup_disabled',
@@ -10290,7 +10324,7 @@ function sendDueFollowUps(options) {
     };
   }
 
-  const baseResult = { sent: 0, sentEn: 0, sentEs: 0, skipped: 0, errors: 0 };
+  const baseResult = { sent: 0, sentEn: 0, sentEs: 0, sentPt: 0, skipped: 0, errors: 0 };
   const lockedResult = { ...baseResult, stoppedReason: 'locked', remainingQuota: null };
   const outcome = withOutreachSendLease_(
     {
@@ -10472,7 +10506,7 @@ function sendDueFollowUps(options) {
                 },
                 alertTitle: showAlert ? 'Follow-Up Pass Complete' : null,
                 alertBody: showAlert
-                  ? 'Sent: 0 (EN: 0, ES: 0)\nSkipped: 0\nErrors: 0\nStopped: time_limit\nRemaining Gmail quota: ' +
+                  ? 'Sent: 0 (EN: 0, ES: 0, PT: 0)\nSkipped: 0\nErrors: 0\nStopped: time_limit\nRemaining Gmail quota: ' +
                     remainingQuota
                   : null,
               };
@@ -10511,6 +10545,7 @@ function sendDueFollowUps(options) {
         let totalSent = 0;
         let sentEn = 0;
         let sentEs = 0;
+        let sentPt = 0;
         let skippedCount = 0;
         let errorCount = 0;
         let stoppedReason = 'completed';
@@ -10520,7 +10555,7 @@ function sendDueFollowUps(options) {
         for (let t = 0; t < tabWork.length; t++) {
           if (stoppedReason !== 'completed') break;
 
-          const { tabName, isSpanish, language, sheet, followUpCols, tabCandidates } = tabWork[t];
+          const { tabName, language, sheet, followUpCols, tabCandidates } = tabWork[t];
 
           let cursor = 0;
           while (cursor < tabCandidates.length && stoppedReason === 'completed') {
@@ -10887,7 +10922,8 @@ function sendDueFollowUps(options) {
                 emailSent = true;
                 remainingQuota = Math.max(0, remainingQuota - 1);
                 totalSent++;
-                if (isSpanish) sentEs++;
+                if (tabLang === 'pt') sentPt++;
+                else if (tabLang === 'es') sentEs++;
                 else sentEn++;
                 followedUpThisRun.add(recipient);
                 blockedRecipients.add(recipient);
@@ -11070,6 +11106,8 @@ function sendDueFollowUps(options) {
             sentEn +
             ', ES: ' +
             sentEs +
+            ', PT: ' +
+            sentPt +
             ')\nSkipped: ' +
             skippedCount +
             '\nErrors: ' +
@@ -11085,6 +11123,7 @@ function sendDueFollowUps(options) {
             sent: totalSent,
             sentEn: sentEn,
             sentEs: sentEs,
+            sentPt: sentPt,
             skipped: skippedCount,
             errors: errorCount,
             stoppedReason: stoppedReason,
@@ -12047,7 +12086,7 @@ function installDailyOutreachMonitorTrigger() {
 function resetErrorsToReady() {
   const ss = getTargetSpreadsheet();
   let sheet = ss.getActiveSheet();
-  if (!sheet || (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)) {
+  if (!sheet || ALL_OUTREACH_TABS.indexOf(sheet.getName()) === -1) {
     sheet = ss.getSheetByName(OUTREACH_TAB_ES);
   }
   if (!sheet) return { reset: 0, cancelled: false };
@@ -12445,11 +12484,29 @@ function doPost(e) {
       const startTimeMs = Date.now();
       const domain =
         payload.domain !== undefined ? payload.domain : e && e.parameter && e.parameter.domain;
-      const isSpanish =
-        payload.isSpanish !== undefined
-          ? payload.isSpanish
-          : e && e.parameter && e.parameter.isSpanish !== 'false';
-      const res = prospectAndAddDomain(domain, isSpanish, startTimeMs);
+      const rawLang =
+        payload.language !== undefined && String(payload.language).trim() !== ''
+          ? payload.language
+          : payload.locale !== undefined && String(payload.locale).trim() !== ''
+            ? payload.locale
+            : e &&
+                e.parameter &&
+                e.parameter.language !== undefined &&
+                String(e.parameter.language).trim() !== ''
+              ? e.parameter.language
+              : e &&
+                  e.parameter &&
+                  e.parameter.locale !== undefined &&
+                  String(e.parameter.locale).trim() !== ''
+                ? e.parameter.locale
+                : undefined;
+      const langOrIsSpanish =
+        rawLang !== undefined
+          ? resolveOutreachLanguage_(rawLang)
+          : payload.isSpanish !== undefined
+            ? payload.isSpanish
+            : e && e.parameter && e.parameter.isSpanish !== 'false';
+      const res = prospectAndAddDomain(domain, langOrIsSpanish, startTimeMs);
       if (res && res.timedOut) {
         return ContentService.createTextOutput(
           JSON.stringify({
@@ -12887,7 +12944,7 @@ function cleanupDirtyProspectRows(options) {
   const tabNames =
     Array.isArray(opts.tabNames) && opts.tabNames.length > 0
       ? opts.tabNames
-      : [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+      : [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
 
   const execute = () => {
     const ss = getTargetSpreadsheet();
@@ -12910,7 +12967,7 @@ function cleanupDirtyProspectRows(options) {
         continue;
       }
 
-      const isSpanish = tabName === OUTREACH_TAB_ES;
+      const tabLang = getOutreachLanguageForTab_(tabName);
       const headerToCol = readSheetHeaderIndexMap_(sheet);
       const colStatus = headerToCol['status'] || 1;
       const colCompany = headerToCol['company / entity'] || 2;
@@ -12993,13 +13050,13 @@ function cleanupDirtyProspectRows(options) {
             '',
             domain,
             cleanCompany || categoryLabel,
-            isSpanish
+            tabLang
           );
           const pitch = buildDynamicOutreachPitch({
             company: cleanCompany,
             domain: domain || cleanCompany,
             categoryKey: category.key,
-            isSpanish: isSpanish,
+            language: tabLang,
           });
           const updatedNotes = notes
             ? notes + ' | Reclassified to PENDING_REVIEW (hygiene cleanup)'
@@ -13018,6 +13075,7 @@ function cleanupDirtyProspectRows(options) {
           if (!dryRun) {
             sheet.getRange(rowIndex, colStatus).setValue('PENDING_REVIEW');
             sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
+            sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
             sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
             sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
             sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
@@ -13031,13 +13089,13 @@ function cleanupDirtyProspectRows(options) {
             '',
             domain,
             cleanCompany || categoryLabel,
-            isSpanish
+            tabLang
           );
           const pitch = buildDynamicOutreachPitch({
             company: cleanCompany,
             domain: domain || cleanCompany,
             categoryKey: category.key,
-            isSpanish: isSpanish,
+            language: tabLang,
           });
           const updatedNotes = notes
             ? notes + ' | Repaired brand name & pitch (hygiene cleanup)'
@@ -13055,6 +13113,7 @@ function cleanupDirtyProspectRows(options) {
 
           if (!dryRun) {
             sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
+            sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
             sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
             sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
             sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
