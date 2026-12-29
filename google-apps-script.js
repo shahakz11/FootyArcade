@@ -7162,6 +7162,124 @@ function repairFeedbackSheet() {
 }
 
 /**
+ * Shared coordinator for compacting and deleting rows from the 'Events' sheet inside an
+ * already-acquired DocumentLock, flushing Sheets writes, and shifting both Daily Benchmark
+ * and Outreach Attribution rollup watermarks (plus their V1 boundary-row fingerprints) by
+ * each watermark's exact count of deleted rows at or before that watermark (clamped >= 1).
+ *
+ * Caller MUST hold DocumentLock before invoking this helper.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} doc
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} eventsSheet
+ * @param {{
+ *   headerMap?: Object,
+ *   numCols?: number,
+ *   deletedRowNumbers: number[],
+ *   keptRows?: Array<Array<*>>,
+ *   isContiguousPrefix?: boolean,
+ *   flushLabel?: string,
+ *   benchmarkWatermark?: number|null,
+ *   outreachWatermark?: number|null
+ * }} options
+ */
+function compactAndDeleteEventsRowsWithWatermarkShift_(doc, eventsSheet, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const deletedRowNumbers = Array.isArray(opts.deletedRowNumbers)
+    ? opts.deletedRowNumbers.filter((n) => typeof n === 'number' && Number.isFinite(n) && n >= 2)
+    : [];
+  const prevBenchmarkWatermark =
+    opts.benchmarkWatermark !== undefined
+      ? opts.benchmarkWatermark
+      : readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
+  const prevOutreachWatermark =
+    opts.outreachWatermark !== undefined
+      ? opts.outreachWatermark
+      : readEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
+
+  if (!eventsSheet || deletedRowNumbers.length === 0) {
+    return {
+      deletedCount: 0,
+      benchmarkWatermarkBefore: prevBenchmarkWatermark,
+      benchmarkWatermark: prevBenchmarkWatermark,
+      benchmarkWatermarkShiftedBy: 0,
+      outreachWatermarkBefore: prevOutreachWatermark,
+      outreachWatermark: prevOutreachWatermark,
+      outreachWatermarkShiftedBy: 0,
+    };
+  }
+
+  const deletedCount = deletedRowNumbers.length;
+  const isContiguousPrefixFromRow2 =
+    Boolean(opts.isContiguousPrefix) &&
+    deletedRowNumbers[0] === 2 &&
+    deletedRowNumbers[deletedCount - 1] === 1 + deletedCount;
+
+  if (isContiguousPrefixFromRow2) {
+    eventsSheet.deleteRows(2, deletedCount);
+  } else {
+    const keptRows = Array.isArray(opts.keptRows) ? opts.keptRows : [];
+    const numCols =
+      typeof opts.numCols === 'number' && opts.numCols > 0
+        ? Math.floor(opts.numCols)
+        : typeof eventsSheet.getLastColumn === 'function'
+          ? Math.max(1, eventsSheet.getLastColumn())
+          : 1;
+    if (keptRows.length > 0) {
+      const normalizedKept = keptRows.map((r) => {
+        const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
+        while (copy.length < numCols) copy.push('');
+        return sanitizeRow(copy);
+      });
+      eventsSheet.getRange(2, 1, normalizedKept.length, numCols).setValues(normalizedKept);
+    }
+    eventsSheet.deleteRows(2 + keptRows.length, deletedCount);
+  }
+
+  safeSpreadsheetFlush_(opts.flushLabel || 'Events row deletion');
+
+  let benchmarkShift = 0;
+  let outreachShift = 0;
+  for (let i = 0; i < deletedRowNumbers.length; i++) {
+    const rowNum = deletedRowNumbers[i];
+    if (prevBenchmarkWatermark !== null && rowNum <= prevBenchmarkWatermark) {
+      benchmarkShift += 1;
+    }
+    if (prevOutreachWatermark !== null && rowNum <= prevOutreachWatermark) {
+      outreachShift += 1;
+    }
+  }
+
+  const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
+  const headerMap = opts.headerMap && typeof opts.headerMap === 'object' ? opts.headerMap : {};
+  let newBenchmarkWatermark = prevBenchmarkWatermark;
+  let newOutreachWatermark = prevOutreachWatermark;
+
+  if (prevBenchmarkWatermark !== null) {
+    newBenchmarkWatermark = Math.max(1, prevBenchmarkWatermark - benchmarkShift);
+    shiftDailyBenchmarkWatermarkAfterPrune_(
+      eventsSheet,
+      spreadsheetId,
+      newBenchmarkWatermark,
+      headerMap
+    );
+  }
+  if (prevOutreachWatermark !== null) {
+    newOutreachWatermark = Math.max(1, prevOutreachWatermark - outreachShift);
+    shiftOutreachWatermarkAfterPrune_(eventsSheet, spreadsheetId, newOutreachWatermark, headerMap);
+  }
+
+  return {
+    deletedCount: deletedCount,
+    benchmarkWatermarkBefore: prevBenchmarkWatermark,
+    benchmarkWatermark: newBenchmarkWatermark,
+    benchmarkWatermarkShiftedBy: benchmarkShift,
+    outreachWatermarkBefore: prevOutreachWatermark,
+    outreachWatermark: newOutreachWatermark,
+    outreachWatermarkShiftedBy: outreachShift,
+  };
+}
+
+/**
  * Editor-only maintenance utility to audit and remove historical synthetic CI rows
  * from 'Events' (oc_err* rows, non-production URLs, and synthetic CI error bursts)
  * and 'Open_Challenges' / 'Open_Challenge_Entries' (localhost and oc_err* rows).
@@ -7174,7 +7292,9 @@ function repairFeedbackSheet() {
  *   dryRun?: boolean,
  *   includeErrorBursts?: boolean,
  *   burstThreshold?: number,
- *   burstWindowMs?: number
+ *   burstWindowMs?: number,
+ *   maxExecutionMs?: number,
+ *   timer?: { isExpired: function(): boolean, elapsedMs: function(): number }
  * }=} options
  */
 function cleanupSyntheticTestSheetRows(options) {
@@ -7189,6 +7309,63 @@ function cleanupSyntheticTestSheetRows(options) {
     typeof opts.burstWindowMs === 'number' && opts.burstWindowMs > 0
       ? opts.burstWindowMs
       : 10 * 60 * 1000;
+  const timer =
+    opts.timer && typeof opts.timer.isExpired === 'function'
+      ? opts.timer
+      : createExecutionTimer_(opts.maxExecutionMs);
+
+  const eventsSummary = {
+    scanned: 0,
+    matched: 0,
+    deleted: 0,
+    kept: 0,
+    benchmarkWatermark: null,
+    benchmarkWatermarkShiftedBy: 0,
+    outreachWatermark: null,
+    outreachWatermarkShiftedBy: 0,
+    byReason: {
+      ocErr: 0,
+      nonProdUrl: 0,
+      linkedSyntheticVisitor: 0,
+      syntheticErrorBurst: 0,
+    },
+  };
+  const openChallengesSummary = {
+    scanned: 0,
+    matched: 0,
+    deleted: 0,
+    kept: 0,
+  };
+  const openChallengeEntriesSummary = {
+    scanned: 0,
+    matched: 0,
+    deleted: 0,
+    kept: 0,
+  };
+
+  const buildTimeBudgetResult = () => {
+    const anyDeleted =
+      eventsSummary.deleted > 0 ||
+      openChallengesSummary.deleted > 0 ||
+      openChallengeEntriesSummary.deleted > 0;
+    const budgetResult = {
+      status: 'success',
+      dryRun: dryRun,
+      skipped: !anyDeleted,
+      partial: true,
+      reason: 'time_budget_exceeded',
+      elapsedMs: typeof timer.elapsedMs === 'function' ? timer.elapsedMs() : 0,
+      events: eventsSummary,
+      openChallenges: openChallengesSummary,
+      openChallengeEntries: openChallengeEntriesSummary,
+    };
+    Logger.log(JSON.stringify(budgetResult));
+    return budgetResult;
+  };
+
+  if (timer.isExpired()) {
+    return buildTimeBudgetResult();
+  }
 
   let lockHandle = null;
   let writeFreezeSet = false;
@@ -7210,35 +7387,13 @@ function cleanupSyntheticTestSheetRows(options) {
     }
 
     const doc = getActiveSpreadsheetAndPersistId_();
-    const eventsSummary = {
-      scanned: 0,
-      matched: 0,
-      deleted: 0,
-      kept: 0,
-      outreachWatermarkCleared: false,
-      byReason: {
-        ocErr: 0,
-        nonProdUrl: 0,
-        linkedSyntheticVisitor: 0,
-        syntheticErrorBurst: 0,
-      },
-    };
-    const openChallengesSummary = {
-      scanned: 0,
-      matched: 0,
-      deleted: 0,
-      kept: 0,
-    };
-    const openChallengeEntriesSummary = {
-      scanned: 0,
-      matched: 0,
-      deleted: 0,
-      kept: 0,
-    };
 
     // 1. Clean up Events sheet
     const eventsSheet = doc.getSheetByName('Events');
     if (eventsSheet && eventsSheet.getLastRow() >= 2) {
+      if (timer.isExpired()) {
+        return buildTimeBudgetResult();
+      }
       const eData = eventsSheet.getDataRange().getValues();
       const headerRow = eData[0] || [];
       const numCols = headerRow.length;
@@ -7259,6 +7414,9 @@ function cleanupSyntheticTestSheetRows(options) {
       const burstCandidates = [];
 
       for (let i = 0; i < dataRows.length; i++) {
+        if (timer.isExpired()) {
+          return buildTimeBudgetResult();
+        }
         const row = dataRows[i];
         const rawUrl = urlIdx >= 0 ? String(unquoteSheetCell_(row[urlIdx]) || '').trim() : '';
         const lowerUrl = rawUrl.toLowerCase();
@@ -7319,6 +7477,9 @@ function cleanupSyntheticTestSheetRows(options) {
       // Mark any remaining synthetic error rows sharing a Visitor ID with an oc_err* row
       if (syntheticVisitorIds.size > 0) {
         for (let i = 0; i < dataRows.length; i++) {
+          if (timer.isExpired()) {
+            return buildTimeBudgetResult();
+          }
           if (rowMatchReason[i]) continue;
           const row = dataRows[i];
           const eventName =
@@ -7357,11 +7518,13 @@ function cleanupSyntheticTestSheetRows(options) {
       }
 
       const keptEventRows = [];
+      const deletedEventRowNumbers = [];
       for (let i = 0; i < dataRows.length; i++) {
         const matchReason = rowMatchReason[i];
         if (matchReason) {
           eventsSummary.matched += 1;
           eventsSummary.byReason[matchReason] += 1;
+          deletedEventRowNumbers.push(i + 2);
         } else {
           keptEventRows.push(dataRows[i]);
         }
@@ -7369,19 +7532,26 @@ function cleanupSyntheticTestSheetRows(options) {
       eventsSummary.kept = keptEventRows.length;
 
       if (!dryRun && eventsSummary.matched > 0) {
-        if (keptEventRows.length > 0) {
-          const normalizedKept = keptEventRows.map((r) => {
-            const copy = Array.isArray(r) ? r.slice(0, numCols) : [];
-            while (copy.length < numCols) copy.push('');
-            return sanitizeRow(copy);
-          });
-          eventsSheet.getRange(2, 1, normalizedKept.length, numCols).setValues(normalizedKept);
+        if (timer.isExpired()) {
+          return buildTimeBudgetResult();
         }
-        eventsSheet.deleteRows(2 + keptEventRows.length, eventsSummary.matched);
-        eventsSummary.deleted = eventsSummary.matched;
-        clearOutreachEventsWatermark_();
-        eventsSummary.outreachWatermarkCleared = true;
+        const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, eventsSheet, {
+          headerMap: eHeaderMap,
+          numCols: numCols,
+          deletedRowNumbers: deletedEventRowNumbers,
+          keptRows: keptEventRows,
+          flushLabel: 'Synthetic test sheet cleanup',
+        });
+        eventsSummary.deleted = deletionResult.deletedCount;
+        eventsSummary.benchmarkWatermark = deletionResult.benchmarkWatermark;
+        eventsSummary.benchmarkWatermarkShiftedBy = deletionResult.benchmarkWatermarkShiftedBy;
+        eventsSummary.outreachWatermark = deletionResult.outreachWatermark;
+        eventsSummary.outreachWatermarkShiftedBy = deletionResult.outreachWatermarkShiftedBy;
       }
+    }
+
+    if (timer.isExpired()) {
+      return buildTimeBudgetResult();
     }
 
     // 2. Clean up Open_Challenges sheet (localhost & oc_err* rows)
@@ -7477,6 +7647,8 @@ function cleanupSyntheticTestSheetRows(options) {
     const result = {
       status: 'success',
       dryRun: dryRun,
+      skipped: false,
+      partial: false,
       events: eventsSummary,
       openChallenges: openChallengesSummary,
       openChallengeEntries: openChallengeEntriesSummary,
@@ -13397,48 +13569,44 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
       };
     }
 
-    if (isContiguousPrefix) {
-      sheet.deleteRows(2, expiredCount);
-    } else {
+    const deletedRowNumbers = [];
+    for (let i = 0; i < candidateCount; i++) {
+      if (expiredFlags[i]) {
+        deletedRowNumbers.push(i + 2);
+      }
+    }
+
+    let keptRows = null;
+    if (!isContiguousPrefix) {
       const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
-      const keptRows = [];
+      keptRows = [];
       for (let i = 0; i < candidateCount; i++) {
         if (!expiredFlags[i]) {
           keptRows.push(candidateRows[i]);
         }
       }
-      if (keptRows.length > 0) {
-        sheet.getRange(2, 1, keptRows.length, lastCol).setValues(keptRows.map(sanitizeRow));
-      }
-      sheet.deleteRows(2 + keptRows.length, expiredCount);
     }
 
-    safeSpreadsheetFlush_('Events retention prune');
-
-    const newBenchmarkWatermark = Math.max(1, benchmarkWatermark - expiredCount);
-    const newOutreachWatermark = Math.max(1, outreachWatermark - expiredCount);
-    shiftDailyBenchmarkWatermarkAfterPrune_(
-      sheet,
-      resolveSpreadsheetIdForSheetsApi_(doc),
-      newBenchmarkWatermark,
-      headerMap
-    );
-    shiftOutreachWatermarkAfterPrune_(
-      sheet,
-      resolveSpreadsheetIdForSheetsApi_(doc),
-      newOutreachWatermark,
-      headerMap
-    );
+    const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
+      headerMap: headerMap,
+      numCols: lastCol,
+      deletedRowNumbers: deletedRowNumbers,
+      keptRows: keptRows,
+      isContiguousPrefix: isContiguousPrefix,
+      flushLabel: 'Events retention prune',
+      benchmarkWatermark: benchmarkWatermark,
+      outreachWatermark: outreachWatermark,
+    });
 
     return {
       tab: 'Events',
       ttlDays: ttlDays,
-      prunedRows: expiredCount,
-      remainingRows: Math.max(0, lastRow - 1 - expiredCount),
+      prunedRows: deletionResult.deletedCount,
+      remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
       skipped: false,
       partial: false,
-      benchmarkWatermark: newBenchmarkWatermark,
-      outreachWatermark: newOutreachWatermark,
+      benchmarkWatermark: deletionResult.benchmarkWatermark,
+      outreachWatermark: deletionResult.outreachWatermark,
     };
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Events retention prune');
