@@ -9103,33 +9103,19 @@ def render_latam_competition_hub(
     return f"""{head_html}
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
 {header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
-        <section class="space-y-4">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
-            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-on-background">{esc(name)}</h1>
-            <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_clubs_lbl}</div>
-                    <div class="font-headline text-3xl font-extrabold text-accent mt-1">{records["club_count"]}</div>
-                </div>
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_players_lbl}</div>
-                    <div class="font-headline text-3xl font-extrabold text-on-background mt-1">{records["player_count"]}</div>
-                </div>
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_top_lbl}</div>
-                    <div class="font-headline text-xl font-extrabold text-on-background mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
-                </div>
-            </div>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 space-y-4 sm:space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
+        <section class="space-y-1.5 sm:space-y-4">
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[10px] sm:text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
+            <h1 class="font-headline text-[32px] leading-[1.05] sm:text-5xl sm:leading-tight font-extrabold uppercase italic tracking-tight text-on-background">{esc(name)}</h1>
+            <p class="text-xs leading-snug sm:text-lg sm:leading-relaxed text-on-surface-variant max-w-3xl">{esc(hero_sub)}</p>
         </section>
 
         <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(name)}" class="min-h-[136px] sm:min-h-[76px]" aria-label="{progress_aria}"></section>
 
-        <section class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-2 sm:pb-3">
+        <section class="space-y-3 sm:space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-white/10 pb-2 sm:pb-3">
                 <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-on-background">{esc(play_section_title)}</h2>
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(play_section_title)}</h2>
                     <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
                 </div>
                 <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="{mode_toggle_aria}">
@@ -9145,6 +9131,21 @@ def render_latam_competition_hub(
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 {cards_html}
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_clubs_lbl}</div>
+                <div class="font-headline text-3xl font-extrabold text-accent mt-1">{records["club_count"]}</div>
+            </div>
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_players_lbl}</div>
+                <div class="font-headline text-3xl font-extrabold text-on-background mt-1">{records["player_count"]}</div>
+            </div>
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_top_lbl}</div>
+                <div class="font-headline text-xl font-extrabold text-on-background mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
             </div>
         </section>
 
