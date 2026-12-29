@@ -134,6 +134,22 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertIn(f"{SITE_URL}/", content)
         self.assertIn(f"{SITE_URL}/es/", content)
+        self.assertIn(f"{SITE_URL}/pt/", content)
+        intro_line = content.splitlines()[1]
+        self.assertIn(f"Portuguese ({SITE_URL}/pt/)", intro_line)
+        self.assertLess(
+            len(content.encode("utf-8")),
+            10240,
+            f"llms.txt must stay strictly under 10,240 bytes (got {len(content.encode('utf-8'))})",
+        )
+        for pt_support in (
+            f"{SITE_URL}/pt/about.html",
+            f"{SITE_URL}/pt/contact.html",
+            f"{SITE_URL}/pt/report-bug.html",
+            f"{SITE_URL}/pt/privacy.html",
+            f"{SITE_URL}/pt/terms.html",
+        ):
+            self.assertIn(pt_support, content, f"llms.txt missing PT support URL: {pt_support}")
         self.assertIn(f"{SITE_URL}/contact.html", content)
         self.assertIn(f"{SITE_URL}/es/contact.html", content)
         self.assertIn("June 2026", content)

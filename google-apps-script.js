@@ -2563,6 +2563,9 @@ const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
   /(?:google[\s_-]*search|search[\s_-]*grounding|grounding|\btools\b)/i;
 const VAR_GROUNDING_COOLDOWN_TTL_SECONDS = 3600;
 const VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS = 300;
+const VAR_BILLING_OUTAGE_COOLDOWN_TTL_SECONDS = 300;
+const VAR_BILLING_EXHAUSTION_RE =
+  /(?:prepayment\s+credits?\s+(?:are\s+)?(?:depleted|exhausted)|billing\s+(?:account\s+)?(?:is\s+)?(?:disabled|suspended|depleted|exhausted|not\s+active)|credits?\s+(?:are\s+)?(?:depleted|exhausted))/i;
 const VAR_DEADLINE_MS = 22000;
 const VAR_RETRY_BASE_DELAY_MS = 500;
 const VAR_RETRY_MAX_DELAY_MS = 4000;
@@ -4110,6 +4113,26 @@ function computeVarRetryDelayMs_(retryAfterSec) {
 }
 
 /**
+ * Returns true when an evaluated Gemini VAR response indicates key-level billing or
+ * prepayment credit exhaustion (HTTP 402 or explicit billing/credit depletion message),
+ * so remaining waterfall steps should fast-fail and enter a short key-scoped cooldown.
+ */
+function isVarKeyBillingOutageError_(evaluated) {
+  if (!evaluated || evaluated.ok) {
+    return false;
+  }
+  const code = evaluated.statusCode;
+  if (code === 402) {
+    return true;
+  }
+  if (typeof code === 'number' && code >= 400) {
+    const body = (evaluated.rawResponse || '') + ' ' + (evaluated.error || '');
+    return VAR_BILLING_EXHAUSTION_RE.test(body);
+  }
+  return false;
+}
+
+/**
  * Returns true when a search-grounded Gemini failure indicates Search Grounding is unavailable
  * on the configured API key (e.g., HTTP 429 with an explicit grounding/search quota error,
  * HTTP 403, or HTTP 400 rejecting googleSearch/tools), so remaining grounded steps can be skipped.
@@ -4248,6 +4271,12 @@ function buildVarUngroundedCooldownCacheKey_(geminiApiKey, modelName) {
   return cleanModel ? 'var_ungrounded_rl_v1_' + keyHash + '_' + cleanModel : '';
 }
 
+function buildVarKeyOutageCacheKey_(geminiApiKey) {
+  if (!geminiApiKey) return '';
+  const keyHash = computeSha256Hex_(geminiApiKey).slice(0, 16);
+  return 'var_key_outage_v1_' + keyHash;
+}
+
 /**
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
@@ -4264,6 +4293,19 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
   const startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
   const batchErrors = [];
   let lastRawResponse = '';
+  const keyOutageCacheKey = buildVarKeyOutageCacheKey_(geminiApiKey);
+  const cachedKeyOutage = keyOutageCacheKey ? safeCacheGetJson_(keyOutageCacheKey) : null;
+  if (cachedKeyOutage && cachedKeyOutage.unavailable === true) {
+    return {
+      success: false,
+      rawResponse: '',
+      errorDetails:
+        'Gemini API key billing outage cooldown active (' +
+        (cachedKeyOutage.reason || 'HTTP 402') +
+        ')',
+      attemptIndex: 0,
+    };
+  }
   const groundingCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey);
   const cachedGroundingCooldown = groundingCooldownKey
     ? safeCacheGetJson_(groundingCooldownKey)
@@ -4372,6 +4414,21 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       }
     } catch (fetchErr) {
       batchErrors.push(step.provider + '/' + step.model + ' Exception: ' + fetchErr.toString());
+    }
+
+    if (isVarKeyBillingOutageError_(evaluated)) {
+      if (keyOutageCacheKey) {
+        safeCachePutJson_(
+          keyOutageCacheKey,
+          {
+            unavailable: true,
+            code: evaluated.statusCode || 402,
+            reason: 'HTTP ' + (evaluated.statusCode || 402) + ' billing exhaustion',
+          },
+          VAR_BILLING_OUTAGE_COOLDOWN_TTL_SECONDS
+        );
+      }
+      break;
     }
 
     let shortCircuitedGrounded = false;
@@ -4599,6 +4656,30 @@ function handleVarCheck(payload) {
     }
   }
 
+  const scriptProps =
+    typeof PropertiesService !== 'undefined' &&
+    PropertiesService &&
+    typeof PropertiesService.getScriptProperties === 'function'
+      ? PropertiesService.getScriptProperties()
+      : null;
+  const geminiApiKey =
+    scriptProps && typeof scriptProps.getProperty === 'function'
+      ? (scriptProps.getProperty('GEMINI_API_KEY') || '').trim()
+      : '';
+  const keyOutageCacheKey = buildVarKeyOutageCacheKey_(geminiApiKey);
+  if (keyOutageCacheKey) {
+    const cachedKeyOutage = safeCacheGetJson_(keyOutageCacheKey);
+    if (cachedKeyOutage && cachedKeyOutage.unavailable === true) {
+      return jsonResponse_({
+        status: 'error',
+        accepted: false,
+        isError: true,
+        message: 'VAR review service is temporarily unavailable. Please try again shortly.',
+        reason: 'VAR review service is temporarily unavailable. Please try again shortly.',
+      });
+    }
+  }
+
   const rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken);
   if (!rateLimitResult.allowed) {
     let rateLimitReason =
@@ -4622,8 +4703,6 @@ function handleVarCheck(payload) {
   }
 
   const timestamp = new Date().toISOString();
-  const scriptProps = PropertiesService.getScriptProperties();
-  const geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
 
   const varResult = {
     accepted: false,
