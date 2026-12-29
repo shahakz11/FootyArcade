@@ -3509,6 +3509,209 @@ async function run() {
     );
   });
 
+  await test('GAS Private Leagues: negative caches missing league codes for 60s across daily/weekly, clears on create, and short-circuits SpreadsheetApp fallback', () => {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // 1. Warm Sheets v4 path: first miss hits Sheets once and caches { notFound: true } for 60s;
+    //    subsequent daily & weekly lookups hit CacheService with zero Sheets reads.
+    const sbV4 = createGasSandbox({ enableSheetsV4: true });
+    const seedV4 = sbV4.post({
+      type: 'create_private_league',
+      participantId: 'p_neg_owner',
+      nickname: 'Owner',
+      leagueName: 'Existing FC',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10 }],
+    });
+    assert.strictEqual(seedV4.status, 'success');
+
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.sheetReadCounts.clear();
+
+    const firstMiss = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'MISS99',
+      participantId: 'p_neg_owner',
+    });
+    assert.strictEqual(firstMiss.status, 'error');
+    assert.strictEqual(firstMiss.code, 'league_not_found');
+    assert.strictEqual(
+      sbV4.rpcCounts.v4BatchGet,
+      1,
+      'First missing-league lookup should check Sheets once'
+    );
+    assert.deepStrictEqual(JSON.parse(sbV4.cacheStore.get('priv_league_v1_notfound_MISS99')), {
+      notFound: true,
+    });
+    assert.strictEqual(
+      sbV4.cacheTtls.get('priv_league_v1_notfound_MISS99'),
+      60,
+      'Negative cache TTL must be 60 seconds'
+    );
+
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.sheetReadCounts.clear();
+
+    const secondMissDaily = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'MISS99',
+      participantId: 'p_neg_owner',
+    });
+    const secondMissWeekly = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: 'MISS99',
+      participantId: 'p_neg_owner',
+    });
+    assert.strictEqual(secondMissDaily.status, 'error');
+    assert.strictEqual(secondMissDaily.code, 'league_not_found');
+    assert.strictEqual(secondMissWeekly.status, 'error');
+    assert.strictEqual(secondMissWeekly.code, 'league_not_found');
+    assert.strictEqual(
+      sbV4.rpcCounts.v4BatchGet,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 v4 batchGet calls'
+    );
+    assert.strictEqual(
+      sbV4.rpcCounts.v4Get,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 v4 get calls'
+    );
+    assert.strictEqual(
+      sbV4.rpcCounts.getActiveSpreadsheet,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 SpreadsheetApp calls'
+    );
+    assert.strictEqual(
+      sbV4.sheetReadCounts.size,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 sheet reads'
+    );
+
+    // 2. handleCreatePrivateLeague_ clears any prior negative cache entry for the created code.
+    sbV4.ctx.generatePrivateLeagueCode_ = () => 'NEW123';
+    const preCreateProbe = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NEW123',
+      participantId: 'p_neg_creator',
+    });
+    assert.strictEqual(preCreateProbe.code, 'league_not_found');
+    assert.strictEqual(
+      sbV4.cacheStore.has('priv_league_v1_notfound_NEW123'),
+      true,
+      'Probing nonexistent code should populate negative cache'
+    );
+
+    const created = sbV4.post({
+      type: 'create_private_league',
+      participantId: 'p_neg_creator',
+      nickname: 'Creator',
+      leagueName: 'Fresh FC',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.league.code, 'NEW123');
+    assert.strictEqual(
+      sbV4.cacheStore.has('priv_league_v1_notfound_NEW123'),
+      false,
+      'handleCreatePrivateLeague_ must clear negative cache key for newly created code'
+    );
+
+    const postCreateRes = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NEW123',
+      participantId: 'p_neg_creator',
+    });
+    assert.strictEqual(postCreateRes.status, 'success');
+    assert.strictEqual(postCreateRes.league.code, 'NEW123');
+    assert.strictEqual(postCreateRes.league.name, 'Fresh FC');
+
+    // 3. SpreadsheetApp fallback short-circuits after reading Private_Leagues on a miss,
+    //    skipping Private_League_Members and Daily_Leaderboard_Entries completely.
+    const sbFallback = createGasSandbox();
+    const seedFb = sbFallback.post({
+      type: 'create_private_league',
+      participantId: 'p_fb_owner',
+      nickname: 'FallbackOwner',
+      leagueName: 'Fallback FC',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(seedFb.status, 'success');
+    const existingCode = seedFb.league.code;
+
+    sbFallback.sheetReadCounts.clear();
+    const fbMiss = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NOPE42',
+      participantId: 'p_fb_owner',
+    });
+    assert.strictEqual(fbMiss.status, 'error');
+    assert.strictEqual(fbMiss.code, 'league_not_found');
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Private_Leagues'),
+      1,
+      'SpreadsheetApp fallback should read Private_Leagues once on miss'
+    );
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Private_League_Members') || 0,
+      0,
+      'SpreadsheetApp fallback must skip Private_League_Members on missing league code'
+    );
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Daily_Leaderboard_Entries') || 0,
+      0,
+      'SpreadsheetApp fallback must skip Daily_Leaderboard_Entries on missing league code'
+    );
+    assert.strictEqual(
+      sbFallback.cacheTtls.get('priv_league_v1_notfound_NOPE42'),
+      60,
+      'SpreadsheetApp fallback miss must still write 60s negative cache entry'
+    );
+
+    // Subsequent daily & weekly misses in fallback mode perform zero sheet reads
+    const fbMissRepeatDaily = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NOPE42',
+      participantId: 'p_fb_owner',
+    });
+    const fbMissRepeatWeekly = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: 'NOPE42',
+      participantId: 'p_fb_owner',
+    });
+    assert.strictEqual(fbMissRepeatDaily.code, 'league_not_found');
+    assert.strictEqual(fbMissRepeatWeekly.code, 'league_not_found');
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Private_Leagues'),
+      1,
+      'Repeated misses must hit negative cache with zero additional Private_Leagues reads'
+    );
+
+    // Valid league lookup in SpreadsheetApp fallback still resolves normally
+    sbFallback.cacheStore.delete(`priv_league_v1_${existingCode}_daily_${todayUtc}`);
+    const fbValid = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: existingCode,
+      participantId: 'p_fb_owner',
+    });
+    assert.strictEqual(fbValid.status, 'success');
+    assert.strictEqual(fbValid.league.code, existingCode);
+    assert.strictEqual(fbValid.entries.length, 1);
+    assert.strictEqual(fbValid.entries[0].totalPoints, 90);
+  });
+
   await test('Client Private Leagues: create & join await syncOptedInDailyScores before loading standings and tolerate sync failures', async () => {
     const today = new Date().toISOString().slice(0, 10);
 
