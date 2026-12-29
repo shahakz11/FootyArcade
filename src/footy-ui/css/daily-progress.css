@@ -195,7 +195,7 @@ html[lang^='pt'] .fa-offline-pill {
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   border: 1px solid #047857;
-  background: #059669;
+  background: #047857;
   color: #ffffff;
   font-family: var(--fa-font-mono);
   font-size: 0.75rem;
@@ -204,11 +204,13 @@ html[lang^='pt'] .fa-offline-pill {
   text-transform: uppercase;
   white-space: nowrap;
   transition:
-    filter 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
     transform 0.12s ease;
 }
 .fa-rollover-banner-cta:hover {
-  filter: brightness(1.06);
+  background: #065f46;
+  border-color: #065f46;
 }
 .fa-rollover-banner-cta:active {
   transform: scale(0.98);
@@ -245,6 +247,11 @@ html[lang^='pt'] .fa-offline-pill {
 :root[data-contrast='high'] .fa-rollover-banner {
   border-width: 2px;
   border-left-width: 5px;
+}
+:root[data-contrast='high']:not([data-theme='dark']) .fa-rollover-banner-cta {
+  border-color: #065f46;
+  background: #065f46;
+  color: #ffffff;
 }
 @media (max-width: 639px) {
   .fa-rollover-banner {

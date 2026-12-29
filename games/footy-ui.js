@@ -12548,10 +12548,13 @@
       });
 
       const mountTarget = opts.container || document.querySelector?.('main') || document.body;
-      if (mountTarget?.insertBefore) {
+      const suggestionsEl = !opts.container && mountTarget?.querySelector?.('#fa-game-suggestions');
+      if (suggestionsEl && suggestionsEl.parentNode === mountTarget && mountTarget?.insertBefore) {
+        mountTarget.insertBefore(banner, suggestionsEl);
+      } else if (mountTarget?.appendChild) {
+        mountTarget.appendChild(banner);
+      } else if (mountTarget?.insertBefore) {
         mountTarget.insertBefore(banner, mountTarget.firstChild || null);
-      } else {
-        mountTarget?.appendChild?.(banner);
       }
     };
 
