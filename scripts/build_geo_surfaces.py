@@ -2435,7 +2435,7 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         faq_items.extend(
             [
                 f'        <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors"{open_attr}>',
-                '            <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">',
+                '            <summary class="min-h-[44px] flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">',
                 f"                <span>{_escape_text(faq['question'])}</span>",
                 '                <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>',
                 "            </summary>",
