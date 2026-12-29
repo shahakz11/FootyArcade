@@ -81,7 +81,9 @@ class TestPtBrLocalization(unittest.TestCase):
 
         missing_from_pt = sorted(set(en_runtime) - set(pt_runtime))
         extra_in_pt = sorted(set(pt_runtime) - set(en_runtime))
-        self.assertEqual(missing_from_pt, [], f"Keys missing from pt.json runtime: {missing_from_pt[:20]}")
+        self.assertEqual(
+            missing_from_pt, [], f"Keys missing from pt.json runtime: {missing_from_pt[:20]}"
+        )
         self.assertEqual(extra_in_pt, [], f"Orphan keys in pt.json runtime: {extra_in_pt[:20]}")
         self.assertEqual(set(pt_runtime), set(es_runtime))
 
@@ -329,7 +331,7 @@ class TestPtBrLocalization(unittest.TestCase):
                     f"{pt_path.name} manifest must resolve to /pt/manifest.json",
                 )
                 self.assertIn(
-                    '/assets/apple-touch-icon.png',
+                    "/assets/apple-touch-icon.png",
                     html,
                     f"{pt_path.name} missing root-relative apple-touch-icon.png",
                 )
@@ -348,9 +350,15 @@ class TestPtBrLocalization(unittest.TestCase):
                 html,
                 f"pt/games/{gid}.html missing ES switcher href",
             )
-            self.assertIn("FootyI18n.setLang('en')", html, f"pt/games/{gid}.html missing setLang('en')")
-            self.assertIn("FootyI18n.setLang('es')", html, f"pt/games/{gid}.html missing setLang('es')")
-            self.assertIn('lang="es"', html, f"pt/games/{gid}.html missing lang='es' on ES switcher")
+            self.assertIn(
+                "FootyI18n.setLang('en')", html, f"pt/games/{gid}.html missing setLang('en')"
+            )
+            self.assertIn(
+                "FootyI18n.setLang('es')", html, f"pt/games/{gid}.html missing setLang('es')"
+            )
+            self.assertIn(
+                'lang="es"', html, f"pt/games/{gid}.html missing lang='es' on ES switcher"
+            )
 
         pt_index = (REPO_ROOT / "pt" / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="/"', pt_index)
@@ -414,8 +422,12 @@ class TestPtBrLocalization(unittest.TestCase):
                         f"{rel_path} missing PT-BR terms link",
                     )
                 else:
-                    self.assertIn('href="/pt/privacy.html"', html, f"{rel_path} missing /pt/privacy.html")
-                    self.assertIn('href="/pt/terms.html"', html, f"{rel_path} missing /pt/terms.html")
+                    self.assertIn(
+                        'href="/pt/privacy.html"', html, f"{rel_path} missing /pt/privacy.html"
+                    )
+                    self.assertIn(
+                        'href="/pt/terms.html"', html, f"{rel_path} missing /pt/terms.html"
+                    )
 
     def test_pt_all_12_live_modes_have_static_day_nav_anchors(self) -> None:
         """All 12 PT-BR daily pages must ship static #nav-back-btn (_d1.html) and disabled #nav-front-btn."""

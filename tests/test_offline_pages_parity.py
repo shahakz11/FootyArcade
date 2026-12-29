@@ -320,10 +320,7 @@ class TestOfflinePagesParity(unittest.TestCase):
             )
 
         pt_hub_leagues = sorted(
-            {
-                "copa-do-mundo" if slug == "world-cup" else slug
-                for slug in LEAGUE_META
-            }
+            {"copa-do-mundo" if slug == "world-cup" else slug for slug in LEAGUE_META}
             | {"world-cup", "brasileirao", "copa-libertadores"}
         )
         hub_paths_pt = ["/pt/ligas/", "/pt/ligas/index.html"] + [

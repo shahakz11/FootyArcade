@@ -584,7 +584,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         title_re = re.compile(r"<title[^>]*>([\s\S]*?)</title>", re.IGNORECASE)
         meta_content_re = re.compile(
             r'<meta\s+[^>]*(?:name|property)=["\']'
-            r'(?:description|keywords|og:title|og:description|twitter:title|twitter:description)'
+            r"(?:description|keywords|og:title|og:description|twitter:title|twitter:description)"
             r'["\'][^>]*content=["\']([^"\']*)["\']',
             re.IGNORECASE,
         )
