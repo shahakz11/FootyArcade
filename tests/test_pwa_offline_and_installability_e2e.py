@@ -422,12 +422,14 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         context.close()
 
     def test_manifest_fetch_and_icon_http_200_responses(self) -> None:
-        """EN and ES pages link valid manifests whose declared PNG icons all return HTTP 200."""
+        """EN, ES, and PT-BR pages link valid manifests whose declared PNG icons all return HTTP 200."""
         pages_to_check = [
             ("/index.html", "/manifest.json"),
         ]
         if os.path.isfile(os.path.join(REPO_ROOT, "es", "manifest.json")):
             pages_to_check.append(("/es/index.html", "/es/manifest.json"))
+        if os.path.isfile(os.path.join(REPO_ROOT, "pt", "manifest.json")):
+            pages_to_check.append(("/pt/index.html", "/pt/manifest.json"))
 
         context = self._new_context()
         try:
