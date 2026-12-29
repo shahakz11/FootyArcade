@@ -1926,7 +1926,8 @@ async function runAsyncModalTests() {
         `[${lang}] #back-in-time-container must render archive links`
       );
 
-      // Verify inline FootyUI.share() emits localized EN/ES card, exact 2x5 grid, real lives, and _p42.html + #c=
+      // Verify inline FootyUI.share() emits unified H2H copy during an active #c= duel,
+      // while h2h: false preserves the solo More or Less partial card with exact 2x5 grid and real lives
       envMol.clipboardWrites.length = 0;
       FootyUIMol.share({ ...shareOpts, shareSurface: 'inline_summary' });
       await new Promise((resolve) => setImmediate(resolve));
@@ -1934,25 +1935,36 @@ async function runAsyncModalTests() {
       const sharedText = envMol.clipboardWrites[0];
       assert.ok(
         sharedText.includes(
-          isEs ? '⚽ Playmaker: Más o Menos #42' : '⚽ Playmaker: More or Less #42'
+          isEs ? '⚽ Playmaker Duelo · Más o Menos #42' : '⚽ Playmaker H2H · More or Less #42'
         ),
-        `[${lang}] Expected localized More or Less title in:\n${sharedText}`
+        `[${lang}] Expected localized H2H More or Less title during active duel in:\n${sharedText}`
+      );
+      assert.ok(
+        sharedText.includes(isEs ? '¡Superaste a Alex!' : 'You beat Alex!'),
+        `[${lang}] Expected named H2H win verdict in:\n${sharedText}`
       );
       assert.ok(
         sharedText.includes(molGrid),
         `[${lang}] Expected custom 2x5 emoji grid in:\n${sharedText}`
       );
+      const soloMolText = FootyUIMol.buildShareText({ ...shareOpts, h2h: false });
       assert.ok(
-        sharedText.includes(isEs ? '¡CADENA SUPERADA!' : 'CHAIN SURVIVED!'),
-        `[${lang}] Partial finish must show partial status copy in:\n${sharedText}`
+        soloMolText.includes(
+          isEs ? '⚽ Playmaker: Más o Menos #42' : '⚽ Playmaker: More or Less #42'
+        ),
+        `[${lang}] Expected localized solo More or Less title with h2h: false in:\n${soloMolText}`
       );
       assert.ok(
-        !sharedText.includes(isEs ? '¡CADENA COMPLETADA!' : 'CHAIN CONQUERED!'),
-        `[${lang}] Partial finish must NOT show perfect-win status copy in:\n${sharedText}`
+        soloMolText.includes(isEs ? '¡CADENA SUPERADA!' : 'CHAIN SURVIVED!'),
+        `[${lang}] Partial finish must show partial status copy in:\n${soloMolText}`
       );
       assert.ok(
-        sharedText.includes(isEs ? '❤️ 3 vidas' : '❤️ 3 left'),
-        `[${lang}] Share text must report real remaining lives (3) in:\n${sharedText}`
+        !soloMolText.includes(isEs ? '¡CADENA COMPLETADA!' : 'CHAIN CONQUERED!'),
+        `[${lang}] Partial finish must NOT show perfect-win status copy in:\n${soloMolText}`
+      );
+      assert.ok(
+        soloMolText.includes(isEs ? '❤️ 3 vidas' : '❤️ 3 left'),
+        `[${lang}] Share text must report real remaining lives (3) in:\n${soloMolText}`
       );
       const urlMatch = sharedText.match(/https:\/\/\S+/);
       assert.ok(urlMatch, `[${lang}] Share text must contain permalink URL`);
@@ -2676,7 +2688,395 @@ async function runAsyncModalTests() {
   }
 }
 
+// ── Test Suite 12: Unified H2H Text Share & Scorecard Caption Parity (EN/ES/PT) ──
+async function runH2HShareCopyTests() {
+  const { pathToFileURL } = require('url');
+  const scorecardMod = await import(
+    pathToFileURL(path.join(__dirname, '..', 'src', 'footy-ui', 'js', 'scorecard-image.js')).href
+  );
+
+  const localeSpecs = [
+    {
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      headerPrefix: '⚽ Playmaker H2H · ',
+      youFallback: 'You',
+      friendFallback: 'Friend',
+      winNamed: 'You beat Alex!',
+      winAnon: 'You won the challenge!',
+      tie: "It's a tie!",
+      lossNamed: 'Alex wins!',
+      lossAnon: 'Challenger wins!',
+      rarityWin: '(Won on Rarity)',
+      timeLoss: '(Lost on Time)',
+      cta: 'Ready for a rematch?',
+      cluesWord: 'clues',
+    },
+    {
+      lang: 'es',
+      url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+      headerPrefix: '⚽ Playmaker Duelo · ',
+      youFallback: 'Tú',
+      friendFallback: 'Amigo',
+      winNamed: '¡Superaste a Alex!',
+      winAnon: '¡Ganaste el reto!',
+      tie: '¡Empate!',
+      lossNamed: '¡Gana Alex!',
+      lossAnon: '¡Te superaron!',
+      rarityWin: '(Ganado por Rareza)',
+      timeLoss: '(Perdido por Tiempo)',
+      cta: '¿Listo para la revancha?',
+      cluesWord: 'pistas',
+    },
+    {
+      lang: 'pt',
+      url: 'https://playmaker.best/pt/games/top_transfers_p97.html',
+      headerPrefix: '⚽ Playmaker Duelo · ',
+      youFallback: 'Você',
+      friendFallback: 'Amigo',
+      winNamed: 'Você venceu Alex!',
+      winAnon: 'Você venceu o desafio!',
+      tie: 'Empate!',
+      lossNamed: 'Alex venceu!',
+      lossAnon: 'O desafiante venceu!',
+      rarityWin: '(Venceu por Raridade)',
+      timeLoss: '(Perdeu por Tempo)',
+      cta: 'Topa a revanche?',
+      cluesWord: 'dicas',
+    },
+  ];
+
+  for (const spec of localeSpecs) {
+    const env = createMockWindow({ lang: spec.lang, url: spec.url });
+    const { FootyUI: ui } = loadFootyEnv(env.mockWin);
+
+    // 1) Named win + parity with scorecard-image.js buildH2HShareText
+    const namedWinComparison = {
+      verdict: 'win',
+      gameId: 'top_transfers',
+      playerScore: 9,
+      playerLives: 4,
+      playerOutcome: 'win',
+      challengerScore: 7,
+      challengerLives: 2,
+      challengerOutcome: 'partial',
+      maxScore: 10,
+      challengerName: 'Alex',
+    };
+    const textNamedWin = ui.buildShareText({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      outcome: 'win',
+      score: 9,
+      maxScore: 10,
+      lives: 4,
+      challengerName: 'Diego',
+      url: spec.url,
+      h2h: { comparison: namedWinComparison },
+    });
+    const textLines = textNamedWin.split('\n');
+    const cardPayload = scorecardMod.buildH2HScorecardPayload({
+      opts: { h2h: { comparison: namedWinComparison }, gameName: 'Top Transfers' },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 97,
+      lang: spec.lang,
+      gameName: textLines[0].replace(spec.headerPrefix, '').replace(/ #97$/, ''),
+      defaultPlayerName: 'Diego',
+      challengeApi: ui._challengeApi,
+    });
+    const urlFromText = textNamedWin.match(/https:\/\/\S+/)[0];
+    const captionNamedWin = scorecardMod.buildH2HShareText(cardPayload, urlFromText, spec.lang);
+    const captionLines = captionNamedWin.split('\n');
+
+    assert.strictEqual(textLines[0], captionLines[0], `${spec.lang}: H2H header parity`);
+    assert.strictEqual(textLines[1], captionLines[1], `${spec.lang}: H2H verdict parity`);
+    assert.strictEqual(textLines[2], captionLines[2], `${spec.lang}: H2H score line parity`);
+    assert.ok(textLines[0].startsWith(spec.headerPrefix), `${spec.lang}: header prefix`);
+    assert.strictEqual(textLines[1], spec.winNamed, `${spec.lang}: named win verdict`);
+    assert.strictEqual(textLines[2], 'Diego: 9/10 vs Alex: 7/10', `${spec.lang}: score comparison`);
+    assert.ok(textNamedWin.includes(spec.cta), `${spec.lang}: counter-challenge CTA`);
+    assert.ok(textNamedWin.includes('#c='), `${spec.lang}: #c= counter-challenge URL`);
+    assert.ok(
+      textLines.some((l) => /[🟩🟨⬛🔴🟢]/u.test(l)),
+      `${spec.lang}: text share must include spoiler-safe emoji grid`
+    );
+
+    // 2) Unnamed win / tie / unnamed loss + XSS name sanitization (no blank spaces)
+    const anonWin = ui.buildShareText({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      url: spec.url,
+      h2h: {
+        comparison: {
+          verdict: 'win',
+          playerScore: 10,
+          challengerScore: 8,
+          maxScore: 10,
+          challengerName: '<script>alert(1)</script>   ',
+        },
+      },
+    });
+    assert.ok(anonWin.includes(spec.winAnon), `${spec.lang}: unnamed win fallback`);
+    assert.ok(
+      anonWin.includes(`${spec.youFallback}: 10/10 vs ${spec.friendFallback}: 8/10`),
+      `${spec.lang}: fallback labels without blank spaces`
+    );
+    assert.ok(!anonWin.includes('<script>'), `${spec.lang}: sanitized challenger name`);
+    assert.ok(!anonWin.includes('  '), `${spec.lang}: no double blank spaces`);
+
+    const tieText = ui.buildShareText({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      url: spec.url,
+      h2h: {
+        comparison: {
+          verdict: 'tie',
+          playerScore: 8,
+          challengerScore: 8,
+          maxScore: 10,
+          challengerName: 'Alex',
+        },
+      },
+    });
+    assert.ok(tieText.includes(spec.tie), `${spec.lang}: tie verdict`);
+
+    const anonLoss = ui.buildShareText({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: false,
+      score: 4,
+      maxScore: 10,
+      lives: 0,
+      url: spec.url,
+      h2h: {
+        comparison: {
+          verdict: 'loss',
+          playerScore: 4,
+          challengerScore: 9,
+          maxScore: 10,
+          challengerName: '',
+        },
+      },
+    });
+    assert.ok(anonLoss.includes(spec.lossAnon), `${spec.lang}: unnamed loss verdict`);
+
+    const namedLossTime = ui.buildShareText({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 9,
+      maxScore: 10,
+      lives: 3,
+      url: spec.url,
+      h2h: {
+        comparison: {
+          verdict: 'loss',
+          tieBreaker: 'time',
+          playerScore: 9,
+          challengerScore: 9,
+          maxScore: 10,
+          challengerName: 'Alex',
+        },
+      },
+    });
+    assert.ok(
+      namedLossTime.includes(`${spec.lossNamed} ${spec.timeLoss}`),
+      `${spec.lang}: time tie-breaker loss verdict`
+    );
+
+    const rarityWin = ui.buildShareText({
+      gameId: 'passport_fc',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 3,
+      url: spec.url,
+      h2h: {
+        comparison: {
+          verdict: 'win',
+          tieBreaker: 'rarity',
+          playerScore: 10,
+          challengerScore: 10,
+          maxScore: 10,
+          challengerName: 'Alex',
+        },
+      },
+    });
+    assert.ok(
+      rarityWin.includes(`${spec.winNamed} ${spec.rarityWin}`),
+      `${spec.lang}: rarity tie-breaker win verdict`
+    );
+
+    // 3) Lower-is-better game (club_connect) uses formatChallengeStats when challengeApi is loaded
+    const ccH2h = ui.buildShareText({
+      gameId: 'club_connect',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 2,
+      maxScore: 5,
+      lives: 4,
+      url: spec.url.replace('top_transfers_p97', 'club_connect_p42'),
+      h2h: {
+        comparison: {
+          verdict: 'win',
+          gameId: 'club_connect',
+          playerScore: 2,
+          playerLives: 4,
+          playerOutcome: 'win',
+          challengerScore: 4,
+          challengerLives: 2,
+          challengerOutcome: 'win',
+          maxScore: 5,
+          challengerName: 'Alex',
+        },
+      },
+    });
+    assert.ok(
+      ccH2h.includes(`2/5 ${spec.cluesWord}`) && ccH2h.includes(`4/5 ${spec.cluesWord}`),
+      `${spec.lang}: club_connect H2H must format clues via formatChallengeStats:\n${ccH2h}`
+    );
+  }
+
+  // 4) Fallback score/maxScore when _challengeApi is unavailable + legacy boolean isEs in buildH2HShareText
+  const envNoChallengeApi = createMockWindow({
+    lang: 'en',
+    url: 'https://playmaker.best/games/club_connect_p42.html',
+  });
+  const { FootyUI: uiNoApi } = loadFootyEnv(envNoChallengeApi.mockWin);
+  uiNoApi._challengeApi = null;
+  const fallbackText = uiNoApi.buildShareText({
+    gameId: 'club_connect',
+    puzzleNum: 42,
+    won: true,
+    score: 2,
+    maxScore: 5,
+    lives: 4,
+    h2h: {
+      comparison: {
+        verdict: 'win',
+        gameId: 'club_connect',
+        playerScore: 2,
+        challengerScore: 4,
+        maxScore: 5,
+        challengerName: 'Alex',
+      },
+    },
+  });
+  assert.ok(
+    fallbackText.includes('You: 2/5 vs Alex: 4/5'),
+    `Fallback without _challengeApi must use score/maxScore:\n${fallbackText}`
+  );
+
+  const legacyEsCaption = scorecardMod.buildH2HShareText(
+    {
+      gameName: 'Top Fichajes',
+      puzzleNum: 97,
+      verdict: 'win',
+      you: { name: 'Tú', scoreText: '9/10' },
+      challenger: { name: 'Alex', scoreText: '7/10' },
+    },
+    'https://playmaker.best/es/games/top_transfers_p97.html#c=abc',
+    true
+  );
+  assert.ok(legacyEsCaption.includes('Playmaker Duelo'), 'Boolean isEs=true must format ES');
+  assert.ok(legacyEsCaption.includes('¡Superaste a Alex!'), 'Boolean isEs=true verdict');
+
+  const legacyEnCaption = scorecardMod.buildH2HShareText(
+    {
+      gameName: 'Top Transfers',
+      puzzleNum: 97,
+      verdict: 'win',
+      you: { name: 'You', scoreText: '9/10' },
+      challenger: { name: 'Alex', scoreText: '7/10' },
+    },
+    'https://playmaker.best/games/top_transfers_p97.html#c=abc',
+    false
+  );
+  assert.ok(legacyEnCaption.includes('Playmaker H2H'), 'Boolean isEs=false must format EN');
+
+  // 5) WhatsApp / X during active H2H duel + Pass & Play / h2h:false opt-out safety
+  const envSeed = createMockWindow({
+    lang: 'en',
+    url: 'https://playmaker.best/games/top_transfers_p97.html',
+  });
+  const { FootyUI: seedUi } = loadFootyEnv(envSeed.mockWin);
+  const activeCode = seedUi.encodeChallengePayload({
+    score: 7,
+    maxScore: 10,
+    lives: 2,
+    outcome: 'partial',
+    name: 'Sam',
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+  });
+  const envActive = createMockWindow({
+    lang: 'en',
+    url: `https://playmaker.best/games/top_transfers_p97.html#c=${activeCode}`,
+  });
+  envActive.mockWin.location.hash = `#c=${activeCode}`;
+  const { FootyUI: activeUi } = loadFootyEnv(envActive.mockWin);
+  activeUi.shareWhatsApp({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    lives: 4,
+  });
+  assert.strictEqual(envActive.openedUrls.length, 1, 'WhatsApp must open share URL');
+  const waDecoded = decodeURIComponent(envActive.openedUrls[0].url.split('text=')[1]);
+  assert.ok(waDecoded.includes('Playmaker H2H'), 'WhatsApp in active H2H must format H2H header');
+  assert.ok(waDecoded.includes('You beat Sam!'), 'WhatsApp in active H2H must include verdict');
+  assert.ok(waDecoded.includes('#c='), 'WhatsApp in active H2H must include #c= link');
+
+  const pnpDuringH2H = activeUi.buildShareText({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    score: 10,
+    maxScore: 10,
+    passAndPlay: {
+      p1: { name: 'P1', score: 8, lives: 3 },
+      p2: { name: 'P2', score: 6, lives: 2 },
+    },
+  });
+  assert.ok(
+    pnpDuringH2H.includes('Pass & Play') && !pnpDuringH2H.includes('Playmaker H2H'),
+    'Pass & Play must never render H2H copy even during an active challenge'
+  );
+
+  const soloOptOut = activeUi.buildShareText({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    won: true,
+    score: 10,
+    maxScore: 10,
+    lives: 4,
+    h2h: false,
+  });
+  assert.ok(
+    soloOptOut.includes('⚽ Playmaker: Top Transfers #97') && !soloOptOut.includes('Playmaker H2H'),
+    'h2h: false must always stay solo'
+  );
+
+  console.log(
+    '  ✓ Verified unified H2H text share & scorecard caption parity (EN/ES/PT, named/unnamed, tie-breakers, club_connect, opt-out)'
+  );
+}
+
 runAsyncModalTests()
+  .then(() => runH2HShareCopyTests())
   .then(() => {
     console.log('\n🎉 ALL SHARE FORMATTING & MODAL WIRING TESTS PASSED!\n');
   })

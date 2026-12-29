@@ -50,6 +50,7 @@ const FOOTY_UI_JS_MODULES = [
   'backup.js',
   'settings.js',
   'challenge-codec.js',
+  'h2h-share-copy.js',
   'challenge.js',
   'scorecard-image.js',
   'share.js',
