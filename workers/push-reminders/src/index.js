@@ -237,6 +237,7 @@ export function computeNextDueAt({
   time,
   timeZone,
   lastSentUtcDate = null,
+  lastSentDate = null,
   lastPlayedUtcDate = null,
   windowMinutes = CATCHUP_WINDOW_MINUTES,
 }) {
@@ -249,7 +250,11 @@ export function computeNextDueAt({
     const candidateDate = shiftDateKey(todayLocal, deltaDays);
     const { dueMs, dateKey, utcDate } = getDueInstantForLocalDate(candidateDate, time, timeZone);
 
-    if (lastSentUtcDate && (lastSentUtcDate === utcDate || lastSentUtcDate === dateKey)) {
+    if (lastSentUtcDate) {
+      if (lastSentUtcDate === utcDate) {
+        continue;
+      }
+    } else if (lastSentDate && lastSentDate === dateKey) {
       continue;
     }
     if (lastPlayedUtcDate && lastPlayedUtcDate === utcDate) {
@@ -281,7 +286,8 @@ export function isDueInWindow(
   recordTime,
   timeZone,
   lastSentUtcDate,
-  windowMinutes = CATCHUP_WINDOW_MINUTES
+  windowMinutes = CATCHUP_WINDOW_MINUTES,
+  lastSentDate = null
 ) {
   const nowDate = now instanceof Date ? now : new Date(now);
   const utcDate = getUtcDateKey(nowDate);
@@ -325,10 +331,11 @@ export function isDueInWindow(
   if (!isInStandardWindow && !isUtcPlusRolloverCatchup) {
     return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
   }
-  if (
-    lastSentUtcDate &&
-    (lastSentUtcDate === deliveryUtcDate || lastSentUtcDate === deliveryDateKey)
-  ) {
+  if (lastSentUtcDate) {
+    if (lastSentUtcDate === deliveryUtcDate) {
+      return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
+    }
+  } else if (lastSentDate && lastSentDate === deliveryDateKey) {
     return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
   }
   return { due: true, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
@@ -641,7 +648,8 @@ export async function handleFetch(request, env, deps = {}) {
         now: nowDate,
         time: existing.time,
         timeZone: existing.time_zone,
-        lastSentUtcDate: existing.last_sent_utc_date || existing.last_sent_date || null,
+        lastSentUtcDate: existing.last_sent_utc_date || null,
+        lastSentDate: existing.last_sent_date || null,
         lastPlayedUtcDate: utcDate,
       });
       await env.PUSH_DB.prepare(
@@ -752,8 +760,16 @@ export async function handleScheduled(event, env, deps = {}) {
     }
 
     const consecutiveFailures = Number(row.consecutive_failures) || 0;
-    const effectiveLastSent = row.last_sent_utc_date || row.last_sent_date || null;
-    const check = isDueInWindow(now, row.time, row.time_zone, effectiveLastSent, windowMinutes);
+    const lastSentUtcDate = row.last_sent_utc_date || null;
+    const lastSentDate = row.last_sent_date || null;
+    const check = isDueInWindow(
+      now,
+      row.time,
+      row.time_zone,
+      lastSentUtcDate,
+      windowMinutes,
+      lastSentDate
+    );
 
     let deliveryDateKey = check.dateKey;
     let deliveryUtcDate = check.utcDate;
@@ -763,9 +779,9 @@ export async function handleScheduled(event, env, deps = {}) {
     // honor their backoff next_due_at even if the original catch-up window has elapsed.
     if (!shouldDispatch && consecutiveFailures > 0) {
       const localParts = getLocalTimeParts(now, row.time_zone);
-      const alreadySentToday =
-        effectiveLastSent &&
-        (effectiveLastSent === currentUtcDate || effectiveLastSent === localParts.dateKey);
+      const alreadySentToday = lastSentUtcDate
+        ? lastSentUtcDate === currentUtcDate
+        : Boolean(lastSentDate && lastSentDate === localParts.dateKey);
       if (localParts.dateKey <= currentUtcDate && !alreadySentToday) {
         deliveryDateKey = localParts.dateKey;
         deliveryUtcDate = currentUtcDate;
@@ -780,7 +796,8 @@ export async function handleScheduled(event, env, deps = {}) {
         now,
         time: row.time,
         timeZone: row.time_zone,
-        lastSentUtcDate: effectiveLastSent,
+        lastSentUtcDate,
+        lastSentDate,
         lastPlayedUtcDate: row.last_played_utc_date || null,
         windowMinutes,
       });
@@ -798,7 +815,8 @@ export async function handleScheduled(event, env, deps = {}) {
         now,
         time: row.time,
         timeZone: row.time_zone,
-        lastSentUtcDate: effectiveLastSent,
+        lastSentUtcDate,
+        lastSentDate,
         lastPlayedUtcDate: deliveryUtcDate,
         windowMinutes,
       });
@@ -881,6 +899,7 @@ export async function handleScheduled(event, env, deps = {}) {
           time: row.time,
           timeZone: row.time_zone,
           lastSentUtcDate: utcDate,
+          lastSentDate: dateKey,
           lastPlayedUtcDate: row.last_played_utc_date || null,
           windowMinutes,
         });
