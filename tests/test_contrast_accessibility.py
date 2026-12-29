@@ -143,15 +143,23 @@ class _ContrastAccessibilityMixin:
             self.skipTest("playwright not installed")
         return self._browser, self._port
 
+    @classmethod
+    def _get_embedded_puzzle_clock_iso(cls):
+        if not hasattr(cls, "_embedded_puzzle_clock_iso"):
+            puzzle_html = os.path.join(PROJECT_ROOT, "games", "played_with.html")
+            with open(puzzle_html, encoding="utf-8") as fh:
+                match = re.search(r'PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"', fh.read())
+            cls._embedded_puzzle_clock_iso = f"{match.group(1)}T12:00:00Z" if match else None
+        return cls._embedded_puzzle_clock_iso
+
     def _new_context(self, browser, **kwargs):
-        from tests._playwright_e2e_helpers import (
-            install_external_route_blocker,
-            pin_clock_to_committed_puzzle_date,
-        )
+        from tests._playwright_e2e_helpers import install_external_route_blocker
 
         ctx = browser.new_context(**kwargs)
-        pin_clock_to_committed_puzzle_date(ctx)
         install_external_route_blocker(ctx)
+        clock_iso = self._get_embedded_puzzle_clock_iso()
+        if clock_iso:
+            ctx.clock.install(time=clock_iso)
         return ctx
 
     def _open_guarded_page(self, context, **kwargs):
@@ -3539,9 +3547,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         const out = [];
                         for (const tbl of g.tables) {
                             if (Array.isArray(tbl.answers)) {
-                                for (const a of tbl.answers.slice(0, 2)) {
-                                    if (!out.includes(a)) out.push(a);
-                                    if (out.length >= 5) return out;
+                                let addedFromTable = 0;
+                                for (const a of tbl.answers) {
+                                    if (!out.includes(a)) {
+                                        out.push(a);
+                                        addedFromTable += 1;
+                                        if (out.length >= 5) return out;
+                                        if (addedFromTable >= 2) break;
+                                    }
                                 }
                             }
                         }

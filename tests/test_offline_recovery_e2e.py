@@ -877,7 +877,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     context.close()
 
     def test_nested_route_offline_head_links_and_precached_es_manifest(self) -> None:
-        """Offline fallback on nested EN/ES routes uses root-relative head links with zero 404/503 and /es/manifest.json is precached."""
+        """Offline fallback on nested EN/ES/PT-BR routes uses root-relative head links with zero 404/503 and localized manifests are precached."""
         context = self._new_context()
         try:
             page, guard = self._open_page(context)
@@ -886,23 +886,30 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             context.set_offline(True)
             page.wait_for_function("() => navigator.onLine === false", timeout=5000)
 
-            # Cold Spanish PWA user offline: /es/manifest.json must serve HTTP 200 from precache
-            es_manifest = page.evaluate(
-                """async () => {
-                    const res = await fetch('/es/manifest.json');
-                    const json = await res.json();
-                    return { status: res.status, lang: json.lang, start_url: json.start_url };
-                }"""
-            )
-            self.assertEqual(es_manifest["status"], 200)
-            self.assertEqual(es_manifest["lang"], "es")
-            self.assertIn("/es/", es_manifest["start_url"])
+            # Cold Spanish & Portuguese PWA users offline: localized manifests must serve HTTP 200 from precache
+            for manifest_path, expected_lang, expected_start_prefix in (
+                ("/es/manifest.json", "es", "/es/"),
+                ("/pt/manifest.json", "pt-BR", "/pt/"),
+            ):
+                with self.subTest(manifest=manifest_path):
+                    localized_manifest = page.evaluate(
+                        """async (path) => {
+                            const res = await fetch(path);
+                            const json = await res.json();
+                            return { status: res.status, lang: json.lang, start_url: json.start_url };
+                        }""",
+                        manifest_path,
+                    )
+                    self.assertEqual(localized_manifest["status"], 200)
+                    self.assertEqual(localized_manifest["lang"], expected_lang)
+                    self.assertIn(expected_start_prefix, localized_manifest["start_url"])
 
-            guard.assert_no_errors("precached es manifest")
+            guard.assert_no_errors("precached es and pt manifest")
 
             for route, expected_lang, expected_manifest in (
                 ("/leagues/premier-league/top-transfers/", "en", "/manifest.json"),
                 ("/es/games/top_transfers.html", "es", "/es/manifest.json"),
+                ("/pt/games/top_transfers.html", "pt-BR", "/pt/manifest.json"),
             ):
                 with self.subTest(route=route):
                     route_page, route_guard = self._open_page(context)
@@ -935,7 +942,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             context.close()
 
     def test_offline_league_mode_discovery_and_archive_grouping(self) -> None:
-        """Offline fallback discovers cached EN/ES League Mode routes and groups _d1-_d7 archives under localized titles."""
+        """Offline fallback discovers cached EN/ES/PT-BR routes and groups _d1-_d7 archives under localized titles."""
         context = self._new_context()
         try:
             # Opt out of lobby idle daily prefetch so only the explicitly visited
@@ -972,19 +979,29 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 "/es/ligas/mundial/top-fichajes/",
                 "/es/ligas/mundial/destino-de-fichaje/",
                 "/es/ligas/la-liga/esto-y-aquello/",
+                "/pt/games/played_with.html",
+                "/pt/games/top_transfers_d1.html",
+                "/pt/games/top_transfers_d2.html",
             )
             for route in routes_to_cache:
                 target_url = f"{self.base_url}{route}"
                 page.goto(target_url, wait_until="load")
                 self._wait_for_cached_url(page, target_url)
 
-            # Seed an invalid /es/ligas/mundial/conexion-de-clubes/ entry directly into the
-            # active SW cache to verify es/offline.html excludes it.
+            # Seed invalid ES and PT-BR World Cup Club Connect entries directly into the
+            # active SW cache to verify es/offline.html and pt/offline.html exclude them.
             page.evaluate(
                 """async (cacheName) => {
                     const cache = await caches.open(cacheName);
                     await cache.put(
                         '/es/ligas/mundial/conexion-de-clubes/',
+                        new Response('<html><body>invalid</body></html>', {
+                            status: 200,
+                            headers: { 'Content-Type': 'text/html' },
+                        })
+                    );
+                    await cache.put(
+                        '/pt/ligas/copa-do-mundo/conexao-de-clubes/',
                         new Response('<html><body>invalid</body></html>', {
                             status: 200,
                             headers: { 'Content-Type': 'text/html' },
@@ -1085,17 +1102,48 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 timeout=15000,
             )
             guard.assert_no_errors("offline ES league mode discovery")
+
+            # 3. PT-BR fallback: shows Jogou Com and grouped Top Transferências
+            #    (and blocks copa-do-mundo/conexao-de-clubes)
+            page.goto(f"{self.base_url}/pt/games/club_connect.html", wait_until="load")
+            page.wait_for_function(
+                "() => document.querySelectorAll('#cached-list a.cached-link').length === 2",
+                timeout=10000,
+            )
+            pt_links = page.evaluate(
+                """() => Array.from(document.querySelectorAll('#cached-list a.cached-link')).map((a) => ({
+                    label: a.querySelector('span')?.textContent.trim() || '',
+                    href: a.getAttribute('href') || '',
+                }))"""
+            )
+            pt_by_label = {item["label"]: item["href"] for item in pt_links}
+            self.assertEqual(len(pt_links), 2)
+            self.assertEqual(
+                pt_by_label.get("Jogou Com"),
+                "/pt/games/played_with.html?utm_source=offline_fallback&utm_medium=cached_game",
+            )
+            self.assertIn("Top Transferências", pt_by_label)
+            self.assertFalse(any("D1" in lbl or "D2" in lbl for lbl in pt_by_label))
+            self.assertNotIn("Copa do Mundo · Conexão de Clubes", pt_by_label)
+
+            # Clicking the cached PT-BR game card opens it offline
+            page.locator("#cached-list a.cached-link", has_text="Jogou Com").click()
+            page.wait_for_function(
+                "() => window.location.pathname === '/pt/games/played_with.html' && !document.getElementById('offline-heading')",
+                timeout=15000,
+            )
+            guard.assert_no_errors("offline PT-BR cached game discovery")
         finally:
             context.close()
 
     def test_shell_i18n_precached_and_offline_settings_modal_hydration(self) -> None:
-        """SW install precaches footy-i18n-shell.{en,es}.min.js and offline EN/ES content hubs hydrate #fa-settings-modal."""
+        """SW install precaches footy-i18n-shell.{en,es,pt}.min.js and offline EN/ES/PT-BR content hubs hydrate #fa-settings-modal."""
         context = self._new_context()
         try:
             page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
 
-            # Confirm both shell i18n bundles are present in the active SW precache
+            # Confirm all shell i18n bundles are present in the active SW precache
             precached_shell_i18n = page.evaluate(
                 """async (cacheName) => {
                     const cache = await caches.open(cacheName);
@@ -1104,6 +1152,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     return {
                         hasEn: urls.some((u) => /\\/games\\/footy-i18n-shell\\.en\\.min\\.js/.test(u)),
                         hasEs: urls.some((u) => /\\/games\\/footy-i18n-shell\\.es\\.min\\.js/.test(u)),
+                        hasPt: urls.some((u) => /\\/games\\/footy-i18n-shell\\.pt\\.min\\.js/.test(u)),
                     };
                 }""",
                 self.cache_name,
@@ -1116,11 +1165,16 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 precached_shell_i18n["hasEs"],
                 "SW precache must include /games/footy-i18n-shell.es.min.js",
             )
+            self.assertTrue(
+                precached_shell_i18n["hasPt"],
+                "SW precache must include /games/footy-i18n-shell.pt.min.js",
+            )
 
-            # Visit EN and ES content hubs online (and warm lazy settings chunk once) so both hubs are cached
+            # Visit EN, ES, and PT-BR content hubs online (and warm lazy settings chunk once) so all hubs are cached
             cases = (
                 ("en", "/leagues/premier-league/", "Settings", "Copy Backup Code"),
                 ("es", "/es/ligas/premier-league/", "Ajustes", "Copiar Código"),
+                ("pt", "/pt/ligas/brasileirao/", "Configurações", "Copiar Código"),
             )
             for idx, (_lang, route, _title, _copy_lbl) in enumerate(cases):
                 target_url = f"{self.base_url}{route}"
