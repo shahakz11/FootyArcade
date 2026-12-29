@@ -2001,7 +2001,10 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
     countryGroups.get(sig).keys.push(key);
   }
   const countryRows = Array.from(countryGroups.values())
-    .map(({ keys, natCode, dem }) => `${keys.join('|')};${natCode};${dem}`)
+    .map(
+      ({ keys, natCode, dem }) =>
+        `${keys.join('|')}${dem ? `;${natCode};${dem}` : natCode ? `;${natCode}` : ''}`
+    )
     .sort();
   const countryLines = countryRows.map(
     (row, idx) =>
@@ -2049,8 +2052,8 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
     '    ,',
     '    (keys, nat, dem) => {',
     "      keys.split('|').forEach((k) => {",
-    "        if (nat !== '-') NATIONALITIES_ES[k] = nat || k;",
-    '        if (dem) DEMONYMS_ES[k] = dem;',
+    "        if (nat !== '-') NATIONALITIES_ES[k] = (typeof nat === 'string' && nat) || k;",
+    "        if (typeof dem === 'string' && dem) DEMONYMS_ES[k] = dem;",
     '      });',
     '    }',
     '  );',
@@ -2347,6 +2350,10 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     (mod) => path.join(jsDir, mod)
   );
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
+  // Lobby pages load the full footy-i18n.<locale>.min.js bundle; on shell pages,
+  // Day-2 habit nudge strings are only rendered inside the lazy Stats modal.
+  coreKeys.delete('streak_day1_nudge_title');
+  coreKeys.delete('streak_day1_nudge_desc');
   for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
     coreKeys.add(k);
   }
@@ -2383,7 +2390,7 @@ function packLocaleDictExpression(keys, localeDict) {
       /^[a-z0-9_]+$/.test(k) &&
       localeDict[k] !== undefined &&
       localeDict[k] !== '' &&
-      !String(localeDict[k]).includes('\t')
+      !String(localeDict[k]).includes('\n')
   );
   if (!canPack) return null;
   let prevKey = '';
@@ -2395,7 +2402,7 @@ function packLocaleDictExpression(keys, localeDict) {
     return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
   });
   const parts = [...packedKeys, ...keys.map((k) => localeDict[k])];
-  return parts.join('\t').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
+  return parts.join('\n').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
 function buildModalI18nChunkSource(locale, localeDict, modalKeys) {
@@ -2409,7 +2416,7 @@ function buildModalI18nChunkSource(locale, localeDict, modalKeys) {
       `  const api = global.FootyI18n;\n` +
       `  if (!api || !api.TRANSLATIONS) return;\n` +
       `  const dict = api.TRANSLATIONS[${JSON.stringify(locale)}] || (api.TRANSLATIONS[${JSON.stringify(locale)}] = {});\n` +
-      `  const _p = \`${packed}\`.split('\\t');\n` +
+      `  const _p = \`${packed}\`.split('\\n');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
@@ -2506,7 +2513,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
   if (packed !== null) {
     replacement =
       `const TRANSLATIONS = { ${emptyLocalesObj} };\n` +
-      `  const _p = \`${packed}\`.split('\\t');\n` +
+      `  const _p = \`${packed}\`.split('\\n');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
