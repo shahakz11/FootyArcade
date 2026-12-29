@@ -143,11 +143,23 @@ class _ContrastAccessibilityMixin:
             self.skipTest("playwright not installed")
         return self._browser, self._port
 
+    @classmethod
+    def _get_embedded_puzzle_clock_iso(cls):
+        if not hasattr(cls, "_embedded_puzzle_clock_iso"):
+            puzzle_html = os.path.join(PROJECT_ROOT, "games", "played_with.html")
+            with open(puzzle_html, encoding="utf-8") as fh:
+                match = re.search(r'PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"', fh.read())
+            cls._embedded_puzzle_clock_iso = f"{match.group(1)}T12:00:00Z" if match else None
+        return cls._embedded_puzzle_clock_iso
+
     def _new_context(self, browser, **kwargs):
         from tests._playwright_e2e_helpers import install_external_route_blocker
 
         ctx = browser.new_context(**kwargs)
         install_external_route_blocker(ctx)
+        clock_iso = self._get_embedded_puzzle_clock_iso()
+        if clock_iso:
+            ctx.clock.install(time=clock_iso)
         return ctx
 
     def _open_guarded_page(self, context, **kwargs):
