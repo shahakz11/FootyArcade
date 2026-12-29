@@ -9552,7 +9552,8 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
                 applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
                   pipelineSnapshot: effectiveSnapshot,
                 });
-              } else {
+              }
+              if (!verifiedStaleClaims) {
                 reconcilePendingOutreachSentLedger_(ss, {
                   startTimeMs: startedAt,
                   pipelineSnapshot: effectiveSnapshot,
@@ -9659,6 +9660,13 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride, pipelineSnapshot
               initOutcome.staleClaims,
               { startTimeMs: startedAt }
             );
+            if (verifiedStaleClaims.length === 0 && Date.now() - startedAt >= MAX_EXECUTION_MS) {
+              return {
+                ...baseResult,
+                stoppedReason: 'time_limit',
+                remainingQuota: MailApp.getRemainingDailyQuota(),
+              };
+            }
             initOutcome = runDailyInitialReadLocked(verifiedStaleClaims);
           }
         } catch (lockErr) {
@@ -10265,7 +10273,8 @@ function sendDueFollowUps(options) {
               applyVerifiedStaleOutreachClaims_(ss, verifiedStaleClaims, {
                 pipelineSnapshot: effectiveSnapshot,
               });
-            } else {
+            }
+            if (!verifiedStaleClaims) {
               reconcilePendingOutreachSentLedger_(ss, {
                 startTimeMs: startedAt,
                 pipelineSnapshot: effectiveSnapshot,
@@ -10405,6 +10414,21 @@ function sendDueFollowUps(options) {
               initOutcome.staleClaims,
               { startTimeMs: startedAt }
             );
+            if (verifiedStaleClaims.length === 0 && Date.now() - startedAt >= MAX_EXECUTION_MS) {
+              const remainingQuota = MailApp.getRemainingDailyQuota();
+              return {
+                result: {
+                  ...baseResult,
+                  stoppedReason: 'time_limit',
+                  remainingQuota,
+                },
+                alertTitle: showAlert ? 'Follow-Up Pass Complete' : null,
+                alertBody: showAlert
+                  ? 'Sent: 0 (EN: 0, ES: 0)\nSkipped: 0\nErrors: 0\nStopped: time_limit\nRemaining Gmail quota: ' +
+                    remainingQuota
+                  : null,
+              };
+            }
             initOutcome = runFollowUpInitialReadLocked(verifiedStaleClaims);
           }
         } catch (lockErr) {
