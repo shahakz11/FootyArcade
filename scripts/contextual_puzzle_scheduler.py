@@ -34,6 +34,11 @@ TOTAL_PUZZLES = 180  # fallback only when cycleDays is omitted in games.json
 FREEZE_DAYS = 100
 DEFAULT_MIN_FORWARD_DAYS = 365
 
+# Narrowed lookahead windows for high-fanout multi-entity modes so Pass 1 rotation
+# is not starved by 100-day lookahead across dozens of career clubs / nationalities.
+MORE_OR_LESS_LOOKAHEAD_DAYS = 7
+PASSPORT_FC_NAT_LOOKAHEAD_DAYS = 7
+
 # Pool coverage & repeat-skew audit guardrails enforced by audit_schedule_freeze.
 MIN_CYCLE_WINDOW_COVERAGE_RATIO = 0.65
 MIN_EXTENDED_COVERAGE_RATIO = 0.90
@@ -1865,7 +1870,7 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
-            ("more_or_less", FREEZE_DAYS),
+            ("more_or_less", MORE_OR_LESS_LOOKAHEAD_DAYS),
         ):
             mode_end_idx = d_idx + mode_min_days
             mode_pairs = defaultdict(list)
@@ -1892,14 +1897,11 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days, effecti
             ("transfer_destination", FREEZE_DAYS),
             ("played_with", FREEZE_DAYS),
             ("teammates", FREEZE_DAYS),
-            (
-                "passport_fc",
-                min_days_map.get("passport_fc", ENTITY_FREEZE_CONFIG["passport_fc"]["min_days"]),
-            ),
+            ("passport_fc", PASSPORT_FC_NAT_LOOKAHEAD_DAYS),
             ("player_chain", FREEZE_DAYS),
             ("anyone_but", FREEZE_DAYS),
             ("this_and_that", FREEZE_DAYS),
-            ("more_or_less", FREEZE_DAYS),
+            ("more_or_less", MORE_OR_LESS_LOOKAHEAD_DAYS),
         ):
             mode_end_idx = d_idx + mode_min_days
             mode_nats = defaultdict(list)
@@ -2176,15 +2178,54 @@ def build_schedule_ledger(
         cutoff = cur_day_idx - cycle_len + 1
         return sum(1 for d in puzzle_usage_days[game_id].get(pnum, ()) if d >= cutoff)
 
+    _entity_drain_modes = frozenset({"passport_fc", "club_connect", "top_transfers"})
+    puzzle_to_transfer_club = metadata.get("puzzle_to_transfer_club", {})
+    puzzle_to_transfer_nat = metadata.get("puzzle_to_transfer_nat", {})
+    puzzle_to_passport_club = metadata.get("puzzle_to_passport_club", {})
+
+    def _entity_remaining_unplayed_in_cycle(game_id, pnum, cur_day_idx, cycle_len):
+        """Count sibling puzzles sharing pnum's primary entity with 0 uses in the trailing cycle window.
+
+        Returns 0 for entities that have never been played yet so fresh cursor-seeded
+        schedules preserve exact cursor order on initial rotation.
+        """
+        if game_id == "passport_fc":
+            club = puzzle_to_passport_club.get(pnum)
+            if not club or last_used_entities["passport_fc"].get(club) is None:
+                return 0
+            siblings = passport_club_puzzles.get(club, ())
+        elif game_id == "club_connect":
+            club = puzzle_to_transfer_club.get(pnum)
+            if not club or last_used_entities["club_connect"].get(club) is None:
+                return 0
+            siblings = club_puzzles.get(club, ())
+        elif game_id == "top_transfers":
+            if pnum % 2 == 1:
+                club = puzzle_to_transfer_club.get(pnum)
+                if not club or last_used_entities["top_transfers_club"].get(club) is None:
+                    return 0
+                siblings = [p for p in club_puzzles.get(club, ()) if p % 2 == 1]
+            else:
+                nat = puzzle_to_transfer_nat.get(pnum)
+                if not nat or last_used_entities["top_transfers_nationality"].get(nat) is None:
+                    return 0
+                siblings = [p for p in nat_puzzles.get(nat, ()) if p % 2 == 0]
+        else:
+            return 0
+        return sum(
+            1
+            for sib in siblings
+            if _puzzle_cycle_window_uses(game_id, sib, cur_day_idx, cycle_len) == 0
+        )
+
     def _entity_store(bucket):
         return last_used_entities.get(bucket)
 
     # Resolve dynamic pool-bounded freeze windows consistently for lookahead & generation
     effective_min_days = resolve_effective_freeze_windows(metadata, active_games=active_games)
 
-    # Precompute upcoming fixture entity lookahead index and dynamically derive
-    # reserved fixture clubs from fixtures_map (covering all scheduled non-intl clubs).
-    upcoming_fixture_entities, dynamic_marquee_clubs = _build_fixture_lookahead_index(
+    # Precompute upcoming fixture entity lookahead index (date-scoped per mode).
+    upcoming_fixture_entities, _ = _build_fixture_lookahead_index(
         fixtures_map, start_date, total_days, effective_min_days=effective_min_days
     )
     _named_derby_keywords = (
@@ -2226,9 +2267,6 @@ def build_schedule_ledger(
             if any(kw in _clash_lower for kw in _named_derby_keywords):
                 named_derby_days.add((_fx_d - start_date).days)
     bucket_valid_entities = _build_bucket_valid_entities(metadata)
-    marquee_puzzles = set()
-    for canon_club in dynamic_marquee_clubs:
-        marquee_puzzles.update(club_puzzles.get(canon_club, []))
 
     ledger = {}
     freeze_idx = max(-1, min(total_days - 1, (freeze_before_date - start_date).days))
@@ -2335,15 +2373,10 @@ def build_schedule_ledger(
             entities = _entities_for_puzzle(game_id, pnum, metadata)
 
             # 2. On non-matchday rotation passes (including matchday fallbacks),
-            #    reserve dynamically derived fixture clubs and enforce per-mode
-            #    fixture lookahead windows matching ENTITY_FREEZE_CONFIG.
+            #    enforce date-scoped per-mode fixture lookahead windows so clubs with
+            #    upcoming fixtures are protected while clubs with zero future fixtures
+            #    remain eligible in Pass 1 rotation.
             if not is_matchday and not allow_marquee:
-                if (
-                    game_id in ("top_transfers", "club_connect")
-                    and pnum in marquee_puzzles
-                    and (game_id == "club_connect" or pnum % 2 == 1)
-                ):
-                    return False
                 for bucket, entity_key, _ in entities:
                     if (
                         bucket
@@ -2658,15 +2691,13 @@ def build_schedule_ledger(
             else:
                 parity_ordered = ordered
 
-            # Pass 1: Strict freeze + marquee reservation, ranked by
-            # (parity_mismatch, usage_count, last_used_day, idx_pos)
+            # Pass 1: Strict freeze + date-scoped lookahead reservation, ranked by
+            # (parity_mismatch, unplayed_ever, cycle_uses, usage_count, last_used_day, idx_pos)
             best_pass1_key = None
             best_pass1_candidate = None
             for idx_pos, candidate in enumerate(parity_ordered):
-                if (
-                    _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
-                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
-                ):
+                cycle_uses = _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                if cycle_uses >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE:
                     continue
                 if not is_puzzle_valid(
                     game_id,
@@ -2680,13 +2711,45 @@ def build_schedule_ledger(
                     0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
                 )
                 usage_count, last_day = _puzzle_recency_key(game_id, candidate)
-                key = (parity_mismatch, usage_count, last_day, idx_pos)
+                unplayed_ever = 0 if usage_count == 0 else 1
+                entity_rem = (
+                    _entity_remaining_unplayed_in_cycle(game_id, candidate, day_idx, g_cycle)
+                    if game_id in _entity_drain_modes
+                    else 0
+                )
+                key = (
+                    (
+                        parity_mismatch,
+                        cycle_uses,
+                        -entity_rem if cycle_uses == 0 else 0,
+                        unplayed_ever,
+                        last_day,
+                        usage_count,
+                        idx_pos,
+                    )
+                    if game_id in _entity_drain_modes
+                    else (
+                        parity_mismatch,
+                        unplayed_ever,
+                        cycle_uses,
+                        last_day,
+                        usage_count,
+                        idx_pos,
+                    )
+                )
                 if best_pass1_key is None or key < best_pass1_key:
                     best_pass1_key = key
                     best_pass1_candidate = candidate
-                    if parity_mismatch == 0 and usage_count == 0 and last_day == -1:
+                    if (
+                        game_id not in _entity_drain_modes
+                        and parity_mismatch == 0
+                        and unplayed_ever == 0
+                        and last_day == -1
+                    ):
                         break
-            if best_pass1_candidate is not None:
+            if best_pass1_candidate is not None and (
+                game_id not in _entity_drain_modes or best_pass1_key[1] == 0
+            ):
                 record_selection(game_id, best_pass1_candidate)
                 rotation_cursor[game_id] = (best_pass1_candidate % g_cycle) + 1
                 return best_pass1_candidate
@@ -2802,23 +2865,22 @@ def build_schedule_ledger(
                                 if not has_other:
                                     kills_nat += 1
 
-                    repeat_cap_hit = (
-                        1
-                        if _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
-                        >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
-                        else 0
-                    )
+                    cycle_uses = _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                    repeat_cap_hit = 1 if cycle_uses >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE else 0
                     usage_count, last_day = _puzzle_recency_key(game_id, candidate)
+                    unplayed_ever = 0 if usage_count == 0 else 1
                     pass2_candidates.append(
                         (
                             repeat_cap_hit,
                             kills_pair,
                             kills_nat,
-                            bridges_pairs,
                             kills_club,
+                            unplayed_ever,
+                            cycle_uses,
+                            usage_count,
+                            bridges_pairs,
                             club_hits + nat_hits,
                             -nearest_delta,
-                            usage_count,
                             last_day,
                             idx_pos,
                             candidate,
@@ -2902,27 +2964,26 @@ def build_schedule_ledger(
                     0 if (preferred_parity is None or candidate % 2 == preferred_parity) else 1
                 )
                 usage_count, last_day = _puzzle_recency_key(game_id, candidate)
-                repeat_cap_hit = (
-                    1
-                    if _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
-                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
-                    else 0
-                )
+                unplayed_ever = 0 if usage_count == 0 else 1
+                cycle_uses = _puzzle_cycle_window_uses(game_id, candidate, day_idx, g_cycle)
+                repeat_cap_hit = 1 if cycle_uses >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE else 0
                 if total_upcoming_hits == 0:
                     pass2_candidates.append(
                         (
                             repeat_cap_hit,
+                            parity_mismatch,
                             0,
                             0,
+                            unplayed_ever,
+                            cycle_uses,
+                            last_day,
                             0,
                             0,
                             0,
                             0,
                             0,
                             -(10**9),
-                            parity_mismatch,
                             usage_count,
-                            last_day,
                             idx_pos,
                             candidate,
                         )
@@ -2932,17 +2993,19 @@ def build_schedule_ledger(
                 pass2_candidates.append(
                     (
                         repeat_cap_hit,
-                        1,
+                        parity_mismatch,
                         kills_any,
                         kills_primary,
+                        unplayed_ever,
+                        cycle_uses,
+                        last_day,
+                        1,
                         entity_primary_hits,
                         entity_hits,
                         nat_primary_hits,
                         nat_hits,
                         -nearest_delta,
-                        parity_mismatch,
                         usage_count,
-                        last_day,
                         idx_pos,
                         candidate,
                     )

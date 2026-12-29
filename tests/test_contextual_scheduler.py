@@ -4247,6 +4247,238 @@ class TestContextualScheduler(unittest.TestCase):
             f"Expected Top Transfers Parity Violation, got: {viols_par}",
         )
 
+    def test_date_scoped_marquee_allows_clubs_with_zero_future_fixtures_in_pass1(self):
+        """Clubs with only past fixtures (zero remaining fixtures) re-enter Pass 1 rotation in club_connect and top_transfers."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        # Genoa is puzzle #1 in daily_transfer_games.csv (odd -> club mode for top_transfers)
+        self.assertEqual(meta["puzzle_to_transfer_club"].get(1), "genoa")
+
+        # Genoa vs Napoli occurred in the past (2026-07-26) with zero future fixtures after that.
+        # Previously, timeless marquee_puzzles permanently banned Genoa (#1) from Pass 1 on every
+        # subsequent non-matchday; with date-scoped lookahead, Genoa #1 is immediately eligible.
+        fixtures = {
+            "2026-07-26": [
+                {
+                    "date": "2026-07-26",
+                    "clash_name": "Genoa vs Napoli",
+                    "competition": "Serie A",
+                    "home_club": "Genoa",
+                    "away_club": "Napoli",
+                    "hook": "⚔️ SERIE A CLASH!",
+                    "hashtags": ["#Genoa", "#Napoli"],
+                }
+            ]
+        }
+        seeded_cc = {
+            "2026-07-27": {
+                "puzzles": {"club_connect": 360, "top_transfers": 3},
+                "matchday_context": None,
+            }
+        }
+        seeded_tt = {
+            "2026-07-27": {
+                "puzzles": {"club_connect": 2, "top_transfers": 360},
+                "matchday_context": None,
+            }
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out_cc = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=2,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded_cc,
+            )
+            out_tt = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=2,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded_tt,
+            )
+
+        self.assertEqual(
+            out_cc["2026-07-28"]["puzzles"]["club_connect"],
+            1,
+            "Club with zero future fixtures (Genoa #1) must be eligible in Pass 1 club_connect rotation",
+        )
+        self.assertEqual(
+            out_tt["2026-07-28"]["puzzles"]["top_transfers"],
+            1,
+            "Club with zero future fixtures (Genoa #1) must be eligible in Pass 1 top_transfers rotation",
+        )
+
+    def test_pass2_prioritizes_unplayed_puzzles_over_low_overlap_repeats(self):
+        """Pass 2 selects unplayed puzzles (usage_count == 0) ahead of repeated low-overlap puzzles when kill counts tie."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # 1. Entity-bucket branch (passport_fc):
+        #    - Puzzle #1 (Sevilla) was played on day 0 (2026-07-27), so by day 101 (2026-11-05)
+        #      its 100d puzzle freeze & 75d club freeze have expired (usage_count=1, soft hits=1).
+        #    - Puzzle #2 (Valencia) is unplayed (usage_count=0), with 2 upcoming soft hits (kills_any=0).
+        #    - All other puzzles map to Getafe, which is frozen on 2026-11-05 (played on 2026-11-04).
+        #    - Both Sevilla and Valencia play each other twice in upcoming fixtures (forcing Pass 2)
+        #      with non-frozen opponents (kills_any=0, kills_primary=0), while Valencia has an extra
+        #      hit vs Sevilla on a second date. Pass 2 must pick unplayed #2 over repeat #1.
+        pfc_to_club = {1: "sevilla", 2: "valencia"}
+        pfc_to_raw = {1: "Sevilla", 2: "Valencia"}
+        for p in range(3, 361):
+            pfc_to_club[p] = "getafe"
+            pfc_to_raw[p] = "Getafe"
+        patched_pfc = dict(meta)
+        patched_pfc["puzzle_to_passport_club"] = pfc_to_club
+        patched_pfc["puzzle_to_passport_club_raw"] = pfc_to_raw
+        patched_pfc["passport_club_puzzles"] = {
+            "sevilla": [1],
+            "valencia": [2],
+            "getafe": list(range(3, 361)),
+        }
+        patched_pfc["puzzle_to_passport_nats"] = {}
+        patched_pfc["passport_nat_puzzles"] = {}
+
+        # 2. pair_club_lookahead branch (more_or_less):
+        #    - Puzzle #1 touches 1 upcoming club (arsenal), played on day 0 (usage_count=1, hits=1).
+        #    - Puzzle #2 touches 2 upcoming clubs (arsenal, chelsea), unplayed (usage_count=0, hits=2).
+        #    - Puzzles #3..365 also touch arsenal and chelsea so neither #1 nor #2 kills any matchday
+        #      (kills_pair=0, kills_club=0). Pass 2 must pick unplayed #2 over repeated #1.
+        patched_pfc["puzzle_to_more_or_less_clubs"] = {
+            1: frozenset({"arsenal"}),
+            **{p: frozenset({"arsenal", "chelsea"}) for p in range(2, 366)},
+        }
+        patched_pfc["more_or_less_club_puzzles"] = {
+            "arsenal": list(range(1, 366)),
+            "chelsea": list(range(2, 366)),
+        }
+        patched_pfc["more_or_less_pair_puzzles"] = {
+            ("arsenal", "chelsea"): list(range(2, 366)),
+        }
+        patched_pfc["puzzle_to_more_or_less_nats"] = {}
+        patched_pfc["more_or_less_nat_puzzles"] = {}
+
+        start = date(2026, 7, 27)
+        freeze_date = start + timedelta(days=100)  # 2026-11-04
+        target_day = start + timedelta(days=101)  # 2026-11-05
+        seeded = {}
+        for i in range(101):
+            d_str = (start + timedelta(days=i)).isoformat()
+            # Day 0 uses #1 for passport_fc & more_or_less; days 1..100 use #3..#102 so #2 stays unplayed
+            # and #1's 100-day freeze expires on day 101. Put #360/#365 on day 100 so cursor wraps to #1.
+            if i == 0:
+                p_pfc, p_mol = 1, 1
+            elif i == 100:
+                p_pfc, p_mol = 360, 365
+            else:
+                p_pfc, p_mol = i + 2, i + 2
+            seeded[d_str] = {
+                "puzzles": {"passport_fc": p_pfc, "more_or_less": p_mol},
+                "matchday_context": None,
+            }
+
+        fixtures = {
+            (target_day + timedelta(days=3)).isoformat(): [
+                {
+                    "date": (target_day + timedelta(days=3)).isoformat(),
+                    "clash_name": "Sevilla vs Valencia",
+                    "competition": "La Liga",
+                    "home_club": "Sevilla",
+                    "away_club": "Valencia",
+                    "hook": "⚔️ LA LIGA!",
+                    "hashtags": ["#LaLiga"],
+                }
+            ],
+            (target_day + timedelta(days=4)).isoformat(): [
+                {
+                    "date": (target_day + timedelta(days=4)).isoformat(),
+                    "clash_name": "Valencia vs Sevilla",
+                    "competition": "Copa del Rey",
+                    "home_club": "Valencia",
+                    "away_club": "Sevilla",
+                    "hook": "⚔️ COPA!",
+                    "hashtags": ["#Copa"],
+                }
+            ],
+            (target_day + timedelta(days=5)).isoformat(): [
+                {
+                    "date": (target_day + timedelta(days=5)).isoformat(),
+                    "clash_name": "Arsenal vs Chelsea",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ LONDON DERBY!",
+                    "hashtags": ["#PL"],
+                }
+            ],
+        }
+        static_windows = {b: c["min_days"] for b, c in cps.ENTITY_FREEZE_CONFIG.items()}
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value=fixtures),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_pfc),
+            mock.patch.object(cps, "resolve_effective_freeze_windows", return_value=static_windows),
+        ):
+            out = build_schedule_ledger(
+                start_date=start,
+                total_days=102,
+                freeze_before=freeze_date,
+                existing_ledger=seeded,
+            )
+
+        self.assertEqual(
+            out[target_day.isoformat()]["puzzles"]["passport_fc"],
+            2,
+            "Pass 2 (entity-bucket) must pick unplayed puzzle #2 over repeated low-overlap puzzle #1",
+        )
+        chosen_mol = out[target_day.isoformat()]["puzzles"]["more_or_less"]
+        self.assertNotEqual(
+            chosen_mol,
+            1,
+            "Pass 2 (pair_club_lookahead) must pick an unplayed puzzle over repeated low-overlap puzzle #1",
+        )
+
+    def test_forward_366d_pool_coverage_repeat_bounds_and_zero_unplayed_full_ledger(self):
+        """Verifies full-ledger 100% coverage, 366-day forward coverage/repeat bounds, and historical freeze preservation."""
+        from collections import Counter
+
+        sorted_dates = sorted(self.ledger.keys())
+        fwd_dates = sorted_dates[-366:]
+        cycle_map = {g["id"]: g["cycle_days"] for g in self.active_games}
+
+        # 1. Zero authored puzzles remain unplayed across the full ledger in all 4 target modes
+        for gid in ("club_connect", "top_transfers", "more_or_less", "passport_fc"):
+            cyc = cycle_map[gid]
+            all_ids = [self.ledger[d]["puzzles"][gid] for d in sorted_dates]
+            self.assertEqual(
+                len(set(all_ids)),
+                cyc,
+                f"Mode '{gid}' left {cyc - len(set(all_ids))} authored puzzle(s) unplayed across full ledger",
+            )
+
+            fwd_ids = [self.ledger[d]["puzzles"][gid] for d in fwd_dates]
+            fwd_cov = len(set(fwd_ids)) / cyc
+            max_fwd_rep = max(Counter(fwd_ids).values())
+            self.assertLessEqual(
+                max_fwd_rep,
+                2,
+                f"Mode '{gid}' exceeded 2x repeat cap in 366-day forward window (max={max_fwd_rep})",
+            )
+            if gid in ("club_connect", "top_transfers", "more_or_less"):
+                self.assertGreaterEqual(
+                    fwd_cov,
+                    0.95,
+                    f"Mode '{gid}' 366-day forward coverage {fwd_cov:.1%} fell below 95%",
+                )
+            else:
+                # passport_fc enforces a 75-day club entity freeze across 45 6-puzzle clubs + 45 2-puzzle clubs
+                self.assertGreaterEqual(
+                    fwd_cov,
+                    0.77,
+                    f"Mode 'passport_fc' 366-day forward coverage {fwd_cov:.1%} regressed below 77%",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
