@@ -12477,9 +12477,7 @@
       return false;
     }
     if (window.FootyLeagueMode?.active || /[?&]league=/.test(search)) return false;
-    if (window.FootyPassAndPlay?.active || /[?&]mode=pass-and-play(?:&|$)/i.test(search)) {
-      return false;
-    }
+    if (window.FootyPassAndPlay?.active || /[?&]mode=pass-and-play\b/i.test(search)) return false;
     return true;
   }
 

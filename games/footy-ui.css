@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=163) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=164) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1212,7 +1212,7 @@ html[lang^=pt] .fa-offline-pill {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin: 0 auto 0.85rem;
+  margin: 0.85rem auto 0;
   padding: 0.7rem 0.95rem;
   border-radius: 0.85rem;
   border: 1px solid rgba(5, 150, 105, 0.45);
