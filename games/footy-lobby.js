@@ -1328,7 +1328,7 @@
     const dismissAria = tr('streak_risk_dismiss_aria', 'Dismiss streak alert', null, l);
 
     const hasActiveReminder = hasActiveReminderLocal();
-    const remindCtaText = tr('streak_risk_cta', 'Remind Me', null, lang);
+    const remindCtaText = tr('streak_risk_cta', 'Remind Me', null, l);
     const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
     const remindBtnHtml = hasActiveReminder
       ? ''
@@ -2104,15 +2104,16 @@
 
     const isOcActive = activeCategory === 'open_challenge';
     const ocChip = nodes.chipsByCat?.open_challenge;
+    const ocCallout = tr('lobby_oc_callout', copy.ocCalloutText, null, lang);
     if (ocChip) {
-      setAttr(ocChip, 'title', copy.ocCalloutText);
+      setAttr(ocChip, 'title', ocCallout);
     }
     if (nodes.ocHintEl) {
       nodes.ocHintEl.hidden = !isOcActive;
       if (isOcActive) {
         nodes.ocHintEl.removeAttribute?.('hidden');
-        if (nodes.ocHintEl.textContent !== copy.ocCalloutText) {
-          nodes.ocHintEl.textContent = copy.ocCalloutText;
+        if (nodes.ocHintEl.textContent !== ocCallout) {
+          nodes.ocHintEl.textContent = ocCallout;
         }
       } else {
         nodes.ocHintEl.setAttribute?.('hidden', '');
