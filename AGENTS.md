@@ -263,6 +263,7 @@ Notes:
      tests/test_permalinks_e2e.py \
      tests/test_league_mode_e2e.py \
      tests/test_entity_micro_trivia_e2e.py \
+     tests/test_utc_rollover_e2e.py \
      tests/test_visual_rubric_and_density.py \
      tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
 
