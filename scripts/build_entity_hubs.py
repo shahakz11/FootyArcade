@@ -3696,10 +3696,11 @@ def _render_entity_detail_hub(
     breadcrumb_nav_html = "\n".join(nav_parts)
 
     badge_inner = (
-        f'<a href="{badge_href}" class="hover:underline">{_esc(badge_text)}</a>'
+        f'<a href="{badge_href}" class="inline-flex items-center min-h-[44px] hover:underline">{_esc(badge_text)}</a>'
         if badge_href
         else f"<span>{_esc(badge_text)}</span>"
     )
+    badge_pad_class = "py-0" if badge_href else "py-1"
     micro_trivia_html = _render_micro_trivia_section(micro_trivia_payload)
     kpi_html = _render_kpi_cards(kpis)
     featured_html = _render_featured_links(featured_links)
@@ -3721,7 +3722,7 @@ def _render_entity_detail_hub(
             <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
 {breadcrumb_nav_html}
             </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border {badge_class} font-mono text-[11px] uppercase tracking-widest">
+            <div class="inline-flex items-center gap-2 px-3 {badge_pad_class} rounded-full border {badge_class} font-mono text-[11px] uppercase tracking-widest">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{badge_icon}</span>
                 {badge_inner}
             </div>
