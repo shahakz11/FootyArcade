@@ -87,7 +87,6 @@ from scripts.name_normalization import (  # noqa: E402
 from scripts.procedural_broll import (  # noqa: E402
     PROCEDURAL_PRESETS,
     generate_procedural_broll_clip,
-    render_ken_burns_portrait_clip,
 )
 from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
 from scripts.schedule_resolver import (  # noqa: E402
@@ -98,6 +97,9 @@ from scripts.schedule_resolver import (  # noqa: E402
 )
 
 DEFAULT_MANIFEST_PATH = os.path.join(BASE_DIR, "private", "footballer_broll_manifest.json")
+DEFAULT_PLAYERS_CATALOG_PATH = os.path.join(BASE_DIR, "all_players.json")
+MIN_PEAK_MARKET_VALUE_EUR = 50_000_000
+MAX_CLIPS_PER_PLAYER = 1
 DEFAULT_MAX_DURATION_SEC = 9.0
 MIN_CLIP_DURATION_SEC = 3.0
 MAX_SOURCE_DURATION_SEC = 360.0
@@ -232,7 +234,79 @@ WATERMARK_METADATA_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "non_match_gameplay",
         re.compile(
-            r"\b(fifa\s*2[0-9]|ea\s*fc\s*2[0-9]|efootball|pes\s*20[0-9]{2}|gameplay|reaction|podcast|press\s+conference)\b",
+            r"\b(fifa\s*(?:2[0-9]|mobile|ultimate\s+team)|ea\s*(?:sports\s*)?fc\s*(?:2[0-9])?|"
+            r"efootball|pes\s*20[0-9]{2}|football\s+manager|fm\s*2[0-9]|dream\s+league\s+soccer|"
+            r"dls\s*2[0-9]|roblox|minecraft|fortnite|pack\s+opening|fut\s+draft|career\s+mode|"
+            r"gaming|gameplay|esports|e-sports|ps5|xbox|reaction|podcast|podcasts|"
+            r"press\s+conference|presser)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "static_slideshow_or_photo",
+        re.compile(
+            r"\b(slideshow|slide\s+show|photo\s+dump|photo\s+gallery|still\s+images?|"
+            r"pictures?\s+only|wallpapers?|posters?|fan\s+art|drawing|sketch|caricature|"
+            r"cartoon|animation|animated|ai\s+generated|midjourney|sora\s+ai|collage|"
+            r"portrait\s+photo|ken\s+burns)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "talking_head_or_interview",
+        re.compile(
+            r"\b(interviews?|post[\s-]?match\s+(?:interview|reaction|comments|thoughts)|"
+            r"pre[\s-]?match\s+(?:interview|press|conference)|"
+            r"studio\s+(?:talk|show|debate|analysis)|talk\s+show|pundits?|commentary\s+only|"
+            r"q\s*&\s*a|asked\s+about|speaks?\s+(?:on|about)|talks?\s+about|reacts?\s+to|"
+            r"talking\s+head|debate|panel|livestream|live\s+stream|watchalong|watch\s+along|"
+            r"transfer\s+news|here\s+we\s+go|rumours?|rumors?|breaking\s+news|"
+            r"confirmed\s+transfer)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "non_action_graphic_or_lifestyle",
+        re.compile(
+            r"\b(rating\s+reveal|ratings?\s+comparison|tier\s+list|ranking\s+every|"
+            r"stat\s+comparison|stats\s+vs|infographic|quiz|trivia|guess\s+the\s+player|"
+            r"who\s+is\s+better|net\s+worth|car\s+collection|house\s+tour|lifestyle|"
+            r"unboxing|jersey\s+review|boot\s+review|red\s+carpet|award\s+ceremony|"
+            r"trophy\s+display|wax\s+figure|statue)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+# Positive football action/moment keywords required in candidate metadata to reject unrelated clips.
+FOOTBALL_ACTION_KEYWORDS_RE = re.compile(
+    r"\b(football|footballer|soccer|futbol|f[úu]tbol|goal|goals|gol|golazo|skill|skills|"
+    r"dribble|dribbling|dribbles|assist|assists|celebration|celebrating|match|matchday|"
+    r"pitch|stadium|training|drill|drills|warm[\s-]?up|free[\s-]?kick|penalty|volley|"
+    r"bicycle|nutmeg|tackle|save|goalkeeper|keeper|highlights?|shot|strike|finish|header|"
+    r"sprint|counterattack|champions\s+league|ucl|premier\s+league|la\s+liga|serie\s+a|"
+    r"bundesliga|ligue\s+1|world\s+cup|euro\s*20[0-9]{2}|copa\s+am[eé]rica|derby|"
+    r"cl[aá]sico|kick|ball|turf|field|net|pass|passing|cross|curler|chip|lob|"
+    r"first\s+touch|juggling|freestyle)\b",
+    re.IGNORECASE,
+)
+
+# High-signal genuine on-pitch football action moments used to rank candidates.
+FOOTBALL_ACTION_HIGH_SIGNAL_RE = re.compile(
+    r"\b(goal|goals|golazo|skill|skills|dribble|dribbling|assist|celebration|match|"
+    r"highlights?|free[\s-]?kick|penalty|volley|bicycle|nutmeg|curler|strike|finish|"
+    r"header|tackle|save)\b",
+    re.IGNORECASE,
+)
+
+# Extra non-action metadata patterns for stock/Wikimedia candidates (e.g. trophy/portrait/statue).
+STOCK_NON_ACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "non_action_subject",
+        re.compile(
+            r"\b(trophy|statue|portrait|headshot|press\s+conference|interview|podcast|"
+            r"studio|logo|crest|emblem|flag|poster|wallpaper|slideshow|cartoon|animation|"
+            r"illustration|drawing|infographic)\b",
             re.IGNORECASE,
         ),
     ),
@@ -316,6 +390,7 @@ class PipelineReport:
     dry_run: bool = False
     requested_players: list[str] = field(default_factory=list)
     skipped_existing: list[dict[str, Any]] = field(default_factory=list)
+    skipped_market_value: list[dict[str, Any]] = field(default_factory=list)
     accepted: list[dict[str, Any]] = field(default_factory=list)
     rejected: list[dict[str, Any]] = field(default_factory=list)
     planned_queries: list[dict[str, Any]] = field(default_factory=list)
@@ -494,6 +569,146 @@ def _load_csv_players_by_day(
     return by_day
 
 
+_PEAK_MV_CACHE: dict[tuple[str, float, int], dict[str, float]] = {}
+
+
+def load_player_peak_market_values(
+    players_catalog_path: str | None = None,
+) -> dict[str, float]:
+    """
+    Loads peak market values (in EUR) from `all_players.json`, indexed by normalized
+    player name (and ASCII slug fallback). Takes the maximum across homonyms.
+    """
+    path = players_catalog_path or DEFAULT_PLAYERS_CATALOG_PATH
+    if not path or not os.path.exists(path):
+        return {}
+    try:
+        st = os.stat(path)
+        cache_key = (os.path.abspath(path), st.st_mtime, st.st_size)
+    except OSError:
+        return {}
+
+    cached = _PEAK_MV_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    try:
+        with open(path, encoding="utf-8") as fh:
+            records = json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+    if not isinstance(records, list):
+        return {}
+
+    peak_values: dict[str, float] = {}
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        raw_name = rec.get("Name") or rec.get("name")
+        if not raw_name:
+            continue
+        raw_mv = None
+        for mv_key in (
+            "MarketValue",
+            "peak_market_value",
+            "highest_market_value_in_eur",
+            "market_value",
+        ):
+            if rec.get(mv_key) is not None:
+                raw_mv = rec.get(mv_key)
+                break
+        if raw_mv is None or isinstance(raw_mv, bool):
+            continue
+        try:
+            mv_val = float(raw_mv)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(mv_val) or mv_val <= 0:
+            continue
+        norm = normalize_player_name(str(raw_name))
+        if norm:
+            prev = peak_values.get(norm, 0.0)
+            if mv_val > prev:
+                peak_values[norm] = mv_val
+        slug = player_name_to_slug(str(raw_name))
+        if slug:
+            slug_key = f"slug:{slug}"
+            prev_slug = peak_values.get(slug_key, 0.0)
+            if mv_val > prev_slug:
+                peak_values[slug_key] = mv_val
+
+    _PEAK_MV_CACHE[cache_key] = peak_values
+    return peak_values
+
+
+def get_player_peak_market_value(
+    player_name: str,
+    peak_values: dict[str, float],
+) -> float | None:
+    """Looks up a player's peak market value in EUR by normalized name or slug."""
+    if not player_name or not peak_values:
+        return None
+    norm = normalize_player_name(player_name)
+    if norm and norm in peak_values:
+        return peak_values[norm]
+    slug = player_name_to_slug(player_name)
+    if slug:
+        slug_key = f"slug:{slug}"
+        if slug_key in peak_values:
+            return peak_values[slug_key]
+    return None
+
+
+def filter_players_by_peak_market_value(
+    players: Sequence[str],
+    *,
+    min_peak_market_value: float | None = MIN_PEAK_MARKET_VALUE_EUR,
+    peak_values: dict[str, float] | None = None,
+    players_catalog_path: str | None = None,
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """
+    Filters `players` to those whose peak market value is strictly greater than
+    `min_peak_market_value` (default: > 50,000,000 EUR). Players with missing,
+    zero, or <= threshold values are excluded.
+    Returns `(eligible_players, excluded_records)`.
+    """
+    if min_peak_market_value is None or min_peak_market_value <= 0:
+        return (list(players), [])
+
+    values_map = (
+        peak_values
+        if peak_values is not None
+        else load_player_peak_market_values(players_catalog_path)
+    )
+    threshold_m = min_peak_market_value / 1_000_000.0
+    eligible: list[str] = []
+    excluded: list[dict[str, Any]] = []
+    for name in players:
+        val = get_player_peak_market_value(name, values_map)
+        if val is not None and val > min_peak_market_value:
+            eligible.append(name)
+        else:
+            slug = player_name_to_slug(name)
+            if val is None:
+                reason = f"missing peak market value (requires > {threshold_m:g}M EUR)"
+            else:
+                reason = (
+                    f"peak market value {val / 1_000_000.0:g}M EUR "
+                    f"does not exceed > {threshold_m:g}M EUR"
+                )
+            excluded.append(
+                {
+                    "player": name,
+                    "slug": slug,
+                    "status": "skipped",
+                    "peak_market_value": val,
+                    "reason": reason,
+                }
+            )
+    return (eligible, excluded)
+
+
 def discover_scheduled_footballers(
     *,
     base_dir: str = BASE_DIR,
@@ -505,11 +720,14 @@ def discover_scheduled_footballers(
     include_existing: bool = False,
     games_json_path: str | None = None,
     ledger_path: str | None = None,
+    min_peak_market_value: float | None = MIN_PEAK_MARKET_VALUE_EUR,
+    players_catalog_path: str | None = None,
 ) -> list[str]:
     """
     Discovers upcoming and recent featured footballers from the repository's daily
     puzzle CSVs and contextual schedule ledger, prioritizing today/upcoming dates
-    first and excluding players who already have clips in `broll_dir`.
+    first, filtering to players with peak market value strictly > `min_peak_market_value`
+    (default > 50M EUR), and excluding players who already have clips in `broll_dir`.
     """
     ref_date = reference_date or datetime.datetime.now(datetime.UTC).date()
     effective_games_json = games_json_path or os.path.join(base_dir, "games.json")
@@ -520,6 +738,9 @@ def discover_scheduled_footballers(
     )
     if not os.path.exists(effective_ledger_path):
         effective_ledger_path = DEFAULT_SCHEDULE_LEDGER_PATH
+    effective_catalog_path = players_catalog_path or os.path.join(base_dir, "all_players.json")
+    if not os.path.exists(effective_catalog_path):
+        effective_catalog_path = DEFAULT_PLAYERS_CATALOG_PATH
 
     schedule_ledger = load_schedule_ledger(effective_ledger_path)
 
@@ -556,6 +777,12 @@ def discover_scheduled_footballers(
                 discovered.extend(players_for_day)
 
     deduped = dedupe_canonical_names(discovered)
+    if min_peak_market_value is not None and min_peak_market_value > 0:
+        deduped, _ = filter_players_by_peak_market_value(
+            deduped,
+            min_peak_market_value=min_peak_market_value,
+            players_catalog_path=effective_catalog_path,
+        )
     if include_existing:
         return deduped
 
@@ -564,14 +791,14 @@ def discover_scheduled_footballers(
 
 
 def build_footballer_search_queries(player_name: str) -> list[str]:
-    """Constructs clean 9:16 portrait search queries targeting raw, watermark-free footage."""
+    """Constructs clean 9:16 portrait search queries targeting real on-pitch football action moments."""
     clean = strip_invisible_chars(player_name)
     if not clean:
         return []
     return [
-        f"{clean} football skills vertical 9:16 no watermark clean",
-        f"{clean} football training highlights vertical raw no text",
-        f"{clean} matchday warm up pitch vertical HD",
+        f"{clean} goal skills dribble football match vertical 9:16 no watermark",
+        f"{clean} football highlights match footage pitch action vertical HD",
+        f"{clean} goal celebration dribble football skills vertical raw",
     ]
 
 
@@ -619,6 +846,10 @@ def evaluate_candidate_metadata(entry: dict[str, Any]) -> tuple[bool, str]:
     if is_off_brand:
         return (False, off_brand_reason)
 
+    content_text = "\n".join((title, description, tags_str)).strip()
+    if content_text and not FOOTBALL_ACTION_KEYWORDS_RE.search(content_text):
+        return (False, "unrelated non-football content (no football action keywords in metadata)")
+
     duration = entry.get("duration")
     if duration is not None:
         try:
@@ -651,6 +882,43 @@ def evaluate_candidate_metadata(entry: dict[str, Any]) -> tuple[bool, str]:
             return (False, f"metadata dimension check failed: {reason}")
 
     return (True, "ok")
+
+
+def score_football_action_candidate(entry: dict[str, Any]) -> int:
+    """
+    Scores a candidate's metadata for genuine on-pitch football action relevance
+    (higher = stronger match-action signals like goals, skills, dribbles, celebrations).
+    """
+    if not isinstance(entry, dict):
+        return 0
+    title = str(entry.get("title") or "")
+    description = str(entry.get("description") or "")
+    raw_tags = entry.get("tags") or []
+    tags_str = " ".join(str(t) for t in raw_tags) if isinstance(raw_tags, list) else str(raw_tags)
+    title_hits = len(FOOTBALL_ACTION_HIGH_SIGNAL_RE.findall(title))
+    body_hits = len(FOOTBALL_ACTION_HIGH_SIGNAL_RE.findall(f"{description} {tags_str}"))
+    score = title_hits * 3 + min(body_hits, 4)
+    duration = entry.get("duration")
+    try:
+        dur_val = float(duration) if duration is not None else 0.0
+    except (TypeError, ValueError):
+        dur_val = 0.0
+    if 5.0 <= dur_val <= 45.0:
+        score += 2
+    return score
+
+
+def _is_non_action_stock_metadata(text: str) -> tuple[bool, str]:
+    """Checks stock/Wikimedia metadata against non-action/static/talking-head patterns."""
+    if not text:
+        return (False, "ok")
+    for label, pattern in WATERMARK_METADATA_PATTERNS:
+        if pattern.search(text):
+            return (True, f"non-action/overlay metadata match ({label})")
+    for label, pattern in STOCK_NON_ACTION_PATTERNS:
+        if pattern.search(text):
+            return (True, f"non-action stock metadata match ({label})")
+    return (False, "ok")
 
 
 def _to_luma_grid(frame: Any) -> list[list[float]]:
@@ -845,11 +1113,175 @@ def detect_static_corner_watermark(grids: Sequence[list[list[float]]]) -> tuple[
     return (False, "ok")
 
 
+def _downsample_grid(
+    grid: list[list[float]], max_height: int = 48, max_width: int = 27
+) -> list[list[float]]:
+    """Downsamples a 2D luma grid to at most (max_height x max_width) using stride subsampling."""
+    h = len(grid)
+    w = len(grid[0]) if h else 0
+    if h <= max_height and w <= max_width:
+        return grid
+    step_y = max(1, h // max_height)
+    step_x = max(1, w // max_width)
+    return [grid[y][::step_x] for y in range(0, h, step_y)]
+
+
+def _bilinear_sample(grid: list[list[float]], y: float, x: float) -> float:
+    """Bilinearly samples `grid` at floating-point coordinates `(y, x)` (clamped to bounds)."""
+    h = len(grid)
+    w = len(grid[0])
+    if y < 0.0:
+        y = 0.0
+    elif y > h - 1.0:
+        y = h - 1.0
+    if x < 0.0:
+        x = 0.0
+    elif x > w - 1.0:
+        x = w - 1.0
+
+    y0 = int(y)
+    x0 = int(x)
+    y1 = min(y0 + 1, h - 1)
+    x1 = min(x0 + 1, w - 1)
+    fy = y - y0
+    fx = x - x0
+
+    r0 = grid[y0]
+    r1 = grid[y1]
+    top = r0[x0] * (1.0 - fx) + r0[x1] * fx
+    bot = r1[x0] * (1.0 - fx) + r1[x1] * fx
+    return top * (1.0 - fy) + bot * fy
+
+
+def _pair_global_similarity_residual(
+    g1: list[list[float]],
+    g2: list[list[float]],
+) -> tuple[float, float]:
+    """
+    Computes `(raw_mae, best_aligned_mae)` between consecutive luma grids `g1` and `g2`
+    over an interior ROI by searching global zoom + slow-pan similarity transforms
+    (characteristic of Ken Burns still-image zoom/pan videos).
+    """
+    h = len(g1)
+    w = len(g1[0]) if h else 0
+    margin_y = max(2, int(round(h * 0.15)))
+    margin_x = max(2, int(round(w * 0.15)))
+    y0, y1 = margin_y, h - margin_y
+    x0, x1 = margin_x, w - margin_x
+    if y1 <= y0 + 2 or x1 <= x0 + 2:
+        return (0.0, 0.0)
+
+    cy = (h - 1) * 0.5
+    cx = (w - 1) * 0.5
+
+    # Build interior sample coordinates (coarse stride for fast search, full interior for refinement)
+    full_pts = [(y, x, g2[y][x]) for y in range(y0, y1) for x in range(x0, x1)]
+    raw_mae = sum(abs(v2 - g1[y][x]) for y, x, v2 in full_pts) / len(full_pts)
+    if raw_mae < 1.2:
+        return (raw_mae, raw_mae)
+
+    coarse_step = 2 if len(full_pts) > 220 else 1
+    coarse_pts = [
+        (y, x, g2[y][x]) for y in range(y0, y1, coarse_step) for x in range(x0, x1, coarse_step)
+    ]
+
+    def _eval_transform(
+        pts: list[tuple[int, int, float]], scale: float, dx: float, dy: float
+    ) -> float:
+        inv_s = 1.0 / scale
+        acc = 0.0
+        for y, x, v2 in pts:
+            sy = cy + (y - cy - dy) * inv_s
+            sx = cx + (x - cx - dx) * inv_s
+            acc += abs(v2 - _bilinear_sample(g1, sy, sx))
+        return acc / len(pts)
+
+    # Coarse search: zoom s in [0.92, 1.08], normalized pan |dx|/w + |dy|/h <= 0.08
+    coarse_scales = (0.92, 0.96, 1.0, 1.04, 1.08)
+    coarse_fracs = (-0.06, -0.03, 0.0, 0.03, 0.06)
+    best_mae = raw_mae
+    best_params = (1.0, 0.0, 0.0)
+
+    for s in coarse_scales:
+        for fx in coarse_fracs:
+            for fy in coarse_fracs:
+                if abs(fx) + abs(fy) > 0.0801:
+                    continue
+                if s == 1.0 and fx == 0.0 and fy == 0.0:
+                    continue
+                mae = _eval_transform(coarse_pts, s, fx * w, fy * h)
+                if mae < best_mae:
+                    best_mae = mae
+                    best_params = (s, fx, fy)
+
+    # Fine refinement around best coarse transform
+    bs, bfx, bfy = best_params
+    fine_mae = raw_mae
+    for ds in (-0.02, -0.01, 0.0, 0.01, 0.02):
+        s = bs + ds
+        if s < 0.88 or s > 1.14:
+            continue
+        for dfx in (-0.015, -0.0075, 0.0, 0.0075, 0.015):
+            fx = bfx + dfx
+            for dfy in (-0.015, -0.0075, 0.0, 0.0075, 0.015):
+                fy = bfy + dfy
+                if abs(fx) + abs(fy) > 0.0801:
+                    continue
+                mae = _eval_transform(full_pts, s, fx * w, fy * h)
+                if mae < fine_mae:
+                    fine_mae = mae
+
+    return (raw_mae, fine_mae)
+
+
+def detect_ken_burns_or_static_motion(
+    grids: Sequence[list[list[float]]],
+) -> tuple[bool, str]:
+    """
+    Detects static-image slideshows and Ken Burns (pure global zoom/pan-only) videos
+    by checking whether consecutive sampled frames can be explained almost entirely by
+    a global 2D similarity transform (zoom + slow pan) with negligible non-rigid residual
+    motion. Genuine football action footage has independent subject/ball/limb movement
+    and parallax that cannot be cancelled by a single global zoom/pan.
+    Returns `(is_static_or_ken_burns, reason)`.
+    """
+    if len(grids) < 2:
+        return (False, "ok")
+
+    small_grids = [_downsample_grid(g) for g in grids]
+    h = len(small_grids[0])
+    w = len(small_grids[0][0]) if h else 0
+    if h < 12 or w < 12:
+        return (False, "ok")
+
+    num_pairs = len(small_grids) - 1
+    static_or_kb_pairs = 0
+    kb_only_pairs = 0
+
+    for idx in range(num_pairs):
+        raw_mae, aligned_mae = _pair_global_similarity_residual(
+            small_grids[idx], small_grids[idx + 1]
+        )
+        if raw_mae < 1.2:
+            static_or_kb_pairs += 1
+        elif aligned_mae < 4.5 and aligned_mae <= raw_mae * 0.42:
+            static_or_kb_pairs += 1
+            kb_only_pairs += 1
+
+    threshold = 1 if num_pairs == 1 else max(2, math.ceil(num_pairs * 0.6))
+    if static_or_kb_pairs >= threshold:
+        if kb_only_pairs > 0:
+            return (True, "static or Ken Burns zoom/pan-only video detected")
+        return (True, "static or slideshow video detected (insufficient dynamic motion)")
+
+    return (False, "ok")
+
+
 def analyze_sampled_frames(frames: Sequence[Any]) -> tuple[bool, str]:
     """
     Validates a sequence of sampled frames for stream health, letterboxing/pillarboxing,
-    blank/frozen content, and static corner watermark overlays.
-    Returns `(is_clean, reason)`.
+    blank/frozen content, static corner watermark overlays, and static/Ken Burns
+    zoom/pan-only motion. Returns `(is_clean, reason)`.
     """
     if not frames or len(frames) < 2:
         return (False, "corrupt or unreadable video stream (fewer than 2 decodable frames)")
@@ -893,6 +1325,11 @@ def analyze_sampled_frames(frames: Sequence[Any]) -> tuple[bool, str]:
     has_watermark, wm_reason = detect_static_corner_watermark(grids)
     if has_watermark:
         return (False, wm_reason)
+
+    # Check for static slideshow or Ken Burns (global zoom/pan-only) still-image motion
+    is_kb, kb_reason = detect_ken_burns_or_static_motion(grids)
+    if is_kb:
+        return (False, kb_reason)
 
     return (True, "ok")
 
@@ -1266,6 +1703,11 @@ def search_pexels_candidates(
         is_off_brand_meta, _ = is_off_brand_broll_clip("", metadata=video)
         if is_off_brand_meta:
             continue
+        meta_blob = " ".join(
+            str(video.get(k) or "") for k in ("url", "title", "description", "tags")
+        )
+        if _is_non_action_stock_metadata(meta_blob)[0]:
+            continue
         selected = select_pexels_video_file(video.get("video_files"))
         if not selected:
             continue
@@ -1338,6 +1780,9 @@ def search_pixabay_candidates(
         is_off_brand_meta, _ = is_off_brand_broll_clip("", metadata=hit)
         if is_off_brand_meta:
             continue
+        meta_blob = " ".join(str(hit.get(k) or "") for k in ("tags", "pageURL", "type"))
+        if _is_non_action_stock_metadata(meta_blob)[0]:
+            continue
         selected = select_pixabay_video_stream(hit.get("videos"))
         if not selected:
             continue
@@ -1369,8 +1814,8 @@ def search_wikimedia_candidates(
     errors: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """
-    Searches Wikimedia Commons for CC0/CC-BY vertical 9:16 HD football videos and
-    high-resolution portrait stills (for smooth Ken Burns 9:16 motion conversion).
+    Searches Wikimedia Commons for CC0/CC-BY vertical 9:16 HD football videos only.
+    Still images (Ken Burns candidates) and non-action subjects are rejected.
     """
     is_off_brand_q, _ = is_off_brand_broll_text(query)
     if is_off_brand_q:
@@ -1399,6 +1844,9 @@ def search_wikimedia_candidates(
         if is_off_brand_meta:
             continue
 
+        if _is_non_action_stock_metadata(f"{title} {desc}")[0]:
+            continue
+
         try:
             w = int(item["width"] or 0)
             h = int(item["height"] or 0)
@@ -1421,12 +1869,8 @@ def search_wikimedia_candidates(
             if not ok_dims:
                 continue
             media_type = "video"
-        elif any(mime.startswith(m) for m in WIKIMEDIA_IMAGE_MIMES):
-            # Require high-resolution portrait still suitable for 9:16 HD Ken Burns crop
-            if h <= w or w < PREFERRED_BROLL_WIDTH or h < 1000:
-                continue
-            media_type = "image"
         else:
+            # Reject still images (WIKIMEDIA_IMAGE_MIMES) to prevent Ken Burns photo clips.
             continue
 
         candidates.append(
@@ -1446,10 +1890,7 @@ def search_wikimedia_candidates(
             }
         )
 
-    # Prefer native vertical videos ahead of portrait Ken Burns stills
-    candidates.sort(
-        key=lambda c: (0 if c["media_type"] == "video" else 1, -(c["width"] * c["height"]))
-    )
+    candidates.sort(key=lambda c: -(c["width"] * c["height"]))
     return candidates
 
 
@@ -1462,19 +1903,42 @@ def _ingest_multi_source_candidate(
     report: PipelineReport,
     max_duration_sec: float,
     ffmpeg_exe: str | None = None,
+    target_player: str | None = None,
 ) -> bool:
     """
-    Downloads (or Ken Burns renders) a Pexels/Pixabay/Wikimedia candidate, applies
-    strict 9:16 HD + off-brand + frame-level inspection, trims to H.264 yuv420p,
-    and records audit & attribution metadata.
+    Downloads a Pexels/Pixabay/Wikimedia real video candidate, applies strict 9:16 HD +
+    off-brand + frame-level inspection (including static/Ken Burns rejection), trims to
+    H.264 yuv420p, and records audit & attribution metadata.
     """
     src = cand["source"]
     slug = cand["slug"]
-    label = cand.get("label", slug)
+    label = target_player or cand.get("label", slug)
     source_url = cand.get("source_url", "")
+    player_slug = player_name_to_slug(target_player) if target_player else ""
 
     if slug in existing_slugs or slug.replace("_", "") in existing_slugs:
         _bump_source_count(report, src, "skipped")
+        return False
+    if player_slug and (
+        player_slug in existing_slugs or player_slug.replace("_", "") in existing_slugs
+    ):
+        _bump_source_count(report, src, "skipped")
+        return False
+
+    if cand.get("media_type") == "image":
+        _bump_source_count(report, src, "rejected")
+        report.rejected.append(
+            asdict(
+                ClipAuditEntry(
+                    player=label,
+                    slug=slug,
+                    status="rejected",
+                    reason="static image / Ken Burns conversion disabled (real video action clips only)",
+                    source=src,
+                    source_url=source_url,
+                )
+            )
+        )
         return False
 
     is_off_brand, ob_reason = is_off_brand_broll_clip(slug, metadata=cand.get("metadata"))
@@ -1497,8 +1961,7 @@ def _ingest_multi_source_candidate(
     _bump_source_count(report, src, "attempted")
     tmp_dir = tempfile.mkdtemp(prefix=f"footy_{src}_{slug[:24]}_")
     try:
-        ext = ".jpg" if cand.get("media_type") == "image" else ".mp4"
-        raw_path = os.path.join(tmp_dir, f"raw_{slug[:24]}{ext}")
+        raw_path = os.path.join(tmp_dir, f"raw_{slug[:24]}.mp4")
         try:
             _download_http_stream(cand["download_url"], raw_path)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -1508,32 +1971,7 @@ def _ingest_multi_source_candidate(
             )
             return False
 
-        if cand.get("media_type") == "image":
-            rendered_path = os.path.join(tmp_dir, f"kb_{slug[:24]}.mp4")
-            ok_kb, _kb_mode, kb_reason = render_ken_burns_portrait_clip(
-                raw_path,
-                rendered_path,
-                duration_sec=min(max_duration_sec, 6.0),
-                ffmpeg_exe=ffmpeg_exe,
-            )
-            if not ok_kb:
-                _bump_source_count(report, src, "rejected")
-                report.rejected.append(
-                    asdict(
-                        ClipAuditEntry(
-                            player=label,
-                            slug=slug,
-                            status="rejected",
-                            reason=f"ken burns conversion failed: {kb_reason}",
-                            source=src,
-                            source_url=source_url,
-                        )
-                    )
-                )
-                return False
-            video_input = rendered_path
-        else:
-            video_input = raw_path
+        video_input = raw_path
 
         stream_info = probe_video_stream(video_input)
         w, h = stream_info.get("width"), stream_info.get("height")
@@ -1609,13 +2047,16 @@ def _ingest_multi_source_candidate(
 
         existing_slugs.add(slug)
         existing_slugs.add(slug.replace("_", ""))
+        if player_slug:
+            existing_slugs.add(player_slug)
+            existing_slugs.add(player_slug.replace("_", ""))
         _bump_source_count(report, src, "accepted")
         rel_out = os.path.relpath(final_path, BASE_DIR)
         report.accepted.append(
             asdict(
                 ClipAuditEntry(
                     player=label,
-                    slug=slug,
+                    slug=player_slug or slug,
                     status="accepted",
                     reason="ok",
                     source=src,
@@ -1631,7 +2072,7 @@ def _ingest_multi_source_candidate(
         )
         manifest.setdefault("clips", {})[os.path.basename(final_path)] = {
             "player": label,
-            "slug": slug,
+            "slug": player_slug or slug,
             "source": src,
             "media_type": cand.get("media_type", "video"),
             "source_url": source_url,
@@ -1674,7 +2115,7 @@ def run_pipeline(
     broll_dir: str = BROLL_DIR,
     manifest_path: str | None = DEFAULT_MANIFEST_PATH,
     limit: int = 5,
-    max_per_player: int = 1,
+    max_per_player: int = MAX_CLIPS_PER_PLAYER,
     max_duration_sec: float = DEFAULT_MAX_DURATION_SEC,
     search_results: int = 6,
     include_existing: bool = False,
@@ -1688,6 +2129,8 @@ def run_pipeline(
     pixabay_api_key: str | None = None,
     require_cookies_for_ytdlp: bool = False,
     replenish: bool = False,
+    min_peak_market_value: float | None = MIN_PEAK_MARKET_VALUE_EUR,
+    players_catalog_path: str | None = None,
 ) -> PipelineReport:
     """Executes the multi-source footballer & pitch b-roll fetching, filtering, and trimming pipeline."""
     report = PipelineReport(dry_run=dry_run, requested_players=list(players))
@@ -1696,6 +2139,15 @@ def run_pipeline(
         resolve_replenishment_limit(limit, broll_dir=broll_dir) if replenish else limit
     )
     limit = effective_limit
+    # Strictly cap at 1 b-roll clip per player.
+    effective_max_per_player = min(max(1, int(max_per_player)), MAX_CLIPS_PER_PLAYER)
+    eligible_players, excluded_mv = filter_players_by_peak_market_value(
+        players,
+        min_peak_market_value=min_peak_market_value,
+        players_catalog_path=players_catalog_path,
+    )
+    if excluded_mv:
+        report.skipped_market_value.extend(excluded_mv)
     existing_slugs = discover_existing_broll_slugs(broll_dir=broll_dir, manifest_path=manifest_path)
     manifest = load_manifest(manifest_path)
     effective_cookies = resolve_cookies_file(cookies_file)
@@ -1785,13 +2237,21 @@ def run_pipeline(
             if dry_run:
                 _bump_source_count(report, "wikimedia", "skipped")
                 continue
-            wiki_queries = list(DEFAULT_WIKIMEDIA_FOOTBALL_QUERIES)
-            for p in list(players)[:6]:
-                if p and not has_existing_clip(p, existing_slugs):
-                    wiki_queries.insert(0, f"{p} football")
-            for query in wiki_queries:
+            wiki_query_specs: list[tuple[str, str | None]] = [
+                (q, None) for q in DEFAULT_WIKIMEDIA_FOOTBALL_QUERIES
+            ]
+            for p in list(eligible_players)[:6]:
+                if p and (include_existing or not has_existing_clip(p, existing_slugs)):
+                    wiki_query_specs.insert(0, (f"{p} football", p))
+            for query, target_player in wiki_query_specs:
                 if total_saved >= limit:
                     break
+                if (
+                    target_player
+                    and not include_existing
+                    and has_existing_clip(target_player, existing_slugs)
+                ):
+                    continue
                 s_errs = []
                 cands = search_wikimedia_candidates(
                     query, limit=max(limit - total_saved, 6), errors=s_errs
@@ -1799,8 +2259,11 @@ def run_pipeline(
                 if s_errs:
                     report.errors.extend(s_errs)
                     _bump_source_count(report, "wikimedia", "errors")
+                saved_for_query_player = 0
                 for cand in cands:
                     if total_saved >= limit:
+                        break
+                    if target_player and saved_for_query_player >= effective_max_per_player:
                         break
                     if cand["source_url"] in seen_urls:
                         continue
@@ -1813,8 +2276,11 @@ def run_pipeline(
                         report=report,
                         max_duration_sec=max_duration_sec,
                         ffmpeg_exe=ffmpeg_exe,
+                        target_player=target_player,
                     ):
                         total_saved += 1
+                        if target_player:
+                            saved_for_query_player += 1
 
         elif source_name == "ytdlp":
             if require_cookies_for_ytdlp and not effective_cookies and not dry_run:
@@ -1822,7 +2288,7 @@ def run_pipeline(
                 continue
 
             consecutive_blocking_failures = 0
-            for player in players:
+            for player in eligible_players:
                 if total_saved >= limit:
                     break
                 slug = player_name_to_slug(player)
@@ -1862,7 +2328,7 @@ def run_pipeline(
                 player_had_non_blocking_success = False
 
                 for query in queries:
-                    if saved_for_player >= max_per_player or total_saved >= limit:
+                    if saved_for_player >= effective_max_per_player or total_saved >= limit:
                         break
                     search_errors: list[str] = []
                     try:
@@ -1889,9 +2355,14 @@ def run_pipeline(
 
                     if candidates:
                         player_had_non_blocking_success = True
+                        candidates = sorted(
+                            candidates,
+                            key=score_football_action_candidate,
+                            reverse=True,
+                        )
 
                     for entry in candidates:
-                        if saved_for_player >= max_per_player or total_saved >= limit:
+                        if saved_for_player >= effective_max_per_player or total_saved >= limit:
                             break
                         source_url = str(entry.get("webpage_url") or entry.get("url") or "").strip()
                         if not source_url or source_url in seen_urls:
@@ -2189,6 +2660,8 @@ def print_audit_summary(report: PipelineReport) -> None:
     print(f"\n=== Footballer B-Roll Pipeline Audit ({mode}) ===")
     print(f"Target players evaluated: {len(report.requested_players)}")
     print(f"Skipped (already in assets/broll/): {len(report.skipped_existing)}")
+    if report.skipped_market_value:
+        print(f"Skipped (peak market value filter): {len(report.skipped_market_value)}")
     if report.dry_run:
         print(f"Planned queries: {len(report.planned_queries)}")
         for item in report.planned_queries:
@@ -2276,8 +2749,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-per-player",
         type=int,
-        default=1,
-        help="Maximum clips to fetch per footballer (default: 1)",
+        default=MAX_CLIPS_PER_PLAYER,
+        help="Maximum clips to fetch per footballer (strictly 1)",
+    )
+    parser.add_argument(
+        "--min-peak-market-value",
+        type=float,
+        default=float(MIN_PEAK_MARKET_VALUE_EUR),
+        help=(
+            "Minimum player peak market value in EUR (strictly greater than; "
+            f"default: {MIN_PEAK_MARKET_VALUE_EUR} for > 50M EUR). Set to 0 to disable."
+        ),
     )
     parser.add_argument(
         "--max-duration",
@@ -2343,8 +2825,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.limit < 1:
         parser.error("--limit must be >= 1")
-    if args.max_per_player < 1:
-        parser.error("--max-per-player must be >= 1")
+    if args.max_per_player != MAX_CLIPS_PER_PLAYER:
+        parser.error(
+            f"--max-per-player must be {MAX_CLIPS_PER_PLAYER} "
+            "(at most 1 b-roll clip per player is allowed)"
+        )
+    if args.min_peak_market_value < 0:
+        parser.error("--min-peak-market-value must be >= 0")
     if args.max_duration <= 0:
         parser.error("--max-duration must be > 0")
 
@@ -2371,6 +2858,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 days_back=args.days_back,
                 days_ahead=args.days_ahead,
                 include_existing=args.include_existing,
+                min_peak_market_value=args.min_peak_market_value,
             )
         )
 
@@ -2399,12 +2887,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         sources=active_sources,
         require_cookies_for_ytdlp=multi_source_mode,
         replenish=args.replenish,
+        min_peak_market_value=args.min_peak_market_value,
     )
 
     eligible_players = max(
         0,
         sum(1 for p in report.requested_players if player_name_to_slug(p))
-        - len(report.skipped_existing),
+        - len(report.skipped_existing)
+        - len(report.skipped_market_value),
     )
     if not args.dry_run and eligible_players > 0 and not report.accepted and not report.errors:
         report.errors.append(

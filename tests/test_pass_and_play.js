@@ -2378,18 +2378,18 @@ async function runTests() {
     const css = styleEl.textContent;
 
     // 8a. Scoped semantic custom properties for all 4 theme modes referencing shared --fa-* tokens
-    assert.ok(css.includes(':root {'), 'Styles must define Dark Mode :root token block');
+    assert.ok(css.includes(':root {'), 'Styles must define Light Mode default :root token block');
     assert.ok(
-      css.includes('html[data-theme="light"] {'),
-      'Styles must define Light Mode token block'
+      css.includes('html[data-theme="dark"] {'),
+      'Styles must define Dark Mode token block'
     );
     assert.ok(
       css.includes('html[data-contrast="high"] {'),
-      'Styles must define Dark High Contrast token block'
+      'Styles must define Light High Contrast token block'
     );
     assert.ok(
-      css.includes('html[data-theme="light"][data-contrast="high"] {'),
-      'Styles must define Light High Contrast token block'
+      css.includes('html[data-theme="dark"][data-contrast="high"] {'),
+      'Styles must define Dark High Contrast token block'
     );
     assert.ok(
       css.includes('--fa-pnp-tile-bg:') &&
@@ -2399,14 +2399,14 @@ async function runTests() {
       'Scoped --fa-pnp-* tokens must reference shared --fa-* tokens'
     );
 
-    // 8b. No Light Mode specificity override clobbering .is-selected or .is-waiting .fa-pnp-name
+    // 8b. No Dark Mode specificity override clobbering .is-selected or .is-waiting .fa-pnp-name
     assert.ok(
-      !/html\[data-theme="light"\]\s+\.fa-pnp-life-opt\b/.test(css),
-      'Light Mode must not override .fa-pnp-life-opt with higher specificity than .is-selected'
+      !/html\[data-theme="dark"\]\s+\.fa-pnp-life-opt\b/.test(css),
+      'Dark Mode must not override .fa-pnp-life-opt with higher specificity than .is-selected'
     );
     assert.ok(
-      !/html\[data-theme="light"\]\s+\.fa-pnp-name\b/.test(css),
-      'Light Mode must not override .fa-pnp-name with higher specificity than .is-waiting .fa-pnp-name'
+      !/html\[data-theme="dark"\]\s+\.fa-pnp-name\b/.test(css),
+      'Dark Mode must not override .fa-pnp-name with higher specificity than .is-waiting .fa-pnp-name'
     );
     assert.ok(
       css.includes('.fa-pnp-life-opt.is-selected') &&
@@ -2441,10 +2441,10 @@ async function runTests() {
       '.fa-pnp-board must preserve 2-column side-by-side grid layout'
     );
     assert.ok(
-      /html\[data-theme="light"\]\s+\.fa-pnp-timer-pill\s*\{[^}]*background:\s*#e0f2fe;[^}]*border-color:\s*#0284c7;[^}]*color:\s*#0c4a6e;/s.test(
+      /\.fa-pnp-timer-pill\s*\{[^}]*background:\s*#e0f2fe;[^}]*border:\s*1px solid #0284c7;[^}]*color:\s*#0c4a6e;/s.test(
         css
       ),
-      'Light Mode .fa-pnp-timer-pill must use high-contrast #0c4a6e on #e0f2fe with #0284c7 border'
+      'Light-default .fa-pnp-timer-pill must use high-contrast #0c4a6e on #e0f2fe with #0284c7 border'
     );
     assert.ok(
       /\.fa-pnp-life-opt\s*\{[^}]*color:\s*var\(--fa-pnp-life-opt-text\);/s.test(css),
@@ -2572,8 +2572,8 @@ async function runTests() {
       /:root\[data-theme='dark'\]\[data-contrast='high'\]\s*\{([\s\S]*?)\n\}/
     );
 
-    const pnpDark = extractVars(css, /:root\s*\{([\s\S]*?)\n\s*\}/);
-    const pnpLight = extractVars(css, /html\[data-theme="light"\]\s*\{([\s\S]*?)\n\s*\}/);
+    const pnpLight = extractVars(css, /:root\s*\{([\s\S]*?)\n\s*\}/);
+    const pnpDark = extractVars(css, /html\[data-theme="dark"\]\s*\{([\s\S]*?)\n\s*\}/);
     assert.strictEqual(
       pnpLight['--fa-pnp-heart'],
       '#be123c',
@@ -2584,39 +2584,44 @@ async function runTests() {
       '#1e293b',
       'Light Mode --fa-pnp-life-opt-text must be #1e293b for >= 4.5:1 contrast'
     );
-    const pnpDarkHc = extractVars(css, /html\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/);
-    const pnpLightHc = extractVars(
+    const pnpLightHc = extractVars(css, /html\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/);
+    const pnpDarkHc = extractVars(
       css,
-      /html\[data-theme="light"\]\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/
+      /html\[data-theme="dark"\]\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/
     );
 
     const modes = [
       {
         name: 'dark',
         pageBg: { r: 14, g: 14, b: 14, a: 1 },
-        vars: { ...baseLight, ...baseDark, ...pnpDark },
+        vars: { ...baseLight, ...baseDark, ...pnpLight, ...pnpDark },
       },
       {
         name: 'light',
         pageBg: { r: 248, g: 250, b: 252, a: 1 },
-        vars: { ...baseLight, ...pnpDark, ...pnpLight },
+        vars: { ...baseLight, ...pnpLight },
       },
       {
         name: 'dark-hc',
         pageBg: { r: 14, g: 14, b: 14, a: 1 },
-        vars: { ...baseLight, ...baseDark, ...baseDarkHc, ...pnpDark, ...pnpDarkHc },
+        vars: {
+          ...baseLight,
+          ...baseDark,
+          ...baseLightHc,
+          ...baseDarkHc,
+          ...pnpLight,
+          ...pnpDark,
+          ...pnpLightHc,
+          ...pnpDarkHc,
+        },
       },
       {
         name: 'light-hc',
         pageBg: { r: 246, g: 247, b: 249, a: 1 },
         vars: {
-          ...baseDark,
           ...baseLight,
-          ...baseDarkHc,
           ...baseLightHc,
-          ...pnpDark,
           ...pnpLight,
-          ...pnpDarkHc,
           ...pnpLightHc,
         },
       },

@@ -66,8 +66,7 @@ footer div:has(> .fa-social-link) {
   }
 
   header[class] {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-inline: 8px;
     gap: 4px;
   }
 
@@ -257,8 +256,7 @@ footer div:has(> .fa-social-link) {
 
 @media (max-width: 380px) {
   header[class] {
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-inline: 4px;
     gap: 2px;
   }
 
@@ -361,42 +359,34 @@ footer div:has(> .fa-social-link) {
     width: 100%;
   }
 
+  .fa-leaderboard-table thead th,
+  .fa-leaderboard-table :is(th, td):is(:first-child, .text-right, :last-child) {
+    padding-inline: 4px;
+  }
+
   .fa-leaderboard-table thead th {
     font-size: 0.625rem;
     letter-spacing: 0.03em;
-    padding-left: 4px;
-    padding-right: 4px;
   }
 
-  .fa-leaderboard-table th:first-child,
-  .fa-leaderboard-table td:first-child {
+  .fa-leaderboard-table :is(th, td):first-child {
     width: 28px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
 
-  .fa-leaderboard-table th:nth-child(2),
-  .fa-leaderboard-table td:nth-child(2) {
-    padding-left: 6px;
-    padding-right: 6px;
+  .fa-leaderboard-table :is(th, td):nth-child(2) {
+    padding-inline: 6px;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
 
-  .fa-leaderboard-table th.text-right,
-  .fa-leaderboard-table td.text-right {
+  .fa-leaderboard-table :is(th, td).text-right {
     width: 60px;
-    padding-left: 4px;
-    padding-right: 4px;
     font-size: 0.75rem;
     overflow-wrap: anywhere;
   }
 
-  .fa-leaderboard-table th:last-child,
-  .fa-leaderboard-table td:last-child {
+  .fa-leaderboard-table :is(th, td):last-child {
     width: 104px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
 
   .fa-leaderboard-table td:last-child > div {
@@ -530,7 +520,21 @@ footer div:has(> .fa-social-link) {
   }
 }
 
+/* ── Shared Scrollable Table Region Focus Indicator (WCAG 2.2 SC 2.1.1 / SC 2.4.7 / G195 / C40) ── */
+.fa-scroll-region:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
+  outline-offset: 2px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+
 @media (forced-colors: active) {
+  .fa-scroll-region:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
   :where(
     a,
     button,
@@ -701,20 +705,4 @@ footer div:has(> .fa-social-link) {
 
 .fa-wrap-club-name {
   line-height: 1.15;
-}
-
-/* ── Shared Scrollable Table Region Focus Indicator (WCAG 2.2 SC 2.1.1 / SC 2.4.7 / G195 / C40) ── */
-.fa-scroll-region:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
-  outline-offset: 2px;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
-}
-
-@media (forced-colors: active) {
-  .fa-scroll-region:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-    box-shadow: none;
-  }
 }

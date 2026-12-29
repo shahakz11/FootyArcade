@@ -61,12 +61,12 @@ const RESULT_MODAL_PARTIAL = fs.readFileSync(
   assert.ok(
     MODALS_CSS.includes('.fa-modal-card.is-win #modal-guessed-in') &&
       MODALS_CSS.includes('.fa-modal-card.is-win .fa-modal-score-value'),
-    'modals.css must style #modal-guessed-in and .fa-modal-score-value for dark wins'
+    'modals.css must style #modal-guessed-in and .fa-modal-score-value for light-default wins'
   );
   assert.ok(
-    MODALS_CSS.includes(":root[data-theme='light'] .fa-modal-card.is-win #modal-guessed-in") &&
-      MODALS_CSS.includes(":root[data-theme='light'] .fa-modal-card.is-win .fa-modal-score-value"),
-    'modals.css must style #modal-guessed-in and .fa-modal-score-value for light wins'
+    MODALS_CSS.includes(":root[data-theme='dark'] .fa-modal-card.is-win #modal-guessed-in") &&
+      MODALS_CSS.includes(":root[data-theme='dark'] .fa-modal-card.is-win .fa-modal-score-value"),
+    'modals.css must style #modal-guessed-in and .fa-modal-score-value for dark wins'
   );
 
   const pnpSelectBlock = PNP_JS.match(/\.fa-pnp-switcher-row\s+\.fa-pnp-select\s*\{[\s\S]*?\}/);
