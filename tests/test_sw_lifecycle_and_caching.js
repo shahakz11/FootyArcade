@@ -1240,6 +1240,19 @@ async function runTests() {
         57,
         `${relPath}: PT daily pack must contain 57 URLs, got ${ptPack.length}`
       );
+      const ptToastGeneric = lobbySandbox.FootyLobby.getOfflinePackErrorToast('pt', 'network');
+      const ptToastQuota = lobbySandbox.FootyLobby.getOfflinePackErrorToast(
+        'pt',
+        'QuotaExceededError'
+      );
+      assert.ok(
+        ptToastGeneric.includes('Não foi possível salvar offline'),
+        `${relPath}: PT offline pack error toast must be localized in Portuguese`
+      );
+      assert.ok(
+        ptToastQuota.includes('armazenamento do navegador'),
+        `${relPath}: PT quota error toast must reference browser storage in Portuguese`
+      );
     }
 
     console.log(

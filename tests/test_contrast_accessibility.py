@@ -3535,14 +3535,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         const out = [];
                         for (const tbl of g.tables) {
                             if (Array.isArray(tbl.answers)) {
-                                let added = 0;
+                                let addedFromTable = 0;
                                 for (const a of tbl.answers) {
                                     if (!out.includes(a)) {
                                         out.push(a);
-                                        added += 1;
+                                        addedFromTable += 1;
+                                        if (out.length >= 5) return out;
+                                        if (addedFromTable >= 2) break;
                                     }
-                                    if (out.length >= 5) return out;
-                                    if (added >= 2) break;
                                 }
                             }
                         }
