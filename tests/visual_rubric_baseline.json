@@ -16,11 +16,11 @@
       "/pt/ligas/brasileirao/": 988.0,
       "/pt/ligas/copa-libertadores/": 956.0
     },
-    "allowed_missing_grid_routes": ["/pt/"]
+    "allowed_missing_grid_routes": []
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 34,
+    "max_total_undersized": 17,
     "max_hitbox_overlaps": 0,
     "per_route_max_undersized": {
       "/": 0,
@@ -71,12 +71,12 @@
       "/guides/how-to-play/": 0,
       "/es/guias/como-jugar/": 0,
       "/guides/transfer-trivia-fact-check/": 0,
-      "/clubs/barcelona/": 1,
-      "/es/clubes/barcelona/": 1,
-      "/pt/clubes/flamengo/": 1,
-      "/pt/selecoes/brasil/": 1,
+      "/clubs/barcelona/": 0,
+      "/es/clubes/barcelona/": 0,
+      "/pt/clubes/flamengo/": 0,
+      "/pt/selecoes/brasil/": 0,
       "/awards/ballon-dor/": 0,
-      "/nations/brazil/": 1,
+      "/nations/brazil/": 0,
       "/leagues/": 0,
       "/clubs/": 0,
       "/guides/": 0,
@@ -88,57 +88,57 @@
       "/contact.html": 2,
       "/report-bug.html": 1,
       "/404.html": 0,
-      "/offline.html": 4,
-      "/es/offline.html": 4,
-      "/pt/offline.html": 4
+      "/offline.html": 0,
+      "/es/offline.html": 0,
+      "/pt/offline.html": 0
     }
   },
   "below_fold_controls": {
     "min_size_px": 44,
-    "max_total_undersized": 809,
+    "max_total_undersized": 397,
     "max_clipped_controls_320": 0,
     "per_route_max_undersized": {
-      "/": 19,
-      "/es/": 20,
-      "/games/top_transfers.html": 5,
-      "/games/transfer_destination.html": 5,
-      "/games/top_scorers.html": 5,
-      "/games/club_connect.html": 5,
-      "/games/player_chain.html": 5,
-      "/games/passport_fc.html": 5,
-      "/games/played_with.html": 5,
-      "/games/linem_up.html": 5,
-      "/games/teammates.html": 5,
-      "/games/this_and_that.html": 5,
-      "/games/anyone_but.html": 5,
-      "/games/more_or_less.html": 5,
-      "/es/games/top_transfers.html": 6,
-      "/es/games/transfer_destination.html": 6,
-      "/es/games/top_scorers.html": 5,
-      "/es/games/club_connect.html": 5,
-      "/es/games/player_chain.html": 6,
-      "/es/games/passport_fc.html": 6,
-      "/es/games/played_with.html": 6,
-      "/es/games/linem_up.html": 6,
-      "/es/games/teammates.html": 6,
-      "/es/games/this_and_that.html": 6,
-      "/es/games/anyone_but.html": 6,
-      "/es/games/more_or_less.html": 6,
-      "/pt/": 3,
-      "/pt/games/top_transfers.html": 4,
-      "/pt/games/more_or_less.html": 3,
-      "/pt/games/passport_fc.html": 3,
-      "/pt/games/played_with.html": 4,
+      "/": 16,
+      "/es/": 17,
+      "/games/top_transfers.html": 1,
+      "/games/transfer_destination.html": 1,
+      "/games/top_scorers.html": 1,
+      "/games/club_connect.html": 1,
+      "/games/player_chain.html": 1,
+      "/games/passport_fc.html": 1,
+      "/games/played_with.html": 1,
+      "/games/linem_up.html": 1,
+      "/games/teammates.html": 1,
+      "/games/this_and_that.html": 1,
+      "/games/anyone_but.html": 1,
+      "/games/more_or_less.html": 1,
+      "/es/games/top_transfers.html": 2,
+      "/es/games/transfer_destination.html": 2,
+      "/es/games/top_scorers.html": 2,
+      "/es/games/club_connect.html": 2,
+      "/es/games/player_chain.html": 2,
+      "/es/games/passport_fc.html": 2,
+      "/es/games/played_with.html": 2,
+      "/es/games/linem_up.html": 2,
+      "/es/games/teammates.html": 2,
+      "/es/games/this_and_that.html": 2,
+      "/es/games/anyone_but.html": 2,
+      "/es/games/more_or_less.html": 2,
+      "/pt/": 0,
+      "/pt/games/top_transfers.html": 0,
+      "/pt/games/more_or_less.html": 0,
+      "/pt/games/passport_fc.html": 0,
+      "/pt/games/played_with.html": 0,
       "/leagues/europa-league/": 0,
       "/es/ligas/europa-league/": 0,
-      "/leagues/brasileirao/": 4,
-      "/leagues/copa-libertadores/": 5,
-      "/pt/ligas/brasileirao/": 4,
-      "/pt/ligas/copa-libertadores/": 4,
-      "/leagues/europa-league/top-transfers/": 4,
-      "/es/ligas/europa-league/top-fichajes/": 6,
-      "/answers/": 83,
-      "/es/respuestas/": 83,
+      "/leagues/brasileirao/": 0,
+      "/leagues/copa-libertadores/": 0,
+      "/pt/ligas/brasileirao/": 0,
+      "/pt/ligas/copa-libertadores/": 0,
+      "/leagues/europa-league/top-transfers/": 3,
+      "/es/ligas/europa-league/top-fichajes/": 4,
+      "/answers/": 0,
+      "/es/respuestas/": 0,
       "/answers/<latest>/": 0,
       "/es/respuestas/<latest>/": 0,
       "/trivia/": 138,
@@ -152,7 +152,7 @@
       "/pt/selecoes/brasil/": 0,
       "/awards/ballon-dor/": 0,
       "/nations/brazil/": 0,
-      "/leagues/": 105,
+      "/leagues/": 0,
       "/clubs/": 0,
       "/guides/": 0,
       "/privacy.html": 6,
@@ -160,7 +160,7 @@
       "/pt/privacy.html": 5,
       "/about.html": 24,
       "/terms.html": 1,
-      "/contact.html": 7,
+      "/contact.html": 3,
       "/report-bug.html": 0,
       "/404.html": 0,
       "/offline.html": 0,
@@ -219,14 +219,8 @@
       "dark": 11
     },
     "per_route_min_compliance_score": {
-      "default": {
-        "/leagues/brasileirao/": 8,
-        "/offline.html": 6
-      },
-      "dark": {
-        "/leagues/brasileirao/": 9,
-        "/offline.html": 8
-      }
+      "default": {},
+      "dark": {}
     },
     "max_neon_root_vars": {
       "default": 0,
@@ -266,12 +260,8 @@
       "dark": "245, 121, 58"
     },
     "per_route_allowed_failures": {
-      "light": {
-        "/offline.html": ["cta_contrast", "accent_rgb"]
-      },
-      "dark": {
-        "/offline.html": ["cta_contrast", "accent_rgb"]
-      }
+      "light": {},
+      "dark": {}
     }
   },
   "cls": {
