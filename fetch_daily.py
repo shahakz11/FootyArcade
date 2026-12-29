@@ -1195,18 +1195,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
             </div>
         </section>
     </main>
-{
-        footer_html.replace(
-            "</body>",
-            f'''    <script src="../games/footy-lobby.min.js?v={ASSET_VERSION}"></script>
-    <script>
-        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.initOfflinePackPill === 'function') {{
-            FootyLobby.initOfflinePackPill({{ lang: 'pt' }});
-        }}
-    </script>
-</body>''',
-        )
-    }
+{footer_html}
 """
     out_path = os.path.join(root_dir, "pt", "index.html")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)

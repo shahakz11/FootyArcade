@@ -2612,7 +2612,9 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 cards: Array.from(
                     document.querySelectorAll('#games-grid a[data-card-primary]')
                 ).map((el) => ({
+                    id: el.getAttribute('data-game-id') || '',
                     href: el.getAttribute('href') || '',
+                    resolvedPath: new URL(el.href, window.location.href).pathname,
                     title: el.querySelector('h4')?.textContent?.trim() || '',
                 })),
             })"""
@@ -2633,16 +2635,20 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             "/pt/index.html missing #fa-daily-leaderboard-section",
         )
         self.assertEqual(len(lobby_state["cards"]), 12)
-        rendered_ids = {
-            c["href"].removeprefix("/pt/games/").removesuffix(".html") for c in lobby_state["cards"]
-        }
+        rendered_ids = {c["id"] for c in lobby_state["cards"]}
         self.assertEqual(rendered_ids, self.expected_game_ids)
         for card in lobby_state["cards"]:
-            self.assertTrue(
-                card["href"].startswith("/pt/games/") and card["href"].endswith(".html"),
+            self.assertEqual(
+                card["href"],
+                f"/pt/games/{card['id']}.html",
                 f"/pt/index.html invalid card href: {card['href']!r}",
             )
-            self.assertTrue(card["title"], f"/pt/index.html missing title for {card['href']!r}")
+            self.assertEqual(
+                card["resolvedPath"],
+                f"/pt/games/{card['id']}.html",
+                f"/pt/index.html invalid resolved card path: {card['resolvedPath']!r}",
+            )
+            self.assertTrue(card["title"], f"/pt/index.html missing title for {card['id']!r}")
 
         guard.assert_no_errors("pt lobby hydration")
 
@@ -2678,7 +2684,118 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     g_state["i18nLang"], "pt", f"{route}: expected FootyI18n lang 'pt'"
                 )
                 self.assertTrue(g_state["hasFootyUI"], f"{route}: expected window.FootyUI")
-                g_guard.assert_no_errors(f"pt game hydration {route}")
+                g_guard.assert_no_errors(f"pt representative game {route}")
+
+    def test_pt_lobby_social_league_leaderboard_and_open_challenge_parity(self):
+        """/pt/?league=CODE, /pt/#fa-daily-leaderboard-section, and /pt/?cat=open_challenge hydrate in Portuguese."""
+        # 1. /pt/?league=TEST12 triggers leaderboard hydration in Portuguese without errors.
+        league_page, league_guard = self._new_guarded_page()
+        league_page.add_init_script(
+            """
+            window.__faCapturedLbOpts = [];
+            const _poll = setInterval(() => {
+              if (window.FootyUI && typeof window.FootyUI.initLobbyLeaderboard === 'function' && !window.FootyUI.initLobbyLeaderboard.__wrapped) {
+                const orig = window.FootyUI.initLobbyLeaderboard.bind(window.FootyUI);
+                const wrapped = (opts) => {
+                  window.__faCapturedLbOpts.push(opts || {});
+                  return orig(opts);
+                };
+                wrapped.__wrapped = true;
+                window.FootyUI.initLobbyLeaderboard = wrapped;
+                clearInterval(_poll);
+              }
+            }, 5);
+            """
+        )
+        resp = league_page.goto(
+            f"{self.base_url}/pt/index.html?league=TEST12", wait_until="networkidle"
+        )
+        self.assertIsNotNone(resp)
+        self.assertEqual(resp.status, 200)
+        league_page.wait_for_function(
+            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 12",
+            timeout=5000,
+        )
+        league_page.wait_for_function(
+            "() => (window.__faCapturedLbOpts && window.__faCapturedLbOpts.length > 0) || document.getElementById('fa-daily-leaderboard-section')?.dataset?.lbHydrated === 'true' || Boolean(document.querySelector('#fa-daily-leaderboard-section [data-lb-period=\"daily\"]'))",
+            timeout=5000,
+        )
+        league_state = league_page.evaluate(
+            """() => ({
+                i18nLang: window.FootyI18n?.getLang?.() || '',
+                lbTitle: document.getElementById('fa-lb-title')?.textContent?.trim() || '',
+                dailyTab: document.getElementById('fa-lb-tab-daily')?.textContent?.trim() || '',
+                weeklyTab: document.getElementById('fa-lb-tab-weekly')?.textContent?.trim() || '',
+                scopePills: Array.from(document.querySelectorAll('#fa-lb-scope-bar .fa-lb-scope-pill')).map((el) => el.textContent.trim()),
+                capturedOpts: window.__faCapturedLbOpts || [],
+            })"""
+        )
+        self.assertEqual(league_state["i18nLang"], "pt")
+        self.assertIn("CLASSIFICAÇÃO", league_state["lbTitle"].upper())
+        self.assertEqual(league_state["dailyTab"], "Diária")
+        self.assertEqual(league_state["weeklyTab"], "Semanal")
+        self.assertIn("Global", league_state["scopePills"])
+        if league_state["capturedOpts"]:
+            self.assertEqual(league_state["capturedOpts"][0].get("lang"), "pt")
+        league_guard.assert_no_errors("pt ?league=TEST12 hydration")
+
+        # 2. /pt/#fa-daily-leaderboard-section hydrates leaderboard controls in Portuguese.
+        lb_page, lb_guard = self._new_guarded_page()
+        resp = lb_page.goto(
+            f"{self.base_url}/pt/index.html#fa-daily-leaderboard-section",
+            wait_until="networkidle",
+        )
+        self.assertIsNotNone(resp)
+        self.assertEqual(resp.status, 200)
+        lb_page.locator("#fa-daily-leaderboard-section").wait_for(state="visible", timeout=5000)
+        lb_page.locator("#fa-lb-tab-weekly").click()
+        lb_state = lb_page.evaluate(
+            """() => ({
+                dailySelected: document.getElementById('fa-lb-tab-daily')?.getAttribute('aria-selected'),
+                weeklySelected: document.getElementById('fa-lb-tab-weekly')?.getAttribute('aria-selected'),
+                scopeAddText: document.querySelector('#fa-lb-scope-bar [data-lb-action="open-league-manage"]')?.textContent?.trim() || '',
+            })"""
+        )
+        self.assertEqual(lb_state["weeklySelected"], "true")
+        self.assertEqual(lb_state["dailySelected"], "false")
+        self.assertIn("Liga", lb_state["scopeAddText"])
+        lb_guard.assert_no_errors("pt #fa-daily-leaderboard-section hydration")
+
+        # 3. /pt/?cat=open_challenge activates Desafio Aberto chip, hint, and Open Challenge CTAs.
+        oc_page, oc_guard = self._new_guarded_page()
+        resp = oc_page.goto(
+            f"{self.base_url}/pt/index.html?cat=open_challenge", wait_until="networkidle"
+        )
+        self.assertIsNotNone(resp)
+        self.assertEqual(resp.status, 200)
+        oc_page.wait_for_function(
+            "() => document.querySelectorAll('#games-grid a[data-game-id]').length === 12",
+            timeout=5000,
+        )
+        oc_state = oc_page.evaluate(
+            """() => {
+                const chip = document.querySelector('#fa-lobby-filters button[data-category="open_challenge"]');
+                const hint = document.querySelector('#fa-lobby-filters .fa-oc-active-hint');
+                const cards = Array.from(document.querySelectorAll('#games-grid a[data-game-id]'));
+                return {
+                    chipText: chip?.textContent?.trim() || '',
+                    chipPressed: chip?.getAttribute('aria-pressed') || '',
+                    hintHidden: hint ? Boolean(hint.hidden) : true,
+                    hintText: hint?.textContent?.trim() || '',
+                    cardCount: cards.length,
+                    sampleCta: cards[0]?.querySelector('[data-card-cta]')?.textContent?.trim() || '',
+                    allHaveOcMode: cards.every((c) => (c.getAttribute('href') || '').includes('mode=open-challenge')),
+                };
+            }"""
+        )
+        self.assertIn("Desafio Aberto", oc_state["chipText"])
+        self.assertEqual(oc_state["chipPressed"], "true")
+        self.assertFalse(oc_state["hintHidden"])
+        self.assertIn("Compartilhe", oc_state["hintText"])
+        self.assertEqual(oc_state["cardCount"], 12)
+        self.assertEqual(oc_state["sampleCta"], "CRIAR DESAFIO ABERTO")
+        self.assertTrue(oc_state["allHaveOcMode"])
+        oc_guard.assert_no_errors("pt ?cat=open_challenge hydration")
 
     def test_mobile_pt_lobby_overflow_and_layout_stability(self):
         """/pt/index.html renders all 12 /pt/games/*.html cards with zero overflow and zero runtime errors at 320x568 and 390x667."""

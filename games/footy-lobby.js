@@ -1306,13 +1306,22 @@
     const resetLabel = formatLocalResetLabel(l);
     const dismissAria = tr(
       'streak_risk_dismiss_aria',
-      isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert',
+      isPt
+        ? 'Dispensar alerta de sequência'
+        : isEs
+          ? 'Ocultar aviso de racha'
+          : 'Dismiss streak alert',
       null,
-      lang
+      l
     );
 
     const hasActiveReminder = hasActiveReminderLocal();
-    const remindCtaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const remindCtaText = tr(
+      'streak_risk_cta',
+      isPt ? 'Lembrar' : isEs ? 'Recordatorio' : 'Remind Me',
+      null,
+      l
+    );
     const remindBtnId = isComeback ? 'fa-streak-comeback-remind-btn' : 'fa-streak-risk-remind-btn';
     const remindBtnHtml = hasActiveReminder
       ? ''
@@ -1863,7 +1872,12 @@
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;
         const defaultHtml = shareImageBtnEl.innerHTML;
-        const genLabel = tr('img_wait', isEs ? 'CREANDO...' : 'CREATING...', null, lang);
+        const genLabel = tr(
+          'img_wait',
+          isPt ? 'CRIANDO...' : isEs ? 'CREANDO...' : 'CREATING...',
+          null,
+          lang
+        );
         const savedBtnLabel = isPt ? 'SALVO!' : isEs ? '¡LISTO!' : 'SAVED!';
         const restore = () => {
           shareImageBtnEl.innerHTML = defaultHtml;
@@ -2147,15 +2161,16 @@
 
     const isOcActive = activeCategory === 'open_challenge';
     const ocChip = nodes.chipsByCat?.open_challenge;
+    const ocCallout = tr('lobby_oc_callout', copy.ocCalloutText, null, lang);
     if (ocChip) {
-      setAttr(ocChip, 'title', copy.ocCalloutText);
+      setAttr(ocChip, 'title', ocCallout);
     }
     if (nodes.ocHintEl) {
       nodes.ocHintEl.hidden = !isOcActive;
       if (isOcActive) {
         nodes.ocHintEl.removeAttribute?.('hidden');
-        if (nodes.ocHintEl.textContent !== copy.ocCalloutText) {
-          nodes.ocHintEl.textContent = copy.ocCalloutText;
+        if (nodes.ocHintEl.textContent !== ocCallout) {
+          nodes.ocHintEl.textContent = ocCallout;
         }
       } else {
         nodes.ocHintEl.setAttribute?.('hidden', '');
