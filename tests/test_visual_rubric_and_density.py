@@ -2020,6 +2020,14 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
+        # Pin Playwright's clock to noon UTC on the committed puzzles' date so
+        # post-00:00 UTC runs before the next daily build do not trigger the
+        # stale-tab rollover banner (#fa-daily-rollover-banner) during steady-state
+        # CLS / above-the-fold audits.
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
+            "played_with", "games/played_with.html"
+        )
+        pinned_utc_time = f"{embedded_puzzle_date}T12:00:00Z"
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2045,6 +2053,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         page, guard = open_guarded_page(ctx)
+                        page.clock.install(time=pinned_utc_time)
 
                         for route in ALL_ROUTES:
                             guard.clear()
@@ -2264,14 +2273,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             guard.assert_no_errors(f"overlay:header_overflow_menu:{vp_label}")
 
                         # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                        played_with_puzzle_date = _get_embedded_puzzle_utc_date(
-                            "played_with", "games/played_with.html"
-                        )
-                        _seed_all_done_and_milestone_storage(page, today=played_with_puzzle_date)
+                        _seed_all_done_and_milestone_storage(page, today=embedded_puzzle_date)
                         result_page, result_guard = open_guarded_page(ctx)
                         try:
                             result_page.set_viewport_size(MOBILE_VIEWPORT)
-                            result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
+                            result_page.clock.install(time=pinned_utc_time)
                             result_page.goto(
                                 f"{base_url}/games/played_with.html",
                                 wait_until="load",
@@ -2437,6 +2443,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         motion_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         motion_page, motion_guard = open_guarded_page(motion_ctx)
+                        motion_page.clock.install(time=pinned_utc_time)
                         motion_guard.clear()
                         motion_page.goto(
                             f"{base_url}/games/played_with.html",
@@ -2513,6 +2520,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         desktop_page, desktop_guard = open_guarded_page(desktop_ctx)
+                        desktop_page.clock.install(time=pinned_utc_time)
                         for route in ALL_ROUTES:
                             desktop_guard.clear()
                             rkind = route_fold_kind(route)
@@ -2552,6 +2560,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         dark_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         dark_page, dark_guard = open_guarded_page(dark_ctx)
+                        dark_page.clock.install(time=pinned_utc_time)
                         for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                             dark_guard.clear()
                             dark_page.goto(f"{base_url}{route}", wait_until="load")
@@ -2584,6 +2593,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             )
                             hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                             hc_page, hc_guard = open_guarded_page(hc_ctx)
+                            hc_page.clock.install(time=pinned_utc_time)
                             for route in EDITORIAL_REPRESENTATIVE_ROUTES:
                                 hc_guard.clear()
                                 hc_page.goto(f"{base_url}{route}", wait_until="load")
