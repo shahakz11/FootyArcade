@@ -2509,7 +2509,10 @@ export function FootyModal(cfg, facade) {
             challengeBackBtn.onclick = (e) => {
               e?.preventDefault?.();
               window.FootyUI?.share?.(
-                Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' })
+                Object.assign({}, opts, {
+                  h2h: { comparison },
+                  shareSurface: 'result_modal_challenge_back',
+                })
               );
             };
           }

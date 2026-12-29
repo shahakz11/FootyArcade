@@ -2,6 +2,7 @@
 // Loaded lazily on demand by share.js (ESM chunk) and footy-lobby.js (standalone ESM bundle).
 
 import { isMobileOrTouchDevice } from './share-transport.js';
+import { formatH2HShareText } from './h2h-share-copy.js';
 
 const CARD_SIZE = 1080;
 const FONT_DISPLAY =
@@ -2774,51 +2775,22 @@ export function buildH2HScorecardPayload({
 
 export function buildH2HShareText(h2h, shareUrl, langOrIsEs) {
   const lang = _scNormLang(langOrIsEs);
-  const numSuffix = h2h.puzzleNum ? ` #${h2h.puzzleNum}` : '';
-  const chName = h2h.challenger?.name || _scPick({ en: 'Friend', es: 'Amigo', pt: 'Amigo' }, lang);
-  const verdictLine =
-    h2h.verdict === 'tie'
-      ? _scPick({ en: "It's a tie!", es: '¡Empate!', pt: 'Empate!' }, lang)
-      : h2h.verdict === 'win'
-        ? h2h.challenger?.name
-          ? _scPick(
-              {
-                en: `You beat ${chName}!`,
-                es: `¡Superaste a ${chName}!`,
-                pt: `Você venceu ${chName}!`,
-              },
-              lang
-            )
-          : _scPick(
-              {
-                en: 'You won the challenge!',
-                es: '¡Ganaste el reto!',
-                pt: 'Você venceu o desafio!',
-              },
-              lang
-            )
-        : h2h.challenger?.name
-          ? _scPick(
-              { en: `${chName} wins!`, es: `¡Gana ${chName}!`, pt: `${chName} venceu!` },
-              lang
-            )
-          : _scPick(
-              { en: 'Challenger wins!', es: '¡Te superaron!', pt: 'O desafiante venceu!' },
-              lang
-            );
-  const youName = h2h.you?.name || _scPick({ en: 'You', es: 'Tú', pt: 'Você' }, lang);
-  const header = _scPick(
-    {
-      en: `⚽ Playmaker H2H · ${h2h.gameName}${numSuffix}`,
-      es: `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`,
-      pt: `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`,
-    },
-    lang
-  );
-  const scoreLine = `${youName}: ${h2h.you?.scoreText || ''} vs ${chName}: ${h2h.challenger?.scoreText || ''}`;
-  return [header, verdictLine, scoreLine, shareUrl ? `🔗 ${shareUrl}` : '']
-    .filter(Boolean)
-    .join('\n');
+  return formatH2HShareText({
+    gameName: h2h?.gameName || '',
+    leagueName: h2h?.leagueName || '',
+    puzzleNum: h2h?.puzzleNum,
+    verdict: h2h?.verdict,
+    tieBreaker: h2h?.tieBreaker,
+    playerName: h2h?.you?.name,
+    challengerName: h2h?.challenger?.name,
+    playerScoreText: h2h?.you?.scoreText,
+    challengerScoreText: h2h?.challenger?.scoreText,
+    playerScore: h2h?.you?.score,
+    challengerScore: h2h?.challenger?.score,
+    maxScore: h2h?.you?.maxScore ?? h2h?.challenger?.maxScore,
+    shareUrl,
+    lang,
+  });
 }
 
 export function buildOpenChallengeScorecardPayload({

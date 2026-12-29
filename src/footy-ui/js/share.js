@@ -28,7 +28,12 @@ import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { encodeChallengePayload, getChallengeName } from './challenge-codec.js';
+import {
+  encodeChallengePayload,
+  getChallengeName,
+  sanitizeChallengeName,
+} from './challenge-codec.js';
+import { formatH2HShareText } from './h2h-share-copy.js';
 import {
   appendSocialUtm,
   copyTextViaExecCommand,
@@ -93,136 +98,121 @@ function _defaultBaseUrl() {
  * (or /es/games/...) when puzzleNum is known, and strips existing tracking parameters to prevent compounding.
  */
 export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayload) {
-  const encodedChallenge = challengePayload ? encodeChallengePayload(challengePayload) : '';
+  const enc = challengePayload ? encodeChallengePayload(challengePayload) : '';
   const base = rawUrl || _defaultBaseUrl();
-  let _meta;
-  const getMeta = () => {
-    if (_meta === undefined) {
+  let _m;
+  const meta = () => {
+    if (_m === undefined) {
       try {
-        _meta = getActiveGameMetadata() || null;
+        _m = getActiveGameMetadata() || null;
       } catch (_) {
-        _meta = null;
+        _m = null;
       }
     }
-    return _meta;
+    return _m;
   };
-  const resolveCampaignGameId = (p) => {
+  const getGid = (p) => {
     if (typeof gameId === 'string' && gameId.trim()) return gameId.trim();
     const m = typeof p === 'string' && p.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
     if (m?.[1]) return m[1];
-    const id = getMeta()?.gameId;
+    const id = meta()?.gameId;
     return id && id !== 'lobby' ? id : '';
   };
-  const resolvePuzzleNum = (p) =>
+  const getPnum = (p) =>
     _posInt(puzzleNum) ||
     _posInt(typeof p === 'string' && p.match(/_p(\d+)\.html$/)?.[1]) ||
-    _posInt(getMeta()?.puzzleNum);
-  const resolveLangPrefix = (p) => {
+    _posInt(meta()?.puzzleNum);
+  const gameBase = (p, g, suf = '') => {
     const m = typeof p === 'string' && p.match(/^\/([a-z]{2})(?:\/|$)/i);
-    return (m ? `/${m[1].toLowerCase()}` : !rawUrl ? getLocalePrefix() : '') + '/';
+    return `${_PLAYMAKER_ORIGIN}${m ? `/${m[1].toLowerCase()}` : !rawUrl ? getLocalePrefix() : ''}/games/${g}${suf}.html`;
   };
-  const buildGameBase = (p, gId, suffix = '') =>
-    `${_PLAYMAKER_ORIGIN}${resolveLangPrefix(p)}games/${gId}${suffix}.html`;
   try {
-    const parsed = new URL(base, _PLAYMAKER_ORIGIN);
-    const resolvedGameId = resolveCampaignGameId(parsed.pathname);
-    const resolvedPuzzleNum = resolvePuzzleNum(parsed.pathname);
-    const isSameOriginOrLocal =
-      /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(parsed.hostname) ||
-      parsed.hostname === _w()?.location?.hostname;
-
-    const psp = parsed.searchParams;
-    const isPassAndPlayMode = _low(psp.get('mode')) === 'pass-and-play';
-    const queryLeague = _low(psp.get('league'));
-    const activeLeague = _activeLeague(resolvedGameId, parsed.pathname);
-    const leagueSlug = queryLeague || _low(activeLeague?.slug);
-
-    let targetUrl;
-    if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
-      targetUrl = new URL(buildGameBase(parsed.pathname, resolvedGameId));
-      const tsp = targetUrl.searchParams;
-      tsp.set('league', leagueSlug);
-      const leagueMatch =
+    const u = new URL(base, _PLAYMAKER_ORIGIN);
+    const g = getGid(u.pathname);
+    const pn = getPnum(u.pathname);
+    const local =
+      /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(u.hostname) ||
+      u.hostname === _w()?.location?.hostname;
+    const psp = u.searchParams;
+    const pnp = _low(psp.get('mode')) === 'pass-and-play';
+    const act = _activeLeague(g, u.pathname);
+    const slug = _low(psp.get('league')) || _low(act?.slug);
+    let out = u;
+    if (local && g && slug) {
+      out = new URL(gameBase(u.pathname, g));
+      const tsp = out.searchParams;
+      tsp.set('league', slug);
+      const lm =
         (psp.get('match') || '').trim() ||
-        (resolvedGameId === 'linem_up' && activeLeague?.matchId
-          ? String(activeLeague.matchId).trim()
-          : '');
-      if (leagueMatch) {
-        tsp.set('match', leagueMatch);
-      } else {
+        (g === 'linem_up' && act?.matchId ? String(act.matchId).trim() : '');
+      if (lm) tsp.set('match', lm);
+      else {
         const lp =
           _posInt(psp.get('p') || psp.get('idx')) ||
-          (Number.isInteger(activeLeague?.index) && activeLeague.index >= 0
-            ? activeLeague.index + 1
-            : 0) ||
-          resolvedPuzzleNum;
+          (Number.isInteger(act?.index) && act.index >= 0 ? act.index + 1 : 0) ||
+          pn;
         if (lp > 0) tsp.set('p', String(lp));
       }
-    } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
-      targetUrl = new URL(buildGameBase(parsed.pathname, resolvedGameId, `_p${resolvedPuzzleNum}`));
-    } else {
-      targetUrl = parsed;
+    } else if (local && g && pn > 0) {
+      out = new URL(gameBase(u.pathname, g, `_p${pn}`));
     }
-
-    const sp = targetUrl.searchParams;
-    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c,oc'
-      .split(',')
-      .forEach((k) => sp.delete(k));
-    if (isPassAndPlayMode) {
-      sp.set('mode', 'pass-and-play');
-    }
+    const sp = out.searchParams;
+    for (const k of 'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c,oc'.split(
+      ','
+    ))
+      sp.delete(k);
+    if (pnp) sp.set('mode', 'pass-and-play');
     if (source) {
       sp.set('utm_source', source);
       sp.set('utm_medium', 'social_share');
-      if (resolvedGameId) sp.set('utm_campaign', resolvedGameId);
+      if (g) sp.set('utm_campaign', g);
     }
-    if (encodedChallenge) {
-      targetUrl.hash = `c=${encodedChallenge}`;
-    } else {
-      const hp = new URLSearchParams(targetUrl.hash.slice(1));
-      if (hp.has('c') || hp.has('oc')) targetUrl.hash = '';
+    if (enc) out.hash = `c=${enc}`;
+    else {
+      const hp = new URLSearchParams(out.hash.slice(1));
+      if (hp.has('c') || hp.has('oc')) out.hash = '';
     }
-    return targetUrl.toString();
-  } catch (e) {
+    return out.toString();
+  } catch (_) {
     const clean = (base || `${_PLAYMAKER_ORIGIN}/`).split(/[?#]/)[0];
-    const gId = resolveCampaignGameId(clean);
-    const pNum = resolvePuzzleNum(clean);
-    let out = gId && pNum > 0 ? buildGameBase(clean, gId, `_p${pNum}`) : clean;
+    const g = getGid(clean);
+    const pn = getPnum(clean);
+    let out = g && pn > 0 ? gameBase(clean, g, `_p${pn}`) : clean;
     if (/[?&]mode=pass-and-play(?:&|$)/i.test(String(base || ''))) out += '?mode=pass-and-play';
-    if (source) out = appendSocialUtm(out, { utmSource: source, utmCampaign: gId });
-    return encodedChallenge ? `${out}#c=${encodeURIComponent(encodedChallenge)}` : out;
+    if (source) out = appendSocialUtm(out, { utmSource: source, utmCampaign: g });
+    return enc ? `${out}#c=${encodeURIComponent(enc)}` : out;
   }
 }
 
 function _buildChallengePayloadFromOpts(opts) {
   if (!opts || opts.includeChallenge === false || opts.passAndPlay) return null;
-  if (opts.challengePayload && typeof opts.challengePayload === 'object') {
+  if (opts.challengePayload && typeof opts.challengePayload === 'object')
     return opts.challengePayload;
-  }
-  const score = opts.score;
+  const { score } = opts;
   const maxScore = opts.maxScore ?? 10;
-  if (score == null || !Number.isInteger(Number(maxScore)) || Number(maxScore) < 1) {
-    return null;
-  }
-  const outcome = _outcome(opts);
-  const lives = opts.lives ?? 0;
-  const name = opts.challengerName ?? getChallengeName();
-  const payload = { score, maxScore, lives, outcome, name };
-  const meta = getActiveGameMetadata();
-  const resolvedGameId = opts.gameId || (meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : '');
-  const resolvedPuzzleNum = _posInt(opts.puzzleNum) || _posInt(meta.puzzleNum);
-  if (resolvedGameId) payload.gameId = resolvedGameId;
-  if (resolvedPuzzleNum > 0) payload.puzzleNum = resolvedPuzzleNum;
-  const rarity = opts.rarityScore != null ? Number(opts.rarityScore) : NaN;
-  if (Number.isFinite(rarity)) payload.rarityScore = Math.round(rarity);
-  const solveSec = opts.solveTimeSec != null ? Number(opts.solveTimeSec) : 0;
-  if (Number.isFinite(solveSec) && solveSec > 0) payload.solveTimeSec = Math.round(solveSec);
+  if (score == null || !Number.isInteger(+maxScore) || +maxScore < 1) return null;
+  const payload = {
+    score,
+    maxScore,
+    lives: opts.lives ?? 0,
+    outcome: _outcome(opts),
+    name: opts.challengerName ?? getChallengeName(),
+  };
+  const m = getActiveGameMetadata();
+  const g = opts.gameId || (m.gameId && m.gameId !== 'lobby' ? m.gameId : '');
+  const pn = _posInt(opts.puzzleNum) || _posInt(m.puzzleNum);
+  if (g) payload.gameId = g;
+  if (pn > 0) payload.puzzleNum = pn;
+  if (opts.rarityScore != null && Number.isFinite(+opts.rarityScore))
+    payload.rarityScore = Math.round(+opts.rarityScore);
+  if (opts.solveTimeSec != null && +opts.solveTimeSec > 0)
+    payload.solveTimeSec = Math.round(+opts.solveTimeSec);
   return payload;
 }
 
-function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFields) {
-  const shareSurface = opts?.shareSurface || opts?.share_surface;
-  const entrySource = opts?.entrySource || opts?.entry_source;
+function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extra) {
+  const ss = opts?.shareSurface || opts?.share_surface;
+  const es = opts?.entrySource || opts?.entry_source;
   trackEvent('share', {
     method,
     shareChannel,
@@ -234,25 +224,14 @@ function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFie
     score: opts.score,
     maxScore: opts.maxScore,
     lives: opts.lives,
-    ...(shareSurface && { share_surface: shareSurface }),
-    ...(entrySource && { entry_source: entrySource }),
+    ...(ss && { share_surface: ss }),
+    ...(es && { entry_source: es }),
     ...extractRarityEventFields(opts),
-    ...extraFields,
+    ...extra,
   });
 }
 
-function _sanitizeShareName(raw, fallback) {
-  const cleaned = String(raw == null ? '' : raw)
-    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
-    .replace(/<[^>]*>/g, '')
-    // eslint-disable-next-line no-control-regex
-    .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 16)
-    .trim();
-  return cleaned || fallback;
-}
+const _sanitizeShareName = (raw, fallback) => sanitizeChallengeName(raw) || fallback;
 
 function _resolveRawShareUrl(opts) {
   let raw = opts?.url;
@@ -272,8 +251,75 @@ function _resolveRawShareUrl(opts) {
   }
 }
 
+function _formatActiveH2HShareText(opts, meta, gameId, puzzleNum, outcome, lang, sharePath, url) {
+  if (!opts || opts.h2h === false || opts.passAndPlay) return '';
+  const ex = opts.h2h && typeof opts.h2h === 'object' ? opts.h2h : null;
+  const api = _challengeApi();
+  const fmt = (score, maxScore, lives, o, gId) =>
+    api?.formatChallengeStats
+      ? api.formatChallengeStats({
+          gameId: gId || gameId,
+          score,
+          maxScore,
+          lives,
+          outcome: o,
+          lang,
+        }).scoreText
+      : `${Number.isFinite(+score) ? +score : 0}/${+maxScore > 0 ? +maxScore : 10}`;
+
+  let verdict, tieBreaker, playerName, challengerName, playerScoreText, challengerScoreText;
+  if (ex?.you && ex?.challenger) {
+    const mx = ex.you.maxScore ?? ex.challenger.maxScore ?? opts.maxScore ?? 10;
+    ({ verdict, tieBreaker } = ex);
+    playerName = ex.you.name || ex.playerName;
+    challengerName = ex.challenger.name || ex.challengerName;
+    playerScoreText = ex.you.scoreText || fmt(ex.you.score, mx, ex.you.lives, ex.you.outcome);
+    challengerScoreText =
+      ex.challenger.scoreText ||
+      fmt(ex.challenger.score, mx, ex.challenger.lives, ex.challenger.outcome);
+  } else {
+    let cmp = ex?.comparison || (ex?.verdict ? ex : null);
+    if (!cmp && api && opts.score != null) {
+      try {
+        const ch = api.getActiveChallenge?.(gameId, puzzleNum, meta?.leagueSlug);
+        if (ch)
+          cmp = api.compareChallengeResults?.({ ...opts, gameId, won: !!opts.won, outcome }, ch);
+      } catch (_) {}
+    }
+    if (!cmp) return '';
+    const gId = cmp.gameId || gameId;
+    const mx = cmp.maxScore ?? opts.maxScore ?? 10;
+    verdict = cmp.verdict;
+    tieBreaker = cmp.tieBreaker || ex?.tieBreaker;
+    playerName = ex?.playerName || cmp.playerName;
+    challengerName = cmp.challengerName || ex?.challengerName;
+    playerScoreText = fmt(cmp.playerScore, mx, cmp.playerLives, cmp.playerOutcome, gId);
+    challengerScoreText = fmt(
+      cmp.challengerScore,
+      mx,
+      cmp.challengerLives,
+      cmp.challengerOutcome,
+      gId
+    );
+  }
+  return formatH2HShareText({
+    gameName: _resolveImageGameName(gameId, ex?.gameName || opts.gameName, lang),
+    leagueName: _resolveImageLeagueName(gameId, ex?.leagueName || opts.leagueName, sharePath),
+    puzzleNum,
+    verdict,
+    tieBreaker,
+    playerName: playerName || opts.challengerName || getChallengeName(),
+    challengerName,
+    playerScoreText,
+    challengerScoreText,
+    emojiGrid: _emojiGrid(opts, outcome),
+    shareUrl: url,
+    lang,
+  });
+}
+
 export function buildShareText(rawOpts, source) {
-  const [opts, , gameId, puzzleNum] = _shareCtx(rawOpts);
+  const [opts, meta, gameId, puzzleNum] = _shareCtx(rawOpts);
   const score = opts.score ?? 0;
   const maxScore = opts.maxScore ?? 10;
   const won = !!opts.won;
@@ -356,6 +402,18 @@ export function buildShareText(rawOpts, source) {
   }
   const activeLeagueName = _resolveImageLeagueName(gameId, '', resolvedSharePath);
   const leaguePrefix = activeLeagueName ? `${activeLeagueName} · ` : '';
+
+  const h2hText = _formatActiveH2HShareText(
+    opts,
+    meta,
+    gameId,
+    puzzleNum,
+    outcome,
+    lang,
+    resolvedSharePath,
+    url
+  );
+  if (h2hText) return h2hText;
 
   const titleLine = `⚽ Playmaker: ${leaguePrefix}${fallbackGameName} #${puzzleNum}`;
   const livesTag = ` · ❤️ ${lives} ${t('left', 'vidas')}`;
@@ -878,45 +936,39 @@ export async function shareOpenChallengeImage(opts = {}) {
 }
 
 function _showManualCopyBox(text) {
-  if (typeof document > 'u' || typeof document.createElement !== 'function') return;
+  if (typeof document > 'u' || !document.createElement) return;
   const promptText = _tKey('manual_copy_prompt', 'Copy your result manually:');
   const p = 'fa-manual-copy-';
   const modal = $id('result-modal');
-  const modalCard = modal?.querySelector?.('.fa-modal-card') || modal || document.body;
-
-  let box = $id(`${p}box`);
-  let textarea = $id(`${p}textarea`);
-  let labelEl = $id(`${p}label`);
-
+  const card = modal?.querySelector?.('.fa-modal-card') || modal || document.body;
+  let box = $id(`${p}box`),
+    ta = $id(`${p}textarea`),
+    lbl = $id(`${p}label`);
   if (!box) {
-    const mk = (tag, id) => Object.assign($el(tag), { id, className: id });
+    const mk = (tag, id, x) => Object.assign($el(tag), { id, className: id }, x);
     const sa = (el, k, v) => el.setAttribute?.(k, v);
     box = mk('div', `${p}box`);
-    labelEl = mk('label', `${p}label`);
-    sa(labelEl, 'for', `${p}textarea`);
-    textarea = Object.assign(mk('textarea', `${p}textarea`), { readOnly: true });
-    sa(textarea, 'readonly', 'readonly');
-    sa(textarea, 'rows', '4');
-    sa(textarea, 'aria-label', promptText);
-    box.appendChild(labelEl);
-    box.appendChild(textarea);
-
-    const bitWrapper = $id('bit-wrapper');
-    if (modalCard?.insertBefore && bitWrapper?.parentElement === modalCard) {
-      modalCard.insertBefore(box, bitWrapper);
-    } else {
-      modalCard?.appendChild?.(box);
-    }
+    lbl = mk('label', `${p}label`);
+    sa(lbl, 'for', `${p}textarea`);
+    ta = mk('textarea', `${p}textarea`, { readOnly: true });
+    sa(ta, 'readonly', 'readonly');
+    sa(ta, 'rows', '4');
+    sa(ta, 'aria-label', promptText);
+    box.appendChild(lbl);
+    box.appendChild(ta);
+    const bit = $id('bit-wrapper');
+    card?.insertBefore && bit?.parentElement === card
+      ? card.insertBefore(box, bit)
+      : card?.appendChild?.(box);
   }
-
-  if (labelEl) labelEl.textContent = promptText;
+  if (lbl) lbl.textContent = promptText;
   box.classList?.remove?.('hidden');
-  if (textarea) {
-    textarea.value = text;
-    textarea.focus?.();
-    textarea.select?.();
+  if (ta) {
+    ta.value = text;
+    ta.focus?.();
+    ta.select?.();
     try {
-      textarea.setSelectionRange?.(0, text.length);
+      ta.setSelectionRange?.(0, text.length);
     } catch (_) {}
   }
 }
