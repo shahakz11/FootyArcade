@@ -34,6 +34,7 @@ from tests._playwright_e2e_helpers import (
     assert_valid_png_bytes,
     install_external_route_blocker,
     open_guarded_page,
+    pin_clock_to_committed_puzzle_date,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -2037,6 +2038,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        pin_clock_to_committed_puzzle_date(ctx)
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2429,6 +2431,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         service_workers="block",
                     )
                     try:
+                        pin_clock_to_committed_puzzle_date(motion_ctx)
                         install_external_route_blocker(motion_ctx)
                         motion_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2505,6 +2508,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        pin_clock_to_committed_puzzle_date(desktop_ctx)
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2540,6 +2544,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        pin_clock_to_committed_puzzle_date(dark_ctx)
                         install_external_route_blocker(dark_ctx)
                         dark_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2572,6 +2577,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             reduced_motion="reduce",
                         )
                         try:
+                            pin_clock_to_committed_puzzle_date(hc_ctx)
                             install_external_route_blocker(hc_ctx)
                             hc_ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'granted');"

@@ -24,6 +24,7 @@ from playwright.sync_api import Page, Route, expect
 from tests._playwright_e2e_helpers import (
     PlaywrightE2ETestCase,
     create_isolated_page,
+    pin_clock_to_committed_puzzle_date,
     trigger_and_verify_scorecard_png_download,
 )
 
@@ -1411,6 +1412,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 viewport={"width": width, "height": height},
             )
             try:
+                pin_clock_to_committed_puzzle_date(context)
                 context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
                 page.goto(self.url_for(route), wait_until="domcontentloaded")
                 _assert_setup_visible_and_onboarding_suppressed(page)
