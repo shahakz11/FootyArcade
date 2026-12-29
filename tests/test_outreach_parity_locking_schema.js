@@ -89,6 +89,12 @@ function createMockSheet(name, initialRows = [], sheetOpts = {}) {
       rows.push(copy);
       return copy;
     },
+    deleteRow: (rowIndex) => {
+      writeLog.push({ op: 'deleteRow', rowIndex });
+      if (rowIndex >= 1 && rowIndex <= rows.length) {
+        rows.splice(rowIndex - 1, 1);
+      }
+    },
     setFrozenRows: () => {},
     setColumnWidth: () => {},
   };
@@ -3525,6 +3531,329 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   console.log(
     '  ✓ Fail-closed send lease checks (read/write failures, deleted/stolen refresh, mid-run takeover, and follow-up prefetch heartbeats) verified'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Post-deploy idempotent reconciliation (reconcile_live_outreach_sheets & refresh_fallback_queue)
+// ---------------------------------------------------------------------------
+{
+  const LEGACY_ES_HEADER = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+  ];
+  const CANONICAL_HEADER = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+  ];
+
+  const makeReconcileSandbox = (opts = {}) => {
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      LEGACY_ES_HEADER,
+      // Legacy 8-col misaligned row (E=Subject, F=Email Body, G=Sent Timestamp, H=Notes)
+      [
+        'SENT',
+        'Futbol Red',
+        'Media',
+        'editorial@futbolred.com',
+        'Propuesta Playmaker',
+        'Hola equipo de Futbol Red,\n\nTenemos un juego diario de fútbol.',
+        '2026-12-01T10:00:00Z',
+        'Enviado ok',
+      ],
+      // Duplicate partner of Futbol Red (should be reconciled to SKIP)
+      [
+        'READY',
+        'Futbol Red (Duplicado)',
+        'Media',
+        'editorial@futbolred.com',
+        'Propuesta Playmaker 2',
+        'Hola equipo,\n\nSegundo borrador.',
+        '',
+        '',
+      ],
+      // Legacy 8-col NEEDS_FALLBACK row
+      [
+        'NEEDS_FALLBACK',
+        'Marca Podcast',
+        'Podcast',
+        '',
+        'Propuesta Playmaker',
+        'Hola equipo,\n\nContacto vía formulario.',
+        '',
+        'domain: marca.com',
+      ],
+    ]);
+
+    const enSheet = createMockSheet('Outreach - English', [
+      CANONICAL_HEADER,
+      // Dirty brand title on READY row (should be repaired)
+      [
+        'READY',
+        'Football365 — Latest Premier League News, Transfer Rumours & Scores | Live',
+        'Media',
+        'tips@football365.com',
+        'Web Form',
+        'https://football365.com/contact',
+        'Playmaker partnership',
+        'Hi team, check out Playmaker.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      // Protected SENT row with dirty title (must NOT be modified)
+      [
+        'SENT',
+        'BBC Sport — Football News, Scores & Results | Live',
+        'Media',
+        'sport@bbc.co.uk',
+        'Web Form',
+        'https://bbc.co.uk/sport',
+        'Playmaker partnership',
+        'Hi BBC team.',
+        '2026-12-10T09:00:00Z',
+        'Sent ok',
+        'thr-1',
+        '1',
+        '',
+      ],
+      // BOUNCED row (must be preserved & included in Fallback Queue)
+      [
+        'BOUNCED',
+        'FourFourTwo',
+        'Media',
+        'old@fourfourtwo.com',
+        'Twitter DM',
+        'https://twitter.com/FourFourTwo',
+        'Playmaker partnership',
+        'Hi FourFourTwo team.',
+        '2026-12-11T09:00:00Z',
+        'Hard bounce',
+        'thr-2',
+        '1',
+        '',
+      ],
+      // Valid NEEDS_FALLBACK row with dedicated social channel (stays NEEDS_FALLBACK & enters Fallback Queue)
+      [
+        'NEEDS_FALLBACK',
+        'Tifo Football',
+        'Media',
+        'noreply@tifofootball.com',
+        'Twitter DM',
+        'https://tifofootball.com/contact (Twitter: @TifoFootball_)',
+        'Playmaker partnership',
+        'Hi Tifo team.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+
+    return loadOutreachSandbox(
+      Object.assign(
+        {
+          sheets: {
+            'Outreach - Spanish': esSheet,
+            'Outreach - English': enSheet,
+          },
+          apiToken: 'reconcile-secret-token',
+        },
+        opts
+      )
+    );
+  };
+
+  const callDoPost = (env, payloadObj) => {
+    const raw = env.sandbox.doPost({
+      postData: { contents: JSON.stringify(payloadObj) },
+    });
+    return JSON.parse(raw.getContent());
+  };
+
+  // 1. Auth required
+  {
+    const env = makeReconcileSandbox();
+    const unauth = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'wrong-token',
+      dryRun: true,
+    });
+    assert.strictEqual(unauth.status, 'unauthorized');
+    const unauthFq = callDoPost(env, {
+      action: 'refresh_fallback_queue',
+      token: 'wrong-token',
+      dryRun: true,
+    });
+    assert.strictEqual(unauthFq.status, 'unauthorized');
+  }
+
+  // 2. Dry-run preview returns planned counts with ZERO writes and ZERO created tabs
+  {
+    const env = makeReconcileSandbox();
+    const res = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: true,
+    });
+    assert.strictEqual(res.status, 'ok');
+    assert.strictEqual(res.action, 'reconcile_live_outreach_sheets');
+    assert.strictEqual(res.dryRun, true);
+    assert.deepStrictEqual(res.stepOrder, [
+      'spanishRepair',
+      'dirtyProspectCleanup',
+      'portugueseSetup',
+      'fallbackQueueRefresh',
+    ]);
+    assert.strictEqual(res.steps.spanishRepair.headerMigrated, true);
+    assert.strictEqual(res.steps.spanishRepair.shiftedRows, 3);
+    assert.strictEqual(res.steps.spanishRepair.reconciledDuplicates, 1);
+    assert.strictEqual(res.steps.dirtyProspectCleanup.repaired, 1);
+    assert.strictEqual(res.steps.dirtyProspectCleanup.protectedSkipped, 3);
+    assert.strictEqual(res.steps.portugueseSetup.tabCreated, true);
+    assert.ok(res.steps.portugueseSetup.added > 0);
+    assert.strictEqual(res.steps.fallbackQueueRefresh.written, false);
+    assert.strictEqual(res.steps.fallbackQueueRefresh.bouncedCount, 1);
+    assert.strictEqual(res.steps.fallbackQueueRefresh.needsFallbackCount, 2);
+
+    // Zero writes on existing sheets and neither PT nor Fallback Queue created
+    assert.strictEqual(env.sheets['Outreach - Spanish']._writeLog.length, 0);
+    assert.strictEqual(env.sheets['Outreach - English']._writeLog.length, 0);
+    assert.strictEqual(env.sheets['Outreach - Portuguese'], undefined);
+    assert.strictEqual(env.sheets['Fallback Queue'], undefined);
+    assert.strictEqual(env.lockEvents.length, 0);
+  }
+
+  // 3. Live apply runs all 4 steps in deterministic order under a single ScriptLock, then is idempotent
+  {
+    const env = makeReconcileSandbox();
+    const first = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(first.status, 'ok');
+    assert.strictEqual(first.dryRun, false);
+    assert.deepStrictEqual(first.stepOrder, [
+      'spanishRepair',
+      'dirtyProspectCleanup',
+      'portugueseSetup',
+      'fallbackQueueRefresh',
+    ]);
+    // Exactly one ScriptLock acquisition & release across all 4 steps
+    const acquires = env.lockEvents.filter((e) => e.action === 'tryLock');
+    const releases = env.lockEvents.filter((e) => e.action === 'releaseLock');
+    assert.strictEqual(acquires.length, 1, 'Expected single outer ScriptLock acquisition');
+    assert.strictEqual(releases.length, 1, 'Expected single outer ScriptLock release');
+
+    assert.strictEqual(first.steps.spanishRepair.headerMigrated, true);
+    assert.strictEqual(first.steps.spanishRepair.shiftedRows, 3);
+    assert.strictEqual(first.steps.spanishRepair.reconciledDuplicates, 1);
+    assert.strictEqual(first.steps.dirtyProspectCleanup.repaired, 1);
+    // 1 SENT + 1 SKIP (reconciled in step 1) on Spanish + 1 SENT + 1 BOUNCED on English
+    assert.strictEqual(first.steps.dirtyProspectCleanup.protectedSkipped, 4);
+    assert.strictEqual(first.steps.portugueseSetup.tabCreated, true);
+    assert.ok(first.steps.portugueseSetup.added > 0);
+    assert.strictEqual(first.steps.fallbackQueueRefresh.written, true);
+    assert.ok(first.steps.fallbackQueueRefresh.total >= 2);
+
+    // Protected SENT row on English sheet must be completely untouched
+    const bbcRow = env.sheets['Outreach - English']._rows[2];
+    assert.strictEqual(bbcRow[0], 'SENT');
+    assert.strictEqual(bbcRow[1], 'BBC Sport — Football News, Scores & Results | Live');
+
+    // Outreach - Portuguese and Fallback Queue now exist and have rows
+    assert.ok(env.sheets['Outreach - Portuguese'], 'Outreach - Portuguese tab must be created');
+    const ptRowCountAfterFirst = env.sheets['Outreach - Portuguese']._rows.length;
+    assert.strictEqual(ptRowCountAfterFirst, 1 + first.steps.portugueseSetup.added);
+    assert.ok(env.sheets['Fallback Queue'], 'Fallback Queue tab must be created');
+    assert.strictEqual(
+      env.sheets['Fallback Queue']._rows.length,
+      1 + first.steps.fallbackQueueRefresh.total
+    );
+
+    // Second consecutive live apply must be a clean idempotent no-op
+    const second = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(second.status, 'ok');
+    assert.strictEqual(second.steps.spanishRepair.headerMigrated, false);
+    assert.strictEqual(second.steps.spanishRepair.shiftedRows, 0);
+    assert.strictEqual(second.steps.spanishRepair.reconciledDuplicates, 0);
+    assert.strictEqual(second.steps.spanishRepair.totalMutations, 0);
+    assert.strictEqual(second.steps.dirtyProspectCleanup.repaired, 0);
+    assert.strictEqual(second.steps.dirtyProspectCleanup.reclassified, 0);
+    assert.strictEqual(second.steps.dirtyProspectCleanup.removed, 0);
+    assert.strictEqual(second.steps.portugueseSetup.tabCreated, false);
+    assert.strictEqual(second.steps.portugueseSetup.added, 0);
+    assert.strictEqual(second.steps.portugueseSetup.updated, 0);
+    assert.strictEqual(env.sheets['Outreach - Portuguese']._rows.length, ptRowCountAfterFirst);
+  }
+
+  // 4. Lock contention returns retryable locked error envelope
+  {
+    const env = makeReconcileSandbox({ forceLockContention: true });
+    const lockedRes = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(lockedRes.status, 'error');
+    assert.strictEqual(lockedRes.code, 'locked');
+    assert.strictEqual(lockedRes.retryable, true);
+  }
+
+  // 5. Standalone refresh_fallback_queue action supports dryRun preview and live write
+  {
+    const env = makeReconcileSandbox();
+    const preview = callDoPost(env, {
+      action: 'refresh_fallback_queue',
+      token: 'reconcile-secret-token',
+      dryRun: true,
+    });
+    assert.strictEqual(preview.status, 'ok');
+    assert.strictEqual(preview.action, 'refresh_fallback_queue');
+    assert.strictEqual(preview.dryRun, true);
+    assert.strictEqual(preview.result.written, false);
+    assert.strictEqual(preview.result.bouncedCount, 1);
+    assert.strictEqual(env.sheets['Fallback Queue'], undefined);
+
+    const applied = callDoPost(env, {
+      action: 'refresh_fallback_queue',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(applied.status, 'ok');
+    assert.strictEqual(applied.dryRun, false);
+    assert.strictEqual(applied.result.written, true);
+    assert.ok(env.sheets['Fallback Queue']);
+    assert.strictEqual(env.sheets['Fallback Queue']._rows.length, 1 + applied.result.total);
+  }
+
+  console.log(
+    '  ✓ Post-deploy reconcile_live_outreach_sheets (dryRun, single-lock ordering, idempotency, lock contention) and refresh_fallback_queue verified'
   );
 }
 

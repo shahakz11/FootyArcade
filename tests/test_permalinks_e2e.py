@@ -212,6 +212,7 @@ class TestPermalinksE2E(unittest.TestCase):
         for lang, route in [
             ("en", "/games/played_with_p1.html"),
             ("es", "/es/games/played_with_p1.html"),
+            ("pt", "/pt/games/played_with_p1.html"),
         ]:
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_page()
@@ -287,6 +288,7 @@ class TestPermalinksE2E(unittest.TestCase):
         for lang, route in [
             ("en", f"/games/played_with_p{today_num}.html"),
             ("es", f"/es/games/played_with_p{today_num}.html"),
+            ("pt", f"/pt/games/played_with_p{today_num}.html"),
         ]:
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_page(
@@ -492,8 +494,10 @@ class TestPermalinksE2E(unittest.TestCase):
         matrix = (
             ("games", "top_transfers"),
             ("es/games", "top_transfers"),
+            ("pt/games", "top_transfers"),
             ("games", "this_and_that"),
             ("es/games", "this_and_that"),
+            ("pt/games", "this_and_that"),
         )
         for prefix, game_id in matrix:
             route = f"/{prefix}/{game_id}.html"
@@ -551,10 +555,13 @@ class TestPermalinksE2E(unittest.TestCase):
         matrix = (
             ("games", "top_transfers"),
             ("es/games", "top_transfers"),
+            ("pt/games", "top_transfers"),
             ("games", "this_and_that"),
             ("es/games", "this_and_that"),
+            ("pt/games", "this_and_that"),
             ("games", "more_or_less"),
             ("es/games", "more_or_less"),
+            ("pt/games", "more_or_less"),
         )
         for prefix, game_id in matrix:
             oldest_offset = _find_oldest_archive_day_offset(prefix, game_id)
