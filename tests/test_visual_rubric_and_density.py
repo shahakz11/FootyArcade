@@ -986,19 +986,44 @@ _MEASURE_HIGH_CONTRAST_JS = """() => {
     const rootStyle = getComputedStyle(root);
     const bodyStyle = getComputedStyle(document.body);
 
-    const parseColor = (raw) => {
+    const parseRgba = (raw) => {
         if (!raw) return null;
         const s = String(raw).trim();
-        const hex = s.match(/^#([0-9a-f]{6})$/i);
-        if (hex) {
-            const n = parseInt(hex[1], 16);
-            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        const hex6 = s.match(/^#([0-9a-f]{6})$/i);
+        if (hex6) {
+            const n = parseInt(hex6[1], 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
         }
-        const rgb = s.match(/rgba?\\((\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+        const hex3 = s.match(/^#([0-9a-f]{3})$/i);
+        if (hex3) {
+            const h = hex3[1];
+            return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16), 1];
+        }
+        const rgb = s.match(
+            /rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)(?:\\s*[,/]\\s*(\\d*(?:\\.\\d+)?%?))?\\s*\\)/i
+        );
         if (rgb) {
-            return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+            let a = 1;
+            if (rgb[4] !== undefined && rgb[4] !== '') {
+                a = rgb[4].endsWith('%') ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
+            }
+            return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), Math.max(0, Math.min(1, a))];
         }
         return null;
+    };
+
+    const parseColor = (raw) => {
+        const rgba = parseRgba(raw);
+        return rgba ? [rgba[0], rgba[1], rgba[2]] : null;
+    };
+
+    const blendOver = (fg, bg) => {
+        const a = fg[3];
+        return [
+            Math.round(fg[0] * a + bg[0] * (1 - a)),
+            Math.round(fg[1] * a + bg[1] * (1 - a)),
+            Math.round(fg[2] * a + bg[2] * (1 - a)),
+        ];
     };
 
     const relLum = (rgb) => {
@@ -1028,11 +1053,98 @@ _MEASURE_HIGH_CONTRAST_JS = """() => {
         0,
         document.documentElement.scrollWidth - document.documentElement.clientWidth
     );
-    const bodyContrastRatio = contrastRatio(
-        parseColor(bodyStyle.backgroundColor),
-        parseColor(bodyStyle.color)
-    );
+    const bodyBgRgb =
+        parseColor(bodyStyle.backgroundColor) ||
+        (dataTheme === 'dark' ? [15, 23, 42] : [248, 250, 252]);
+    const bodyContrastRatio = contrastRatio(bodyBgRgb, parseColor(bodyStyle.color));
     const ctaContrastRatio = contrastRatio(parseColor(ctaStart), parseColor(ctaText));
+
+    const cardBgRaw =
+        rootStyle.getPropertyValue('--fa-card-bg').trim() ||
+        rootStyle.getPropertyValue('--fa-surface-bg').trim();
+    const cardBgParsed = parseRgba(cardBgRaw);
+    const cardBgRgb = cardBgParsed
+        ? blendOver(cardBgParsed, bodyBgRgb)
+        : dataTheme === 'dark'
+          ? [30, 41, 59]
+          : [255, 255, 255];
+
+    const ACCENT_TOKENS = [
+        '--fa-accent-cyan',
+        '--fa-accent-green',
+        '--fa-accent-amber',
+        '--fa-accent-lime',
+        '--fa-accent-fuchsia',
+        '--fa-accent-sky',
+        '--fa-accent-orange',
+        '--fa-accent-emerald',
+        '--fa-accent-purple',
+        '--fa-accent-pink',
+        '--fa-accent-teal',
+        '--fa-accent-rose',
+    ];
+    const accentTokenRatios = {};
+    for (const tok of ACCENT_TOKENS) {
+        const val = rootStyle.getPropertyValue(tok).trim();
+        if (!val) continue;
+        const fg = parseColor(val);
+        if (!fg) continue;
+        const vsBody = contrastRatio(fg, bodyBgRgb);
+        const vsCard = contrastRatio(fg, cardBgRgb);
+        accentTokenRatios[tok] = {
+            value: val,
+            vsBody,
+            vsCard,
+            minRatio: Math.min(vsBody, vsCard),
+        };
+    }
+
+    const resolveEffectiveBg = (el) => {
+        const layers = [];
+        let cur = el;
+        while (cur && cur.nodeType === 1) {
+            const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+            if (bg && bg[3] > 0) {
+                layers.push(bg);
+                if (bg[3] >= 0.999) break;
+            }
+            cur = cur.parentElement;
+        }
+        let rgb = bodyBgRgb;
+        for (let i = layers.length - 1; i >= 0; i--) {
+            rgb = blendOver(layers[i], rgb);
+        }
+        return rgb;
+    };
+
+    const failingAccentElements = [];
+    const accentEls = document.querySelectorAll('[class*="fa-accent-"]');
+    for (const el of accentEls) {
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) {
+            continue;
+        }
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 1 || rect.height < 1) continue;
+        const hasDirectText = Array.from(el.childNodes).some(
+            (n) => n.nodeType === 3 && n.textContent.trim().length > 0
+        );
+        if (!hasDirectText) continue;
+        const fg = parseColor(st.color);
+        if (!fg) continue;
+        const bg = resolveEffectiveBg(el);
+        const ratio = contrastRatio(fg, bg);
+        if (ratio < 4.5 && failingAccentElements.length < 10) {
+            failingAccentElements.push({
+                tag: el.tagName.toLowerCase(),
+                classes: String(el.className || '').slice(0, 80),
+                text: (el.textContent || '').trim().slice(0, 40),
+                color: st.color,
+                bg: `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`,
+                ratio,
+            });
+        }
+    }
 
     return {
         dataTheme,
@@ -1045,6 +1157,8 @@ _MEASURE_HIGH_CONTRAST_JS = """() => {
         bodyContrastRatio,
         ctaContrastRatio,
         overflowPx,
+        accentTokenRatios,
+        failingAccentElements,
     };
 }"""
 
@@ -1465,6 +1579,7 @@ def _high_contrast_route_failures(
     """Return a mapping of check_key -> failure message for one high-contrast route measurement."""
     min_body_contrast = float(cfg.get("min_body_contrast_ratio", 7.0))
     min_cta_contrast = float(cfg.get("min_cta_contrast_ratio", 4.5))
+    min_accent_contrast = float(cfg.get("min_accent_contrast_ratio", 4.5))
     raw_expected_accent = cfg.get("expected_accent_rgb", "140, 45, 11")
     if isinstance(raw_expected_accent, dict):
         expected_accent_rgb = str(raw_expected_accent.get(theme_mode, ""))
@@ -1502,6 +1617,40 @@ def _high_contrast_route_failures(
         check_failures["accent_rgb"] = (
             f"{label} {route}: expected --fa-accent-rgb={expected_accent_rgb!r}, "
             f"got {info.get('accentRgb')!r}"
+        )
+    accent_token_ratios = info.get("accentTokenRatios") or {}
+    low_tokens = []
+    for tok_name, tok_info in sorted(accent_token_ratios.items()):
+        if isinstance(tok_info, dict):
+            min_ratio = float(
+                tok_info.get(
+                    "minRatio",
+                    min(float(tok_info.get("vsBody", 0.0)), float(tok_info.get("vsCard", 0.0))),
+                )
+            )
+            if min_ratio < min_accent_contrast:
+                low_tokens.append(
+                    f"{tok_name}={tok_info.get('value')} ({min_ratio:.2f}:1)"
+                )
+    if low_tokens:
+        check_failures["accent_token_contrast"] = (
+            f"{label} {route}: accent token(s) below {min_accent_contrast:.2f}:1: "
+            + ", ".join(low_tokens)
+        )
+    failing_accent_els = [
+        item
+        for item in (info.get("failingAccentElements") or [])
+        if isinstance(item, dict) and float(item.get("ratio", 0.0)) < min_accent_contrast
+    ]
+    if failing_accent_els:
+        samples = ", ".join(
+            f"<{item.get('tag')}> {item.get('text')!r} ({float(item.get('ratio', 0.0)):.2f}:1, "
+            f"{item.get('color')} on {item.get('bg')})"
+            for item in failing_accent_els[:5]
+        )
+        check_failures["accent_element_contrast"] = (
+            f"{label} {route}: rendered accent element(s) below {min_accent_contrast:.2f}:1: "
+            f"{samples}"
         )
     return check_failures
 
@@ -3255,6 +3404,24 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         "bodyContrastRatio": 1.8,
                         "ctaContrastRatio": 2.9,
                         "overflowPx": 8,
+                        "accentTokenRatios": {
+                            "--fa-accent-purple": {
+                                "value": "#6b21a8",
+                                "vsBody": 1.98,
+                                "vsCard": 1.61,
+                                "minRatio": 1.61,
+                            }
+                        },
+                        "failingAccentElements": [
+                            {
+                                "tag": "span",
+                                "classes": "fa-accent-purple-text",
+                                "text": "MORE OR LESS",
+                                "color": "rgb(107, 33, 168)",
+                                "bg": "rgb(30, 41, 59)",
+                                "ratio": 1.61,
+                            }
+                        ],
                     }
                 },
             },
@@ -3281,6 +3448,18 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertTrue(
             any(
                 "[high-contrast:dark]" in msg and "body contrast ratio" in msg
+                for msg in hc_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "[high-contrast:dark]" in msg and "--fa-accent-purple" in msg
+                for msg in hc_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "[high-contrast:dark]" in msg and "rendered accent element(s)" in msg
                 for msg in hc_failures
             )
         )

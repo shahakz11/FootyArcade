@@ -46,54 +46,54 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700.woff2?v=171) format("woff2");
+  src: url(./fonts/barlow-condensed-700.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700-italic.woff2?v=171) format("woff2");
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800.woff2?v=171) format("woff2");
+  src: url(./fonts/barlow-condensed-800.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800-italic.woff2?v=171) format("woff2");
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-400.woff2?v=171) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-600.woff2?v=171) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-700.woff2?v=171) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=172) format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=171) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=172) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -688,6 +688,69 @@
   --fa-badge-solved-border: rgba(245, 121, 58, 0.5);
   --fa-badge-solved-text: #fdba74;
   --fa-accent-btn-text: #0b0d0e;
+  --fa-accent-badge-bg-alpha: 0.14;
+  --fa-accent-badge-border-alpha: 0.65;
+  --fa-accent-hover-border-alpha: 0.8;
+  --fa-accent-cyan: #67e8f9;
+  --fa-accent-cyan-rgb:
+    103,
+    232,
+    249;
+  --fa-accent-green: #6ee7b7;
+  --fa-accent-green-rgb:
+    110,
+    231,
+    183;
+  --fa-accent-amber: #fcd34d;
+  --fa-accent-amber-rgb:
+    252,
+    211,
+    77;
+  --fa-accent-lime: #bef264;
+  --fa-accent-lime-rgb:
+    190,
+    242,
+    100;
+  --fa-accent-fuchsia: #f0abfc;
+  --fa-accent-fuchsia-rgb:
+    240,
+    171,
+    252;
+  --fa-accent-sky: #7dd3fc;
+  --fa-accent-sky-rgb:
+    125,
+    211,
+    252;
+  --fa-accent-orange: #fdba74;
+  --fa-accent-orange-rgb:
+    253,
+    186,
+    116;
+  --fa-accent-emerald: #6ee7b7;
+  --fa-accent-emerald-rgb:
+    110,
+    231,
+    183;
+  --fa-accent-purple: #d8b4fe;
+  --fa-accent-purple-rgb:
+    216,
+    180,
+    254;
+  --fa-accent-pink: #f9a8d4;
+  --fa-accent-pink-rgb:
+    249,
+    168,
+    212;
+  --fa-accent-teal: #5eead4;
+  --fa-accent-teal-rgb:
+    94,
+    234,
+    212;
+  --fa-accent-rose: #fda4af;
+  --fa-accent-rose-rgb:
+    253,
+    164,
+    175;
 }
 html {
   scroll-padding-top: var(--fa-scroll-padding-top);
@@ -1505,15 +1568,15 @@ textarea.fa-manual-copy-textarea:focus-visible,
   outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
-  box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
-}
-:root[data-theme=light] input#guess-input:focus-visible,
-:root[data-theme=light] input.fa-feedback-input:focus-visible,
-:root[data-theme=light] select.fa-feedback-input:focus-visible,
-:root[data-theme=light] textarea.fa-feedback-input:focus-visible,
-:root[data-theme=light] textarea.fa-manual-copy-textarea:focus-visible,
-:root[data-theme=light] .fa-feedback-input:focus-visible {
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner), 0 0 12px var(--fa-accent-glow, rgba(13, 122, 58, 0.18));
+}
+:root[data-theme=dark] input#guess-input:focus-visible,
+:root[data-theme=dark] input.fa-feedback-input:focus-visible,
+:root[data-theme=dark] select.fa-feedback-input:focus-visible,
+:root[data-theme=dark] textarea.fa-feedback-input:focus-visible,
+:root[data-theme=dark] textarea.fa-manual-copy-textarea:focus-visible,
+:root[data-theme=dark] .fa-feedback-input:focus-visible {
+  box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
 }
 .fa-icon-action-btn {
   color: rgb(var(--fa-accent-rgb, 4, 120, 87));

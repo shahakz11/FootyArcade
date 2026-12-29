@@ -2008,7 +2008,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
 
             hc_light_match = re.search(
-                r':root\[data-theme="light"\]\[data-contrast="high"\]\s*\{([^}]+)\}', html
+                r':root\[data-contrast="high"\]\s*\{([^}]+)\}', html
             )
             self.assertIsNotNone(
                 hc_light_match, f"{rel_path} missing light high-contrast token block"
@@ -2339,9 +2339,9 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             css = f.read()
 
         for required_selector in (
-            ":root[data-theme='light']",
+            ":root[data-theme='dark']",
             ":root[data-contrast='high']",
-            ":root[data-theme='light'][data-contrast='high']",
+            ":root[data-theme='dark'][data-contrast='high']",
         ):
             self.assertIn(
                 required_selector,

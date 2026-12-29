@@ -259,6 +259,7 @@
   "high_contrast": {
     "min_body_contrast_ratio": 7.0,
     "min_cta_contrast_ratio": 4.5,
+    "min_accent_contrast_ratio": 4.5,
     "expected_accent_rgb": {
       "light": "140, 45, 11",
       "dark": "245, 121, 58"

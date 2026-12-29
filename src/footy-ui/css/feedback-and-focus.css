@@ -104,18 +104,18 @@ textarea.fa-manual-copy-textarea:focus-visible,
   outline-offset: 2px;
   border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
   box-shadow:
-    0 0 0 2px #0b0d0e,
-    0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
-}
-:root[data-theme='light'] input#guess-input:focus-visible,
-:root[data-theme='light'] input.fa-feedback-input:focus-visible,
-:root[data-theme='light'] select.fa-feedback-input:focus-visible,
-:root[data-theme='light'] textarea.fa-feedback-input:focus-visible,
-:root[data-theme='light'] textarea.fa-manual-copy-textarea:focus-visible,
-:root[data-theme='light'] .fa-feedback-input:focus-visible {
-  box-shadow:
     0 0 0 2px var(--fa-focus-ring-inner),
     0 0 12px var(--fa-accent-glow, rgba(13, 122, 58, 0.18));
+}
+:root[data-theme='dark'] input#guess-input:focus-visible,
+:root[data-theme='dark'] input.fa-feedback-input:focus-visible,
+:root[data-theme='dark'] select.fa-feedback-input:focus-visible,
+:root[data-theme='dark'] textarea.fa-feedback-input:focus-visible,
+:root[data-theme='dark'] textarea.fa-manual-copy-textarea:focus-visible,
+:root[data-theme='dark'] .fa-feedback-input:focus-visible {
+  box-shadow:
+    0 0 0 2px #0b0d0e,
+    0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
 }
 
 /* ── Shared high-contrast icon-only accent action button (WCAG 2.2 SC 1.4.11 / G207) ── */

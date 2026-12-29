@@ -2496,8 +2496,8 @@ async function run() {
       'utf8'
     );
     assert.ok(
-      /\[data-theme='light'\]\s+\.fa-lb-jump-btn\s*\{\s*color:\s*#166534;/m.test(lbCss),
-      'Expected [data-theme="light"] .fa-lb-jump-btn color to be #166534'
+      /\.fa-lb-jump-btn\s*\{[^}]*color:\s*#166534;/s.test(lbCss),
+      'Expected light-default .fa-lb-jump-btn color to be #166534'
     );
 
     // 3. Modal source contracts: focusable scroll region, tablist/tabpanel wiring, table scope & aria-labelledby

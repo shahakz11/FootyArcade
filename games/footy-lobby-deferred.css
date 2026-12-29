@@ -504,12 +504,6 @@
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-filter-chip-2p.is-active {
-  background: rgba(168, 85, 247, 0.16);
-  border-color: #a855f7;
-  color: #d8b4fe;
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.35), inset 0 0 8px rgba(168, 85, 247, 0.14);
-}
-html[data-theme=light] .fa-filter-chip-2p.is-active {
   background: rgba(147, 51, 234, 0.12);
   border-color: #7e22ce;
   color: #6b21a8;
@@ -517,13 +511,20 @@ html[data-theme=light] .fa-filter-chip-2p.is-active {
 }
 html[data-contrast=high] .fa-filter-chip-2p.is-active {
   border-width: 2px;
-  color: #f3e8ff;
-  border-color: #c084fc;
-}
-html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
   border-color: #581c87;
   color: #581c87;
   background: rgba(126, 34, 206, 0.14);
+}
+html[data-theme=dark] .fa-filter-chip-2p.is-active {
+  background: rgba(168, 85, 247, 0.16);
+  border-color: #a855f7;
+  color: #d8b4fe;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.35), inset 0 0 8px rgba(168, 85, 247, 0.14);
+}
+html[data-theme=dark][data-contrast=high] .fa-filter-chip-2p.is-active {
+  border-width: 2px;
+  color: #f3e8ff;
+  border-color: #c084fc;
 }
 .fa-filter-chip-oc {
   gap: 6px;
