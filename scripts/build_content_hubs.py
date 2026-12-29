@@ -8208,7 +8208,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
             f"{len(promoted_for_league)} MODOS" if is_es else f"{len(promoted_for_league)} MODES"
         )
         mode_links_html = "\n".join(
-            f'                    <a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" class="inline-flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
+            f'                    <a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" class="inline-flex items-center justify-between gap-2 min-h-[44px] px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
             f"<span>{esc(m['name_es'] if is_es else m['name_en'])}</span>"
             f'<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
             for m in promoted_for_league
@@ -8216,7 +8216,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         league_mode_cards.append(
             f"""            <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                    <a href="{hub_href}" class="font-headline text-xl italic uppercase text-accent hover:underline">{esc(lname)}</a>
+                    <a href="{hub_href}" class="inline-flex items-center min-h-[44px] font-headline text-xl italic uppercase text-accent hover:underline">{esc(lname)}</a>
                     <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{mode_count_badge}</span>
                 </div>
                 <div class="grid grid-cols-1 gap-2">
@@ -8267,7 +8267,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         <section class="space-y-4">
             <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{f"HUBS DE CLUBES GLOBALES ({len(build_entity_hubs.CLUB_HUB_CONFIGS)})" if is_es else f"GLOBAL CLUB TRIVIA HUBS ({len(build_entity_hubs.CLUB_HUB_CONFIGS)})"}</h2>
-                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="font-mono text-xs text-accent hover:underline">{"Ver directorio completo →" if is_es else "View full directory →"}</a>
+                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">{"Ver directorio completo →" if is_es else "View full directory →"}</a>
             </div>
             <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_clubs_grid}
@@ -8277,7 +8277,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         <section class="space-y-4">
             <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{f"SELECCIONES MUNDIALISTAS ({len(build_entity_hubs.NATION_HUB_CONFIGS)})" if is_es else f"WORLD CUP NATION HUBS ({len(build_entity_hubs.NATION_HUB_CONFIGS)})"}</h2>
-                <a href="{"/es/selecciones/" if is_es else "/nations/"}" class="font-mono text-xs text-accent hover:underline">{"Ver las 16 selecciones →" if is_es else "View all 16 nations →"}</a>
+                <a href="{"/es/selecciones/" if is_es else "/nations/"}" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">{"Ver las 16 selecciones →" if is_es else "View all 16 nations →"}</a>
             </div>
             <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_nations_grid}
@@ -8869,10 +8869,10 @@ def render_latam_competition_hub(
     game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
     play_cta_label = "Jogar Agora →" if is_pt else ("Jugar Ahora →" if is_es else "Play Now →")
     cards_html = "\n".join(
-        f"""                <a href="{game_prefix}{gid}.html" class="group rounded-2xl bg-surface-container border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+        f"""                <a href="{game_prefix}{gid}.html" data-game-id="{gid}" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:{accent}">{"DESAFIO DIÁRIO" if is_pt else ("RETO DIARIO" if is_es else "DAILY CHALLENGE")}</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-white group-hover:text-accent transition-colors">{esc(gname)}</h3>
+                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">{esc(gname)}</h3>
                         <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">{esc(gdesc)}</p>
                     </div>
                     <span class="font-mono text-xs font-bold text-accent">{play_cta_label}</span>
@@ -8907,22 +8907,22 @@ def render_latam_competition_hub(
     )
 
     entity_links_html = " ".join(
-        f'<a href="{href}" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-white hover:text-accent transition-colors">{esc(label)}</a>'
+        f'<a href="{href}" class="inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">{esc(label)}</a>'
         for href, label in cfg["featured_entity_links"][lang]
     )
 
     editorial_html = "\n".join(
-        f"""            <article class="rounded-2xl bg-surface-container border border-white/10 p-6 space-y-3">
-                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(heading)}</h2>
+        f"""            <article class="glass-card rounded-2xl border border-white/10 p-6 space-y-3">
+                <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(heading)}</h2>
                 <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">{esc(body)}</p>
             </article>"""
         for heading, body in editorial
     )
 
     faq_html = "\n".join(
-        f"""                <details class="rounded-xl bg-surface-container border border-white/10 p-4">
-                    <summary class="font-semibold text-white cursor-pointer">{esc(q)}</summary>
-                    <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">{esc(a)}</p>
+        f"""                <details class="glass-card rounded-xl border border-white/10 px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <p class="text-sm text-on-surface-variant mt-2 pb-2.5 leading-relaxed">{esc(a)}</p>
                 </details>"""
         for q, a in faqs
     )
@@ -9042,39 +9042,39 @@ def render_latam_competition_hub(
     )
 
     return f"""{head_html}
-<body class="bg-background text-on-surface font-body antialiased min-h-screen hub-hero-glow">
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
 {header_html}
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
         <section class="space-y-4">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
-            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-white">{esc(name)}</h1>
+            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-on-background">{esc(name)}</h1>
             <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_clubs_lbl}</div>
                     <div class="font-headline text-3xl font-extrabold text-accent mt-1">{records["club_count"]}</div>
                 </div>
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_players_lbl}</div>
-                    <div class="font-headline text-3xl font-extrabold text-white mt-1">{records["player_count"]}</div>
+                    <div class="font-headline text-3xl font-extrabold text-on-background mt-1">{records["player_count"]}</div>
                 </div>
-                <div class="rounded-xl bg-surface-container border border-white/10 p-4">
+                <div class="glass-card rounded-xl border border-white/10 p-4">
                     <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_top_lbl}</div>
-                    <div class="font-headline text-xl font-extrabold text-white mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
+                    <div class="font-headline text-xl font-extrabold text-on-background mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
                 </div>
             </div>
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-white">{esc(play_section_title)}</h2>
+            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-on-background">{esc(play_section_title)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 {cards_html}
             </div>
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(tx_title)}</h2>
-            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(tx_title)}</h2>
+            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
                         <tr>
@@ -9093,8 +9093,8 @@ def render_latam_competition_hub(
         </section>
 
         <section class="space-y-3">
-            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-white">{esc(players_title)}</h2>
-            <div class="overflow-x-auto rounded-2xl bg-surface-container border border-white/10">
+            <h2 class="font-headline text-2xl font-extrabold uppercase italic text-on-background">{esc(players_title)}</h2>
+            <div class="overflow-x-auto glass-card rounded-2xl border border-white/10">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-white/10 text-xs font-mono uppercase text-on-surface-variant">
                         <tr>
