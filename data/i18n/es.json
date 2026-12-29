@@ -776,7 +776,7 @@
     "lobby_reset_local_time": "00:00 UTC ({time} hora local)",
     "lobby_saved_btn": "¡LISTO!",
     "lobby_showing_count": "Mostrando {shown} de {total}",
-    "lobby_trophy_shelf": "Vitrina de Trofeos",
+    "lobby_trophy_shelf": "Vitrina",
     "lobby_unplayed_only": "Solo sin jugar",
     "lu_already_solved": "¡{name} ya fue resuelto!",
     "lu_already_visible": "¡{name} ya es visible en la alineación titular!",
