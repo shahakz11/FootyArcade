@@ -562,22 +562,22 @@
     'chunk-2F73UPYJ.js',
     'chunk-44ADH355.js',
     'chunk-D5AEM6ST.js',
-    'chunk-HUDYNXIS.js',
+    'chunk-FYQNKMTW.js',
     'chunk-HUV7YGC6.js',
     'chunk-IDPBSEH3.js',
     'chunk-J344KZ37.js',
+    'chunk-KKKDOOAE.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-TPGYBJEM.js',
-    'chunk-V527QGWY.js',
+    'chunk-U2GGWASX.js',
     'chunk-XAFK6JXQ.js',
-    'chunk-Z7H34UFK.js',
-    'daily-scorecard-share-U5QHOQBD.js',
-    'modal-EKX6XLD7.js',
+    'daily-scorecard-share-SNMQUZS7.js',
+    'modal-66J7FI4V.js',
     'onboarding-NQTQEIID.js',
     'settings-JI4U2ZUJ.js',
-    'share-UQIM4YNE.js',
-    'stats-XNS2LUE6.js',
+    'share-SG2IDOHW.js',
+    'stats-NGM2CWNQ.js',
     'var-DWOUBNLU.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1878,7 +1878,7 @@
     const shareImageBtnEl = findEl('fa-hub-share-image-btn');
     if (snapshot.completed > 0) {
       shareBtnEl?.addEventListener?.('click', () => {
-        shareDailyScorecard({ snapshot, arcadeStreak, lang });
+        shareDailyScorecard({ snapshot, arcadeStreak, lang, triggerEl: shareBtnEl });
       });
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;

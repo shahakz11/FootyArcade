@@ -140,6 +140,38 @@
   filter: brightness(1.06);
 }
 
+.fa-daily-strip-share-btn.is-copied,
+.fa-daily-strip-share-btn--primary.is-copied {
+  background: #15803d !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.25) !important;
+}
+
+html[data-theme='dark'] .fa-daily-strip-share-btn.is-copied,
+html[data-theme='dark'] .fa-daily-strip-share-btn--primary.is-copied {
+  background: #10b981 !important;
+  color: #020617 !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28) !important;
+}
+
+html[data-contrast='high'] .fa-daily-strip-share-btn.is-copied,
+html[data-contrast='high'] .fa-daily-strip-share-btn--primary.is-copied {
+  background: #c2410c !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+html[data-theme='dark'][data-contrast='high'] .fa-daily-strip-share-btn.is-copied,
+html[data-theme='dark'][data-contrast='high'] .fa-daily-strip-share-btn--primary.is-copied {
+  background: #f97316 !important;
+  border-color: #ffffff !important;
+  color: #04070a !important;
+  box-shadow: none !important;
+}
+
 /* ── Lobby Streak Milestone Tiers (3/7/14/30 Days) & 12/12 Daily Sweep ── */
 .fa-daily-strip-streak--milestone {
   gap: 0.25rem;
