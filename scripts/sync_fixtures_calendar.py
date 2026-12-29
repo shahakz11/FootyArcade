@@ -40,7 +40,8 @@ DEFAULT_LEDGER_FILE = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.jso
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
 REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL")
 DOMESTIC_CUP_COMPETITIONS = ("FAC", "CDR", "DFB", "CIT", "CDF")
-UEFA_SINGLE_GIANT_COMPETITIONS = frozenset({"EL", "ECL"})
+UEFA_SINGLE_GIANT_COMPETITIONS = frozenset({"CL", "EL", "ECL"})
+SINGLE_GIANT_COMPETITIONS = UEFA_SINGLE_GIANT_COMPETITIONS | frozenset(DOMESTIC_CUP_COMPETITIONS)
 DOMESTIC_LEAGUE_COMPETITIONS = frozenset({"PL", "PD", "SA", "BL1", "FL1"})
 ESPN_ONLY_COMPETITIONS = frozenset({"EL", "ECL", "FAC", "CDR", "DFB", "CIT", "CDF"})
 ESPN_COMPETITION_SLUGS = {
@@ -179,10 +180,11 @@ def should_include_fixture(comp_code, home_club, away_club, canonical_clubs=None
     """
     Tiered competition inclusion gate for raw fixture ingestion:
     - Both clubs must be non-empty and resolve to canonical entries in all_clubs.json.
-    - EL / ECL: admit any match where at least one club is in TOP_TEAMS.
-    - Domestic leagues (PL, PD, SA, BL1, FL1) and domestic cups (FAC, CDR, DFB, CIT, CDF):
+    - CL / EL / ECL and domestic cups (FAC, CDR, DFB, CIT, CDF):
+      admit any canonical match where at least one club is in TOP_TEAMS.
+    - Domestic leagues (PL, PD, SA, BL1, FL1):
       admit if both clubs are in TOP_TEAMS or the club pair is in NAMED_DERBY_ALLOWLIST.
-    - CL and any other competition: require both clubs in TOP_TEAMS.
+    - Any other competition: require both clubs in TOP_TEAMS.
     """
     if not home_club or not away_club:
         return False
@@ -190,10 +192,10 @@ def should_include_fixture(comp_code, home_club, away_club, canonical_clubs=None
     if valid_clubs and (home_club not in valid_clubs or away_club not in valid_clubs):
         return False
 
-    if comp_code in UEFA_SINGLE_GIANT_COMPETITIONS:
+    if comp_code in SINGLE_GIANT_COMPETITIONS:
         return home_club in TOP_TEAMS or away_club in TOP_TEAMS
 
-    if comp_code in DOMESTIC_LEAGUE_COMPETITIONS or comp_code in DOMESTIC_CUP_COMPETITIONS:
+    if comp_code in DOMESTIC_LEAGUE_COMPETITIONS:
         if home_club in TOP_TEAMS and away_club in TOP_TEAMS:
             return True
         return frozenset({home_club, away_club}) in NAMED_DERBY_ALLOWLIST
@@ -463,6 +465,11 @@ HOOK_ES_MAP = {
     "🌍 NATIONS LEAGUE SHOWDOWN!": "🌍 ¡DUELO DE NATIONS LEAGUE!",
     "🌍 EURO 2028 QUALIFIER!": "🌍 ¡CLASIFICATORIO EURO 2028!",
     "🌍 INTERNATIONAL SHOWDOWN!": "🌍 ¡DUELO INTERNACIONAL!",
+    "🏆 COPA DEL REY FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA COPA DEL REY!",
+    "🏆 COPPA ITALIA FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA COPPA ITALIA!",
+    "🏆 FA CUP FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA FA CUP!",
+    "🏆 DFB-POKAL FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA DFB-POKAL!",
+    "🏆 COUPE DE FRANCE FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA COUPE DE FRANCE!",
 }
 
 
@@ -574,6 +581,11 @@ HOOK_PT_MAP = {
     "🌍 INTERNATIONAL BLOCKBUSTER!": "🌍 JOGAÇO INTERNACIONAL!",
     "🌍 INTERNATIONAL RIVALRY SPECIAL!": "🌍 CLÁSSICO INTERNACIONAL!",
     "🌍 INTERNATIONAL SHOWDOWN!": "🌍 DUELO INTERNACIONAL!",
+    "🏆 COPA DEL REY FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DO REI!",
+    "🏆 COPPA ITALIA FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DA ITÁLIA!",
+    "🏆 FA CUP FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA FA CUP!",
+    "🏆 DFB-POKAL FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DA ALEMANHA!",
+    "🏆 COUPE DE FRANCE FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DA FRANÇA!",
 }
 
 
@@ -1685,6 +1697,63 @@ CURATED_TOURNAMENT_FIXTURES = [
         "hashtags": ["#SuperCup", "#UEFASuperCup", "#UCL"],
         "hook": "🏆 UEFA SUPER CUP SPECIAL!",
         "hook_es": "🏆 ¡ESPECIAL SUPERCOPA DE EUROPA!",
+    },
+    # Verified 2026/27 European Domestic Cup Final Milestones
+    # Competition-level placeholders automatically superseded once official finalists arrive from ESPN feed.
+    {
+        "date": "2027-04-24",
+        "clash_name": "Copa del Rey Final (Seville)",
+        "competition": "Copa del Rey",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#CopaDelReyFinal", "#CopaDelRey", "#LaLiga"],
+        "hook": "🏆 COPA DEL REY FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA DEL REY!",
+    },
+    {
+        "date": "2027-05-12",
+        "clash_name": "Coppa Italia Final (Rome)",
+        "competition": "Coppa Italia",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#CoppaItaliaFinal", "#CoppaItalia", "#SerieA"],
+        "hook": "🏆 COPPA ITALIA FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPPA ITALIA!",
+    },
+    {
+        "date": "2027-05-22",
+        "clash_name": "FA Cup Final (Wembley)",
+        "competition": "FA Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#FACupFinal", "#FACup", "#Wembley"],
+        "hook": "🏆 FA CUP FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA FA CUP!",
+    },
+    {
+        "date": "2027-05-29",
+        "clash_name": "DFB-Pokal Final (Berlin)",
+        "competition": "DFB-Pokal",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#DFBPokalFinal", "#DFBPokal", "#Bundesliga"],
+        "hook": "🏆 DFB-POKAL FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA DFB-POKAL!",
+    },
+    {
+        "date": "2027-05-29",
+        "clash_name": "Coupe de France Final (Paris)",
+        "competition": "Coupe de France",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#CoupeDeFranceFinal", "#CoupeDeFrance", "#Ligue1"],
+        "hook": "🏆 COUPE DE FRANCE FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COUPE DE FRANCE!",
     },
     # Verified 2027 FIFA International Windows (marquee top-pool nations, non-colliding with club matchdays)
     {
