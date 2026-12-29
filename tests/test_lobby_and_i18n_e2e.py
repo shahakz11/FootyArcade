@@ -1498,6 +1498,95 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
                 guard.assert_no_errors(f"stats streak-risk play CTA {route}")
 
+    def test_day2_habit_nudge_banner_en_and_es(self):
+        """Day-2 players with a 1-day streak see the Day-2 habit banner on Lobby and Stats modal with Play, Remind Me, and synced Dismiss."""
+        day1_seed = """
+        localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+            version: 1,
+            current: 1,
+            best: 1,
+            lastPlayedDate: '2026-12-22',
+            freezes: 0,
+            maxFreezes: 2,
+            lastEarnedAtStreak: 0,
+            frozenDates: [],
+            repairedDates: []
+        }));
+        localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+            played: 1,
+            won: 1,
+            streak: 1,
+            bestStreak: 1,
+            lastPlayedDate: '2026-12-22',
+            lastPuzzleNum: 100,
+            history: {
+                '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' }
+            }
+        }));
+        """
+        locales = (
+            ("en", "/index.html", "/games/", "Make it a 2-day streak today!"),
+            ("es", "/es/index.html", "/es/games/", "¡Consigue hoy una racha de 2 días!"),
+        )
+        for lang, route, expected_game_prefix, expected_title in locales:
+            with self.subTest(case="day2_lobby_and_stats_sync", lang=lang):
+                page, guard = self._new_guarded_page()
+                page.clock.install(time="2026-12-23T12:00:00Z")
+                page.add_init_script(day1_seed)
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                lobby_banner = page.locator("#fa-streak-risk-banner")
+                lobby_banner.wait_for(state="visible", timeout=5000)
+                self.assertIn(
+                    "fa-streak-risk-banner--day1", lobby_banner.get_attribute("class") or ""
+                )
+                self.assertEqual(lobby_banner.get_attribute("data-risk-tier"), "day1_nudge")
+                self.assertIn(expected_title, lobby_banner.inner_text())
+
+                # Open Stats modal -> same Day-2 habit variant appears
+                page.locator("#lobby-stats-btn").click()
+                stats_banner = page.locator("#stats-streak-risk-banner")
+                stats_banner.wait_for(state="visible", timeout=5000)
+                self.assertIn(
+                    "fa-streak-risk-banner--day1", stats_banner.get_attribute("class") or ""
+                )
+                self.assertEqual(stats_banner.get_attribute("data-risk-tier"), "day1_nudge")
+                self.assertIn(expected_title, stats_banner.inner_text())
+                self.assertEqual(
+                    page.locator("#stats-streak-risk-play-btn").get_attribute(
+                        "data-banner-variant"
+                    ),
+                    "day1_nudge",
+                )
+
+                # Dismiss from Stats modal hides both banners for the current UTC day
+                page.locator("#stats-streak-risk-dismiss-btn").click()
+                self.assertEqual(page.locator("#stats-streak-risk-banner").count(), 0)
+                self.assertEqual(page.locator("#fa-streak-risk-banner").count(), 0)
+                self.assertEqual(
+                    page.evaluate("localStorage.getItem('footy_v2_streak_risk_dismissed')"),
+                    "2026-12-23",
+                )
+                guard.assert_no_errors(f"day2 habit banner sync {route}")
+
+            with self.subTest(case="day2_lobby_play_cta", lang=lang):
+                page, guard = self._new_guarded_page()
+                page.clock.install(time="2026-12-23T12:00:00Z")
+                page.add_init_script(day1_seed)
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                play_btn = page.locator("#fa-streak-risk-play-btn")
+                play_btn.wait_for(state="visible", timeout=5000)
+                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                    play_btn.click()
+                self.assertTrue(
+                    urlsplit(page.url).path.startswith(expected_game_prefix),
+                    f"{route}: Day-2 Play CTA should navigate to localized game, got {page.url!r}",
+                )
+                guard.assert_no_errors(f"day2 lobby play CTA {route}")
+
     def test_lobby_utc_midnight_rollover_and_live_sync(self):
         """Open Lobby refreshes strip, cards, stats, and games.json across 00:00 UTC, storage, and pageshow."""
         page, guard = self._new_guarded_page()

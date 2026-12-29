@@ -26,6 +26,8 @@
     "streak_repaired_msg": "Ontem recuperado",
     "streak_risk_title": "Sua sequência de {count} dias está em risco!",
     "streak_risk_desc": "Complete 1 jogo hoje antes de {resetTime}.",
+    "streak_day1_nudge_title": "Chegue a 2 dias seguidos hoje!",
+    "streak_day1_nudge_desc": "Você começou uma sequência de 1 dia ontem. Complete 1 jogo antes de {resetTime} para chegar ao dia 2.",
     "streak_risk_play_cta": "Jogar {game}",
     "streak_risk_play_fallback": "Jogar Próximo Jogo",
     "streak_risk_cta": "Lembrar",

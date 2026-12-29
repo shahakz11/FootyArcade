@@ -422,7 +422,9 @@ async function runTests() {
       env.sandbox.FootyLobby.calculateGlobalStats(res && res.statsByGameId);
       await res.refreshPromise;
 
-      const maxGetItems = state === 'completed_today' ? liveCount + 2 : liveCount * 2 + 2;
+      // unplayed_with_history and in_progress_today seed yesterday's play (1-day streak),
+      // so the Day-2 habit nudge banner now renders (+3 reads: dismiss check + banner_view telemetry).
+      const maxGetItems = state === 'completed_today' ? liveCount + 2 : liveCount * 2 + 5;
       const maxParses = state === 'in_progress_today' ? liveCount * 2 : liveCount;
 
       assert.strictEqual(

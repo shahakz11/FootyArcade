@@ -26,6 +26,8 @@
     "streak_repaired_msg": "Yesterday repaired",
     "streak_risk_title": "Your {count}-day Played Streak is at risk!",
     "streak_risk_desc": "Complete 1 game today before {resetTime}.",
+    "streak_day1_nudge_title": "Make it a 2-day streak today!",
+    "streak_day1_nudge_desc": "You started a 1-day streak yesterday. Complete 1 game before {resetTime} to reach Day 2.",
     "streak_risk_play_cta": "Play {game}",
     "streak_risk_play_fallback": "Play Next Game",
     "streak_risk_cta": "Remind Me",

@@ -37,6 +37,9 @@
       streak_repaired_msg: 'Yesterday repaired',
       streak_risk_title: 'Your {count}-day Played Streak is at risk!',
       streak_risk_desc: 'Complete 1 game today before {resetTime}.',
+      streak_day1_nudge_title: 'Make it a 2-day streak today!',
+      streak_day1_nudge_desc:
+        'You started a 1-day streak yesterday. Complete 1 game before {resetTime} to reach Day 2.',
       streak_risk_play_cta: 'Play {game}',
       streak_risk_play_fallback: 'Play Next Game',
       streak_risk_cta: 'Remind Me',
@@ -791,6 +794,9 @@
       streak_repaired_msg: 'Ayer reparado',
       streak_risk_title: '¡Tu Racha Jugada de {count} días está en riesgo!',
       streak_risk_desc: 'Completa 1 juego hoy antes de {resetTime}.',
+      streak_day1_nudge_title: '¡Consigue hoy una racha de 2 días!',
+      streak_day1_nudge_desc:
+        'Ayer empezaste una racha de 1 día. Completa 1 juego antes de {resetTime} para llegar al día 2.',
       streak_risk_play_cta: 'Jugar {game}',
       streak_risk_play_fallback: 'Jugar Siguiente',
       streak_risk_cta: 'Recordatorio',
@@ -1554,6 +1560,9 @@
       streak_repaired_msg: 'Ontem recuperado',
       streak_risk_title: 'Sua sequência de {count} dias está em risco!',
       streak_risk_desc: 'Complete 1 jogo hoje antes de {resetTime}.',
+      streak_day1_nudge_title: 'Chegue a 2 dias seguidos hoje!',
+      streak_day1_nudge_desc:
+        'Você começou uma sequência de 1 dia ontem. Complete 1 jogo antes de {resetTime} para chegar ao dia 2.',
       streak_risk_play_cta: 'Jogar {game}',
       streak_risk_play_fallback: 'Jogar Próximo Jogo',
       streak_risk_cta: 'Lembrar',
