@@ -938,11 +938,17 @@ def _load_top_transfers_packs(
                     continue
                 if not pname or fee_val <= 0:
                     continue
+                raw_from = (r.get("from_club_name") or "").strip()
+                canon_from, _ = (
+                    fetch_daily._resolve_catalog_club(raw_from, club_index=club_index)
+                    if raw_from
+                    else ("", None)
+                )
                 transfers.append(
                     {
                         "player_id": fetch_daily.normalize_entity_id(r.get("player_id")),
                         "player_name": pname,
-                        "from_club_name": (r.get("from_club_name") or "").strip(),
+                        "from_club_name": canon_from or raw_from,
                         "to_club_name": resolved_name,
                         "transfer_fee": fee_raw,
                         "transfer_date": (r.get("transfer_date") or "").strip(),
@@ -1720,15 +1726,22 @@ def _load_club_connect_packs(
                 continue
             valid_rows.append((fee_val, r))
         valid_rows.sort(key=lambda item: item[0])
-        players = [
-            {
-                "player_name": (r.get("player_name") or "").strip(),
-                "from_club_name": (r.get("from_club_name") or "").strip(),
-                "transfer_fee": fee_val,
-                "transfer_date": (r.get("transfer_date") or "").strip(),
-            }
-            for fee_val, r in valid_rows[:5]
-        ]
+        players = []
+        for fee_val, r in valid_rows[:5]:
+            raw_from = (r.get("from_club_name") or "").strip()
+            canon_from, _ = (
+                fetch_daily._resolve_catalog_club(raw_from, club_index=club_index)
+                if raw_from
+                else ("", None)
+            )
+            players.append(
+                {
+                    "player_name": (r.get("player_name") or "").strip(),
+                    "from_club_name": canon_from or raw_from,
+                    "transfer_fee": fee_val,
+                    "transfer_date": (r.get("transfer_date") or "").strip(),
+                }
+            )
         if players:
             club_puzzles_by_name[resolved_name] = {
                 "club": canon_club,

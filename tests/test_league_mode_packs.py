@@ -1675,6 +1675,32 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 f"CL giants leaked into europa-league/{mode}: {sorted(el_names & cl_giants)}",
             )
 
+        # Supplemental Big-5 dataset must only reference canonical primary club names in all_clubs.json
+        all_clubs_primary = {
+            str(c.get("name") or "").strip()
+            for c in json.loads((REPO_ROOT / "all_clubs.json").read_text(encoding="utf-8"))
+            if isinstance(c, dict) and str(c.get("name") or "").strip()
+        }
+        supp_payload = json.loads(
+            (REPO_ROOT / "data" / "big5_supplemental_club_transfers.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        uncatalogued: list[str] = []
+        for club_entry in supp_payload.get("clubs", []):
+            cname = str(club_entry.get("club_name") or "").strip()
+            if cname not in all_clubs_primary:
+                uncatalogued.append(f"club_name={cname!r}")
+            for tr in club_entry.get("transfers", []):
+                fc = str(tr.get("from_club_name") or "").strip()
+                if fc and fc not in all_clubs_primary:
+                    uncatalogued.append(f"{cname}/{tr.get('player_name')}:from_club_name={fc!r}")
+        self.assertEqual(
+            uncatalogued,
+            [],
+            f"Supplemental Big-5 dataset contains non-canonical/uncatalogued clubs: {uncatalogued[:10]}",
+        )
+
     def test_el_primary_tier_filter_and_supplemental_big5_ingestion(self):
         """Unit test EL season-share filtering and Big-5 supplemental transfer deduplication."""
         import tempfile
