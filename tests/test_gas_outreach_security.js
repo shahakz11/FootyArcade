@@ -3791,6 +3791,514 @@ function runTests() {
     );
   }
 
+  // 29. Stale-claim verification timeout returns clean time_limit without TypeError and preserves pipeline fallback refresh
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+
+    // 29a: sendDailyBilingualBatch with stale SENDING claim when MAX_EXECUTION_MS expires before first verification
+    {
+      let fakeNow = 1000000;
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'SENDING',
+          'Stale Co',
+          'Media',
+          'stale@example.com',
+          '',
+          '',
+          'Stale Subj',
+          'Stale Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Ready Co',
+          'Media',
+          'ready@example.com',
+          '',
+          '',
+          'Ready Subj',
+          'Ready Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      let gmailSearchCalls = 0;
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+        dateNow: () => fakeNow,
+        remainingQuota: 88,
+        gmailSearchHandler: () => {
+          gmailSearchCalls++;
+          return [];
+        },
+      });
+
+      let writeLockCalls = 0;
+      const origWriteLock = sandbox.withOutreachWriteLock_;
+      sandbox.withOutreachWriteLock_ = (...args) => {
+        writeLockCalls++;
+        const res = origWriteLock(...args);
+        // Exhaust execution budget immediately after initial locked read returns staleClaims
+        if (writeLockCalls === 1) {
+          fakeNow += 270000;
+        }
+        return res;
+      };
+
+      const res = sandbox.sendDailyBilingualBatch(fakeNow);
+      assert.strictEqual(res.stoppedReason, 'time_limit');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(res.remainingQuota, 88);
+      assert.strictEqual(
+        writeLockCalls,
+        1,
+        'sendDailyBilingualBatch must not re-acquire write lock when verification returns [] at MAX_EXECUTION_MS'
+      );
+      assert.strictEqual(
+        gmailSearchCalls,
+        0,
+        'Gmail search must not run when budget is already exhausted'
+      );
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(enSheet._rows[1][0], 'SENDING', 'Unverified stale claim remains SENDING');
+      assert.strictEqual(enSheet._rows[2][0], 'READY', 'Queued READY row remains unsent');
+    }
+
+    // 29b: sendDailyBilingualBatch with 2 stale SENDING claims when MAX_EXECUTION_MS expires after partial verification
+    {
+      let fakeNow = 2000000;
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'SENDING',
+          'Stale One',
+          'Media',
+          'stale1@example.com',
+          '',
+          '',
+          'Stale Subj 1',
+          'Body 1',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'SENDING',
+          'Stale Two',
+          'Media',
+          'stale2@example.com',
+          '',
+          '',
+          'Stale Subj 2',
+          'Body 2',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Ready After Stale',
+          'Media',
+          'ready-after@example.com',
+          '',
+          '',
+          'Ready Subj',
+          'Ready Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+        dateNow: () => fakeNow,
+        gmailSearchHandler: (query) => {
+          if (query.includes('stale1@example.com')) {
+            // Advance clock past MAX_EXECUTION_MS after verifying the first claim
+            fakeNow += 270000;
+            return [
+              {
+                getId: () => 'thread-stale-1',
+                getMessages: () => [
+                  {
+                    isDraft: () => false,
+                    getFrom: () => 'alex@playmaker.best',
+                    getTo: () => 'stale1@example.com',
+                    getSubject: () => 'Stale Subj 1',
+                    getDate: () => new Date(2000000),
+                  },
+                ],
+              },
+            ];
+          }
+          return [];
+        },
+      });
+
+      const res = sandbox.sendDailyBilingualBatch(fakeNow);
+      assert.strictEqual(res.stoppedReason, 'time_limit');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'SENT',
+        'Partially verified first stale claim must be persisted as SENT'
+      );
+      assert.strictEqual(
+        enSheet._rows[2][0],
+        'SENDING',
+        'Second unverified stale claim must remain SENDING'
+      );
+      assert.strictEqual(enSheet._rows[3][0], 'READY', 'READY row must remain unsent on timeout');
+    }
+
+    // 29c: sendDailyBilingualBatch with non-timeout empty verifiedStaleClaims does not re-scan or throw TypeError
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'SENDING',
+          'Stale Ignored',
+          'Media',
+          'stale-empty@example.com',
+          '',
+          '',
+          'Stale Subj',
+          'Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Ready Proceeds',
+          'Media',
+          'ready-ok@example.com',
+          '',
+          '',
+          'Ready Subj',
+          'Ready Body',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+      });
+      sandbox.verifyStaleOutreachClaimsAgainstGmail_ = () => [];
+
+      const res = sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(res.sent, 1, 'Non-timeout empty verifiedStaleClaims must proceed to send');
+      assert.strictEqual(res.stoppedReason, 'completed');
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(enSheet._rows[2][0], 'SENT');
+    }
+
+    // 29d: sendDueFollowUps with stale FOLLOWUP_SENDING claim when MAX_EXECUTION_MS expires before first verification
+    {
+      let fakeNow = 3000000;
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'SENT',
+          'Stale FollowUp Co',
+          'Media',
+          'stale-fu@example.com',
+          '',
+          '',
+          'Orig Subj',
+          'Orig Body',
+          '2026-01-01T00:00:00.000Z',
+          '',
+          'thread-fu-stale-1',
+          'FOLLOWUP_SENDING',
+          '2026-01-08',
+        ],
+      ]);
+
+      let getThreadCalls = 0;
+      const { sandbox, sentEmails, uiAlerts } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+        dateNow: () => fakeNow,
+        remainingQuota: 77,
+        uiAvailable: true,
+      });
+      sandbox.GmailApp.getThreadById = () => {
+        getThreadCalls++;
+        return null;
+      };
+
+      let writeLockCalls = 0;
+      const origWriteLock = sandbox.withOutreachWriteLock_;
+      sandbox.withOutreachWriteLock_ = (...args) => {
+        writeLockCalls++;
+        const res = origWriteLock(...args);
+        if (writeLockCalls === 1) {
+          fakeNow += 270000;
+        }
+        return res;
+      };
+
+      const res = sandbox.sendDueFollowUps({
+        startTimeMs: fakeNow,
+        bypassGate: false,
+        showAlert: true,
+      });
+      assert.strictEqual(res.stoppedReason, 'time_limit');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(res.remainingQuota, 77);
+      assert.strictEqual(
+        writeLockCalls,
+        1,
+        'sendDueFollowUps must not re-acquire write lock when verification returns [] at MAX_EXECUTION_MS'
+      );
+      assert.strictEqual(getThreadCalls, 0);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(enSheet._rows[1][11], 'FOLLOWUP_SENDING');
+      assert.strictEqual(uiAlerts.length, 1);
+      assert.ok(uiAlerts[0].prompt.includes('Stopped: time_limit'));
+    }
+
+    // 29e: sendDueFollowUps with 2 stale FOLLOWUP_SENDING claims when MAX_EXECUTION_MS expires after partial verification
+    {
+      let fakeNow = Date.UTC(2026, 5, 10, 12, 0, 0);
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'SENT',
+          'Stale FU 1',
+          'Media',
+          'stale-fu-1@example.com',
+          '',
+          '',
+          'Subj 1',
+          'Body 1',
+          '2026-06-01T00:00:00.000Z',
+          '',
+          'thread-fu-1',
+          'FOLLOWUP_SENDING',
+          '2026-06-08',
+        ],
+        [
+          'SENT',
+          'Stale FU 2',
+          'Media',
+          'stale-fu-2@example.com',
+          '',
+          '',
+          'Subj 2',
+          'Body 2',
+          '2026-06-01T00:00:00.000Z',
+          '',
+          'thread-fu-2',
+          'FOLLOWUP_SENDING',
+          '2026-06-08',
+        ],
+        [
+          'SENT',
+          'Due FU Row',
+          'Media',
+          'due-fu@example.com',
+          '',
+          '',
+          'Due Subj',
+          'Due Body',
+          '2026-06-01T00:00:00.000Z',
+          '',
+          'thread-fu-due',
+          1,
+          '2026-06-08',
+        ],
+      ]);
+
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+        dateNow: () => fakeNow,
+      });
+      sandbox.GmailApp.getThreadById = (threadId) => {
+        if (threadId === 'thread-fu-1') {
+          fakeNow += 270000;
+          return {
+            getMessages: () => [
+              { isDraft: () => false, getFrom: () => 'alex@playmaker.best' },
+              { isDraft: () => false, getFrom: () => 'alex@playmaker.best' },
+            ],
+          };
+        }
+        return null;
+      };
+
+      const res = sandbox.sendDueFollowUps({
+        startTimeMs: fakeNow,
+        bypassGate: false,
+        showAlert: false,
+      });
+      assert.strictEqual(res.stoppedReason, 'time_limit');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        2,
+        'Partially verified first FOLLOWUP_SENDING claim must be promoted to stage 2'
+      );
+      assert.strictEqual(
+        enSheet._rows[2][11],
+        'FOLLOWUP_SENDING',
+        'Second unverified FOLLOWUP_SENDING claim must remain untouched'
+      );
+      assert.strictEqual(
+        enSheet._rows[3][11],
+        1,
+        'Due stage-1 follow-up must remain unsent on timeout'
+      );
+    }
+
+    // 29f: runDailyOutreachPipeline catches time_limit during stale-claim verification without TypeError and runs maybeRefreshFallbackQueueForPipeline_
+    {
+      for (const targetPhase of ['followup', 'daily_batch']) {
+        let fakeNow = Date.UTC(2026, 5, 10, 12, 0, 0);
+        const enSheet = createMockSheet('Outreach - English', [
+          headers,
+          targetPhase === 'followup'
+            ? [
+                'SENT',
+                'Pipeline Stale FU',
+                'Media',
+                'pipe-stale-fu@example.com',
+                '',
+                '',
+                'Subj',
+                'Body',
+                '2026-06-01T00:00:00.000Z',
+                '',
+                'thread-pipe-fu',
+                'FOLLOWUP_SENDING',
+                '2026-06-08',
+              ]
+            : [
+                'SENDING',
+                'Pipeline Stale Send',
+                'Media',
+                'pipe-stale-send@example.com',
+                '',
+                '',
+                'Subj',
+                'Body',
+                '',
+                '',
+                '',
+                '',
+                '',
+              ],
+        ]);
+
+        const { sandbox, sentEmails } = loadOutreachSandbox({
+          apiToken: VALID_TOKEN,
+          scriptProperties: {
+            OUTREACH_AUTO_SEND_ENABLED: 'true',
+            OUTREACH_FOLLOWUP_ENABLED: targetPhase === 'followup' ? 'true' : 'false',
+          },
+          sheets: {
+            'Outreach - English': enSheet,
+            'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+          },
+          dateNow: () => fakeNow,
+        });
+
+        let fallbackRefreshCalls = 0;
+        const origRefresh = sandbox.maybeRefreshFallbackQueueForPipeline_;
+        sandbox.maybeRefreshFallbackQueueForPipeline_ = (...args) => {
+          fallbackRefreshCalls++;
+          return origRefresh(...args);
+        };
+
+        const origVerify = sandbox.verifyStaleOutreachClaimsAgainstGmail_;
+        sandbox.verifyStaleOutreachClaimsAgainstGmail_ = (claims, opts) => {
+          // Simulate execution budget expiring right as stale-claim verification begins
+          fakeNow += 270000;
+          return origVerify(claims, opts);
+        };
+
+        const res = sandbox.runDailyOutreachPipeline();
+        assert.strictEqual(
+          res.stoppedReason,
+          'time_limit',
+          `runDailyOutreachPipeline (${targetPhase}) must return clean time_limit stop`
+        );
+        assert.strictEqual(res.sent, 0);
+        assert.strictEqual(sentEmails.length, 0);
+        assert.strictEqual(
+          fallbackRefreshCalls,
+          1,
+          `maybeRefreshFallbackQueueForPipeline_ must still execute when ${targetPhase} times out during stale-claim verification`
+        );
+      }
+    }
+
+    console.log(
+      '  ✓ Stale-claim verification timeout returns clean time_limit in sendDailyBilingualBatch, sendDueFollowUps, and runDailyOutreachPipeline without TypeError'
+    );
+  }
+
   console.log('\n✅ All GAS outreach security tests passed!');
 }
 
