@@ -2362,6 +2362,11 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   const rawModalKeys = extractI18nKeysFromFiles(modalPaths, bilingualKeys);
   for (const k of bilingualKeys) {
     if (k.startsWith('backup_error_')) rawModalKeys.add(k);
+    if (k.endsWith('_one')) {
+      const base = k.slice(0, -4);
+      if (coreKeys.has(base)) coreKeys.add(k);
+      if (rawModalKeys.has(base)) rawModalKeys.add(k);
+    }
   }
   const modalKeys = new Set();
   for (const k of rawModalKeys) {
@@ -2564,6 +2569,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
           `    hasPortugueseCounterpart,\n` +
           `    t,\n` +
           `    tr,\n` +
+          `    trPlural,\n` +
           `    escapeAttr,\n` +
           `    getCounterpartUrl,\n` +
           `    switchLanguage,\n` +

@@ -143,6 +143,16 @@ class TestSpanishLocalization(unittest.TestCase):
                 if found:
                     unreferenced -= found
 
+        # Singular pluralization keys (`<base>_one`) are resolved dynamically by
+        # FootyI18n.trPlural(baseKey, count, ...); treat `<base>_one` as used
+        # whenever `<base>` exists in the i18n catalog and is itself referenced.
+        all_keys_set = set(all_keys)
+        unreferenced = {
+            k
+            for k in unreferenced
+            if not (k.endswith("_one") and k[:-4] in all_keys_set and k[:-4] not in unreferenced)
+        }
+
         if unreferenced:
             unused_list = "\n".join(f"  - {key}" for key in sorted(unreferenced))
             self.fail(

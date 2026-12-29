@@ -1051,6 +1051,204 @@ function testShareJsPortugueseParity() {
   assert.ok(!luPt.includes('starters'), `PT linem_up leaked EN starters: ${luPt}`);
 }
 
+// ---------------------------------------------------------------------------
+// 7. share.js fallback game names (EN/ES/PT + unknown locale) & _tKey vars
+// ---------------------------------------------------------------------------
+async function testShareJsFallbackGameNameAndTKeyVars() {
+  const cases = [
+    {
+      lang: 'en',
+      pathname: '/',
+      expectedTitle: 'Daily Football Quiz',
+      expectedPnpPrefix: '⚽ Playmaker Pass & Play: Daily Football Quiz #42',
+    },
+    {
+      lang: 'es',
+      pathname: '/es/',
+      expectedTitle: 'Trivia de Fútbol',
+      expectedPnpPrefix: '⚽ Playmaker Pasar y Jugar: Trivia de Fútbol #42',
+    },
+    {
+      lang: 'pt',
+      pathname: '/pt/',
+      expectedTitle: 'Quiz de Futebol',
+      expectedPnpPrefix: '⚽ Playmaker Passa e Joga: Quiz de Futebol #42',
+    },
+  ];
+
+  for (const { lang, pathname, expectedTitle, expectedPnpPrefix } of cases) {
+    const sb = createDomSandbox(pathname);
+
+    for (const gameId of [undefined, 'playmaker', 'unknown_unregistered_game']) {
+      const soloOpts = {
+        puzzleNum: 42,
+        score: 5,
+        maxScore: 5,
+        won: true,
+        lives: 3,
+        grid: '🟩🟩🟩🟩🟩',
+      };
+      if (gameId !== undefined) soloOpts.gameId = gameId;
+
+      const soloText = sb.FootyUI.buildShareText(soloOpts);
+      const soloFirstLine = soloText.split('\n')[0];
+      assert.strictEqual(
+        soloFirstLine,
+        `⚽ Playmaker: ${expectedTitle} #42`,
+        `[${lang}] solo buildShareText fallback mismatch for gameId=${String(gameId)}: ${soloFirstLine}`
+      );
+
+      const pnpOpts = {
+        ...soloOpts,
+        passAndPlay: {
+          p1: { name: 'Ana', score: 5, lives: 3, maxLives: 5 },
+          p2: { name: 'Leo', score: 3, lives: 2, maxLives: 5 },
+        },
+      };
+      const pnpText = sb.FootyUI.buildShareText(pnpOpts);
+      const pnpFirstLine = pnpText.split('\n')[0];
+      assert.strictEqual(
+        pnpFirstLine,
+        expectedPnpPrefix,
+        `[${lang}] Pass & Play buildShareText fallback mismatch for gameId=${String(gameId)}: ${pnpFirstLine}`
+      );
+
+      let capturedOcGameName = null;
+      const ocOpts = {
+        puzzleNum: 42,
+        lang,
+        shareUrl: `https://playmaker.best${pathname}`,
+        challenge: { id: 'oc-test-42' },
+        loadRenderer: async () => ({
+          executeOpenChallengeImageShare: async (payload) => {
+            capturedOcGameName = payload.gameName;
+            return { method: 'download', downloaded: true };
+          },
+        }),
+      };
+      if (gameId !== undefined) ocOpts.gameId = gameId;
+      await sb.FootyUI.shareOpenChallengeImage(ocOpts);
+      assert.strictEqual(
+        capturedOcGameName,
+        expectedTitle,
+        `[${lang}] shareOpenChallengeImage fallback mismatch for gameId=${String(gameId)}: ${capturedOcGameName}`
+      );
+
+      let capturedPreviewGameName = null;
+      await sb.FootyUI.renderScorecardPreview({
+        ...soloOpts,
+        loadRenderer: async () => ({
+          createScorecardPreview: async (ctx) => {
+            capturedPreviewGameName = ctx.resolveGameName(
+              ctx.resolvedGameId,
+              ctx.opts.gameName,
+              ctx.lang
+            );
+            return { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' };
+          },
+        }),
+      });
+      assert.strictEqual(
+        capturedPreviewGameName,
+        expectedTitle,
+        `[${lang}] renderScorecardPreview fallback mismatch for gameId=${String(gameId)}: ${capturedPreviewGameName}`
+      );
+    }
+
+    // Explicit gameName override must remain unchanged.
+    const explicitText = sb.FootyUI.buildShareText({
+      gameId: 'playmaker',
+      gameName: 'Custom Quiz Name',
+      puzzleNum: 42,
+      score: 5,
+      maxScore: 5,
+      won: true,
+    });
+    assert.strictEqual(
+      explicitText.split('\n')[0],
+      '⚽ Playmaker: Custom Quiz Name #42',
+      `[${lang}] explicit gameName override broken`
+    );
+  }
+
+  // Unknown locale in shareOpenChallengeImage must fall back to English default.
+  const sbEn = createDomSandbox('/');
+  let unknownLocaleGameName = null;
+  await sbEn.FootyUI.shareOpenChallengeImage({
+    gameId: 'playmaker',
+    puzzleNum: 42,
+    lang: 'fr',
+    shareUrl: 'https://playmaker.best/',
+    challenge: { id: 'oc-fr-42' },
+    loadRenderer: async () => ({
+      executeOpenChallengeImageShare: async (payload) => {
+        unknownLocaleGameName = payload.gameName;
+        return { method: 'download', downloaded: true };
+      },
+    }),
+  });
+  assert.strictEqual(
+    unknownLocaleGameName,
+    'Daily Football Quiz',
+    `Unknown locale should fall back to EN default, got: ${unknownLocaleGameName}`
+  );
+
+  // When FootyI18n.tr is unavailable and _tKey falls back to FootyI18n.t,
+  // vars must be null (coerced to {}) rather than reg.defaultName string.
+  const sbFallbackT = createDomSandbox('/es/');
+  const tCalls = [];
+  sbFallbackT.FootyI18n = {
+    ...sbFallbackT.FootyI18n,
+    tr: undefined,
+    t(key, vars, lang) {
+      tCalls.push({ key, vars, lang });
+      if (key === 'game_this_and_that') return 'Esto y Aquello';
+      return key;
+    },
+  };
+  const regShareText = sbFallbackT.FootyUI.buildShareText({
+    gameId: 'this_and_that',
+    puzzleNum: 88,
+    score: 5,
+    maxScore: 5,
+    won: true,
+  });
+  assert.strictEqual(
+    regShareText.split('\n')[0],
+    '⚽ Playmaker: Esto y Aquello #88',
+    `Registered game failed to resolve via FootyI18n.t fallback: ${regShareText}`
+  );
+  const nameCall = tCalls.find((c) => c.key === 'game_this_and_that');
+  assert.ok(nameCall, 'Expected FootyI18n.t to be called for game_this_and_that');
+  assert.strictEqual(
+    typeof nameCall.vars,
+    'object',
+    `Expected object vars passed to FootyI18n.t, got ${typeof nameCall.vars}: ${JSON.stringify(nameCall.vars)}`
+  );
+  assert.strictEqual(nameCall.lang, 'es', `Expected lang 'es', got ${nameCall.lang}`);
+
+  // If FootyI18n.t returns the key unchanged, _tKey must still fall back to reg.defaultName.
+  sbFallbackT.FootyI18n = {
+    ...sbFallbackT.FootyI18n,
+    tr: undefined,
+    t(key) {
+      return key;
+    },
+  };
+  const regDefaultFallback = sbFallbackT.FootyUI.buildShareText({
+    gameId: 'this_and_that',
+    puzzleNum: 88,
+    score: 5,
+    maxScore: 5,
+    won: true,
+  });
+  assert.strictEqual(
+    regDefaultFallback.split('\n')[0],
+    '⚽ Playmaker: This & That #88',
+    `Expected fallback to reg.defaultName when FootyI18n.t returns key: ${regDefaultFallback}`
+  );
+}
+
 async function main() {
   testGasThreeLocaleSupport();
   testFootyI18nKeysAndHelpers();
@@ -1058,6 +1256,7 @@ async function main() {
   await testLeaderboardShareParity();
   testScorecardImageParity();
   testShareJsPortugueseParity();
+  await testShareJsFallbackGameNameAndTKeyVars();
   console.log(
     '[test_unified_i18n_social_sharing] PASS — EN/ES/PT parity verified across GAS, FootyI18n, modal PNG preview, leaderboard, 7 Canvas scorecards, and share.js'
   );
