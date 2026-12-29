@@ -9,7 +9,11 @@
  *     (`games/footy-ui*.js`, `games/footy-shell*.js`) never ship the public
  *     Google Web Push Codelab dummy VAPID key as `PUSH_VAPID_PUBLIC_KEY`.
  *  2. `firebase.json` CSP `connect-src` retains `https://push.playmaker.best`.
- *  3. With `--require-worker-provisioned` (used before deploying the Cloudflare
+ *  3. With `--require-vapid-key` (used on non-PR production builds before
+ *     packaging `compiled-site.tar.gz`), `PLAYMAKER_VAPID_PUBLIC_KEY` and the
+ *     compiled bundles (`games/footy-ui.js`, `games/footy-shell.js`) must
+ *     contain a valid, non-empty, non-dummy base64url VAPID public key.
+ *  4. With `--require-worker-provisioned` (used before deploying the Cloudflare
  *     Worker), `workers/push-reminders/wrangler.toml` must declare the D1
  *     database binding (`[[d1_databases]]` + `binding = "PUSH_DB"`), must not
  *     contain unprovisioned KV/D1 placeholders, and must bind
@@ -24,13 +28,23 @@ const DUMMY_CODELAB_VAPID_KEY =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 const KV_PLACEHOLDER = 'REPLACE_WITH_KV_NAMESPACE_ID';
 const D1_PLACEHOLDER = 'REPLACE_WITH_D1_DATABASE_ID';
+const VAPID_BASE64URL_RE = /^[A-Za-z0-9_-]{20,}$/;
 
 const DEFAULT_VAPID_ASSIGNMENT_RE =
   /(?:export\s+)?(?:const|let|var)\s+PUSH_VAPID_PUBLIC_KEY\s*=\s*(['"`])([^'"`]*)\1/;
 
+function isValidVapidPublicKey(key) {
+  if (typeof key !== 'string') return false;
+  const trimmed = key.trim();
+  if (!trimmed || trimmed === DUMMY_CODELAB_VAPID_KEY) return false;
+  if (/^REPLACE_WITH_/i.test(trimmed)) return false;
+  return VAPID_BASE64URL_RE.test(trimmed);
+}
+
 function checkPushConfig({
   repoRoot = REPO_ROOT,
   requireWorkerProvisioned = false,
+  requireVapidKey = false,
   env = process.env,
 } = {}) {
   const errors = [];
@@ -41,6 +55,16 @@ function checkPushConfig({
     errors.push(
       'PLAYMAKER_VAPID_PUBLIC_KEY environment variable must not be the public Web Push Codelab dummy key.'
     );
+  } else if (requireVapidKey) {
+    if (!envVapidKey) {
+      errors.push(
+        'PLAYMAKER_VAPID_PUBLIC_KEY environment variable is required for production builds and must be non-empty.'
+      );
+    } else if (!isValidVapidPublicKey(envVapidKey)) {
+      errors.push(
+        'PLAYMAKER_VAPID_PUBLIC_KEY environment variable must be a valid base64url VAPID public key.'
+      );
+    }
   }
 
   const remindersPath = path.join(repoRoot, 'src', 'footy-ui', 'js', 'reminders.js');
@@ -59,13 +83,38 @@ function checkPushConfig({
     path.join(repoRoot, 'games', 'footy-shell.js'),
   ];
   for (const bundlePath of compatBundles) {
-    if (!fs.existsSync(bundlePath)) continue;
+    const relBundlePath = path.relative(repoRoot, bundlePath);
+    if (!fs.existsSync(bundlePath)) {
+      if (requireVapidKey) {
+        errors.push(
+          `${relBundlePath} is missing; run \`npm run build:runtime\` with PLAYMAKER_VAPID_PUBLIC_KEY set.`
+        );
+      }
+      continue;
+    }
     const content = fs.readFileSync(bundlePath, 'utf8');
     const match = content.match(DEFAULT_VAPID_ASSIGNMENT_RE);
-    if (match && match[2].trim() === DUMMY_CODELAB_VAPID_KEY) {
+    const bundleKey = match ? match[2].trim() : '';
+    if (bundleKey === DUMMY_CODELAB_VAPID_KEY) {
       errors.push(
-        `${path.relative(repoRoot, bundlePath)} ships PUSH_VAPID_PUBLIC_KEY set to the dummy codelab VAPID key.`
+        `${relBundlePath} ships PUSH_VAPID_PUBLIC_KEY set to the dummy codelab VAPID key.`
       );
+    } else if (requireVapidKey) {
+      if (!match) {
+        errors.push(`${relBundlePath} is missing a PUSH_VAPID_PUBLIC_KEY declaration.`);
+      } else if (!bundleKey) {
+        errors.push(
+          `${relBundlePath} ships an empty PUSH_VAPID_PUBLIC_KEY. Inject PLAYMAKER_VAPID_PUBLIC_KEY before building production assets.`
+        );
+      } else if (!isValidVapidPublicKey(bundleKey)) {
+        errors.push(
+          `${relBundlePath} ships an invalid PUSH_VAPID_PUBLIC_KEY value; expected a valid base64url VAPID public key.`
+        );
+      } else if (envVapidKey && isValidVapidPublicKey(envVapidKey) && bundleKey !== envVapidKey) {
+        errors.push(
+          `${relBundlePath} PUSH_VAPID_PUBLIC_KEY does not match PLAYMAKER_VAPID_PUBLIC_KEY. Re-run \`npm run build:runtime\`.`
+        );
+      }
     }
   }
 
@@ -113,7 +162,8 @@ function checkPushConfig({
 
 function main(argv = process.argv.slice(2)) {
   const requireWorkerProvisioned = argv.includes('--require-worker-provisioned');
-  const result = checkPushConfig({ requireWorkerProvisioned });
+  const requireVapidKey = argv.includes('--require-vapid-key');
+  const result = checkPushConfig({ requireWorkerProvisioned, requireVapidKey });
   if (!result.ok) {
     for (const err of result.errors) {
       process.stderr.write(`ERROR: ${err}\n`);
@@ -122,7 +172,7 @@ function main(argv = process.argv.slice(2)) {
     return 1;
   }
   process.stdout.write(
-    `Push config verification passed (requireWorkerProvisioned=${requireWorkerProvisioned}).\n`
+    `Push config verification passed (requireWorkerProvisioned=${requireWorkerProvisioned}, requireVapidKey=${requireVapidKey}).\n`
   );
   return 0;
 }
@@ -135,6 +185,7 @@ module.exports = {
   DUMMY_CODELAB_VAPID_KEY,
   KV_PLACEHOLDER,
   D1_PLACEHOLDER,
+  isValidVapidPublicKey,
   checkPushConfig,
   main,
 };
