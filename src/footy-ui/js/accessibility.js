@@ -170,6 +170,16 @@ export const FootyAnnouncer = (function () {
   };
 })();
 
+export function showGuessError(msg, elOrId = 'error-message') {
+  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+  if (el) {
+    el.textContent = msg;
+    el.classList?.remove('hidden');
+  }
+  FootyAnnouncer.announce(msg, 'assertive');
+  return msg;
+}
+
 export function focusSafely(el) {
   if (!el?.focus) return false;
   try {
@@ -182,16 +192,6 @@ export function focusSafely(el) {
     }
   }
   return true;
-}
-
-export function showGuessError(msg, elOrId = 'error-message') {
-  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-  if (el) {
-    el.textContent = msg;
-    el.classList?.remove('hidden');
-  }
-  FootyAnnouncer.announce(msg, 'assertive');
-  return msg;
 }
 
 // ────────────────────────────────────────────────────────

@@ -17,6 +17,7 @@ const PRETTIER_CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, '.prettierrc.
 const FOOTY_UI_JS_MODULES = [
   'state.js',
   'core.js',
+  'sfx.js',
   'header-overflow.js',
   'gas-client.js',
   'lazy-utils.js',
@@ -28,6 +29,7 @@ const FOOTY_UI_JS_MODULES = [
   'notifications.js',
   'dropdown.js',
   'lives.js',
+  'date-utils.js',
   'streak-core.js',
   'storage.js',
   'arcade-streak.js',
@@ -42,6 +44,7 @@ const FOOTY_UI_JS_MODULES = [
   'pwa.js',
   'onboarding.js',
   'daily-progress.js',
+  'daily-progress-ui.js',
   'share-transport.js',
   'daily-scorecard-share.js',
   'leaderboard.js',
@@ -72,6 +75,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'accessibility.js',
   'dialog.js',
   'notifications.js',
+  'date-utils.js',
   'streak-core.js',
   'storage.js',
   'arcade-streak.js',
@@ -85,6 +89,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'pwa-prompt-buffer.js',
   'pwa.js',
   'daily-progress.js',
+  'daily-progress-ui.js',
   'share-transport.js',
   'daily-scorecard-share.js',
   'leaderboard.js',
@@ -1543,24 +1548,6 @@ async function buildFootyUiJs(
             return {
               contents: `import { injectCss } from './inject-css.js';\ninjectCss(${JSON.stringify(id)}, ${JSON.stringify(css)});\n`,
               resolveDir: jsDir,
-              loader: 'js',
-            };
-          });
-          // Inline runtime-bootstrap.js into each ESM entrypoint (footy-ui.min.js and
-          // footy-shell.min.js) instead of emitting a tiny 3rd static chunk + extra
-          // modulepreload HTTP request on every page.
-          build.onResolve({ filter: /^\.\/runtime-bootstrap\.js$/ }, (args) => ({
-            path: `${path.resolve(args.resolveDir, args.path)}?entry=${path.basename(args.importer, '.js')}`,
-            namespace: 'bootstrap-inline',
-          }));
-          build.onLoad({ filter: /.*/, namespace: 'bootstrap-inline' }, (args) => {
-            const realPath = args.path.split('?')[0];
-            return {
-              contents: compactRedundantI18nFallbacks(
-                fs.readFileSync(realPath, 'utf8'),
-                bilingualKeys
-              ),
-              resolveDir: path.dirname(realPath),
               loader: 'js',
             };
           });

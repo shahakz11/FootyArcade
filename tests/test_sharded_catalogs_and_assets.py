@@ -1846,6 +1846,81 @@ async function checkBundle(bundlePath, isEsm) {{
             res.returncode, 0, f"Embedded manifest parity check failed:\n{res.stderr}\n{res.stdout}"
         )
 
+    def test_static_entry_chunk_graph_counts_bare_and_transitive_imports(self):
+        """Verify fetch_daily.get_static_entry_chunks traverses bare and nested static imports for budget accounting."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            chunks_dir = os.path.join(tmp_dir, "games", "chunks")
+            os.makedirs(chunks_dir, exist_ok=True)
+
+            entry_bytes = (
+                b'import{a}from"./chunks/chunk-DIRECT.js";'
+                b'import"./chunks/chunk-BARE.js";'
+                b'const lazy=()=>import("./chunks/modal-LAZY.js");'
+                b"console.log(a,lazy);\n"
+            )
+            direct_bytes = (
+                b'import{n}from"./chunk-NESTED-FROM.js";export const a=n+1;' + b"//pad-direct-" * 30
+            )
+            bare_bytes = b'import"./chunk-NESTED-BARE.js";window.__b=1;' + b"//pad-bare-" * 30
+            nested_from_bytes = b"export const n=41;" + b"//pad-nested-from-" * 40
+            nested_bare_bytes = b"window.__nb=2;" + b"//pad-nested-bare-" * 40
+            lazy_bytes = b"export const ignored=true;" + b"//pad-lazy-" * 50
+
+            with open(os.path.join(tmp_dir, "games", "footy-shell.min.js"), "wb") as f:
+                f.write(entry_bytes)
+            for name, payload in (
+                ("chunk-DIRECT.js", direct_bytes),
+                ("chunk-BARE.js", bare_bytes),
+                ("chunk-NESTED-FROM.js", nested_from_bytes),
+                ("chunk-NESTED-BARE.js", nested_bare_bytes),
+                ("modal-LAZY.js", lazy_bytes),
+            ):
+                with open(os.path.join(chunks_dir, name), "wb") as f:
+                    f.write(payload)
+
+            discovered = fetch_daily.get_static_entry_chunks(
+                entry_rel_path="games/footy-shell.min.js",
+                root_dir=tmp_dir,
+            )
+            self.assertEqual(
+                discovered,
+                [
+                    "chunk-BARE.js",
+                    "chunk-DIRECT.js",
+                    "chunk-NESTED-BARE.js",
+                    "chunk-NESTED-FROM.js",
+                ],
+                "get_static_entry_chunks must include bare and transitive static imports while excluding dynamic imports",
+            )
+
+            expected_raw = (
+                len(entry_bytes)
+                + len(direct_bytes)
+                + len(bare_bytes)
+                + len(nested_from_bytes)
+                + len(nested_bare_bytes)
+            )
+            expected_gz6 = sum(
+                len(gzip.compress(b, compresslevel=6))
+                for b in (
+                    entry_bytes,
+                    direct_bytes,
+                    bare_bytes,
+                    nested_from_bytes,
+                    nested_bare_bytes,
+                )
+            )
+            graph_raw = len(entry_bytes)
+            graph_gz6 = len(gzip.compress(entry_bytes, compresslevel=6))
+            for chunk_name in discovered:
+                with open(os.path.join(chunks_dir, chunk_name), "rb") as f:
+                    cbytes = f.read()
+                graph_raw += len(cbytes)
+                graph_gz6 += len(gzip.compress(cbytes, compresslevel=6))
+
+            self.assertEqual(graph_raw, expected_raw)
+            self.assertEqual(graph_gz6, expected_gz6)
+
     def test_footy_shell_bundle_budget_and_non_game_pages(self):
         """Verify games/footy-shell.min.js size budgets, Node vm parity with lobby/feedback, and adoption across all 65 non-game pages."""
         expected_v = fetch_daily.ASSET_VERSION
@@ -1870,14 +1945,17 @@ async function checkBundle(bundlePath, isEsm) {{
             ui_total_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
 
         shell_min_text = shell_min_bytes.decode("utf-8")
-        ui_min_text = ui_min_bytes.decode("utf-8")
-        shell_static_chunks = sorted(
-            set(re.findall(r'from"\./chunks/([^"]+\.js)"', shell_min_text))
+        shell_static_chunks = fetch_daily.get_static_entry_chunks(
+            entry_rel_path="games/footy-shell.min.js",
+            root_dir=ROOT_DIR,
         )
         shell_dynamic_chunks = sorted(
             set(re.findall(r'import\("\./chunks/([^"]+\.js)"\)', shell_min_text))
         )
-        ui_static_chunks = sorted(set(re.findall(r'from"\./chunks/([^"]+\.js)"', ui_min_text)))
+        ui_static_chunks = fetch_daily.get_static_entry_chunks(
+            entry_rel_path="games/footy-ui.min.js",
+            root_dir=ROOT_DIR,
+        )
 
         self.assertGreater(
             len(shell_static_chunks),

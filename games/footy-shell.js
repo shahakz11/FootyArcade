@@ -210,14 +210,6 @@
   const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
   const pickLocale = (map, l) =>
     map && typeof map === 'object' ? (map[getLocale(l)] ?? map.en ?? '') : '';
-  const formatLocaleNumber = (val, l) => {
-    const n = +val || 0;
-    try {
-      return n.toLocaleString(getLocaleMeta(l).intlLocale);
-    } catch {
-      return `${n}`;
-    }
-  };
   const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
   const isSpanishLocale = () => _i18n()?.isSpanish?.() ?? getLocale() === 'es';
 
@@ -303,8 +295,6 @@
   }
 
   const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
-  const ICON_COOKIE =
-    'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
   const ICON_EMOJI_EVENTS =
     'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
   const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
@@ -440,21 +430,6 @@
     return n;
   }
 
-  let _sfxS;
-  function playSfx(cue) {
-    if (getDisplayPrefs().sound === 'off') return;
-    if (typeof window < 'u' && window.FootySfx?.play) return cue && window.FootySfx.play(cue);
-    if (typeof document > 'u') return;
-    if (!_sfxS) {
-      _sfxS = $el('script');
-      const [base, q] = (runtimeState.entryScriptUrl || '/games/').split('#')[0].split('?');
-      _sfxS.src = `${base.replace(/[^/]+$/, '')}footy-sfx.min.js${q ? `?${q}` : ''}`;
-      _sfxS.onerror = () => (_sfxS = 0);
-      document.head?.appendChild?.(_sfxS);
-    }
-    if (cue) _sfxS.addEventListener?.('load', () => playSfx(cue), { once: true });
-  }
-
   function setDisplayPrefs(partial) {
     const next = _normalizePrefs({ ...getDisplayPrefs(), ...partial });
     try {
@@ -496,13 +471,6 @@
     let out = `${gridStr}`;
     if (p.contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
     return p.theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
-  }
-
-  function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-    let out = '';
-    for (let i = 0; i < maxScore; i++)
-      out += (i && i % 5 === 0 ? '\n' : '') + (i < score ? '🟩' : isPartial ? '🟨' : '⬛');
-    return remapEmojiGrid(out);
   }
 
   function getDisplayMode() {
@@ -1994,6 +1962,16 @@
     };
   })();
 
+  function showGuessError(msg, elOrId = 'error-message') {
+    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+    if (el) {
+      el.textContent = msg;
+      el.classList?.remove('hidden');
+    }
+    FootyAnnouncer.announce(msg, 'assertive');
+    return msg;
+  }
+
   function focusSafely(el) {
     if (!el?.focus) return false;
     try {
@@ -2006,16 +1984,6 @@
       }
     }
     return true;
-  }
-
-  function showGuessError(msg, elOrId = 'error-message') {
-    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-    if (el) {
-      el.textContent = msg;
-      el.classList?.remove('hidden');
-    }
-    FootyAnnouncer.announce(msg, 'assertive');
-    return msg;
   }
 
   // ────────────────────────────────────────────────────────
@@ -2596,6 +2564,48 @@
     }
   }
 
+  // ── Module: src/footy-ui/js/date-utils.js ──
+  // Minimal shared UTC date and active-streak read helpers
+
+  const _DATE_ARCADE_KEY = 'footy_v2_arcade_streak';
+  const _UTC_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const _MS_DAY = 864e5;
+
+  const parseUtcDate = (s) => {
+    const m = typeof s === 'string' && _UTC_RE.exec(s);
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  };
+
+  const utcDayDiff = (a, b) => {
+    const fa = parseUtcDate(a),
+      fb = parseUtcDate(b);
+    return fa !== null && fb !== null ? Math.round((fb - fa) / _MS_DAY) : null;
+  };
+
+  const shiftUtcDateStr = (s, d) => {
+    const ms = parseUtcDate(s);
+    return ms === null ? null : new Date(ms + d * _MS_DAY).toISOString().slice(0, 10);
+  };
+
+  const isDateProtected = (d, allowBanked) => {
+    const s = d && runtimeState._st?.readCached?.(_DATE_ARCADE_KEY)?.d;
+    return !!(
+      s &&
+      (s.frozenDates?.includes(d) ||
+        s.repairedDates?.includes(d) ||
+        (allowBanked && Number(s.freezes) > 0))
+    );
+  };
+
+  const getActiveStreak = (d) => {
+    const t = todayStr(),
+      k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
+    return k !== null &&
+      ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1), 1)))
+      ? d.streak
+      : 0;
+  };
+
   // ── Module: src/footy-ui/js/streak-core.js ──
   // Pure synchronous arcade streak state, freezes, and yesterday repair logic
 
@@ -2605,38 +2615,6 @@
   const STREAK_MILESTONES = Object.freeze([3, 7, 14, 30, 50, 100]);
 
   const _st = () => runtimeState._st || {};
-  const _UTC_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-  const _MS_DAY = 864e5;
-  const parseUtcDate = (s) => {
-    const m = typeof s === 'string' && _UTC_RE.exec(s);
-    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
-  };
-  const utcDayDiff = (a, b) => {
-    const fa = parseUtcDate(a),
-      fb = parseUtcDate(b);
-    return fa !== null && fb !== null ? Math.round((fb - fa) / _MS_DAY) : null;
-  };
-  const shiftUtcDateStr = (s, d) => {
-    const ms = parseUtcDate(s);
-    return ms === null ? null : new Date(ms + d * _MS_DAY).toISOString().slice(0, 10);
-  };
-  const isDateProtected = (d, allowBanked) => {
-    const s = d && _st().readCached?.(_ARCADE_KEY)?.d;
-    return !!(
-      s &&
-      (s.frozenDates?.includes(d) ||
-        s.repairedDates?.includes(d) ||
-        (allowBanked && Number(s.freezes) > 0))
-    );
-  };
-  const getActiveStreak = (d) => {
-    const t = todayStr(),
-      k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
-    return k !== null &&
-      ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1), 1)))
-      ? d.streak
-      : 0;
-  };
   const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
   const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
   const _trackStreakEvent = (name, saved, date_key, trigger_source) => {
@@ -3047,6 +3025,7 @@
 
   runtimeState._st = Object.assign(runtimeState._st || {}, {
     h: {
+      g: getArcadeStreakState,
       p: recordArcadeDailyPlay,
       y: isYesterdayArchivePlay,
       r: recordYesterdayRepair,
@@ -3055,6 +3034,12 @@
 
   // ── Module: src/footy-ui/js/storage.js ──
   // Persistent localStorage state, streaks, and archive in-progress tracking
+
+  const loadStreakCore = () =>
+    (runtimeState._st._ls ||= import('./streak-core.js').catch(() => {
+      runtimeState._st._ls = null;
+      return null;
+    }));
 
   // ────────────────────────────────────────────────────────
   // 5. FootyStorage — Namespaced localStorage per game
@@ -3539,19 +3524,20 @@
       ) {
         return withActiveStreak(d);
       }
-      const resolvedOutcome = outcome || (won ? 'win' : 'loss'),
+      const streakHooks = runtimeState._st?.h,
+        resolvedOutcome = outcome || (won ? 'win' : 'loss'),
         isDaily = !isPersistentPack && !archiveMode,
         isRepair =
           !isPersistentPack &&
           archiveMode &&
-          isYesterdayArchivePlay(gameId, puzzleNum, today, extra),
+          Boolean(streakHooks?.y?.(gameId, puzzleNum, today, extra)),
         preSaveMilestoneOpts =
           isDaily || isRepair
             ? {
                 preSaveRecord: {
                   gameId: scopedGameId,
                   record: cloneMain(d),
-                  arcadeStreak: getArcadeStreakState(),
+                  arcadeStreak: streakHooks?.g?.() || null,
                 },
                 repairedYesterday: isRepair,
               }
@@ -3560,7 +3546,10 @@
       let arcadeStreakUpdate = null;
 
       if (!archiveMode) {
-        if (isDaily) arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
+        if (isDaily) {
+          if (streakHooks?.p) arcadeStreakUpdate = streakHooks.p(recordDate);
+          else loadStreakCore().then((m) => m?.recordArcadeDailyPlay?.(recordDate));
+        }
         const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate),
           isConsecutiveDay =
             dayDiff === 1 ||
@@ -3599,7 +3588,14 @@
         : null;
       d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
       save(d);
-      if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
+      if (isRepair) arcadeStreakUpdate = streakHooks?.r?.(today) || null;
+      else if (!isPersistentPack && archiveMode && !streakHooks?.y) {
+        loadStreakCore().then(
+          (m) =>
+            m?.isYesterdayArchivePlay?.(gameId, puzzleNum, today, extra) &&
+            m.recordYesterdayRepair?.(today)
+        );
+      }
       const result = withActiveStreak(d);
       if (
         isDaily ||
@@ -4550,6 +4546,8 @@
   // ── Module: src/footy-ui/js/consent-ui.js ──
   // Secondary GDPR Cookie Consent Banner UI — loaded lazily when banner is shown
 
+  const ICON_COOKIE =
+    'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
   const BANNER_ID = 'fa-cookie-consent-banner';
 
   function _setMetrics(h, open) {
@@ -5579,7 +5577,7 @@
 
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
-    hasQueuedPageView = hasQueuedGameStart = false;
+    hasQueuedPageView = hasQueuedGameStart = runtimeState._qgs = false;
     preConsentHydrated = true;
     persistPreConsentQueue();
   }
@@ -5607,13 +5605,6 @@
     el.disabled === true ||
     !!el.hasAttribute?.('disabled') ||
     attr(el, 'aria-disabled') === 'true';
-
-  const toggleStartListeners = (method) => {
-    const doc = D();
-    doc?.[method]?.('click', detectGameStart, true);
-    doc?.[method]?.('keydown', detectGameStart, true);
-  };
-  const detachGameStartListeners = () => toggleStartListeners('removeEventListener');
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     const isOff = !!activeReplayItemMeta;
@@ -5660,6 +5651,7 @@
         persistPreConsentQueue();
         hasQueuedPageView ||= isPageView;
         hasQueuedGameStart ||= isStart;
+        runtimeState._qgs = hasQueuedGameStart;
       }
       return;
     }
@@ -5676,7 +5668,7 @@
       if (!skipStartGuard) {
         if (runtimeState.hasTrackedGameStart) return;
         runtimeState.hasTrackedGameStart = true;
-        detachGameStartListeners();
+        runtimeState._detachStart?.();
       }
     } else if (
       !skipStartGuard &&
@@ -5816,18 +5808,27 @@
     if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
   }
 
-  // Auto game start detection
-  function detectGameStart(e) {
-    if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
-    if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
-    const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
-    if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
-    const c = getConsent();
-    if (c === 'denied' || (c === null && hasQueuedGameStart)) return;
-    trackEvent('game_start');
+  // ── Language Switcher ────────────────────────────────────
+  function initLanguageSwitcher(containerId = 'lang-switcher') {
+    runtimeState._initDelegatedAnalytics?.();
+    const i = typeof FootyI18n < 'u' && FootyI18n,
+      container = i && $id(containerId);
+    if (!container || container.hasAttribute?.('data-preserve')) return;
+    container.innerHTML = i.renderLanguageSwitcher
+      ? i
+          .renderLanguageSwitcher()
+          .replace(/^<div[^>]*>|<\/div>$/g, '')
+          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
+      : getSupportedLocales()
+          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
+          .join('');
+    for (const link of container.querySelectorAll?.('a') || []) {
+      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
+    }
   }
 
-  const bindGameStartListeners = () => toggleStartListeners('addEventListener');
+  // ── Module: src/footy-ui/js/delegated-analytics.js ──
+  // Delegated click/toggle CTA, spoiler, marketing, archive-nav, and language-switch analytics
 
   const DAY_RE = /_d(\d+)\.html$/i;
 
@@ -5858,28 +5859,6 @@
       extraDetails: `surface: header_nav | direction: ${dir}`,
     });
   }
-
-  // ── Language Switcher ────────────────────────────────────
-  function initLanguageSwitcher(containerId = 'lang-switcher') {
-    runtimeState._initDelegatedAnalytics?.();
-    const i = typeof FootyI18n < 'u' && FootyI18n,
-      container = i && $id(containerId);
-    if (!container || container.hasAttribute?.('data-preserve')) return;
-    container.innerHTML = i.renderLanguageSwitcher
-      ? i
-          .renderLanguageSwitcher()
-          .replace(/^<div[^>]*>|<\/div>$/g, '')
-          .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-      : getSupportedLocales()
-          .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
-          .join('');
-    for (const link of container.querySelectorAll?.('a') || []) {
-      link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
-    }
-  }
-
-  // ── Module: src/footy-ui/js/delegated-analytics.js ──
-  // Delegated click/toggle CTA, spoiler, marketing, archive-nav, and language-switch analytics
 
   const ES_MODE_SLUGS = csv(
     'top-fichajes,destino-de-fichaje,maximos-goleadores,conexion-de-clubes,cadena-de-jugadores,jugo-con,pasaporte-fc,esto-y-aquello,cualquiera-menos,once-inicial,companeros,mas-o-menos'
@@ -8173,7 +8152,6 @@
   }
 
   const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
-  const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
 
   /* global IS_BACK_IN_TIME */
   function isLiveDailyGameRoute() {
@@ -8199,7 +8177,6 @@
 
   const noop = () => {};
   const isFn = (v) => typeof v === 'function';
-  const B_ID = 'fa-daily-rollover-banner';
 
   // ────────────────────────────────────────────────────────
   // Shared Daily Progress & UTC Midnight Countdown Helper
@@ -8457,9 +8434,29 @@
       isLiveDailyGameRoute,
       resolveGameUrl,
       resolveHubUrl,
-      initRolloverBanner: initDailyRolloverBanner,
+      initRolloverBanner: (opts) =>
+        runtimeState._initRolloverBanner ? runtimeState._initRolloverBanner(opts) : noop,
     };
   })();
+
+  const loadDailyProgressUi = _once(() => import('./daily-progress-ui.js'));
+
+  const autoInitSuggestions = () => {
+    if ($id('fa-game-suggestions') && globalThis.navigator?.onLine !== false) {
+      loadDailyProgressUi().then(
+        (m) => m.initGameSuggestions(),
+        () => {}
+      );
+    }
+  };
+
+  // ── Module: src/footy-ui/js/daily-progress-ui.js ──
+  // Daily rollover banner & game suggestions UI helpers (lazy-loaded on non-game shell pages)
+
+  const _dpWin = () => (typeof window < 'u' ? window : null);
+  const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
+  const _dpNoop = () => {};
+  const B_ID = 'fa-daily-rollover-banner';
 
   let stopDailyRolloverMonitor = null;
 
@@ -8468,7 +8465,7 @@
       stopDailyRolloverMonitor?.();
     } catch (_) {}
     stopDailyRolloverMonitor = null;
-    if (typeof document > 'u' || !win()) return noop;
+    if (typeof document > 'u' || !_dpWin()) return _dpNoop;
     const removeBanner = () => {
       const el = $id(B_ID);
       el?.remove ? el.remove() : el?.parentNode?.removeChild?.(el);
@@ -8477,7 +8474,7 @@
     const getMain = () => opts.container || document.querySelector?.('main');
     if (!opts.force && (!isLiveDailyGameRoute() || (!explicitStamped && !getMain()))) {
       removeBanner();
-      return noop;
+      return _dpNoop;
     }
 
     const stampedDate = explicitStamped || todayStr();
@@ -8504,7 +8501,7 @@
           extraDetails: `stamped_date: ${stampedDate} | live_date: ${liveDate}`,
           locale: getLocale(),
         });
-        opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : win()?.location?.reload?.();
+        opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : _dpWin()?.location?.reload?.();
       });
       on('#fa-rollover-dismiss-btn', () => {
         dismissedForDate = liveDate;
@@ -8536,6 +8533,7 @@
   let stopSuggestionsRollover = null;
 
   function initGameSuggestions(opts = {}) {
+    if (typeof document > 'u') return;
     const containerId = opts.containerId || 'fa-game-suggestions';
     const container = $id(containerId);
     if (!container) return;
@@ -8543,7 +8541,7 @@
     const resolvedCurrentGame =
       (typeof opts.currentGame === 'string' && opts.currentGame) ||
       container.getAttribute?.('data-current-game') ||
-      win()?.GAME_ID ||
+      _dpWin()?.GAME_ID ||
       '';
     const excludedGame =
       opts.excludeCurrentGame === false || opts.currentGame === null || opts.currentGame === ''
@@ -8608,7 +8606,7 @@
     );
   }
 
-  const autoInitSuggestions = () => initGameSuggestions();
+  runtimeState._initRolloverBanner = initDailyRolloverBanner;
 
   // ── Module: src/footy-ui/js/share-transport.js ──
   // Lightweight, zero-UI-dependency share transport, clipboard fallback, and UTM helper module.
@@ -9074,6 +9072,15 @@
 
   // ── Module: src/footy-ui/js/leaderboard.js ──
   // Global & Private Friend League Daily/Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
+
+  const formatLocaleNumber = (val, l) => {
+    const n = +val || 0;
+    try {
+      return n.toLocaleString({ en: 'en-US', es: 'es-ES', pt: 'pt-BR' }[getLocale(l)] || 'en-US');
+    } catch {
+      return `${n}`;
+    }
+  };
 
   const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
   const DAILY_LEADERBOARD_LEAGUES_KEY = 'fa_private_leagues_v1';

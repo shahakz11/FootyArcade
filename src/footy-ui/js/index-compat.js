@@ -1,7 +1,7 @@
 // Compatibility IIFE entrypoint for games/footy-ui.js.
 // Concatenated after all synchronous modules in FOOTY_UI_JS_MODULES by scripts/build_runtime.js.
 
-import { formatSolveTime, playSfx, isPendingLeagueLoad, buildEmojiGrid } from './core.js';
+import { formatSolveTime, isPendingLeagueLoad } from './core.js';
 import { fetchGasJson, pruneOverrideCache, syncPuzzleOverridesImpl } from './gas-client.js';
 import { mountHeaderOverflowMenu } from './header-overflow.js';
 import { runtimeState, varState, resetVarState } from './state.js';
@@ -21,9 +21,9 @@ import {
 import { FootyCatalog } from './catalog.js';
 import {
   FootyAnnouncer,
+  showGuessError,
   moveFocusSafely,
   preserveFocusOnRemoval,
-  showGuessError,
 } from './accessibility.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import {
@@ -42,13 +42,10 @@ import {
   initGameNote,
   shakeElement,
   createSolveTimer,
+  playSfx,
+  buildEmojiGrid,
 } from './lives.js';
-import {
-  getActiveGameMetadata,
-  isPassAndPlayActive,
-  trackEvent,
-  bindGameStartListeners,
-} from './analytics.js';
+import { getActiveGameMetadata, isPassAndPlayActive, trackEvent } from './analytics.js';
 import { trackOutreachReferralLanding } from './outreach-referral.js';
 import {
   submitFeedbackPayload,
@@ -162,6 +159,7 @@ import { showFeedback, startVarReview } from './var.js';
 import { FootyModal, confirmModal, spawnWinConfetti } from './modal.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
+  bindGameStartListeners,
   createAutoInitHowToPlay,
   createAutoInitChallenge,
   mountOpenChallengeTrigger,

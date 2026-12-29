@@ -18,9 +18,7 @@ import {
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
   formatSolveTime,
-  playSfx,
   isPendingLeagueLoad,
-  buildEmojiGrid,
 } from './core.js';
 import { runtimeState, varState, resetVarState } from './state.js';
 import {
@@ -58,18 +56,15 @@ import {
   initGameNote,
   shakeElement,
   createSolveTimer,
+  playSfx,
+  buildEmojiGrid,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
-import {
-  getActiveGameMetadata,
-  isPassAndPlayActive,
-  trackEvent,
-  bindGameStartListeners,
-} from './analytics.js';
-import { initGameSuggestions, initDailyRolloverBanner } from './daily-progress.js';
+import { getActiveGameMetadata, isPassAndPlayActive, trackEvent } from './analytics.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
+  bindGameStartListeners,
   createAutoInitHowToPlay,
   createAutoInitChallenge,
   mountOpenChallengeTrigger,
@@ -101,6 +96,11 @@ const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
+const _importDailyProgressUi = _once(() => import('./daily-progress-ui.js'));
+const loadDailyProgressUi = () =>
+  _isOnline()
+    ? _importDailyProgressUi()
+    : Promise.resolve({ initGameSuggestions: _noop, initDailyRolloverBanner: _noop });
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 (runtimeState._st = runtimeState._st || {}).l = loadModal;
@@ -280,11 +280,11 @@ bootstrapFootyRuntime(
     CHALLENGE_SCHEMA_VERSION: 2,
     CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
     _loadChallenge: loadChallenge,
-    initGameSuggestions,
     renderOutcomeBadge,
     playSfx,
   },
   [
+    [loadDailyProgressUi, 'initGameSuggestions'],
     [
       _once(() => import('./daily-scorecard-share.js')),
       'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
@@ -390,8 +390,15 @@ bootstrapFootyRuntime(
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();
-      initGameSuggestions();
-      initDailyRolloverBanner();
+      bootLazyModules([
+        [
+          loadDailyProgressUi,
+          (m) => {
+            m.initGameSuggestions?.();
+            m.initDailyRolloverBanner?.();
+          },
+        ],
+      ]);
     }
   },
   true

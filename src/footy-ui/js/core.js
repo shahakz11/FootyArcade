@@ -1,5 +1,5 @@
 // Core DOM helpers, configuration, i18n lookup, and shared formatting utilities
-import { runtimeState } from './state.js';
+export { playSfx } from './sfx.js';
 
 export const $id = (s) => document.getElementById(s);
 export const $el = (t) => document.createElement(t);
@@ -129,14 +129,6 @@ const getLocaleMeta = (l) => {
 export const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
 export const pickLocale = (map, l) =>
   map && typeof map === 'object' ? (map[getLocale(l)] ?? map.en ?? '') : '';
-export const formatLocaleNumber = (val, l) => {
-  const n = +val || 0;
-  try {
-    return n.toLocaleString(getLocaleMeta(l).intlLocale);
-  } catch {
-    return `${n}`;
-  }
-};
 export const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
 export const isSpanishLocale = () => _i18n()?.isSpanish?.() ?? getLocale() === 'es';
 
@@ -222,8 +214,6 @@ export function scrollToElement(el, opts) {
 }
 
 export const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
-export const ICON_COOKIE =
-  'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
 export const ICON_EMOJI_EVENTS =
   'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
 export const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
@@ -357,21 +347,6 @@ export function applyDisplayPrefs(prefs) {
   return n;
 }
 
-let _sfxS;
-export function playSfx(cue) {
-  if (getDisplayPrefs().sound === 'off') return;
-  if (typeof window < 'u' && window.FootySfx?.play) return cue && window.FootySfx.play(cue);
-  if (typeof document > 'u') return;
-  if (!_sfxS) {
-    _sfxS = $el('script');
-    const [base, q] = (runtimeState.entryScriptUrl || '/games/').split('#')[0].split('?');
-    _sfxS.src = `${base.replace(/[^/]+$/, '')}footy-sfx.min.js${q ? `?${q}` : ''}`;
-    _sfxS.onerror = () => (_sfxS = 0);
-    document.head?.appendChild?.(_sfxS);
-  }
-  if (cue) _sfxS.addEventListener?.('load', () => playSfx(cue), { once: true });
-}
-
 export function setDisplayPrefs(partial) {
   const next = _normalizePrefs({ ...getDisplayPrefs(), ...partial });
   try {
@@ -415,13 +390,6 @@ export function remapEmojiGrid(gridStr) {
   return p.theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
 }
 
-export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-  let out = '';
-  for (let i = 0; i < maxScore; i++)
-    out += (i && i % 5 === 0 ? '\n' : '') + (i < score ? '🟩' : isPartial ? '🟨' : '⬛');
-  return remapEmojiGrid(out);
-}
-
 export function getDisplayMode() {
   try {
     if (
@@ -439,3 +407,10 @@ export {
   initPwaBoot,
   consumeBufferedInstallPrompt,
 } from './pwa-prompt-buffer.js';
+export {
+  parseUtcDate,
+  utcDayDiff,
+  shiftUtcDateStr,
+  isDateProtected,
+  getActiveStreak,
+} from './date-utils.js';

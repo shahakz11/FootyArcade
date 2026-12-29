@@ -1,5 +1,14 @@
 // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
-import { $id, $el, FEEDBACK_WEBHOOK_URL, getLocale, uiT, _tKey, playSfx } from './core.js';
+import { $id, $el, FEEDBACK_WEBHOOK_URL, getLocale, uiT, _tKey, remapEmojiGrid } from './core.js';
+import { playSfx } from './sfx.js';
+export { playSfx } from './sfx.js';
+
+export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
+  let out = '';
+  for (let i = 0; i < maxScore; i++)
+    out += (i && i % 5 === 0 ? '\n' : '') + (i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+  return remapEmojiGrid(out);
+}
 import { isPlayerMatch, normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer } from './accessibility.js';

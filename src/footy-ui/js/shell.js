@@ -35,46 +35,10 @@ if (_entryUrl) {
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _g = globalThis;
 const _noop = () => {};
-const _i18n = () => window?.FootyI18n;
-const _i18nSrc = (kind) => {
-  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
-  const ex = document?.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
-  return ex
-    ? ex.replace('i18n-shell.', `i18n-${kind}.`)
-    : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
-};
-const _loadI18n = (kind, check) =>
-  new Promise((res, rej) => {
-    const d = document;
-    if (!d?.head || !_g.HTMLScriptElement) return rej();
-    const s = d.createElement('script');
-    let done;
-    const end = (ok) => {
-      if (done) return;
-      done = 1;
-      clearTimeout(t);
-      s.remove?.();
-      (ok === 1 && (!check || check()) ? res : rej)();
-    };
-    const t = setTimeout(end, 3e3);
-    s.src = _i18nSrc(kind);
-    s.async = 1;
-    s.onload = () => end(1);
-    s.onerror = end;
-    d.head.appendChild(s);
-  });
-const _loadShell = _once(() => _loadI18n('shell', _i18n));
-const _loadModals = _once(() => _loadI18n('modals'));
-const _ensureI18n = async () => {
-  if (!_i18n()) await _loadShell().catch(_noop);
-  const i = _i18n();
-  if (
-    i &&
-    !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn &&
-    (_g.navigator?.onLine !== false || (await _g.caches?.match?.(_i18nSrc('modals')).catch(_noop)))
-  )
-    await _loadModals().catch(_noop);
-};
+const loadI18nLoader = _once(() => import('./shell-i18n-loader.js'));
+const _loadI18n = (kind) =>
+  loadI18nLoader().then((m) => m.loadShellI18nBundle(kind, resolveActiveLocale()), _noop);
+const _ensureI18n = () => _loadI18n('shell').then(() => _loadI18n('modals'));
 const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
 const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, err);
 runtimeState._loadDialog = _once(() => import('./dialog.js'));

@@ -28,6 +28,7 @@ const stripMod = (rel) =>
     .replace(/^\s*export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"];\s*$/gm, '')
     .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
 const remindersCode = stripMod('src/footy-ui/js/reminders.js');
+const dateUtilsCode = stripMod('src/footy-ui/js/date-utils.js');
 const streakCoreCode = stripMod('src/footy-ui/js/streak-core.js');
 const arcadeStreakCode = stripMod('src/footy-ui/js/arcade-streak.js');
 const backupCode = stripMod('src/footy-ui/js/backup.js');
@@ -388,6 +389,7 @@ function createHarness(opts = {}) {
       const FootyAnnouncer = { announce: () => {} };
       const trackEvent = () => {};
       ${remindersCode}
+      ${dateUtilsCode}
       ${streakCoreCode}
       ${arcadeStreakCode}
       ${backupCode}
