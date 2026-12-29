@@ -2682,7 +2682,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 g_guard.assert_no_errors(f"pt game hydration {route}")
 
     def test_mobile_pt_lobby_overflow_and_layout_stability(self):
-        """/pt/index.html renders all 12 static /pt/games/*.html cards with zero overflow and zero runtime errors at 320x568 and 390x667."""
+        """/pt/index.html renders all 12 /pt/games/*.html cards with zero overflow and zero runtime errors at 320x568 and 390x667."""
         viewports = (
             {"width": 320, "height": 568},
             {"width": 390, "height": 667},
@@ -2701,15 +2701,14 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     f"/pt/index.html ({vp_label}): expected HTTP 200, got {resp.status}",
                 )
                 page.locator("#fa-settings-btn").wait_for(state="visible", timeout=5000)
+                self._wait_for_lobby_cards(page, 12)
 
                 pt_state = page.evaluate(
                     """() => ({
                         scrollWidth: document.documentElement.scrollWidth,
                         innerWidth: window.innerWidth,
                         cards: Array.from(
-                            document.querySelectorAll(
-                                'section[aria-labelledby="pt-games-heading"] a[href^="/pt/games/"]'
-                            )
+                            document.querySelectorAll('#games-grid a[data-card-primary]')
                         ).map((el) => el.getAttribute('href') || ''),
                     })"""
                 )
