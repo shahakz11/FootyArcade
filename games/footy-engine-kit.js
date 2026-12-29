@@ -14,8 +14,23 @@
   const isStr = (v) => typeof v === 'string';
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
   const loc = (k, fb, vars) => (window.FootyI18n?.tr ? window.FootyI18n.tr(k, fb, vars) : fb);
-  const isEsLocale = () =>
-    window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
+  const getLocale = () => {
+    const raw =
+      window.FootyI18n?.getLang?.() ||
+      (window.FootyI18n?.isPortuguese?.()
+        ? 'pt'
+        : (window.FootyI18n?.isSpanish?.() ?? window.FootyUI?.isSpanishLocale?.())
+          ? 'es'
+          : window.FootyUI?.getLocale?.() ||
+            (typeof document !== 'undefined' ? document.documentElement?.lang : '') ||
+            /^\/(pt|es)(?:\/|$)/i.exec(window.location?.pathname || '')?.[1] ||
+            '');
+    const c = String(raw || '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 2);
+    return c === 'pt' || c === 'es' ? c : 'en';
+  };
   const mk = (tag, cls, txt, parent, id) => {
     const n = document.createElement(tag);
     if (id) n.id = id;
@@ -661,29 +676,46 @@
    * rarity_badge_missed_sr, rarity_badge_pick_sr, rarity_badge_pick_live_sr,
    * rarity_badge_popular_live_sr, rarity_badge_rarest_live_sr.
    */
+  const RARITY_TIPS = {
+    en: [
+      'Most popular today ({w}%)',
+      'Rarest possible ({w}%)',
+      'Picked by {w}% today (lower is rarer)',
+      'Most popular ({w})',
+      'Rarest possible ({w})',
+      'Missed slot (+{w})',
+      'Rarity: {w} (lower is rarer)',
+    ],
+    es: [
+      'Más popular hoy ({w}%)',
+      'Más raro posible ({w}%)',
+      'Elegido por el {w}% hoy (menor es más raro)',
+      'Más popular ({w})',
+      'Más raro posible ({w})',
+      'Casilla fallada (+{w})',
+      'Rareza: {w} (menor es más raro)',
+    ],
+    pt: [
+      'Mais popular hoje ({w}%)',
+      'Mais raro possível ({w}%)',
+      'Escolhido por {w}% hoje (menor é mais raro)',
+      'Mais popular ({w})',
+      'Mais raro possível ({w})',
+      'Vaga perdida (+{w})',
+      'Raridade: {w} (menor é mais raro)',
+    ],
+  };
+
   function getRarityBadgeMeta(weight, variant, isLive) {
-    const isEs = isEsLocale();
+    const tips = RARITY_TIPS[getLocale()] || RARITY_TIPS.en;
+    const tip = (i) => tips[i].replace('{w}', weight);
     if (isLive && variant !== 'missed') {
       const cfg =
         variant === 'popular'
-          ? [
-              'popular',
-              isEs ? `Más popular hoy (${weight}%)` : `Most popular today (${weight}%)`,
-              `Most popular pick today, ${weight}% of players`,
-            ]
+          ? ['popular', tip(0), `Most popular pick today, ${weight}% of players`]
           : variant === 'rarest'
-            ? [
-                'rarest',
-                isEs ? `Más raro posible (${weight}%)` : `Rarest possible (${weight}%)`,
-                `Rarest pick, ${weight}% of players`,
-              ]
-            : [
-                'pick',
-                isEs
-                  ? `Elegido por el ${weight}% hoy (menor es más raro)`
-                  : `Picked by ${weight}% today (lower is rarer)`,
-                `Picked by ${weight}% of players today, lower is rarer`,
-              ];
+            ? ['rarest', tip(1), `Rarest pick, ${weight}% of players`]
+            : ['pick', tip(2), `Picked by ${weight}% of players today, lower is rarer`];
       return {
         toneClass: `fa-pick-rarity-badge--${cfg[0]}`,
         title: cfg[1],
@@ -693,30 +725,12 @@
     const rs = `rarity score ${weight}`;
     const cfg =
       variant === 'popular'
-        ? [
-            'popular',
-            isEs ? `Más popular (${weight})` : `Most popular (${weight})`,
-            `Most popular ${rs}`,
-          ]
+        ? ['popular', tip(3), `Most popular ${rs}`]
         : variant === 'rarest'
-          ? [
-              'rarest',
-              isEs ? `Más raro posible (${weight})` : `Rarest possible (${weight})`,
-              `Rarest possible ${rs}`,
-            ]
+          ? ['rarest', tip(4), `Rarest possible ${rs}`]
           : variant === 'missed'
-            ? [
-                'missed',
-                isEs ? `Casilla fallada (+${weight})` : `Missed slot (+${weight})`,
-                `Missed slot penalty ${weight}`,
-              ]
-            : [
-                'pick',
-                isEs
-                  ? `Rareza: ${weight} (menor es más raro)`
-                  : `Rarity: ${weight} (lower is rarer)`,
-                `Rarity score ${weight}, lower is rarer`,
-              ];
+            ? ['missed', tip(5), `Missed slot penalty ${weight}`]
+            : ['pick', tip(6), `Rarity score ${weight}, lower is rarer`];
     return {
       toneClass: `fa-pick-rarity-badge--${cfg[0]}`,
       title: cfg[1],
@@ -761,14 +775,12 @@
     }`;
   const benchWeightCls = (r) =>
     `font-mono font-bold shrink-0 ${r ? 'text-accent' : 'text-on-surface-variant'}`;
-  const benchTitle = (r) =>
-    isEsLocale()
-      ? r
-        ? 'Más Raro Posible'
-        : 'Más Popular'
-      : r
-        ? 'Rarest Possible'
-        : 'Most Popular';
+  const BENCH_TITLES = {
+    en: ['Most Popular', 'Rarest Possible'],
+    es: ['Más Popular', 'Más Raro Posible'],
+    pt: ['Mais Popular', 'Mais Raro Possível'],
+  };
+  const benchTitle = (r) => (BENCH_TITLES[getLocale()] || BENCH_TITLES.en)[r ? 1 : 0];
 
   function createCandidateBenchmarksStrip(b, opts) {
     if ((!b?.mostPopular && !b?.rarestPossible) || !hasDom()) return null;

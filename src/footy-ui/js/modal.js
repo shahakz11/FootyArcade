@@ -1873,11 +1873,21 @@ export function FootyModal(cfg, facade) {
           }
           let repairStripHtml = '';
           if (showModalRepairStrip && repairTarget?.href) {
-            const repairPrompt = uiT(
-              'streak_modal_repair_prompt',
-              { count: metrics.recoverableStreak },
-              `Restore your ${metrics.recoverableStreak}-day streak`
-            );
+            const repairPrompt =
+              typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+                ? FootyI18n.trPlural(
+                    'streak_modal_repair_prompt',
+                    metrics.recoverableStreak,
+                    `Restore your ${metrics.recoverableStreak}-day streak`,
+                    { count: metrics.recoverableStreak }
+                  )
+                : uiT(
+                    Number(metrics.recoverableStreak) === 1
+                      ? 'streak_modal_repair_prompt_one'
+                      : 'streak_modal_repair_prompt',
+                    { count: metrics.recoverableStreak },
+                    `Restore your ${metrics.recoverableStreak}-day streak`
+                  );
             const repairCtaLabel = uiT('streak_modal_repair_cta', 'Repair Yesterday');
             repairStripHtml =
               `<div id="modal-arcade-repair-strip" class="fa-modal-repair-strip" data-comeback-status="repair_available" role="status">` +

@@ -585,7 +585,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       label: isDay
         ? d === 1
           ? _tKey('bit_yest', 'Yesterday')
-          : _tKey('bit_days', `${d} days ago`, { d })
+          : _tKey('bit_days', `${d} days ago`, { d }, lang)
         : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
       href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
       gameId,

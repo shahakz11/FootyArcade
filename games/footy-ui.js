@@ -6301,7 +6301,7 @@
         label: isDay
           ? d === 1
             ? _tKey('bit_yest', 'Yesterday')
-            : _tKey('bit_days', `${d} days ago`, { d })
+            : _tKey('bit_days', `${d} days ago`, { d }, lang)
           : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
         href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
         gameId,
@@ -11241,9 +11241,65 @@
   let pendingSettleTimer = null;
   let pendingPuzzleTimer = null;
   let dialogListenerWin = null;
+  let pwaI18nPromise = null;
+  let pwaI18nLang = '';
+  let pendingBannerI18n = false;
+  let pendingIosSheetI18n = false;
 
   const MODAL_SETTLE_DELAY_MS = 300;
   const PUZZLE_COMPLETE_DEFER_MS = 150;
+  const PWA_I18N_TIMEOUT_MS = 3000;
+
+  function hasPwaI18nKeys(lang) {
+    const dict = typeof window !== 'undefined' && window.FootyI18n?.TRANSLATIONS?.[lang];
+    return Boolean(dict && dict.pwa_banner_desc && dict.pwa_ios_desc);
+  }
+
+  function needsPwaI18nLoad() {
+    if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
+    const lang = getLocale();
+    if (hasPwaI18nKeys(lang)) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (typeof document === 'undefined' || !document.head || !globalThis.HTMLScriptElement) {
+      return false;
+    }
+    return true;
+  }
+
+  function ensurePwaI18n() {
+    if (!needsPwaI18nLoad()) return Promise.resolve(true);
+    const lang = getLocale();
+    if (pwaI18nPromise && pwaI18nLang === lang) return pwaI18nPromise;
+    pwaI18nLang = lang;
+    pwaI18nPromise = new Promise((resolve) => {
+      const d = document;
+      const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+      const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+      const s = d.createElement('script');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        s.remove?.();
+        const loaded = hasPwaI18nKeys(lang);
+        if (!loaded) {
+          pwaI18nPromise = null;
+          pwaI18nLang = '';
+        }
+        resolve(loaded);
+      };
+      const timer = setTimeout(finish, PWA_I18N_TIMEOUT_MS);
+      s.src = ex
+        ? ex.replace('i18n-shell.', 'i18n-modals.')
+        : `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
+      s.async = true;
+      s.onload = finish;
+      s.onerror = finish;
+      d.head.appendChild(s);
+    });
+    return pwaI18nPromise;
+  }
 
   function isBlockingModalOpen() {
     if (FootyDialog?.isOpen?.()) return true;
@@ -11448,8 +11504,17 @@
     return guidance;
   }
 
-  function showIOSInstallSheet(opts = {}) {
+  function showIOSInstallSheet(opts = {}, skipI18nLoad = false) {
     if ($id('fa-pwa-ios-modal')) return;
+    if (!skipI18nLoad && needsPwaI18nLoad()) {
+      if (pendingIosSheetI18n) return;
+      pendingIosSheetI18n = true;
+      ensurePwaI18n().then(() => {
+        pendingIosSheetI18n = false;
+        showIOSInstallSheet(opts, true);
+      });
+      return;
+    }
     const fromManual = Boolean(opts?.fromManual);
     const entrySource =
       typeof opts?.entrySource === 'string'
@@ -11538,7 +11603,7 @@
     });
   }
 
-  function mountPWABanner() {
+  function mountPWABanner(skipI18nLoad = false) {
     if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
       pendingBannerDisplay = false;
       clearPendingSettleTimer();
@@ -11546,6 +11611,15 @@
     }
     if (isBlockingModalOpen()) {
       queuePendingPWABanner();
+      return;
+    }
+    if (!skipI18nLoad && needsPwaI18nLoad()) {
+      if (pendingBannerI18n) return;
+      pendingBannerI18n = true;
+      ensurePwaI18n().then(() => {
+        pendingBannerI18n = false;
+        mountPWABanner(true);
+      });
       return;
     }
     pendingBannerDisplay = false;
@@ -11651,6 +11725,7 @@
     trackEvent('pwa_install_click', meta);
 
     if (deferredInstallPrompt) {
+      if (needsPwaI18nLoad()) ensurePwaI18n();
       const promptEvent = deferredInstallPrompt;
       deferredInstallPrompt = null;
       lastInstallMethod = 'native_prompt';
@@ -11666,6 +11741,12 @@
           return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
         })
         .catch(() => {
+          if (needsPwaI18nLoad()) {
+            return ensurePwaI18n().then(() => {
+              showPWAFallbackGuidance();
+              return { status: 'fallback_toast' };
+            });
+          }
           showPWAFallbackGuidance();
           return { status: 'fallback_toast' };
         })
@@ -11675,10 +11756,22 @@
     }
 
     if (isIOSDevice()) {
-      showIOSInstallSheet({ entrySource, fromManual: true });
+      if (needsPwaI18nLoad()) {
+        return ensurePwaI18n().then(() => {
+          showIOSInstallSheet({ entrySource, fromManual: true }, true);
+          return { status: 'ios_sheet' };
+        });
+      }
+      showIOSInstallSheet({ entrySource, fromManual: true }, true);
       return Promise.resolve({ status: 'ios_sheet' });
     }
 
+    if (needsPwaI18nLoad()) {
+      return ensurePwaI18n().then(() => {
+        showPWAFallbackGuidance();
+        return { status: 'fallback_toast' };
+      });
+    }
     showPWAFallbackGuidance();
     return Promise.resolve({ status: 'fallback_toast' });
   }
@@ -11738,6 +11831,7 @@
       window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.addEventListener('appinstalled', handleAppInstalled);
     }
+    if (needsPwaI18nLoad()) ensurePwaI18n();
     ensureDialogChangeListener();
     if (typeof runtimeState !== 'undefined' && runtimeState) {
       runtimeState._pc = handlePuzzleCompleted;
@@ -12247,8 +12341,10 @@
   // ── Module: src/footy-ui/js/daily-progress.js ──
   // Shared Daily Progress, UTC Midnight Countdown, and Game Suggestions
 
+  const win = () => (typeof window < 'u' ? window : null);
+
   function getActiveLeagueContext() {
-    const lm = typeof window < 'u' && window.FootyLeagueMode;
+    const lm = win()?.FootyLeagueMode;
     const slug = lm?.active?.slug;
     if (!slug) return null;
     const modes = lm.LEAGUE_MODES?.[slug];
@@ -12268,33 +12364,29 @@
 
   /* global IS_BACK_IN_TIME */
   function isLiveDailyGameRoute() {
-    if (typeof window > 'u' || typeof document > 'u') return false;
-    const { pathname = '', search = '' } = window.location || {};
+    const w = win();
+    if (!w || typeof document > 'u') return false;
+    const { pathname = '', search = '' } = w.location || {};
     return (
       `${pathname}`.includes('/games/') &&
       !/_d\d+\.html$/i.test(pathname) &&
-      window.IS_BACK_IN_TIME !== true &&
+      w.IS_BACK_IN_TIME !== true &&
       !(typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true) &&
-      !window.FootyLeagueMode?.active &&
-      !/[?&]league=/.test(search) &&
-      !window.FootyPassAndPlay?.active &&
-      !/[?&]mode=pass-and-play\b/i.test(search)
+      !w.FootyLeagueMode?.active &&
+      !w.FootyPassAndPlay?.active &&
+      !/[?&](?:league=|mode=pass-and-play\b)/i.test(search)
     );
   }
 
   const isIsoDate = (v) => parseUtcDate(v) !== null;
 
-  function readStampedPuzzleDate(explicitDate) {
-    return (
-      [
-        explicitDate,
-        typeof window < 'u' && window.PUZZLE_DATE,
-        typeof PUZZLE_DATE < 'u' && PUZZLE_DATE,
-      ].find(isIsoDate) || ''
-    );
-  }
+  const readStampedPuzzleDate = (explicitDate) =>
+    [explicitDate, win()?.PUZZLE_DATE, typeof PUZZLE_DATE < 'u' && PUZZLE_DATE].find(isIsoDate) ||
+    '';
 
   const noop = () => {};
+  const isFn = (v) => typeof v === 'function';
+  const B_ID = 'fa-daily-rollover-banner';
 
   // ────────────────────────────────────────────────────────
   // Shared Daily Progress & UTC Midnight Countdown Helper
@@ -12317,22 +12409,18 @@
       utcDay(nowInput) > getStampedDate(explicitDate);
 
     function notifyEntry(entry, liveDate) {
-      if (liveDate <= entry.lastDate) return false;
-      const prev = entry.lastDate;
-      entry.lastDate = liveDate;
+      if (liveDate <= entry.l) return false;
+      const prev = entry.l;
+      entry.l = liveDate;
       try {
-        entry.cb(liveDate, prev, entry.stampedDate);
+        entry.c(liveDate, prev, entry.s);
       } catch (_) {}
       return true;
     }
 
     function checkRollover(nowInput) {
       const liveDate = utcDay(nowInput);
-      let notified = false;
-      for (const entry of [...rolloverSubscribers]) {
-        if (notifyEntry(entry, liveDate)) notified = true;
-      }
-      return notified;
+      return [...rolloverSubscribers].reduce((n, e) => notifyEntry(e, liveDate) || n, false);
     }
 
     const handleVisibilityChange = () => {
@@ -12360,14 +12448,14 @@
       listenersBound = on;
       const fn = `${on ? 'add' : 'remove'}EventListener`;
       if (typeof document < 'u') document[fn]?.('visibilitychange', handleVisibilityChange);
-      if (typeof window < 'u') window[fn]?.('pageshow', checkRollover);
+      win()?.[fn]?.('pageshow', checkRollover);
     }
 
     function subscribeRollover(cb, opts = {}) {
-      if (typeof cb !== 'function') return noop;
+      if (!isFn(cb)) return noop;
       const stampedDate = getStampedDate(opts.puzzleDate);
       const liveDate = todayStr();
-      const entry = { cb, stampedDate, lastDate: opts.immediate ? stampedDate : liveDate };
+      const entry = { c: cb, s: stampedDate, l: opts.immediate ? stampedDate : liveDate };
       rolloverSubscribers.add(entry);
       setLifecycleListeners(true);
       syncMonitor();
@@ -12379,11 +12467,10 @@
       };
     }
 
-    const getMsUntilUtcMidnight = (nowInput) =>
-      864e5 - (((+toNow(nowInput) % 864e5) + 864e5) % 864e5);
+    const getMsUntilUtcMidnight = (nowInput) => 864e5 - (+toNow(nowInput) % 864e5);
 
     function formatUtcCountdown(nowInput) {
-      const s = Math.floor(getMsUntilUtcMidnight(nowInput) / 1000);
+      const s = (getMsUntilUtcMidnight(nowInput) / 1e3) | 0;
       return [s / 3600, (s % 3600) / 60, s % 60]
         .map((n) => String(n | 0).padStart(2, '0'))
         .join(':');
@@ -12391,7 +12478,7 @@
 
     function startUtcCountdown(onTick, opts = 1000, onRollover = null) {
       const rawMs = opts?.intervalMs ?? opts;
-      const rolloverCb = typeof opts === 'function' ? opts : (opts?.onRollover ?? onRollover);
+      const rolloverCb = isFn(opts) ? opts : (opts?.onRollover ?? onRollover);
 
       let lastDateStr = todayStr();
       onTick?.(formatUtcCountdown());
@@ -12401,13 +12488,13 @@
       syncMonitor(1);
       const timerId = setInterval(
         () => {
-          const now = new Date();
+          const now = Date.now();
           const cur = utcDay(now);
           onTick?.(formatUtcCountdown(now));
           if (cur !== lastDateStr) {
             const prev = lastDateStr;
             lastDateStr = cur;
-            if (typeof rolloverCb === 'function') rolloverCb(cur, prev);
+            if (isFn(rolloverCb)) rolloverCb(cur, prev);
           }
           if (rolloverSubscribers.size) checkRollover(now);
         },
@@ -12426,7 +12513,7 @@
 
     const resolveLocale = (opts = {}) => getLocale(opts.lang || opts.locale);
 
-    const winPath = () => (typeof window < 'u' && String(window.location?.pathname || '')) || '';
+    const winPath = () => String(win()?.location?.pathname || '');
 
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
@@ -12455,10 +12542,11 @@
         opts.league ?? (context === 'game' ? getActiveLeagueContext()?.slug || '' : '');
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
-      if (context === 'game') {
-        return `${/^\/(?:[a-z]{2}\/ligas|leagues)\//i.test(winPath()) ? `${prefix}/games/` : ''}${file}${suffix}`;
-      }
-      return `${prefix}/games/${file}${suffix}`;
+      const gamesBase =
+        context === 'game' && !/^\/(?:[a-z]{2}\/ligas|leagues)\//i.test(winPath())
+          ? ''
+          : `${prefix}/games/`;
+      return `${gamesBase}${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
@@ -12567,10 +12655,10 @@
       stopDailyRolloverMonitor?.();
     } catch (_) {}
     stopDailyRolloverMonitor = null;
-    if (typeof document > 'u' || typeof window > 'u') return noop;
+    if (typeof document > 'u' || !win()) return noop;
     const removeBanner = () => {
-      const el = $id('fa-daily-rollover-banner');
-      el && (el.remove ? el.remove() : el.parentNode?.removeChild?.(el));
+      const el = $id(B_ID);
+      el?.remove ? el.remove() : el?.parentNode?.removeChild?.(el);
     };
     const explicitStamped = readStampedPuzzleDate(opts.puzzleDate);
     const getMain = () => opts.container || document.querySelector?.('main');
@@ -12583,9 +12671,9 @@
     let dismissedForDate = '';
 
     const renderBanner = (liveDate) => {
-      if ($id('fa-daily-rollover-banner')) return;
+      if ($id(B_ID)) return;
       const b = $el('aside');
-      b.id = 'fa-daily-rollover-banner';
+      b.id = B_ID;
       b.className = 'fa-rollover-banner';
       b.setAttribute('role', 'status');
       b.setAttribute('aria-live', 'polite');
@@ -12596,16 +12684,16 @@
         `<div class="fa-rollover-banner-actions"><button type="button" id="fa-rollover-refresh-btn" class="fa-rollover-banner-cta">${faIconSvg(ICON_REFRESH, 15, 'shrink-0')}<span>${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</span></button>` +
         `<button type="button" id="fa-rollover-dismiss-btn" class="fa-rollover-banner-dismiss" aria-label="${escapeStatsHtml(uiT('rollover_dismiss', 'Dismiss'))}">${faIconSvg(ICON_CLOSE, 16, 'shrink-0')}</button></div>`;
 
-      b.querySelector?.('#fa-rollover-refresh-btn')?.addEventListener?.('click', () => {
+      const on = (sel, fn) => b.querySelector?.(sel)?.addEventListener?.('click', fn);
+      on('#fa-rollover-refresh-btn', () => {
         trackEvent('daily_rollover_banner_refresh', {
           date_key: stampedDate,
           extraDetails: `stamped_date: ${stampedDate} | live_date: ${liveDate}`,
           locale: getLocale(),
         });
-        opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : window.location?.reload?.();
+        opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : win()?.location?.reload?.();
       });
-
-      b.querySelector?.('#fa-rollover-dismiss-btn')?.addEventListener?.('click', () => {
+      on('#fa-rollover-dismiss-btn', () => {
         dismissedForDate = liveDate;
         removeBanner();
       });
@@ -12642,7 +12730,7 @@
     const resolvedCurrentGame =
       (typeof opts.currentGame === 'string' && opts.currentGame) ||
       container.getAttribute?.('data-current-game') ||
-      (typeof window < 'u' && window.GAME_ID) ||
+      win()?.GAME_ID ||
       '';
     const excludedGame =
       opts.excludeCurrentGame === false || opts.currentGame === null || opts.currentGame === ''
@@ -17392,6 +17480,10 @@
   let lobbyModalState = null;
 
   const statsT = uiT;
+  const statsTPlural = (key, count, params, fallback) =>
+    typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+      ? FootyI18n.trPlural(key, count, fallback, params)
+      : statsT(Number(count) === 1 ? `${key}_one` : key, params, fallback);
 
   function classifyStatsBucket(gameId, entry) {
     if (!entry || typeof entry !== 'object') return null;
@@ -18016,13 +18108,15 @@
           : 'fa-streak-risk-banner--frost';
         const iconText = isRepairComeback ? '🛠️' : '❄️';
         const bannerTitle = isRepairComeback
-          ? statsT(
+          ? statsTPlural(
               'streak_comeback_repair_title',
+              count,
               { count },
               `Your ${count}-day Played Streak can be repaired!`
             )
-          : statsT(
+          : statsTPlural(
               'streak_comeback_freeze_title',
+              count,
               { count },
               `Your ${count}-day Played Streak is protected!`
             );
@@ -18063,8 +18157,9 @@
           `<div class="fa-streak-risk-cta-row"><a id="stats-streak-comeback-cta" href="${escapeStatsHtml(ctaHref)}" class="${ctaCls}" data-comeback-action="${escapeStatsHtml(lobbyData.comebackCta?.kind || '')}" data-lobby-cta-game="${escapeStatsHtml(ctaGameId)}" data-lobby-cta-surface="streak_comeback_banner" data-banner-variant="${escapeStatsHtml(bannerVariant)}">${escapeStatsHtml(ctaLabel)}</a></div>` +
           `</div>`;
       } else {
-        const riskTitle = statsT(
+        const riskTitle = statsTPlural(
           'streak_risk_title',
+          lobbyData.arcadeStreak,
           { count: lobbyData.arcadeStreak },
           `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
         );
@@ -32214,11 +32309,21 @@
             }
             let repairStripHtml = '';
             if (showModalRepairStrip && repairTarget?.href) {
-              const repairPrompt = uiT(
-                'streak_modal_repair_prompt',
-                { count: metrics.recoverableStreak },
-                `Restore your ${metrics.recoverableStreak}-day streak`
-              );
+              const repairPrompt =
+                typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+                  ? FootyI18n.trPlural(
+                      'streak_modal_repair_prompt',
+                      metrics.recoverableStreak,
+                      `Restore your ${metrics.recoverableStreak}-day streak`,
+                      { count: metrics.recoverableStreak }
+                    )
+                  : uiT(
+                      Number(metrics.recoverableStreak) === 1
+                        ? 'streak_modal_repair_prompt_one'
+                        : 'streak_modal_repair_prompt',
+                      { count: metrics.recoverableStreak },
+                      `Restore your ${metrics.recoverableStreak}-day streak`
+                    );
               const repairCtaLabel = uiT('streak_modal_repair_cta', 'Repair Yesterday');
               repairStripHtml =
                 `<div id="modal-arcade-repair-strip" class="fa-modal-repair-strip" data-comeback-status="repair_available" role="status">` +
