@@ -1367,9 +1367,18 @@ class TestSpanishLocalization(unittest.TestCase):
                         expected["og_locale"],
                         f"{rel_path} og:locale mismatch",
                     )
+                    alt_locales = re.findall(
+                        r'<meta\s+property="og:locale:alternate"\s+content="([^"]+)"',
+                        content,
+                    )
+                    expected_alts = (
+                        [expected["og_locale_alternate"]]
+                        if isinstance(expected["og_locale_alternate"], str)
+                        else list(expected["og_locale_alternate"])
+                    )
                     self.assertEqual(
-                        meta.get("og:locale:alternate"),
-                        expected["og_locale_alternate"],
+                        alt_locales,
+                        expected_alts,
                         f"{rel_path} og:locale:alternate mismatch",
                     )
                     self.assertEqual(
@@ -1483,11 +1492,16 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_static_pages_og_locale_and_social_tags(self):
         """Verify index.html, es/index.html, marketing.html, privacy.html, and terms.html declare og:locale and social tags."""
         expected_static = [
-            ("index.html", "en_US", "es_ES", True, "en"),
-            (os.path.join("es", "index.html"), "es_ES", "en_US", True, "es"),
-            ("marketing.html", "en_US", None, True, None),
-            ("privacy.html", "en_US", None, True, None),
-            ("terms.html", "en_US", None, True, None),
+            ("index.html", "en_US", ["es_ES", "pt_BR"], True, "en"),
+            (os.path.join("es", "index.html"), "es_ES", ["en_US", "pt_BR"], True, "es"),
+            ("marketing.html", "en_US", ["es_ES", "pt_BR"], True, None),
+            ("privacy.html", "en_US", ["es_ES", "pt_BR"], True, None),
+            ("terms.html", "en_US", ["es_ES", "pt_BR"], True, None),
+            (os.path.join("es", "about.html"), "es_ES", ["en_US", "pt_BR"], True, None),
+            (os.path.join("es", "contact.html"), "es_ES", ["en_US", "pt_BR"], True, None),
+            (os.path.join("es", "privacy.html"), "es_ES", ["en_US", "pt_BR"], True, None),
+            (os.path.join("es", "report-bug.html"), "es_ES", ["en_US", "pt_BR"], True, None),
+            (os.path.join("es", "terms.html"), "es_ES", ["en_US", "pt_BR"], True, None),
         ]
         for (
             rel_path,
@@ -1508,11 +1522,15 @@ class TestSpanishLocalization(unittest.TestCase):
                     r'<meta\s+property="og:locale:alternate"\s+content="([^"]+)"',
                     content,
                 )
-                self.assertIn(
-                    expected_alt,
-                    alt_locales,
-                    f"{rel_path} og:locale:alternate mismatch: {alt_locales}",
+                expected_list = (
+                    [expected_alt] if isinstance(expected_alt, str) else list(expected_alt)
                 )
+                for req_alt in expected_list:
+                    self.assertIn(
+                        req_alt,
+                        alt_locales,
+                        f"{rel_path} og:locale:alternate missing {req_alt}: {alt_locales}",
+                    )
             if require_twitter_img:
                 expected_img = (
                     "https://playmaker.best/assets/og/default-es.png"

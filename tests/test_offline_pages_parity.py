@@ -172,7 +172,27 @@ class TestOfflinePagesParity(unittest.TestCase):
         )
         self.assertIn("'pt-BR')", pt_html)
         self.assertIn("Você Está Sem Conexão", pt_html)
-        self.assertIn('"top_transfers":"Maiores Transferências"', pt_html)
+        self.assertIn('"top_transfers":"Top Transferências"', pt_html)
+        self.assertIn('"top_scorers":"Artilheiros"', pt_html)
+        self.assertIn('"linem_up":"Escalação"', pt_html)
+        for drifted in ("Maiores Transferências", "Maiores Artilheiros", "Escalação Histórica"):
+            self.assertNotIn(drifted, pt_html)
+
+        # 3-way sibling links in language switcher row and footer across all 3 locales.
+        self.assertIn('href="/es/offline.html"', en_html)
+        self.assertIn('href="/pt/offline.html"', en_html)
+        self.assertIn('href="/es/"', en_html)
+        self.assertIn('href="/pt/"', en_html)
+
+        self.assertIn('href="/offline.html"', es_html)
+        self.assertIn('href="/pt/offline.html"', es_html)
+        self.assertIn('href="/"', es_html)
+        self.assertIn('href="/pt/"', es_html)
+
+        self.assertIn('href="/offline.html"', pt_html)
+        self.assertIn('href="/es/offline.html"', pt_html)
+        self.assertIn('href="/"', pt_html)
+        self.assertIn('href="/es/"', pt_html)
         self.assertIn("if(p==='/pt/'||p==='/pt'||p==='/pt/index.html')hl=1;", pt_html)
         self.assertIn(
             r"const m=p.match(/^\/pt\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/);",

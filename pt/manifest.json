@@ -62,6 +62,19 @@
       ]
     },
     {
+      "name": "Cadeia de Jogadores",
+      "short_name": "Cadeia",
+      "description": "Descubra o Jogador Misterioso do dia conectando sua cadeia de clubes.",
+      "url": "/pt/games/player_chain.html?utm_source=pwa&utm_medium=shortcut&utm_content=player_chain",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Escalação",
       "short_name": "Escalação",
       "description": "Monte os 11 titulares de uma partida histórica.",
@@ -75,10 +88,10 @@
       ]
     },
     {
-      "name": "Passaporte FC",
-      "short_name": "Passaporte",
-      "description": "Complete 4 níveis de nacionalidades verificadas por um grande clube.",
-      "url": "/pt/games/passport_fc.html?utm_source=pwa&utm_medium=shortcut&utm_content=passport_fc",
+      "name": "Conexão de Clubes",
+      "short_name": "Clubes",
+      "description": "Descubra o único clube misterioso que contratou os 5 jogadores revelados.",
+      "url": "/pt/games/club_connect.html?utm_source=pwa&utm_medium=shortcut&utm_content=club_connect",
       "icons": [
         {
           "src": "/assets/favicon-192.png",

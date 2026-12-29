@@ -396,10 +396,28 @@ class TestPwaManifests(unittest.TestCase):
             )
 
             shortcuts = manifest.get("shortcuts", [])
-            self.assertGreaterEqual(
-                len(shortcuts), 3, f"Expected >=3 shortcuts in {spec['rel_path']}"
+            self.assertEqual(
+                len(shortcuts), 4, f"Expected 4 canonical shortcuts in {spec['rel_path']}"
             )
-            self.assertLessEqual(len(shortcuts), 4, f"Expected <=4 shortcuts in {spec['rel_path']}")
+            shortcut_game_ids = [
+                Path(urlparse(urljoin(spec["url"], sc.get("url", ""))).path).stem
+                for sc in shortcuts
+            ]
+            self.assertEqual(
+                shortcut_game_ids,
+                ["top_transfers", "player_chain", "linem_up", "club_connect"],
+                f"Shortcut order/IDs drifted in {spec['rel_path']}: {shortcut_game_ids}",
+            )
+            if spec["rel_path"] == "pt/manifest.json":
+                self.assertEqual(
+                    [sc.get("name") for sc in shortcuts],
+                    [
+                        "Top Transferências",
+                        "Cadeia de Jogadores",
+                        "Escalação",
+                        "Conexão de Clubes",
+                    ],
+                )
 
             for sc in shortcuts:
                 self.assertTrue(sc.get("name"), f"Shortcut missing name in {spec['rel_path']}")
