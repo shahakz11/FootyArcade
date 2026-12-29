@@ -3150,6 +3150,168 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
             guard.assert_no_errors("settings backup PT-BR fallback without modal i18n")
 
+    def test_es_offline_daily_pack_localizes_settings_and_stats_modals(self) -> None:
+        """Saving the Spanish Daily Pack caches footy-i18n-modals.es.min.js and localizes Settings and Stats modals offline."""
+        from tests._playwright_e2e_helpers import create_service_worker_context, open_guarded_page
+
+        context = create_service_worker_context(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            init_script="""(() => {
+                try {
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }));
+                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                } catch (e) {}
+            })()""",
+        )
+        try:
+            page, guard = open_guarded_page(context)
+            page.goto(f"{self.base_url}/es/", wait_until="networkidle")
+            page.evaluate(
+                """async () => {
+                    await navigator.serviceWorker.ready;
+                    if (!navigator.serviceWorker.controller) {
+                        await new Promise((resolve) => {
+                            navigator.serviceWorker.addEventListener(
+                                'controllerchange',
+                                () => resolve(),
+                                { once: true }
+                            );
+                        });
+                    }
+                }"""
+            )
+
+            # Save the Spanish Daily Pack via #fa-hub-offline-pill
+            page.wait_for_function(
+                "() => document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state') === 'save'",
+                timeout=10000,
+            )
+            page.locator("#fa-hub-offline-pill").click()
+            page.wait_for_function(
+                "() => document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state') === 'ready'",
+                timeout=20000,
+            )
+
+            # Verify footy-i18n-modals.es.min.js?v=... is cached in the active SW cache
+            has_modal_i18n = page.evaluate(
+                """async () => {
+                    const names = await caches.keys();
+                    for (const name of names) {
+                        const cache = await caches.open(name);
+                        const keys = (await cache.keys()).map((r) => r.url);
+                        if (keys.some((u) => u.includes('/games/footy-i18n-modals.es.min.js?v='))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }"""
+            )
+            self.assertTrue(
+                has_modal_i18n,
+                "Spanish Daily Pack must cache /games/footy-i18n-modals.es.min.js?v=...",
+            )
+
+            # 1. Switch offline on /es/ lobby and verify Settings and Stats modals open cleanly in Spanish
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.locator("#fa-settings-btn").wait_for(state="visible", timeout=10000)
+            page.locator("#fa-settings-btn").click()
+            page.locator("#fa-settings-modal").wait_for(state="visible", timeout=10000)
+            self.assertIn(
+                "PREFERENCIAS DE PANTALLA", page.locator("#fa-settings-modal").inner_text()
+            )
+            page.keyboard.press("Escape")
+            page.locator("#fa-settings-modal").wait_for(state="hidden", timeout=5000)
+
+            page.locator("#lobby-stats-btn").dispatch_event("click")
+            page.locator("#stats-modal").wait_for(state="visible", timeout=10000)
+            lobby_stats_text = page.locator("#stats-modal").inner_text()
+            self.assertIn("JUGADAS", lobby_stats_text)
+            self.assertIn("COPIA / RESTAURAR", lobby_stats_text)
+            page.keyboard.press("Escape")
+            page.locator("#stats-modal").wait_for(state="hidden", timeout=5000)
+
+            # 2. Visit a Spanish shell-i18n page (/es/about.html) online so it is cached
+            # (loads footy-i18n-shell.es.min.js, requiring lazy footy-i18n-modals.es.min.js on modal open)
+            context.set_offline(False)
+            page.goto(f"{self.base_url}/es/about.html", wait_until="load")
+            page.locator("#fa-settings-btn").wait_for(state="visible", timeout=10000)
+
+            # Switch offline and reload /es/about.html so shell boots fresh with navigator.onLine === false
+            context.set_offline(True)
+            page.reload(wait_until="load")
+            page.locator("#fa-settings-btn").wait_for(state="visible", timeout=10000)
+            self.assertFalse(page.evaluate("() => navigator.onLine"))
+            self.assertIsNone(
+                page.evaluate(
+                    "() => window.FootyI18n?.TRANSLATIONS?.es?.feedback_submit_btn ?? null"
+                ),
+                "Modal i18n keys should not be preloaded on /es/about.html before opening a modal",
+            )
+
+            # Open Settings modal offline and verify cached footy-i18n-modals.es.min.js hydrates Spanish copy
+            page.locator("#fa-settings-btn").click()
+            page.locator("#fa-settings-modal").wait_for(state="visible", timeout=10000)
+            settings_text = page.locator("#fa-settings-modal").inner_text()
+            for expected_es in (
+                "PREFERENCIAS DE PANTALLA",
+                "Tema Oscuro",
+                "Modo Alto Contraste",
+                "RECORDATORIOS DIARIOS",
+                "COPIA DE SEGURIDAD Y RESTAURACIÓN",
+                "Restaurar Datos",
+            ):
+                self.assertIn(
+                    expected_es,
+                    settings_text,
+                    f"Offline Spanish Settings modal missing {expected_es!r}",
+                )
+            for forbidden_en in ("DISPLAY PREFERENCES", "Dark Theme", "BACKUP & RESTORE"):
+                self.assertNotIn(
+                    forbidden_en,
+                    settings_text,
+                    f"Offline Spanish Settings modal leaked English fallback {forbidden_en!r}",
+                )
+            page.keyboard.press("Escape")
+            page.locator("#fa-settings-modal").wait_for(state="hidden", timeout=5000)
+
+            # Open Stats modal offline on /es/about.html and verify Spanish labels render
+            page.evaluate("() => window.FootyUI.openStatsModal('lobby')")
+            page.locator("#stats-modal").wait_for(state="visible", timeout=10000)
+            stats_text = page.locator("#stats-modal").inner_text()
+            for expected_es in (
+                "JUGADAS",
+                "% VICTORIA",
+                "RACHA JUGADA",
+                "MEJOR RACHA JUGADA",
+                "MEJOR RACHA GANADA",
+                "COPIA / RESTAURAR",
+                "Cerrar",
+            ):
+                self.assertIn(
+                    expected_es,
+                    stats_text,
+                    f"Offline Spanish Stats modal missing {expected_es!r}",
+                )
+            for forbidden_fallback in (
+                "WIN_PCT",
+                "PLAYED_STREAK",
+                "NEXT_PUZZLE_IN",
+                "STATS_BACKUP_BTN",
+            ):
+                self.assertNotIn(
+                    forbidden_fallback,
+                    stats_text,
+                    f"Offline Spanish Stats modal leaked fallback {forbidden_fallback!r}",
+                )
+
+            guard.assert_no_errors("ES offline Daily Pack localized Settings and Stats modals")
+        finally:
+            context.close()
+
     def test_pt_hubs_and_support_pages_hydration(self):
         """PT-BR league/nation/club hubs and all 5 support pages load with HTTP 200, lang='pt-BR', and zero errors."""
         pt_routes = (
