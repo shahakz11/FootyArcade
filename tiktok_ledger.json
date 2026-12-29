@@ -526,5 +526,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-29_player_chain": {
+    "game_id": "player_chain",
+    "date": "2026-12-29",
+    "lang": "en",
+    "posted_at": "2026-12-29T01:08:12.235267+00:00",
+    "publish_id": "v_inbox_file~v2.7724526297108400135",
+    "target_name": "Wolves & England",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
