@@ -64,6 +64,7 @@ from verify_outreach_leads import (  # noqa: E402
     DEFAULT_EN_CSV,
     DEFAULT_ES_CSV,
     DEFAULT_PT_CSV,
+    KNOWN_HARD_BOUNCED_EMAILS,
     KNOWN_PARKED_OR_MISMATCHED_DOMAINS,
 )
 
@@ -508,9 +509,9 @@ _PATH_TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
 def _is_viable_email_candidate(email: str) -> bool:
-    """Returns True if email is not blocked by prefix or known parked/mismatched domain."""
+    """Returns True if email is not blocked by prefix, parked domain, or hard-bounce suppression."""
     clean = str(email or "").strip().lower()
-    if "@" not in clean or is_blocked_email_prefix(clean):
+    if "@" not in clean or is_blocked_email_prefix(clean) or clean in KNOWN_HARD_BOUNCED_EMAILS:
         return False
     em_domain = clean.rsplit("@", 1)[1].strip().lower()
     return em_domain not in KNOWN_PARKED_OR_MISMATCHED_DOMAINS
@@ -997,7 +998,7 @@ def scan_prospect_domain(
     unverified_emails = []
     rejected_emails = []
     for em in sorted(all_emails):
-        if parked or is_blocked_email_prefix(em):
+        if parked or is_blocked_email_prefix(em) or em.strip().lower() in KNOWN_HARD_BOUNCED_EMAILS:
             rejected_emails.append(em)
             continue
         em_domain = em.rsplit("@", 1)[1].strip().lower()
