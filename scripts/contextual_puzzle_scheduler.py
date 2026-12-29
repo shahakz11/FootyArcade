@@ -210,6 +210,17 @@ COMPETITION_CANONICAL_ALIASES = {
     "nations league": ["uefa nations league", "international"],
 }
 
+# Domestic cups do not have dedicated competition-level entries in daily_scorers_games.csv;
+# fall back to their parent top-flight league's competition puzzles when club targets are
+# unavailable or on competition-level cup final milestones.
+DOMESTIC_CUP_FALLBACK_LEAGUE = {
+    "fa cup": "premier league",
+    "copa del rey": "la liga",
+    "dfb pokal": "bundesliga",
+    "coppa italia": "serie a",
+    "coupe de france": "ligue 1",
+}
+
 INTERNATIONAL_COMPETITIONS = {
     "international",
     "nations league",
@@ -790,6 +801,9 @@ def load_puzzle_metadata(base_dir=None):
                 if canon_nat:
                     scorers_nat_counts[canon_nat][pnum] += 1
                     puzzle_to_scorers_nats_raw[pnum].add(canon_nat)
+        for cup_comp, league_comp in DOMESTIC_CUP_FALLBACK_LEAGUE.items():
+            if not scorers_comp_puzzles.get(cup_comp) and scorers_comp_puzzles.get(league_comp):
+                scorers_comp_puzzles[cup_comp] = list(scorers_comp_puzzles[league_comp])
 
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
@@ -2199,6 +2213,7 @@ def build_schedule_ledger(
     linem_up_club_puzzles = metadata["linem_up_club_puzzles"]
     linem_up_comp_puzzles = metadata["linem_up_comp_puzzles"]
     linem_up_nat_puzzles = metadata.get("linem_up_nat_puzzles", {})
+    puzzle_to_linem_up_clubs = metadata.get("puzzle_to_linem_up_clubs", {})
     destination_club_puzzles = metadata["destination_club_puzzles"]
     destination_pair_puzzles = metadata["destination_pair_puzzles"]
     puzzle_to_destination_clubs = metadata["puzzle_to_destination_clubs"]
@@ -3503,6 +3518,7 @@ def build_schedule_ledger(
                     selected_ts is None
                     and contended_ts_clubs
                     and canon_comp
+                    and canon_comp not in DOMESTIC_CUP_FALLBACK_LEAGUE
                     and len(non_contended_ts_clubs) > 0
                 ):
                     selected_ts = select_first_valid(
@@ -3589,31 +3605,76 @@ def build_schedule_ledger(
                         linem_up_comp_puzzles.get(canon_comp, []),
                         is_matchday=True,
                     )
+                upcoming_lu = upcoming_fixture_entities[day_idx].get("linem_up_club", ())
+                upcoming_lu_set = set(upcoming_lu)
+                upcoming_lu_partners = {
+                    partner
+                    for uc in upcoming_lu_set
+                    for p in linem_up_club_puzzles.get(uc, ())
+                    for partner in puzzle_to_linem_up_clubs.get(p, ())
+                } - upcoming_lu_set
                 if selected_lu is None and secondary_derby_keys:
                     for sec_dk in secondary_derby_keys:
                         if sec_dk in linem_up_clash_puzzles:
-                            selected_lu = select_first_valid(
+                            cands = linem_up_clash_puzzles[sec_dk]
+                            safe_cands = [
+                                p
+                                for p in cands
+                                if not (set(puzzle_to_linem_up_clubs.get(p, ())) & upcoming_lu_set)
+                            ]
+                            selected_lu = select_first_valid_tiered(
                                 "linem_up",
-                                linem_up_clash_puzzles[sec_dk],
+                                [safe_cands, cands],
                                 is_matchday=False,
                             )
                             if selected_lu is not None:
                                 break
                 if selected_lu is None and secondary_canon_clubs:
                     for c in secondary_canon_clubs:
-                        selected_lu = select_first_valid(
+                        cands = linem_up_club_puzzles.get(c, [])
+                        partner_safe_cands = [
+                            p
+                            for p in cands
+                            if not (
+                                (set(puzzle_to_linem_up_clubs.get(p, ())) - {c})
+                                & (upcoming_lu_set | upcoming_lu_partners)
+                            )
+                        ]
+                        safe_cands = [
+                            p
+                            for p in cands
+                            if not (
+                                (set(puzzle_to_linem_up_clubs.get(p, ())) - {c}) & upcoming_lu_set
+                            )
+                        ]
+                        selected_lu = select_first_valid_tiered(
                             "linem_up",
-                            linem_up_club_puzzles.get(c, []),
+                            [partner_safe_cands, safe_cands, cands],
                             is_matchday=False,
                         )
                         if selected_lu is not None:
                             break
                 if selected_lu is None and milestone_comp_clubs:
-                    upcoming_lu = upcoming_fixture_entities[day_idx].get("linem_up_club", ())
                     for _, c in _order_milestone_clubs(milestone_comp_clubs, upcoming_lu):
-                        selected_lu = select_first_valid(
+                        cands = linem_up_club_puzzles.get(c, [])
+                        partner_safe_cands = [
+                            p
+                            for p in cands
+                            if not (
+                                (set(puzzle_to_linem_up_clubs.get(p, ())) - {c})
+                                & (upcoming_lu_set | upcoming_lu_partners)
+                            )
+                        ]
+                        safe_cands = [
+                            p
+                            for p in cands
+                            if not (
+                                (set(puzzle_to_linem_up_clubs.get(p, ())) - {c}) & upcoming_lu_set
+                            )
+                        ]
+                        selected_lu = select_first_valid_tiered(
                             "linem_up",
-                            linem_up_club_puzzles.get(c, []),
+                            [partner_safe_cands, safe_cands, cands],
                             is_matchday=False,
                         )
                         if selected_lu is not None:

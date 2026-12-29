@@ -121,7 +121,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "172"
+ASSET_VERSION = "177"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1215,14 +1215,14 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
             <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
         </section>
 
-        <section aria-labelledby="pt-latam-heading" class="space-y-4">
+        <section id="explora-ligas" aria-labelledby="pt-latam-heading" class="space-y-4">
             <h2 id="pt-latam-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">COMPETIÇÕES DA AMÉRICA DO SUL</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 {latam_cards_html}
             </div>
         </section>
 
-        <section aria-labelledby="pt-lusophone-heading" class="space-y-4">
+        <section id="explora-entidades" aria-labelledby="pt-lusophone-heading" class="space-y-4">
             <h2 id="pt-lusophone-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">SELEÇÕES E CLUBES LUSÓFONOS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 {lusophone_links_html}

@@ -3509,6 +3509,209 @@ async function run() {
     );
   });
 
+  await test('GAS Private Leagues: negative caches missing league codes for 60s across daily/weekly, clears on create, and short-circuits SpreadsheetApp fallback', () => {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // 1. Warm Sheets v4 path: first miss hits Sheets once and caches { notFound: true } for 60s;
+    //    subsequent daily & weekly lookups hit CacheService with zero Sheets reads.
+    const sbV4 = createGasSandbox({ enableSheetsV4: true });
+    const seedV4 = sbV4.post({
+      type: 'create_private_league',
+      participantId: 'p_neg_owner',
+      nickname: 'Owner',
+      leagueName: 'Existing FC',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10 }],
+    });
+    assert.strictEqual(seedV4.status, 'success');
+
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.sheetReadCounts.clear();
+
+    const firstMiss = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'MISS99',
+      participantId: 'p_neg_owner',
+    });
+    assert.strictEqual(firstMiss.status, 'error');
+    assert.strictEqual(firstMiss.code, 'league_not_found');
+    assert.strictEqual(
+      sbV4.rpcCounts.v4BatchGet,
+      1,
+      'First missing-league lookup should check Sheets once'
+    );
+    assert.deepStrictEqual(JSON.parse(sbV4.cacheStore.get('priv_league_v1_notfound_MISS99')), {
+      notFound: true,
+    });
+    assert.strictEqual(
+      sbV4.cacheTtls.get('priv_league_v1_notfound_MISS99'),
+      60,
+      'Negative cache TTL must be 60 seconds'
+    );
+
+    sbV4.rpcCounts.v4BatchGet = 0;
+    sbV4.rpcCounts.v4Get = 0;
+    sbV4.rpcCounts.getActiveSpreadsheet = 0;
+    sbV4.sheetReadCounts.clear();
+
+    const secondMissDaily = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'MISS99',
+      participantId: 'p_neg_owner',
+    });
+    const secondMissWeekly = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: 'MISS99',
+      participantId: 'p_neg_owner',
+    });
+    assert.strictEqual(secondMissDaily.status, 'error');
+    assert.strictEqual(secondMissDaily.code, 'league_not_found');
+    assert.strictEqual(secondMissWeekly.status, 'error');
+    assert.strictEqual(secondMissWeekly.code, 'league_not_found');
+    assert.strictEqual(
+      sbV4.rpcCounts.v4BatchGet,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 v4 batchGet calls'
+    );
+    assert.strictEqual(
+      sbV4.rpcCounts.v4Get,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 v4 get calls'
+    );
+    assert.strictEqual(
+      sbV4.rpcCounts.getActiveSpreadsheet,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 SpreadsheetApp calls'
+    );
+    assert.strictEqual(
+      sbV4.sheetReadCounts.size,
+      0,
+      'Cached negative daily/weekly lookups must execute 0 sheet reads'
+    );
+
+    // 2. handleCreatePrivateLeague_ clears any prior negative cache entry for the created code.
+    sbV4.ctx.generatePrivateLeagueCode_ = () => 'NEW123';
+    const preCreateProbe = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NEW123',
+      participantId: 'p_neg_creator',
+    });
+    assert.strictEqual(preCreateProbe.code, 'league_not_found');
+    assert.strictEqual(
+      sbV4.cacheStore.has('priv_league_v1_notfound_NEW123'),
+      true,
+      'Probing nonexistent code should populate negative cache'
+    );
+
+    const created = sbV4.post({
+      type: 'create_private_league',
+      participantId: 'p_neg_creator',
+      nickname: 'Creator',
+      leagueName: 'Fresh FC',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.league.code, 'NEW123');
+    assert.strictEqual(
+      sbV4.cacheStore.has('priv_league_v1_notfound_NEW123'),
+      false,
+      'handleCreatePrivateLeague_ must clear negative cache key for newly created code'
+    );
+
+    const postCreateRes = sbV4.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NEW123',
+      participantId: 'p_neg_creator',
+    });
+    assert.strictEqual(postCreateRes.status, 'success');
+    assert.strictEqual(postCreateRes.league.code, 'NEW123');
+    assert.strictEqual(postCreateRes.league.name, 'Fresh FC');
+
+    // 3. SpreadsheetApp fallback short-circuits after reading Private_Leagues on a miss,
+    //    skipping Private_League_Members and Daily_Leaderboard_Entries completely.
+    const sbFallback = createGasSandbox();
+    const seedFb = sbFallback.post({
+      type: 'create_private_league',
+      participantId: 'p_fb_owner',
+      nickname: 'FallbackOwner',
+      leagueName: 'Fallback FC',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(seedFb.status, 'success');
+    const existingCode = seedFb.league.code;
+
+    sbFallback.sheetReadCounts.clear();
+    const fbMiss = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NOPE42',
+      participantId: 'p_fb_owner',
+    });
+    assert.strictEqual(fbMiss.status, 'error');
+    assert.strictEqual(fbMiss.code, 'league_not_found');
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Private_Leagues'),
+      1,
+      'SpreadsheetApp fallback should read Private_Leagues once on miss'
+    );
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Private_League_Members') || 0,
+      0,
+      'SpreadsheetApp fallback must skip Private_League_Members on missing league code'
+    );
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Daily_Leaderboard_Entries') || 0,
+      0,
+      'SpreadsheetApp fallback must skip Daily_Leaderboard_Entries on missing league code'
+    );
+    assert.strictEqual(
+      sbFallback.cacheTtls.get('priv_league_v1_notfound_NOPE42'),
+      60,
+      'SpreadsheetApp fallback miss must still write 60s negative cache entry'
+    );
+
+    // Subsequent daily & weekly misses in fallback mode perform zero sheet reads
+    const fbMissRepeatDaily = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: 'NOPE42',
+      participantId: 'p_fb_owner',
+    });
+    const fbMissRepeatWeekly = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: 'NOPE42',
+      participantId: 'p_fb_owner',
+    });
+    assert.strictEqual(fbMissRepeatDaily.code, 'league_not_found');
+    assert.strictEqual(fbMissRepeatWeekly.code, 'league_not_found');
+    assert.strictEqual(
+      sbFallback.sheetReadCounts.get('Private_Leagues'),
+      1,
+      'Repeated misses must hit negative cache with zero additional Private_Leagues reads'
+    );
+
+    // Valid league lookup in SpreadsheetApp fallback still resolves normally
+    sbFallback.cacheStore.delete(`priv_league_v1_${existingCode}_daily_${todayUtc}`);
+    const fbValid = sbFallback.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: existingCode,
+      participantId: 'p_fb_owner',
+    });
+    assert.strictEqual(fbValid.status, 'success');
+    assert.strictEqual(fbValid.league.code, existingCode);
+    assert.strictEqual(fbValid.entries.length, 1);
+    assert.strictEqual(fbValid.entries[0].totalPoints, 90);
+  });
+
   await test('Client Private Leagues: create & join await syncOptedInDailyScores before loading standings and tolerate sync failures', async () => {
     const today = new Date().toISOString().slice(0, 10);
 
@@ -7560,6 +7763,177 @@ async function run() {
       assert.strictEqual(fallbackRes.method, 'clipboard');
       assert.ok(fallbackRes.url.includes('utm_source=copy'));
     }
+  });
+
+  await test('GAS Private Leagues: >95 KiB active members index shards cleanly, caches per-participant hits (including []), and avoids full-sheet scans', () => {
+    const env = createGasSandbox({ enableSheetsV4: true });
+    const { sandbox, doc, cacheStore, sheetReadCounts, rpcCounts, v4Calls } = env;
+
+    const leaguesSheet = doc.insertSheet('Private_Leagues');
+    leaguesSheet.appendRow([
+      'League Code',
+      'League Name',
+      'Created By',
+      'Created At',
+      'Last Active At',
+    ]);
+    leaguesSheet.appendRow([
+      "'ABC123",
+      'Mega League',
+      'member_0001_abcdefgh',
+      '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z',
+    ]);
+
+    const membersSheet = doc.insertSheet('Private_League_Members');
+    membersSheet.appendRow(['League Code', 'Participant ID', 'Player Name', 'Joined At', 'Status']);
+
+    // Populate >2,200 active members so the serialized activeMap exceeds 95 KiB
+    const activeMap = {};
+    for (let i = 0; i < 2200; i++) {
+      const pid = `member_${String(i).padStart(4, '0')}_abcdefghijk1234567890`;
+      const code = i % 2 === 0 ? 'ABC123' : 'DEF456';
+      membersSheet.appendRow([`'${code}`, pid, `Player${i}`, '2026-01-01T00:00:00.000Z', 'active']);
+      activeMap[pid] = [code];
+    }
+    const rawBytes = Buffer.byteLength(JSON.stringify(activeMap), 'utf8');
+    assert.ok(rawBytes > 95 * 1024, `Expected activeMap > 95 KiB, got ${rawBytes} bytes`);
+
+    // Persist via cachePrivateLeagueParticipantMemberships_ -> must shard under manifest
+    sandbox.cachePrivateLeagueParticipantMemberships_([], activeMap);
+    const manifestRaw = cacheStore.get('priv_league_v1_active_members');
+    assert.ok(manifestRaw, 'Manifest must be stored under priv_league_v1_active_members');
+    const manifest = JSON.parse(manifestRaw);
+    assert.strictEqual(manifest.__sharded, true, 'Oversized active members map must be sharded');
+    assert.ok(manifest.b >= 2 && manifest.b <= 32, `Expected 2..32 shards, got ${manifest.b}`);
+    for (let b = 0; b < manifest.b; b++) {
+      const shardRaw = cacheStore.get(`priv_league_v1_active_members_s_${manifest.v}_${b}`);
+      assert.ok(typeof shardRaw === 'string', `Shard ${b} must exist`);
+      assert.ok(
+        Buffer.byteLength(shardRaw, 'utf8') <= 95 * 1024,
+        `Shard ${b} must stay <= CACHE_MAX_BYTES`
+      );
+    }
+
+    const todayUtc = sandbox.formatDailyLeaderboardUtcDate_(new Date());
+    const nowIso = new Date().toISOString();
+    const memberReadsBefore = sheetReadCounts.get('Private_League_Members') || 0;
+    const v4MemberReadsBefore = v4Calls.filter((c) =>
+      String(c.range || '').includes('Private_League_Members')
+    ).length;
+
+    // 1. Zero-league player hits sharded index -> 0 sheet reads, caches [] under member key
+    const zeroLeaguePid = 'zero_league_player_0001_abcdefgh';
+    sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      'sheet_lb_test_123',
+      zeroLeaguePid,
+      todayUtc,
+      nowIso
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      memberReadsBefore,
+      'Zero-league player on warm sharded index must perform 0 SpreadsheetApp member scans'
+    );
+    assert.strictEqual(
+      v4Calls.filter((c) => String(c.range || '').includes('Private_League_Members')).length,
+      v4MemberReadsBefore,
+      'Zero-league player on warm sharded index must perform 0 Sheets v4 member scans'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get(`priv_league_v1_member_${zeroLeaguePid}`)),
+      [],
+      'Zero-league player sharded hit must cache [] under per-participant key for 1-read fast path'
+    );
+
+    // 2. Active league member hits sharded index -> 0 member sheet reads, caches ['ABC123']
+    const memberPid = 'member_0000_abcdefghijk1234567890';
+    sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      'sheet_lb_test_123',
+      memberPid,
+      todayUtc,
+      nowIso
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      memberReadsBefore,
+      'Active league member on warm sharded index must perform 0 member sheet scans'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get(`priv_league_v1_member_${memberPid}`)),
+      ['ABC123'],
+      'Active member sharded hit must cache league codes under per-participant key'
+    );
+
+    // 3. invalidatePrivateLeagueCachesForParticipant_ reads from sharded index & warms member key
+    const member2Pid = 'member_0002_abcdefghijk1234567890';
+    const dailyLeagueKey = sandbox.getPrivateLeagueCacheKey_('ABC123', 'daily', todayUtc);
+    cacheStore.set(dailyLeagueKey, JSON.stringify({ ranked: [] }));
+    sandbox.invalidatePrivateLeagueCachesForParticipant_(member2Pid, todayUtc);
+    assert.strictEqual(
+      cacheStore.has(dailyLeagueKey),
+      false,
+      'invalidatePrivateLeagueCachesForParticipant_ must invalidate league cache via sharded lookup'
+    );
+    assert.deepStrictEqual(JSON.parse(cacheStore.get(`priv_league_v1_member_${member2Pid}`)), [
+      'ABC123',
+    ]);
+
+    // 4. Single-participant incremental update updates only the target shard (no putAll rewrite)
+    const toHostLookup = (r) => ({
+      hit: r.hit,
+      found: r.found,
+      value: Array.isArray(r.value) ? Array.from(r.value) : r.value,
+    });
+    const putAllBeforeInc = rpcCounts.cachePutAll;
+    sandbox.updatePrivateLeagueParticipantMembershipCache_(member2Pid, ['ABC123', 'XYZ789']);
+    assert.strictEqual(
+      rpcCounts.cachePutAll,
+      putAllBeforeInc,
+      'Single-participant update without allActiveMembers must update 1 shard without putAll'
+    );
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', member2Pid)),
+      { hit: true, found: true, value: ['ABC123', 'XYZ789'] }
+    );
+
+    // Removing last league deletes entry from target shard
+    sandbox.updatePrivateLeagueParticipantMembershipCache_(member2Pid, []);
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', member2Pid)),
+      { hit: true, found: false, value: undefined }
+    );
+
+    // 5. Single-shard LRU eviction triggers a safe sheet rebuild instead of a false negative
+    const member4Pid = 'member_0004_abcdefghijk1234567890';
+    cacheStore.delete(`priv_league_v1_member_${member4Pid}`);
+    const bucket4 = sandbox.hashFnv1aBucket_(member4Pid, manifest.b);
+    cacheStore.delete(`priv_league_v1_active_members_s_${manifest.v}_${bucket4}`);
+    sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      'sheet_lb_test_123',
+      member4Pid,
+      todayUtc,
+      nowIso
+    );
+    assert.ok(
+      (sheetReadCounts.get('Private_League_Members') || 0) > memberReadsBefore,
+      'Evicted shard must trigger a safe rebuild from Private_League_Members'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get(`priv_league_v1_member_${member4Pid}`)),
+      ['ABC123'],
+      'Rebuilt index after shard eviction must resolve member4Pid accurately'
+    );
+
+    // 6. Deleting manifest key invalidates all versioned shards in O(1)
+    cacheStore.delete('priv_league_v1_active_members');
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', memberPid)),
+      { hit: false, found: false, value: undefined }
+    );
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
