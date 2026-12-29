@@ -229,21 +229,21 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
         self.assertFalse(fb.is_allowed_wikimedia_license("All rights reserved")[0])
         self.assertFalse(fb.is_allowed_wikimedia_license("")[0])
 
-    def test_wikimedia_portrait_still_ken_burns_and_attribution_manifest(self):
+    def test_wikimedia_rejects_still_images_and_accepts_cc_by_video_with_attribution(self):
         wiki_payload = {
             "query": {
                 "pages": {
                     "1": {
-                        "title": "File:NonCommercial_Player.jpg",
+                        "title": "File:NonCommercial_Player.mp4",
                         "imageinfo": [
                             {
-                                "url": "https://upload.wikimedia.org/nc.jpg",
-                                "mime": "image/jpeg",
+                                "url": "https://upload.wikimedia.org/nc.mp4",
+                                "mime": "video/mp4",
                                 "width": 1080,
                                 "height": 1920,
                                 "extmetadata": {
                                     "LicenseShortName": {"value": "CC BY-NC 4.0"},
-                                    "Artist": {"value": "NC Photog"},
+                                    "Artist": {"value": "NC Videographer"},
                                 },
                             }
                         ],
@@ -259,12 +259,31 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
                                 "height": 2000,
                                 "extmetadata": {
                                     "LicenseShortName": {"value": "CC BY 4.0"},
+                                    "Artist": {"value": "Still Photog"},
+                                    "ImageDescription": {
+                                        "value": "Night stadium floodlights over grass pitch"
+                                    },
+                                },
+                            }
+                        ],
+                    },
+                    "3": {
+                        "title": "File:Champions_League_Goal_Action.mp4",
+                        "imageinfo": [
+                            {
+                                "url": "https://upload.wikimedia.org/goal_action.mp4",
+                                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Champions_League_Goal_Action.mp4",
+                                "mime": "video/mp4",
+                                "width": 1080,
+                                "height": 1920,
+                                "extmetadata": {
+                                    "LicenseShortName": {"value": "CC BY 4.0"},
                                     "LicenseUrl": {
                                         "value": "https://creativecommons.org/licenses/by/4.0"
                                     },
                                     "Artist": {"value": "<a href='#'>Jane Football</a>"},
                                     "ImageDescription": {
-                                        "value": "Night stadium floodlights over grass pitch"
+                                        "value": "Vertical match footage of goal celebration on pitch"
                                     },
                                 },
                             }
@@ -278,30 +297,30 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
 
             def fake_dl(_url, dest):
                 with open(dest, "wb") as fh:
-                    fh.write(b"\xff\xd8\xff" + b"\x00" * 1024)
-
-            def fake_kb(_img, out, **_kwargs):
-                with open(out, "wb") as fh:
-                    fh.write(_make_synthetic_mp4(720, 1280))
-                return (True, "libx264", "ok")
+                    fh.write(_make_synthetic_mp4(1080, 1920))
 
             def fake_trim(_inp, out, **_kwargs):
                 with open(out, "wb") as fh:
-                    fh.write(_make_synthetic_mp4(720, 1280))
+                    fh.write(_make_synthetic_mp4(1080, 1920))
                 return (True, "copy", "ok")
 
             with (
                 mock.patch.object(fb, "_fetch_json", return_value=wiki_payload),
                 mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
-                mock.patch.object(fb, "render_ken_burns_portrait_clip", side_effect=fake_kb),
                 mock.patch.object(
                     fb,
                     "probe_video_stream",
-                    return_value={"width": 720, "height": 1280, "codec_name": "h264"},
+                    return_value={"width": 1080, "height": 1920, "codec_name": "h264"},
                 ),
                 mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
                 mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
             ):
+                # Still image must never appear in search results
+                cands = fb.search_wikimedia_candidates("UEFA Champions League football")
+                self.assertEqual(len(cands), 1)
+                self.assertEqual(cands[0]["media_type"], "video")
+                self.assertNotIn("pitch.jpg", cands[0]["download_url"])
+
                 report = fb.run_pipeline(
                     [],
                     broll_dir=tmpdir,
@@ -318,6 +337,7 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
                 manifest = json.load(fh)
             clip_meta = next(iter(manifest["clips"].values()))
             self.assertEqual(clip_meta["source"], "wikimedia")
+            self.assertEqual(clip_meta["media_type"], "video")
             self.assertEqual(clip_meta["license"], "CC BY 4.0")
             self.assertEqual(clip_meta["attribution"], "Jane Football")
 
