@@ -57,11 +57,27 @@ const VALID_TEST_AUTH = makeValidAuth(22);
 
 function createMockD1() {
   const rows = new Map();
+  const metrics = {
+    reads: 0,
+    writes: 0,
+    rowsRead: 0,
+  };
 
   function runStatement(sql, params) {
     const norm = sql.replace(/\s+/g, ' ').trim();
+    metrics.writes += 1;
     if (/^INSERT INTO push_subscriptions/i.test(norm)) {
-      const [endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, updated_at] = params;
+      const [
+        endpoint_hash,
+        endpoint,
+        p256dh,
+        auth,
+        time,
+        time_zone,
+        locale,
+        next_due_at,
+        updated_at,
+      ] = params;
       const existing = rows.get(endpoint_hash);
       rows.set(endpoint_hash, {
         endpoint_hash,
@@ -74,6 +90,8 @@ function createMockD1() {
         last_sent_date: existing ? existing.last_sent_date : null,
         last_sent_utc_date: existing ? existing.last_sent_utc_date : null,
         last_played_utc_date: existing ? existing.last_played_utc_date : null,
+        next_due_at,
+        consecutive_failures: 0,
         updated_at,
       });
       return { success: true };
@@ -83,15 +101,72 @@ function createMockD1() {
       return { success: true };
     }
     if (
-      /^UPDATE push_subscriptions SET last_sent_date = \?, last_sent_utc_date = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+      /^UPDATE push_subscriptions SET last_sent_date = \?, last_sent_utc_date = \?, consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
         norm
       )
     ) {
-      const [last_sent_date, last_sent_utc_date, updated_at, endpoint_hash] = params;
+      const [last_sent_date, last_sent_utc_date, next_due_at, updated_at, endpoint_hash] = params;
       const existing = rows.get(endpoint_hash);
       if (existing) {
         existing.last_sent_date = last_sent_date;
         existing.last_sent_utc_date = last_sent_utc_date;
+        existing.consecutive_failures = 0;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET consecutive_failures = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [consecutive_failures, next_due_at, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.consecutive_failures = consecutive_failures;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [next_due_at, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.consecutive_failures = 0;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET last_played_utc_date = \?, next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [last_played_utc_date, next_due_at, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.last_played_utc_date = last_played_utc_date;
+        existing.next_due_at = next_due_at;
+        existing.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+    if (
+      /^UPDATE push_subscriptions SET next_due_at = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
+        norm
+      )
+    ) {
+      const [next_due_at, updated_at, endpoint_hash] = params;
+      const existing = rows.get(endpoint_hash);
+      if (existing) {
+        existing.next_due_at = next_due_at;
         existing.updated_at = updated_at;
       }
       return { success: true };
@@ -109,33 +184,48 @@ function createMockD1() {
       }
       return { success: true };
     }
-    if (
-      /^UPDATE push_subscriptions SET last_sent_date = \?, updated_at = \? WHERE endpoint_hash = \?/i.test(
-        norm
-      )
-    ) {
-      const [last_sent_date, updated_at, endpoint_hash] = params;
-      const existing = rows.get(endpoint_hash);
-      if (existing) {
-        existing.last_sent_date = last_sent_date;
-        existing.updated_at = updated_at;
-      }
-      return { success: true };
-    }
     throw new Error(`Unsupported mock D1 run SQL: ${norm}`);
+  }
+
+  function firstStatement(sql, params) {
+    const norm = sql.replace(/\s+/g, ' ').trim();
+    metrics.reads += 1;
+    if (/^SELECT .+ FROM push_subscriptions WHERE endpoint_hash = \?/i.test(norm)) {
+      const existing = rows.get(params[0]);
+      if (existing) {
+        metrics.rowsRead += 1;
+        return { ...existing };
+      }
+      return null;
+    }
+    throw new Error(`Unsupported mock D1 first SQL: ${norm}`);
   }
 
   function allStatement(sql, params) {
     const norm = sql.replace(/\s+/g, ' ').trim();
-    if (/^SELECT .+ FROM push_subscriptions/i.test(norm)) {
-      const [limit, offset] = params;
-      const sorted = Array.from(rows.values()).sort((a, b) => {
-        if (a.updated_at !== b.updated_at) return a.updated_at < b.updated_at ? -1 : 1;
-        return a.endpoint_hash < b.endpoint_hash ? -1 : a.endpoint_hash > b.endpoint_hash ? 1 : 0;
-      });
+    metrics.reads += 1;
+    if (
+      /^SELECT .+ FROM push_subscriptions WHERE next_due_at <= \? ORDER BY next_due_at ASC, endpoint_hash ASC LIMIT \?/i.test(
+        norm
+      )
+    ) {
+      const [nowIso, limit] = params;
+      const eligible = Array.from(rows.values())
+        .map((r) => ({
+          ...r,
+          next_due_at: r.next_due_at ?? '1970-01-01T00:00:00.000Z',
+          consecutive_failures: r.consecutive_failures ?? 0,
+        }))
+        .filter((r) => r.next_due_at <= nowIso)
+        .sort((a, b) => {
+          if (a.next_due_at !== b.next_due_at) return a.next_due_at < b.next_due_at ? -1 : 1;
+          return a.endpoint_hash < b.endpoint_hash ? -1 : a.endpoint_hash > b.endpoint_hash ? 1 : 0;
+        });
+      const sliced = eligible.slice(0, limit);
+      metrics.rowsRead += sliced.length;
       return {
         success: true,
-        results: sorted.slice(offset, offset + limit).map((r) => ({ ...r })),
+        results: sliced,
       };
     }
     throw new Error(`Unsupported mock D1 all SQL: ${norm}`);
@@ -143,6 +233,7 @@ function createMockD1() {
 
   return {
     rows,
+    metrics,
     prepare(sql) {
       return {
         bind(...params) {
@@ -151,6 +242,9 @@ function createMockD1() {
             _params: params,
             async run() {
               return runStatement(sql, params);
+            },
+            async first() {
+              return firstStatement(sql, params);
             },
             async all() {
               return allStatement(sql, params);
@@ -1389,7 +1483,8 @@ async function runTests() {
     assert.ok(ptPayload.title.includes('Desafios Diários'));
     assert.ok(ptPayload.url.startsWith('/pt/?utm_source=web_push'));
 
-    // Subscribe three anonymous endpoints (EN active, ES returning 410, PT returning 500 then succeeding)
+    // Subscribe three anonymous endpoints (EN active, ES returning 410, PT returning 502 then succeeding after 15m backoff)
+    const subscribeNowMs = Date.parse('2026-12-27T08:00:00Z');
     const subscribe = (endpoint, locale, time = '09:00', extra = {}) =>
       worker.handleFetch(
         new Request('https://push.playmaker.best/api/push/subscribe', {
@@ -1408,7 +1503,8 @@ async function runTests() {
             ...extra,
           }),
         }),
-        env
+        env,
+        { now: () => subscribeNowMs }
       );
 
     assert.strictEqual(
@@ -1466,10 +1562,24 @@ async function runTests() {
     );
     assert.ok(!errorLogs[0].includes('Qpt-sub-1'), 'Error log must never log raw endpoint');
 
-    // Re-running Cron at 09:12 UTC delivers PT (still inside 15-min window) and does NOT double-send EN
+    // Re-running Cron at 09:12 UTC respects 15-min backoff (PT is not retried yet, EN is not double-sent)
+    const earlyRetry = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:12:00Z') },
+      env,
+      {
+        sendPush: async () => ({ ok: true, status: 201 }),
+      }
+    );
+    assert.strictEqual(
+      earlyRetry.sent,
+      0,
+      'PT subscriber must remain in 15-minute backoff at 09:12'
+    );
+
+    // Re-running Cron at 09:22 UTC delivers PT (after 15-min backoff) and does NOT double-send EN
     const secondSent = [];
     const stats2 = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-27T09:12:00Z') },
+      { scheduledTime: Date.parse('2026-12-27T09:22:00Z') },
       env,
       {
         sendPush: async ({ subscription, payload }) => {
@@ -1900,6 +2010,7 @@ async function runTests() {
     };
 
     // Subscribe with locale: 'pt'
+    const ptSubNowMs = Date.parse('2026-12-27T10:00:00Z');
     const ptReq = new Request('https://push.playmaker.best/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'https://playmaker.best' },
@@ -1911,7 +2022,7 @@ async function runTests() {
         locale: 'pt',
       }),
     });
-    const ptRes = await worker.handleFetch(ptReq, env);
+    const ptRes = await worker.handleFetch(ptReq, env, { now: () => ptSubNowMs });
     assert.strictEqual(ptRes.status, 200);
     const ptBody = await ptRes.json();
     assert.strictEqual(ptBody.locale, 'pt');
@@ -1928,7 +2039,7 @@ async function runTests() {
         locale: 'pt-BR',
       }),
     });
-    const ptBrRes = await worker.handleFetch(ptBrReq, env);
+    const ptBrRes = await worker.handleFetch(ptBrReq, env, { now: () => ptSubNowMs });
     assert.strictEqual(ptBrRes.status, 200);
     const ptBrBody = await ptBrRes.json();
     assert.strictEqual(ptBrBody.locale, 'pt');
@@ -2406,6 +2517,7 @@ async function runTests() {
     };
 
     const endpoint = 'https://fcm.googleapis.com/fcm/send/played-user-1';
+    const playedNowMs = Date.parse('2026-12-28T08:00:00Z');
     const subRes = await worker.handleFetch(
       new Request('https://push.playmaker.best/api/push/subscribe', {
         method: 'POST',
@@ -2422,7 +2534,8 @@ async function runTests() {
           locale: 'en',
         }),
       }),
-      env
+      env,
+      { now: () => playedNowMs }
     );
     assert.strictEqual(subRes.status, 200);
 
@@ -2437,7 +2550,8 @@ async function runTests() {
         },
         body: JSON.stringify({ endpoint, utcDate: '2026-02-31' }),
       }),
-      env
+      env,
+      { now: () => playedNowMs }
     );
     assert.strictEqual(badDateRes.status, 400);
 
@@ -2451,11 +2565,12 @@ async function runTests() {
         },
         body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
       }),
-      env
+      env,
+      { now: () => playedNowMs }
     );
     assert.strictEqual(badOriginRes.status, 403);
 
-    // Valid POST /api/push/played updates last_played_utc_date
+    // Valid POST /api/push/played updates last_played_utc_date and advances next_due_at to tomorrow
     const playedRes = await worker.handleFetch(
       new Request('https://push.playmaker.best/api/push/played', {
         method: 'POST',
@@ -2466,13 +2581,19 @@ async function runTests() {
         },
         body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
       }),
-      env
+      env,
+      { now: () => playedNowMs }
     );
     assert.strictEqual(playedRes.status, 200);
     const hash = await worker.hashPushEndpoint(endpoint);
     assert.strictEqual(db.rows.get(hash).last_played_utc_date, '2026-12-28');
+    assert.strictEqual(
+      db.rows.get(hash).next_due_at,
+      '2026-12-29T09:00:00.000Z',
+      '/api/push/played must advance next_due_at to the next UTC puzzle day'
+    );
 
-    // handleScheduled on 2026-12-28 suppresses delivery and increments stats.suppressed
+    // handleScheduled on 2026-12-28 skips the row without even scanning it
     let sendCalls = 0;
     const statsSuppressed = await worker.handleScheduled(
       { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
@@ -2484,7 +2605,11 @@ async function runTests() {
         },
       }
     );
-    assert.strictEqual(statsSuppressed.suppressed, 1);
+    assert.strictEqual(
+      statsSuppressed.checked,
+      0,
+      'Played subscriber must not be scanned on 2026-12-28'
+    );
     assert.strictEqual(statsSuppressed.sent, 0);
     assert.strictEqual(sendCalls, 0);
 
@@ -2638,6 +2763,583 @@ async function runTests() {
       hUnconfigured.document.activeElement?.id,
       'fa-reminder-time-input',
       'Must fall back to #fa-reminder-time-input when #fa-toggle-push-reminders is unavailable'
+    );
+  });
+
+  await test('40 failing subscriptions (429, 500, 403, thrown error) back off out of the queue so healthy subscribers still receive reminders', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // Seed 500 future (non-due) rows to confirm indexed query does NOT scan non-due rows
+    for (let i = 0; i < 500; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/future-${i}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '18:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T18:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+
+    // Seed 40 failing subscriptions with earlier next_due_at than healthy subscribers
+    const failureModes = [429, 500, 403, 'throw'];
+    for (let i = 0; i < 40; i++) {
+      const mode = failureModes[i % failureModes.length];
+      const endpoint = `https://fcm.googleapis.com/fcm/send/fail-${mode}-${String(i).padStart(2, '0')}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T09:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+
+    // Seed 5 healthy subscriptions due 1 second later
+    const healthyEndpoints = [];
+    for (let i = 0; i < 5; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/healthy-${i}`;
+      healthyEndpoints.push(endpoint);
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T09:00:01.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-27T00:00:00.000Z',
+      });
+    }
+
+    const sendPush = async ({ subscription }) => {
+      if (subscription.endpoint.includes('fail-429-')) {
+        return { ok: false, status: 429, retryAfterSeconds: 1800 };
+      }
+      if (subscription.endpoint.includes('fail-500-')) {
+        return { ok: false, status: 500, retryAfterSeconds: null };
+      }
+      if (subscription.endpoint.includes('fail-403-')) {
+        return { ok: false, status: 403, retryAfterSeconds: null };
+      }
+      if (subscription.endpoint.includes('fail-throw-')) {
+        throw new Error('ECONNRESET');
+      }
+      return { ok: true, status: 201, retryAfterSeconds: null };
+    };
+
+    // Tick 1 at 09:01 UTC: processes the 40 failing rows and moves all 40 forward via backoff
+    db.metrics.rowsRead = 0;
+    const tick1 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:01:00Z') },
+      env,
+      { sendPush, logger: { error() {} } }
+    );
+    assert.strictEqual(tick1.checked, 40, 'Indexed query must read at most 40 due rows');
+    assert.strictEqual(db.metrics.rowsRead, 40, 'Must never scan the 500 future non-due rows');
+    assert.strictEqual(tick1.failed, 40);
+    assert.strictEqual(tick1.sent, 0);
+
+    // Tick 2 at 09:02 UTC (1 minute later): failing rows are backed off, so all 5 healthy rows are delivered!
+    db.metrics.rowsRead = 0;
+    const delivered = [];
+    const tick2 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:02:00Z') },
+      env,
+      {
+        logger: { error() {} },
+        sendPush: async ({ subscription }) => {
+          delivered.push(subscription.endpoint);
+          return sendPush({ subscription });
+        },
+      }
+    );
+    assert.strictEqual(db.metrics.rowsRead, 5, 'Tick 2 must read only the 5 remaining due rows');
+    assert.strictEqual(
+      tick2.sent,
+      5,
+      'All 5 healthy subscribers must be delivered without starvation'
+    );
+    assert.deepStrictEqual(delivered.sort(), healthyEndpoints.sort());
+  });
+
+  await test('sendWebPushNotification parses numeric and HTTP-date Retry-After, and handleScheduled enforces exponential backoff and 5-failure/403 pruning', async () => {
+    const vapidUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'vapid.js')
+    ).href;
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const vapidMod = await import(vapidUrl);
+    const worker = await import(workerUrl);
+
+    // 1. Direct parseRetryAfterSeconds unit checks
+    const fixedNow = Date.parse('2026-12-28T09:00:00Z');
+    assert.strictEqual(vapidMod.parseRetryAfterSeconds('120', fixedNow), 120);
+    assert.strictEqual(vapidMod.parseRetryAfterSeconds('0', fixedNow), 0);
+    assert.strictEqual(
+      vapidMod.parseRetryAfterSeconds('Mon, 28 Dec 2026 09:10:00 GMT', fixedNow),
+      600
+    );
+    assert.strictEqual(vapidMod.parseRetryAfterSeconds('invalid-date', fixedNow), null);
+    assert.strictEqual(vapidMod.parseRetryAfterSeconds(null, fixedNow), null);
+
+    // 2. sendWebPushNotification extracts Retry-After from real fetchImpl responses
+    const vapidKeyPair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', vapidKeyPair.publicKey));
+    const privJwk = await crypto.subtle.exportKey('jwk', vapidKeyPair.privateKey);
+    const vapidCreds = {
+      subject: 'mailto:support@playmaker.best',
+      publicKey: vapidMod.base64UrlEncode(pubRaw),
+      privateKey: privJwk.d,
+    };
+    const uaKeyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+      'deriveBits',
+    ]);
+    const uaPubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', uaKeyPair.publicKey));
+    const testSub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/retry-after-check',
+      keys: {
+        p256dh: vapidMod.base64UrlEncode(uaPubRaw),
+        auth: VALID_TEST_AUTH,
+      },
+    };
+
+    const numRes = await vapidMod.sendWebPushNotification({
+      subscription: testSub,
+      payload: { title: 'Test' },
+      vapid: vapidCreds,
+      nowMs: fixedNow,
+      fetchImpl: async () =>
+        new Response(null, { status: 429, headers: { 'Retry-After': '1800' } }),
+    });
+    assert.strictEqual(numRes.ok, false);
+    assert.strictEqual(numRes.status, 429);
+    assert.strictEqual(numRes.retryAfterSeconds, 1800);
+
+    const dateRes = await vapidMod.sendWebPushNotification({
+      subscription: testSub,
+      payload: { title: 'Test' },
+      vapid: vapidCreds,
+      nowMs: fixedNow,
+      fetchImpl: async () =>
+        new Response(null, {
+          status: 503,
+          headers: { 'Retry-After': 'Mon, 28 Dec 2026 09:45:00 GMT' },
+        }),
+    });
+    assert.strictEqual(dateRes.status, 503);
+    assert.strictEqual(dateRes.retryAfterSeconds, 2700);
+
+    // 3. handleScheduled respects Retry-After, applies exponential backoff, and prunes after 5 failures
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const ep500 = 'https://fcm.googleapis.com/fcm/send/backoff-500';
+    const hash500 = await worker.hashPushEndpoint(ep500);
+    db.rows.set(hash500, {
+      endpoint_hash: hash500,
+      endpoint: ep500,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    const ep429 = 'https://fcm.googleapis.com/fcm/send/backoff-429';
+    const hash429 = await worker.hashPushEndpoint(ep429);
+    db.rows.set(hash429, {
+      endpoint_hash: hash429,
+      endpoint: ep429,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    const ep403 = 'https://fcm.googleapis.com/fcm/send/perm-403';
+    const hash403 = await worker.hashPushEndpoint(ep403);
+    db.rows.set(hash403, {
+      endpoint_hash: hash403,
+      endpoint: ep403,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-12-28T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-27T00:00:00.000Z',
+    });
+
+    // Failure #1 at 09:00 UTC
+    await worker.handleScheduled({ scheduledTime: Date.parse('2026-12-28T09:00:00Z') }, env, {
+      logger: { error() {} },
+      sendPush: async ({ subscription }) => {
+        if (subscription.endpoint === ep429) {
+          return { ok: false, status: 429, retryAfterSeconds: 2400 };
+        }
+        if (subscription.endpoint === ep403) {
+          return { ok: false, status: 403, retryAfterSeconds: null };
+        }
+        return { ok: false, status: 500, retryAfterSeconds: null };
+      },
+    });
+    assert.strictEqual(db.rows.get(hash500).consecutive_failures, 1);
+    assert.strictEqual(db.rows.get(hash500).next_due_at, '2026-12-28T09:15:00.000Z'); // +15m
+    assert.strictEqual(db.rows.get(hash429).consecutive_failures, 1);
+    assert.strictEqual(db.rows.get(hash429).next_due_at, '2026-12-28T09:40:00.000Z'); // Retry-After 2400s
+    assert.strictEqual(db.rows.get(hash403).consecutive_failures, 1);
+    assert.strictEqual(db.rows.get(hash403).next_due_at, '2026-12-28T09:15:00.000Z');
+
+    // Failure #2 at 09:15 UTC: 403 is pruned on repeat permanent client error; 500 backs off +1h to 10:15
+    const r2 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:15:00Z') },
+      env,
+      {
+        logger: { error() {} },
+        sendPush: async ({ subscription }) =>
+          subscription.endpoint === ep403
+            ? { ok: false, status: 403, retryAfterSeconds: null }
+            : { ok: false, status: 500, retryAfterSeconds: null },
+      }
+    );
+    assert.strictEqual(r2.deleted, 1, 'Repeat HTTP 403 must prune the subscription');
+    assert.strictEqual(db.rows.has(hash403), false);
+    assert.strictEqual(db.rows.get(hash500).consecutive_failures, 2);
+    assert.strictEqual(db.rows.get(hash500).next_due_at, '2026-12-28T10:15:00.000Z'); // +1h
+
+    // Failure #3 at 10:15 UTC: 500 backs off +4h to 14:15; 429 succeeds and resets consecutive_failures to 0
+    await worker.handleScheduled({ scheduledTime: Date.parse('2026-12-28T10:15:00Z') }, env, {
+      logger: { error() {} },
+      sendPush: async ({ subscription }) =>
+        subscription.endpoint === ep429
+          ? { ok: true, status: 201, retryAfterSeconds: null }
+          : { ok: false, status: 500, retryAfterSeconds: null },
+    });
+    assert.strictEqual(db.rows.get(hash429).consecutive_failures, 0);
+    assert.strictEqual(db.rows.get(hash429).next_due_at, '2026-12-29T09:00:00.000Z');
+    assert.strictEqual(db.rows.get(hash500).consecutive_failures, 3);
+    assert.strictEqual(db.rows.get(hash500).next_due_at, '2026-12-28T14:15:00.000Z'); // +4h
+
+    // Failure #4 at 14:15 UTC: 500 backs off +12h to 2026-12-29T02:15:00.000Z
+    await worker.handleScheduled({ scheduledTime: Date.parse('2026-12-28T14:15:00Z') }, env, {
+      logger: { error() {} },
+      sendPush: async () => ({ ok: false, status: 500, retryAfterSeconds: null }),
+    });
+    assert.strictEqual(db.rows.get(hash500).consecutive_failures, 4);
+    assert.strictEqual(db.rows.get(hash500).next_due_at, '2026-12-29T02:15:00.000Z'); // +12h
+
+    // Failure #5 at 2026-12-29T02:15:00Z: reaches 5 consecutive failures -> deleted!
+    const r5 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-29T02:15:00Z') },
+      env,
+      {
+        logger: { error() {} },
+        sendPush: async () => ({ ok: false, status: 500, retryAfterSeconds: null }),
+      }
+    );
+    assert.strictEqual(r5.deleted, 1, '5th consecutive failure must prune subscription');
+    assert.strictEqual(db.rows.has(hash500), false);
+  });
+
+  await test('POST /api/push/played deduplicates repeat writes via Workers Cache API and write routes enforce Sec-Fetch-Site', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const cacheStore = new Map();
+    const mockCache = {
+      async match(req) {
+        const key = typeof req === 'string' ? req : req.url;
+        return cacheStore.get(key) || undefined;
+      },
+      async put(req, res) {
+        const key = typeof req === 'string' ? req : req.url;
+        cacheStore.set(key, res);
+      },
+    };
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      PUSH_DB: db,
+    };
+
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/cache-dedupe-user';
+    const nowMs = Date.parse('2026-12-28T08:00:00Z');
+
+    // Sec-Fetch-Site: cross-site and none must be rejected with HTTP 403
+    for (const badFetchSite of ['cross-site', 'none']) {
+      const rejected = await worker.handleFetch(
+        new Request('https://push.playmaker.best/api/push/played', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'Sec-Fetch-Site': badFetchSite,
+            'CF-Connecting-IP': '203.0.113.55',
+          },
+          body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+        }),
+        env,
+        { now: () => nowMs, cache: mockCache }
+      );
+      assert.strictEqual(
+        rejected.status,
+        403,
+        `Sec-Fetch-Site: ${badFetchSite} must be rejected with 403`
+      );
+    }
+
+    // Subscribe with Sec-Fetch-Site: same-site succeeds
+    const subRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '203.0.113.55',
+        },
+        body: JSON.stringify({
+          endpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '09:00',
+          timeZone: 'UTC',
+          locale: 'en',
+        }),
+      }),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(subRes.status, 200);
+
+    // First /api/push/played hits D1 once and advances next_due_at
+    const writesBefore = db.metrics.writes;
+    const readsBefore = db.metrics.reads;
+    const played1 = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '203.0.113.55',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+      }),
+      env,
+      { now: () => nowMs, cache: mockCache }
+    );
+    assert.strictEqual(played1.status, 200);
+    assert.strictEqual(db.metrics.writes, writesBefore + 1);
+    assert.strictEqual(db.metrics.reads, readsBefore + 1);
+
+    // Second /api/push/played for same endpoint + utcDate is short-circuited by cache (0 D1 reads/writes)
+    const played2 = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-origin',
+          'CF-Connecting-IP': '203.0.113.55',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+      }),
+      env,
+      { now: () => nowMs + 1000, cache: mockCache }
+    );
+    assert.strictEqual(played2.status, 200);
+    const played2Json = await played2.json();
+    assert.strictEqual(played2Json.deduplicated, true);
+    assert.strictEqual(
+      db.metrics.writes,
+      writesBefore + 1,
+      'Duplicate /api/push/played must not issue redundant D1 writes'
+    );
+    assert.strictEqual(
+      db.metrics.reads,
+      readsBefore + 1,
+      'Duplicate /api/push/played must not issue redundant D1 reads'
+    );
+  });
+
+  await test('computeNextDueAt matches isDueInWindow across DST spring-forward, DST fall-back, and UTC+ rollover edge cases', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    // 1. DST spring-forward: America/New_York 02:30 on 2026-03-08 (02:00 jumps to 03:00 EDT at 07:00 UTC)
+    const springDue = worker.computeNextDueAt({
+      now: new Date('2026-03-08T05:00:00Z'),
+      time: '02:30',
+      timeZone: 'America/New_York',
+    });
+    assert.strictEqual(springDue, '2026-03-08T07:00:00.000Z');
+    assert.strictEqual(
+      worker.isDueInWindow(
+        new Date(Date.parse(springDue) - 60_000),
+        '02:30',
+        'America/New_York',
+        null
+      ).due,
+      false
+    );
+    assert.strictEqual(
+      worker.isDueInWindow(new Date(springDue), '02:30', 'America/New_York', null).due,
+      true
+    );
+
+    // 2. DST fall-back: America/New_York 01:30 on 2026-11-01 (01:30 occurs at 05:30 UTC EDT and 06:30 UTC EST)
+    const fallDue = worker.computeNextDueAt({
+      now: new Date('2026-11-01T04:00:00Z'),
+      time: '01:30',
+      timeZone: 'America/New_York',
+    });
+    assert.strictEqual(
+      fallDue,
+      '2026-11-01T05:30:00.000Z',
+      'DST fall-back must resolve to the first (EDT) occurrence'
+    );
+    assert.strictEqual(
+      worker.isDueInWindow(
+        new Date(Date.parse(fallDue) - 60_000),
+        '01:30',
+        'America/New_York',
+        null
+      ).due,
+      false
+    );
+    assert.strictEqual(
+      worker.isDueInWindow(new Date(fallDue), '01:30', 'America/New_York', null).due,
+      true
+    );
+    // After sending on fall-back day, next_due_at advances to 2026-11-02 01:30 EST (06:30 UTC)
+    const dayAfterFall = worker.computeNextDueAt({
+      now: new Date('2026-11-01T05:35:00Z'),
+      time: '01:30',
+      timeZone: 'America/New_York',
+      lastSentUtcDate: '2026-11-01',
+    });
+    assert.strictEqual(dayAfterFall, '2026-11-02T06:30:00.000Z');
+
+    // 3. UTC+ early-morning rollover: Asia/Tokyo (UTC+9) 08:00 local = 23:00 UTC prev day -> clamps to 00:00 UTC
+    const tokyoDue = worker.computeNextDueAt({
+      now: new Date('2026-12-27T22:30:00Z'),
+      time: '08:00',
+      timeZone: 'Asia/Tokyo',
+    });
+    assert.strictEqual(tokyoDue, '2026-12-28T00:00:00.000Z');
+    assert.strictEqual(
+      worker.isDueInWindow(new Date('2026-12-27T23:59:00Z'), '08:00', 'Asia/Tokyo', null).due,
+      false
+    );
+    assert.strictEqual(
+      worker.isDueInWindow(new Date(tokyoDue), '08:00', 'Asia/Tokyo', null).due,
+      true
+    );
+  });
+
+  await test('Migration 0003 and worker README define next_due_at index, backfill, and Cloudflare Free-plan WAF rule', async () => {
+    const migration0003 = fs.readFileSync(
+      path.join(
+        REPO_ROOT,
+        'workers',
+        'push-reminders',
+        'migrations',
+        '0003_add_next_due_and_backoff.sql'
+      ),
+      'utf8'
+    );
+    for (const token of [
+      'next_due_at',
+      'consecutive_failures',
+      'idx_push_subscriptions_next_due',
+      'ON push_subscriptions (next_due_at, endpoint_hash)',
+      'UPDATE push_subscriptions',
+    ]) {
+      assert.ok(migration0003.includes(token), `Migration 0003 must include ${token}`);
+    }
+
+    const readme = fs.readFileSync(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'README.md'),
+      'utf8'
+    );
+    assert.ok(
+      readme.includes('push.playmaker.best') && readme.includes('/api/push/'),
+      'Worker README must document WAF rate limiting for push.playmaker.best/api/push/*'
+    );
+    assert.ok(
+      readme.includes('WAF') && readme.includes('Rate Limiting'),
+      'Worker README must document Cloudflare Free-plan WAF Rate Limiting configuration'
     );
   });
 
