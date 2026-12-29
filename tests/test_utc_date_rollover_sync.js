@@ -37,6 +37,24 @@ function makeEl(tag = 'DIV', id = '') {
     children,
     parentNode: null,
     parentElement: null,
+    get nextSibling() {
+      const p = el.parentNode;
+      if (!p || !Array.isArray(p.children)) return null;
+      const idx = p.children.indexOf(el);
+      return idx >= 0 && idx + 1 < p.children.length ? p.children[idx + 1] : null;
+    },
+    removeChild(child) {
+      const idx = children.indexOf(child);
+      if (idx >= 0) {
+        children.splice(idx, 1);
+        child.parentNode = null;
+        child.parentElement = null;
+      }
+      return child;
+    },
+    remove() {
+      el.parentNode?.removeChild?.(el);
+    },
     get innerHTML() {
       return htmlContent;
     },
@@ -1557,6 +1575,442 @@ async function run() {
 
     console.log(
       '✓ 13. Open Lobby and Game Stats Modals re-render daily stats and at-risk banners at 00:00 UTC'
+    );
+  }
+
+  // 14. Closed Result Modal stops #fa-modal-reset-timer but still refreshes #fa-post-game-bar, template CTA, and inline summary CTA at 00:00 UTC and on visibilitychange/pageshow
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    env.sandbox.window.GAME_ID = 'top_transfers';
+    env.sandbox.window.PUZZLE_DATE = '2026-12-23';
+
+    // Mount #fa-lives-bar inside body so ensurePostGameBar renders #fa-post-game-bar
+    const livesBar = env.sandbox.document.createElement('div');
+    livesBar.id = 'fa-lives-bar';
+    env.sandbox.document.body.appendChild(livesBar);
+
+    // Complete all 12 games on 2026-12-23 so post-game bar starts in ALL DONE state
+    for (const g of env.FootyUI.GAMES_REGISTRY) {
+      const pNum = env.FootyUI.getGamePuzzleNum(g.id, '2026-12-23');
+      new env.FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win', {
+        puzzleDate: '2026-12-23',
+      });
+    }
+
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 150,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+    });
+
+    const timerEl = env.elements.modalCard.querySelector('#fa-modal-reset-timer');
+    assert.ok(timerEl, 'Modal countdown timer must render while modal is open');
+    const barBefore = env.sandbox.document.getElementById('fa-post-game-bar');
+    assert.ok(barBefore, '#fa-post-game-bar must be mounted on game end');
+    assert.ok(
+      barBefore.innerHTML.includes('ALL DONE'),
+      `Expected ALL DONE before midnight, got: ${barBefore.innerHTML}`
+    );
+
+    // Close the modal -> visible countdown timer must stop updating
+    modal.hide();
+    const timerTextAtClose = timerEl.textContent;
+    env.setNowIso('2026-12-23T23:59:59.000Z');
+    env.tickIntervals();
+    assert.strictEqual(
+      timerEl.textContent,
+      timerTextAtClose,
+      'Closing result modal must stop #fa-modal-reset-timer updates'
+    );
+
+    // Cross 00:00 UTC while modal remains closed -> post-game bar must update to today's unplayed next game
+    const progressBefore = env.elements.modalCard.querySelector(
+      '#fa-modal-daily-progress'
+    ).innerHTML;
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+
+    const barAfter = env.sandbox.document.getElementById('fa-post-game-bar');
+    assert.ok(
+      barAfter.innerHTML.includes('PLAY NEXT:'),
+      `Closed-modal #fa-post-game-bar must refresh to PLAY NEXT after 00:00 UTC, got: ${barAfter.innerHTML}`
+    );
+    assert.strictEqual(
+      env.elements.modalCard.querySelector('#fa-modal-daily-progress').innerHTML,
+      progressBefore,
+      'Closed modal DOM must not be mutated during background rollover'
+    );
+    assert.strictEqual(
+      timerEl.textContent,
+      timerTextAtClose,
+      'Closed modal countdown timer must stay stopped after rollover'
+    );
+
+    // Complete all OTHER 11 games on 2026-12-25 and cross to 2026-12-25 -> post-game bar must pick top_transfers (not ALL DONE)
+    for (const g of env.FootyUI.GAMES_REGISTRY) {
+      if (g.id === 'top_transfers') continue;
+      const pNum = env.FootyUI.getGamePuzzleNum(g.id, '2026-12-25');
+      new env.FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win', {
+        puzzleDate: '2026-12-25',
+      });
+    }
+    env.setNowIso('2026-12-25T00:00:01.000Z');
+    env.tickIntervals();
+    assert.ok(
+      barAfter.innerHTML.includes('data-game-id="top_transfers"'),
+      `Post-game bar rollover must not exclude current game (top_transfers) when it is the only unplayed game, got: ${barAfter.innerHTML}`
+    );
+
+    // 14b. Template reopen CTA (#reopen-modal-btn) updates on visibilitychange catch-up when modal is closed
+    const tplEnv = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:50.000Z',
+    });
+    tplEnv.sandbox.window.GAME_ID = 'top_transfers';
+    tplEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const reopenRow = tplEnv.sandbox.document.createElement('div');
+    const reopenBtn = tplEnv.sandbox.document.createElement('button');
+    reopenBtn.id = 'reopen-modal-btn';
+    reopenRow.appendChild(reopenBtn);
+    tplEnv.sandbox.document.body.appendChild(reopenRow);
+
+    for (const g of tplEnv.FootyUI.GAMES_REGISTRY) {
+      const pNum = tplEnv.FootyUI.getGamePuzzleNum(g.id, '2026-12-23');
+      new tplEnv.FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win', {
+        puzzleDate: '2026-12-23',
+      });
+    }
+    const tplModal = new tplEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+    tplModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 150,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+    });
+    tplModal.hide();
+    assert.ok(
+      tplEnv.sandbox.document
+        .getElementById('fa-template-next-game-cta')
+        .innerHTML.includes('ALL DONE'),
+      'Template post-game CTA must start as ALL DONE before midnight'
+    );
+    // Simulate waking tab after midnight via visibilitychange (without ticking interval)
+    tplEnv.setNowIso('2026-12-24T00:05:00.000Z');
+    tplEnv.sandbox.document.visibilityState = 'visible';
+    tplEnv.dispatchDocEvent('visibilitychange');
+    const tplCtaAfter = tplEnv.sandbox.document.getElementById('fa-template-next-game-cta');
+    assert.ok(
+      tplCtaAfter && tplCtaAfter.innerHTML.includes('PLAY NEXT:'),
+      `visibilitychange after midnight must refresh template post-game CTA, got: ${tplCtaAfter?.innerHTML}`
+    );
+
+    // 14c. Inline summary CTA (#inline-summary-card) updates on pageshow catch-up when modal is closed
+    const inlineEnv = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:50.000Z',
+    });
+    inlineEnv.sandbox.window.GAME_ID = 'top_transfers';
+    inlineEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const inlineCard = inlineEnv.sandbox.document.createElement('div');
+    inlineCard.id = 'inline-summary-card';
+    const inlineShare = inlineEnv.sandbox.document.createElement('button');
+    inlineShare.id = 'inline-share-btn';
+    inlineCard.appendChild(inlineShare);
+    inlineEnv.sandbox.document.body.appendChild(inlineCard);
+
+    for (const g of inlineEnv.FootyUI.GAMES_REGISTRY) {
+      const pNum = inlineEnv.FootyUI.getGamePuzzleNum(g.id, '2026-12-23');
+      new inlineEnv.FootyUI.FootyStorage(g.id).recordResult(pNum, true, 5, 5, false, 'win', {
+        puzzleDate: '2026-12-23',
+      });
+    }
+    const inlineModal = new inlineEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+    inlineModal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 150,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+    });
+    inlineModal.hide();
+    assert.ok(
+      inlineEnv.sandbox.document
+        .getElementById('fa-inline-next-game-cta')
+        .innerHTML.includes('ALL DONE'),
+      'Inline summary CTA must start as ALL DONE before midnight'
+    );
+    inlineEnv.setNowIso('2026-12-24T00:05:00.000Z');
+    inlineEnv.dispatchWindowEvent('pageshow', { persisted: true });
+    const inlineCtaAfter = inlineEnv.sandbox.document.getElementById('fa-inline-next-game-cta');
+    assert.ok(
+      inlineCtaAfter && inlineCtaAfter.innerHTML.includes('PLAY NEXT:'),
+      `pageshow after midnight must refresh inline summary CTA, got: ${inlineCtaAfter?.innerHTML}`
+    );
+
+    console.log(
+      '✓ 14. Closed modal stops #fa-modal-reset-timer while #fa-post-game-bar, template CTA, and inline CTA refresh on midnight/visibilitychange/pageshow'
+    );
+  }
+
+  // 15. Shared rollover coordinator deduplicates per UTC date transition and runs a single monitor timer
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    env.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const events = [];
+    const unsub1 = env.FootyUI.FootyDailyProgress.subscribeRollover((next, prev, stamped) => {
+      events.push({ sub: 1, next, prev, stamped });
+    });
+    const unsub2 = env.FootyUI.FootyDailyProgress.subscribeRollover((next, prev, stamped) => {
+      events.push({ sub: 2, next, prev, stamped });
+    });
+    assert.strictEqual(
+      env.intervalCount(),
+      1,
+      'Multiple rollover subscribers must share exactly 1 monitor interval'
+    );
+
+    // Cross midnight and trigger visibilitychange, pageshow, and interval ticks -> each fires ONCE
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.sandbox.document.visibilityState = 'visible';
+    env.dispatchDocEvent('visibilitychange');
+    env.dispatchWindowEvent('pageshow', { persisted: true });
+    env.tickIntervals();
+
+    assert.strictEqual(
+      events.length,
+      2,
+      'Each subscriber must fire exactly once per UTC date transition across visibilitychange + pageshow + interval'
+    );
+    assert.deepStrictEqual(events[0], {
+      sub: 1,
+      next: '2026-12-24',
+      prev: '2026-12-23',
+      stamped: '2026-12-23',
+    });
+    assert.deepStrictEqual(events[1], {
+      sub: 2,
+      next: '2026-12-24',
+      prev: '2026-12-23',
+      stamped: '2026-12-23',
+    });
+
+    unsub1();
+    assert.strictEqual(
+      env.intervalCount(),
+      1,
+      'Monitor interval must stay active while subscribers remain'
+    );
+    unsub2();
+    assert.strictEqual(
+      env.intervalCount(),
+      0,
+      'Monitor interval must stop once last subscriber unsubscribes'
+    );
+    console.log(
+      '✓ 15. Shared rollover coordinator deduplicates per UTC transition and cleans up its single monitor interval'
+    );
+  }
+
+  // 16. initGameSuggestions({ currentGame: null }) and 00:00 UTC rollover reveal current game as unplayed on live daily pages only
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    env.sandbox.window.GAME_ID = 'top_transfers';
+    env.sandbox.window.PUZZLE_DATE = '2026-12-23';
+    const sug = env.sandbox.document.createElement('div');
+    sug.id = 'fa-game-suggestions';
+    sug.setAttribute('data-current-game', 'top_transfers');
+    env.sandbox.document.body.appendChild(sug);
+
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(150, true, 5, 5, false, 'win', {
+      puzzleDate: '2026-12-23',
+    });
+
+    // Normal init before midnight excludes top_transfers
+    env.FootyUI.initGameSuggestions();
+    assert.strictEqual(
+      sug.innerHTML.includes('data-game-id="top_transfers"'),
+      false,
+      'Current game must be excluded before midnight rollover'
+    );
+
+    // Explicit { currentGame: null } must NOT fall back to data-current-game or window.GAME_ID
+    env.FootyUI.initGameSuggestions({ currentGame: null });
+    assert.strictEqual(
+      sug.innerHTML.includes('data-game-id="top_transfers"'),
+      true,
+      'initGameSuggestions({ currentGame: null }) must include the current game card'
+    );
+
+    // Re-init normally + mount rollover banner -> both share 1 monitor interval
+    env.FootyUI.initGameSuggestions();
+    const stopBanner = env.FootyUI.FootyDailyProgress.initRolloverBanner({
+      container: env.sandbox.document.body,
+    });
+    assert.strictEqual(
+      env.intervalCount(),
+      1,
+      'initGameSuggestions and initDailyRolloverBanner must share 1 rollover monitor interval'
+    );
+    assert.strictEqual(
+      sug.innerHTML.includes('data-game-id="top_transfers"'),
+      false,
+      'Current game must stay excluded before 00:00 UTC'
+    );
+
+    // Cross 00:00 UTC -> current game reappears as unplayed in #fa-game-suggestions
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+    assert.ok(
+      sug.innerHTML.includes('data-game-id="top_transfers" data-status="unplayed"'),
+      `Crossing 00:00 UTC on a live daily page must reveal top_transfers as unplayed, got: ${sug.innerHTML}`
+    );
+    assert.ok(
+      env.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+      'Shared rollover must also mount #fa-daily-rollover-banner on live daily page'
+    );
+    stopBanner();
+
+    // Archive route (_d1.html) must NOT reveal current game on rollover
+    const archEnv = createHarness({
+      pathname: '/games/top_transfers_d1.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    archEnv.sandbox.window.GAME_ID = 'top_transfers';
+    const archSug = archEnv.sandbox.document.createElement('div');
+    archSug.id = 'fa-game-suggestions';
+    archSug.setAttribute('data-current-game', 'top_transfers');
+    archEnv.sandbox.document.body.appendChild(archSug);
+    archEnv.FootyUI.initGameSuggestions();
+    archEnv.setNowIso('2026-12-24T00:00:01.000Z');
+    archEnv.tickIntervals();
+    assert.strictEqual(
+      archSug.innerHTML.includes('data-game-id="top_transfers"'),
+      false,
+      'Archive _d1.html route must keep current game excluded after rollover'
+    );
+
+    console.log(
+      '✓ 16. initGameSuggestions honors { currentGame: null } and reveals current game as unplayed on live daily rollover without redundant timers'
+    );
+  }
+
+  // 17. isYesterdayArchivePlay checks canonical puzzleDate before _d1.html fallback and blocks stale _d1.html streak repair
+  {
+    const { pathToFileURL } = require('url');
+    const prevWindow = globalThis.window;
+    const prevLocation = globalThis.location;
+    const prevDocument = globalThis.document;
+    const prevStorage = globalThis.localStorage;
+    try {
+      const mockWin = {
+        location: { pathname: '/games/top_transfers_d1.html', search: '' },
+        PUZZLE_DATE: '2026-12-22',
+      };
+      globalThis.window = mockWin;
+      globalThis.location = mockWin.location;
+      globalThis.document = { documentElement: { lang: 'en', getAttribute: () => null } };
+      globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+
+      await import(pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'storage.js')).href);
+      const { isYesterdayArchivePlay } = await import(
+        pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'streak-core.js')).href
+      );
+
+      // Stale _d1.html opened on 2026-12-23 (stamped puzzleDate = 2026-12-22), completed on 2026-12-24 (2-day gap) -> false
+      mockWin.PUZZLE_DATE = '2026-12-22';
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', 149, '2026-12-24'),
+        false,
+        'Stale _d1.html with window.PUZZLE_DATE two days behind referenceDate must return false'
+      );
+
+      // Valid _d1.html with window.PUZZLE_DATE one day behind referenceDate -> true
+      mockWin.PUZZLE_DATE = '2026-12-23';
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', 150, '2026-12-24'),
+        true,
+        '_d1.html with window.PUZZLE_DATE one day behind referenceDate must return true'
+      );
+
+      // Explicit extra.puzzleDate takes precedence over window.PUZZLE_DATE and _d1.html pathname
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', 149, '2026-12-24', {
+          puzzleDate: '2026-12-22',
+        }),
+        false,
+        'extra.puzzleDate two days behind must override window.PUZZLE_DATE and _d1.html'
+      );
+
+      // Fallback to _dN.html filename when neither extra.puzzleDate nor window.PUZZLE_DATE is valid
+      mockWin.PUZZLE_DATE = '';
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', 150, '2026-12-24'),
+        true,
+        '_d1.html filename fallback must still return true when no valid puzzleDate is stamped'
+      );
+      mockWin.location.pathname = '/games/top_transfers_d2.html';
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', 149, '2026-12-24'),
+        false,
+        '_d2.html filename fallback must return false when no valid puzzleDate is stamped'
+      );
+    } finally {
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+      if (prevLocation === undefined) delete globalThis.location;
+      else globalThis.location = prevLocation;
+      if (prevDocument === undefined) delete globalThis.document;
+      else globalThis.document = prevDocument;
+      if (prevStorage === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = prevStorage;
+    }
+
+    // End-to-end: completing stale _d1.html at 00:05 UTC with 2-day-old window.PUZZLE_DATE must NOT trigger recordYesterdayRepair()
+    const env = createHarness({
+      pathname: '/games/top_transfers_d1.html',
+      nowIso: '2026-12-24T00:05:00.000Z',
+    });
+    env.sandbox.window.PUZZLE_DATE = '2026-12-22';
+    env.sandbox.localStorage.setItem(
+      'footy_v2_arcade_streak',
+      JSON.stringify({
+        version: 1,
+        current: 4,
+        best: 4,
+        freezes: 0,
+        lastPlayedDate: '2026-12-22',
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      })
+    );
+    const st = new env.FootyUI.FootyStorage('top_transfers');
+    st.recordResult(149, true, 5, 5, true, 'win');
+    const arcadeState = JSON.parse(env.sandbox.localStorage.getItem('footy_v2_arcade_streak'));
+    assert.deepStrictEqual(
+      arcadeState.repairedDates,
+      [],
+      'Stale _d1.html archive completion after 00:00 UTC must not record a yesterday streak repair'
+    );
+
+    console.log(
+      '✓ 17. isYesterdayArchivePlay prioritizes canonical puzzleDate over _d1.html and blocks stale streak repairs'
     );
   }
 

@@ -7,13 +7,16 @@ import {
   recordArcadeDailyPlay,
   isYesterdayArchivePlay,
   recordYesterdayRepair,
+  parseUtcDate,
+  utcDayDiff,
+  shiftUtcDateStr,
+  isDateProtected,
+  getActiveStreak,
 } from './streak-core.js';
 
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
 // ────────────────────────────────────────────────────────
-const ARCADE_STREAK_STORAGE_KEY = 'footy_v2_arcade_streak';
-
 let storageScopeResolver = null;
 const cache = new Map();
 
@@ -53,44 +56,12 @@ const readCached = (key, parse) => {
   return null;
 };
 const isStr = (v) => typeof v === 'string';
-const MS_DAY = 864e5;
 const isPlainObj = (v) => !!(v && typeof v === 'object' && !Array.isArray(v));
 const isArchiveKey = (k) => k.startsWith('bit_');
 const getHistKey = (n, bit) => (bit ? `bit_${n}` : String(n));
-const parseUtcDate = (s) => {
-  const m = isStr(s) && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
-};
-const utcDayDiff = (a, b) => {
-  const fa = parseUtcDate(a),
-    fb = parseUtcDate(b);
-  return fa !== null && fb !== null ? Math.round((fb - fa) / MS_DAY) : null;
-};
 const isBitExpired = (date, t = todayStr()) => {
   const d = utcDayDiff(date, t);
   return d === null || d > 14;
-};
-const shiftUtcDateStr = (s, d) => {
-  const ms = parseUtcDate(s);
-  return ms === null ? null : new Date(ms + d * MS_DAY).toISOString().slice(0, 10);
-};
-const isDateProtected = (d, allowBanked) => {
-  const s = d && readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
-  return !!(
-    s &&
-    (s.frozenDates?.includes(d) ||
-      s.repairedDates?.includes(d) ||
-      (allowBanked && Number(s.freezes) > 0))
-  );
-};
-
-const getActiveStreak = (d) => {
-  const t = todayStr(),
-    k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
-  return k !== null &&
-    ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1), 1)))
-    ? d.streak
-    : 0;
 };
 const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
 const normSec = (v, min = 0) => {

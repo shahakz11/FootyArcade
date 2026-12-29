@@ -585,17 +585,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       label: isDay
         ? d === 1
           ? _tKey('bit_yest', 'Yesterday')
-          : typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
-            ? FootyI18n.trPlural(
-                'bit_days',
-                d,
-                { one: `${d} day ago`, other: `${d} days ago` },
-                { d },
-                lang
-              )
-            : _tKey(d === 1 ? 'bit_days_one' : 'bit_days', `${d} day${d === 1 ? '' : 's'} ago`, {
-                d,
-              })
+          : _tKey('bit_days', `${d} days ago`, { d }, lang)
         : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, lang),
       href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
       gameId,
