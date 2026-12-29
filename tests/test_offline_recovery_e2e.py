@@ -483,6 +483,41 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_offline_fallback_pt(self) -> None:
+        """Uncached Portuguese route under /pt/ falls back to pt/offline.html."""
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(context)
+            self._register_and_activate_sw(page)
+
+            context.set_offline(True)
+            page.goto(
+                f"{self.base_url}/pt/games/club_connect_d1.html", wait_until="domcontentloaded"
+            )
+
+            pt_fallback = page.evaluate(
+                """() => {
+                    const heading = document.getElementById('offline-heading');
+                    const retryBtn = document.getElementById('retry-btn');
+                    const lobbyLink = document.getElementById('lobby-btn');
+                    return {
+                        lang: document.documentElement.lang,
+                        headingText: heading ? heading.textContent.trim() : '',
+                        hasRetryBtn: Boolean(retryBtn),
+                        lobbyHref: lobbyLink ? lobbyLink.getAttribute('href') : null,
+                    };
+                }"""
+            )
+            self.assertEqual(pt_fallback["lang"], "pt-BR")
+            self.assertEqual(pt_fallback["headingText"], "Você Está Sem Conexão")
+            self.assertTrue(pt_fallback["hasRetryBtn"])
+            self.assertEqual(
+                pt_fallback["lobbyHref"], "/pt/?utm_source=offline_fallback&utm_medium=cached_game"
+            )
+            guard.assert_no_errors("offline fallback PT")
+        finally:
+            context.close()
+
     def test_runtime_lobby_navigation_offline(self) -> None:
         """Navigating to / offline without prior visit falls back to offline.html; visiting / online caches it for offline return."""
         root_url = f"{self.base_url}/"
