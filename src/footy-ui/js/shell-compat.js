@@ -43,6 +43,7 @@ import {
   closeSettingsModal,
   openSettingsModal,
   initDisplaySettings,
+  syncPushPlayedToday,
   trackPushLanding,
 } from './settings.js';
 import {
@@ -111,6 +112,7 @@ function initFootyShellRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      syncPushPlayedToday,
       trackPushLanding,
       buildDailyScorecardUrl,
       buildDailyScorecardText,
