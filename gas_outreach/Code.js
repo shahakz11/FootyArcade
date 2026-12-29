@@ -30,6 +30,7 @@ const INGEST_LOCK_WAIT_MS = 15000;
 const ATTRIBUTION_SYNC_LOCK_WAIT_MS = 5000;
 const OUTREACH_SEND_LEASE_PROPERTY = 'OUTREACH_SEND_LEASE';
 const OUTREACH_SEND_LEASE_TTL_MS = MAX_EXECUTION_MS + 60000;
+const OUTREACH_SEND_LEASE_PREFETCH_REFRESH_INTERVAL_MS = 30000;
 const OUTREACH_SEND_LOCK_WAIT_MS = ATTRIBUTION_SYNC_LOCK_WAIT_MS;
 const OUTREACH_SUPPRESSION_VERSION_PROPERTY = 'OUTREACH_SUPPRESSION_VERSION';
 const CONCURRENT_SUPPRESSION_STATUSES = ['UNSUBSCRIBED', 'REPLIED', 'BOUNCED'];
@@ -5700,7 +5701,9 @@ function parseOutreachSendLease_(raw) {
 }
 
 /**
- * Reads the current outreach send lease from Script Properties (unavailable-safe).
+ * Reads the current outreach send lease from Script Properties, returning a structured
+ * result that distinguishes a missing/invalid lease (`ok: true, lease: null`) from a
+ * PropertiesService availability or read error (`ok: false, lease: null, error`).
  */
 function readOutreachSendLeaseUnlocked_() {
   try {
@@ -5709,13 +5712,20 @@ function readOutreachSendLeaseUnlocked_() {
       !PropertiesService ||
       typeof PropertiesService.getScriptProperties !== 'function'
     ) {
-      return null;
+      return { ok: false, lease: null, error: 'PropertiesService unavailable' };
     }
     const props = PropertiesService.getScriptProperties();
-    if (!props || typeof props.getProperty !== 'function') return null;
-    return parseOutreachSendLease_(props.getProperty(OUTREACH_SEND_LEASE_PROPERTY));
+    if (!props || typeof props.getProperty !== 'function') {
+      return { ok: false, lease: null, error: 'ScriptProperties unavailable' };
+    }
+    return {
+      ok: true,
+      lease: parseOutreachSendLease_(props.getProperty(OUTREACH_SEND_LEASE_PROPERTY)),
+      error: null,
+    };
   } catch (err) {
-    return null;
+    Logger.log('Warning: failed to read outreach send lease: ' + err);
+    return { ok: false, lease: null, error: err };
   }
 }
 
@@ -5736,6 +5746,7 @@ function writeOutreachSendLeaseUnlocked_(lease) {
     props.setProperty(OUTREACH_SEND_LEASE_PROPERTY, JSON.stringify(lease));
     return true;
   } catch (err) {
+    Logger.log('Warning: failed to write outreach send lease: ' + err);
     return false;
   }
 }
@@ -5792,7 +5803,18 @@ function tryAcquireOutreachSendLease_(runnerName, ttlMs, lockWaitMs) {
 
   try {
     const nowMs = Date.now();
-    const existing = readOutreachSendLeaseUnlocked_();
+    const existingRead = readOutreachSendLeaseUnlocked_();
+    if (!existingRead.ok) {
+      Logger.log(
+        'Refusing to acquire OUTREACH_SEND_LEASE for ' +
+          String(runnerName || 'outreach') +
+          ': failed to read existing lease (' +
+          existingRead.error +
+          ')'
+      );
+      return { acquired: false, reason: 'lease_read_failed', lease: null };
+    }
+    const existing = existingRead.lease;
     if (existing && existing.expiresAtMs > nowMs) {
       return {
         acquired: false,
@@ -5809,6 +5831,11 @@ function tryAcquireOutreachSendLease_(runnerName, ttlMs, lockWaitMs) {
       expiresAtMs: nowMs + effectiveTtlMs,
     };
     if (!writeOutreachSendLeaseUnlocked_(lease)) {
+      Logger.log(
+        'Refusing to acquire OUTREACH_SEND_LEASE for ' +
+          String(runnerName || 'outreach') +
+          ': failed to persist lease in Script Properties'
+      );
       return { acquired: false, reason: 'lease_write_failed', lease: null };
     }
     return { acquired: true, reason: 'acquired', lease };
@@ -5819,7 +5846,8 @@ function tryAcquireOutreachSendLease_(runnerName, ttlMs, lockWaitMs) {
 
 /**
  * Refreshes the lease heartbeat (expiresAtMs) assuming ScriptLock is already held by caller.
- * Only refreshes if the stored ownerId still matches this runner.
+ * Fails closed unless Script Properties is readable, a lease record is present, ownerId
+ * matches this runner, and the updated lease is persisted.
  */
 function refreshOutreachSendLeaseUnlocked_(lease, ttlMs) {
   if (!lease || !lease.ownerId) return false;
@@ -5827,13 +5855,18 @@ function refreshOutreachSendLeaseUnlocked_(lease, ttlMs) {
     typeof ttlMs === 'number' && Number.isFinite(ttlMs) && ttlMs > 0
       ? ttlMs
       : OUTREACH_SEND_LEASE_TTL_MS;
-  const current = readOutreachSendLeaseUnlocked_();
-  if (current && current.ownerId !== lease.ownerId) {
+  const currentRead = readOutreachSendLeaseUnlocked_();
+  if (!currentRead.ok || !currentRead.lease || currentRead.lease.ownerId !== lease.ownerId) {
     return false;
   }
   const nowMs = Date.now();
-  lease.expiresAtMs = nowMs + effectiveTtlMs;
-  return writeOutreachSendLeaseUnlocked_(lease);
+  const nextExpiresAtMs = nowMs + effectiveTtlMs;
+  const updatedLease = Object.assign({}, lease, { expiresAtMs: nextExpiresAtMs });
+  if (!writeOutreachSendLeaseUnlocked_(updatedLease)) {
+    return false;
+  }
+  lease.expiresAtMs = nextExpiresAtMs;
+  return true;
 }
 
 /**
@@ -5882,8 +5915,8 @@ function releaseOutreachSendLease_(lease, lockWaitMs) {
       return false;
     }
     try {
-      const current = readOutreachSendLeaseUnlocked_();
-      if (current && current.ownerId === lease.ownerId) {
+      const currentRead = readOutreachSendLeaseUnlocked_();
+      if (currentRead.ok && currentRead.lease && currentRead.lease.ownerId === lease.ownerId) {
         return deleteOutreachSendLeaseUnlocked_();
       }
       return false;
@@ -6986,8 +7019,9 @@ function reconcileStaleOutreachClaims_(ss, options) {
   const tabs = opts.tabs || [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
 
   if (opts.hasSendLease !== true) {
-    const existingLease = readOutreachSendLeaseUnlocked_();
-    if (existingLease && existingLease.expiresAtMs > Date.now()) {
+    const existingLeaseRead = readOutreachSendLeaseUnlocked_();
+    const existingLease = existingLeaseRead.ok ? existingLeaseRead.lease : null;
+    if (!existingLeaseRead.ok || (existingLease && existingLease.expiresAtMs > Date.now())) {
       return {
         scanned: 0,
         resolvedSent: 0,
@@ -7269,15 +7303,13 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       OUTREACH_SEND_LOCK_WAIT_MS,
       'outreach pre-send check',
       () => {
-        if (
-          leaseHandle &&
-          typeof leaseHandle.refreshUnlocked === 'function' &&
-          !leaseHandle.refreshUnlocked()
-        ) {
-          Logger.log(
-            `Aborted initial outreach [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): outreach send lease lost or could not be refreshed`
-          );
-          return { proceed: false, result: { status: 'locked', remainingQuota } };
+        if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
+          if (!leaseHandle.refreshUnlocked()) {
+            Logger.log(
+              `Aborted initial outreach [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): lost OUTREACH_SEND_LEASE during pre-send refresh`
+            );
+            return { proceed: false, result: { status: 'locked', remainingQuota } };
+          }
         }
 
         if (suppressionState) {
@@ -10416,6 +10448,7 @@ function sendDueFollowUps(options) {
         let errorCount = 0;
         let stoppedReason = 'completed';
         let hasPendingFlush = false;
+        let lastLeaseRefreshMs = Date.now();
 
         for (let t = 0; t < tabWork.length; t++) {
           if (stoppedReason !== 'completed') break;
@@ -10496,6 +10529,27 @@ function sendDueFollowUps(options) {
                   validThreads.push(thread);
                 }
               }
+
+              if (
+                leaseHandle &&
+                typeof leaseHandle.refresh === 'function' &&
+                Date.now() - lastLeaseRefreshMs >= OUTREACH_SEND_LEASE_PREFETCH_REFRESH_INTERVAL_MS
+              ) {
+                if (!leaseHandle.refresh()) {
+                  Logger.log(
+                    'Aborted 7-day follow-up prefetch [' +
+                      tabName +
+                      ']: lost OUTREACH_SEND_LEASE during Gmail thread lookup'
+                  );
+                  stoppedReason = 'locked';
+                  break;
+                }
+                lastLeaseRefreshMs = Date.now();
+              }
+            }
+
+            if (stoppedReason !== 'completed') {
+              break;
             }
 
             if (validThreads.length > 0 && Date.now() - startedAt < MAX_EXECUTION_MS) {
@@ -10509,6 +10563,18 @@ function sendDueFollowUps(options) {
                 for (let j = 0; j < groupCandidates.length; j++) {
                   groupCandidates[j].messages = fetchedMessages[i];
                 }
+              }
+              if (leaseHandle && typeof leaseHandle.refresh === 'function') {
+                if (!leaseHandle.refresh()) {
+                  Logger.log(
+                    'Aborted 7-day follow-up prefetch [' +
+                      tabName +
+                      ']: lost OUTREACH_SEND_LEASE after Gmail message prefetch'
+                  );
+                  stoppedReason = 'locked';
+                  break;
+                }
+                lastLeaseRefreshMs = Date.now();
               }
             }
 
@@ -10628,21 +10694,20 @@ function sendDueFollowUps(options) {
                   OUTREACH_SEND_LOCK_WAIT_MS,
                   'follow-up pre-send check',
                   () => {
-                    if (
-                      leaseHandle &&
-                      typeof leaseHandle.refreshUnlocked === 'function' &&
-                      !leaseHandle.refreshUnlocked()
-                    ) {
-                      Logger.log(
-                        'Aborted 7-day follow-up [' +
-                          tabName +
-                          '] row ' +
-                          rowIndex +
-                          ' (' +
-                          recipient +
-                          '): outreach send lease lost or could not be refreshed'
-                      );
-                      return { proceed: false, leaseLost: true };
+                    if (leaseHandle && typeof leaseHandle.refreshUnlocked === 'function') {
+                      if (!leaseHandle.refreshUnlocked()) {
+                        Logger.log(
+                          'Aborted 7-day follow-up [' +
+                            tabName +
+                            '] row ' +
+                            rowIndex +
+                            ' (' +
+                            recipient +
+                            '): lost OUTREACH_SEND_LEASE during pre-send refresh'
+                        );
+                        return { proceed: false, locked: true };
+                      }
+                      lastLeaseRefreshMs = Date.now();
                     }
 
                     const liveVersion = getOutreachSuppressionVersion_();
@@ -10729,7 +10794,7 @@ function sendDueFollowUps(options) {
                 throw preSendLockErr;
               }
 
-              if (preSendCheck && preSendCheck.leaseLost) {
+              if (preSendCheck && preSendCheck.locked) {
                 stoppedReason = 'locked';
                 break;
               }
