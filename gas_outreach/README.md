@@ -82,6 +82,7 @@ Configure these in **Apps Script → Project Settings → Script Properties**:
 | `OUTREACH_AUTO_RESUME_ENABLED` | `true` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) 2 minutes later if a batch stops on `time_limit` (270s execution budget). Set to `false` to disable automatic time-limit resumes. |
 | `OUTREACH_AUTO_RESUME_BATCH_CAP` | `false` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) for the next 24-hour window if a batch stops on `batch_cap`. Keep `false` for manual operator pacing. |
 | `OUTREACH_RESUME_TAB` | *(managed automatically)* | Stores the target tab name (`Outreach - Spanish` or `Outreach - English`) for headless `resumeBatchSendOutreach` trigger invocations; cleared automatically on completion. |
+| `OUTREACH_BOUNCE_WINDOW_FLOOR_ISO` | *(managed automatically)* | Optional ISO timestamp watermark written by `clearBounceCircuitBreakerCooldown()` (Playmaker Outreach menu item 13 or authenticated `doPost` action `clear_bounce_circuit_breaker`). Rolling bounce-rate evaluation counts only emails sent at or after the later of the 14-day cutoff and this watermark, ignoring older untimestamped rows. |
 
 ### Optional Bulk-Volume `List-Unsubscribe` Headers
 

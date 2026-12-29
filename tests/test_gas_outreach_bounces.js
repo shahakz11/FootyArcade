@@ -3752,6 +3752,281 @@ function runTests() {
     );
   }
 
+  // 26. Bounce window reset watermark (OUTREACH_BOUNCE_WINDOW_FLOOR_ISO), untimestamped-row suppression,
+  //     post-reset re-trip, operator alert/menu, and authenticated doPost clear_bounce_circuit_breaker
+  {
+    let currentMs = Date.parse('2026-12-29T12:00:00.000Z');
+    const dec27Iso = '2026-12-27T11:45:00.000Z';
+    const enRows = [HEADERS];
+    const esRows = [HEADERS];
+
+    // Mirror Dec 27 incident: 25 EN (20 SENT, 5 BOUNCED) + 25 ES (15 SENT, 10 BOUNCED) = 15/50 (30.0%)
+    // plus historical untimestamped BOUNCED rows that must NOT re-trip after watermark is set.
+    for (let i = 1; i <= 20; i++) {
+      enRows.push([
+        'SENT',
+        `EN Sent ${i}`,
+        'Media',
+        `en-sent-${i}@example.com`,
+        'Web',
+        'https://en.example.com',
+        'Subj',
+        'Body',
+        dec27Iso,
+        '',
+      ]);
+    }
+    for (let i = 1; i <= 5; i++) {
+      enRows.push([
+        'BOUNCED',
+        `EN Bounced ${i}`,
+        'Media',
+        `en-bounced-${i}@example.com`,
+        'Web',
+        'https://en.example.com',
+        'Subj',
+        'Body',
+        dec27Iso,
+        '',
+      ]);
+    }
+    for (let i = 1; i <= 15; i++) {
+      esRows.push([
+        'SENT',
+        `ES Sent ${i}`,
+        'Media',
+        `es-sent-${i}@example.es`,
+        'Web',
+        'https://es.example.es',
+        'Subj',
+        'Body',
+        dec27Iso,
+        '',
+      ]);
+    }
+    for (let i = 1; i <= 10; i++) {
+      esRows.push([
+        'BOUNCED',
+        `ES Bounced ${i}`,
+        'Media',
+        `es-bounced-${i}@example.es`,
+        'Web',
+        'https://es.example.es',
+        'Subj',
+        'Body',
+        dec27Iso,
+        '',
+      ]);
+    }
+    // Historical untimestamped BOUNCED rows
+    for (let i = 1; i <= 12; i++) {
+      enRows.push([
+        'BOUNCED',
+        `Legacy Bounced ${i}`,
+        'Media',
+        `legacy-bounced-${i}@old.example`,
+        'Web',
+        'https://old.example',
+        'Subj',
+        'Body',
+        '',
+        '',
+      ]);
+    }
+    // Ready prospect for cold send verification
+    enRows.push([
+      'READY',
+      'Cleaned Ready Co',
+      'Media',
+      'clean-ready@example.com',
+      'Web',
+      'https://clean-ready.example.com',
+      'Hello Clean',
+      'Clean body',
+      '',
+      '',
+    ]);
+
+    const enSheet = createMockSheet('Outreach - English', enRows);
+    const esSheet = createMockSheet('Outreach - Spanish', esRows);
+    const VALID_TOKEN = 'test-outreach-reset-token-123';
+
+    const { sandbox, uiAlerts, menuItems } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      activeSheetName: 'Outreach - English',
+      scriptProperties: {
+        OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL: '2026-12-30T12:00:00.000Z',
+      },
+      dateNow: () => currentMs,
+      uiAvailable: true,
+    });
+
+    const getProp = (k) => sandbox.PropertiesService.getScriptProperties().getProperty(k);
+
+    // Before reset: 15/50 (30%) rateTripped AND burst cooldown active
+    const beforeReset = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(beforeReset.tripped, true);
+    assert.strictEqual(beforeReset.rateTripped, true);
+    assert.strictEqual(beforeReset.burstTripped, true);
+    assert.strictEqual(beforeReset.bouncedCount, 15);
+    assert.strictEqual(beforeReset.totalDispatched, 50);
+    assert.strictEqual(beforeReset.bounceRatePct, 30);
+
+    // Operator menu item 13 reflects reset of cooldown and window
+    sandbox.onOpen();
+    const item13 = menuItems.find((m) => m.fnName === 'clearBounceCircuitBreakerCooldown');
+    assert.ok(item13, 'onOpen() must register clearBounceCircuitBreakerCooldown');
+    assert.ok(
+      item13.label.includes('ventana'),
+      'Menu item 13 label must mention resetting the rolling window'
+    );
+
+    // 26a: clearBounceCircuitBreakerCooldown clears cooldown, writes OUTREACH_BOUNCE_WINDOW_FLOOR_ISO,
+    //      returns previous & updated watermarks, and alerts UI
+    const resetRes1 = sandbox.clearBounceCircuitBreakerCooldown();
+    assert.strictEqual(resetRes1.cleared, true);
+    assert.strictEqual(resetRes1.previousCooldownUntil, '2026-12-30T12:00:00.000Z');
+    assert.strictEqual(resetRes1.previousWindowFloorIso, null);
+    assert.strictEqual(resetRes1.windowFloorIso, '2026-12-29T12:00:00.000Z');
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'), null);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_WINDOW_FLOOR_ISO'), '2026-12-29T12:00:00.000Z');
+    assert.ok(
+      uiAlerts.some(
+        (a) =>
+          String(a.prompt).includes('2026-12-29T12:00:00.000Z') &&
+          String(a.prompt).includes('previous watermark: none')
+      ),
+      'Confirmation alert must include updated and previous watermark values'
+    );
+
+    // Immediately after reset: tripped=false, totalDispatched=0 in rolling_days mode (untimestamped rows ignored)
+    const afterReset = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(afterReset.tripped, false);
+    assert.strictEqual(afterReset.rateTripped, false);
+    assert.strictEqual(afterReset.burstTripped, false);
+    assert.strictEqual(afterReset.totalDispatched, 0);
+    assert.strictEqual(afterReset.bouncedCount, 0);
+    assert.strictEqual(
+      afterReset.windowMode,
+      'rolling_days',
+      'Active watermark must keep rolling_days mode instead of falling back to historical untimestamped rows'
+    );
+    assert.strictEqual(afterReset.windowFloorIso, '2026-12-29T12:00:00.000Z');
+    assert.strictEqual(afterReset.effectiveCutoffIso, '2026-12-29T12:00:00.000Z');
+
+    // 26b: Post-reset batch of 10 sends with 1 bounce (10%) re-trips rateTripped and blocks cold outreach
+    currentMs += 60 * 60 * 1000; // +1h
+    const postResetIso = new Date(currentMs).toISOString();
+    for (let i = 1; i <= 9; i++) {
+      enSheet.appendRow([
+        'SENT',
+        `PostReset Sent ${i}`,
+        'Media',
+        `post-sent-${i}@example.com`,
+        'Web',
+        'https://post.example.com',
+        'Subj',
+        'Body',
+        postResetIso,
+        '',
+      ]);
+    }
+    enSheet.appendRow([
+      'BOUNCED',
+      'PostReset Bounced 1',
+      'Media',
+      'post-bounced-1@example.com',
+      'Web',
+      'https://post.example.com',
+      'Subj',
+      'Body',
+      postResetIso,
+      '',
+    ]);
+
+    const postResetEval = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(postResetEval.tripped, true);
+    assert.strictEqual(postResetEval.rateTripped, true);
+    assert.strictEqual(postResetEval.burstTripped, false);
+    assert.strictEqual(postResetEval.reason, 'bounce_rate_exceeded');
+    assert.strictEqual(postResetEval.totalDispatched, 10);
+    assert.strictEqual(postResetEval.bouncedCount, 1);
+    assert.strictEqual(postResetEval.bounceRatePct, 10);
+
+    const blockedCold = sandbox.batchSendActiveTabOutreach('Outreach - English');
+    assert.strictEqual(blockedCold.stoppedReason, 'bounce_circuit_breaker');
+    assert.strictEqual(blockedCold.sent, 0);
+
+    // 26c: Authenticated doPost clear_bounce_circuit_breaker resets cooldown and advances watermark;
+    //      invalid token returns unauthorized and doGet fails closed
+    sandbox.evaluateBounceCircuitBreaker(null, 5); // also set burst cooldown
+    assert.ok(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'));
+
+    const unauthPost = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: 'wrong-token',
+              action: 'clear_bounce_circuit_breaker',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(unauthPost.status, 'unauthorized');
+    assert.ok(
+      getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'),
+      'Unauthorized doPost must not clear cooldown'
+    );
+
+    const getResp = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { token: VALID_TOKEN, action: 'clear_bounce_circuit_breaker' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(getResp.status, 'unauthorized', 'doGet must always fail closed');
+
+    currentMs += 60 * 60 * 1000; // +1h more (14:00:00Z)
+    const alertsBeforePost = uiAlerts.length;
+    const authPost = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: VALID_TOKEN,
+              action: 'clear_bounce_circuit_breaker',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(authPost.status, 'ok');
+    assert.strictEqual(authPost.action, 'clear_bounce_circuit_breaker');
+    assert.strictEqual(authPost.result.cleared, true);
+    assert.strictEqual(authPost.result.previousWindowFloorIso, '2026-12-29T12:00:00.000Z');
+    assert.strictEqual(authPost.result.windowFloorIso, '2026-12-29T14:00:00.000Z');
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'), null);
+    assert.strictEqual(getProp('OUTREACH_BOUNCE_WINDOW_FLOOR_ISO'), '2026-12-29T14:00:00.000Z');
+    assert.strictEqual(
+      uiAlerts.length,
+      alertsBeforePost,
+      'doPost reset action must invoke clearBounceCircuitBreakerCooldown with showAlert: false'
+    );
+
+    const afterDoPostEval = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(afterDoPostEval.tripped, false);
+    assert.strictEqual(afterDoPostEval.totalDispatched, 0);
+    assert.strictEqual(afterDoPostEval.windowMode, 'rolling_days');
+
+    console.log(
+      '  ✓ Bounce window reset watermark, untimestamped-row suppression, post-reset re-trip, and doPost clear_bounce_circuit_breaker verified'
+    );
+  }
+
   console.log('\n✅ All GAS outreach reply, opt-out, bounce & trigger tests passed!');
 }
 
