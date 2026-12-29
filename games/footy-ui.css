@@ -1389,9 +1389,9 @@ html[lang^=pt] .fa-offline-pill {
   gap: 0.4rem;
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
-  border: 1px solid var(--fa-cta-end, #065f46);
-  background: var(--fa-cta-start, #047857);
-  color: var(--fa-cta-text, #ffffff);
+  border: 1px solid #065f46;
+  background: #047857;
+  color: #ffffff;
   font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 700;
@@ -1443,29 +1443,59 @@ html[lang^=pt] .fa-offline-pill {
   border-width: 2px;
   border-left-width: 5px;
 }
+:root[data-contrast=high]:not([data-theme=dark]) .fa-rollover-banner-cta {
+  border-color: #065f46;
+  background: #065f46;
+  color: #ffffff;
+}
 @media (max-width: 639px) {
   .fa-rollover-banner {
-    position: relative;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.6rem;
-    padding: 0.65rem 0.8rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.4rem auto;
+    padding: 0.35rem 0.5rem;
   }
   .fa-rollover-banner-copy {
-    padding-right: 2.75rem;
+    flex: 1 1 0;
+    min-width: 0;
   }
-  .fa-rollover-banner-dismiss {
-    position: absolute;
-    top: 0.3rem;
-    right: 0.3rem;
+  .fa-rollover-banner-title {
+    font-size: 0.875rem;
+    line-height: 1.15;
+  }
+  .fa-rollover-banner-desc {
+    display: none;
   }
   .fa-rollover-banner-actions {
-    width: 100%;
+    gap: 0.25rem;
   }
   .fa-rollover-banner-cta {
-    width: 100%;
+    min-width: 44px;
+    max-width: 132px;
+    padding: 0.35rem 0.55rem;
+    gap: 0.3rem;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+    letter-spacing: 0.02em;
     white-space: normal;
     text-align: center;
+  }
+}
+@media (max-width: 359px) {
+  .fa-rollover-banner {
+    flex-wrap: wrap;
+  }
+  .fa-rollover-banner-copy {
+    flex: 1 1 100%;
+  }
+  .fa-rollover-banner-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+  .fa-rollover-banner-cta {
+    flex: 1 1 auto;
+    max-width: none;
   }
 }
 
@@ -1656,8 +1686,7 @@ footer div:has(> .fa-social-link) {
     display: none;
   }
   header[class] {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-inline: 8px;
     gap: 4px;
   }
   header[class] > a:first-child {
@@ -1672,29 +1701,8 @@ footer div:has(> .fa-social-link) {
   header #fa-settings-btn,
   header .fa-header-report-btn,
   header #fa-open-challenge-btn,
-  header .fa-header-oc-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 8px;
-    box-sizing: border-box;
-    flex-shrink: 0;
-  }
-  header #lang-switcher {
-    margin-right: 0;
-    flex-shrink: 0;
-  }
-  header #lang-switcher a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 6px;
-    box-sizing: border-box;
-  }
+  header .fa-header-oc-btn,
+  header #lang-switcher a,
   header a[aria-label="Back to game lobby"],
   header a[aria-label="Volver al lobby de juegos"],
   header > div:first-child > a,
@@ -1705,6 +1713,22 @@ footer div:has(> .fa-social-link) {
     min-width: 44px;
     min-height: 44px;
     box-sizing: border-box;
+  }
+  header #stats-btn,
+  header #how-to-play-btn,
+  header #fa-settings-btn,
+  header .fa-header-report-btn,
+  header #fa-open-challenge-btn,
+  header .fa-header-oc-btn {
+    padding: 8px;
+    flex-shrink: 0;
+  }
+  header #lang-switcher {
+    margin-right: 0;
+    flex-shrink: 0;
+  }
+  header #lang-switcher a {
+    padding: 0 6px;
   }
   header > div:first-child > a[aria-label="Back to game lobby"],
   header > div:first-child > a[aria-label="Volver al lobby de juegos"] {
@@ -1815,8 +1839,7 @@ footer div:has(> .fa-social-link) {
 }
 @media (max-width: 380px) {
   header[class] {
-    padding-left: 4px;
-    padding-right: 4px;
+    padding-inline: 4px;
     gap: 2px;
   }
   header[class] > a:first-child {
@@ -1900,38 +1923,29 @@ footer div:has(> .fa-social-link) {
     table-layout: fixed;
     width: 100%;
   }
+  .fa-leaderboard-table thead th,
+  .fa-leaderboard-table :is(th, td):is(:first-child, .text-right, :last-child) {
+    padding-inline: 4px;
+  }
   .fa-leaderboard-table thead th {
     font-size: 0.625rem;
     letter-spacing: 0.03em;
-    padding-left: 4px;
-    padding-right: 4px;
   }
-  .fa-leaderboard-table th:first-child,
-  .fa-leaderboard-table td:first-child {
+  .fa-leaderboard-table :is(th, td):first-child {
     width: 28px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
-  .fa-leaderboard-table th:nth-child(2),
-  .fa-leaderboard-table td:nth-child(2) {
-    padding-left: 6px;
-    padding-right: 6px;
+  .fa-leaderboard-table :is(th, td):nth-child(2) {
+    padding-inline: 6px;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  .fa-leaderboard-table th.text-right,
-  .fa-leaderboard-table td.text-right {
+  .fa-leaderboard-table :is(th, td).text-right {
     width: 60px;
-    padding-left: 4px;
-    padding-right: 4px;
     font-size: 0.75rem;
     overflow-wrap: anywhere;
   }
-  .fa-leaderboard-table th:last-child,
-  .fa-leaderboard-table td:last-child {
+  .fa-leaderboard-table :is(th, td):last-child {
     width: 104px;
-    padding-left: 4px;
-    padding-right: 4px;
   }
   .fa-leaderboard-table td:last-child > div {
     gap: 6px;
@@ -2049,6 +2063,12 @@ footer div:has(> .fa-social-link) {
     font-size: 11.5px !important;
   }
 }
+.fa-scroll-region:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
+  outline-offset: 2px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
 @media (forced-colors: active) {
   :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
   textarea.fa-manual-copy-textarea:focus-visible {
@@ -2057,9 +2077,7 @@ footer div:has(> .fa-social-link) {
     outline-offset: 2px;
     box-shadow: none;
   }
-  input#guess-input {
-    border-color: CanvasText;
-  }
+  input#guess-input,
   .fa-feedback-input {
     border-color: CanvasText;
   }
@@ -2076,6 +2094,11 @@ footer div:has(> .fa-social-link) {
     background: Canvas;
     color: CanvasText;
     border: 2px solid Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+  .fa-scroll-region:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
     box-shadow: none;
@@ -2192,19 +2215,6 @@ footer div:has(> .fa-social-link) {
 .fa-wrap-club-name {
   line-height: 1.15;
 }
-.fa-scroll-region:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
-  outline-offset: 2px;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
-}
-@media (forced-colors: active) {
-  .fa-scroll-region:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-}
 
 /* src/footy-ui/css/theme-overrides.css */
 .fa-header-settings-btn {
@@ -2283,13 +2293,7 @@ footer div:has(> .fa-social-link) {
 :root:not([data-theme=dark]) :is(.text-emerald-300, .text-emerald-400) {
   color: var(--fa-correct-hex);
 }
-:root:not([data-theme=dark]) :is(.text-rose-300, .text-rose-400) {
-  color: var(--fa-error-hex);
-}
-:root:not([data-theme=dark]) :is(.text-red-300, .text-red-400) {
-  color: var(--fa-error-hex);
-}
-:root:not([data-theme=dark]) :is(.text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
+:root:not([data-theme=dark]) :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400, .text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
   color: var(--fa-error-hex);
 }
 :root:not([data-theme=dark]) :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {

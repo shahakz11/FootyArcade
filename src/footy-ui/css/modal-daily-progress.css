@@ -129,6 +129,12 @@
   color: #022c22;
 }
 
+:root[data-contrast='high']:not([data-theme='dark']) .fa-modal-rollover-refresh-btn {
+  border-color: #065f46;
+  background: #065f46;
+  color: #ffffff;
+}
+
 @media (max-width: 480px) {
   .fa-modal-rollover-refresh-btn {
     width: 100%;

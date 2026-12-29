@@ -96,9 +96,15 @@ CORE_ROUTES: tuple[str, ...] = ("/", "/es/") + GAME_ROUTES
 PT_LOBBY_ROUTES: tuple[str, ...] = ("/pt/",)
 PT_GAME_ROUTES: tuple[str, ...] = (
     "/pt/games/top_transfers.html",
+    "/pt/games/club_connect.html",
     "/pt/games/more_or_less.html",
     "/pt/games/passport_fc.html",
     "/pt/games/played_with.html",
+)
+POST_ROLLOVER_CLUB_CONNECT_ROUTES: tuple[str, ...] = (
+    "/games/club_connect.html",
+    "/es/games/club_connect.html",
+    "/pt/games/club_connect.html",
 )
 
 LEAGUE_HUB_ROUTES: tuple[str, ...] = (
@@ -1161,6 +1167,183 @@ _MEASURE_HIGH_CONTRAST_JS = """() => {
         failingAccentElements,
     };
 }"""
+
+_MEASURE_ROLLOVER_BANNER_JS = """() => {
+    const parseColor = (raw) => {
+        if (!raw) return null;
+        const s = String(raw).trim();
+        const rgb = s.match(/rgba?\\((\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+        return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
+    };
+    const relLum = (rgb) => {
+        if (!rgb) return null;
+        const chan = rgb.map((c) => {
+            const v = c / 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+    };
+    const contrastRatio = (c1, c2) => {
+        const l1 = relLum(c1);
+        const l2 = relLum(c2);
+        if (l1 === null || l2 === null) return 0;
+        const hi = Math.max(l1, l2);
+        const lo = Math.min(l1, l2);
+        return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+    };
+
+    const banner = document.getElementById('fa-daily-rollover-banner');
+    const refreshBtn = document.getElementById('fa-rollover-refresh-btn');
+    const dismissBtn = document.getElementById('fa-rollover-dismiss-btn');
+    const guessInput = document.getElementById('guess-input');
+    const overflowPx = Math.max(
+        0,
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+
+    if (!banner || !refreshBtn || !dismissBtn) {
+        return { bannerVisible: false, overflowPx };
+    }
+
+    const bannerRect = banner.getBoundingClientRect();
+    const bannerStyle = getComputedStyle(banner);
+    const marginBottom = parseFloat(bannerStyle.marginBottom) || 0;
+    const refreshRect = refreshBtn.getBoundingClientRect();
+    const dismissRect = dismissBtn.getBoundingClientRect();
+    const guessRect = guessInput ? guessInput.getBoundingClientRect() : null;
+    const refreshStyle = getComputedStyle(refreshBtn);
+
+    const overlapX = Math.max(
+        0,
+        Math.min(refreshRect.right, dismissRect.right) -
+            Math.max(refreshRect.left, dismissRect.left)
+    );
+    const overlapY = Math.max(
+        0,
+        Math.min(refreshRect.bottom, dismissRect.bottom) -
+            Math.max(refreshRect.top, dismissRect.top)
+    );
+    const vw = window.innerWidth;
+    const clipped =
+        refreshRect.left < -0.5 ||
+        refreshRect.right > vw + 0.5 ||
+        dismissRect.left < -0.5 ||
+        dismissRect.right > vw + 0.5;
+
+    const modalRefreshBtn = document.querySelector('.fa-modal-rollover-refresh-btn');
+    const modalRefreshStyle = modalRefreshBtn ? getComputedStyle(modalRefreshBtn) : null;
+
+    return {
+        bannerVisible: bannerRect.width > 0 && bannerRect.height > 0 && bannerStyle.display !== 'none',
+        bannerHeightPx: Math.round(bannerRect.height * 10) / 10,
+        marginBottomPx: Math.round(marginBottom * 10) / 10,
+        totalFootprintPx: Math.round((bannerRect.height + marginBottom) * 10) / 10,
+        guessInputBottomPx: guessRect ? Math.round(guessRect.bottom * 10) / 10 : null,
+        overflowPx,
+        refreshWidthPx: Math.round(refreshRect.width * 10) / 10,
+        refreshHeightPx: Math.round(refreshRect.height * 10) / 10,
+        dismissWidthPx: Math.round(dismissRect.width * 10) / 10,
+        dismissHeightPx: Math.round(dismissRect.height * 10) / 10,
+        hitboxOverlap: overlapX > 0.5 && overlapY > 0.5,
+        clipped,
+        refreshBg: refreshStyle.backgroundColor,
+        refreshColor: refreshStyle.color,
+        refreshContrastRatio: contrastRatio(
+            parseColor(refreshStyle.backgroundColor),
+            parseColor(refreshStyle.color)
+        ),
+        modalRefreshBg: modalRefreshStyle ? modalRefreshStyle.backgroundColor : null,
+        modalRefreshColor: modalRefreshStyle ? modalRefreshStyle.color : null,
+        modalRefreshContrastRatio: modalRefreshStyle
+            ? contrastRatio(
+                  parseColor(modalRefreshStyle.backgroundColor),
+                  parseColor(modalRefreshStyle.color)
+              )
+            : null,
+    };
+}"""
+
+
+def evaluate_post_rollover_audit(
+    post_rollover: dict[str, Any],
+    *,
+    fold_height: int = 844,
+    min_touch_px: int = 44,
+    max_banner_footprint_px: float = 68.0,
+) -> list[str]:
+    """Validate post-00:00 UTC rollover banner geometry, fold compliance, targets, and contrast."""
+    failures: list[str] = []
+    routes = post_rollover.get("routes", {})
+    for route in POST_ROLLOVER_CLUB_CONNECT_ROUTES:
+        route_entry = routes.get(route)
+        if not route_entry:
+            failures.append(f"[post-rollover] Missing audit data for {route}")
+            continue
+        for vp_label in ("390x844", "320x568"):
+            m = route_entry.get(vp_label)
+            if not m:
+                failures.append(f"[post-rollover] Missing {vp_label} data for {route}")
+                continue
+            if not m.get("bannerVisible"):
+                failures.append(f"[post-rollover] {route} ({vp_label}): banner not visible")
+                continue
+            if int(m.get("overflowPx", 0)) > 0:
+                failures.append(
+                    f"[post-rollover] {route} ({vp_label}): horizontal overflow {m['overflowPx']}px"
+                )
+            if m.get("hitboxOverlap"):
+                failures.append(
+                    f"[post-rollover] {route} ({vp_label}): rollover button hitbox overlap"
+                )
+            if m.get("clipped"):
+                failures.append(f"[post-rollover] {route} ({vp_label}): rollover button clipped")
+            for btn_label, w_key, h_key in (
+                ("#fa-rollover-refresh-btn", "refreshWidthPx", "refreshHeightPx"),
+                ("#fa-rollover-dismiss-btn", "dismissWidthPx", "dismissHeightPx"),
+            ):
+                w = float(m.get(w_key, 0.0))
+                h = float(m.get(h_key, 0.0))
+                if w < min_touch_px or h < min_touch_px:
+                    failures.append(
+                        f"[post-rollover] {route} ({vp_label}): {btn_label} is {w}x{h}px (< {min_touch_px}px)"
+                    )
+            if vp_label == "390x844":
+                footprint = float(m.get("totalFootprintPx", 999.0))
+                if footprint > max_banner_footprint_px:
+                    failures.append(
+                        f"[post-rollover] {route} (390x844): banner footprint {footprint}px > {max_banner_footprint_px}px"
+                    )
+                guess_bottom = m.get("guessInputBottomPx")
+                if guess_bottom is None or float(guess_bottom) > fold_height:
+                    failures.append(
+                        f"[post-rollover] {route} (390x844): #guess-input bottom {guess_bottom}px > {fold_height}px"
+                    )
+
+    themes = post_rollover.get("themes", {})
+    expected_theme_mins = (
+        ("light:default", 4.5),
+        ("light:high", 7.0),
+        ("dark:default", 4.5),
+        ("dark:high", 4.5),
+    )
+    for theme_key, min_ratio in expected_theme_mins:
+        t = themes.get(theme_key)
+        if not t:
+            failures.append(f"[post-rollover] Missing contrast audit for theme {theme_key}")
+            continue
+        banner_ratio = float(t.get("refreshContrastRatio") or 0.0)
+        if banner_ratio < min_ratio:
+            failures.append(
+                f"[post-rollover] [{theme_key}] #fa-rollover-refresh-btn contrast {banner_ratio}:1 < {min_ratio}:1 "
+                f"(bg={t.get('refreshBg')}, color={t.get('refreshColor')})"
+            )
+        modal_ratio = float(t.get("modalRefreshContrastRatio") or 0.0)
+        if modal_ratio < min_ratio:
+            failures.append(
+                f"[post-rollover] [{theme_key}] .fa-modal-rollover-refresh-btn contrast {modal_ratio}:1 < {min_ratio}:1 "
+                f"(bg={t.get('modalRefreshBg')}, color={t.get('modalRefreshColor')})"
+            )
+    return failures
 
 
 def route_to_slug(route: str) -> str:
@@ -2642,8 +2825,16 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "celebration": local_celebration,
             }
 
-        def _run_narrow_pass(base_url: str) -> dict[str, dict[str, Any]]:
+        def _run_narrow_pass(base_url: str) -> dict[str, Any]:
             local_narrow: dict[str, dict[str, Any]] = {}
+            local_post_rollover: dict[str, Any] = {"routes": {}, "themes": {}}
+            club_connect_date = _get_embedded_puzzle_utc_date(
+                "club_connect", "games/club_connect.html"
+            )
+            post_rollover_clock_iso = (
+                f"{(date.fromisoformat(club_connect_date) + timedelta(days=1)).isoformat()}"
+                "T00:05:00Z"
+            )
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
@@ -2695,10 +2886,100 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             }
                     finally:
                         narrow_ctx.close()
+
+                    # Pass 6: Post-rollover (PUZZLE_DATE + 1 day @ 00:05:00Z) Club Connect fold,
+                    # compact mobile bar footprint, touch targets, overflow, and 4-theme contrast
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        roll_ctx = browser.new_context(
+                            viewport=vp,
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        try:
+                            roll_ctx.clock.install(time=post_rollover_clock_iso)
+                            install_external_route_blocker(roll_ctx)
+                            roll_ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                                "localStorage.setItem('footy_consent', 'accepted');"
+                                + htp_seen_init_js
+                            )
+                            roll_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                            roll_page, roll_guard = open_guarded_page(roll_ctx)
+                            for route in POST_ROLLOVER_CLUB_CONNECT_ROUTES:
+                                roll_guard.clear()
+                                roll_page.goto(f"{base_url}{route}", wait_until="load")
+                                roll_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                                roll_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                                roll_page.evaluate(_DISMISS_HTP_JS)
+                                roll_page.wait_for_selector(
+                                    "#fa-daily-rollover-banner", timeout=5000
+                                )
+                                local_post_rollover["routes"].setdefault(route, {})[vp_label] = (
+                                    roll_page.evaluate(_MEASURE_ROLLOVER_BANNER_JS)
+                                )
+                                roll_guard.assert_no_errors(f"post_rollover:{route}:{vp_label}")
+                        finally:
+                            roll_ctx.close()
+
+                    for theme_name, contrast_mode in (
+                        ("light", "default"),
+                        ("light", "high"),
+                        ("dark", "default"),
+                        ("dark", "high"),
+                    ):
+                        theme_ctx = browser.new_context(
+                            viewport=MOBILE_VIEWPORT,
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        try:
+                            theme_ctx.clock.install(time=post_rollover_clock_iso)
+                            install_external_route_blocker(theme_ctx)
+                            theme_ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                                "localStorage.setItem('footy_consent', 'accepted');"
+                                + htp_seen_init_js
+                                + "localStorage.setItem('footy_v2_display_prefs', "
+                                + f"JSON.stringify({{ theme: '{theme_name}', contrast: '{contrast_mode}' }}));"
+                            )
+                            theme_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                            theme_page, theme_guard = open_guarded_page(theme_ctx)
+                            theme_guard.clear()
+                            theme_page.goto(
+                                f"{base_url}/games/club_connect.html", wait_until="load"
+                            )
+                            theme_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                            theme_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            theme_page.evaluate(_DISMISS_HTP_JS)
+                            theme_page.wait_for_selector("#fa-daily-rollover-banner", timeout=5000)
+                            # Trigger result modal so modal-daily-progress.css & .fa-modal-rollover-refresh-btn mount
+                            theme_page.evaluate(
+                                "() => new window.FootyUI.FootyModal({"
+                                " gameId: 'club_connect', gameName: 'Club Connect',"
+                                " emoji: '🔗', puzzleNum: window.PUZZLE_NUMBER"
+                                " }).show({"
+                                " won: false, gameId: 'club_connect', title: 'GAME OVER',"
+                                " message: 'Audit', score: 0, maxScore: 5"
+                                " })"
+                            )
+                            theme_page.wait_for_selector(
+                                "#fa-modal-rollover-refresh-btn", timeout=5000
+                            )
+                            local_post_rollover["themes"][f"{theme_name}:{contrast_mode}"] = (
+                                theme_page.evaluate(_MEASURE_ROLLOVER_BANNER_JS)
+                            )
+                            theme_guard.assert_no_errors(
+                                f"post_rollover_theme:{theme_name}:{contrast_mode}"
+                            )
+                        finally:
+                            theme_ctx.close()
                 finally:
                     browser.close()
 
-            return local_narrow
+            return {"narrow": local_narrow, "post_rollover": local_post_rollover}
 
         def _run_desktop_and_theme_passes(base_url: str) -> dict[str, Any]:
             local_desktop_cls: dict[str, dict[str, Any]] = {}
@@ -2829,8 +3110,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             desktop_result = desktop_future.result()
 
         routes_data.update(mobile_result["routes"])
-        for route, narrow_fields in narrow_result.items():
+        for route, narrow_fields in narrow_result["narrow"].items():
             routes_data[route].update(narrow_fields)
+        post_rollover_data = narrow_result["post_rollover"]
         for route, cls_fields in desktop_result["desktop_cls"].items():
             routes_data[route]["cls_desktop"] = cls_fields["cls_desktop"]
             routes_data[route]["cls_desktop_sources"] = cls_fields["cls_desktop_sources"]
@@ -2852,6 +3134,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             "routes": routes_data,
             "editorial": editorial_data,
             "high_contrast": high_contrast_data,
+            "post_rollover": post_rollover_data,
             "default_motion_celebration": default_motion_celebration,
             "overlays": overlays_data,
             "synthetic_dom_checks": synthetic_dom_checks,
@@ -2954,6 +3237,16 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_high_contrast_mode_audit(self) -> None:
         failures = evaluate_high_contrast(self.audit_report["high_contrast"], self.baseline)
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_post_rollover_banner_fold_targets_and_contrast(self) -> None:
+        fold_height = int(self.baseline["above_the_fold"]["fold_height_px"])
+        min_touch_px = int(self.baseline["touch_targets"]["min_size_px"])
+        failures = evaluate_post_rollover_audit(
+            self.audit_report["post_rollover"],
+            fold_height=fold_height,
+            min_touch_px=min_touch_px,
+        )
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_default_motion_celebration(self) -> None:

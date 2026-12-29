@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate across 70 EN/ES/PT routes (26 core + 44 representative hubs, guides, legal, and utility templates), 9 interactive overlays, below-fold controls, Editorial light & dark parity, light & dark high-contrast modes, default-motion celebrations, and CLS budgets. Enforced by evaluate_baseline_drift: zero dead slack above measured integer counts and <= 0.03 margin on per-route CLS caps.",
+  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate across 71 EN/ES/PT routes (26 core + 45 representative hubs, guides, legal, and utility templates), 9 interactive overlays, below-fold controls, Editorial light & dark parity, light & dark high-contrast modes, default-motion celebrations, and CLS budgets. Enforced by evaluate_baseline_drift: zero dead slack above measured integer counts and <= 0.03 margin on per-route CLS caps.",
   "horizontal_overflow": {
     "max_overflow_routes": 0,
     "max_clipped_controls_320": 0,
@@ -51,6 +51,7 @@
       "/es/games/more_or_less.html": 0,
       "/pt/": 0,
       "/pt/games/top_transfers.html": 0,
+      "/pt/games/club_connect.html": 0,
       "/pt/games/more_or_less.html": 0,
       "/pt/games/passport_fc.html": 0,
       "/pt/games/played_with.html": 0,
@@ -128,6 +129,7 @@
       "/es/games/more_or_less.html": 1,
       "/pt/": 0,
       "/pt/games/top_transfers.html": 0,
+      "/pt/games/club_connect.html": 0,
       "/pt/games/more_or_less.html": 0,
       "/pt/games/passport_fc.html": 0,
       "/pt/games/played_with.html": 0,
