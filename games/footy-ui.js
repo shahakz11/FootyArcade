@@ -155,78 +155,71 @@
           ? '/'
           : '';
     if (dest) loc.replace(`https://playmaker.best${dest}`);
-    return Boolean(dest);
+    return !!dest;
   }
 
   const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
   const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+  const _i18n = () => (typeof FootyI18n < 'u' ? FootyI18n : null);
   const _LOCALE_META = {
-    en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
-    es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
-    pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+    en: { prefix: '', intlLocale: 'en-US' },
+    es: { prefix: '/es', intlLocale: 'es-ES' },
+    pt: { prefix: '/pt', intlLocale: 'pt-BR' },
   };
 
+  const getSupportedLocales = () => {
+    const s = _i18n()?.SUPPORTED_LOCALES;
+    return Array.isArray(s) ? s : Object.keys(_LOCALE_META);
+  };
+
+  const isSupportedLocale = (l) =>
+    typeof l === 'string' &&
+    /^[a-z]{2}(?:-[a-z0-9]{2,4})?$/i.test(l.trim()) &&
+    getSupportedLocales().includes(_nl(l));
+
   const normalizeLocale = (l) => {
-    if (
-      typeof FootyI18n < 'u' &&
-      FootyI18n.normalizeLocale &&
-      l !== undefined &&
-      l !== null &&
-      l !== ''
-    ) {
-      return FootyI18n.normalizeLocale(l);
-    }
+    const i = _i18n();
+    if (i?.normalizeLocale && l != null && l !== '') return i.normalizeLocale(l);
     const c = _nl(l);
-    return _LOCALE_META[c] ? c : 'en';
+    return isSupportedLocale(c) ? c : 'en';
   };
 
   const getLocale = (l) => {
-    if (l !== undefined && l !== null && l !== '') return normalizeLocale(l);
-    const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
-    if (g && g !== 'en' && _LOCALE_META[g]) return g;
+    if (l != null && l !== '') return normalizeLocale(l);
+    const g = _nl(_i18n()?.getLang?.());
     const p =
-      (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
+      (g !== 'en' && isSupportedLocale(g) && g) ||
+      (typeof window < 'u' && _nl(window.location?.pathname?.match(_LRE)?.[1])) ||
       (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
       g;
-    if (p && _LOCALE_META[p]) return p;
+    if (isSupportedLocale(p)) return p;
     try {
-      const stored = typeof localStorage < 'u' ? _nl(localStorage.getItem('footy_lang')) : '';
-      return _LOCALE_META[stored] ? stored : 'en';
-    } catch {
-      return 'en';
-    }
+      const s = typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'));
+      if (isSupportedLocale(s)) return s;
+    } catch {}
+    return 'en';
   };
 
   const resolveActiveLocale = getLocale;
 
   const getLocaleMeta = (l) => {
     const code = getLocale(l);
-    return (
-      (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(code)) ||
-      _LOCALE_META[code] ||
-      _LOCALE_META.en
-    );
+    return _i18n()?.getLocaleMeta?.(code) || _LOCALE_META[code] || _LOCALE_META.en;
   };
 
   const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
-  const getLocaleDomain = (l) => getLocaleMeta(l).domain;
-  const getIntlLocale = (l) => getLocaleMeta(l).intlLocale;
-  const pickLocale = (map, l) => {
-    if (!map || typeof map !== 'object') return '';
-    const code = getLocale(l);
-    return map[code] ?? map.en ?? '';
-  };
+  const pickLocale = (map, l) =>
+    map && typeof map === 'object' ? (map[getLocale(l)] ?? map.en ?? '') : '';
   const formatLocaleNumber = (val, l) => {
-    const n = Number(val) || 0;
+    const n = +val || 0;
     try {
-      return n.toLocaleString(getIntlLocale(l));
+      return n.toLocaleString(getLocaleMeta(l).intlLocale);
     } catch {
-      return String(n);
+      return `${n}`;
     }
   };
   const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
-  const isSpanishLocale = () =>
-    typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';
+  const isSpanishLocale = () => _i18n()?.isSpanish?.() ?? getLocale() === 'es';
 
   function escapeStatsHtml(str) {
     return `${str ?? ''}`.replace(
@@ -247,14 +240,10 @@
     );
 
   function _tKey(key, fallback, vars, lang) {
-    if (typeof FootyI18n < 'u') {
-      if (FootyI18n.tr) return FootyI18n.tr(key, fallback, vars, lang);
-      if (FootyI18n.t) {
-        const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
-        if (val && val !== key) return val;
-      }
-    }
-    return fallback;
+    const i = _i18n();
+    if (i?.tr) return i.tr(key, fallback, vars, lang);
+    const val = i?.t && (lang ? i.t(key, vars || {}, lang) : i.t(key, vars || fallback));
+    return val && val !== key ? val : fallback;
   }
 
   // ────────────────────────────────────────────────────────
@@ -300,9 +289,7 @@
    * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
    */
   const prefersReducedMotion = () =>
-    Boolean(
-      typeof window < 'u' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    );
+    !!(typeof window < 'u' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
   /**
    * Scrolls an element into view respecting prefers-reduced-motion.
@@ -332,14 +319,14 @@
     btn.type = 'button';
     btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
     btn.setAttribute('aria-label', ariaLabel);
-    btn.setAttribute('title', title);
+    btn.title = title;
     btn.innerHTML = faIconSvg(iconPath, 20);
     btn.addEventListener('click', () => onClick(btn));
     return btn;
   }
 
   function insertHeaderBtn(btn, anchors, header) {
-    for (const [id, after] of anchors) {
+    for (const [id, after] of [...anchors, ['lang-switcher', 1], ['nav-back-lobby', 0]]) {
       const anchor = $id(id);
       if (anchor?.parentNode) {
         anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
@@ -347,9 +334,9 @@
       }
     }
     const h = header || document.querySelector?.('header');
-    if (!h) return;
-    const target = h.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || h;
-    target.appendChild?.(btn);
+    (h?.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || h)?.appendChild?.(
+      btn
+    );
   }
 
   function mountStatsTrigger(gameId, onOpenStats) {
@@ -366,15 +353,11 @@
 
     if (gameId !== 'lobby') {
       const htpBtn = $id('how-to-play-btn');
-      if (htpBtn?.parentNode) htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+      htpBtn?.parentNode?.insertBefore(statsBtn, htpBtn);
       return;
     }
 
-    insertHeaderBtn(statsBtn, [
-      ['fa-settings-btn', 0],
-      ['lang-switcher', 1],
-      ['nav-back-lobby', 0],
-    ]);
+    insertHeaderBtn(statsBtn, [['fa-settings-btn', 0]]);
   }
 
   function mountSettingsTrigger(onOpenSettings) {
@@ -399,8 +382,6 @@
       [
         ['how-to-play-btn', 1],
         ['stats-btn', 1],
-        ['lang-switcher', 1],
-        ['nav-back-lobby', 0],
       ],
       header
     );
@@ -425,12 +406,6 @@
 
   // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
   const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
-  const DEFAULT_DISPLAY_PREFS = Object.freeze({
-    theme: 'light',
-    contrast: 'default',
-    sound: 'on',
-  });
-
   let _memoryDisplayPrefs = null;
 
   const _normalizePrefs = (r) => ({
@@ -444,7 +419,7 @@
       const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
       if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
     } catch {}
-    return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
+    return { ...(_memoryDisplayPrefs || _normalizePrefs()) };
   }
 
   function applyDisplayPrefs(prefs) {
@@ -457,7 +432,7 @@
       let meta = document.querySelector?.('meta[name="theme-color"]');
       if (!meta && document.head && document.createElement) {
         meta = $el('meta');
-        meta.setAttribute('name', 'theme-color');
+        meta.name = 'theme-color';
         document.head.appendChild(meta);
       }
       meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
@@ -481,7 +456,7 @@
   }
 
   function setDisplayPrefs(partial) {
-    const next = (_memoryDisplayPrefs = _normalizePrefs({ ...getDisplayPrefs(), ...partial }));
+    const next = _normalizePrefs({ ...getDisplayPrefs(), ...partial });
     try {
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch {}
@@ -619,12 +594,14 @@
         for (const a of langLinks) {
           const link = _hoMk('a', 'fa-overflow-item', 'menuitem');
           _hoAttr(link, 'href', a.getAttribute?.('href') || '#');
-          const txtLang = (a.textContent || '').trim().toLowerCase();
-          const targetLang =
+          const rawTargetLang =
             a.getAttribute?.('data-target-lang') ||
             a.getAttribute?.('hreflang') ||
             a.getAttribute?.('lang') ||
-            (txtLang === 'es' || txtLang === 'pt' ? txtLang : 'en');
+            (a.textContent || '').trim();
+          const targetLang = isSupportedLocale(rawTargetLang)
+            ? normalizeLocale(rawTargetLang)
+            : 'en';
           _hoAttr(link, 'data-target-lang', targetLang);
           link.textContent = _LANG_LABELS[targetLang] || targetLang.toUpperCase();
           link.addEventListener('click', (e) => {
@@ -8782,21 +8759,18 @@
       return fb;
     }
   };
-  const ATTRIBUTION_STORAGE_KEYS = [
-    'fa_url_source',
-    ...csv('medium,campaign,content,term').map((k) => `fa_utm_${k}`),
-  ];
+  const ATTRIBUTION_STORAGE_KEYS = csv(
+    'url_source,utm_medium,utm_campaign,utm_content,utm_term'
+  ).map((k) => `fa_${k}`);
 
   const W = () => (typeof window < 'u' ? window : null);
   const D = () => (typeof document < 'u' ? document : null);
   const SS = () => (typeof sessionStorage < 'u' ? sessionStorage : null);
   const LS = () => (typeof localStorage < 'u' ? localStorage : null);
 
-  const withSession = (fn, fb = '') =>
-    safeTry(() => {
-      const s = SS();
-      return s ? fn(s) : fb;
-    }, fb);
+  const getConsent = () => FootyConsent.getConsent();
+  const parseJson = (s, fb = null) => (s ? safeTry(() => JSON.parse(s), fb) : fb);
+  const withSession = (fn, fb = '') => safeTry(() => (SS() ? fn(SS()) : fb), fb);
   const getSess = (key) => withSession((s) => s.getItem(key) || '');
   const setSess = (key, value) =>
     withSession((s) => (value ? s.setItem(key, value) : s.removeItem(key)));
@@ -8861,18 +8835,17 @@
    */
   function getAttributionContext() {
     const loc = W()?.location;
-    if (!loc || FootyConsent.getConsent() === 'denied') return emptyAttr();
+    if (!loc || getConsent() === 'denied') return emptyAttr();
     return safeTry(() => {
       const params = new URLSearchParams(loc.search);
       const g = (k) => params.get(k);
       let explicitUrlSource =
         trimLow(g('utm_source') || g('ref') || g('source') || g('referrer')) ||
-        Object.entries(CLICK_ID_MAP).find(([k]) => g(k))?.[1] ||
+        CLICK_ID_MAP[Object.keys(CLICK_ID_MAP).find(g)] ||
         '';
 
       const prevStoredSource = getSess('fa_url_source');
-      const refSource = resolveReferrerSource();
-      let urlSource = explicitUrlSource || prevStoredSource || refSource;
+      let urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
       let isChallengeFallback = false;
       if (!urlSource) {
         const rawC = readRawChallengeParam();
@@ -8916,8 +8889,8 @@
 
   // ── Visitor & Session Identification ─────────────────────
   function getOrCreateStorageId(storage, key, prefix) {
-    if (FootyConsent.getConsent() !== 'granted') return null;
-    let id = safeTry(() => storage?.getItem(key), null) || null;
+    if (getConsent() !== 'granted') return null;
+    let id = safeTry(() => storage?.getItem(key));
     if (!id) {
       id =
         (typeof crypto < 'u' && crypto.randomUUID?.()) ||
@@ -8966,7 +8939,7 @@
 
   const LEAGUE_SLUGS = new Set(
     csv(
-      'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
+      'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup,brasileirao,copa-libertadores'
     )
   );
   const LEAGUE_PATH_RE =
@@ -9082,7 +9055,6 @@
     'extra_life',
     'game_end',
   ]);
-  const SOLO_GAMEPLAY_EVENTS = new Set(['game_start', ...GAME_START_TRIGGER_EVENTS]);
 
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
@@ -9099,17 +9071,21 @@
   const n0 = (v) => (typeof v === 'number' ? v : 0);
   const isOffLine = () => typeof navigator < 'u' && navigator?.onLine === false;
   const isEv = (it) => isAStr(it?.eventName) && it.eventName;
-  const rmOfflineQ = () => safeTry(() => LS()?.removeItem(OFFLINE_Q_KEY));
+  const ls = (m, ...a) => safeTry(() => LS()?.[m](...a), null);
+  const rmOfflineQ = () => ls('removeItem', OFFLINE_Q_KEY);
+  const getOfflineQRaw = () => ls('getItem', OFFLINE_Q_KEY);
+  const writeOfflineQ = (q) =>
+    ls('setItem', OFFLINE_Q_KEY, JSON.stringify(q.slice(-OFFLINE_Q_MAX)));
+  const isValidOfflineEv = (it, now) => isEv(it) && now - Date.parse(it.timestamp) <= 6048e5;
+  const parseOfflineQ = () => {
+    const raw = getOfflineQRaw(),
+      items = parseJson(raw);
+    return isAArr(items) ? items : (raw && rmOfflineQ(), null);
+  };
   const readOfflineQ = () => {
-    const raw = safeTry(() => LS()?.getItem(OFFLINE_Q_KEY));
-    if (!raw) return null;
-    const items = safeTry(() => JSON.parse(raw), null),
+    const items = parseOfflineQ(),
       now = Date.now();
-    return isAArr(items)
-      ? items
-          .filter((it) => isEv(it) && now - Date.parse(it.timestamp) <= 6048e5)
-          .slice(-OFFLINE_Q_MAX)
-      : (rmOfflineQ(), null);
+    return items ? items.filter((it) => isValidOfflineEv(it, now)).slice(-OFFLINE_Q_MAX) : null;
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
@@ -9145,8 +9121,7 @@
   function hydratePreConsentQueue() {
     if (preConsentHydrated) return;
     preConsentHydrated = true;
-    const raw = getSess(PRE_CONSENT_QUEUE_KEY),
-      parsed = raw && safeTry(() => JSON.parse(raw));
+    const parsed = parseJson(getSess(PRE_CONSENT_QUEUE_KEY));
     if (isAArr(parsed)) {
       for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
         if (isAArr(it) && isAStr(it[0]) && it[0]) {
@@ -9167,13 +9142,14 @@
   };
 
   function canDispatchAnalytics(allowDisabled) {
+    const win = W();
     if (
-      (!allowDisabled && W()?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true) ||
+      (!allowDisabled && win?.__FA_DISABLE_WEBHOOK_DISPATCH__ === true) ||
       !FEEDBACK_WEBHOOK_URL ||
       FEEDBACK_WEBHOOK_URL.includes('XXXX')
     )
       return false;
-    const loc = W()?.location;
+    const loc = win?.location;
     return !(
       loc &&
       (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
@@ -9181,7 +9157,7 @@
   }
 
   const stripOfflineMeta = (e) => {
-    if (!isAObj(e) || (!('_oqId' in e) && !('_oqRaw' in e))) return e;
+    if (!isAObj(e) || !('_oqId' in e || '_oqRaw' in e)) return e;
     const clean = { ...e };
     delete clean._oqId;
     delete clean._oqRaw;
@@ -9212,8 +9188,7 @@
 
   const hasOfflineQId = (e) => isAStr(e?._oqId) && !!e._oqId;
 
-  const readOfflineReplayLock = () =>
-    safeTry(() => JSON.parse(LS()?.getItem(OFFLINE_Q_LOCK_KEY) || 'null'), null);
+  const readOfflineReplayLock = () => parseJson(ls('getItem', OFFLINE_Q_LOCK_KEY));
 
   const acquireOfflineReplayLock = () => {
     if (activeReplayLockToken) return null;
@@ -9221,9 +9196,7 @@
       existing = readOfflineReplayLock();
     if (isAObj(existing) && typeof existing.exp === 'number' && existing.exp > now) return null;
     const token = nextOfflineQId();
-    safeTry(() =>
-      LS()?.setItem(OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }))
-    );
+    ls('setItem', OFFLINE_Q_LOCK_KEY, JSON.stringify({ token, exp: now + OFFLINE_Q_LOCK_TTL_MS }));
     const stored = readOfflineReplayLock();
     if (isAObj(stored) && isAStr(stored.token) && stored.token !== token) return null;
     activeReplayLockToken = token;
@@ -9232,76 +9205,60 @@
 
   const releaseOfflineReplayLock = (token) => {
     if (!token || activeReplayLockToken !== token) return;
-    activeReplayLockToken = null;
-    activeReplayDeliveries = null;
+    activeReplayLockToken = activeReplayDeliveries = null;
     const stored = readOfflineReplayLock();
-    if (!isAObj(stored) || stored.token === token) {
-      safeTry(() => LS()?.removeItem(OFFLINE_Q_LOCK_KEY));
-    }
+    if (!isAObj(stored) || stored.token === token) ls('removeItem', OFFLINE_Q_LOCK_KEY);
   };
 
   const finalizeOfflineReplayLock = () => {
-    if (!activeReplayDeliveries) return;
     const token = activeReplayLockToken,
       deliveries = activeReplayDeliveries;
     activeReplayDeliveries = null;
-    if (!token) return;
-    if (deliveries.length) {
-      Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
-    } else {
-      releaseOfflineReplayLock(token);
-    }
+    if (!deliveries || !token) return;
+    if (deliveries.length) Promise.all(deliveries).finally(() => releaseOfflineReplayLock(token));
+    else releaseOfflineReplayLock(token);
   };
 
   const persistOfflineQ = (events) => {
-    if (!events?.length || FootyConsent.getConsent() !== 'granted') return;
+    if (!events?.length || getConsent() !== 'granted') return;
     const q = readOfflineQ() || [];
     for (const e of events) {
       if (isEv(e)) q.push({ ...stripOfflineMeta(e), _oqId: nextOfflineQId() });
     }
-    safeTry(() => LS()?.setItem(OFFLINE_Q_KEY, JSON.stringify(q.slice(-OFFLINE_Q_MAX))));
+    writeOfflineQ(q);
   };
 
   const pruneOfflineQItems = (confirmedItems) => {
     if (!confirmedItems?.length) return;
-    if (FootyConsent.getConsent() !== 'granted') return rmOfflineQ();
-    const raw = safeTry(() => LS()?.getItem(OFFLINE_Q_KEY));
-    if (!raw) return;
-    const stored = safeTry(() => JSON.parse(raw), null);
-    if (!isAArr(stored)) return rmOfflineQ();
+    if (getConsent() !== 'granted') return rmOfflineQ();
+    const stored = parseOfflineQ();
+    if (!stored) return;
     const confirmedIds = new Set(),
       confirmedLegacy = new Map();
     for (const item of confirmedItems) {
-      if (isAStr(item._oqRaw) && item._oqRaw) {
-        confirmedLegacy.set(item._oqRaw, (confirmedLegacy.get(item._oqRaw) || 0) + 1);
-      } else if (hasOfflineQId(item)) {
-        confirmedIds.add(item._oqId);
-      }
+      const rawKey = item._oqRaw;
+      if (isAStr(rawKey) && rawKey)
+        confirmedLegacy.set(rawKey, (confirmedLegacy.get(rawKey) || 0) + 1);
+      else if (hasOfflineQId(item)) confirmedIds.add(item._oqId);
     }
     const now = Date.now(),
       remaining = [];
     for (const it of stored) {
-      if (!isEv(it) || now - Date.parse(it.timestamp) > 6048e5) continue;
-      if (hasOfflineQId(it) && confirmedIds.has(it._oqId)) {
-        confirmedIds.delete(it._oqId);
-        continue;
-      }
+      if (!isValidOfflineEv(it, now)) continue;
+      if (hasOfflineQId(it) && confirmedIds.delete(it._oqId)) continue;
       if (!hasOfflineQId(it) && confirmedLegacy.size) {
         const key = safeTry(() => JSON.stringify(it), ''),
           cnt = confirmedLegacy.get(key) || 0;
         if (cnt > 0) {
-          if (cnt === 1) confirmedLegacy.delete(key);
-          else confirmedLegacy.set(key, cnt - 1);
+          if (cnt > 1) confirmedLegacy.set(key, cnt - 1);
+          else confirmedLegacy.delete(key);
           continue;
         }
       }
       remaining.push(it);
     }
-    if (!remaining.length) {
-      rmOfflineQ();
-    } else if (FootyConsent.getConsent() === 'granted') {
-      safeTry(() => LS()?.setItem(OFFLINE_Q_KEY, JSON.stringify(remaining.slice(-OFFLINE_Q_MAX))));
-    }
+    if (remaining.length) writeOfflineQ(remaining);
+    else rmOfflineQ();
   };
 
   async function validateBatchResponse(res) {
@@ -9313,40 +9270,33 @@
       return false;
     }
     let data;
-    if (typeof res.text === 'function') {
+    if (isAnalyticsFn(res.text)) {
       const raw = await res.text();
       if (!isAStr(raw) || !raw.trim()) return true;
-      data = safeTry(() => JSON.parse(raw), null);
-      if (!isAObj(data)) return false;
-    } else if (typeof res.json === 'function') {
+      data = parseJson(raw);
+    } else if (isAnalyticsFn(res.json)) {
       data = await res.json();
       if (data == null) return true;
-      if (!isAObj(data)) return false;
     } else {
       return true;
     }
-    if (data.status === 'error' || data.code === 'lock_timeout' || data.retryable === true) {
-      return false;
-    }
-    return data.status === 'success' || data.status === 'ignored' || data.status === undefined;
+    return (
+      isAObj(data) &&
+      data.code !== 'lock_timeout' &&
+      data.retryable !== true &&
+      ['success', 'ignored', undefined].includes(data.status)
+    );
   }
 
   function dispatchBatchPayload(chunkEvents, useBeacon) {
     const serializedPayload = serializeBatchEnvelope(chunkEvents);
     const replayItems = [],
       liveEvents = [];
-    for (const ev of chunkEvents) {
-      if (hasOfflineQId(ev)) replayItems.push(ev);
-      else liveEvents.push(ev);
-    }
-    const onResult = (delivered) => {
-      if (delivered) {
-        if (replayItems.length) pruneOfflineQItems(replayItems);
-      } else if (liveEvents.length) {
-        persistOfflineQ(liveEvents);
-      }
-      return delivered;
-    };
+    for (const ev of chunkEvents) (hasOfflineQId(ev) ? replayItems : liveEvents).push(ev);
+    const onResult = (delivered) => (
+      delivered ? pruneOfflineQItems(replayItems) : persistOfflineQ(liveEvents),
+      delivered
+    );
     const onErr = (err) => (console.error('Track:', err), onResult(false));
     let p;
     if (
@@ -9391,7 +9341,7 @@
     clearBatchFlushTimer();
     const useBeacon = !!(options?.useBeacon || pendingBatchUseBeacon);
     pendingBatchUseBeacon = false;
-    const consent = FootyConsent.getConsent();
+    const consent = getConsent();
     if (consent === 'denied') rmOfflineQ();
 
     if (consent !== 'granted' || !outboundBatchQueue.length || !canDispatchAnalytics()) {
@@ -9401,8 +9351,7 @@
 
     const pending = outboundBatchQueue.splice(0);
     if (isOffLine()) {
-      const livePending = pending.filter((e) => !hasOfflineQId(e));
-      if (livePending.length) persistOfflineQ(livePending);
+      persistOfflineQ(pending.filter((e) => !hasOfflineQId(e)));
       return 0;
     }
     let sentChunks = 0,
@@ -9460,10 +9409,10 @@
       return;
     }
     if (!batchHoldDepth && batchFlushTimer === null && typeof setTimeout === 'function') {
-      batchFlushTimer = setTimeout(() => {
-        batchFlushTimer = null;
-        flushAnalyticsBatch();
-      }, BATCH_FLUSH_DELAY_MS);
+      batchFlushTimer = setTimeout(
+        () => ((batchFlushTimer = null), flushAnalyticsBatch()),
+        BATCH_FLUSH_DELAY_MS
+      );
     }
   }
 
@@ -9481,18 +9430,12 @@
   }
 
   function replayOfflineTelemetryQueue() {
-    const c = FootyConsent.getConsent();
+    const c = getConsent();
     if (c === 'denied') return (rmOfflineQ(), 0);
-    if (c !== 'granted' || isOffLine()) return 0;
-    if (!safeTry(() => LS()?.getItem(OFFLINE_Q_KEY))) return 0;
-    const token = acquireOfflineReplayLock();
+    const token = c === 'granted' && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
     if (!token) return 0;
     const valid = readOfflineQ();
-    if (!valid?.length) {
-      if (valid) rmOfflineQ();
-      releaseOfflineReplayLock(token);
-      return 0;
-    }
+    if (!valid?.length) return (valid && rmOfflineQ(), releaseOfflineReplayLock(token), 0);
     activeReplayDeliveries = [];
     try {
       withBatchHold(() => {
@@ -9536,7 +9479,7 @@
   }
 
   function flushPreConsentEvents() {
-    if (FootyConsent.getConsent() !== 'granted') return;
+    if (getConsent() !== 'granted') return;
     hydratePreConsentQueue();
     const queued = preConsentQueue.slice();
     clearPreConsentEvents();
@@ -9568,7 +9511,8 @@
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     const isOff = !!activeReplayItemMeta;
-    if (SOLO_GAMEPLAY_EVENTS.has(eventName) && !isOff && isPassAndPlayActive()) {
+    const isStart = eventName === 'game_start';
+    if ((isStart || GAME_START_TRIGGER_EVENTS.has(eventName)) && !isOff && isPassAndPlayActive()) {
       return;
     }
     params = isAObj(params) ? params : {};
@@ -9586,8 +9530,8 @@
       return;
     }
     const isPageView = eventName === 'page_view';
-    const isStart = eventName === 'game_start';
-    const consent = FootyConsent.getConsent();
+    const ts = queuedTimestamp || nowIso();
+    const consent = getConsent();
     if (consent !== 'granted') {
       if (consent === 'denied') {
         clearPreConsentEvents();
@@ -9605,11 +9549,11 @@
         preConsentQueue.push([
           eventName,
           { ...params, ...resolveEventMeta(getActiveGameMetadata()) },
-          queuedTimestamp || nowIso(),
+          ts,
         ]);
         persistPreConsentQueue();
-        if (isPageView) hasQueuedPageView = true;
-        if (isStart) hasQueuedGameStart = true;
+        hasQueuedPageView ||= isPageView;
+        hasQueuedGameStart ||= isStart;
       }
       return;
     }
@@ -9703,7 +9647,7 @@
       referrer: D()?.referrer || '',
       method: params.method || '',
       shareUrl,
-      timestamp: queuedTimestamp || nowIso(),
+      timestamp: ts,
     };
 
     const EXTRA_EVENT_KEYS =
@@ -9716,10 +9660,8 @@
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }
-    if (payload.league_id === undefined) {
-      const fallbackLeague = params.leagueId ?? meta.league_id;
-      if (fallbackLeague) payload.league_id = fallbackLeague;
-    }
+    const fbLeague = params.leagueId || meta.league_id;
+    if (payload.league_id === undefined && fbLeague) payload.league_id = fbLeague;
     if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
       payload.is_replay = true;
     }
@@ -9755,9 +9697,8 @@
           [csv('utmMedium,utmCampaign,utmContent,utmTerm,shareChannel,shareUrl'), 2],
         ]) {
           for (const pk of keys) {
-            if (!mode || (mode > 1 ? payload[pk] : payload[pk] !== undefined)) {
-              gtagParams[toSnake(pk)] = payload[pk];
-            }
+            const v = payload[pk];
+            if (!mode || (mode > 1 ? v : v !== undefined)) gtagParams[toSnake(pk)] = v;
           }
         }
         if (cleanEventUrl) gtagParams.page_location = cleanEventUrl;
@@ -9775,7 +9716,7 @@
     if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
     const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
     if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
-    const c = FootyConsent.getConsent();
+    const c = getConsent();
     if (c === 'denied' || (c === null && hasQueuedGameStart)) return;
     trackEvent('game_start');
   }
@@ -9784,7 +9725,7 @@
 
   const DAY_RE = /_d(\d+)\.html$/i;
 
-  function resolveHeaderArchiveDaysAgo(control, direction, href) {
+  function resolveHeaderArchiveDaysAgo(direction, href) {
     const h = stripQH(href);
     const m = h.match(DAY_RE);
     if (m) return +m[1];
@@ -9803,7 +9744,7 @@
 
   function trackHeaderArchiveNavClick(navControl, gId, href) {
     const dir = /back|prev/.test(navControl.id) ? 'prev' : 'next';
-    const daysAgo = resolveHeaderArchiveDaysAgo(navControl, dir, href);
+    const daysAgo = resolveHeaderArchiveDaysAgo(dir, href);
     if (daysAgo <= 0) return;
     trackEvent('archive_replay_click', {
       game_id: gId,
@@ -9815,16 +9756,15 @@
   // ── Language Switcher ────────────────────────────────────
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     runtimeState._initDelegatedAnalytics?.();
-    if (typeof FootyI18n > 'u') return;
-    const container = $id(containerId);
+    const i = typeof FootyI18n < 'u' && FootyI18n,
+      container = i && $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
-    const i = FootyI18n;
     container.innerHTML = i.renderLanguageSwitcher
       ? i
           .renderLanguageSwitcher()
           .replace(/^<div[^>]*>|<\/div>$/g, '')
           .replace(/setLang\('(\w+)'\)"/g, '$& data-target-lang="$1"')
-      : csv('en,es')
+      : getSupportedLocales()
           .map((c) => `<a href="${i.getCounterpartUrl(c)}" data-target-lang="${c}">${c}</a>`)
           .join('');
     for (const link of container.querySelectorAll?.('a') || []) {
@@ -9847,16 +9787,23 @@
   let hasBoundDelegatedAnalyticsTracking = false;
 
   function resolveLanguageSwitchTargetLocale(linkEl) {
-    const isLang = (v) => v === 'en' || v === 'es';
-    const exp = (
-      dataAttr(linkEl, 'target-lang') || trimLow(attr(linkEl, 'hreflang') || attr(linkEl, 'lang'))
-    ).slice(0, 2);
-    if (isLang(exp)) return exp;
-    const m = (attr(linkEl, 'onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
-    if (m) return m[1].toLowerCase();
-    if (/(?:^|\/)es(?:\/|$)/i.test(attr(linkEl, 'href') || linkEl.href || '')) return 'es';
-    const text = trimLow(linkEl.textContent);
-    return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
+    const code = (v) => (isSupportedLocale(v) ? trimLow(v).slice(0, 2) : '');
+    const rawHref = getControlTargetHref(linkEl);
+    const hrefPath = rawHref
+      ? stripQH(rawHref)
+          .replace(/^https?:\/\/[^/]+/i, '')
+          .replace(/^(?:\.\.\/)+/, '/') || '/'
+      : '';
+    const pLoc = code(hrefPath.match(/^\/([a-z]{2})(?:\/|$)/i)?.[1]);
+    return (
+      code(dataAttr(linkEl, 'target-lang') || attr(linkEl, 'hreflang') || attr(linkEl, 'lang')) ||
+      code((attr(linkEl, 'onclick') || '').match(/setLang\(\s*['"]([^'"]+)['"]\s*\)/i)?.[1]) ||
+      (pLoc && pLoc !== 'en' ? pLoc : '') ||
+      code(linkEl.textContent) ||
+      (hrefPath[0] === '/' ? 'en' : '') ||
+      getSupportedLocales().find((c) => c !== getActiveLocale()) ||
+      'en'
+    );
   }
 
   const OVERFLOW_ID = 'fa-header-overflow-menu';
@@ -9928,7 +9875,11 @@
     /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
   const GAME_HREF_RE = /(?:^|\/)games\/([\w-]+)\.html$/i;
   const ARCHIVE_HREF_RE = /(?:^|\/)games\/([\w-]+)_(d|p)(\d+)\.html$/i;
-  const LOBBY_HREF_RE = /^\/(?:es\/?)?$/i;
+  const isLobbyHref = (href) => {
+    if (href === '/') return true;
+    const m = href.match(/^\/([a-z]{2})\/?$/i);
+    return !!(m && m[1].toLowerCase() !== 'en' && isSupportedLocale(m[1]));
+  };
   const PLAY_OPEN_CHALLENGE_HREF_RE =
     /(?:^|\/)(?:jugar\/reto-online|play\/online-challenge)(?:\/(?:index\.html)?)?$/i;
   const CONTENT_CTA_ROUTES = new Set([...ROUTE_PREFIXES, 'marketing', '404']);
@@ -10003,8 +9954,11 @@
 
           if (
             gId === 'lobby' &&
-            findAncestor(anchor, (n) =>
-              /^explor[ae]-(?:l(?:eagues|igas)|ent(?:ities|idades))$/.test(n.id)
+            findAncestor(
+              anchor,
+              (n) =>
+                /^explor[ae]-(?:l(?:eagues|igas)|ent(?:ities|idades))$/.test(n.id) ||
+                /^pt-(?:latam|lusophone)-heading$/i.test(attr(n, 'aria-labelledby') || '')
             )
           ) {
             const pn = '/' + cleanHref.replace(/^(?:https?:\/\/[^/]+)?\/+/i, '');
@@ -10102,7 +10056,9 @@
           if (CONTENT_CTA_ROUTES.has(gId)) {
             const isBc = !!findAncestor(
               anchor,
-              (n) => tagOf(n) === 'NAV' && /breadcrumb|ruta/i.test(attr(n, 'aria-label') || '')
+              (n) =>
+                tagOf(n) === 'NAV' &&
+                /breadcrumb|ruta|trilha|caminho/i.test(attr(n, 'aria-label') || '')
             );
             const inMain = !isBc && !!findAncestor(anchor, (n) => tagOf(n) === 'MAIN');
             const daily = matchDailyGame(cleanHref);
@@ -10113,7 +10069,7 @@
             const toGame =
               daily ||
               lgGame ||
-              (isLgHub ? 'leagues' : inMain && LOBBY_HREF_RE.test(cleanHref) ? 'lobby' : '');
+              (isLgHub ? 'leagues' : inMain && isLobbyHref(cleanHref) ? 'lobby' : '');
             if (toGame) {
               const ctaTag = isLgHub ? 'league_hub' : toGame === 'lobby' ? 'lobby_hero' : '';
               return trackCta(
