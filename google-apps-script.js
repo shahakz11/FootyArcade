@@ -109,6 +109,9 @@ const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
+const OUTREACH_SCANNER_BURST_WINDOW_MS = 10 * 1000; // 10-second multi-content cross-link burst window
+const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 60 * 1000; // 60-second post-send scanner proximity window
+const OUTREACH_PROSPECT_TAB_NAMES = ['Outreach - English', 'Outreach - Spanish'];
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
@@ -10480,11 +10483,160 @@ function shiftOutreachWatermarkAfterPrune_(eventsSheet, spreadsheetId, newWaterm
 }
 
 /**
+ * Parses a spreadsheet timestamp cell into epoch milliseconds only when it carries
+ * sub-day time precision (ignoring bare YYYY-MM-DD date strings).
+ */
+function parsePreciseTimestampMs_(val, sheetTz) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.getTime();
+  }
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || val <= 0) return NaN;
+    if (val >= 1e11) return val;
+    const serialIso = toIsoTimestampCellString_(val, sheetTz);
+    const serialMs = serialIso ? Date.parse(serialIso) : NaN;
+    return Number.isFinite(serialMs) ? serialMs : NaN;
+  }
+  const str = String(val || '').trim();
+  if (!str || ISO_UTC_DATE_RE.test(str)) {
+    return NaN;
+  }
+  const iso = toIsoTimestampCellString_(str, sheetTz);
+  const ms = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+/**
+ * Reads partner Sent Timestamp values from Outreach - English and Outreach - Spanish
+ * when those tabs exist in the workbook. Gracefully returns {} when absent.
+ */
+function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
+  const sentByPartner = {};
+  if (!spreadsheet || typeof spreadsheet.getSheetByName !== 'function') {
+    return sentByPartner;
+  }
+
+  for (let t = 0; t < OUTREACH_PROSPECT_TAB_NAMES.length; t++) {
+    const tab = spreadsheet.getSheetByName(OUTREACH_PROSPECT_TAB_NAMES[t]);
+    if (!tab || typeof tab.getLastRow !== 'function') continue;
+    const lastRow = tab.getLastRow();
+    if (lastRow <= 1) continue;
+    const lastCol = typeof tab.getLastColumn === 'function' ? tab.getLastColumn() : 0;
+    if (lastCol <= 0) continue;
+
+    const headerRow = tab.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+    const headers = buildHeaderIndexMap_(headerRow);
+    const partnerIdx =
+      headers['company / entity'] !== undefined
+        ? headers['company / entity']
+        : headers['company'] !== undefined
+          ? headers['company']
+          : headers['entity'] !== undefined
+            ? headers['entity']
+            : headers['partner'] !== undefined
+              ? headers['partner']
+              : headers['utm source'] !== undefined
+                ? headers['utm source']
+                : headers['utm_source'] !== undefined
+                  ? headers['utm_source']
+                  : -1;
+    const sentIdx =
+      headers['sent timestamp'] !== undefined
+        ? headers['sent timestamp']
+        : headers['sent_timestamp'] !== undefined
+          ? headers['sent_timestamp']
+          : -1;
+    if (partnerIdx < 0 || sentIdx < 0 || partnerIdx >= lastCol || sentIdx >= lastCol) {
+      continue;
+    }
+
+    const numRows = lastRow - 1;
+    const partnerCol = tab.getRange(2, partnerIdx + 1, numRows, 1).getValues();
+    const sentCol = tab.getRange(2, sentIdx + 1, numRows, 1).getValues();
+    for (let r = 0; r < numRows; r++) {
+      const slug = normalizeOutreachSlug_(partnerCol[r] ? partnerCol[r][0] : '');
+      if (!slug) continue;
+      const sentMs = parsePreciseTimestampMs_(sentCol[r] ? sentCol[r][0] : '', sheetTz);
+      if (!Number.isFinite(sentMs)) continue;
+      if (!Object.prototype.hasOwnProperty.call(sentByPartner, slug)) {
+        sentByPartner[slug] = [];
+      }
+      sentByPartner[slug].push(sentMs);
+    }
+  }
+
+  return sentByPartner;
+}
+
+/**
+ * Classifies Outreach_Referrals rows belonging to automated email security scanners:
+ *  1. outreach_email hits arriving within 60 seconds after a partner's Sent Timestamp
+ *  2. outreach_email hits where 2+ distinct utm_content links for the same utm_source
+ *     fire within a 10-second burst window.
+ */
+function markOutreachScannerRows_(entries, sentTimestampsByPartner) {
+  const filtered = new Array(entries.length).fill(false);
+  const emailIndicesBySource = {};
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry.medium !== 'outreach_email' || !Number.isFinite(entry.eventMs)) {
+      continue;
+    }
+
+    const sentTimes =
+      sentTimestampsByPartner &&
+      Object.prototype.hasOwnProperty.call(sentTimestampsByPartner, entry.source)
+        ? sentTimestampsByPartner[entry.source]
+        : null;
+    if (Array.isArray(sentTimes)) {
+      for (let s = 0; s < sentTimes.length; s++) {
+        const deltaMs = entry.eventMs - sentTimes[s];
+        if (deltaMs >= 0 && deltaMs <= OUTREACH_SCANNER_POST_SEND_WINDOW_MS) {
+          filtered[i] = true;
+          break;
+        }
+      }
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(emailIndicesBySource, entry.source)) {
+      emailIndicesBySource[entry.source] = [];
+    }
+    emailIndicesBySource[entry.source].push(i);
+  }
+
+  const sources = Object.keys(emailIndicesBySource);
+  for (let s = 0; s < sources.length; s++) {
+    const idxs = emailIndicesBySource[sources[s]];
+    if (idxs.length < 2) continue;
+    idxs.sort((a, b) => entries[a].eventMs - entries[b].eventMs);
+    for (let i = 0; i < idxs.length; i++) {
+      const aIdx = idxs[i];
+      const a = entries[aIdx];
+      for (let j = i + 1; j < idxs.length; j++) {
+        const bIdx = idxs[j];
+        const b = entries[bIdx];
+        if (b.eventMs - a.eventMs > OUTREACH_SCANNER_BURST_WINDOW_MS) {
+          break;
+        }
+        if (a.content !== b.content) {
+          filtered[aIdx] = true;
+          filtered[bIdx] = true;
+        }
+      }
+    }
+  }
+
+  return filtered;
+}
+
+/**
  * Aggregates Outreach_Referrals cookieless landings and consented Events
  * (page_view, game_start, press_kit_download) where UTM Medium is a supported outreach medium.
  * Supports incremental Events watermark reads using Outreach_Attribution_Rollup as baseline
  * and cooperative execution time-budget checks via options.timer.
- * Keeps cookieless_landings strictly separate from consented_visits.
+ * Keeps cookieless_landings strictly separate from consented_visits and filters email
+ * security scanner bursts into filtered_bot_landings without deleting raw rows.
  */
 function computeOutreachAttributionRollup(doc, options) {
   const opts = options && typeof options === 'object' ? options : {};
@@ -10511,6 +10663,7 @@ function computeOutreachAttributionRollup(doc, options) {
       partnerMap[slug] = {
         utm_source: slug,
         cookieless_landings: 0,
+        filtered_bot_landings: 0,
         consented_visits: 0,
         game_starts: 0,
         press_kit_downloads: 0,
@@ -10530,6 +10683,7 @@ function computeOutreachAttributionRollup(doc, options) {
         utm_campaign: campaign,
         utm_content: content,
         cookieless_landings: 0,
+        filtered_bot_landings: 0,
         consented_visits: 0,
         game_starts: 0,
         press_kit_downloads: 0,
@@ -10709,6 +10863,7 @@ function computeOutreachAttributionRollup(doc, options) {
       const landingsCol = refColsByIdx[landingsIdx] || [];
       const updatedCol = refColsByIdx[updatedIdx] || [];
 
+      const referralEntries = [];
       for (let i = 0; i < refNumRows; i++) {
         if (timer && timer.isExpired()) {
           partial = true;
@@ -10728,23 +10883,48 @@ function computeOutreachAttributionRollup(doc, options) {
         const landings = parseInt(landingsCol[i], 10) || 0;
         if (landings <= 0) continue;
 
-        const ts =
-          toIsoTimestampCellString_(updatedCol[i], sheetTz) ||
-          toIsoTimestampCellString_(dateCol[i], sheetTz);
+        const updatedIso = toIsoTimestampCellString_(updatedCol[i], sheetTz);
+        const ts = updatedIso || toIsoTimestampCellString_(dateCol[i], sheetTz);
+        const eventMs = parsePreciseTimestampMs_(updatedCol[i], sheetTz);
 
-        const partner = ensurePartner(source);
-        partner.cookieless_landings += landings;
-        partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
-        if (campaign) {
-          partner.campaigns[campaign] = true;
-          activeCampaignSet[campaign] = true;
+        referralEntries.push({
+          source: source,
+          medium: medium,
+          campaign: campaign,
+          content: content,
+          landings: landings,
+          ts: ts,
+          eventMs: eventMs,
+        });
+      }
+
+      if (referralEntries.length > 0) {
+        const sentTimestampsByPartner = readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz);
+        const scannerFlags = markOutreachScannerRows_(referralEntries, sentTimestampsByPartner);
+
+        for (let i = 0; i < referralEntries.length; i++) {
+          const entry = referralEntries[i];
+          const partner = ensurePartner(entry.source);
+          const seg = ensureSegment(entry.source, entry.campaign, entry.content);
+
+          if (scannerFlags[i]) {
+            partner.filtered_bot_landings += entry.landings;
+            seg.filtered_bot_landings += entry.landings;
+            continue;
+          }
+
+          partner.cookieless_landings += entry.landings;
+          partner.last_referral_at = maxTimestamp(partner.last_referral_at, entry.ts);
+          if (entry.campaign) {
+            partner.campaigns[entry.campaign] = true;
+            activeCampaignSet[entry.campaign] = true;
+          }
+          if (entry.content) partner.contents[entry.content] = true;
+
+          seg.cookieless_landings += entry.landings;
+          seg.last_referral_at = maxTimestamp(seg.last_referral_at, entry.ts);
+          latestOverall = maxTimestamp(latestOverall, entry.ts);
         }
-        if (content) partner.contents[content] = true;
-
-        const seg = ensureSegment(source, campaign, content);
-        seg.cookieless_landings += landings;
-        seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
-        latestOverall = maxTimestamp(latestOverall, ts);
       }
     }
   }
@@ -10877,6 +11057,7 @@ function computeOutreachAttributionRollup(doc, options) {
   const partners = [];
   const totals = {
     cookieless_landings: 0,
+    filtered_bot_landings: 0,
     consented_visits: 0,
     game_starts: 0,
     press_kit_downloads: 0,
@@ -10891,6 +11072,7 @@ function computeOutreachAttributionRollup(doc, options) {
     const normalizedPartner = {
       utm_source: p.utm_source,
       cookieless_landings: p.cookieless_landings,
+      filtered_bot_landings: p.filtered_bot_landings,
       consented_visits: p.consented_visits,
       game_starts: p.game_starts,
       press_kit_downloads: p.press_kit_downloads,
@@ -10901,11 +11083,19 @@ function computeOutreachAttributionRollup(doc, options) {
     byPartner[p.utm_source] = normalizedPartner;
     partners.push(normalizedPartner);
     totals.cookieless_landings += p.cookieless_landings;
+    totals.filtered_bot_landings += p.filtered_bot_landings;
     totals.consented_visits += p.consented_visits;
     totals.game_starts += p.game_starts;
     totals.press_kit_downloads += p.press_kit_downloads;
+    if (
+      p.cookieless_landings > 0 ||
+      p.consented_visits > 0 ||
+      p.game_starts > 0 ||
+      p.press_kit_downloads > 0
+    ) {
+      totals.active_partners += 1;
+    }
   }
-  totals.active_partners = partners.length;
 
   const bySegment = Object.keys(segmentMap)
     .sort()
