@@ -723,6 +723,9 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
 }
 @media (max-width: 479px) {
   #fa-streak-risk-banner {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow: hidden;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -763,6 +766,7 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
   #fa-streak-risk-banner .fa-streak-risk-actions > a,
   #fa-streak-risk-banner .fa-streak-risk-actions > button:not(.fa-streak-risk-dismiss) {
     flex: 0 0 auto;
+    min-width: 44px;
     min-height: 44px;
     padding: 6px 12px;
     border-radius: 9999px;
@@ -770,7 +774,7 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
     white-space: nowrap;
   }
   #fa-streak-risk-banner .fa-streak-risk-cta-full,
-  #fa-streak-risk-banner.fa-streak-risk-banner--comeback .fa-streak-risk-remind-cta {
+  #fa-streak-risk-banner:not(.fa-streak-risk-banner--day1) .fa-streak-risk-remind-cta {
     display: none;
   }
   #fa-streak-risk-banner .fa-streak-risk-cta-short {
