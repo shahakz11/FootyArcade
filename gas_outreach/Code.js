@@ -88,6 +88,7 @@ const BOUNCE_WINDOW_DAYS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_DAYS';
 const BOUNCE_WINDOW_MAX_ROWS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_MAX_ROWS';
 const BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL';
 const BOUNCE_BREAKER_COOLDOWN_HOURS_PROPERTY = 'OUTREACH_BOUNCE_BREAKER_COOLDOWN_HOURS';
+const BOUNCE_WINDOW_FLOOR_ISO_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_FLOOR_ISO';
 const PENDING_SENT_LEDGER_PROPERTY = 'OUTREACH_PENDING_SENT_LEDGER';
 const DEFAULT_DAILY_SEND_CAP = 20;
 const DEFAULT_PER_TAB_SHARE_PCT = 50;
@@ -3618,7 +3619,7 @@ function onOpen() {
     )
     .addSeparator()
     .addItem(
-      '13. 🛡️ Limpiar enfriamiento de Bounce Circuit Breaker',
+      '13. 🛡️ Reiniciar Bounce Circuit Breaker (Limpiar enfriamiento y ventana)',
       'clearBounceCircuitBreakerCooldown'
     )
     .addItem('14. 🧹 Auditar / Limpiar filas sucias (Dry-Run)', 'runDryRunDirtyProspectCleanup')
@@ -7184,7 +7185,14 @@ function validateOutreachSendPreflight_(options) {
     opts.runHardBounces || 0,
     opts.pipelineSnapshot || null
   );
-  if (circuitBreaker && circuitBreaker.tripped) {
+  const allowRateTripped = opts.allowRateTripped === true;
+  const breakerBlocksSend = Boolean(
+    circuitBreaker &&
+    (allowRateTripped
+      ? circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
+      : circuitBreaker.tripped)
+  );
+  if (breakerBlocksSend) {
     const remainingQuota = MailApp.getRemainingDailyQuota();
     const cooldownDetail = circuitBreaker.cooldownUntil
       ? ` Cooldown active until ${circuitBreaker.cooldownUntil}.`
@@ -7193,7 +7201,7 @@ function validateOutreachSendPreflight_(options) {
       `${opts.compliancePrefix || 'Blocked outreach send'}: paused by bounce circuit breaker (${circuitBreaker.reason}).` +
       ` Rate: ${circuitBreaker.bounceRatePct}% (${circuitBreaker.bouncedCount}/${circuitBreaker.totalDispatched}),` +
       ` run bounces: ${circuitBreaker.runHardBounces}.${cooldownDetail}` +
-      ' Review bounced addresses and run clearBounceCircuitBreakerCooldown() (or use the Playmaker Outreach menu) to clear an active cooldown after remediation.';
+      ' Review and clean bounced addresses, then run clearBounceCircuitBreakerCooldown() (or use Playmaker Outreach menu item 13 / doPost action "clear_bounce_circuit_breaker") to clear any active cooldown and reset the rolling bounce window watermark.';
     Logger.log(breakerMsg);
     const alertTitle = opts.showAlert
       ? opts.bounceAlertTitle ||
@@ -7211,6 +7219,13 @@ function validateOutreachSendPreflight_(options) {
         remainingQuota: remainingQuota,
       }),
     };
+  }
+  if (allowRateTripped && circuitBreaker && circuitBreaker.rateTripped) {
+    Logger.log(
+      `${opts.compliancePrefix || 'Outreach send'}: proceeding despite cold-outreach bounce rate lockout` +
+        ` (${circuitBreaker.bounceRatePct}%, ${circuitBreaker.bouncedCount}/${circuitBreaker.totalDispatched})` +
+        ' because no burst cooldown is active.'
+    );
   }
 
   const quotaReserve = getConfiguredIntProperty(QUOTA_RESERVE_PROPERTY, DEFAULT_QUOTA_RESERVE, 0);
@@ -9412,41 +9427,66 @@ function parseSentTimestampMs(rawValue) {
 }
 
 /**
- * Clears any persisted bounce circuit breaker cooldown from Script Properties after
- * operator review and remediation.
+ * Clears any persisted bounce circuit breaker cooldown and advances the rolling bounce
+ * window watermark (OUTREACH_BOUNCE_WINDOW_FLOOR_ISO) to the current timestamp after
+ * operator review and list cleanup.
  */
 function clearBounceCircuitBreakerCooldown(options) {
   const opts = options && typeof options === 'object' ? options : {};
   const showAlert = opts.showAlert !== false;
   let previousCooldownUntil = null;
+  let previousWindowFloorIso = null;
+  const windowFloorIso = new Date(Date.now()).toISOString();
 
   try {
     const props = PropertiesService.getScriptProperties();
     if (props) {
       if (typeof props.getProperty === 'function') {
         previousCooldownUntil = props.getProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY) || null;
+        previousWindowFloorIso = props.getProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY) || null;
       }
       if (typeof props.deleteProperty === 'function') {
         props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
       } else if (typeof props.setProperty === 'function') {
         props.setProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY, '');
       }
+      if (typeof props.setProperty === 'function') {
+        props.setProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY, windowFloorIso);
+      }
     }
   } catch (err) {
-    Logger.log('Warning: could not clear bounce circuit breaker cooldown: ' + err);
-    return { cleared: false, previousCooldownUntil: previousCooldownUntil, error: String(err) };
+    Logger.log('Warning: could not reset bounce circuit breaker: ' + err);
+    return {
+      cleared: false,
+      previousCooldownUntil: previousCooldownUntil,
+      previousWindowFloorIso: previousWindowFloorIso,
+      windowFloorIso: null,
+      error: String(err),
+    };
   }
 
-  const msg = previousCooldownUntil
+  const cooldownMsg = previousCooldownUntil
     ? 'Cleared persisted bounce circuit breaker cooldown (was active until ' +
       previousCooldownUntil +
       ').'
     : 'No active persisted bounce circuit breaker cooldown was set.';
+  const watermarkMsg =
+    ' Rolling bounce window watermark set to ' +
+    windowFloorIso +
+    ' (previous watermark: ' +
+    (previousWindowFloorIso || 'none') +
+    ').';
+  const msg = cooldownMsg + watermarkMsg;
   Logger.log(msg);
   if (showAlert) {
-    showUiAlertIfAvailable('Bounce Circuit Breaker Cooldown Cleared', msg);
+    showUiAlertIfAvailable('Bounce Circuit Breaker Reset', msg);
   }
-  return { cleared: true, previousCooldownUntil: previousCooldownUntil };
+  return {
+    cleared: true,
+    previousCooldownUntil: previousCooldownUntil,
+    previousWindowFloorIso: previousWindowFloorIso,
+    windowFloorIso: windowFloorIso,
+  };
 }
 
 /**
@@ -9492,6 +9532,8 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
   const nowMs = Date.now();
   let persistedCooldownUntilMs = null;
   let persistedBurstCooldownActive = false;
+  let windowFloorMs = null;
+  let windowFloorIso = null;
   try {
     const props = PropertiesService.getScriptProperties();
     const rawCooldown =
@@ -9511,11 +9553,28 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
         props.deleteProperty(BOUNCE_BREAKER_COOLDOWN_UNTIL_PROPERTY);
       }
     }
+    const rawFloor =
+      props && typeof props.getProperty === 'function'
+        ? String(props.getProperty(BOUNCE_WINDOW_FLOOR_ISO_PROPERTY) || '').trim()
+        : '';
+    if (rawFloor) {
+      const numericFloor = Number(rawFloor);
+      const parsedFloorMs =
+        Number.isFinite(numericFloor) && /^\d+$/.test(rawFloor)
+          ? numericFloor
+          : Date.parse(rawFloor);
+      if (Number.isFinite(parsedFloorMs)) {
+        windowFloorMs = parsedFloorMs;
+        windowFloorIso = new Date(parsedFloorMs).toISOString();
+      }
+    }
   } catch (err) {
-    Logger.log('Warning: could not read persisted bounce breaker cooldown: ' + err);
+    Logger.log('Warning: could not read persisted bounce breaker properties: ' + err);
   }
 
-  const cutoffMs = nowMs - windowDays * 24 * 60 * 60 * 1000;
+  const rollingCutoffMs = nowMs - windowDays * 24 * 60 * 60 * 1000;
+  const cutoffMs =
+    windowFloorMs !== null ? Math.max(rollingCutoffMs, windowFloorMs) : rollingCutoffMs;
   const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES, OUTREACH_TAB_PT];
   const timestampedRows = [];
   const untimestampedByTab = [];
@@ -9555,7 +9614,10 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
         bouncedCount++;
       }
     }
-  } else if (untimestampedByTab.length > 0 || timestampedRows.length === 0) {
+  } else if (
+    windowFloorMs === null &&
+    (untimestampedByTab.length > 0 || timestampedRows.length === 0)
+  ) {
     windowMode = 'latest_rows';
     // Fallback when no recent Sent Timestamp rows exist: select up to windowMaxRows latest rows fairly from tab tails
     const cursors = untimestampedByTab.map((rows) => rows.length - 1);
@@ -9601,6 +9663,8 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
 
   return {
     tripped: rateTripped || burstTripped,
+    rateTripped: rateTripped,
+    burstTripped: burstTripped,
     reason: burstTripped ? 'run_bounce_burst' : rateTripped ? 'bounce_rate_exceeded' : 'ok',
     bouncedCount: bouncedCount,
     totalDispatched: totalDispatched,
@@ -9612,6 +9676,8 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces, pipelineSnapshot) {
     windowDays: windowDays,
     windowMaxRows: windowMaxRows,
     windowMode: windowMode,
+    windowFloorIso: windowFloorIso,
+    effectiveCutoffIso: new Date(cutoffMs).toISOString(),
     persistedCooldownActive: burstTripped,
     cooldownUntil: cooldownUntilIso,
     cooldownHours: cooldownHours,
@@ -9966,10 +10032,50 @@ function runDailyOutreachPipeline() {
 
   const circuitBreaker = evaluateBounceCircuitBreaker(ss, bounces.bounced || 0);
   if (circuitBreaker.tripped) {
+    const burstTripped = Boolean(
+      circuitBreaker.burstTripped || circuitBreaker.persistedCooldownActive
+    );
+    const followupEnabled = getConfiguredBoolProperty(FOLLOWUP_ENABLED_PROPERTY, false);
+    let followups = {
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      sentPt: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: burstTripped
+        ? 'bounce_circuit_breaker'
+        : followupEnabled
+          ? 'skipped'
+          : 'followup_disabled',
+      remainingQuota: null,
+    };
+
+    if (!burstTripped && followupEnabled) {
+      if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+        followups.stoppedReason = 'time_limit';
+      } else {
+        const dailyCap = getConfiguredIntProperty(
+          DAILY_SEND_CAP_PROPERTY,
+          DEFAULT_DAILY_SEND_CAP,
+          1
+        );
+        followups = sendDueFollowUps({
+          startTimeMs: startTimeMs,
+          maxSends: dailyCap,
+          bypassGate: false,
+          showAlert: false,
+        });
+      }
+    }
+
     maybeRefreshFallbackQueueForPipeline_(ss, startTimeMs, bounces);
-    const remainingQuota = MailApp.getRemainingDailyQuota();
+    const remainingQuota =
+      typeof followups.remainingQuota === 'number'
+        ? followups.remainingQuota
+        : MailApp.getRemainingDailyQuota();
     Logger.log(
-      'Daily outreach pipeline PAUSED by bounce circuit breaker (' +
+      'Daily outreach pipeline PAUSED cold sends by bounce circuit breaker (' +
         circuitBreaker.reason +
         '): rate=' +
         circuitBreaker.bounceRatePct +
@@ -9978,13 +10084,17 @@ function runDailyOutreachPipeline() {
         '/' +
         circuitBreaker.totalDispatched +
         '), runBounces=' +
-        circuitBreaker.runHardBounces
+        circuitBreaker.runHardBounces +
+        ', followupsSent=' +
+        (followups.sent || 0)
     );
     return {
       replies: replies,
       bounces: bounces,
       autoSendEnabled: true,
+      followupEnabled: followupEnabled,
       circuitBreaker: circuitBreaker,
+      followups: followups,
       sent: 0,
       sentEn: 0,
       sentEs: 0,
@@ -10423,6 +10533,7 @@ function sendDueFollowUps(options) {
               const preflight = validateOutreachSendPreflight_({
                 ss,
                 pipelineSnapshot: effectiveSnapshot,
+                allowRateTripped: true,
                 compliancePrefix: 'Blocked outreach follow-up send',
                 showAlert,
                 complianceAlertTitle: 'Follow-Up Configuration Error',
@@ -12679,6 +12790,17 @@ function doPost(e) {
           action: 'refresh_fallback_queue',
           dryRun: dryRun,
           result: summary,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'clear_bounce_circuit_breaker') {
+      const res = clearBounceCircuitBreakerCooldown({ showAlert: false });
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: res && res.cleared ? 'ok' : 'error',
+          action: 'clear_bounce_circuit_breaker',
+          result: res,
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }

@@ -2693,6 +2693,359 @@ async function runTests() {
   }
 
   // ------------------------------------------------------------------
+  // 8j. Sharded cache indexes & oversized OVERRIDE_KEYS_CACHE_KEY (> 95 KiB)
+  // ------------------------------------------------------------------
+  {
+    const warnLog = [];
+    const { sandbox, mockCache } = loadGasSandbox({ warnLog });
+
+    // 1. safeCachePutJson_ warns when skipping payloads > CACHE_MAX_BYTES
+    const hugePayload = { blob: 'x'.repeat(100 * 1024) };
+    const hugeOk = sandbox.safeCachePutJson_('oversized_test_key', hugePayload, 300);
+    assert.strictEqual(hugeOk, false, 'Oversized payload must return false');
+    assert(
+      warnLog.some((w) => w.includes('oversized_test_key') && w.includes('CACHE_MAX_BYTES')),
+      'safeCachePutJson_ must log a warning when payload exceeds CACHE_MAX_BYTES'
+    );
+
+    // 2. Small map stays inline under baseKey (single-read fast path)
+    const toHostLookup = (r) => ({ hit: r.hit, found: r.found, value: r.value });
+    const smallMap = { 'top_transfers|1|eden hazard|': 1, 'top_transfers|2|kaka|': 1 };
+    assert.strictEqual(sandbox.putShardedCacheIndex_('small_idx_test', smallMap, 300), true);
+    const storedSmall = JSON.parse(mockCache.store.get('small_idx_test'));
+    assert.strictEqual(storedSmall.__sharded, undefined, 'Small maps must remain inline');
+    assert.deepStrictEqual(
+      toHostLookup(
+        sandbox.getShardedCacheIndexEntry_('small_idx_test', 'top_transfers|1|eden hazard|')
+      ),
+      { hit: true, found: true, value: 1 }
+    );
+    assert.deepStrictEqual(
+      toHostLookup(
+        sandbox.getShardedCacheIndexEntry_('small_idx_test', 'top_transfers|99|missing|')
+      ),
+      { hit: true, found: false, value: undefined }
+    );
+
+    // 3. Oversized map (> 95 KiB) shards cleanly into versioned FNV-1a buckets
+    const bigMap = {};
+    for (let i = 0; i < 2200; i++) {
+      bigMap[`top_transfers|${1000 + i}|synthetic player number ${String(i).padStart(4, '0')}|`] =
+        1;
+    }
+    const rawBigBytes = Buffer.byteLength(JSON.stringify(bigMap), 'utf8');
+    assert(rawBigBytes > 95 * 1024, `Test map must exceed 95 KiB (got ${rawBigBytes} bytes)`);
+    assert.strictEqual(sandbox.putShardedCacheIndex_('big_idx_test', bigMap, 300), true);
+
+    const manifest = JSON.parse(mockCache.store.get('big_idx_test'));
+    assert.strictEqual(manifest.__sharded, true, 'Oversized map must store a sharded manifest');
+    assert(typeof manifest.v === 'string' && manifest.v.length > 0, 'Manifest must have version');
+    assert(manifest.b >= 2 && manifest.b <= 32, `Expected 2..32 shards, got ${manifest.b}`);
+    for (let b = 0; b < manifest.b; b++) {
+      const shardRaw = mockCache.store.get(`big_idx_test_s_${manifest.v}_${b}`);
+      assert(typeof shardRaw === 'string', `Shard ${b} must exist`);
+      assert(
+        Buffer.byteLength(shardRaw, 'utf8') <= 95 * 1024,
+        `Shard ${b} must fit within CACHE_MAX_BYTES`
+      );
+    }
+
+    // Lookups hit existing and absent keys accurately
+    assert.deepStrictEqual(
+      toHostLookup(
+        sandbox.getShardedCacheIndexEntry_(
+          'big_idx_test',
+          'top_transfers|1042|synthetic player number 0042|'
+        )
+      ),
+      { hit: true, found: true, value: 1 }
+    );
+    assert.deepStrictEqual(
+      toHostLookup(
+        sandbox.getShardedCacheIndexEntry_('big_idx_test', 'top_transfers|9999|brand new player|')
+      ),
+      { hit: true, found: false, value: undefined }
+    );
+
+    // Single-shard incremental update only writes 1 shard (no putAll rewrite)
+    const putsBefore = mockCache.ops.puts;
+    const putAllsBefore = mockCache.ops.putAlls;
+    assert.strictEqual(
+      sandbox.updateShardedCacheIndexEntry_(
+        'big_idx_test',
+        'top_transfers|9999|brand new player|',
+        1,
+        300
+      ),
+      true
+    );
+    assert.strictEqual(mockCache.ops.puts - putsBefore, 1, 'Incremental update writes 1 shard');
+    assert.strictEqual(mockCache.ops.putAlls - putAllsBefore, 0, 'Incremental update skips putAll');
+    assert.deepStrictEqual(
+      toHostLookup(
+        sandbox.getShardedCacheIndexEntry_('big_idx_test', 'top_transfers|9999|brand new player|')
+      ),
+      { hit: true, found: true, value: 1 }
+    );
+
+    // Single-shard LRU eviction returns cache miss (hit: false), NOT a false negative
+    const evictedKey = 'top_transfers|1042|synthetic player number 0042|';
+    const evictedBucket = sandbox.hashFnv1aBucket_(evictedKey, manifest.b);
+    const evictedShardKey = `big_idx_test_s_${manifest.v}_${evictedBucket}`;
+    mockCache.store.delete(evictedShardKey);
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('big_idx_test', evictedKey)),
+      { hit: false, found: false, value: undefined },
+      'Evicted shard must return cache miss rather than false negative'
+    );
+
+    // Incremental update hitting an evicted shard clears the manifest so next call rebuilds
+    assert.strictEqual(
+      sandbox.updateShardedCacheIndexEntry_('big_idx_test', evictedKey, 1, 300),
+      false
+    );
+    assert.strictEqual(
+      mockCache.store.has('big_idx_test'),
+      false,
+      'Missing shard during incremental update must remove manifest key'
+    );
+
+    // Incremental update that overflows CACHE_MAX_BYTES removes the manifest key
+    assert.strictEqual(sandbox.putShardedCacheIndex_('overflow_idx_test', bigMap, 300), true);
+    assert.strictEqual(
+      sandbox.updateShardedCacheIndexEntry_(
+        'overflow_idx_test',
+        'top_transfers|9999|huge entry|',
+        'z'.repeat(96 * 1024),
+        300
+      ),
+      false
+    );
+    assert.strictEqual(
+      mockCache.store.has('overflow_idx_test'),
+      false,
+      'Shard overflow during incremental update must remove manifest key'
+    );
+
+    // End-to-end handleVarCheck with >95 KiB Puzzle Overrides (both SpreadsheetApp and Sheets v4)
+    const ovHeaders = [
+      'Timestamp',
+      'Game ID',
+      'Puzzle Number',
+      'Player Name',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Status',
+      'Puzzle ID',
+      'Table Number',
+      'Table Numbers',
+      'Nationality',
+      'Club',
+      'Appearances',
+      'Step Number',
+      'Player ID',
+      'Applied Date',
+    ];
+    const buildLargeOverrideRows = () => {
+      const rows = [ovHeaders];
+      for (let i = 0; i < 2200; i++) {
+        rows.push([
+          '2026-01-01T00:00:00.000Z',
+          'top_transfers',
+          1000 + i,
+          `Existing Player ${String(i).padStart(4, '0')}`,
+          '€50M',
+          50000000,
+          '2020',
+          'Club A',
+          'Club B',
+          0,
+          'Verified',
+          'Approved',
+          String(1000 + i),
+          0,
+          '',
+          '',
+          '',
+          '',
+          0,
+          '',
+          '',
+        ]);
+      }
+      return rows;
+    };
+
+    // 3a. SpreadsheetApp fallback path
+    const largeRows = buildLargeOverrideRows();
+    const ovSheet = createTrackedSheet(largeRows);
+    const varReviewsSheet = createTrackedSheet([
+      [
+        'Timestamp',
+        'Game ID',
+        'Puzzle Number',
+        'Theme',
+        'Guess',
+        'Context',
+        'Accepted',
+        'Reason',
+        'Model',
+        'Tier',
+      ],
+    ]);
+    const varEnv = loadGasSandbox({
+      sheets: {
+        'Puzzle Overrides': ovSheet,
+        'VAR Reviews': varReviewsSheet,
+      },
+    });
+    const postVar = (env, guess, puzzleNum) =>
+      JSON.parse(
+        env.sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_transfers',
+                puzzleNum,
+                puzzle_id: String(puzzleNum),
+                guess,
+                theme: 'Real Madrid',
+                context: 'Club mode. Cutoff: €30M',
+                visitorId: `vis-${puzzleNum}`,
+              }),
+            },
+          })
+          .getContent()
+      );
+
+    // Cold call scans sheet once, appends new row, and shards override_keys_v1
+    const res1 = postVar(varEnv, 'Jude Bellingham', 9001);
+    assert.strictEqual(res1.accepted, true);
+    assert.strictEqual(ovSheet.stats.getDataRangeCalls, 1, 'Cold VAR check scans sheet once');
+    assert.strictEqual(ovSheet.stats.appendCalls, 1, 'New override appended once');
+    const ovManifest = JSON.parse(varEnv.mockCache.store.get('override_keys_v1'));
+    assert.strictEqual(ovManifest.__sharded, true, 'override_keys_v1 must be sharded above 95 KiB');
+
+    // Warm call for another NEW player -> 0 full-sheet reads, 1 append, single-shard update
+    const res2 = postVar(varEnv, 'Kylian Mbappe', 9002);
+    assert.strictEqual(res2.accepted, true);
+    assert.strictEqual(
+      ovSheet.stats.getDataRangeCalls,
+      1,
+      'Warm VAR check on sharded index must perform 0 additional full-sheet reads'
+    );
+    assert.strictEqual(ovSheet.stats.appendCalls, 2);
+    const ovManifestAfterWarm = JSON.parse(varEnv.mockCache.store.get('override_keys_v1'));
+    assert.strictEqual(
+      ovManifestAfterWarm.v,
+      ovManifest.v,
+      'Warm incremental override staging must update only 1 shard without re-sharding manifest version'
+    );
+    assert.deepStrictEqual(
+      toHostLookup(
+        varEnv.sandbox.getShardedCacheIndexEntry_(
+          'override_keys_v1',
+          'top_transfers|9002|kylian mbappe|'
+        )
+      ),
+      { hit: true, found: true, value: 1 }
+    );
+
+    // Warm call for an ALREADY-STAGED player -> 0 full-sheet reads and 0 appends
+    const res3 = postVar(varEnv, 'Existing Player 0042', 1042);
+    assert.strictEqual(res3.accepted, true);
+    assert.strictEqual(ovSheet.stats.getDataRangeCalls, 1, 'Duplicate hit performs 0 sheet reads');
+    assert.strictEqual(ovSheet.stats.appendCalls, 2, 'Duplicate hit performs 0 appends');
+
+    // Manifest deletion via invalidateOverridesCache_ invalidates all shards in O(1)
+    varEnv.sandbox.invalidateOverridesCache_('top_transfers');
+    assert.strictEqual(varEnv.mockCache.store.has('override_keys_v1'), false);
+    assert.deepStrictEqual(
+      toHostLookup(
+        varEnv.sandbox.getShardedCacheIndexEntry_(
+          'override_keys_v1',
+          'top_transfers|9002|kylian mbappe|'
+        )
+      ),
+      { hit: false, found: false, value: undefined }
+    );
+
+    // 3b. Sheets v4 fast path with >95 KiB Puzzle Overrides
+    const v4LargeRows = buildLargeOverrideRows();
+    let v4FullOverrideReads = 0;
+    let v4OverrideAppends = 0;
+    const v4SheetsApi = {
+      Spreadsheets: {
+        Values: {
+          get: (_sid, range) => {
+            if (range === "'Puzzle Overrides'") {
+              v4FullOverrideReads += 1;
+              return { values: v4LargeRows.map((r) => [...r]) };
+            }
+            if (range === "'Puzzle Overrides'!1:1") {
+              return { values: [[...ovHeaders]] };
+            }
+            if (range === "'VAR Reviews'!1:1") {
+              return {
+                values: [
+                  [
+                    'Timestamp',
+                    'Game ID',
+                    'Puzzle Number',
+                    'Theme',
+                    'Guess',
+                    'Context',
+                    'Accepted',
+                    'Reason',
+                    'Model',
+                    'Tier',
+                  ],
+                ],
+              };
+            }
+            return { values: [] };
+          },
+          append: (body, _sid, range) => {
+            if (range.startsWith("'Puzzle Overrides'")) {
+              v4OverrideAppends += 1;
+              v4LargeRows.push([...body.values[0]]);
+            }
+            return {};
+          },
+        },
+      },
+    };
+    const v4Env = loadGasSandbox({
+      sheetsApi: v4SheetsApi,
+      spreadsheetId: 'sheet-v4-sharded-ov',
+    });
+    postVar(v4Env, 'Vinicius Junior', 9010);
+    assert.strictEqual(v4FullOverrideReads, 1, 'Cold v4 VAR check reads Puzzle Overrides once');
+    assert.strictEqual(v4OverrideAppends, 1);
+    const v4Manifest = JSON.parse(v4Env.mockCache.store.get('override_keys_v1'));
+    assert.strictEqual(v4Manifest.__sharded, true, 'v4 path must shard oversized override_keys_v1');
+
+    // Warm v4 calls: 0 full-sheet reads for both new and duplicate overrides
+    postVar(v4Env, 'Rodrygo Goes', 9011);
+    assert.strictEqual(v4FullOverrideReads, 1, 'Warm v4 new override performs 0 full-sheet reads');
+    assert.strictEqual(v4OverrideAppends, 2);
+
+    postVar(v4Env, 'Existing Player 0100', 1100);
+    assert.strictEqual(v4FullOverrideReads, 1, 'Warm v4 duplicate performs 0 full-sheet reads');
+    assert.strictEqual(v4OverrideAppends, 2, 'Warm v4 duplicate performs 0 appends');
+
+    console.log(
+      '  ✓ Sharded cache indexes keep >95 KiB OVERRIDE_KEYS_CACHE_KEY warm across Sheets v4 & SpreadsheetApp with 0 full-sheet reads'
+    );
+  }
+
+  // ------------------------------------------------------------------
   // 9. Benchmark summary log (Before vs After)
   // ------------------------------------------------------------------
   console.log('\n--- Benchmark Summary (Warm Path, Before vs After) ---');

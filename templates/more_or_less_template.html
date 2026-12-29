@@ -49,25 +49,25 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=173"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=173"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=173"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=173"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=177"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=177"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=177"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=177"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=173" />
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=173" />
-    <link rel="modulepreload" href="../games/chunks/chunk-LZB3HY2L.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-VRX5JWLC.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-XHBCMQN2.js"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=173"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=173" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=177" />
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=177" />
+    <link rel="modulepreload" href="../games/chunks/chunk-3ZPWJ4RD.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-CIFLPZHX.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-LELG45KF.js"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=177"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=177" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=173"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=177"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=173" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=177" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=173"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=177"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const i=window.location,d=i.pathname||"",n=d.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const c=n[1],f=n[2]?n[2].toLowerCase():"",_=`${/\/[a-z]{2}\/games\//i.test(d)?"../..":".."}/games/`,$=()=>{},g=encodeURIComponent,l=t=>t?`?v=${g(t)}`:"",r=t=>{const o=fetch(t).then(s=>{if(!s?.ok)throw s?.status||0;return s.json()});return o.catch($),o},S=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",w=l(S.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const t=+n[3];if(!(t>=1))return;const o=`${_}puzzles/${c}/p${t}.json${w}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:r(o)};return}const k=i.search||"";if(f==="d"||!k)return;const a=new URLSearchParams(k),y=(a.get("league")||"").trim().toLowerCase(),u=y==="mundial"?"world-cup":y;if(!u||!/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(c)||!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(u)&&(u!=="world-cup"||c==="club_connect"))return;const P=(a.get("match")||"").trim(),C=Math.max(1,parseInt(a.get("p")||a.get("idx"),10)||1),z=`${_}league-packs`,x=`${z}/${u}/${c}`,I=`${x}/index.json${w}`,U=r(I),e={type:"league",manifestUrl:I,manifestPromise:U};U.then(t=>{const o=+t?.count;if(!(o>0))return null;const s=+t.chunk_size||10;let h=Math.max(0,Math.min(o-1,C-1));const b=P?t.match_ids?.findIndex?.(R=>R!=null&&`${R}`===P):-1;b>=0&&(h=b);const j=h/s|0,L=t.chunks?.[j]||t.version||"",v=`${x}/c${j}.json${l(L)}`,m=t.puzzle_pools?.[h],p=m?`${z}/_pools/${g(m)}.json${l(t.pools?.[m])}`:"";return e.chunkUrl=v,e.chunkPromise=r(v),e.poolUrl=p,e.poolPromise=p?r(p):Promise.resolve(null),Promise.all([e.chunkPromise,e.poolPromise])}).catch($),window.__faRoutePrefetch=e}catch{}})();</script>
 
@@ -85,6 +85,10 @@
 
         :root[data-theme="dark"][data-contrast="high"] #challenger-role-badge {
             color: var(--fa-positive-text, #ffcfb3);
+        }
+
+        #status-hud > div:first-child > div:last-child {
+            min-height: 36px;
         }
 
         .mol-portrait-frame {
@@ -191,14 +195,14 @@
         <!-- Status HUD: Lives + Round Counter + Progress Bar -->
         <section id="status-hud"
             class="bg-surface/80 border border-accent/25 rounded-2xl p-2.5 sm:p-4 shadow-2xl space-y-2 sm:space-y-2.5 min-h-[112px] sm:min-h-[116px]">
-            <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-mono">
-                <div class="flex items-center justify-between gap-2 sm:contents">
+            <div class="flex flex-col gap-2 text-xs font-mono">
+                <div class="flex items-center justify-between gap-2">
                     <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider whitespace-nowrap">
                         {{t.tpl_round}} <span id="current-round-num">1</span>/10
                     </span>
                     <div class="flex items-center gap-1.5 sm:gap-2" data-fa-heart>
                         <span id="lives-label" class="hidden sm:inline text-on-surface-variant uppercase tracking-wider text-[11px]">{{t.tpl_lives_colon}}</span>
-                        <div id="lives-container" class="flex items-center gap-1" aria-hidden="true"></div>
+                        <div id="lives-container" class="flex items-center gap-1 min-w-[66px]" aria-hidden="true"></div>
                         <span class="inline-flex items-center gap-0.5 text-negative-border font-bold tabular-nums">
                             <span id="fa-heart-icon" class="material-symbols-outlined text-sm" aria-hidden="true">favorite</span>
                             <span id="lives-counter">5</span>
@@ -239,7 +243,7 @@
                 <!-- Anchor Card (Revealed Stat) -->
                 <div id="anchor-card"
                     class="mol-card-slide bg-surface-container border border-white/15 rounded-2xl p-3 sm:p-4 shadow-2xl grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 text-left sm:flex sm:flex-col sm:items-center sm:text-center sm:justify-between sm:gap-0 sm:space-y-3">
-                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between">
+                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between min-h-[24px]">
                         <span id="anchor-role-badge"
                             class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-white/5 border border-white/15 text-on-surface-variant font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-widest">
                             {{t.tpl_anchor}}
@@ -264,7 +268,7 @@
                             class="font-headline text-lg sm:text-2xl leading-tight text-white uppercase italic tracking-wide break-words">
                             ...
                         </h3>
-                        <p id="anchor-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal"></p>
+                        <p id="anchor-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal min-h-[16px]"></p>
                     </div>
 
                     <div class="col-start-3 row-start-1 row-span-2 shrink-0 text-right pl-2.5 border-l border-white/10 sm:w-full sm:text-center sm:pl-3.5 sm:bg-background/70 sm:border sm:border-white/10 sm:rounded-xl sm:p-3.5 space-y-0.5 sm:space-y-1">
@@ -288,7 +292,7 @@
                 <!-- Challenger Card (Hidden Stat + More/Less Controls) -->
                 <div id="challenger-card"
                     class="mol-card-slide bg-surface-container border border-accent/35 rounded-2xl p-3 sm:p-4 shadow-2xl grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 text-left sm:flex sm:flex-col sm:items-center sm:text-center sm:justify-between sm:gap-0 sm:space-y-3">
-                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between">
+                    <div class="col-start-2 row-start-1 flex items-center gap-1.5 sm:w-full sm:justify-between min-h-[24px]">
                         <span id="challenger-role-badge"
                             class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-accent/15 border border-accent/40 text-accent font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-widest">
                             {{t.tpl_challenger}}
@@ -313,7 +317,7 @@
                             class="font-headline text-lg sm:text-2xl leading-tight text-white uppercase italic tracking-wide break-words">
                             ...
                         </h3>
-                        <p id="challenger-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal"></p>
+                        <p id="challenger-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant truncate sm:whitespace-normal min-h-[16px]"></p>
                     </div>
 
                     <div class="col-start-3 row-start-1 row-span-2 shrink-0 text-right pl-2.5 border-l border-white/10 sm:w-full sm:text-center sm:pl-3.5 sm:bg-background/70 sm:border sm:border-accent/25 sm:rounded-xl sm:p-3.5 space-y-0.5 sm:space-y-1">
@@ -560,9 +564,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=173"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=173"></script>
-    <script defer src="../games/footy-permalink.min.js?v=173"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=177"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=177"></script>
+    <script defer src="../games/footy-permalink.min.js?v=177"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -583,8 +587,8 @@
     </script>
 
     <!-- Game Engine Logic -->
-    <script defer src="../games/footy-engine-kit.min.js?v=173"></script>
-    <script defer src="../games/engines/more_or_less.min.js?v=173"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=177"></script>
+    <script defer src="../games/engines/more_or_less.min.js?v=177"></script>
 </body>
 
 </html>
