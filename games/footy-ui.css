@@ -1259,9 +1259,9 @@ html[lang^=pt] .fa-offline-pill {
   gap: 0.4rem;
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
-  border: 1px solid #047857;
-  background: #059669;
-  color: #ffffff;
+  border: 1px solid var(--fa-cta-end, #065f46);
+  background: var(--fa-cta-start, #047857);
+  color: var(--fa-cta-text, #ffffff);
   font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 700;
@@ -1299,11 +1299,6 @@ html[lang^=pt] .fa-offline-pill {
 }
 :root[data-theme=dark] .fa-rollover-banner-title {
   color: #6ee7b7;
-}
-:root[data-theme=dark] .fa-rollover-banner-cta {
-  border-color: #10b981;
-  background: #10b981;
-  color: #022c22;
 }
 :root[data-contrast=high] .fa-rollover-banner {
   border-width: 2px;
