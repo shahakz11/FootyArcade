@@ -1425,6 +1425,13 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 # Guess panel stays visible
                 expect(page.locator("#fa-guess-panel")).to_be_visible(timeout=5000)
 
+                # Dismiss the UTC rollover banner if the committed HTML's PUZZLE_DATE
+                # is behind UTC today so it doesn't shift the mobile above-the-fold check.
+                rollover_dismiss = page.locator("#fa-rollover-dismiss-btn")
+                if rollover_dismiss.count() > 0 and rollover_dismiss.is_visible():
+                    rollover_dismiss.click()
+                    expect(page.locator("#fa-daily-rollover-banner")).to_have_count(0, timeout=5000)
+
                 metrics = page.evaluate(
                     """(anchorSel) => {
                         const hud = document.getElementById('fa-pnp-hud');
