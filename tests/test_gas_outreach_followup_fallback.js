@@ -4455,6 +4455,289 @@ function runTests() {
     );
   }
 
+  // 21. sendDueFollowUps fail-closed lease theft, live Follow-Up Stage drift,
+  //     pre-send error stage rollback, and post-send timeout claim persistence
+  {
+    const nowMs = Date.parse('2026-12-22T10:00:00.000Z');
+
+    // 21a. Mid-batch lease theft in sendDueFollowUps aborts immediately with stoppedReason: 'locked'
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'FU Lease Theft 1',
+          'Media',
+          'fu-theft-1@example.com',
+          'Web',
+          'https://fu-theft-1.example',
+          'Pitch 1',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_fu_theft_1',
+          1,
+          '2026-12-17',
+        ],
+        [
+          'SENT',
+          'FU Lease Theft 2',
+          'Media',
+          'fu-theft-2@example.com',
+          'Web',
+          'https://fu-theft-2.example',
+          'Pitch 2',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_fu_theft_2',
+          1,
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const thr1 = createMockThread('thr_fu_theft_1', [
+        createMockMessage('ops@playmaker.best', 'Initial 1'),
+      ]);
+      const thr2 = createMockThread('thr_fu_theft_2', [
+        createMockMessage('ops@playmaker.best', 'Initial 2'),
+      ]);
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_fu_theft_1: thr1, thr_fu_theft_2: thr2 },
+        dateNow: () => nowMs,
+      });
+
+      const thiefLease = JSON.stringify({
+        ownerId: 'thief-owner-followup',
+        runner: 'sendDailyBilingualBatch',
+        acquiredAtMs: nowMs,
+        expiresAtMs: nowMs + 300000,
+      });
+      const origSendEmail = sandbox.GmailApp.sendEmail;
+      sandbox.GmailApp.sendEmail = (recipient, subject, body, opts) => {
+        const out = origSendEmail(recipient, subject, body, opts);
+        // Simulate another runner stealing OUTREACH_SEND_LEASE after follow-up 1
+        sandbox.PropertiesService.getScriptProperties().setProperty(
+          'OUTREACH_SEND_LEASE',
+          thiefLease
+        );
+        return out;
+      };
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(
+        res.stoppedReason,
+        'locked',
+        'sendDueFollowUps must stop immediately with locked when lease refresh fails'
+      );
+      assert.strictEqual(res.sent, 1, 'Must send only follow-up 1 before detecting lease theft');
+      assert.strictEqual(res.skipped, 0, 'Aborted row must not be counted as skipped');
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(enSheet._rows[1][11], 2, 'Row 1 must complete to stage 2');
+      assert.strictEqual(enSheet._rows[2][11], 1, 'Row 2 must remain stage 1 after lease theft');
+      assert.strictEqual(
+        sandbox.PropertiesService.getScriptProperties().getProperty('OUTREACH_SEND_LEASE'),
+        thiefLease,
+        'Finally release must not delete the thief lease'
+      );
+    }
+
+    // 21b. Live Follow-Up Stage drift before pre-send lock skips rows without sending
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Stage Drift 2 Co',
+          'Media',
+          'drift2@example.com',
+          'Web',
+          'https://drift2.example',
+          'Pitch 1',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_drift_2',
+          1,
+          '2026-12-17',
+        ],
+        [
+          'SENT',
+          'Stage Drift Claim Co',
+          'Media',
+          'driftclaim@example.com',
+          'Web',
+          'https://driftclaim.example',
+          'Pitch 2',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_drift_claim',
+          1,
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const thr1 = createMockThread('thr_drift_2', [
+        createMockMessage('ops@playmaker.best', 'Initial 1'),
+      ]);
+      const thr2 = createMockThread('thr_drift_claim', [
+        createMockMessage('ops@playmaker.best', 'Initial 2'),
+      ]);
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_drift_2: thr1, thr_drift_claim: thr2 },
+        dateNow: () => nowMs,
+      });
+
+      const origGetMessagesForThreads = sandbox.GmailApp.getMessagesForThreads;
+      sandbox.GmailApp.getMessagesForThreads = (threads) => {
+        // Mutate live Follow-Up Stage after initial snapshot read, before pre-send lock
+        enSheet._rows[1][11] = 2;
+        enSheet._rows[2][11] = 'FOLLOWUP_SENDING';
+        return origGetMessagesForThreads(threads);
+      };
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 0, 'Rows with drifted Follow-Up Stage must not be emailed');
+      assert.strictEqual(res.skipped, 2);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(enSheet._rows[1][11], 2);
+      assert.strictEqual(enSheet._rows[2][11], 'FOLLOWUP_SENDING');
+    }
+
+    // 21c. Pre-send GmailApp.sendEmail error writes FOLLOWUP_SENDING claim first and rolls stage back to 1
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'Rollback Co',
+          'Media',
+          'rollback@example.com',
+          'Web',
+          'https://rollback.example',
+          'Pitch Rollback',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_rollback_1',
+          1,
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const thr1 = createMockThread('thr_rollback_1', [
+        createMockMessage('ops@playmaker.best', 'Initial'),
+      ]);
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_rollback_1: thr1 },
+        dateNow: () => nowMs,
+      });
+
+      let stageDuringSendEmail = null;
+      sandbox.GmailApp.sendEmail = () => {
+        stageDuringSendEmail = enSheet._rows[1][11];
+        throw new Error('Transient Gmail SMTP error before delivery');
+      };
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(
+        stageDuringSendEmail,
+        'FOLLOWUP_SENDING',
+        'Write-ahead FOLLOWUP_SENDING claim must be written before calling GmailApp.sendEmail'
+      );
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(res.errors, 1);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        1,
+        'Pre-send GmailApp.sendEmail failure must roll Follow-Up Stage back to 1'
+      );
+      assert.strictEqual(
+        enSheet._rows[1][12],
+        '2026-12-25',
+        'Pre-send failure must write FOLLOWUP_ERROR_BACKOFF_DAYS backoff date'
+      );
+    }
+
+    // 21d. Simulated timeout/crash after GmailApp.sendEmail before commitPostSendWriteback_
+    //      leaves FOLLOWUP_SENDING on the sheet and prevents duplicate follow-up on next run
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'PostSend Timeout Co',
+          'Media',
+          'timeout-fu@example.com',
+          'Web',
+          'https://timeout-fu.example',
+          'Pitch Timeout',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          'Initial note',
+          'thr_timeout_fu_1',
+          1,
+          '2026-12-17',
+        ],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [FULL_HEADERS]);
+      const thr1 = createMockThread('thr_timeout_fu_1', [
+        createMockMessage('ops@playmaker.best', 'Initial'),
+      ]);
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_timeout_fu_1: thr1 },
+        dateNow: () => nowMs,
+      });
+
+      const origSendEmail = sandbox.GmailApp.sendEmail;
+      sandbox.GmailApp.sendEmail = (recipient, subject, body, opts) => {
+        const out = origSendEmail(recipient, subject, body, opts);
+        // Simulate Gmail thread now having 2 self-sent messages after sendEmail succeeded
+        thr1._messages.push(createMockMessage('ops@playmaker.best', body));
+        return out;
+      };
+      const origCommit = sandbox.commitPostSendWriteback_;
+      sandbox.commitPostSendWriteback_ = () => {
+        throw new Error('Simulated Apps Script execution timeout before writeback');
+      };
+
+      const run1 = sandbox.sendDueFollowUps();
+      assert.strictEqual(run1.sent, 1);
+      assert.strictEqual(run1.errors, 1);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        'FOLLOWUP_SENDING',
+        'Follow-Up Stage must remain FOLLOWUP_SENDING when execution aborts before writeback'
+      );
+
+      // Next run recovers the stale FOLLOWUP_SENDING claim to stage 2 without sending a duplicate
+      sandbox.commitPostSendWriteback_ = origCommit;
+      const run2 = sandbox.sendDueFollowUps();
+      assert.strictEqual(run2.sent, 0, 'Next run must not send a duplicate follow-up');
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(
+        enSheet._rows[1][11],
+        2,
+        'Next run must promote delivered claim to stage 2'
+      );
+    }
+
+    console.log(
+      '  ✓ sendDueFollowUps lease theft abort, live stage drift skip, pre-send error rollback, and post-send timeout duplicate prevention verified'
+    );
+  }
+
   console.log('\n✅ All GAS outreach 7-day follow-up & fallback digest tests passed!');
 }
 
