@@ -2085,4 +2085,245 @@ test('restoreBackup preserves freeze_ready streak in both replace and merge mode
   assert.strictEqual(brokenPlay.lastEarnedAtStreak, 0);
 });
 
+// ────────────────────────────────────────────────────────
+// 11. Unified 1-day streak riskTier ('day1_nudge') across streak-core, stats, and lobby
+// ────────────────────────────────────────────────────────
+test('exposes unified riskTier (day1_nudge / at_risk / none) and renders Day-2 habit nudge across EN, ES, PT with synced dismissal and comeback precedence', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (n) => {
+    const [y, m, d] = today.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(-1);
+  const d2 = shift(-2);
+
+  const day1Store = {
+    footy_v2_top_transfers: JSON.stringify({
+      played: 1,
+      won: 1,
+      streak: 1,
+      bestStreak: 1,
+      lastPlayedDate: d1,
+      lastPuzzleNum: 10,
+      history: { 10: { won: true, score: 5, maxScore: 5, date: d1 } },
+    }),
+    footy_v2_arcade_streak: JSON.stringify({
+      version: 1,
+      current: 1,
+      best: 1,
+      freezes: 0,
+      lastPlayedDate: d1,
+      lastEarnedAtStreak: 0,
+      frozenDates: [],
+      repairedDates: [],
+    }),
+  };
+
+  // 1. Unified metrics & lobby summary agree on 1-day streak -> isAtRisk: true, riskTier: 'day1_nudge'
+  const hEn = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: day1Store,
+  });
+  const mDay1 = hEn.FootyUI.computeArcadeStreakMetrics(
+    [{ played: 1, won: 1, lastPlayedDate: d1, history: { 10: { won: true, date: d1 } } }],
+    today
+  );
+  assert.strictEqual(mDay1.currentArcadeStreak, 1);
+  assert.strictEqual(mDay1.playedToday, false);
+  assert.strictEqual(
+    mDay1.isAtRisk,
+    true,
+    '1-day streak with 0 games today must have isAtRisk=true'
+  );
+  assert.strictEqual(mDay1.riskTier, 'day1_nudge');
+
+  const lobbySummary = hEn.FootyLobby.calculateArcadeStreakSummary();
+  assert.strictEqual(lobbySummary.currentArcadeStreak, 1);
+  assert.strictEqual(lobbySummary.isAtRisk, true);
+  assert.strictEqual(lobbySummary.riskTier, 'day1_nudge');
+
+  const statsData = hEn.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(statsData.isStreakAtRisk, true);
+  assert.strictEqual(statsData.streakRiskTier, 'day1_nudge');
+
+  // 2. Lobby & Stats modal render Day-2 habit banner with modifier class and EN copy
+  const strip = hEn.document.createElement('div');
+  strip.id = 'fa-daily-progress-strip';
+  hEn.document.body.appendChild(strip);
+  hEn.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  const lobbyBanner = hEn.document.getElementById('fa-streak-risk-banner');
+  assert.ok(lobbyBanner, 'Lobby must render #fa-streak-risk-banner for 1-day streak');
+  assert.ok(
+    lobbyBanner.className.includes('fa-streak-risk-banner--day1'),
+    'Lobby Day-2 banner must include .fa-streak-risk-banner--day1'
+  );
+  assert.strictEqual(lobbyBanner.getAttribute('data-risk-tier'), 'day1_nudge');
+  assert.ok(
+    lobbyBanner.innerHTML.includes('Make it a 2-day streak today!'),
+    'Lobby Day-2 banner must render EN habit title'
+  );
+  assert.ok(
+    lobbyBanner.innerHTML.includes('1-day streak yesterday') &&
+      !lobbyBanner.innerHTML.includes('{resetTime}'),
+    'Lobby Day-2 banner must interpolate resetTime without broken placeholders'
+  );
+  assert.ok(lobbyBanner.innerHTML.includes('id="fa-streak-risk-play-btn"'));
+  assert.ok(lobbyBanner.innerHTML.includes('id="fa-streak-risk-remind-btn"'));
+
+  hEn.FootyUI.openStatsModal('lobby');
+  const statsModal = hEn.document.getElementById('stats-modal');
+  assert.ok(statsModal.innerHTML.includes('id="stats-streak-risk-banner"'));
+  assert.ok(statsModal.innerHTML.includes('fa-streak-risk-banner--day1'));
+  assert.ok(statsModal.innerHTML.includes('data-risk-tier="day1_nudge"'));
+  assert.ok(statsModal.innerHTML.includes('data-banner-variant="day1_nudge"'));
+  assert.ok(statsModal.innerHTML.includes('Make it a 2-day streak today!'));
+  assert.ok(statsModal.innerHTML.includes('id="stats-streak-risk-remind-btn"'));
+
+  // Dismissing from Stats modal removes both banners for the UTC day
+  statsModal.querySelector('#stats-streak-risk-dismiss-btn').click();
+  assert.strictEqual(hEn.FootyUI.isStreakRiskDismissedToday(), true);
+  assert.strictEqual(
+    hEn.document.body.children.includes(lobbyBanner),
+    false,
+    'Dismissing Stats Day-2 banner must also detach lobby banner'
+  );
+
+  // 3. ES & PT copy check (singular "1 día" / "1 dia", no broken placeholders)
+  for (const [locale, expectedTitle, expectedDescSub] of [
+    ['es', '¡Consigue hoy una racha de 2 días!', 'racha de 1 día'],
+    ['pt', 'Chegue a 2 dias seguidos hoje!', 'sequência de 1 dia'],
+  ]) {
+    const hLoc = createHarness({
+      pathname: locale === 'es' ? '/es/index.html' : '/pt/index.html',
+      includeLobby: true,
+      initialStore: day1Store,
+    });
+    const locStrip = hLoc.document.createElement('div');
+    locStrip.id = 'fa-daily-progress-strip';
+    hLoc.document.body.appendChild(locStrip);
+    hLoc.FootyLobby.renderDailyProgressStrip({ lang: locale });
+    const locBanner = hLoc.document.getElementById('fa-streak-risk-banner');
+    assert.ok(locBanner, `${locale}: expected #fa-streak-risk-banner for 1-day streak`);
+    assert.ok(
+      locBanner.innerHTML.includes(expectedTitle),
+      `${locale}: expected Day-2 title "${expectedTitle}"`
+    );
+    assert.ok(
+      locBanner.innerHTML.includes(expectedDescSub) && !locBanner.innerHTML.includes('{resetTime}'),
+      `${locale}: expected grammatically singular Day-2 description with interpolated resetTime`
+    );
+  }
+
+  // 4. Active reminder hides Remind Me button on both Lobby and Stats modal
+  const hRem = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: {
+      ...day1Store,
+      footy_v2_reminder_prefs: JSON.stringify({ addedAt: '2026-12-22T18:00:00Z', time: '18:00' }),
+    },
+  });
+  const remStrip = hRem.document.createElement('div');
+  remStrip.id = 'fa-daily-progress-strip';
+  hRem.document.body.appendChild(remStrip);
+  hRem.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  assert.strictEqual(
+    hRem.document
+      .getElementById('fa-streak-risk-banner')
+      .innerHTML.includes('fa-streak-risk-remind-btn'),
+    false,
+    'Lobby Day-2 banner must hide Remind Me when reminder is already active'
+  );
+  hRem.FootyUI.openStatsModal('lobby');
+  assert.strictEqual(
+    hRem.document.getElementById('stats-modal').innerHTML.includes('stats-streak-risk-remind-btn'),
+    false,
+    'Stats modal Day-2 banner must hide Remind Me when reminder is already active'
+  );
+
+  // 5. Brand-new Day-1 visitor (streak === 0) and played-today player see no banner
+  const hNew = createHarness({ pathname: '/index.html', includeLobby: true });
+  const mNew = hNew.FootyUI.computeArcadeStreakMetrics([], today);
+  assert.strictEqual(mNew.isAtRisk, false);
+  assert.strictEqual(mNew.riskTier, 'none');
+  const newStrip = hNew.document.createElement('div');
+  newStrip.id = 'fa-daily-progress-strip';
+  hNew.document.body.appendChild(newStrip);
+  hNew.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  assert.strictEqual(hNew.document.getElementById('fa-streak-risk-banner'), null);
+
+  const hPlayedToday = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 11,
+        history: { 11: { won: true, score: 5, maxScore: 5, date: today } },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 1,
+        best: 1,
+        freezes: 0,
+        lastPlayedDate: today,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+  const mPlayed = hPlayedToday.FootyUI.computeArcadeStreakMetrics(
+    [{ played: 1, won: 1, lastPlayedDate: today, history: { 11: { won: true, date: today } } }],
+    today
+  );
+  assert.strictEqual(mPlayed.isAtRisk, false);
+  assert.strictEqual(mPlayed.riskTier, 'none');
+  const playedStrip = hPlayedToday.document.createElement('div');
+  playedStrip.id = 'fa-daily-progress-strip';
+  hPlayedToday.document.body.appendChild(playedStrip);
+  hPlayedToday.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  assert.strictEqual(hPlayedToday.document.getElementById('fa-streak-risk-banner'), null);
+
+  // 6. Comeback (frozen_grace / repair_available) takes precedence over day1_nudge for 1-day streak
+  const hGrace = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 9,
+        history: { 9: { won: true, score: 5, maxScore: 5, date: d2 } },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 1,
+        best: 1,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [d1],
+        repairedDates: [],
+      }),
+    },
+  });
+  const graceStrip = hGrace.document.createElement('div');
+  graceStrip.id = 'fa-daily-progress-strip';
+  hGrace.document.body.appendChild(graceStrip);
+  hGrace.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  const graceBanner = hGrace.document.getElementById('fa-streak-risk-banner');
+  assert.ok(graceBanner.className.includes('fa-streak-risk-banner--frost'));
+  assert.strictEqual(graceBanner.getAttribute('data-comeback-status'), 'frozen_grace');
+  assert.strictEqual(graceBanner.className.includes('fa-streak-risk-banner--day1'), false);
+});
+
 console.log(`\nAll ${passed} streak freeze, repair, backup, alert, and milestone tests passed!`);
