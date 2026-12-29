@@ -1104,11 +1104,19 @@ async function runTests() {
 
     // (b) #result-modal, #fa-settings-modal, and #fa-cookie-consent-banner each block banner mounting
     for (const blockerId of ['result-modal', 'fa-settings-modal', 'fa-cookie-consent-banner']) {
-      const hb = createPwaVmHarness({ readyState: 'complete' });
+      const hb = createPwaVmHarness({
+        readyState: 'complete',
+        initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      });
+      hb.exports.initPWAInstall(true);
       const blocker = hb.doc.createElement('div');
       blocker.id = blockerId;
       hb.doc.body.appendChild(blocker);
-      hb.exports.renderPWABanner();
+      hb.dispatchWindowEvent('beforeinstallprompt', {
+        preventDefault() {},
+        prompt() {},
+        userChoice: Promise.resolve({ outcome: 'accepted' }),
+      });
       assert.strictEqual(
         hb.doc.getElementById('fa-pwa-banner-wrap'),
         null,
@@ -1122,6 +1130,29 @@ async function runTests() {
       assert.ok(
         hb.doc.getElementById('fa-pwa-banner-wrap'),
         `Banner must mount after #${blockerId} hides and settle delay completes`
+      );
+    }
+
+    // (c) handleDialogChange() must not mount banner on non-iOS when no deferredInstallPrompt is available
+    {
+      const hNoPrompt = createPwaVmHarness({
+        readyState: 'complete',
+        initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+      });
+      const blocker = hNoPrompt.doc.createElement('div');
+      blocker.id = 'fa-settings-modal';
+      hNoPrompt.doc.body.appendChild(blocker);
+      hNoPrompt.exports.renderPWABanner();
+      blocker.classList.add('hidden');
+      hNoPrompt.dispatchWindowEvent('footy:dialog-change');
+      const st = hNoPrompt.timeouts.find(
+        (t) => t.delay === 300 && !hNoPrompt.clearedTimeouts.has(t.id)
+      );
+      if (st) st.fn();
+      assert.strictEqual(
+        hNoPrompt.doc.getElementById('fa-pwa-banner-wrap'),
+        null,
+        'handleDialogChange() must not mount #fa-pwa-banner-wrap when deferredInstallPrompt is null on non-iOS'
       );
     }
 
@@ -1432,6 +1463,179 @@ async function runTests() {
     }
     console.log(
       '✓ 13. Throwing/rejecting banner and manual install prompts show fallback guidance without unhandled rejections'
+    );
+  }
+
+  // 14. Manual PWA install from #fa-settings-modal does not queue or mount auto-banners on modal close
+  {
+    const androidUa =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+    const desktopUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36';
+    const iosSafariUa =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+
+    const flushActiveTimers = (h) => {
+      for (const t of [...h.timeouts]) {
+        if (!h.clearedTimeouts.has(t.id) && (t.delay === 300 || t.delay === 2500)) {
+          t.fn();
+        }
+      }
+    };
+
+    const makePromptEvent = (outcome) => {
+      if (outcome === 'rejected') {
+        return {
+          preventDefault() {},
+          prompt() {
+            return Promise.reject(new Error('prompt rejected'));
+          },
+          userChoice: Promise.resolve({ outcome: 'dismissed' }),
+        };
+      }
+      return {
+        preventDefault() {},
+        prompt() {
+          return Promise.resolve();
+        },
+        userChoice: Promise.resolve({ outcome }),
+      };
+    };
+
+    // 14a. Cold and warm manual installs with #fa-settings-modal open across Android & Desktop
+    for (const [platformLabel, userAgent] of [
+      ['Android', androidUa],
+      ['Desktop', desktopUa],
+    ]) {
+      for (const mode of ['cold', 'warm']) {
+        for (const outcome of ['accepted', 'dismissed', 'rejected']) {
+          const h = createPwaVmHarness({
+            userAgent,
+            readyState: 'complete',
+            runHeadShim: mode === 'cold',
+            initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+          });
+          const settingsModal = h.doc.createElement('div');
+          settingsModal.id = 'fa-settings-modal';
+          h.doc.body.appendChild(settingsModal);
+
+          if (mode === 'warm') {
+            h.exports.initPWAInstall(true);
+            h.dispatchWindowEvent('beforeinstallprompt', makePromptEvent(outcome));
+            assert.strictEqual(
+              h.doc.getElementById('fa-pwa-banner-wrap'),
+              null,
+              `${platformLabel} (${mode}/${outcome}): banner must stay hidden while #fa-settings-modal is open`
+            );
+          } else {
+            // Cold load: head shim buffers beforeinstallprompt before pwa.js loads
+            h.dispatchWindowEvent('beforeinstallprompt', makePromptEvent(outcome));
+            h.loadPwaModule();
+          }
+
+          const res = await h.exports.triggerManualPWAInstall({
+            entrySource: 'settings_install_row',
+          });
+          const expectedStatus = outcome === 'rejected' ? 'fallback_toast' : outcome;
+          assert.strictEqual(
+            res.status,
+            expectedStatus,
+            `${platformLabel} (${mode}/${outcome}): unexpected manual install status`
+          );
+
+          // Close #fa-settings-modal and fire footy:dialog-change -> must NOT mount auto-banner
+          settingsModal.classList.add('hidden');
+          h.dispatchWindowEvent('footy:dialog-change');
+          flushActiveTimers(h);
+          assert.strictEqual(
+            h.doc.getElementById('fa-pwa-banner-wrap'),
+            null,
+            `${platformLabel} (${mode}/${outcome}): closing #fa-settings-modal must not mount #fa-pwa-banner-wrap`
+          );
+          assert.strictEqual(
+            h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+            0,
+            `${platformLabel} (${mode}/${outcome}): must not emit pwa_banner_shown`
+          );
+
+          // Subsequent beforeinstallprompt later in the same session still works normally
+          h.dispatchWindowEvent('beforeinstallprompt', makePromptEvent('accepted'));
+          assert.ok(
+            h.doc.getElementById('fa-pwa-banner-wrap'),
+            `${platformLabel} (${mode}/${outcome}): later beforeinstallprompt must still mount banner`
+          );
+        }
+      }
+    }
+
+    // 14b. Cold and warm manual installs on iOS with #fa-settings-modal open
+    for (const mode of ['cold', 'warm']) {
+      for (const closeBtnId of ['fa-pwa-ios-close', 'fa-pwa-ios-done']) {
+        const h = createPwaVmHarness({
+          userAgent: iosSafariUa,
+          readyState: 'complete',
+          initialStorage: { playmaker_pwa_first_visit_utc: '2020-01-01' },
+        });
+        const settingsModal = h.doc.createElement('div');
+        settingsModal.id = 'fa-settings-modal';
+        h.doc.body.appendChild(settingsModal);
+
+        if (mode === 'warm') {
+          // Warm load: initPWAInstall schedules 2500ms timer, and even if it fires while settings is open,
+          // manual install must clear pendingBannerDisplay and pendingIosTimer.
+          h.exports.initPWAInstall(true);
+          const iosTimer = h.timeouts.find((t) => t.delay === 2500);
+          assert.ok(iosTimer, 'Warm iOS initPWAInstall should schedule 2500ms timer');
+          if (closeBtnId === 'fa-pwa-ios-done') {
+            h.clearedTimeouts.add(iosTimer.id);
+            iosTimer.fn();
+            assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+          }
+        }
+
+        const res = await h.exports.triggerManualPWAInstall({
+          entrySource: 'settings_install_row',
+        });
+        assert.strictEqual(res.status, 'ios_sheet', `iOS (${mode}): must open manual iOS sheet`);
+        assert.ok(
+          h.doc.getElementById('fa-pwa-ios-modal'),
+          `iOS (${mode}): #fa-pwa-ios-modal must render`
+        );
+        if (mode === 'cold') {
+          assert.strictEqual(
+            h.timeouts.some((t) => t.delay === 2500 && !h.clearedTimeouts.has(t.id)),
+            false,
+            'Cold iOS manual install must not schedule a 2500ms auto-banner timer'
+          );
+        }
+
+        // Close #fa-settings-modal and #fa-pwa-ios-modal, then fire footy:dialog-change
+        settingsModal.classList.add('hidden');
+        await h.doc.getElementById(closeBtnId).click();
+        assert.strictEqual(h.doc.getElementById('fa-pwa-ios-modal'), null);
+        assert.strictEqual(
+          h.localStorage.getItem('playmaker_pwa_dismissed'),
+          null,
+          `iOS (${mode}/${closeBtnId}): manual sheet close must preserve retryability (no cooldown)`
+        );
+
+        h.dispatchWindowEvent('footy:dialog-change');
+        flushActiveTimers(h);
+        assert.strictEqual(
+          h.doc.getElementById('fa-pwa-banner-wrap'),
+          null,
+          `iOS (${mode}/${closeBtnId}): closing #fa-pwa-ios-modal must not mount #fa-pwa-banner-wrap after 300ms or 2500ms`
+        );
+        assert.strictEqual(
+          h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+          0,
+          `iOS (${mode}/${closeBtnId}): must not emit pwa_banner_shown`
+        );
+      }
+    }
+
+    console.log(
+      '✓ 14. Cold and warm manual PWA installs with #fa-settings-modal open do not mount auto-banners on modal close'
     );
   }
 
