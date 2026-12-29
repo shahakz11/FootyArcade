@@ -721,9 +721,17 @@ function tagStageError(err, stage, code) {
     if (!err._faCode && code) err._faCode = code;
     return err;
   }
-  const wrapped = new Error(code || 'load_failed');
+  let resolvedCode = code;
+  if (!resolvedCode && typeof err === 'number') {
+    if (Number.isInteger(err) && err >= 100 && err <= 999) {
+      resolvedCode = `http_${err}`;
+    } else if (err === 0) {
+      resolvedCode = 'http_error';
+    }
+  }
+  const wrapped = new Error(resolvedCode || 'load_failed');
   if (stage) wrapped._faStage = stage;
-  if (code) wrapped._faCode = code;
+  if (resolvedCode) wrapped._faCode = resolvedCode;
   return wrapped;
 }
 
