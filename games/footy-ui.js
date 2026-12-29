@@ -7541,6 +7541,19 @@
         );
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
+      if (isDaily) {
+        try {
+          const rawRem = localStorage.getItem('footy_v2_reminder_prefs');
+          if (rawRem && rawRem.includes('"pushEnabled":true')) {
+            const rem = JSON.parse(rawRem);
+            if (rem?.pushEnabled && rem.lastSyncedPlayedUtcDate !== recordDate) {
+              Promise.resolve(getStorageWin()?.FootyUI?.syncPushPlayedToday?.(recordDate)).catch(
+                () => {}
+              );
+            }
+          }
+        } catch (_) {}
+      }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
       runtimeState._pc?.();
       return result;
@@ -18666,9 +18679,11 @@
   const VAPID_BASE64URL_RE = /^[A-Za-z0-9_-]{20,}$/;
   let _cachedVapidPublicKey = '';
   const REMINDER_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  const REMINDER_UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const REMINDER_DURATION_MINUTES = 15;
   const ICS_FILENAME = 'playmaker-daily-reminder.ics';
   let _memoryReminderPrefs = null;
+  let _inFlightPlayedSyncDate = '';
 
   function normalizeReminderTime(raw) {
     const s = typeof raw === 'string' ? raw.trim() : '';
@@ -18686,6 +18701,12 @@
     }
     if (typeof raw?.timeZone === 'string' && raw.timeZone) {
       out.timeZone = raw.timeZone;
+    }
+    if (
+      typeof raw?.lastSyncedPlayedUtcDate === 'string' &&
+      REMINDER_UTC_DATE_RE.test(raw.lastSyncedPlayedUtcDate)
+    ) {
+      out.lastSyncedPlayedUtcDate = raw.lastSyncedPlayedUtcDate;
     }
     return out;
   }
@@ -19502,6 +19523,7 @@
         pushEnabled: false,
         pushEndpoint: null,
         addedAt: null,
+        lastSyncedPlayedUtcDate: null,
       });
 
       FootyAnnouncer.announce(
@@ -19519,6 +19541,81 @@
       trackEvent('daily_reminder_push_disabled', evParams);
 
       return { ok: true, prefs };
+    })();
+  }
+
+  function syncPushPlayedToday(utcDate, opts = {}) {
+    return (async () => {
+      const rawDate =
+        typeof utcDate === 'string' && utcDate.trim()
+          ? utcDate.trim()
+          : new Date().toISOString().slice(0, 10);
+      if (!REMINDER_UTC_DATE_RE.test(rawDate)) {
+        return { ok: false, reason: 'invalid_utc_date' };
+      }
+
+      const prefs = getReminderPrefs();
+      if (!prefs.pushEnabled) {
+        return { ok: false, reason: 'not_enabled' };
+      }
+      if (prefs.lastSyncedPlayedUtcDate === rawDate || _inFlightPlayedSyncDate === rawDate) {
+        return { ok: true, skipped: true, reason: 'already_synced', utcDate: rawDate };
+      }
+
+      let endpoint = typeof prefs.pushEndpoint === 'string' ? prefs.pushEndpoint.trim() : '';
+      if (!endpoint) {
+        try {
+          const reg = await _getPushRegistration();
+          const sub = await reg?.pushManager?.getSubscription?.();
+          endpoint = String(sub?.endpoint || '').trim();
+        } catch (_) {}
+      }
+      if (!endpoint) {
+        return { ok: false, reason: 'missing_endpoint' };
+      }
+
+      const apiOrigin = _resolvePushApiOrigin(opts.apiOrigin);
+      if (!isValidPushApiOrigin(apiOrigin)) {
+        return { ok: false, reason: 'invalid_origin' };
+      }
+      const fetchFn =
+        typeof opts.fetchImpl === 'function'
+          ? opts.fetchImpl
+          : typeof fetch === 'function'
+            ? fetch
+            : null;
+      if (!fetchFn || opts.skipNetwork) {
+        return { ok: false, reason: 'network_unavailable' };
+      }
+
+      _inFlightPlayedSyncDate = rawDate;
+      try {
+        const res = await _fetchWithTimeout(
+          fetchFn,
+          `${apiOrigin}/api/push/played`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({ endpoint, utcDate: rawDate }),
+          },
+          opts.timeoutMs
+        );
+        if (!res || !res.ok) {
+          return { ok: false, reason: 'api_error', status: res?.status || 0 };
+        }
+        setReminderPrefs({ lastSyncedPlayedUtcDate: rawDate });
+        return { ok: true, utcDate: rawDate };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: err?.name === 'AbortError' ? 'timeout' : 'network_error',
+        };
+      } finally {
+        if (_inFlightPlayedSyncDate === rawDate) {
+          _inFlightPlayedSyncDate = '';
+        }
+      }
     })();
   }
 
@@ -21187,7 +21284,10 @@
     if (opts?.focusSection === 'reminders') {
       const remindersSec = modal.querySelector('#fa-settings-reminders');
       remindersSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
-      modal.querySelector('#fa-reminder-time-input')?.focus?.();
+      const pushToggle = modal.querySelector('#fa-toggle-push-reminders');
+      const canFocusPushToggle =
+        pushToggle && !pushToggle.disabled && pushToggle.getAttribute?.('aria-disabled') !== 'true';
+      (canFocusPushToggle ? pushToggle : modal.querySelector('#fa-reminder-time-input'))?.focus?.();
     } else if (opts?.focusSection === 'backup') {
       const backupSec = modal.querySelector('#fa-backup-section');
       backupSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
@@ -35123,6 +35223,7 @@
         initDisplaySettings,
         openSettingsModal,
         closeSettingsModal,
+        syncPushPlayedToday,
         trackPushLanding,
         CHALLENGE_SCHEMA_VERSION,
         CHALLENGE_NAME_STORAGE_KEY,

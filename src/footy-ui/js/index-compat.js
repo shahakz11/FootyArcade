@@ -96,6 +96,7 @@ import {
   closeSettingsModal,
   openSettingsModal,
   initDisplaySettings,
+  syncPushPlayedToday,
   trackPushLanding,
 } from './settings.js';
 import {
@@ -316,6 +317,7 @@ function initFootyUIRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      syncPushPlayedToday,
       trackPushLanding,
       CHALLENGE_SCHEMA_VERSION,
       CHALLENGE_NAME_STORAGE_KEY,
