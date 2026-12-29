@@ -316,6 +316,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   const fetchCalls = [];
   let subscribedSub = opts.initialSubscription || null;
   let requestPermissionCalls = 0;
+  let unsubscribeCalls = 0;
 
   const doc = {
     readyState: 'complete',
@@ -371,6 +372,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
           };
         },
         async unsubscribe() {
+          unsubscribeCalls += 1;
           subscribedSub = null;
           return true;
         },
@@ -383,7 +385,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   const navigatorObj = {
     userAgent: opts.userAgent || 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0.0.0 Mobile',
     maxTouchPoints: opts.maxTouchPoints || 0,
-    onLine: true,
+    onLine: opts.onLine !== undefined ? opts.onLine : true,
     ...(opts.noServiceWorker
       ? {}
       : {
@@ -545,6 +547,8 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     locationReplaceCalls,
     NotificationMock,
     getRequestPermissionCalls: () => requestPermissionCalls,
+    getUnsubscribeCalls: () => unsubscribeCalls,
+    getSubscribedSub: () => subscribedSub,
   };
 }
 
@@ -1929,6 +1933,287 @@ async function runTests() {
       );
       assert.strictEqual(item.payload.icon, '/assets/favicon-192.png');
       assert.strictEqual(item.payload.badge, '/assets/favicon-192.png');
+    }
+  });
+
+  await test('Failed /api/push/subscribe on schedule change reverts localStorage/input, renders is-error + Retry, and succeeds on retry', async () => {
+    let shouldFail = true;
+    const h = createClientHarness('/index.html', {
+      permission: 'granted',
+      initialPrefs: {
+        time: '09:00',
+        addedAt: '2026-12-27T08:00:00.000Z',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+        timeZone: 'UTC',
+      },
+      initialSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+        toJSON() {
+          return {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          };
+        },
+        async unsubscribe() {
+          return true;
+        },
+      },
+      customFetch: async (url) => {
+        if (String(url).endsWith('/api/push/subscribe') && shouldFail) {
+          return { ok: false, status: 500 };
+        }
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true };
+          },
+        };
+      },
+    });
+
+    h.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+    const timeInput = h.document.getElementById('fa-reminder-time-input');
+    const bar = h.document.getElementById('fa-push-status-bar');
+    const gcalBtn = h.document.getElementById('fa-reminder-gcal-btn');
+
+    // Typing (input event) must NOT persist to localStorage before server confirmation
+    timeInput.value = '18:30';
+    timeInput.dispatchEvent({ type: 'input', target: timeInput });
+    assert.strictEqual(
+      JSON.parse(h.window.localStorage.getItem('footy_v2_reminder_prefs')).time,
+      '09:00',
+      'input event must not persist unsynced push time to localStorage'
+    );
+
+    // Committing (change event) while API fails must revert input, gcal link, and localStorage
+    timeInput.dispatchEvent({ type: 'change', target: timeInput });
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.strictEqual(timeInput.value, '09:00', 'Input must revert to confirmed server time');
+    assert.strictEqual(
+      JSON.parse(h.window.localStorage.getItem('footy_v2_reminder_prefs')).time,
+      '09:00',
+      'localStorage must keep confirmed server time after failure'
+    );
+    assert.ok(
+      gcalBtn.getAttribute('href').includes('T090000'),
+      'Google Calendar link must stay synced to confirmed server time'
+    );
+    assert.ok(bar.classList.contains('is-error'), 'Status bar must show is-error on failure');
+    assert.ok(
+      !bar.classList.contains('is-active'),
+      'Status bar must never show is-active on failure'
+    );
+    const retryBtn = h.document.getElementById('fa-push-retry-btn');
+    assert.ok(retryBtn, 'Inline #fa-push-retry-btn must render on failure');
+
+    // Connectivity returns -> clicking Retry resends 18:30 and restores is-active
+    shouldFail = false;
+    retryBtn.click();
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.strictEqual(timeInput.value, '18:30', 'Input must update to retried time on success');
+    assert.strictEqual(
+      JSON.parse(h.window.localStorage.getItem('footy_v2_reminder_prefs')).time,
+      '18:30',
+      'localStorage must persist 18:30 after server confirmation'
+    );
+    assert.ok(
+      bar.classList.contains('is-active'),
+      'Status bar must restore is-active on retry success'
+    );
+    assert.ok(bar.innerHTML.includes('06:30 PM'), 'Status bar must display confirmed time');
+    assert.strictEqual(h.document.getElementById('fa-push-retry-btn'), null);
+  });
+
+  await test('Monotonic request sequence ignores stale out-of-order push schedule responses', async () => {
+    const resolvers = [];
+    const h = createClientHarness('/index.html', {
+      permission: 'granted',
+      initialPrefs: {
+        time: '09:00',
+        addedAt: '2026-12-27T08:00:00.000Z',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+        timeZone: 'UTC',
+      },
+      initialSubscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+        toJSON() {
+          return {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-123',
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          };
+        },
+        async unsubscribe() {
+          return true;
+        },
+      },
+      customFetch: (url) => {
+        if (String(url).endsWith('/api/push/subscribe')) {
+          return new Promise((resolve) => {
+            resolvers.push(resolve);
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true };
+          },
+        });
+      },
+    });
+
+    h.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+    const timeInput = h.document.getElementById('fa-reminder-time-input');
+    const bar = h.document.getElementById('fa-push-status-bar');
+
+    // Request 1: 18:30
+    timeInput.value = '18:30';
+    timeInput.dispatchEvent({ type: 'change', target: timeInput });
+    await new Promise((r) => setTimeout(r, 15));
+    assert.ok(
+      bar.classList.contains('is-saving'),
+      'Status bar should show saving state while in flight'
+    );
+
+    // Request 2: 20:15 (newer edit before Request 1 resolves)
+    timeInput.value = '20:15';
+    timeInput.dispatchEvent({ type: 'change', target: timeInput });
+    await new Promise((r) => setTimeout(r, 15));
+    assert.strictEqual(resolvers.length, 2);
+
+    // Resolve Request 2 first with success
+    resolvers[1]({
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true };
+      },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(bar.classList.contains('is-active'));
+    assert.ok(bar.innerHTML.includes('08:15 PM'));
+
+    // Now resolve stale Request 1 with failure — must NOT overwrite newer 20:15 state
+    resolvers[0]({ ok: false, status: 500 });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.strictEqual(timeInput.value, '20:15');
+    assert.ok(bar.classList.contains('is-active'));
+    assert.ok(bar.innerHTML.includes('08:15 PM'));
+  });
+
+  await test('enablePushReminders offline guard skips permission prompt and HTTP 500 unsubscribes orphaned PushSubscription', async () => {
+    // 1. Offline guard
+    const hOffline = createClientHarness('/index.html', { onLine: false, permission: 'default' });
+    const offlineRes = await hOffline.remindersApi.enablePushReminders({ time: '09:00' });
+    assert.strictEqual(offlineRes.ok, false);
+    assert.strictEqual(offlineRes.reason, 'offline');
+    assert.strictEqual(
+      hOffline.getRequestPermissionCalls(),
+      0,
+      'Must not call Notification.requestPermission() when offline'
+    );
+    assert.strictEqual(hOffline.fetchCalls.length, 0, 'Must not issue fetch requests when offline');
+
+    // 2. HTTP 500 on /api/push/subscribe unsubscribes newly created PushSubscription
+    const hApiErr = createClientHarness('/index.html', {
+      permission: 'granted',
+      fetchStatus: 500,
+    });
+    const apiErrRes = await hApiErr.remindersApi.enablePushReminders({ time: '09:00' });
+    assert.strictEqual(apiErrRes.ok, false);
+    assert.strictEqual(apiErrRes.reason, 'api_error');
+    assert.strictEqual(
+      hApiErr.getUnsubscribeCalls(),
+      1,
+      'Must unsubscribe newly created PushSubscription when /api/push/subscribe returns HTTP 500'
+    );
+    assert.strictEqual(hApiErr.getSubscribedSub(), null, 'Zero orphaned browser subscriptions');
+    const saved = JSON.parse(
+      hApiErr.window.localStorage.getItem('footy_v2_reminder_prefs') || '{}'
+    );
+    assert.ok(!saved.pushEnabled, 'pushEnabled must remain false after HTTP 500');
+
+    // 3. updatePushReminderSchedule on missing_subscription does not mutate localStorage
+    const hMissing = createClientHarness('/index.html', {
+      permission: 'default',
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/stale',
+        timeZone: 'UTC',
+      },
+      initialSubscription: null,
+    });
+    const missingRes = await hMissing.remindersApi.updatePushReminderSchedule({ time: '16:45' });
+    assert.strictEqual(missingRes.ok, false);
+    assert.strictEqual(missingRes.reason, 'missing_subscription');
+    assert.strictEqual(
+      JSON.parse(hMissing.window.localStorage.getItem('footy_v2_reminder_prefs')).time,
+      '09:00',
+      'missing_subscription must not write unconfirmed time to localStorage'
+    );
+  });
+
+  await test('#fa-toggle-push-reminders is disabled when permission denied or unsupported on non-iOS, and enabled on iOS non-standalone', async () => {
+    // Denied permission -> disabled
+    const hDenied = createClientHarness('/index.html', { permission: 'denied' });
+    hDenied.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+    const deniedToggle = hDenied.document.getElementById('fa-toggle-push-reminders');
+    assert.strictEqual(deniedToggle.disabled, true);
+    assert.strictEqual(deniedToggle.getAttribute('aria-disabled'), 'true');
+    assert.ok(hDenied.document.getElementById('fa-reminder-ics-btn'));
+    assert.ok(hDenied.document.getElementById('fa-reminder-gcal-btn'));
+
+    // Unsupported non-iOS -> disabled
+    const hUnsupported = createClientHarness('/index.html', { noPushManager: true });
+    hUnsupported.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+    const unsupToggle = hUnsupported.document.getElementById('fa-toggle-push-reminders');
+    assert.strictEqual(unsupToggle.disabled, true);
+    assert.strictEqual(unsupToggle.getAttribute('aria-disabled'), 'true');
+
+    // iOS non-standalone -> stays interactive
+    const hIos = createClientHarness('/index.html', {
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1',
+      standalone: false,
+    });
+    hIos.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+    const iosToggle = hIos.document.getElementById('fa-toggle-push-reminders');
+    assert.strictEqual(iosToggle.disabled, false);
+    assert.strictEqual(iosToggle.getAttribute('aria-disabled'), null);
+  });
+
+  await test('New push reminder sync, error, and retry copy renders cleanly in EN, ES, and PT without raw keys', async () => {
+    const locales = [
+      { path: '/index.html', retry: 'Retry', offlineFrag: 'offline' },
+      { path: '/es/index.html', retry: 'Reintentar', offlineFrag: 'Sin conexión' },
+      { path: '/pt/index.html', retry: 'Tentar novamente', offlineFrag: 'offline' },
+    ];
+    for (const loc of locales) {
+      const h = createClientHarness(loc.path, { onLine: false, permission: 'default' });
+      h.FootyUI.openSettingsModal(null, { focusSection: 'reminders' });
+      h.document.getElementById('fa-toggle-push-reminders').click();
+      await new Promise((r) => setTimeout(r, 25));
+
+      const bar = h.document.getElementById('fa-push-status-bar');
+      assert.ok(
+        bar.classList.contains('is-error'),
+        `${loc.path}: bar must show is-error when offline`
+      );
+      assert.ok(
+        bar.innerHTML.toLowerCase().includes(loc.offlineFrag.toLowerCase()),
+        `${loc.path}: expected offline copy (${loc.offlineFrag}), got: ${bar.innerHTML}`
+      );
+      assert.ok(
+        bar.innerHTML.includes(loc.retry),
+        `${loc.path}: expected localized retry label (${loc.retry}), got: ${bar.innerHTML}`
+      );
+      assert.ok(!bar.innerHTML.includes('rem_push_'), `${loc.path}: must not render raw i18n keys`);
     }
   });
 
