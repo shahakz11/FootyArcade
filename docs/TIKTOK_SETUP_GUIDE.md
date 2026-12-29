@@ -71,7 +71,7 @@ Before creating the app on TikTok, have the following assets and links ready:
 | **Official Website** | `https://playmaker.best` | Live production website |
 | **Privacy Policy** | `https://playmaker.best/privacy.html` | Deployed and publicly accessible |
 | **Terms of Service** | `https://playmaker.best/terms.html` | Deployed and publicly accessible |
-| **App Icon** | `assets/logo.png` or `assets/playmaker_logo.png` | `1024x1024` PNG or JPG |
+| **App Icon** | `assets/logo.png` | `1024x1024` PNG or JPG |
 | **Redirect URI (Local)** | `http://localhost:8080/callback` | For local token exchange server |
 | **Redirect URI (Web)** | `https://playmaker.best/` | Optional fallback redirect |
 
@@ -92,7 +92,7 @@ Follow these steps on the TikTok Developer Portal to create and configure the ap
 2. Click **Create an App**.
 3. Fill in the basic application information:
    - **App Name**: `Playmaker`
-   - **App Icon**: Upload `assets/logo.png` (or `assets/playmaker_logo.png`, `1024x1024` px).
+   - **App Icon**: Upload `assets/logo.png` (`1024x1024` px).
    - **App Category**: `Sports` or `Gaming` / `Entertainment`.
    - **App Description**:
      > *Playmaker is an autonomous daily football puzzles, trivia, and transfer statistics platform that publishes daily educational football challenges and highlights to TikTok.*
