@@ -4772,7 +4772,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
-  // 46. Error banner recovery controls (#fa-lm-retry-btn, #fa-lm-error-hub, #fa-lm-error-daily) emit beacon league_nav_click (EN & ES)
+  // 46. Error banner recovery controls (#fa-lm-retry-btn, #fa-lm-error-hub, #fa-lm-error-daily) emit beacon league_nav_click (EN, ES & PT)
   {
     for (const tc of [
       {
@@ -4781,6 +4781,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         search: '?league=premier-league',
         gameId: 'top_scorers',
         expectedLeague: 'premier-league',
+        expectedHubHref: '/leagues/premier-league/',
       },
       {
         lang: 'es',
@@ -4788,6 +4789,23 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         search: '?league=world-cup',
         gameId: 'this_and_that',
         expectedLeague: 'world-cup',
+        expectedHubHref: '/es/ligas/mundial/',
+      },
+      {
+        lang: 'pt',
+        pathname: '/pt/games/top_scorers.html',
+        search: '?league=world-cup',
+        gameId: 'top_scorers',
+        expectedLeague: 'world-cup',
+        expectedHubHref: '/leagues/world-cup/',
+      },
+      {
+        lang: 'pt',
+        pathname: '/pt/games/this_and_that.html',
+        search: '?league=premier-league',
+        gameId: 'this_and_that',
+        expectedLeague: 'premier-league',
+        expectedHubHref: '/leagues/premier-league/',
       },
     ]) {
       const tracked = [];
@@ -4834,7 +4852,20 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         }
       );
 
-      assert.ok(main.children.find((c) => c.id === 'fa-league-error-banner'));
+      const banner = main.children.find((c) => c.id === 'fa-league-error-banner');
+      assert.ok(banner);
+      assert.ok(
+        banner.innerHTML.includes(
+          `id="fa-lm-error-hub" class="fa-lm-err-btn" href="${tc.expectedHubHref}"`
+        ),
+        `${tc.lang}/${tc.expectedLeague}: #fa-lm-error-hub must point to ${tc.expectedHubHref}, got: ${banner.innerHTML}`
+      );
+      if (tc.lang === 'pt') {
+        assert.ok(
+          !banner.innerHTML.includes('/pt/ligas/'),
+          `${tc.lang}/${tc.expectedLeague}: #fa-lm-error-hub must not point to a missing /pt/ligas/ route`
+        );
+      }
       assert.ok(btnListeners.has('#fa-lm-retry-btn'));
       assert.ok(btnListeners.has('#fa-lm-error-hub'));
       assert.ok(btnListeners.has('#fa-lm-error-daily'));
@@ -5850,6 +5881,51 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       1,
       'mode=pass-and-play must not be duplicated'
     );
+  }
+
+  // 56. resolveLeagueHubUrl resolves every LEAGUE_MODES slug across EN/ES/PT to an existing index.html on disk
+  {
+    const { sandbox } = createSandbox({
+      pathname: '/pt/games/top_scorers.html',
+      search: '?league=premier-league',
+      lang: 'pt',
+    });
+    const { LEAGUE_MODES, resolveLeagueHubUrl } = sandbox.FootyLeagueMode;
+    assert.strictEqual(
+      typeof resolveLeagueHubUrl,
+      'function',
+      'FootyLeagueMode.resolveLeagueHubUrl must be exported'
+    );
+
+    const slugs = Object.keys(LEAGUE_MODES);
+    assert.ok(slugs.length > 0, 'LEAGUE_MODES must contain league slugs');
+
+    for (const lang of ['en', 'es', 'pt']) {
+      for (const slug of slugs) {
+        const hubUrl = resolveLeagueHubUrl(slug, lang);
+        assert.ok(
+          hubUrl.startsWith('/') && hubUrl.endsWith('/'),
+          `${lang}/${slug}: hub URL must start and end with "/", got ${hubUrl}`
+        );
+        const relPath = hubUrl.replace(/^\//, '');
+        const indexPath = path.join(ROOT, relPath, 'index.html');
+        assert.ok(
+          fs.existsSync(indexPath),
+          `${lang}/${slug}: resolved hub URL ${hubUrl} must exist on disk at ${indexPath}`
+        );
+        if (lang === 'en') {
+          assert.strictEqual(hubUrl, `/leagues/${slug}/`);
+        } else if (lang === 'es') {
+          assert.strictEqual(hubUrl, `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`);
+        } else if (lang === 'pt') {
+          assert.strictEqual(hubUrl, `/leagues/${slug}/`);
+        }
+      }
+
+      // Unknown slugs outside LEAGUE_MODES fall back to locale root
+      const unknownUrl = resolveLeagueHubUrl('unknown-league', lang);
+      assert.strictEqual(unknownUrl, lang === 'en' ? '/' : `/${lang}/`);
+    }
   }
 
   console.log('✓ All league mode runtime tests passed');
