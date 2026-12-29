@@ -1,0 +1,85 @@
+{
+  "unicode_range": "U+0020-007E,U+00A0-00FF,U+0100-017F,U+0218-021B,U+2010-2026,U+20AC,U+2122,U+2190-2193",
+  "total_bytes": 93320,
+  "critical_preload_bytes": 52248,
+  "max_critical_preload_bytes": 122880,
+  "fonts": [
+    {
+      "id": "barlow-condensed-700",
+      "family": "Barlow Condensed",
+      "weight": "400 700",
+      "style": "normal",
+      "source_ttf": "assets/fonts/BarlowCondensed-Bold.ttf",
+      "font_path": "games/fonts/barlow-condensed-700.woff2",
+      "preload": true,
+      "bytes": 14208,
+      "sha256": "8faeb6b22cba81ed8a257c24db63bf91eae10fba9a7e58514d605dbe31899aee"
+    },
+    {
+      "id": "barlow-condensed-700-italic",
+      "family": "Barlow Condensed",
+      "weight": "400 700",
+      "style": "italic",
+      "source_ttf": "assets/fonts/BarlowCondensed-BoldItalic.ttf",
+      "font_path": "games/fonts/barlow-condensed-700-italic.woff2",
+      "preload": true,
+      "bytes": 15620,
+      "sha256": "a30fb564413fbb6f6b11a787b902fde2b1933e48ebebf6a5cd4149e1284a9a97"
+    },
+    {
+      "id": "barlow-condensed-800",
+      "family": "Barlow Condensed",
+      "weight": "800",
+      "style": "normal",
+      "source_ttf": "assets/fonts/BarlowCondensed-ExtraBold.ttf",
+      "font_path": "games/fonts/barlow-condensed-800.woff2",
+      "preload": false,
+      "bytes": 14104,
+      "sha256": "5d9f6b9c5b1543486d36871581c8c2402ef306477da7fd3c50fb2f16415cbfb6"
+    },
+    {
+      "id": "barlow-condensed-800-italic",
+      "family": "Barlow Condensed",
+      "weight": "800",
+      "style": "italic",
+      "source_ttf": "assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+      "font_path": "games/fonts/barlow-condensed-800-italic.woff2",
+      "preload": false,
+      "bytes": 15512,
+      "sha256": "3b6db6ed06af3406240a92e73838d6c7db0ee671ef46dc7d5d4d75309849c12d"
+    },
+    {
+      "id": "plus-jakarta-sans-400",
+      "family": "Plus Jakarta Sans",
+      "weight": "400",
+      "style": "normal",
+      "source_ttf": "assets/fonts/PlusJakartaSans-Regular.ttf",
+      "font_path": "games/fonts/plus-jakarta-sans-400.woff2",
+      "preload": true,
+      "bytes": 10972,
+      "sha256": "5c0f914fcff3b3b8ecfcb22a8ca653e303cbb104610a073f9c4fc4f530d34bb3"
+    },
+    {
+      "id": "plus-jakarta-sans-600",
+      "family": "Plus Jakarta Sans",
+      "weight": "600",
+      "style": "normal",
+      "source_ttf": "assets/fonts/PlusJakartaSans-SemiBold.ttf",
+      "font_path": "games/fonts/plus-jakarta-sans-600.woff2",
+      "preload": false,
+      "bytes": 11456,
+      "sha256": "757d215d50caf0ff595a4b038477f33f79bb84f341bfdeb0f6be7ef0f1483978"
+    },
+    {
+      "id": "plus-jakarta-sans-700",
+      "family": "Plus Jakarta Sans",
+      "weight": "700",
+      "style": "normal",
+      "source_ttf": "assets/fonts/PlusJakartaSans-Bold.ttf",
+      "font_path": "games/fonts/plus-jakarta-sans-700.woff2",
+      "preload": true,
+      "bytes": 11448,
+      "sha256": "ade9a3ed8ce8b16b3d1e95f8af6d9f97ed8cbf22366a53cb1472fb6b8c95ef9d"
+    }
+  ]
+}

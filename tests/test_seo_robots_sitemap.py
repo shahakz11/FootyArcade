@@ -1515,15 +1515,20 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         for fpath in check_files:
             with open(fpath, encoding="utf-8") as f:
                 content = f.read()
-            self.assertIn(
-                'rel="preconnect" href="https://fonts.googleapis.com"',
+            self.assertNotIn(
+                "https://fonts.googleapis.com",
                 content,
-                f"File {fpath} missing preconnect for fonts.googleapis.com",
+                f"File {fpath} must not reference external fonts.googleapis.com",
+            )
+            self.assertNotIn(
+                "https://fonts.gstatic.com",
+                content,
+                f"File {fpath} must not reference external fonts.gstatic.com",
             )
             self.assertIn(
-                'rel="preconnect" href="https://fonts.gstatic.com"',
+                'rel="preload" as="font" type="font/woff2"',
                 content,
-                f"File {fpath} missing preconnect for fonts.gstatic.com",
+                f"File {fpath} missing self-hosted WOFF2 font preload",
             )
 
     def test_spanish_faq_schema_validity(self):

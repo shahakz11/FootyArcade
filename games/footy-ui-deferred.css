@@ -236,6 +236,7 @@
     gap: 4px 16px;
   }
   .fa-footer-links :is(a, button) {
+    min-width: 44px;
     min-height: 44px;
     padding: 0 8px;
   }

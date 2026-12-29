@@ -41,6 +41,7 @@
 }
 .fa-feedback-input {
   width: 100%;
+  min-height: 44px;
   background: var(--fa-surface-input-bg);
   border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   border-radius: 12px;
