@@ -74,78 +74,71 @@ export function enforceCanonicalDomain() {
         ? '/'
         : '';
   if (dest) loc.replace(`https://playmaker.best${dest}`);
-  return Boolean(dest);
+  return !!dest;
 }
 
 const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
 const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
+const _i18n = () => (typeof FootyI18n < 'u' ? FootyI18n : null);
 const _LOCALE_META = {
-  en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
-  es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
-  pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+  en: { prefix: '', intlLocale: 'en-US' },
+  es: { prefix: '/es', intlLocale: 'es-ES' },
+  pt: { prefix: '/pt', intlLocale: 'pt-BR' },
 };
 
+export const getSupportedLocales = () => {
+  const s = _i18n()?.SUPPORTED_LOCALES;
+  return Array.isArray(s) ? s : Object.keys(_LOCALE_META);
+};
+
+export const isSupportedLocale = (l) =>
+  typeof l === 'string' &&
+  /^[a-z]{2}(?:-[a-z0-9]{2,4})?$/i.test(l.trim()) &&
+  getSupportedLocales().includes(_nl(l));
+
 export const normalizeLocale = (l) => {
-  if (
-    typeof FootyI18n < 'u' &&
-    FootyI18n.normalizeLocale &&
-    l !== undefined &&
-    l !== null &&
-    l !== ''
-  ) {
-    return FootyI18n.normalizeLocale(l);
-  }
+  const i = _i18n();
+  if (i?.normalizeLocale && l != null && l !== '') return i.normalizeLocale(l);
   const c = _nl(l);
-  return _LOCALE_META[c] ? c : 'en';
+  return isSupportedLocale(c) ? c : 'en';
 };
 
 export const getLocale = (l) => {
-  if (l !== undefined && l !== null && l !== '') return normalizeLocale(l);
-  const g = typeof FootyI18n < 'u' ? _nl(FootyI18n.getLang?.()) : '';
-  if (g && g !== 'en' && _LOCALE_META[g]) return g;
+  if (l != null && l !== '') return normalizeLocale(l);
+  const g = _nl(_i18n()?.getLang?.());
   const p =
-    (typeof window < 'u' && _nl(`${window.location?.pathname || ''}`.match(_LRE)?.[1])) ||
+    (g !== 'en' && isSupportedLocale(g) && g) ||
+    (typeof window < 'u' && _nl(window.location?.pathname?.match(_LRE)?.[1])) ||
     (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
     g;
-  if (p && _LOCALE_META[p]) return p;
+  if (isSupportedLocale(p)) return p;
   try {
-    const stored = typeof localStorage < 'u' ? _nl(localStorage.getItem('footy_lang')) : '';
-    return _LOCALE_META[stored] ? stored : 'en';
-  } catch {
-    return 'en';
-  }
+    const s = typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'));
+    if (isSupportedLocale(s)) return s;
+  } catch {}
+  return 'en';
 };
 
 export const resolveActiveLocale = getLocale;
 
-export const getLocaleMeta = (l) => {
+const getLocaleMeta = (l) => {
   const code = getLocale(l);
-  return (
-    (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(code)) ||
-    _LOCALE_META[code] ||
-    _LOCALE_META.en
-  );
+  return _i18n()?.getLocaleMeta?.(code) || _LOCALE_META[code] || _LOCALE_META.en;
 };
 
 export const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
-export const getLocaleDomain = (l) => getLocaleMeta(l).domain;
-export const getIntlLocale = (l) => getLocaleMeta(l).intlLocale;
-export const pickLocale = (map, l) => {
-  if (!map || typeof map !== 'object') return '';
-  const code = getLocale(l);
-  return map[code] ?? map.en ?? '';
-};
+export const pickLocale = (map, l) =>
+  map && typeof map === 'object' ? (map[getLocale(l)] ?? map.en ?? '') : '';
 export const formatLocaleNumber = (val, l) => {
-  const n = Number(val) || 0;
+  const n = +val || 0;
   try {
-    return n.toLocaleString(getIntlLocale(l));
+    return n.toLocaleString(getLocaleMeta(l).intlLocale);
   } catch {
-    return String(n);
+    return `${n}`;
   }
 };
 export const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
-export const isSpanishLocale = () =>
-  typeof FootyI18n < 'u' && FootyI18n.isSpanish ? FootyI18n.isSpanish() : getLocale() === 'es';
+export const isSpanishLocale = () => _i18n()?.isSpanish?.() ?? getLocale() === 'es';
 
 export function escapeStatsHtml(str) {
   return `${str ?? ''}`.replace(
@@ -166,14 +159,10 @@ export const uiT = (key, paramsOrFallback, fallbackStr) =>
   );
 
 export function _tKey(key, fallback, vars, lang) {
-  if (typeof FootyI18n < 'u') {
-    if (FootyI18n.tr) return FootyI18n.tr(key, fallback, vars, lang);
-    if (FootyI18n.t) {
-      const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
-      if (val && val !== key) return val;
-    }
-  }
-  return fallback;
+  const i = _i18n();
+  if (i?.tr) return i.tr(key, fallback, vars, lang);
+  const val = i?.t && (lang ? i.t(key, vars || {}, lang) : i.t(key, vars || fallback));
+  return val && val !== key ? val : fallback;
 }
 
 // ────────────────────────────────────────────────────────
@@ -219,7 +208,7 @@ export function formatSolveTime(sec) {
  * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
  */
 export const prefersReducedMotion = () =>
-  Boolean(typeof window < 'u' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  !!(typeof window < 'u' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
 /**
  * Scrolls an element into view respecting prefers-reduced-motion.
@@ -249,14 +238,14 @@ export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick
   btn.type = 'button';
   btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
   btn.setAttribute('aria-label', ariaLabel);
-  btn.setAttribute('title', title);
+  btn.title = title;
   btn.innerHTML = faIconSvg(iconPath, 20);
   btn.addEventListener('click', () => onClick(btn));
   return btn;
 }
 
 function insertHeaderBtn(btn, anchors, header) {
-  for (const [id, after] of anchors) {
+  for (const [id, after] of [...anchors, ['lang-switcher', 1], ['nav-back-lobby', 0]]) {
     const anchor = $id(id);
     if (anchor?.parentNode) {
       anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
@@ -264,9 +253,7 @@ function insertHeaderBtn(btn, anchors, header) {
     }
   }
   const h = header || document.querySelector?.('header');
-  if (!h) return;
-  const target = h.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || h;
-  target.appendChild?.(btn);
+  (h?.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || h)?.appendChild?.(btn);
 }
 
 export function mountStatsTrigger(gameId, onOpenStats) {
@@ -283,15 +270,11 @@ export function mountStatsTrigger(gameId, onOpenStats) {
 
   if (gameId !== 'lobby') {
     const htpBtn = $id('how-to-play-btn');
-    if (htpBtn?.parentNode) htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+    htpBtn?.parentNode?.insertBefore(statsBtn, htpBtn);
     return;
   }
 
-  insertHeaderBtn(statsBtn, [
-    ['fa-settings-btn', 0],
-    ['lang-switcher', 1],
-    ['nav-back-lobby', 0],
-  ]);
+  insertHeaderBtn(statsBtn, [['fa-settings-btn', 0]]);
 }
 
 export function mountSettingsTrigger(onOpenSettings) {
@@ -316,8 +299,6 @@ export function mountSettingsTrigger(onOpenSettings) {
     [
       ['how-to-play-btn', 1],
       ['stats-btn', 1],
-      ['lang-switcher', 1],
-      ['nav-back-lobby', 0],
     ],
     header
   );
@@ -342,12 +323,6 @@ export function mountFeedbackTrigger() {
 
 // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
 export const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
-const DEFAULT_DISPLAY_PREFS = Object.freeze({
-  theme: 'light',
-  contrast: 'default',
-  sound: 'on',
-});
-
 let _memoryDisplayPrefs = null;
 
 const _normalizePrefs = (r) => ({
@@ -361,7 +336,7 @@ export function getDisplayPrefs() {
     const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
     if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
   } catch {}
-  return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
+  return { ...(_memoryDisplayPrefs || _normalizePrefs()) };
 }
 
 export function applyDisplayPrefs(prefs) {
@@ -374,7 +349,7 @@ export function applyDisplayPrefs(prefs) {
     let meta = document.querySelector?.('meta[name="theme-color"]');
     if (!meta && document.head && document.createElement) {
       meta = $el('meta');
-      meta.setAttribute('name', 'theme-color');
+      meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
     meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
@@ -398,7 +373,7 @@ export function playSfx(cue) {
 }
 
 export function setDisplayPrefs(partial) {
-  const next = (_memoryDisplayPrefs = _normalizePrefs({ ...getDisplayPrefs(), ...partial }));
+  const next = _normalizePrefs({ ...getDisplayPrefs(), ...partial });
   try {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch {}

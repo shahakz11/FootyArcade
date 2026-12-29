@@ -1622,6 +1622,8 @@ const PUBLIC_EVENT_URL_LEAGUE_SLUGS_ = {
   'ligue-1': true,
   'world-cup': true,
   mundial: true,
+  brasileirao: true,
+  'copa-libertadores': true,
 };
 
 const EVENT_URL_STRIP_KEYS_ = {
