@@ -1916,7 +1916,7 @@ async function runTests() {
       },
       daily__en_dark: {
         count: 109,
-        hash: '6c1d5fcff3cdb3772093637075297c617bd2e6e581f5c1e2f0975e5a480dead6',
+        hash: '5ff01ec8c8412b0df92edf83cd3cd21ead6198a550b81a94212a8eb2c57777b0',
       },
       pass_and_play_full__en_dark: {
         count: 49,
@@ -1952,7 +1952,7 @@ async function runTests() {
       },
       daily__es_light: {
         count: 109,
-        hash: '97ac17d9f3ab899e0e7989addf486d4e4c44088fe4adb74e6bfe80e00896a2a0',
+        hash: '11fcfb640078fda80fcb0d9039aacf1d341614f10a92c3283623c814da3c3836',
       },
       pass_and_play_full__es_light: {
         count: 49,
@@ -1988,7 +1988,7 @@ async function runTests() {
       },
       daily__en_hc_dark: {
         count: 109,
-        hash: 'b5f484bc1ab55908bbf02a83c8b7ef84b1f18f9dfa0e7170bb9abcd04614a3cd',
+        hash: '23b6cc7711841d379f89a44178de5772cfd81c3400fe23ae985bf1be36d8d002',
       },
       pass_and_play_full__en_hc_dark: {
         count: 49,
@@ -2024,7 +2024,7 @@ async function runTests() {
       },
       daily__es_hc_light: {
         count: 109,
-        hash: '036a577c48e031785cdce73097317a5c071d08a6913e7c377ba3df969d1a5640',
+        hash: 'b305fb168d910125fc747cc2ce0fafeb6eabb13791d5f32123fe29173a734ae6',
       },
       pass_and_play_full__es_hc_light: {
         count: 49,
@@ -3707,6 +3707,344 @@ async function runTests() {
     assert.ok(
       !ptDailyTexts.includes('DAILY SCORECARD'),
       `Unexpected English DAILY SCORECARD on PT daily scorecard: ${ptDailyTexts}`
+    );
+  }
+
+  // 26. Adaptive two-line daily tile wrapping across all 12 EN, ES, and PT-BR titles
+  {
+    const i18nCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+    const sb = { window: {}, document: {}, location: { pathname: '/' } };
+    vm.runInNewContext(i18nCode, sb);
+    const T = sb.window.FootyI18n.TRANSLATIONS;
+    const gameIds = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'passport_fc',
+      'this_and_that',
+      'anyone_but',
+      'linem_up',
+      'teammates',
+      'more_or_less',
+    ];
+
+    // Font-size-aware mock canvas factory (approximates Plus Jakarta Sans 700 glyph width)
+    const createFontAwareCanvasFactory = () => {
+      const factory = (w, h) => {
+        const fillTextCalls = [];
+        const ctx = {
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 1,
+          font: '',
+          textAlign: 'left',
+          textBaseline: 'alphabetic',
+          save: () => {},
+          restore: () => {},
+          beginPath: () => {},
+          closePath: () => {},
+          moveTo: () => {},
+          lineTo: () => {},
+          quadraticCurveTo: () => {},
+          arc: () => {},
+          fill: () => {},
+          stroke: () => {},
+          fillRect: () => {},
+          strokeRect: () => {},
+          measureText: (text) => {
+            const m = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
+            const px = m ? Number(m[1]) : 24;
+            return { width: String(text).length * px * 0.58 };
+          },
+          fillText: (text, x, y) => {
+            const str = String(text);
+            const m = String(ctx.font || '').match(/(\d+(?:\.\d+)?)px/);
+            const px = m ? Number(m[1]) : 24;
+            fillTextCalls.push({
+              text: str,
+              x,
+              y,
+              font: ctx.font,
+              fontSize: px,
+              width: str.length * px * 0.58,
+            });
+          },
+          createLinearGradient: () => ({ addColorStop: () => {} }),
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+        };
+        return {
+          width: w || 0,
+          height: h || 0,
+          getContext: (type) => (type === '2d' ? ctx : null),
+          toBlob: (cb, mime) => cb({ size: 2048, type: mime || 'image/png' }),
+          _fillTextCalls: fillTextCalls,
+        };
+      };
+      return factory;
+    };
+
+    const gridX = 96;
+    const gridY = 336;
+    const tileW = 282;
+    const tileH = 126;
+    const tileGapX = 20;
+    const tileGapY = 20;
+    const maxTitleW = tileW - 92; // 190px
+
+    for (const lang of ['en', 'es', 'pt']) {
+      const games = gameIds.map((id, idx) => ({
+        id,
+        title: T[lang][`game_${id}`],
+        status:
+          idx % 4 === 0 ? 'won' : idx % 4 === 1 ? 'partial' : idx % 4 === 2 ? 'loss' : 'unplayed',
+      }));
+      const canvas = scorecardMod.renderDailyScorecardCanvas(
+        {
+          games,
+          completed: 9,
+          total: 12,
+          arcadeStreak: 6,
+          dateStr: '2026-12-29',
+          lang,
+          displayPrefs: { theme: 'light', contrast: 'default' },
+        },
+        createFontAwareCanvasFactory()
+      );
+
+      games.forEach((game, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const tileX = gridX + col * (tileW + tileGapX);
+        const tileY = gridY + row * (tileH + tileGapY);
+        const tileTextCalls = canvas._fillTextCalls.filter(
+          (c) => c.x === tileX + 40 && c.y >= tileY && c.y <= tileY + tileH
+        );
+        const titleLines = tileTextCalls.filter((c) => c.font.includes('Plus Jakarta Sans'));
+        const statusCalls = tileTextCalls.filter((c) => c.font.includes('JetBrains Mono'));
+
+        assert.ok(
+          titleLines.length >= 1 && titleLines.length <= 2,
+          `${lang}/${game.id}: expected 1 or 2 title lines, got ${titleLines.length}`
+        );
+        assert.strictEqual(
+          statusCalls.length,
+          1,
+          `${lang}/${game.id}: expected 1 status label call`
+        );
+
+        const joined = titleLines.map((l) => l.text).join(' ');
+        assert.strictEqual(
+          joined,
+          game.title,
+          `${lang}/${game.id}: wrapped title must preserve full text without truncation`
+        );
+        for (const line of titleLines) {
+          assert.ok(
+            !line.text.includes('…'),
+            `${lang}/${game.id}: title line must not contain ellipsis: "${line.text}"`
+          );
+          assert.ok(
+            line.width <= maxTitleW,
+            `${lang}/${game.id}: title line "${line.text}" width ${line.width} exceeds ${maxTitleW}px`
+          );
+        }
+
+        // Verify zero vertical collision with bottom JetBrains Mono status label
+        const lastTitle = titleLines[titleLines.length - 1];
+        const statusCall = statusCalls[0];
+        const lastTitleBottom = lastTitle.y + lastTitle.fontSize / 2;
+        const statusTop = statusCall.y - statusCall.fontSize / 2;
+        assert.ok(
+          lastTitleBottom < statusTop - 4,
+          `${lang}/${game.id}: title bottom (${lastTitleBottom}) must clear status label top (${statusTop})`
+        );
+      });
+    }
+
+    // Verify safety fallback: unbreakable single word > 190px at 17px clips with ellipsis at 17px
+    const fallbackCanvas = scorecardMod.renderDailyScorecardCanvas(
+      {
+        games: [{ id: 'long_word', title: 'Supercalifragilisticexpialidocious', status: 'won' }],
+        completed: 1,
+        total: 12,
+        dateStr: '2026-12-29',
+        lang: 'en',
+      },
+      createFontAwareCanvasFactory()
+    );
+    const fallbackTitleCalls = fallbackCanvas._fillTextCalls.filter(
+      (c) => c.x === gridX + 40 && c.font.includes('Plus Jakarta Sans')
+    );
+    assert.strictEqual(fallbackTitleCalls.length, 1, 'Unbreakable word should render on 1 line');
+    assert.strictEqual(fallbackTitleCalls[0].fontSize, 17, 'Fallback should step down to 17px');
+    assert.ok(
+      fallbackTitleCalls[0].text.endsWith('…'),
+      'Unbreakable word exceeding 190px at 17px should use fitText ellipsis fallback'
+    );
+    assert.ok(
+      fallbackTitleCalls[0].width <= maxTitleW,
+      'Ellipsis fallback line must stay within 190px'
+    );
+  }
+
+  // 27. Shared font-readiness gate (ensureScorecardFontsLoaded + async export/preview gating)
+  {
+    // 27a. Missing document / document.fonts safely no-ops without throwing
+    const noDocRes = await scorecardMod.ensureScorecardFontsLoaded({ documentObj: null });
+    assert.strictEqual(noDocRes, false, 'Missing document must safely return false');
+    const noFontsRes = await scorecardMod.ensureScorecardFontsLoaded({ documentObj: {} });
+    assert.strictEqual(noFontsRes, false, 'Missing document.fonts must safely return false');
+
+    // 27b. Loads Barlow Condensed (700/800), Plus Jakarta Sans (600/700), JetBrains Mono (600/700) and awaits ready
+    const loadedSpecs = [];
+    let readyResolved = false;
+    const okDoc = {
+      fonts: {
+        load: (spec) => {
+          loadedSpecs.push(spec);
+          return Promise.resolve([{}]);
+        },
+        ready: new Promise((resolve) => {
+          setTimeout(() => {
+            readyResolved = true;
+            resolve();
+          }, 15);
+        }),
+      },
+    };
+    const loadedOk = await scorecardMod.ensureScorecardFontsLoaded({
+      documentObj: okDoc,
+      timeoutMs: 500,
+    });
+    assert.strictEqual(loadedOk, true, 'ensureScorecardFontsLoaded must resolve true on load');
+    assert.strictEqual(readyResolved, true, 'ensureScorecardFontsLoaded must await fonts.ready');
+    assert.ok(
+      loadedSpecs.some((s) => s.includes('800') && s.includes('Barlow Condensed')),
+      'Must load Barlow Condensed 800'
+    );
+    assert.ok(
+      loadedSpecs.some((s) => s.includes('700') && s.includes('Barlow Condensed')),
+      'Must load Barlow Condensed 700'
+    );
+    assert.ok(
+      loadedSpecs.some((s) => s.includes('700') && s.includes('Plus Jakarta Sans')),
+      'Must load Plus Jakarta Sans 700'
+    );
+    assert.ok(
+      loadedSpecs.some((s) => s.includes('600') && s.includes('Plus Jakarta Sans')),
+      'Must load Plus Jakarta Sans 600'
+    );
+    assert.ok(
+      loadedSpecs.some((s) => s.includes('700') && s.includes('JetBrains Mono')),
+      'Must load JetBrains Mono 700'
+    );
+    assert.ok(
+      loadedSpecs.some((s) => s.includes('600') && s.includes('JetBrains Mono')),
+      'Must load JetBrains Mono 600'
+    );
+
+    // 27c. Timeout fallback when document.fonts stalls
+    const stalledDoc = {
+      fonts: {
+        load: () => new Promise(() => {}),
+        ready: new Promise(() => {}),
+      },
+    };
+    const startMs = Date.now();
+    const timedOutRes = await scorecardMod.ensureScorecardFontsLoaded({
+      documentObj: stalledDoc,
+      timeoutMs: 40,
+    });
+    const elapsedMs = Date.now() - startMs;
+    assert.strictEqual(timedOutRes, false, 'Stalled fonts must resolve false on timeout');
+    assert.ok(elapsedMs < 400, `Timeout fallback must not hang (took ${elapsedMs}ms)`);
+
+    // 27d. renderAndShareDailyScorecard & createScorecardPreview await font gate before canvas render
+    const events = [];
+    const gatedDoc = {
+      fonts: {
+        load: () => Promise.resolve([]),
+        ready: new Promise((resolve) => {
+          setTimeout(() => {
+            events.push('fonts_ready');
+            resolve();
+          }, 15);
+        }),
+      },
+    };
+    const { factory: baseFactory } = createMockCanvasFactory();
+    const trackingFactory = (w, h) => {
+      events.push('canvas_created');
+      return baseFactory(w, h);
+    };
+    await scorecardMod.renderAndShareDailyScorecard(
+      {
+        games: [{ id: 'top_transfers', title: 'Top Transfers', status: 'won' }],
+        completed: 1,
+        total: 12,
+        dateStr: '2026-12-29',
+        lang: 'en',
+      },
+      {
+        filename: 'playmaker-daily-2026-12-29.png',
+        documentObj: gatedDoc,
+        fontTimeoutMs: 500,
+        canvasFactory: trackingFactory,
+        navigatorObj: {},
+        downloadImpl: () => true,
+      }
+    );
+    assert.deepStrictEqual(
+      events,
+      ['fonts_ready', 'canvas_created'],
+      'renderAndShareDailyScorecard must await fonts before creating canvas'
+    );
+
+    const previewEvents = [];
+    const previewDoc = {
+      fonts: {
+        load: () => Promise.resolve([]),
+        ready: new Promise((resolve) => {
+          setTimeout(() => {
+            previewEvents.push('fonts_ready');
+            resolve();
+          }, 15);
+        }),
+      },
+    };
+    const previewFactory = (w, h) => {
+      previewEvents.push('canvas_created');
+      return baseFactory(w, h);
+    };
+    await scorecardMod.createScorecardPreview(
+      {
+        opts: {
+          documentObj: previewDoc,
+          fontTimeoutMs: 500,
+          canvasFactory: previewFactory,
+          won: true,
+          score: 8,
+          maxScore: 10,
+        },
+        resolvedGameId: 'top_transfers',
+        resolvedPuzzleNum: 150,
+        lang: 'en',
+        shareUrl: 'https://playmaker.best/games/top_transfers.html',
+        shareText: 'Playmaker Top Transfers',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+        resolveGameName: () => 'Top Transfers',
+        resolveLeagueName: () => '',
+        emojiGrid: '🟩🟩🟩🟩🟩',
+      },
+      { onExport: () => {}, onError: () => {} }
+    );
+    assert.deepStrictEqual(
+      previewEvents,
+      ['fonts_ready', 'canvas_created'],
+      'createScorecardPreview must await fonts before rendering canvas'
     );
   }
 
