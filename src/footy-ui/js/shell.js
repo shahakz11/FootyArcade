@@ -36,12 +36,17 @@ if (_entryUrl) {
 const _g = globalThis;
 const _noop = () => {};
 const _i18n = () => window?.FootyI18n;
+const _i18nSrc = (kind) => {
+  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
+  const ex = document?.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+  return ex
+    ? ex.replace('i18n-shell.', `i18n-${kind}.`)
+    : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+};
 const _loadI18n = (kind, check) =>
   new Promise((res, rej) => {
     const d = document;
     if (!d?.head || !_g.HTMLScriptElement) return rej();
-    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
-    const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
     const s = d.createElement('script');
     let done;
     const end = (ok) => {
@@ -52,9 +57,7 @@ const _loadI18n = (kind, check) =>
       (ok === 1 && (!check || check()) ? res : rej)();
     };
     const t = setTimeout(end, 3e3);
-    s.src = ex
-      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
-      : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+    s.src = _i18nSrc(kind);
     s.async = 1;
     s.onload = () => end(1);
     s.onerror = end;
@@ -68,7 +71,7 @@ const _ensureI18n = async () => {
   if (
     i &&
     !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn &&
-    _g.navigator?.onLine !== false
+    (_g.navigator?.onLine !== false || (await _g.caches?.match?.(_i18nSrc('modals')).catch(_noop)))
   )
     await _loadModals().catch(_noop);
 };
