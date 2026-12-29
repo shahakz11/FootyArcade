@@ -174,10 +174,12 @@ const DAILY_LEADERBOARD_HEADERS = [
 const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
 const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
+const PRIVATE_LEAGUE_NEGATIVE_CACHE_PREFIX = 'priv_league_v1_notfound_';
 const PRIVATE_LEAGUE_MEMBER_CACHE_PREFIX = 'priv_league_v1_member_';
 const PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY = 'priv_league_v1_active_members';
 const PRIVATE_LEAGUE_TOUCHED_CACHE_PREFIX = 'priv_league_v1_touched_';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
+const PRIVATE_LEAGUE_NEGATIVE_CACHE_TTL_SECONDS = 60;
 const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
 const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
 const PRIVATE_LEAGUE_INACTIVE_TTL_DAYS = 90;
@@ -17989,6 +17991,7 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
   safeCacheRemoveKeys_([
     getPrivateLeagueCacheKey_(code, 'daily', dateStr),
     getPrivateLeagueCacheKey_(code, 'weekly', dateStr),
+    PRIVATE_LEAGUE_NEGATIVE_CACHE_PREFIX + code,
   ]);
 }
 
@@ -19551,6 +19554,7 @@ function buildPrivateLeagueLeaderboardSnapshot_(
   let leagueHeaders = null;
   let memberHeaders = null;
   let lbHeaders = null;
+  let leagueMeta = null;
 
   const hasPreloadedLeagueAndMembers = Boolean(
     preloaded && Array.isArray(preloaded.leagueRows) && Array.isArray(preloaded.memberRows)
@@ -19656,6 +19660,27 @@ function buildPrivateLeagueLeaderboardSnapshot_(
         .getRange(2, 1, leaguesSheet.getLastRow() - 1, leagueHeaders.length)
         .getValues();
 
+      const fallbackLCols = getPrivateLeaguesColIndices_(leagueHeaders);
+      for (let i = 0; i < leagueRows.length; i++) {
+        if (
+          normalizePrivateLeagueCode_(
+            unquoteSheetCell_(leagueRows[i] && leagueRows[i][fallbackLCols.leagueCodeIdx])
+          ) === leagueCode
+        ) {
+          leagueMeta = {
+            code: leagueCode,
+            name:
+              sanitizePrivateLeagueName_(
+                unquoteSheetCell_(leagueRows[i][fallbackLCols.leagueNameIdx])
+              ) || leagueCode,
+          };
+          break;
+        }
+      }
+      if (!leagueMeta) {
+        return null;
+      }
+
       const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
       if (membersSheet && membersSheet.getLastRow() >= 2) {
         memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
@@ -19682,20 +19707,21 @@ function buildPrivateLeagueLeaderboardSnapshot_(
   const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
   const lbCols = getDailyLeaderboardColIndices_(lbHeaders);
 
-  let leagueMeta = null;
-  for (let i = 0; i < leagueRows.length; i++) {
-    if (
-      normalizePrivateLeagueCode_(
-        unquoteSheetCell_(leagueRows[i] && leagueRows[i][lCols.leagueCodeIdx])
-      ) === leagueCode
-    ) {
-      leagueMeta = {
-        code: leagueCode,
-        name:
-          sanitizePrivateLeagueName_(unquoteSheetCell_(leagueRows[i][lCols.leagueNameIdx])) ||
-          leagueCode,
-      };
-      break;
+  if (!leagueMeta) {
+    for (let i = 0; i < leagueRows.length; i++) {
+      if (
+        normalizePrivateLeagueCode_(
+          unquoteSheetCell_(leagueRows[i] && leagueRows[i][lCols.leagueCodeIdx])
+        ) === leagueCode
+      ) {
+        leagueMeta = {
+          code: leagueCode,
+          name:
+            sanitizePrivateLeagueName_(unquoteSheetCell_(leagueRows[i][lCols.leagueNameIdx])) ||
+            leagueCode,
+        };
+        break;
+      }
     }
   }
   if (!leagueMeta) {
@@ -19826,10 +19852,24 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
   let snapshot = safeCacheGetJson_(cacheKey);
   let fromCache = true;
   if (!snapshot || !Array.isArray(snapshot.ranked) || !snapshot.league) {
+    const negativeCacheKey = PRIVATE_LEAGUE_NEGATIVE_CACHE_PREFIX + leagueCode;
+    const negativeCached = safeCacheGetJson_(negativeCacheKey);
+    if (negativeCached && negativeCached.notFound === true) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'league_not_found',
+        message: 'League not found',
+      });
+    }
     fromCache = false;
     const membershipOut = {};
     snapshot = buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc, membershipOut);
     if (!snapshot) {
+      safeCachePutJson_(
+        negativeCacheKey,
+        { notFound: true },
+        PRIVATE_LEAGUE_NEGATIVE_CACHE_TTL_SECONDS
+      );
       return jsonResponse_({
         status: 'error',
         code: 'league_not_found',
