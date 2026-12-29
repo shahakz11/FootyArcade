@@ -731,10 +731,7 @@ async function runTests() {
       ptRes.cachedList.children[0].href,
       `/pt/games/top_transfers.html${RECOVERY_QS}`
     );
-    assert.strictEqual(
-      ptRes.cachedList.children[0].children[0].textContent,
-      'Top Transferências'
-    );
+    assert.strictEqual(ptRes.cachedList.children[0].children[0].textContent, 'Top Transferências');
     assert.strictEqual(
       ptRes.cachedList.children[1].href,
       `/pt/games/club_connect.html${RECOVERY_QS}`

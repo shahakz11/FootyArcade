@@ -3446,9 +3446,7 @@ def build_entity_micro_trivia_payload(
     elif entity_type == "nation":
         if is_pt:
             de_prep = _pt_country_de(entity_name)
-            prompt = (
-                f"Cite {target_count} estrelas ou lendas verificadas da Seleção {de_prep} {entity_name}"
-            )
+            prompt = f"Cite {target_count} estrelas ou lendas verificadas da Seleção {de_prep} {entity_name}"
         elif is_es:
             prompt = f"Nombra {target_count} figuras o leyendas verificadas de {entity_name}"
         else:
