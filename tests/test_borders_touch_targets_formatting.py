@@ -13,6 +13,7 @@ Regression tests covering:
 
 import csv
 import glob
+import json
 import os
 import re
 import subprocess
@@ -274,14 +275,26 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
             "src/engines/linem_up.js missing FootyUI.formatMatchDate call",
         )
         self.assertIn(
-            "isEs ? 'PISTA' : 'HINT'",
+            "tr('eng_hint_btn', 'HINT')",
             engine,
-            "src/engines/linem_up.js missing bilingual HINT/PISTA label",
+            "src/engines/linem_up.js missing localized eng_hint_btn HINT label",
         )
+        for locale, expected_label in (
+            ("en", "HINT"),
+            ("es", "PISTA"),
+            ("pt", "DICA"),
+        ):
+            catalog = json.loads(read_file(f"data/i18n/{locale}.json"))
+            self.assertEqual(
+                catalog.get("runtime", {}).get("eng_hint_btn"),
+                expected_label,
+                f"data/i18n/{locale}.json must define runtime.eng_hint_btn={expected_label!r}",
+            )
         for rel in (
             "templates/linem_up_template.html",
             "games/linem_up.html",
             "es/games/linem_up.html",
+            "pt/games/linem_up.html",
         ):
             html = read_file(rel)
             self.assertIn(

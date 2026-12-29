@@ -2342,11 +2342,16 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     ),
     path.join(jsDir, 'shell.js'),
     path.join(rootDir, 'src', 'footy-league-hub.js'),
+    path.join(rootDir, 'games', 'footy-lobby.js'),
   ];
   const modalPaths = FOOTY_SHELL_JS_MODULES.filter((mod) => SHELL_MODAL_ONLY_MODULES.has(mod)).map(
     (mod) => path.join(jsDir, mod)
   );
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
+  // Lobby pages load the full footy-i18n.<locale>.min.js bundle; on shell pages,
+  // Day-2 habit nudge strings are only rendered inside the lazy Stats modal.
+  coreKeys.delete('streak_day1_nudge_title');
+  coreKeys.delete('streak_day1_nudge_desc');
   for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
     coreKeys.add(k);
   }

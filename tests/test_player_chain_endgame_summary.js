@@ -230,9 +230,19 @@ function bootPlayerChain({
           if (typeof fb === 'string') return fb;
           return k;
         },
+        tr: (k, fb, vars) => {
+          const catPath = path.join(__dirname, '..', 'data', 'i18n', `${lang}.json`);
+          const dict = fs.existsSync(catPath)
+            ? JSON.parse(fs.readFileSync(catPath, 'utf8')).runtime || {}
+            : {};
+          const tmpl = dict[k] !== undefined ? dict[k] : fb;
+          if (!vars || typeof tmpl !== 'string') return tmpl;
+          return tmpl.replace(/\{(\w+)\}/g, (m, key) =>
+            vars[key] !== undefined ? String(vars[key]) : m
+          );
+        },
         getLang: () => lang,
         isSpanish: () => lang === 'es',
-        tr: (k, fb) => (fb !== undefined && fb !== null ? fb : k),
         translateNationality: (x) => x || '',
         translatePosition: (x) => x || '',
       },
