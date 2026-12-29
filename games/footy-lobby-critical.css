@@ -580,7 +580,7 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   .fa-daily-strip-utils .fa-daily-strip-badges-chip,
   .fa-daily-strip-utils .fa-daily-strip-reminder-chip,
   .fa-daily-strip-utils .fa-offline-pill {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 44px;
     margin-left: 0;
@@ -588,15 +588,14 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
     gap: 0.2rem;
     font-size: 0.5625rem;
     letter-spacing: 0.02em;
-    overflow: hidden;
+    white-space: normal;
+    text-align: center;
   }
   .fa-daily-strip-utils .fa-daily-strip-badges-chip > span:last-child,
   .fa-daily-strip-utils .fa-daily-strip-reminder-chip > span:last-child,
   .fa-daily-strip-utils .fa-offline-pill > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   .fa-daily-strip-action {
     width: 100%;
