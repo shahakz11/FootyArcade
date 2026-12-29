@@ -234,6 +234,8 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     _longestRun(playedSet, frozenSet)
   );
   const sortedPlayed = [...playedSet].sort();
+  const isAtRisk = currentArcadeStreak >= 1 && !playedToday;
+  const riskTier = isAtRisk ? (currentArcadeStreak >= 2 ? 'at_risk' : 'day1_nudge') : 'none';
   return {
     currentArcadeStreak,
     bestArcadeStreak,
@@ -243,7 +245,8 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     repairedDates: [...state.repairedDates],
     lastPlayedDate: sortedPlayed[sortedPlayed.length - 1] || state.lastPlayedDate || null,
     playedToday,
-    isAtRisk: currentArcadeStreak >= 2 && !playedToday,
+    isAtRisk,
+    riskTier,
     comebackStatus,
     recoverableStreak,
     missedDate,
