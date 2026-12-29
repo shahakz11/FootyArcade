@@ -7,6 +7,7 @@ const FOCUSABLE_SELECTOR =
   'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
 
 const isHiddenCss = (s) => s?.display === 'none' || s?.visibility === 'hidden';
+const getDoc = () => (typeof document < 'u' ? document : null);
 
 function isElementVisible(el, boundary) {
   if (!el || el.disabled) return false;
@@ -16,11 +17,10 @@ function isElementVisible(el, boundary) {
       cur.hasAttribute?.('hidden') ||
       cur.getAttribute?.('aria-hidden') === 'true' ||
       isHiddenCss(cur.style) ||
-      (typeof window < 'u' &&
-        window.getComputedStyle &&
-        typeof HTMLElement < 'u' &&
+      (typeof HTMLElement < 'u' &&
         cur instanceof HTMLElement &&
-        isHiddenCss(window.getComputedStyle(cur)))
+        typeof window < 'u' &&
+        isHiddenCss(window.getComputedStyle?.(cur)))
     ) {
       return false;
     }
@@ -33,14 +33,14 @@ function isElementFocusableTarget(el) {
     el?.focus &&
     el.isConnected !== false &&
     !el.disabled &&
-    isElementVisible(el, typeof document < 'u' ? document.body : null)
+    isElementVisible(el, getDoc()?.body || null)
   );
 }
 
 function resolveFocusElement(candidate) {
   if (!candidate || typeof candidate !== 'string') return candidate || null;
   try {
-    return typeof document < 'u' ? document.querySelector?.(candidate) || null : null;
+    return getDoc()?.querySelector?.(candidate) || null;
   } catch (_) {
     return null;
   }
@@ -49,7 +49,7 @@ function resolveFocusElement(candidate) {
 function queryContainerFocusables(container, itemSelector) {
   if (!container?.querySelectorAll) return [];
   try {
-    return Array.from(container.querySelectorAll(itemSelector || FOCUSABLE_SELECTOR)).filter(
+    return [...container.querySelectorAll(itemSelector || FOCUSABLE_SELECTOR)].filter(
       (el) =>
         el &&
         !el.disabled &&
@@ -74,7 +74,7 @@ export function moveFocusSafely(target, fallbackSelectors = ['#guess-input']) {
 export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   if (typeof mutationFn !== 'function') return undefined;
   const opts = options || {};
-  const doc = typeof document < 'u' ? document : null;
+  const doc = getDoc();
   const resolvedTrigger = resolveFocusElement(triggerEl);
   const resolvedContainer = resolveFocusElement(opts.container);
   const activeBefore = doc?.activeElement || null;

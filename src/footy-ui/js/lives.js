@@ -699,7 +699,7 @@ export function shakeElement(elOrId, durationMs = 400) {
   };
   t = setTimeout(h, durationMs);
   listen(el, 1, ev, h);
-  _shakeTimers.set(el, () => h());
+  _shakeTimers.set(el, h);
 }
 
 const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
