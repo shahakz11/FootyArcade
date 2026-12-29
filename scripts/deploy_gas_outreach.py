@@ -97,8 +97,12 @@ OUTREACH_WATCHED_PATHS = (
     ".clasp.json",
     ".claspignore",
     "scripts/deploy_gas_outreach.py",
+    "scripts/reconcile_outreach_sheets.py",
     "scripts/clasp_deploy_utils.py",
     ".github/actions/deploy-clasp/action.yml",
+    "outreach_english_leads.csv",
+    "outreach_spanish_leads.csv",
+    "outreach_portuguese_leads.csv",
 )
 DEPLOY_JOB_NAME = "Deploy Google Apps Script Outreach"
 MISSING_SECRETS_MARKER_STEP = "Skip Outreach Apps Script deploy (missing secrets)"

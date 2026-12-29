@@ -277,24 +277,28 @@ class TestOfflinePagesParity(unittest.TestCase):
         for hub in hub_paths_es:
             self.assertIsNone(es_regex.match(hub), f"ES scanner must exclude hub {hub}")
 
-        pt_sample_routes = [
-            (
-                "/pt/ligas/brasileirao/maiores-transferencias/",
-                "brasileirao",
-                "maiores-transferencias",
-            ),
-            (
-                "/pt/ligas/copa-libertadores/conexao-de-clubes/",
-                "copa-libertadores",
-                "conexao-de-clubes",
-            ),
-            (
-                "/pt/ligas/copa-do-mundo/escalacao-historica/",
-                "copa-do-mundo",
-                "escalacao-historica",
-            ),
+        matched_pt = 0
+        pt_league_slugs_for_promoted = [
+            "copa-do-mundo" if pair["league_slug"] == "world-cup" else pair["league_slug"]
+            for pair in PROMOTED_LEAGUE_MODE_PAIRS
         ]
-        for pt_path, expected_league, expected_mode in pt_sample_routes:
+        pt_promoted_routes: list[tuple[str, str, str]] = [
+            (
+                f"/pt/ligas/{pt_league}/{build_offline_pages._PT_MODE_SLUGS[pair['game_id']]}/",
+                pt_league,
+                build_offline_pages._PT_MODE_SLUGS[pair["game_id"]],
+            )
+            for pair, pt_league in zip(PROMOTED_LEAGUE_MODE_PAIRS, pt_league_slugs_for_promoted)
+        ]
+        for latam_league in ("brasileirao", "copa-libertadores"):
+            for mode in PROMOTED_MODES:
+                pt_mode_slug = build_offline_pages._PT_MODE_SLUGS[mode["game_id"]]
+                pt_promoted_routes.append(
+                    (f"/pt/ligas/{latam_league}/{pt_mode_slug}/", latam_league, pt_mode_slug)
+                )
+
+        self.assertEqual(len(pt_promoted_routes), 95 + 24)
+        for pt_path, expected_league, expected_mode in pt_promoted_routes:
             for variant in (pt_path, f"{pt_path}index.html", pt_path.rstrip("/")):
                 m_pt = pt_regex.match(variant)
                 self.assertIsNotNone(m_pt, f"PT scanner failed to match {variant}")
@@ -302,14 +306,30 @@ class TestOfflinePagesParity(unittest.TestCase):
                 self.assertEqual(m_pt.group(2), expected_mode)
             self.assertIsNone(en_regex.match(pt_path), f"EN scanner should not match {pt_path}")
             self.assertIsNone(es_regex.match(pt_path), f"ES scanner should not match {pt_path}")
+            matched_pt += 1
 
-        hub_paths_pt = [
-            "/pt/ligas/",
-            "/pt/ligas/index.html",
-            "/pt/ligas/brasileirao/",
-            "/pt/ligas/brasileirao/index.html",
-            "/pt/ligas/copa-libertadores/",
-            "/pt/ligas/copa-libertadores/index.html",
+        self.assertEqual(matched_pt, len(pt_promoted_routes))
+        for pair in PROMOTED_LEAGUE_MODE_PAIRS:
+            self.assertIsNone(
+                pt_regex.match(pair["en_path"]),
+                f"PT scanner should not match EN path {pair['en_path']}",
+            )
+            self.assertIsNone(
+                pt_regex.match(pair["es_path"]),
+                f"PT scanner should not match ES path {pair['es_path']}",
+            )
+
+        pt_hub_leagues = sorted(
+            {"copa-do-mundo" if slug == "world-cup" else slug for slug in LEAGUE_META}
+            | {"world-cup", "brasileirao", "copa-libertadores"}
+        )
+        hub_paths_pt = ["/pt/ligas/", "/pt/ligas/index.html"] + [
+            path
+            for league_slug in pt_hub_leagues
+            for path in (
+                f"/pt/ligas/{league_slug}/",
+                f"/pt/ligas/{league_slug}/index.html",
+            )
         ]
         for hub in hub_paths_pt:
             self.assertIsNone(pt_regex.match(hub), f"PT scanner must exclude hub {hub}")

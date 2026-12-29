@@ -3055,6 +3055,140 @@ class TestProspectHygieneProspector(unittest.TestCase):
         self.assertEqual(report["reclassified"][0]["domain"], "goodform.example")
         self.assertEqual(report["reclassified"][0]["newStatus"], "PENDING_REVIEW")
 
+    def test_run_discovery_pipeline_keeps_pt_br_and_pt_domains_and_blocks_de_and_parked(self):
+        candidates = [
+            {
+                "domain": "novofutebol.com.br",
+                "source": "curated_directory",
+                "region": "BR",
+                "category_bucket": "br_media",
+            },
+            {
+                "domain": "abola.pt",
+                "source": "curated_directory",
+                "region": "PT",
+                "category_bucket": "br_media",
+            },
+            {
+                "domain": "kicker.de",
+                "source": "curated_directory",
+                "region": "GLOBAL",
+                "category_bucket": "br_media",
+            },
+            {
+                "domain": "cartolafcdicas.com",
+                "source": "curated_directory",
+                "region": "BR",
+                "category_bucket": "br_media",
+            },
+        ]
+        scanned_domains = []
+
+        def fake_scan(domain, **_kwargs):
+            scanned_domains.append(domain)
+            return {
+                "domain": domain,
+                "company": outreach_prospector.format_domain_as_company_name(domain),
+                "verified_emails": [f"contato@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"contato@{domain}",
+                "mx_verified": True,
+                "reachable": True,
+                "parked": False,
+                "detected_language": "pt",
+                "language_mismatch": False,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": "pt",
+                "source": "curated_directory",
+                "category_bucket": "br_media",
+                "category_key": "editorial",
+                "contact_forms": [f"https://{domain}/contato/"],
+                "socials": {},
+            }
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", return_value=candidates
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("pt",),
+                max_prospects=10,
+                dry_run=True,
+            )
+
+        accepted_domains = [p["domain"] for p in summary["prospects"]]
+        self.assertIn("novofutebol.com.br", accepted_domains)
+        self.assertIn("abola.pt", accepted_domains)
+        self.assertNotIn("kicker.de", accepted_domains)
+        self.assertNotIn("cartolafcdicas.com", accepted_domains)
+        self.assertEqual(scanned_domains, ["novofutebol.com.br", "abola.pt"])
+
+    def test_cleanup_dirty_prospects_keeps_br_and_pt_on_portuguese_tab_and_removes_on_english_tab(
+        self,
+    ):
+        import cleanup_dirty_prospects
+
+        sample_rows = [
+            {
+                "_row_index": "2",
+                "Status": "READY",
+                "Company / Entity": "Trivela",
+                "Recipient Email": "redacao@trivela.com.br",
+                "Fallback Channel": "Web Contato",
+                "Fallback URL / Handle": "https://trivela.com.br/contato/",
+                "Subject": "Desafios diários do Brasileirão",
+            },
+            {
+                "_row_index": "3",
+                "Status": "READY",
+                "Company / Entity": "A Bola",
+                "Recipient Email": "redacao@abola.pt",
+                "Fallback Channel": "Web Contato",
+                "Fallback URL / Handle": "https://abola.pt/contato/",
+                "Subject": "Desafios diários de futebol",
+            },
+            {
+                "_row_index": "4",
+                "Status": "READY",
+                "Company / Entity": "Kicker",
+                "Recipient Email": "info@kicker.de",
+                "Fallback Channel": "Web Form",
+                "Fallback URL / Handle": "https://kicker.de/contact",
+                "Subject": "Daily football puzzles",
+            },
+            {
+                "_row_index": "5",
+                "Status": "READY",
+                "Company / Entity": "Cartola FC Dicas",
+                "Recipient Email": "contato@cartolafcdicas.com",
+                "Fallback Channel": "Web Contato",
+                "Fallback URL / Handle": "https://www.cartolafcdicas.com/contato",
+                "Subject": "Desafio diário",
+            },
+        ]
+
+        pt_report = cleanup_dirty_prospects.evaluate_rows_for_cleanup(
+            sample_rows, tab_name="Outreach - Portuguese"
+        )
+        self.assertEqual(pt_report["unchanged"], 2)
+        self.assertEqual(
+            {r["domain"] for r in pt_report["removed"]},
+            {"kicker.de", "cartolafcdicas.com"},
+        )
+
+        en_report = cleanup_dirty_prospects.evaluate_rows_for_cleanup(
+            sample_rows, tab_name="Outreach - English"
+        )
+        self.assertEqual(en_report["unchanged"], 0)
+        self.assertEqual(
+            {r["domain"] for r in en_report["removed"]},
+            {"trivela.com.br", "abola.pt", "kicker.de", "cartolafcdicas.com"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
