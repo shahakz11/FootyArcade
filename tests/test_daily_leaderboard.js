@@ -2496,8 +2496,8 @@ async function run() {
       'utf8'
     );
     assert.ok(
-      /\[data-theme='light'\]\s+\.fa-lb-jump-btn\s*\{\s*color:\s*#166534;/m.test(lbCss),
-      'Expected [data-theme="light"] .fa-lb-jump-btn color to be #166534'
+      /\.fa-lb-jump-btn\s*\{[^}]*color:\s*#166534;/s.test(lbCss),
+      'Expected light-default .fa-lb-jump-btn color to be #166534'
     );
 
     // 3. Modal source contracts: focusable scroll region, tablist/tabpanel wiring, table scope & aria-labelledby
@@ -7763,6 +7763,177 @@ async function run() {
       assert.strictEqual(fallbackRes.method, 'clipboard');
       assert.ok(fallbackRes.url.includes('utm_source=copy'));
     }
+  });
+
+  await test('GAS Private Leagues: >95 KiB active members index shards cleanly, caches per-participant hits (including []), and avoids full-sheet scans', () => {
+    const env = createGasSandbox({ enableSheetsV4: true });
+    const { sandbox, doc, cacheStore, sheetReadCounts, rpcCounts, v4Calls } = env;
+
+    const leaguesSheet = doc.insertSheet('Private_Leagues');
+    leaguesSheet.appendRow([
+      'League Code',
+      'League Name',
+      'Created By',
+      'Created At',
+      'Last Active At',
+    ]);
+    leaguesSheet.appendRow([
+      "'ABC123",
+      'Mega League',
+      'member_0001_abcdefgh',
+      '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z',
+    ]);
+
+    const membersSheet = doc.insertSheet('Private_League_Members');
+    membersSheet.appendRow(['League Code', 'Participant ID', 'Player Name', 'Joined At', 'Status']);
+
+    // Populate >2,200 active members so the serialized activeMap exceeds 95 KiB
+    const activeMap = {};
+    for (let i = 0; i < 2200; i++) {
+      const pid = `member_${String(i).padStart(4, '0')}_abcdefghijk1234567890`;
+      const code = i % 2 === 0 ? 'ABC123' : 'DEF456';
+      membersSheet.appendRow([`'${code}`, pid, `Player${i}`, '2026-01-01T00:00:00.000Z', 'active']);
+      activeMap[pid] = [code];
+    }
+    const rawBytes = Buffer.byteLength(JSON.stringify(activeMap), 'utf8');
+    assert.ok(rawBytes > 95 * 1024, `Expected activeMap > 95 KiB, got ${rawBytes} bytes`);
+
+    // Persist via cachePrivateLeagueParticipantMemberships_ -> must shard under manifest
+    sandbox.cachePrivateLeagueParticipantMemberships_([], activeMap);
+    const manifestRaw = cacheStore.get('priv_league_v1_active_members');
+    assert.ok(manifestRaw, 'Manifest must be stored under priv_league_v1_active_members');
+    const manifest = JSON.parse(manifestRaw);
+    assert.strictEqual(manifest.__sharded, true, 'Oversized active members map must be sharded');
+    assert.ok(manifest.b >= 2 && manifest.b <= 32, `Expected 2..32 shards, got ${manifest.b}`);
+    for (let b = 0; b < manifest.b; b++) {
+      const shardRaw = cacheStore.get(`priv_league_v1_active_members_s_${manifest.v}_${b}`);
+      assert.ok(typeof shardRaw === 'string', `Shard ${b} must exist`);
+      assert.ok(
+        Buffer.byteLength(shardRaw, 'utf8') <= 95 * 1024,
+        `Shard ${b} must stay <= CACHE_MAX_BYTES`
+      );
+    }
+
+    const todayUtc = sandbox.formatDailyLeaderboardUtcDate_(new Date());
+    const nowIso = new Date().toISOString();
+    const memberReadsBefore = sheetReadCounts.get('Private_League_Members') || 0;
+    const v4MemberReadsBefore = v4Calls.filter((c) =>
+      String(c.range || '').includes('Private_League_Members')
+    ).length;
+
+    // 1. Zero-league player hits sharded index -> 0 sheet reads, caches [] under member key
+    const zeroLeaguePid = 'zero_league_player_0001_abcdefgh';
+    sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      'sheet_lb_test_123',
+      zeroLeaguePid,
+      todayUtc,
+      nowIso
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      memberReadsBefore,
+      'Zero-league player on warm sharded index must perform 0 SpreadsheetApp member scans'
+    );
+    assert.strictEqual(
+      v4Calls.filter((c) => String(c.range || '').includes('Private_League_Members')).length,
+      v4MemberReadsBefore,
+      'Zero-league player on warm sharded index must perform 0 Sheets v4 member scans'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get(`priv_league_v1_member_${zeroLeaguePid}`)),
+      [],
+      'Zero-league player sharded hit must cache [] under per-participant key for 1-read fast path'
+    );
+
+    // 2. Active league member hits sharded index -> 0 member sheet reads, caches ['ABC123']
+    const memberPid = 'member_0000_abcdefghijk1234567890';
+    sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      'sheet_lb_test_123',
+      memberPid,
+      todayUtc,
+      nowIso
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      memberReadsBefore,
+      'Active league member on warm sharded index must perform 0 member sheet scans'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get(`priv_league_v1_member_${memberPid}`)),
+      ['ABC123'],
+      'Active member sharded hit must cache league codes under per-participant key'
+    );
+
+    // 3. invalidatePrivateLeagueCachesForParticipant_ reads from sharded index & warms member key
+    const member2Pid = 'member_0002_abcdefghijk1234567890';
+    const dailyLeagueKey = sandbox.getPrivateLeagueCacheKey_('ABC123', 'daily', todayUtc);
+    cacheStore.set(dailyLeagueKey, JSON.stringify({ ranked: [] }));
+    sandbox.invalidatePrivateLeagueCachesForParticipant_(member2Pid, todayUtc);
+    assert.strictEqual(
+      cacheStore.has(dailyLeagueKey),
+      false,
+      'invalidatePrivateLeagueCachesForParticipant_ must invalidate league cache via sharded lookup'
+    );
+    assert.deepStrictEqual(JSON.parse(cacheStore.get(`priv_league_v1_member_${member2Pid}`)), [
+      'ABC123',
+    ]);
+
+    // 4. Single-participant incremental update updates only the target shard (no putAll rewrite)
+    const toHostLookup = (r) => ({
+      hit: r.hit,
+      found: r.found,
+      value: Array.isArray(r.value) ? Array.from(r.value) : r.value,
+    });
+    const putAllBeforeInc = rpcCounts.cachePutAll;
+    sandbox.updatePrivateLeagueParticipantMembershipCache_(member2Pid, ['ABC123', 'XYZ789']);
+    assert.strictEqual(
+      rpcCounts.cachePutAll,
+      putAllBeforeInc,
+      'Single-participant update without allActiveMembers must update 1 shard without putAll'
+    );
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', member2Pid)),
+      { hit: true, found: true, value: ['ABC123', 'XYZ789'] }
+    );
+
+    // Removing last league deletes entry from target shard
+    sandbox.updatePrivateLeagueParticipantMembershipCache_(member2Pid, []);
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', member2Pid)),
+      { hit: true, found: false, value: undefined }
+    );
+
+    // 5. Single-shard LRU eviction triggers a safe sheet rebuild instead of a false negative
+    const member4Pid = 'member_0004_abcdefghijk1234567890';
+    cacheStore.delete(`priv_league_v1_member_${member4Pid}`);
+    const bucket4 = sandbox.hashFnv1aBucket_(member4Pid, manifest.b);
+    cacheStore.delete(`priv_league_v1_active_members_s_${manifest.v}_${bucket4}`);
+    sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      'sheet_lb_test_123',
+      member4Pid,
+      todayUtc,
+      nowIso
+    );
+    assert.ok(
+      (sheetReadCounts.get('Private_League_Members') || 0) > memberReadsBefore,
+      'Evicted shard must trigger a safe rebuild from Private_League_Members'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get(`priv_league_v1_member_${member4Pid}`)),
+      ['ABC123'],
+      'Rebuilt index after shard eviction must resolve member4Pid accurately'
+    );
+
+    // 6. Deleting manifest key invalidates all versioned shards in O(1)
+    cacheStore.delete('priv_league_v1_active_members');
+    assert.deepStrictEqual(
+      toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', memberPid)),
+      { hit: false, found: false, value: undefined }
+    );
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

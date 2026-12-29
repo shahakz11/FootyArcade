@@ -1678,12 +1678,48 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 "PD", "Real Madrid", "Espanyol", canonical_clubs=canonical
             )
         )
-        # Champions League remains strict (both in TOP_TEAMS)
-        self.assertFalse(
+        # Champions League and domestic cups admit single-giant canonical matches,
+        # while rejecting neither-in-TOP_TEAMS and non-canonical clubs
+        self.assertTrue(
             sync_fixtures_calendar.should_include_fixture(
                 "CL", "Liverpool", "Everton", canonical_clubs=canonical
             )
         )
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "CL", "Union SG", "Celtic", canonical_clubs=canonical
+            )
+        )
+        self.assertFalse(
+            sync_fixtures_calendar.should_include_fixture(
+                "CL", "Juventus", "Nonexistent Amateur FC", canonical_clubs=canonical
+            )
+        )
+        for cup_code, home, away in (
+            ("FAC", "Bradford City", "Arsenal"),
+            ("CDR", "Sporting Gijón", "Barcelona"),
+            ("DFB", "Augsburg", "Bayern Munich"),
+            ("CIT", "Inter", "Bologna"),
+            ("CDF", "Lille", "Troyes"),
+        ):
+            self.assertTrue(
+                sync_fixtures_calendar.should_include_fixture(
+                    cup_code, home, away, canonical_clubs=canonical
+                ),
+                f"Single-giant domestic cup match {home} vs {away} ({cup_code}) must be admitted",
+            )
+            self.assertFalse(
+                sync_fixtures_calendar.should_include_fixture(
+                    cup_code, "Arsenal", "Nonexistent Amateur FC", canonical_clubs=canonical
+                ),
+                f"Non-canonical opponent in {cup_code} must be rejected",
+            )
+            self.assertFalse(
+                sync_fixtures_calendar.should_include_fixture(
+                    cup_code, "Union SG", "Celtic", canonical_clubs=canonical
+                ),
+                f"Non-giant domestic cup match in {cup_code} must be rejected",
+            )
 
         # Committed fixtures_calendar.json meets EL/ECL and named derby coverage targets
         committed_cal = sync_fixtures_calendar.load_fixtures()
@@ -1807,7 +1843,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             },
         )
 
-        # Domestic cup filtering admits TOP_TEAMS vs TOP_TEAMS and named derbies, rejects non-marquee ties
+        # Domestic cup filtering admits single-giant canonical ties, rejects non-giant & non-canonical ties
         with tempfile.TemporaryDirectory() as tmpdir:
             raw_cache = os.path.join(tmpdir, "football_data_raw.json")
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
@@ -1848,6 +1884,12 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                     "awayTeam": {"name": "Everton"},
                 },
                 {
+                    "utcDate": "2027-01-10T14:00:00Z",
+                    "status": "SCHEDULED",
+                    "homeTeam": {"name": "Arsenal"},
+                    "awayTeam": {"name": "Nonexistent Amateur FC"},
+                },
+                {
                     "utcDate": "2027-01-10T12:30:00Z",
                     "status": "SCHEDULED",
                     "homeTeam": {"name": "Boreham Wood"},
@@ -1878,14 +1920,124 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
             with open(out_cal, encoding="utf-8") as f:
                 cal = json.load(f)
-            fa_events = [e for e in cal if e["competition"] == "FA Cup"]
-            self.assertEqual(len(fa_events), 2)
-            fa_clashes = {e["clash_name"] for e in fa_events}
-            self.assertEqual(fa_clashes, {"Arsenal vs Liverpool", "Merseyside Derby"})
+            fa_real_events = [
+                e for e in cal if e["competition"] == "FA Cup" and not e.get("milestone")
+            ]
+            self.assertEqual(len(fa_real_events), 3)
+            fa_clashes = {e["clash_name"] for e in fa_real_events}
+            self.assertEqual(
+                fa_clashes, {"Arsenal vs Liverpool", "Merseyside Derby", "Arsenal vs Everton"}
+            )
+            fa_milestones = [e for e in cal if e["competition"] == "FA Cup" and e.get("milestone")]
+            self.assertEqual(len(fa_milestones), 1)
+            self.assertEqual(fa_milestones[0]["date"], "2027-05-22")
 
             # Core 8 strict raw cache validation still passes when optional cups are empty/missing
             ok, errs = sync_fixtures_calendar.validate_raw_api_cache(raw_cache)
             self.assertTrue(ok, f"Expected strict raw cache validation to pass, got: {errs}")
+
+    def test_2027_domestic_cup_final_milestones_supersession_and_forward_coverage(self):
+        """Verify 2027 domestic cup final milestones, auto-supersession, and >=25 forward cup fixtures."""
+        expected_finals = {
+            ("2027-04-24", "Copa del Rey"): ("Real Madrid", "Barcelona"),
+            ("2027-05-12", "Coppa Italia"): ("Inter", "Juventus"),
+            ("2027-05-22", "FA Cup"): ("Arsenal", "Manchester City"),
+            ("2027-05-29", "DFB-Pokal"): ("Bayern Munich", "Borussia Dortmund"),
+            ("2027-05-29", "Coupe de France"): ("Paris Saint-Germain", "Marseille"),
+        }
+
+        curated = sync_fixtures_calendar.CURATED_TOURNAMENT_FIXTURES
+        by_date_comp = {(ev["date"], ev["competition"]): ev for ev in curated}
+        cup_milestones = []
+        for key in expected_finals:
+            self.assertIn(key, by_date_comp, f"Missing curated 2027 domestic cup final {key}")
+            ev = by_date_comp[key]
+            self.assertTrue(ev.get("milestone"))
+            self.assertEqual(ev.get("home_club"), "")
+            self.assertEqual(ev.get("away_club"), "")
+            self.assertTrue(ev.get("hook"))
+            self.assertTrue(ev.get("hook_es"))
+            self.assertNotEqual(ev["hook"], ev["hook_es"])
+            self.assertIn(ev["hook"], sync_fixtures_calendar.HOOK_ES_MAP)
+            cup_milestones.append(ev)
+
+        # Verify deduplicate_fixtures supersedes each domestic cup final milestone when real final syncs
+        for (date_str, comp_name), (home, away) in expected_finals.items():
+            real_final = {
+                "date": date_str,
+                "clash_name": f"{home} vs {away}",
+                "competition": comp_name,
+                "home_club": home,
+                "away_club": away,
+                "hook": f"🏆 {comp_name.upper()} FINAL SPECIAL!",
+                "hook_es": f"🏆 ¡FINAL DE {comp_name.upper()}!",
+                "hashtags": ["#" + comp_name.replace(" ", "")],
+            }
+            deduped = sync_fixtures_calendar.deduplicate_fixtures(
+                [real_final],
+                cup_milestones,
+                window_days=sync_fixtures_calendar.DEDUP_WINDOW_DAYS,
+            )
+            self.assertEqual(len(deduped), len(cup_milestones))
+            self.assertFalse(
+                any(e.get("milestone") and e["competition"] == comp_name for e in deduped),
+                f"{comp_name} final milestone should be superseded by real final fixture",
+            )
+            self.assertTrue(
+                any(not e.get("milestone") and e["competition"] == comp_name for e in deduped),
+                f"Real {comp_name} final fixture should be retained after superseding milestone",
+            )
+            self.assertTrue(
+                sync_fixtures_calendar.validate_fixtures(deduped, check_raw_cache=False),
+                f"Deduplicated calendar with real {comp_name} final should pass validate_fixtures",
+            )
+
+            # Un-superseded overlap must fail validate_fixtures
+            target_ms = by_date_comp[(date_str, comp_name)]
+            self.assertFalse(
+                sync_fixtures_calendar.validate_fixtures(
+                    [target_ms, real_final], check_raw_cache=False
+                ),
+                f"validate_fixtures must reject overlapping {comp_name} milestone and real final",
+            )
+
+        # Verify committed data/fixtures_calendar.json has all 5 domestic cups (>=25 forward) + 5 finals
+        committed_cal = sync_fixtures_calendar.load_fixtures()
+        self.assertTrue(
+            sync_fixtures_calendar.validate_fixtures(committed_cal, check_raw_cache=False),
+            "Committed fixtures_calendar.json must pass validate_fixtures",
+        )
+        total_fwd_cups = 0
+        for date_str, comp_name in expected_finals:
+            real_fwd = [
+                e
+                for e in committed_cal
+                if e["competition"] == comp_name
+                and not e.get("milestone")
+                and e["date"] >= "2026-12-27"
+            ]
+            self.assertGreater(
+                len(real_fwd),
+                0,
+                f"Expected forward fixtures for {comp_name} in data/fixtures_calendar.json",
+            )
+            total_fwd_cups += len(real_fwd)
+
+            matching_ms = [
+                e
+                for e in committed_cal
+                if e["competition"] == comp_name and e.get("milestone") and e["date"] == date_str
+            ]
+            self.assertEqual(
+                len(matching_ms),
+                1,
+                f"Expected 2027 final milestone for {comp_name} on {date_str} in fixtures_calendar.json",
+            )
+        self.assertGreaterEqual(
+            total_fwd_cups,
+            25,
+            f"Expected at least 25 forward domestic cup fixtures, got {total_fwd_cups}",
+        )
 
     @staticmethod
     def _import_youtube_uploader():
