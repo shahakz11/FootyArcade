@@ -156,12 +156,32 @@ export async function encryptWebPushPayload({ payload, p256dh, auth }) {
   return concatBytes(header, ciphertext);
 }
 
+/**
+ * Parses an HTTP Retry-After header (delta-seconds or HTTP-date) into non-negative seconds.
+ * Returns null if the header is missing or unparseable.
+ */
+export function parseRetryAfterSeconds(headerValue, nowMs = Date.now()) {
+  if (headerValue == null) return null;
+  const trimmed = String(headerValue).trim();
+  if (!trimmed) return null;
+
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+  }
+
+  const parsedMs = Date.parse(trimmed);
+  if (Number.isNaN(parsedMs)) return null;
+  return Math.max(0, Math.ceil((parsedMs - nowMs) / 1000));
+}
+
 export async function sendWebPushNotification({
   subscription,
   payload,
   vapid,
   ttl = 3600,
   fetchImpl = fetch,
+  nowMs = Date.now(),
 }) {
   const body = await encryptWebPushPayload({
     payload,
@@ -186,8 +206,13 @@ export async function sendWebPushNotification({
     },
     body,
   });
+  const rawRetryAfter =
+    response && response.headers && typeof response.headers.get === 'function'
+      ? response.headers.get('Retry-After')
+      : null;
   return {
     ok: Boolean(response && response.ok),
     status: response ? response.status : 0,
+    retryAfterSeconds: parseRetryAfterSeconds(rawRetryAfter, nowMs),
   };
 }
