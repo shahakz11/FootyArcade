@@ -57,6 +57,10 @@ let activeStatsGameId = null;
 let lobbyModalState = null;
 
 const statsT = uiT;
+const statsTPlural = (key, count, params, fallback) =>
+  typeof FootyI18n !== 'undefined' && FootyI18n.trPlural
+    ? FootyI18n.trPlural(key, count, fallback, params)
+    : statsT(Number(count) === 1 ? `${key}_one` : key, params, fallback);
 
 function classifyStatsBucket(gameId, entry) {
   if (!entry || typeof entry !== 'object') return null;
@@ -687,13 +691,15 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
         : 'fa-streak-risk-banner--frost';
       const iconText = isRepairComeback ? '🛠️' : '❄️';
       const bannerTitle = isRepairComeback
-        ? statsT(
+        ? statsTPlural(
             'streak_comeback_repair_title',
+            count,
             { count },
             `Your ${count}-day Played Streak can be repaired!`
           )
-        : statsT(
+        : statsTPlural(
             'streak_comeback_freeze_title',
+            count,
             { count },
             `Your ${count}-day Played Streak is protected!`
           );
@@ -737,8 +743,9 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
       const riskIcon = isDay1Nudge ? '✨' : '🔥';
       const riskTitle = isDay1Nudge
         ? statsT('streak_day1_nudge_title', 'Make it a 2-day streak today!')
-        : statsT(
+        : statsTPlural(
             'streak_risk_title',
+            lobbyData.arcadeStreak,
             { count: lobbyData.arcadeStreak },
             `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
           );

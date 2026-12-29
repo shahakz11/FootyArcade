@@ -1999,7 +1999,10 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
     countryGroups.get(sig).keys.push(key);
   }
   const countryRows = Array.from(countryGroups.values())
-    .map(({ keys, natCode, dem }) => `${keys.join('|')};${natCode};${dem}`)
+    .map(
+      ({ keys, natCode, dem }) =>
+        `${keys.join('|')}${dem ? `;${natCode};${dem}` : natCode ? `;${natCode}` : ''}`
+    )
     .sort();
   const countryLines = countryRows.map(
     (row, idx) =>
@@ -2047,8 +2050,8 @@ function buildEsGlossaryMapsSource(glossary, locale = 'es') {
     '    ,',
     '    (keys, nat, dem) => {',
     "      keys.split('|').forEach((k) => {",
-    "        if (nat !== '-') NATIONALITIES_ES[k] = nat || k;",
-    '        if (dem) DEMONYMS_ES[k] = dem;',
+    "        if (nat !== '-') NATIONALITIES_ES[k] = (typeof nat === 'string' && nat) || k;",
+    "        if (typeof dem === 'string' && dem) DEMONYMS_ES[k] = dem;",
     '      });',
     '    }',
     '  );',
@@ -2361,6 +2364,11 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   const rawModalKeys = extractI18nKeysFromFiles(modalPaths, bilingualKeys);
   for (const k of bilingualKeys) {
     if (k.startsWith('backup_error_')) rawModalKeys.add(k);
+    if (k.endsWith('_one')) {
+      const base = k.slice(0, -4);
+      if (coreKeys.has(base)) coreKeys.add(k);
+      if (rawModalKeys.has(base)) rawModalKeys.add(k);
+    }
   }
   const modalKeys = new Set();
   for (const k of rawModalKeys) {
@@ -2369,25 +2377,13 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   return { coreKeys, modalKeys };
 }
 
-const I18N_VALUE_TOKEN_MAP = [
-  ['~', 'player'],
-  ['^', 'count'],
-  ['|', 'total'],
-  ['[', 'score'],
-  [']', 'num'],
-  ['<', 'name'],
-  ['>', 'club'],
-  ['=', 'game'],
-];
-const I18N_VALUE_TOKEN_SENTINEL_RE = /[~^|[\]<>=]/;
-
-function packLocaleDictExpression(keys, localeDict, options = {}) {
+function packLocaleDictExpression(keys, localeDict) {
   const canPack = keys.every(
     (k) =>
       /^[a-z0-9_]+$/.test(k) &&
       localeDict[k] !== undefined &&
       localeDict[k] !== '' &&
-      !String(localeDict[k]).includes('\t')
+      !String(localeDict[k]).includes('\n')
   );
   if (!canPack) return null;
   let prevKey = '';
@@ -2398,28 +2394,8 @@ function packLocaleDictExpression(keys, localeDict, options = {}) {
     prevKey = k;
     return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
   });
-  let values = keys.map((k) => localeDict[k]);
-  let usedTokens = false;
-  if (
-    options.compressValueTokens &&
-    values.every((v) => !I18N_VALUE_TOKEN_SENTINEL_RE.test(String(v)))
-  ) {
-    values = values.map((v) => {
-      let out = String(v);
-      for (const [ch, name] of I18N_VALUE_TOKEN_MAP) {
-        out = out.split(`{${name}}`).join(ch);
-      }
-      return out;
-    });
-    usedTokens = true;
-  }
-  const parts = [...packedKeys, ...values];
-  const encoded = parts
-    .join('\t')
-    .replace(/\\/g, '\\\\')
-    .replace(/`/g, '\\`')
-    .replace(/\$\{/g, '\\${');
-  return options.returnMeta ? { encoded, usedTokens } : encoded;
+  const parts = [...packedKeys, ...keys.map((k) => localeDict[k])];
+  return parts.join('\n').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 }
 
 function buildModalI18nChunkSource(locale, localeDict, modalKeys) {
@@ -2433,7 +2409,7 @@ function buildModalI18nChunkSource(locale, localeDict, modalKeys) {
       `  const api = global.FootyI18n;\n` +
       `  if (!api || !api.TRANSLATIONS) return;\n` +
       `  const dict = api.TRANSLATIONS[${JSON.stringify(locale)}] || (api.TRANSLATIONS[${JSON.stringify(locale)}] = {});\n` +
-      `  const _p = \`${packed}\`.split('\\t');\n` +
+      `  const _p = \`${packed}\`.split('\\n');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
@@ -2524,23 +2500,13 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
   const keys = Object.keys(localeDict)
     .filter((k) => !allowedKeys || allowedKeys.has(k))
     .sort();
-  const packedMeta = packLocaleDictExpression(keys, localeDict, {
-    compressValueTokens: !shellOnly,
-    returnMeta: true,
-  });
-  const packed = packedMeta ? packedMeta.encoded : null;
+  const packed = packLocaleDictExpression(keys, localeDict);
   const emptyLocalesObj = LOCALE_CODES.map((c) => `${c}: {}`).join(', ');
   let replacement;
   if (packed !== null) {
-    const tokenNames = I18N_VALUE_TOKEN_MAP.map(([, name]) => name).join('|');
-    const tokenChars = I18N_VALUE_TOKEN_MAP.map(([ch]) => ch).join('');
-    const valueDecodeExpr = packedMeta.usedTokens
-      ? `_p[i + _n].replace(/[~^|[\\]<>=]/g, (m) => '{' + _tk[${JSON.stringify(tokenChars)}.indexOf(m)] + '}')`
-      : '_p[i + _n]';
     replacement =
       `const TRANSLATIONS = { ${emptyLocalesObj} };\n` +
-      (packedMeta.usedTokens ? `  const _tk = ${JSON.stringify(tokenNames)}.split('|');\n` : '') +
-      `  const _p = \`${packed}\`.split('\\t');\n` +
+      `  const _p = \`${packed}\`.split('\\n');\n` +
       `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
@@ -2548,7 +2514,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
       `    const _c = k.charCodeAt(0);\n` +
       `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
       `    _pre = k;\n` +
-      `    TRANSLATIONS[${JSON.stringify(activeLocale)}][k] = ${valueDecodeExpr};\n` +
+      `    TRANSLATIONS[${JSON.stringify(activeLocale)}][k] = _p[i + _n];\n` +
       `  }`;
   } else {
     const filteredDict = Object.fromEntries(keys.map((k) => [k, localeDict[k]]));
@@ -2605,6 +2571,7 @@ function compactI18nSource(rawSource, locale, glossary, options = {}) {
           `    hasPortugueseCounterpart,\n` +
           `    t,\n` +
           `    tr,\n` +
+          `    trPlural,\n` +
           `    escapeAttr,\n` +
           `    getCounterpartUrl,\n` +
           `    switchLanguage,\n` +

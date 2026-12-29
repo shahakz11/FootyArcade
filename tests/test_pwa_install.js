@@ -1763,6 +1763,117 @@ async function runTests() {
     );
   }
 
+  // 11. PT-BR lazy loading of footy-i18n-modals.pt.min.js before mounting PWA banner / iOS sheet
+  {
+    const ptShellSrc = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-i18n-shell.pt.min.js'),
+      'utf8'
+    );
+    const ptModalsSrc = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-i18n-modals.pt.min.js'),
+      'utf8'
+    );
+    const shellCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.js'), 'utf8');
+    const runPtPwaLazyScenario = ({ online = true, failScript = false } = {}) => {
+      const appendedScripts = [];
+      const shellScriptTag = {
+        getAttribute: (k) => (k === 'src' ? '../games/footy-i18n-shell.pt.min.js?v=162' : null),
+      };
+      const ctx = createPwaSandbox({
+        userAgent: iosUa,
+        readyState: 'complete',
+        initialStorage: {
+          playmaker_cookie_consent: 'granted',
+          playmaker_pwa_first_visit_utc: '2020-01-01',
+        },
+      });
+      const { sandbox, doc } = ctx;
+      sandbox.location.pathname = '/pt/';
+      sandbox.navigator.onLine = online;
+      sandbox.HTMLScriptElement = function HTMLScriptElement() {};
+      doc.documentElement.lang = 'pt-BR';
+      const origQs = doc.querySelector.bind(doc);
+      doc.querySelector = (sel) =>
+        sel === 'script[src*="i18n-shell."]' ? shellScriptTag : origQs(sel);
+      const origHeadAppend = doc.head.appendChild.bind(doc.head);
+      doc.head.appendChild = (el) => {
+        const res = origHeadAppend(el);
+        if (el && el.tagName === 'SCRIPT' && el.src) {
+          appendedScripts.push(el.src);
+          Promise.resolve().then(() => {
+            if (!failScript && el.src.includes('footy-i18n-modals.pt.min.js')) {
+              vm.runInContext(ptModalsSrc, sandbox);
+              el.onload?.();
+            } else {
+              el.onerror?.();
+            }
+          });
+        }
+        return res;
+      };
+      vm.createContext(sandbox);
+      vm.runInContext(ptShellSrc, sandbox);
+      vm.runInContext(shellCode, sandbox, { filename: 'games/footy-shell.js' });
+      return { ctx, appendedScripts };
+    };
+
+    // Online: lazy-loads footy-i18n-modals.pt.min.js and mounts Portuguese banner + iOS sheet
+    const { ctx, appendedScripts } = runPtPwaLazyScenario({ online: true, failScript: false });
+    ctx.sandbox.FootyUI.renderPWABanner();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(
+      appendedScripts.some((s) => s.includes('footy-i18n-modals.pt.min.js')),
+      `Expected pwa.js to lazy-load footy-i18n-modals.pt.min.js, got: ${JSON.stringify(appendedScripts)}`
+    );
+    const banner = ctx.doc.getElementById('fa-pwa-banner-wrap');
+    assert.ok(banner, 'PT-BR PWA banner must mount after modal i18n loads');
+    assert.ok(
+      banner.innerHTML.includes('Instale para quizzes diários instantâneos e sequências!'),
+      `PT-BR PWA banner must render Portuguese description, got: ${banner.innerHTML}`
+    );
+    assert.ok(
+      banner.innerHTML.includes('Instalar'),
+      'PT-BR PWA banner must render Portuguese install button'
+    );
+
+    ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
+    await new Promise((r) => setTimeout(r, 20));
+    const iosSheet = ctx.doc.getElementById('fa-pwa-ios-modal');
+    assert.ok(iosSheet, 'PT-BR iOS install sheet must mount');
+    assert.ok(
+      iosSheet.innerHTML.includes('Instalar Playmaker') &&
+        iosSheet.innerHTML.includes('Adicionar à Tela de Início') &&
+        iosSheet.innerHTML.includes('Entendi!'),
+      `PT-BR iOS sheet must render Portuguese copy, got: ${iosSheet.innerHTML}`
+    );
+
+    // Offline: does not block or throw when navigator.onLine === false
+    const offlineRun = runPtPwaLazyScenario({ online: false });
+    offlineRun.ctx.sandbox.FootyUI.renderPWABanner();
+    assert.strictEqual(
+      offlineRun.appendedScripts.length,
+      0,
+      'Offline mode must not attempt to fetch footy-i18n-modals script'
+    );
+    assert.ok(
+      offlineRun.ctx.doc.getElementById('fa-pwa-banner-wrap'),
+      'Offline mode must still mount PWA banner synchronously without blocking'
+    );
+
+    // Script load failure: resolves safely and still mounts banner without throwing
+    const failRun = runPtPwaLazyScenario({ online: true, failScript: true });
+    failRun.ctx.sandbox.FootyUI.renderPWABanner();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(
+      failRun.ctx.doc.getElementById('fa-pwa-banner-wrap'),
+      'Script load error must fall back safely and still mount PWA banner'
+    );
+
+    console.log(
+      'PASS: PT-BR PWA lazy-loads footy-i18n-modals.pt.min.js before mounting and falls back safely offline/on error'
+    );
+  }
+
   console.log('\nAll PWA install tests passed.');
 }
 

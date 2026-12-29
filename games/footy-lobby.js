@@ -572,11 +572,11 @@
     'chunk-XAFK6JXQ.js',
     'chunk-Z7H34UFK.js',
     'daily-scorecard-share-KHOZJIZX.js',
-    'modal-FMM5UGPQ.js',
+    'modal-ZEQU235F.js',
     'onboarding-NQTQEIID.js',
     'settings-3TA55JES.js',
     'share-GFOZ4SE7.js',
-    'stats-2MCTKJ5Y.js',
+    'stats-ZYO53AZF.js',
     'var-DWOUBNLU.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
