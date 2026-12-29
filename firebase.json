@@ -289,6 +289,15 @@
         ]
       },
       {
+        "source": "/pt/guias/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/answers/**",
         "headers": [
           {
@@ -389,6 +398,15 @@
       },
       {
         "source": "/es/jugar/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/pt/jogar/**",
         "headers": [
           {
             "key": "Cache-Control",

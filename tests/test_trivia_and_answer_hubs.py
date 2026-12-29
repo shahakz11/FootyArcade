@@ -60,7 +60,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertIn(
                 f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{en_path}"/>', html
             )
-            self.assertIn(f'<html lang="{lang}">', html)
+            self.assertIn(f'<html lang="{lang}" dir="ltr">', html)
 
             # JSON-LD @graph contains CollectionPage, ItemList, BreadcrumbList, FAQPage
             graph = _extract_json_ld_graph(html)
@@ -766,9 +766,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 450)
+        self.assertEqual(len(core_locs), 555)
         self.assertEqual(len(archive_locs), 2 * len(dated_dirs))
-        self.assertEqual(len(locs), 450 + 2 * len(dated_dirs))
+        self.assertEqual(len(locs), 555 + 2 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
