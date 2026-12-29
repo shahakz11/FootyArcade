@@ -525,6 +525,10 @@ function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, init
         revealedHints: new Set(),
         guessHistory: [],
         isSpanish: () => lang === 'es',
+        tr: (key, fallback, vars) =>
+            ctx.FootyI18n && typeof ctx.FootyI18n.tr === 'function'
+                ? ctx.FootyI18n.tr(key, fallback, vars)
+                : fallback,
         renderPitchBoards: () => {},
         revealAllUnsolved: () => {},
         endGame: (won, outcome) => { endGameCall = { won, outcome }; },
@@ -592,7 +596,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     h.storage.recordResult(23, false, 1, 6, false, 'loss');
     assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
     assert.strictEqual(h.elements['game-over-headline'].textContent, 'PARTIDO FINALIZADO');
-    assert.strictEqual(h.getModalPayload().title, 'FIN DEL JUEGO');
+    assert.strictEqual(h.getModalPayload().title, 'FIN DE LA PARTIDA');
     assert.strictEqual(h.getModalPayload().score, 1);
     assert.strictEqual(h.getModalPayload().won, false);
     assert.strictEqual(h.getModalPayload().isPartial, false);

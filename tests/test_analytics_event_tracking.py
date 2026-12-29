@@ -1192,11 +1192,24 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         )
         self.assertIsNotNone(
             re.search(
-                r"isSurrender\s*\?\s*\(?\s*isEs\s*\?\s*'RENDIDO'\s*:\s*'SURRENDERED'\s*\)?",
+                r"isSurrender\s*\?\s*tr\(\s*'eng_surrendered_title'\s*,\s*'SURRENDERED'\s*\)",
                 content,
             ),
-            f"{engine_rel} must preserve SURRENDERED/RENDIDO modal title via isSurrender",
+            f"{engine_rel} must preserve SURRENDERED modal title via isSurrender and eng_surrendered_title",
         )
+        for locale, expected_title in (
+            ("en", "SURRENDERED"),
+            ("es", "RENDIDO"),
+            ("pt", "DESISTIU"),
+        ):
+            catalog_path = os.path.join(REPO_ROOT, "data", "i18n", f"{locale}.json")
+            with open(catalog_path, encoding="utf-8") as fh:
+                catalog = json.load(fh)
+            self.assertEqual(
+                catalog.get("runtime", {}).get("eng_surrendered_title"),
+                expected_title,
+                f"data/i18n/{locale}.json must define runtime.eng_surrendered_title={expected_title!r}",
+            )
 
         guess_calls = [
             raw_args for method, _, raw_args in _iter_track_calls(content) if method == "trackGuess"

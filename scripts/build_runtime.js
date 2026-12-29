@@ -2340,6 +2340,7 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
     ),
     path.join(jsDir, 'shell.js'),
     path.join(rootDir, 'src', 'footy-league-hub.js'),
+    path.join(rootDir, 'games', 'footy-lobby.js'),
   ];
   const modalPaths = FOOTY_SHELL_JS_MODULES.filter((mod) => SHELL_MODAL_ONLY_MODULES.has(mod)).map(
     (mod) => path.join(jsDir, mod)
