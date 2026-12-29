@@ -117,10 +117,10 @@ function _collectDates(data, set) {
   }
 }
 
-export function readAllDailyGameRecords() {
+function _readAllDailyGameEntries() {
   const { readCached: rc, normalizeMain: nm } = _st();
-  const records = [];
-  if (typeof localStorage === 'undefined' || !rc) return records;
+  const entries = [];
+  if (typeof localStorage === 'undefined' || !rc) return entries;
   const seen = new Set([
     _ARCADE_KEY,
     ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
@@ -131,7 +131,7 @@ export function readAllDailyGameRecords() {
     const key = `footy_v2_${id}`;
     seen.add(key);
     const e = rc(key, nm);
-    if (e?.d) records.push(e.d);
+    if (e?.d) entries.push({ key, d: e.d });
   }
   try {
     for (let i = 0; i < (localStorage.length || 0); i++) {
@@ -146,11 +146,72 @@ export function readAllDailyGameRecords() {
       }
       const d = rc(key, nm)?.d;
       if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
-        records.push(d);
+        entries.push({ key, d });
       }
     }
   } catch (_) {}
-  return records;
+  return entries;
+}
+
+export function readAllDailyGameRecords() {
+  return _readAllDailyGameEntries().map((e) => e.d);
+}
+
+const _historyOutcome = (v) =>
+  v?.won || v?.outcome === 'win' ? 'win' : v?.outcome === 'partial' ? 'partial' : 'loss';
+
+function _recalculateDailyGameStreak(record, today, protectedDates) {
+  if (!_isObj(record?.history)) return 0;
+  const byDate = new Map();
+  for (const [k, v] of Object.entries(record.history)) {
+    if (k.startsWith('bit_') || !_isObj(v) || !_isUtc(v.date)) continue;
+    const outcome = _historyOutcome(v);
+    const prev = byDate.get(v.date);
+    if (!prev || outcome === 'win' || (outcome === 'partial' && prev === 'loss')) {
+      byDate.set(v.date, outcome);
+    }
+  }
+  let count = 0;
+  let cursor = today;
+  let prevWasGap = false;
+  while (cursor) {
+    const outcome = byDate.get(cursor);
+    if (outcome === 'win') {
+      count++;
+      prevWasGap = false;
+    } else if (outcome === 'partial') {
+      prevWasGap = false;
+    } else if (outcome === 'loss') {
+      break;
+    } else if (cursor !== today && !prevWasGap && protectedDates.has(cursor)) {
+      prevWasGap = true;
+    } else {
+      break;
+    }
+    cursor = shiftUtcDateStr(cursor, -1);
+  }
+  return count;
+}
+
+function _reconcileDailyGameStreaks(entries, today, state) {
+  const wc = _st().writeCached;
+  if (!wc || !Array.isArray(entries) || !entries.length) return;
+  const protectedDates = new Set([...(state?.frozenDates || []), ...(state?.repairedDates || [])]);
+  for (const { key, d } of entries) {
+    if (!d || d.lastPlayedDate !== today) continue;
+    const recalculated = _recalculateDailyGameStreak(d, today, protectedDates);
+    const nextStreak = Math.max(_int(d.streak), recalculated);
+    const nextBestStreak = Math.max(_int(d.bestStreak), nextStreak);
+    if (nextStreak !== d.streak || nextBestStreak !== d.bestStreak) {
+      const updated = {
+        ...d,
+        streak: nextStreak,
+        bestStreak: nextBestStreak,
+        history: { ...d.history },
+      };
+      wc(key, updated, { ...updated, history: { ...updated.history } });
+    }
+  }
 }
 
 function _longestRun(playedSet, frozenSet) {
@@ -385,7 +446,8 @@ export function recordYesterdayRepair(referenceDate) {
   if (!yesterday) return null;
 
   const state = getArcadeStreakState();
-  const records = readAllDailyGameRecords();
+  const entries = _readAllDailyGameEntries();
+  const records = entries.map((e) => e.d);
   const wasFrozen = state.frozenDates.includes(yesterday);
   const alreadyRepaired = state.repairedDates.includes(yesterday);
 
@@ -431,6 +493,7 @@ export function recordYesterdayRepair(referenceDate) {
   const freezeEarned = !alreadyRepaired && _awardFreeze(state, true);
 
   const saved = saveArcadeStreakState(state);
+  _reconcileDailyGameStreaks(entries, today, saved);
   if (!alreadyRepaired) _trackStreakEvent('streak_repaired', saved, yesterday, 'yesterday_archive');
   if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'yesterday_archive');
   return _emit(saved, {

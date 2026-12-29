@@ -484,7 +484,7 @@ export function FootyStorage(gameId, opts) {
     const tmSec = this._solveTimer?.stop?.();
     const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
     this.clearInProgress(puzzleNum, archiveMode);
-    const d = load();
+    let d = load();
     const today = todayStr();
     const recordDate = archiveMode ? today : resolvePuzzleDate(puzzleNum, extra?.puzzleDate);
     const histKey = getHistKey(puzzleNum, archiveMode);
@@ -553,7 +553,10 @@ export function FootyStorage(gameId, opts) {
       : null;
     d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
     save(d);
-    if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
+    if (isRepair) {
+      arcadeStreakUpdate = recordYesterdayRepair(today);
+      if (arcadeStreakUpdate?.repaired) d = load();
+    }
     const result = withActiveStreak(d);
     if (
       isDaily ||
