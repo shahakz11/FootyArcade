@@ -4,6 +4,7 @@
 import { base64UrlDecode, sendWebPushNotification } from './vapid.js';
 
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
 const IPV4_LITERAL_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -20,7 +21,7 @@ const ALLOWED_PUSH_HOST_SUFFIXES = [
 ];
 
 export const MAX_DISPATCHES_PER_TICK = 40;
-export const CATCHUP_WINDOW_MINUTES = 15;
+export const CATCHUP_WINDOW_MINUTES = 90;
 export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 20;
 export const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
 const D1_PAGE_SIZE = 200;
@@ -136,44 +137,76 @@ export function getLocalTimeParts(date, timeZone) {
   };
 }
 
+export function getUtcDateKey(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  return d.toISOString().slice(0, 10);
+}
+
+export function isValidUtcDate(value) {
+  if (typeof value !== 'string') return false;
+  const clean = value.trim();
+  if (!UTC_DATE_RE.test(clean)) return false;
+  const [y, m, d] = clean.split('-').map(Number);
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === clean;
+}
+
 export function isDueInWindow(
   now,
   recordTime,
   timeZone,
-  lastSentDate,
+  lastSentUtcDate,
   windowMinutes = CATCHUP_WINDOW_MINUTES
 ) {
+  const nowDate = now instanceof Date ? now : new Date(now);
+  const utcDate = getUtcDateKey(nowDate);
   if (typeof recordTime !== 'string' || !HHMM_RE.test(recordTime)) {
-    return { due: false, dateKey: null };
+    return { due: false, dateKey: null, utcDate };
   }
   const [targetH, targetM] = recordTime.split(':').map(Number);
   const targetMinutes = targetH * 60 + targetM;
-  const current = getLocalTimeParts(now, timeZone);
+  const current = getLocalTimeParts(nowDate, timeZone);
+  const utcMinutesOfDay = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
+
+  // UTC+ early-morning guard: if local calendar date is ahead of the active UTC puzzle day,
+  // wait until the 00:00 UTC puzzle rollover before firing the new day's reminder.
+  if (current.dateKey > utcDate) {
+    return { due: false, dateKey: current.dateKey, utcDate };
+  }
 
   let deltaMinutes = current.minutesOfDay - targetMinutes;
   let deliveryDateKey = current.dateKey;
+  let deliveryUtcDate = utcDate;
 
   if (deltaMinutes < 0) {
     const wrappedDelta = 1440 - targetMinutes + current.minutesOfDay;
     if (wrappedDelta <= windowMinutes) {
       deltaMinutes = wrappedDelta;
-      // Reminder belonged to the previous local calendar date before midnight rollover
-      const prevDate = new Date(
-        (now instanceof Date ? now.getTime() : Number(now)) - (wrappedDelta + 1) * 60_000
-      );
+      // Reminder belonged to the previous local/UTC date before midnight rollover
+      const prevDate = new Date(nowDate.getTime() - (wrappedDelta + 1) * 60_000);
       deliveryDateKey = getLocalTimeParts(prevDate, timeZone).dateKey;
+      deliveryUtcDate = getUtcDateKey(prevDate);
     } else {
-      return { due: false, dateKey: current.dateKey };
+      return { due: false, dateKey: current.dateKey, utcDate };
     }
   }
 
-  if (deltaMinutes < 0 || deltaMinutes > windowMinutes) {
-    return { due: false, dateKey: deliveryDateKey };
+  const isInStandardWindow = deltaMinutes >= 0 && deltaMinutes <= windowMinutes;
+  // Right after 00:00 UTC rollover, catch up UTC+ early-morning reminders whose target time
+  // already passed earlier the same local morning before the new UTC puzzle went live.
+  const isUtcPlusRolloverCatchup =
+    deltaMinutes >= 0 && current.dateKey === utcDate && utcMinutesOfDay <= windowMinutes;
+
+  if (!isInStandardWindow && !isUtcPlusRolloverCatchup) {
+    return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
   }
-  if (lastSentDate && lastSentDate === deliveryDateKey) {
-    return { due: false, dateKey: deliveryDateKey };
+  if (
+    lastSentUtcDate &&
+    (lastSentUtcDate === deliveryUtcDate || lastSentUtcDate === deliveryDateKey)
+  ) {
+    return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
   }
-  return { due: true, dateKey: deliveryDateKey };
+  return { due: true, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
 }
 
 const NOTIFICATION_PAYLOADS = {
@@ -320,7 +353,9 @@ export async function handleFetch(request, env, deps = {}) {
 
   if (
     request.method === 'POST' &&
-    (url.pathname === '/api/push/subscribe' || url.pathname === '/api/push/unsubscribe')
+    (url.pathname === '/api/push/subscribe' ||
+      url.pathname === '/api/push/unsubscribe' ||
+      url.pathname === '/api/push/played')
   ) {
     if (!isOriginAllowed(request, env)) {
       return jsonResponse({ ok: false, error: 'forbidden_origin' }, 403, corsHeaders);
@@ -408,6 +443,34 @@ export async function handleFetch(request, env, deps = {}) {
     return jsonResponse({ ok: true }, 200, corsHeaders);
   }
 
+  if (request.method === 'POST' && url.pathname === '/api/push/played') {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ ok: false, error: 'invalid_json' }, 400, corsHeaders);
+    }
+
+    const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
+    const utcDate = typeof body?.utcDate === 'string' ? body.utcDate.trim() : '';
+    if (!isValidPushEndpoint(endpoint)) {
+      return jsonResponse({ ok: false, error: 'invalid_endpoint' }, 400, corsHeaders);
+    }
+    if (!isValidUtcDate(utcDate)) {
+      return jsonResponse({ ok: false, error: 'invalid_utc_date' }, 400, corsHeaders);
+    }
+
+    const endpointHash = await hashPushEndpoint(endpoint);
+    const updatedAt = new Date().toISOString();
+    await env.PUSH_DB.prepare(
+      'UPDATE push_subscriptions SET last_played_utc_date = ?, updated_at = ? WHERE endpoint_hash = ?'
+    )
+      .bind(utcDate, updatedAt, endpointHash)
+      .run();
+
+    return jsonResponse({ ok: true, utcDate }, 200, corsHeaders);
+  }
+
   return jsonResponse({ ok: false, error: 'not_found' }, 404, corsHeaders);
 }
 
@@ -432,7 +495,15 @@ export async function handleScheduled(event, env, deps = {}) {
     privateKey: env?.VAPID_PRIVATE_KEY,
   };
 
-  const stats = { checked: 0, due: 0, dispatched: 0, sent: 0, deleted: 0, failed: 0 };
+  const stats = {
+    checked: 0,
+    due: 0,
+    suppressed: 0,
+    dispatched: 0,
+    sent: 0,
+    deleted: 0,
+    failed: 0,
+  };
   if (!env?.PUSH_DB) {
     return stats;
   }
@@ -442,7 +513,8 @@ export async function handleScheduled(event, env, deps = {}) {
 
   while (dueBatch.length < batchLimit) {
     const queryResult = await env.PUSH_DB.prepare(
-      `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date
+      `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
+              last_sent_date, last_sent_utc_date, last_played_utc_date
        FROM push_subscriptions
        ORDER BY updated_at ASC, endpoint_hash ASC
        LIMIT ? OFFSET ?`
@@ -465,11 +537,17 @@ export async function handleScheduled(event, env, deps = {}) {
         continue;
       }
 
-      const check = isDueInWindow(now, row.time, row.time_zone, row.last_sent_date, windowMinutes);
+      const effectiveLastSent = row.last_sent_utc_date || row.last_sent_date || null;
+      const check = isDueInWindow(now, row.time, row.time_zone, effectiveLastSent, windowMinutes);
       if (!check.due) continue;
 
+      if (row.last_played_utc_date && row.last_played_utc_date === check.utcDate) {
+        stats.suppressed += 1;
+        continue;
+      }
+
       stats.due += 1;
-      dueBatch.push({ row, dateKey: check.dateKey });
+      dueBatch.push({ row, dateKey: check.dateKey, utcDate: check.utcDate });
       if (dueBatch.length >= batchLimit) break;
     }
 
@@ -480,7 +558,7 @@ export async function handleScheduled(event, env, deps = {}) {
   const writeStatements = [];
   const updatedAt = now.toISOString();
 
-  for (const { row, dateKey } of dueBatch) {
+  for (const { row, dateKey, utcDate } of dueBatch) {
     const payload = buildNotificationPayload(row.locale);
     stats.dispatched += 1;
     try {
@@ -503,8 +581,8 @@ export async function handleScheduled(event, env, deps = {}) {
       } else if (result && result.ok) {
         writeStatements.push(
           env.PUSH_DB.prepare(
-            'UPDATE push_subscriptions SET last_sent_date = ?, updated_at = ? WHERE endpoint_hash = ?'
-          ).bind(dateKey, updatedAt, row.endpoint_hash)
+            'UPDATE push_subscriptions SET last_sent_date = ?, last_sent_utc_date = ?, updated_at = ? WHERE endpoint_hash = ?'
+          ).bind(dateKey, utcDate, updatedAt, row.endpoint_hash)
         );
         stats.sent += 1;
       } else {
