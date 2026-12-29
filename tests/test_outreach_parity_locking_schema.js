@@ -2299,10 +2299,16 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 }
 
 // ---------------------------------------------------------------------------
-// 14. withOutreachSendLock_ & withOutreachWriteLock_ flush before releaseLock()
+// 14. withOutreachSendLock_ removed & withOutreachWriteLock_ flush before releaseLock()
 // ---------------------------------------------------------------------------
 {
   const env = loadOutreachSandbox();
+  assert.strictEqual(
+    typeof env.sandbox.withOutreachSendLock_,
+    'undefined',
+    'Dead legacy helper withOutreachSendLock_ must be removed'
+  );
+
   let shouldThrowOnFlush = false;
   const origFlush = env.sandbox.SpreadsheetApp.flush;
   env.sandbox.SpreadsheetApp.flush = () => {
@@ -2312,49 +2318,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     }
   };
 
-  // 14a. withOutreachSendLock_ normal return flushes before releaseLock()
-  env.timeline.length = 0;
-  const sendOk = env.sandbox.withOutreachSendLock_({}, () => ({ ok: true }));
-  assert.deepStrictEqual(sendOk, { ok: true });
-  assert.deepStrictEqual(
-    env.timeline.map((e) => e.event),
-    ['tryLock', 'flush', 'releaseLock'],
-    'withOutreachSendLock_ must flush before releaseLock() on normal return'
-  );
-  assert.strictEqual(
-    env.timeline[1].lockHeld,
-    true,
-    'withOutreachSendLock_ must execute flush while ScriptLock is still held'
-  );
-
-  // 14b. withOutreachSendLock_ flushes before releaseLock() even when callback throws
-  env.timeline.length = 0;
-  assert.throws(
-    () =>
-      env.sandbox.withOutreachSendLock_({}, () => {
-        throw new Error('Simulated send callback failure');
-      }),
-    /Simulated send callback failure/
-  );
-  assert.deepStrictEqual(
-    env.timeline.map((e) => e.event),
-    ['tryLock', 'flush', 'releaseLock'],
-    'withOutreachSendLock_ must flush before releaseLock() when callback throws'
-  );
-
-  // 14c. withOutreachSendLock_ still releases lock if flush() throws
-  env.timeline.length = 0;
-  shouldThrowOnFlush = true;
-  const sendFlushErr = env.sandbox.withOutreachSendLock_({}, () => ({ ok: 'after_flush_err' }));
-  assert.deepStrictEqual(sendFlushErr, { ok: 'after_flush_err' });
-  assert.deepStrictEqual(
-    env.timeline.map((e) => e.event),
-    ['tryLock', 'flush', 'releaseLock'],
-    'withOutreachSendLock_ must still call releaseLock() if safeSpreadsheetFlush() throws'
-  );
-  shouldThrowOnFlush = false;
-
-  // 14d. withOutreachWriteLock_ normal return flushes before releaseLock()
+  // 14a. withOutreachWriteLock_ normal return flushes before releaseLock()
   env.timeline.length = 0;
   const writeOk = env.sandbox.withOutreachWriteLock_(1000, 'test write', () => 'written');
   assert.strictEqual(writeOk, 'written');
@@ -2369,7 +2333,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'withOutreachWriteLock_ must execute flush while ScriptLock is still held'
   );
 
-  // 14e. withOutreachWriteLock_ flushes before releaseLock() even when callback throws
+  // 14b. withOutreachWriteLock_ flushes before releaseLock() even when callback throws
   env.timeline.length = 0;
   assert.throws(
     () =>
@@ -2384,7 +2348,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     'withOutreachWriteLock_ must flush before releaseLock() when callback throws'
   );
 
-  // 14f. withOutreachWriteLock_ still releases lock if flush() throws
+  // 14c. withOutreachWriteLock_ still releases lock if flush() throws
   env.timeline.length = 0;
   shouldThrowOnFlush = true;
   const writeFlushErr = env.sandbox.withOutreachWriteLock_(1000, 'test flush err', () => 'ok');
@@ -2396,7 +2360,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
   );
 
   console.log(
-    '  ✓ withOutreachSendLock_ and withOutreachWriteLock_ flush before releaseLock() on normal return, callback error, and flush error'
+    '  ✓ withOutreachSendLock_ removed and withOutreachWriteLock_ flushes before releaseLock() on normal return, callback error, and flush error'
   );
 }
 

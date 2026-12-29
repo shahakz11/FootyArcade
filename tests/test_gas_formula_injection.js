@@ -270,6 +270,13 @@ function loadOutreachSandbox({
     },
   };
 
+  const scriptProps = new Map([
+    ['OUTREACH_API_TOKEN', apiToken],
+    ['OUTREACH_SENDER_NAME', 'Alex Rivera (Playmaker)'],
+    ['OUTREACH_REPLY_TO', 'alex@playmaker.best'],
+    ['OUTREACH_POSTAL_ADDRESS', '123 Football Way, Suite 400, London EC1A 1BB, UK'],
+  ]);
+
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
@@ -283,26 +290,17 @@ function loadOutreachSandbox({
     MailApp: {
       getRemainingDailyQuota: () => 100,
     },
-    PropertiesService: (() => {
-      const propsStore = {
-        OUTREACH_API_TOKEN: apiToken,
-        OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
-        OUTREACH_REPLY_TO: 'alex@playmaker.best',
-        OUTREACH_POSTAL_ADDRESS: '123 Football Way, Suite 400, London EC1A 1BB, UK',
-      };
-      return {
-        getScriptProperties: () => ({
-          getProperty: (key) =>
-            Object.prototype.hasOwnProperty.call(propsStore, key) ? propsStore[key] : null,
-          setProperty: (key, val) => {
-            propsStore[key] = String(val);
-          },
-          deleteProperty: (key) => {
-            delete propsStore[key];
-          },
-        }),
-      };
-    })(),
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (key) => (scriptProps.has(key) ? scriptProps.get(key) : null),
+        setProperty: (key, val) => {
+          scriptProps.set(key, String(val));
+        },
+        deleteProperty: (key) => {
+          scriptProps.delete(key);
+        },
+      }),
+    },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,

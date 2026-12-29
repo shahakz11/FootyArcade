@@ -6028,31 +6028,6 @@ function bumpOutreachSuppressionVersion_() {
 }
 
 /**
- * Acquires the script lock for an outreach send runner, handles contention uniformly,
- * and guarantees lock release in a finally block.
- */
-function withOutreachSendLock_(options, callback) {
-  const opts = options || {};
-  const lock = LockService.getScriptLock();
-  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
-    return buildOutreachSendLockedOutcome_(opts);
-  }
-
-  let outcome;
-  try {
-    outcome = callback();
-  } finally {
-    try {
-      safeSpreadsheetFlush();
-    } catch (flushErr) {
-      Logger.log('withOutreachSendLock_ flush failed: ' + flushErr);
-    }
-    lock.releaseLock();
-  }
-  return outcome;
-}
-
-/**
  * Acquires ScriptLock for sheet-mutating outreach actions (webhook syncs, reply/bounce
  * suppression, domain prospecting). Throws a retryable error with code === 'locked' on
  * contention so doPost returns { status: 'error', code: 'locked', retryable: true }.
@@ -6331,7 +6306,7 @@ function commitPostSendWriteback_(options) {
 }
 
 /**
- * Startup reconciliation pass called inside withOutreachSendLock_ at the start of send entry points.
+ * Startup reconciliation pass called inside withOutreachSendLease_ at the start of send entry points.
  * Applies pending OUTREACH_PENDING_SENT_LEDGER entries to their target rows, flushes once,
  * and removes reconciled entries from Script Properties. Fast-paths with 0 Sheets RPCs when empty.
  */
@@ -10823,7 +10798,6 @@ function sendDueFollowUps(options) {
                 stoppedReason = 'locked';
                 break;
               }
-
               if (!preSendCheck || !preSendCheck.proceed) {
                 skippedCount++;
                 continue;
