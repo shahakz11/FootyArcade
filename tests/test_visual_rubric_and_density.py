@@ -283,10 +283,16 @@ _INSTALL_FETCH_TRACKER_JS = """() => {
 _WAIT_DEFERRED_STYLES_JS = """() => new Promise((resolve) => {
     const deadline = performance.now() + 3000;
     const step = () => {
-        const pending = Array.from(
+        const pendingStyles = Array.from(
             document.querySelectorAll('link[rel="stylesheet"][onload]')
         ).some((link) => link.media === 'print');
-        if (!pending || performance.now() >= deadline) {
+        const supportForm =
+            document.getElementById('report-bug-form') ||
+            document.getElementById('contact-form');
+        const pendingSupportCss = Boolean(
+            supportForm && supportForm.dataset.supportFormBound !== '1'
+        );
+        if ((!pendingStyles && !pendingSupportCss) || performance.now() >= deadline) {
             requestAnimationFrame(() => resolve(true));
             return;
         }
@@ -2028,30 +2034,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         htp_seen_init_js = "".join(
             f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');" for mode in GAME_MODES
         )
-        stamped_date_match = re.search(
-            r'PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"',
-            (REPO_ROOT / "games" / "top_transfers.html").read_text(encoding="utf-8"),
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
+            "played_with", "games/played_with.html"
         )
-        puzzle_date_clock_init_js = ""
-        if stamped_date_match:
-            target_iso = f"{stamped_date_match.group(1)}T12:00:00.000Z"
-            puzzle_date_clock_init_js = (
-                "(() => {"
-                f"const targetMs = Date.parse({json.dumps(target_iso)});"
-                "const OrigDate = Date;"
-                "const deltaMs = targetMs - OrigDate.now();"
-                "class FixedDate extends OrigDate {"
-                "  constructor(...args) {"
-                "    if (args.length === 0) super(OrigDate.now() + deltaMs);"
-                "    else super(...args);"
-                "  }"
-                "  static now() { return OrigDate.now() + deltaMs; }"
-                "}"
-                "FixedDate.parse = OrigDate.parse;"
-                "FixedDate.UTC = OrigDate.UTC;"
-                "window.Date = FixedDate;"
-                "})();"
-            )
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
 
         def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
@@ -2069,12 +2055,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');"
-                            + htp_seen_init_js
-                            + puzzle_date_clock_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                         )
                         ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
@@ -2287,14 +2272,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             guard.assert_no_errors(f"overlay:header_overflow_menu:{vp_label}")
 
                         # 5. Result modal (#result-modal) with milestone banner + all-done CTA
-                        played_with_puzzle_date = _get_embedded_puzzle_utc_date(
-                            "played_with", "games/played_with.html"
-                        )
-                        _seed_all_done_and_milestone_storage(page, today=played_with_puzzle_date)
+                        _seed_all_done_and_milestone_storage(page, today=embedded_puzzle_date)
                         result_page, result_guard = open_guarded_page(ctx)
                         try:
                             result_page.set_viewport_size(MOBILE_VIEWPORT)
-                            result_page.clock.install(time=f"{played_with_puzzle_date}T12:00:00Z")
                             result_page.goto(
                                 f"{base_url}/games/played_with.html",
                                 wait_until="load",
@@ -2452,6 +2433,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         service_workers="block",
                     )
                     try:
+                        motion_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(motion_ctx)
                         motion_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2526,12 +2508,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        narrow_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(narrow_ctx)
                         narrow_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');"
-                            + htp_seen_init_js
-                            + puzzle_date_clock_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                         )
                         narrow_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         narrow_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
@@ -2587,12 +2568,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        desktop_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(desktop_ctx)
                         desktop_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');"
-                            + htp_seen_init_js
-                            + puzzle_date_clock_init_js
+                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
                         )
                         desktop_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
                         desktop_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
@@ -2624,6 +2604,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         reduced_motion="reduce",
                     )
                     try:
+                        dark_ctx.clock.install(time=embedded_puzzle_clock_iso)
                         install_external_route_blocker(dark_ctx)
                         dark_ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
@@ -2656,6 +2637,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             reduced_motion="reduce",
                         )
                         try:
+                            hc_ctx.clock.install(time=embedded_puzzle_clock_iso)
                             install_external_route_blocker(hc_ctx)
                             hc_ctx.add_init_script(
                                 "localStorage.setItem('playmaker_cookie_consent', 'granted');"
