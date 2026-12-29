@@ -1959,14 +1959,39 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     ctx.close()
 
     def test_offline_pages_contrast_and_lang_attributes(self):
-        """WCAG 2.2 SC 1.4.3 & SC 3.1.2: verify offline.html and es/offline.html tokens, lang attrs, and >= 4.5:1 contrast across all 4 theme/contrast modes."""
+        """WCAG 2.2 SC 1.4.3 & SC 3.1.2: verify offline.html, es/offline.html, and pt/offline.html tokens, per-link lang attrs, and >= 4.5:1 contrast across all 4 theme/contrast modes."""
         offline_specs = (
-            ("offline.html", "/offline.html", "en", "es", "/es/", "Español"),
-            (os.path.join("es", "offline.html"), "/es/offline.html", "es", "en", "/", "English"),
+            (
+                "offline.html",
+                "/offline.html",
+                "en",
+                (
+                    ("es", "/es/offline.html", "/es/", "Español"),
+                    ("pt-BR", "/pt/offline.html", "/pt/", "Português"),
+                ),
+            ),
+            (
+                os.path.join("es", "offline.html"),
+                "/es/offline.html",
+                "es",
+                (
+                    ("en", "/offline.html", "/", "English"),
+                    ("pt-BR", "/pt/offline.html", "/pt/", "Português"),
+                ),
+            ),
+            (
+                os.path.join("pt", "offline.html"),
+                "/pt/offline.html",
+                "pt-BR",
+                (
+                    ("en", "/offline.html", "/", "English"),
+                    ("es", "/es/offline.html", "/es/", "Español"),
+                ),
+            ),
         )
 
         # 1. Static token & cross-language markup assertions
-        for rel_path, _route, page_lang, other_lang, other_href, other_label in offline_specs:
+        for rel_path, _route, page_lang, siblings in offline_specs:
             with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
                 html = f.read()
 
@@ -2004,16 +2029,17 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 "194, 65, 12", hc_block, f"{rel_path} must not use legacy 194, 65, 12 rgba"
             )
 
-            self.assertIn(
-                f'<div class="lang-row" lang="{other_lang}">',
-                html,
-                f"{rel_path} .lang-row must declare lang={other_lang!r}",
-            )
-            self.assertIn(
-                f'<a href="{other_href}" lang="{other_lang}">{other_label}</a>',
-                html,
-                f"{rel_path} footer language link must declare lang={other_lang!r}",
-            )
+            for other_lang, other_offline_href, other_home_href, other_label in siblings:
+                self.assertIn(
+                    f'<a href="{other_offline_href}" lang="{other_lang}">',
+                    html,
+                    f"{rel_path} .lang-row link to {other_offline_href} must declare lang={other_lang!r}",
+                )
+                self.assertIn(
+                    f'<a href="{other_home_href}" lang="{other_lang}">{other_label}</a>',
+                    html,
+                    f"{rel_path} footer language link must declare lang={other_lang!r}",
+                )
 
         # 2. Live browser contrast audit across all 4 theme/contrast modes
         browser, port = self._require_browser()
@@ -2063,29 +2089,27 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
                 )
                 page, guard = self._open_guarded_page(ctx)
-                for (
-                    _rel_path,
-                    route,
-                    _page_lang,
-                    other_lang,
-                    other_href,
-                    _other_label,
-                ) in offline_specs:
+                for _rel_path, route, _page_lang, siblings in offline_specs:
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="load")
 
                     attrs = page.evaluate(
-                        """({ otherHref }) => ({
+                        """({ siblings }) => ({
                             theme: document.documentElement.getAttribute('data-theme'),
                             contrast: document.documentElement.getAttribute('data-contrast'),
-                            langRowLang: document.querySelector('.lang-row')?.getAttribute('lang'),
-                            footerOtherLang: document.querySelector(`footer a[href="${otherHref}"]`)?.getAttribute('lang'),
+                            langRowLangs: siblings.map(([, offlineHref]) =>
+                                document.querySelector(`.lang-row a[href="${offlineHref}"]`)?.getAttribute('lang')
+                            ),
+                            footerOtherLangs: siblings.map(([, , homeHref]) =>
+                                document.querySelector(`footer a[href="${homeHref}"]`)?.getAttribute('lang')
+                            ),
                         })""",
-                        {"otherHref": other_href},
+                        {"siblings": [list(s) for s in siblings]},
                     )
+                    expected_langs = [s[0] for s in siblings]
                     self.assertEqual(attrs["theme"], theme)
                     self.assertEqual(attrs["contrast"], contrast)
-                    self.assertEqual(attrs["langRowLang"], other_lang)
-                    self.assertEqual(attrs["footerOtherLang"], other_lang)
+                    self.assertEqual(attrs["langRowLangs"], expected_langs)
+                    self.assertEqual(attrs["footerOtherLangs"], expected_langs)
 
                     # Measure resting contrast for all key text elements
                     metrics = page.evaluate(
