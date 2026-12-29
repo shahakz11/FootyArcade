@@ -5691,5 +5691,159 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
   }
 
+  // N+1. buildPuzzleHref preserves mode=pass-and-play across static, query-param, linem_up,
+  // replay, getPackProgress, and League Mode bar callers while omitting it in Solo mode
+  {
+    const matchManifest = { match_ids: ['m-101', 'm-202', 'm-303'] };
+    const matchPuzzles = [{ match_id: 'm-101' }, { match_id: 'm-202' }, { match_id: 'm-303' }];
+
+    // A. Query-parameter route with mode=pass-and-play
+    const pnpQueryEnv = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&p=2&mode=pass-and-play',
+    });
+    const buildPnpQuery = pnpQueryEnv.sandbox.FootyLeagueMode.buildPuzzleHref;
+    assert.strictEqual(
+      buildPnpQuery('top_scorers', 'premier-league', 1, null, false),
+      'top_scorers.html?league=premier-league&p=2&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      buildPnpQuery('top_scorers', 'premier-league', 1, null, true),
+      'top_scorers.html?league=premier-league&p=2&replay=1&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      buildPnpQuery('linem_up', 'premier-league', 1, matchManifest, false),
+      'linem_up.html?league=premier-league&match=m-202&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      buildPnpQuery('linem_up', 'premier-league', 1, matchPuzzles, true),
+      'linem_up.html?league=premier-league&match=m-202&replay=1&mode=pass-and-play'
+    );
+
+    // B. Static canonical league route with mode=pass-and-play
+    const pnpStaticEnv = createSandbox({
+      pathname: '/leagues/premier-league/top-scorers/index.html',
+      search: '?mode=pass-and-play',
+    });
+    pnpStaticEnv.sandbox.document.body.setAttribute('data-league-slug', 'premier-league');
+    const buildPnpStatic = pnpStaticEnv.sandbox.FootyLeagueMode.buildPuzzleHref;
+    assert.strictEqual(
+      buildPnpStatic('top_scorers', 'premier-league', 1, null, false),
+      '?p=2&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      buildPnpStatic('top_scorers', 'premier-league', 1, null, true),
+      '?p=2&replay=1&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      buildPnpStatic('linem_up', 'premier-league', 1, matchManifest, false),
+      '?match=m-202&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      buildPnpStatic('linem_up', 'premier-league', 1, matchPuzzles, true),
+      '?match=m-202&replay=1&mode=pass-and-play'
+    );
+
+    // C. Solo mode (no mode=pass-and-play) must keep URLs unchanged
+    const soloQueryEnv = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&p=1',
+    });
+    const buildSoloQuery = soloQueryEnv.sandbox.FootyLeagueMode.buildPuzzleHref;
+    assert.strictEqual(
+      buildSoloQuery('top_scorers', 'premier-league', 1, null, false),
+      'top_scorers.html?league=premier-league&p=2'
+    );
+    assert.strictEqual(
+      buildSoloQuery('top_scorers', 'premier-league', 1, null, true),
+      'top_scorers.html?league=premier-league&p=2&replay=1'
+    );
+    assert.strictEqual(
+      buildSoloQuery('linem_up', 'premier-league', 1, matchManifest, false),
+      'linem_up.html?league=premier-league&match=m-202'
+    );
+
+    // D. Missing window.location must not throw and omits mode=pass-and-play
+    const noLocEnv = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&mode=pass-and-play',
+    });
+    noLocEnv.sandbox.location = undefined;
+    assert.strictEqual(
+      noLocEnv.sandbox.FootyLeagueMode.buildPuzzleHref(
+        'top_scorers',
+        'premier-league',
+        1,
+        null,
+        false
+      ),
+      'top_scorers.html?league=premier-league&p=2'
+    );
+
+    // E. Full boot caller verification: League Mode bar (#fa-lm-prev / #fa-lm-next),
+    // activeState prevHref/nextHref, and getPackProgress().nextHref preserve mode=pass-and-play once
+    const pack3 = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_scorers',
+      puzzles: [
+        { puzzle_num: 1, data: { name: 'PL 1', scorers: [{ player_name: 'A', goals: 20 }] } },
+        { puzzle_num: 2, data: { name: 'PL 2', scorers: [{ player_name: 'B', goals: 22 }] } },
+        { puzzle_num: 3, data: { name: 'PL 3', scorers: [{ player_name: 'C', goals: 24 }] } },
+      ],
+    };
+    const bootEnv = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&p=2&mode=pass-and-play',
+      fetchImpl: makeChunkedPackResponder(pack3),
+    });
+    await bootEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'top_scorers',
+        embeddedData: { name: 'Daily Fallback', scorers: [] },
+        embeddedPuzzleNum: 99,
+        embeddedPuzzleId: 99,
+      },
+      () => {}
+    );
+    const active = bootEnv.sandbox.FootyLeagueMode.active;
+    assert.ok(active, 'League mode should be active for p=2&mode=pass-and-play');
+    assert.strictEqual(
+      active.prevHref,
+      'top_scorers.html?league=premier-league&p=1&mode=pass-and-play'
+    );
+    assert.strictEqual(
+      active.nextHref,
+      'top_scorers.html?league=premier-league&p=3&mode=pass-and-play'
+    );
+    const progress = bootEnv.sandbox.FootyLeagueMode.getPackProgress('top_scorers');
+    assert.strictEqual(
+      progress.nextHref,
+      'top_scorers.html?league=premier-league&p=3&mode=pass-and-play'
+    );
+    const bar = bootEnv.main.children.find((c) => c.id === 'fa-league-mode-bar');
+    assert.ok(bar, 'League mode bar should render');
+    assert.ok(
+      bar.innerHTML.includes(
+        'href="top_scorers.html?league=premier-league&amp;p=1&amp;mode=pass-and-play"'
+      ),
+      `Expected #fa-lm-prev to preserve mode=pass-and-play, got: ${bar.innerHTML}`
+    );
+    assert.ok(
+      bar.innerHTML.includes(
+        'href="top_scorers.html?league=premier-league&amp;p=3&amp;mode=pass-and-play"'
+      ),
+      `Expected #fa-lm-next to preserve mode=pass-and-play, got: ${bar.innerHTML}`
+    );
+    assert.strictEqual(
+      (active.nextHref.match(/mode=pass-and-play/g) || []).length,
+      1,
+      'mode=pass-and-play must not be duplicated'
+    );
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();
