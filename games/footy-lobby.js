@@ -3118,6 +3118,7 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     buildDailyPackUrls,
+    getOfflinePackErrorToast,
     DAILY_PACK_LAZY_CHUNKS,
     shouldAutoPrefetchDailyPack,
     getCatalogSignature,
