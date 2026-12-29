@@ -18,8 +18,57 @@
   const questions = Array.isArray(payload.questions) ? payload.questions : [];
   if (questions.length === 0) return;
 
-  const isEs = payload.lang === 'es';
-  const locale = isEs ? 'es' : 'en';
+  const QUIZ_LABELS = {
+    en: {
+      questionOf: 'Question',
+      of: 'of',
+      score: 'Score',
+      correct: 'Correct!',
+      incorrect: 'Not quite.',
+      next: 'Next Question',
+      finish: 'See Final Score',
+      replay: 'Play Again',
+      finishedTitle: 'Quiz Complete',
+      finishedSub: 'All answers verified against official Transfermarkt records.',
+    },
+    es: {
+      questionOf: 'Pregunta',
+      of: 'de',
+      score: 'Puntuación',
+      correct: '¡Correcto!',
+      incorrect: 'Incorrecto.',
+      next: 'Siguiente Pregunta',
+      finish: 'Ver Resultado Final',
+      replay: 'Jugar de Nuevo',
+      finishedTitle: 'Quiz Completado',
+      finishedSub: 'Respuestas verificadas con registros oficiales de Transfermarkt.',
+    },
+    pt: {
+      questionOf: 'Pergunta',
+      of: 'de',
+      score: 'Pontuação',
+      correct: 'Correto!',
+      incorrect: 'Quase lá.',
+      next: 'Próxima Pergunta',
+      finish: 'Ver Resultado Final',
+      replay: 'Jogar Novamente',
+      finishedTitle: 'Quiz Concluído',
+      finishedSub: 'Todas as respostas verificadas nos registros oficiais do Transfermarkt.',
+    },
+  };
+  const resolveQuizLocale = () => {
+    const raw =
+      payload.lang ||
+      window.FootyI18n?.getLang?.() ||
+      document.documentElement?.lang ||
+      (String(window.location?.pathname || '').match(/^\/([a-z]{2})(?:\/|$)/i)?.[1] ?? '');
+    const code = String(raw || '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 2);
+    return QUIZ_LABELS[code] ? code : 'en';
+  };
+  const locale = resolveQuizLocale();
   const normalizeSlug = (raw) => {
     const s = String(raw || '')
       .trim()
@@ -31,7 +80,7 @@
     const fromMeta = normalizeSlug(window.FootyUI?.getActiveGameMetadata?.()?.league_id);
     if (fromMeta) return fromMeta;
     const pathMatch = String(window.location?.pathname || '').match(
-      /(?:^|\/)(?:es\/ligas|leagues)\/([a-z0-9-]+)/i
+      /(?:^|\/)(?:(?:es|pt)\/ligas|leagues)\/([a-z0-9-]+)/i
     );
     if (pathMatch?.[1]) return normalizeSlug(pathMatch[1]);
     const qIdMatch = String(questions[0]?.id || '').match(/^([a-z0-9-]+)-q\d+$/i);
@@ -43,20 +92,7 @@
     );
   };
   const leagueId = resolveLeagueId();
-  const labels = {
-    questionOf: isEs ? 'Pregunta' : 'Question',
-    of: isEs ? 'de' : 'of',
-    score: isEs ? 'Puntuación' : 'Score',
-    correct: isEs ? '¡Correcto!' : 'Correct!',
-    incorrect: isEs ? 'Incorrecto.' : 'Not quite.',
-    next: isEs ? 'Siguiente Pregunta' : 'Next Question',
-    finish: isEs ? 'Ver Resultado Final' : 'See Final Score',
-    replay: isEs ? 'Jugar de Nuevo' : 'Play Again',
-    finishedTitle: isEs ? 'Quiz Completado' : 'Quiz Complete',
-    finishedSub: isEs
-      ? 'Respuestas verificadas con registros oficiales de Transfermarkt.'
-      : 'All answers verified against official Transfermarkt records.',
-  };
+  const labels = QUIZ_LABELS[locale] || QUIZ_LABELS.en;
 
   let idx = 0;
   let score = 0;

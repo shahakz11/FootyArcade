@@ -792,8 +792,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, to
         # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering,
         # to 7.5 KB after PR #1001 added shared guessHistory schema normalization/append helpers
-        # while keeping modal timeline rendering inside the lazy modal.js chunk, and to 7.75 KB
-        # after PR #1063 added provisional pendingLoss persistence and reload recovery hooks)
+        # while keeping modal timeline rendering inside the lazy modal.js chunk, to 7.75 KB
+        # after PR #1063 added provisional pendingLoss persistence and reload recovery hooks,
+        # and to 8.0 KB after adding PT-BR rarity tooltip and benchmark title locale maps)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -811,7 +812,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            7.75,
+            8.0,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 

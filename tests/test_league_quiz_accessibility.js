@@ -153,10 +153,11 @@ function createQuizHarness({ lang, league, includeSummaryHeading = true }) {
   };
 }
 
-// 1. EN and ES full lifecycle: no load hijack, live region stays mounted, explicit focus transfers
+// 1. EN, ES, and PT full lifecycle: no load hijack, live region stays mounted, explicit focus transfers
 for (const tc of [
   { lang: 'en', league: 'Premier League', okPrefix: 'Correct!', badPrefix: 'Not quite.' },
   { lang: 'es', league: 'La Liga', okPrefix: '¡Correcto!', badPrefix: 'Incorrecto.' },
+  { lang: 'pt', league: 'Brasileirão', okPrefix: 'Correto!', badPrefix: 'Quase lá.' },
 ]) {
   const h = createQuizHarness({ lang: tc.lang, league: tc.league, includeSummaryHeading: true });
 
