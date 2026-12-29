@@ -107,13 +107,22 @@ function pickLoc(lang, en, es, pt) {
   return lang === 'es' ? es : lang === 'pt' ? pt : en;
 }
 
+const PT_LIVE_LEAGUE_HUBS = {
+  brasileirao: 'brasileirao',
+  'copa-libertadores': 'copa-libertadores',
+};
+
 function resolveLeagueHubUrl(slug, langArg) {
   const lang = typeof langArg === 'string' ? langArg : langArg ? 'es' : getLang();
   if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) {
     return `${getLocalePrefix(lang)}/`;
   }
   if (lang === 'es') return `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`;
-  if (lang === 'pt') return `/pt/ligas/${slug === 'world-cup' ? 'copa-do-mundo' : slug}/`;
+  if (lang === 'pt') {
+    return Object.prototype.hasOwnProperty.call(PT_LIVE_LEAGUE_HUBS, slug)
+      ? `/pt/ligas/${PT_LIVE_LEAGUE_HUBS[slug]}/`
+      : `/leagues/${slug}/`;
+  }
   return `/leagues/${slug}/`;
 }
 
@@ -1548,6 +1557,7 @@ function installRuntimeWrappers() {
 const api = {
   LEAGUE_MODES,
   parseLeagueParams,
+  resolveLeagueHubUrl,
   resolveLeaguePackUrl,
   resolveLeagueChunkUrl,
   resolveLeaguePoolUrl: (poolId, poolHash) =>

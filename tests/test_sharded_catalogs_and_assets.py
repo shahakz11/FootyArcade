@@ -695,7 +695,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             os.path.exists(os.path.join(ROOT_DIR, "games", "footy-i18n.min.js")),
             "Legacy bilingual games/footy-i18n.min.js must not be shipped",
         )
-        for locale_i18n in ("footy-i18n.en.min.js", "footy-i18n.es.min.js"):
+        for locale_i18n in (
+            "footy-i18n.en.min.js",
+            "footy-i18n.es.min.js",
+            "footy-i18n.pt.min.js",
+        ):
             pairs = [
                 ("footy-ui.js", "footy-ui.min.js"),
                 ("footy-i18n.js", locale_i18n),
