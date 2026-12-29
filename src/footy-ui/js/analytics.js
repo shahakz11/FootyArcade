@@ -214,7 +214,7 @@ const LEAGUE_SLUGS = new Set(
 export const LEAGUE_PATH_RE =
   /(?:^|\/)(?:ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?$/i;
 export const ES_SLUGS = kv(
-  'mundial:world-cup,juegos-wordle-futbol:football-wordle-games,como-jugar:how-to-play,alemania:germany,belgica:belgium,brasil:brazil,croacia:croatia,espana:spain,estados-unidos:usa,francia:france,inglaterra:england,italia:italy,marruecos:morocco,paises-bajos:netherlands'
+  'mundial:world-cup,copa-do-mundo:world-cup,juegos-wordle-futbol:football-wordle-games,como-jugar:how-to-play,alemania:germany,belgica:belgium,brasil:brazil,croacia:croatia,espana:spain,estados-unidos:usa,francia:france,inglaterra:england,italia:italy,marruecos:morocco,paises-bajos:netherlands'
 );
 
 export const dataAttr = (el, k) =>

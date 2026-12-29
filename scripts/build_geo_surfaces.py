@@ -453,7 +453,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    pt_pilot_urls = 22  # PT-BR home (1) + 12 daily games + 2 LatAm hubs + 7 Lusophone entity hubs
+    pt_pilot_urls = 30  # PT-BR home (1) + 12 daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
     core_urls = (
         home_urls
         + live_game_urls

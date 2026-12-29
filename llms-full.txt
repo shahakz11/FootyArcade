@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 630 canonical EN/ES URLs: 450 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 638 canonical EN/ES URLs: 458 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.

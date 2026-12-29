@@ -4260,6 +4260,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     ]
 
     pt_hub_by_en_path = {
+        "leagues/premier-league/": "pt/ligas/premier-league/",
+        "leagues/la-liga/": "pt/ligas/la-liga/",
+        "leagues/champions-league/": "pt/ligas/champions-league/",
+        "leagues/serie-a/": "pt/ligas/serie-a/",
+        "leagues/bundesliga/": "pt/ligas/bundesliga/",
+        "leagues/ligue-1/": "pt/ligas/ligue-1/",
+        "leagues/world-cup/": "pt/ligas/copa-do-mundo/",
+        "leagues/europa-league/": "pt/ligas/europa-league/",
         "leagues/brasileirao/": "pt/ligas/brasileirao/",
         "leagues/copa-libertadores/": "pt/ligas/copa-libertadores/",
         "nations/brazil/": "pt/selecoes/brasil/",
