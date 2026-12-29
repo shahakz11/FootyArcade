@@ -19,6 +19,8 @@ import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 const isBool = (v) => !!(isAnalyticsFn(v) ? v() : v);
 const isArr = Array.isArray;
+const listen = (el, on, name, fn, cap) =>
+  el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
 
 // ────────────────────────────────────────────────────────
 // 2. FootyLives — Life counter with animation
@@ -157,19 +159,18 @@ export function createVarLifecycleController(cfg = {}) {
     isAnalyticsFn(o) ? o : isAnalyticsFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd;
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
   const clearTimer = () => (clearTimeout(timer), (timer = null));
-  const hasVarModal = () => Boolean(D()?.querySelector?.('.fa-var-modal-backdrop'));
+  const hasVarModal = () => !!D()?.querySelector?.('.fa-var-modal-backdrop');
   const hasOpenVarUi = () =>
-    hasVarModal() || Boolean(D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
+    hasVarModal() || !!D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]');
   const onUnload = () => flushPendingLoss();
   const setPending = (active) => {
     pendingLossActive = runtimeState.hasPendingVarLoss = active;
     if (unloadBound === active) return;
     const w = W();
-    const m = active ? 'addEventListener' : 'removeEventListener';
-    if (!w?.[m]) return;
+    if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
     unloadBound = active;
-    w[m]('pagehide', onUnload);
-    w[m]('beforeunload', onUnload);
+    listen(w, active, 'pagehide', onUnload);
+    listen(w, active, 'beforeunload', onUnload);
   };
   const resetPending = () => (clearTimer(), (pendingOv = null), setPending(false));
   const clearPendingLoss = (opts) => {
@@ -278,7 +279,7 @@ export function createVarLifecycleController(cfg = {}) {
     schedulePendingLoss,
     clearPendingLoss,
     flushPendingLoss,
-    hasPendingLoss: () => pendingLossActive || Boolean(getLc()?.hasPendingDead?.()),
+    hasPendingLoss: () => pendingLossActive || !!getLc()?.hasPendingDead?.(),
     guardApproval,
     isAutoDeadSuppressed: () => suppress,
     runWithAutoDeadSuppressed,
@@ -535,8 +536,8 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     m?.[1] || (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
   );
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
-  const readStatus = (n, arch, today) => {
-    try {
+  const readStatus = (n, arch, today) =>
+    safeTry(() => {
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
@@ -550,9 +551,8 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
               : 'loss';
         if (storage?.getInProgress?.(n, arch)) return 'in_progress';
       }
-    } catch (_) {}
-    return 'unplayed';
-  };
+      return 'unplayed';
+    }, 'unplayed');
   const todayNum = !isArchive
     ? curNum
     : curNum > 0 && activeDay > 0
@@ -677,11 +677,29 @@ export function initGameNote(note, opts) {
   return true;
 }
 
+const _shakeTimers = new WeakMap();
+
 export function shakeElement(elOrId, durationMs = 400) {
   const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-  if (!el?.classList) return;
-  el.classList.add('animate-shake');
-  setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+  const cl = el?.classList;
+  if (!cl) return;
+  const cls = 'animate-shake';
+  const ev = 'animationend';
+  _shakeTimers.get(el)?.();
+  cl.remove(cls);
+  void el.offsetWidth;
+  cl.add(cls);
+  let t;
+  const h = (e) => {
+    if (e && (e.target !== el || (e.animationName && e.animationName !== 'fa-shake'))) return;
+    clearTimeout(t);
+    listen(el, 0, ev, h);
+    _shakeTimers.delete(el);
+    cl.remove(cls);
+  };
+  t = setTimeout(h, durationMs);
+  listen(el, 1, ev, h);
+  _shakeTimers.set(el, () => h());
 }
 
 const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
@@ -697,8 +715,6 @@ export function createSolveTimer(opts = {}) {
       doc?.hidden ||
       (runtimeState._footyDialog?.getStack() || []).some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''))
     );
-  const listen = (el, on, name, fn, cap) =>
-    el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
   let onPauseSave = isAnalyticsFn(opts.onPauseSave) ? opts.onPauseSave : null;
   let accumMs = 0;
   let startedAt = null;

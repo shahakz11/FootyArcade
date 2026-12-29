@@ -4594,9 +4594,8 @@
         setStyle(k, v);
     }
 
-    let dlBufPrevPrev = new Int32Array(64);
-    let dlBufPrev = new Int32Array(64);
-    let dlBufCurr = new Int32Array(64);
+    const mkDlBufs = (n) => [new Int32Array(n), new Int32Array(n), new Int32Array(n)];
+    let [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(64);
 
     function boundedDamerauLevenshtein(a, b, maxDist) {
       const m = a.length;
@@ -4607,10 +4606,7 @@
       if (a === b) return 0;
 
       if (n + 1 > dlBufCurr.length) {
-        const nextLen = Math.max(n + 1, dlBufCurr.length * 2);
-        dlBufPrevPrev = new Int32Array(nextLen);
-        dlBufPrev = new Int32Array(nextLen);
-        dlBufCurr = new Int32Array(nextLen);
+        [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(Math.max(n + 1, dlBufCurr.length * 2));
       }
 
       let prevPrev = dlBufPrevPrev;
@@ -4946,17 +4942,20 @@
         if (!matches) return;
 
         const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-        const entry = {
-          item: it,
-          v: obj ? it._v : 0,
-          n: normCleanLabel.length,
-          r: itemRank,
-          nl: normCleanLabel,
-          l: rawLabel,
-          ma: matchedAlias,
-        };
-        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
+        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(
+          mkEntry(it, obj, rawLabel, normCleanLabel, itemRank, matchedAlias)
+        );
       }
+      const mkEntry = (item, obj, l, nl, r, ma, ed) => ({
+        item,
+        v: obj ? item._v : 0,
+        n: nl.length,
+        r,
+        nl,
+        l,
+        ma,
+        ed,
+      });
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
       let tColdStart = 0;
@@ -5107,16 +5106,9 @@
 
           if (bestDist <= maxDist) {
             matchedItemsSet.add(it);
-            tier4.push({
-              item: it,
-              ed: bestDist,
-              v: obj ? it._v : 0,
-              n: normCleanLabel.length,
-              r: itemRank,
-              nl: normCleanLabel,
-              l: rawLabel,
-              ma: matchedAlias,
-            });
+            tier4.push(
+              mkEntry(it, obj, rawLabel, normCleanLabel, itemRank, matchedAlias, bestDist)
+            );
           }
         };
 
@@ -5733,6 +5725,8 @@
 
   const isBool = (v) => !!(isAnalyticsFn(v) ? v() : v);
   const isArr = Array.isArray;
+  const listen = (el, on, name, fn, cap) =>
+    el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
 
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
@@ -5871,20 +5865,18 @@
       isAnalyticsFn(o) ? o : isAnalyticsFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd;
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
     const clearTimer = () => (clearTimeout(timer), (timer = null));
-    const hasVarModal = () => Boolean(D()?.querySelector?.('.fa-var-modal-backdrop'));
+    const hasVarModal = () => !!D()?.querySelector?.('.fa-var-modal-backdrop');
     const hasOpenVarUi = () =>
-      hasVarModal() ||
-      Boolean(D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
+      hasVarModal() || !!D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]');
     const onUnload = () => flushPendingLoss();
     const setPending = (active) => {
       pendingLossActive = runtimeState.hasPendingVarLoss = active;
       if (unloadBound === active) return;
       const w = W();
-      const m = active ? 'addEventListener' : 'removeEventListener';
-      if (!w?.[m]) return;
+      if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
       unloadBound = active;
-      w[m]('pagehide', onUnload);
-      w[m]('beforeunload', onUnload);
+      listen(w, active, 'pagehide', onUnload);
+      listen(w, active, 'beforeunload', onUnload);
     };
     const resetPending = () => (clearTimer(), (pendingOv = null), setPending(false));
     const clearPendingLoss = (opts) => {
@@ -5993,7 +5985,7 @@
       schedulePendingLoss,
       clearPendingLoss,
       flushPendingLoss,
-      hasPendingLoss: () => pendingLossActive || Boolean(getLc()?.hasPendingDead?.()),
+      hasPendingLoss: () => pendingLossActive || !!getLc()?.hasPendingDead?.(),
       guardApproval,
       isAutoDeadSuppressed: () => suppress,
       runWithAutoDeadSuppressed,
@@ -6251,8 +6243,8 @@
       (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
     );
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
-    const readStatus = (n, arch, today) => {
-      try {
+    const readStatus = (n, arch, today) =>
+      safeTry(() => {
         const s = today && storage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
@@ -6266,9 +6258,8 @@
                 : 'loss';
           if (storage?.getInProgress?.(n, arch)) return 'in_progress';
         }
-      } catch (_) {}
-      return 'unplayed';
-    };
+        return 'unplayed';
+      }, 'unplayed');
     const todayNum = !isArchive
       ? curNum
       : curNum > 0 && activeDay > 0
@@ -6397,11 +6388,29 @@
     return true;
   }
 
+  const _shakeTimers = new WeakMap();
+
   function shakeElement(elOrId, durationMs = 400) {
     const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-    if (!el?.classList) return;
-    el.classList.add('animate-shake');
-    setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+    const cl = el?.classList;
+    if (!cl) return;
+    const cls = 'animate-shake';
+    const ev = 'animationend';
+    _shakeTimers.get(el)?.();
+    cl.remove(cls);
+    void el.offsetWidth;
+    cl.add(cls);
+    let t;
+    const h = (e) => {
+      if (e && (e.target !== el || (e.animationName && e.animationName !== 'fa-shake'))) return;
+      clearTimeout(t);
+      listen(el, 0, ev, h);
+      _shakeTimers.delete(el);
+      cl.remove(cls);
+    };
+    t = setTimeout(h, durationMs);
+    listen(el, 1, ev, h);
+    _shakeTimers.set(el, () => h());
   }
 
   const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
@@ -6419,8 +6428,6 @@
           PAUSE_DLG_RE.test(i?.el?.id || '')
         )
       );
-    const listen = (el, on, name, fn, cap) =>
-      el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
     let onPauseSave = isAnalyticsFn(opts.onPauseSave) ? opts.onPauseSave : null;
     let accumMs = 0;
     let startedAt = null;

@@ -373,9 +373,8 @@ export function FootyDropdown(cfg) {
       setStyle(k, v);
   }
 
-  let dlBufPrevPrev = new Int32Array(64);
-  let dlBufPrev = new Int32Array(64);
-  let dlBufCurr = new Int32Array(64);
+  const mkDlBufs = (n) => [new Int32Array(n), new Int32Array(n), new Int32Array(n)];
+  let [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(64);
 
   function boundedDamerauLevenshtein(a, b, maxDist) {
     const m = a.length;
@@ -386,10 +385,7 @@ export function FootyDropdown(cfg) {
     if (a === b) return 0;
 
     if (n + 1 > dlBufCurr.length) {
-      const nextLen = Math.max(n + 1, dlBufCurr.length * 2);
-      dlBufPrevPrev = new Int32Array(nextLen);
-      dlBufPrev = new Int32Array(nextLen);
-      dlBufCurr = new Int32Array(nextLen);
+      [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(Math.max(n + 1, dlBufCurr.length * 2));
     }
 
     let prevPrev = dlBufPrevPrev;
@@ -718,17 +714,20 @@ export function FootyDropdown(cfg) {
       if (!matches) return;
 
       const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-      const entry = {
-        item: it,
-        v: obj ? it._v : 0,
-        n: normCleanLabel.length,
-        r: itemRank,
-        nl: normCleanLabel,
-        l: rawLabel,
-        ma: matchedAlias,
-      };
-      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
+      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(
+        mkEntry(it, obj, rawLabel, normCleanLabel, itemRank, matchedAlias)
+      );
     }
+    const mkEntry = (item, obj, l, nl, r, ma, ed) => ({
+      item,
+      v: obj ? item._v : 0,
+      n: nl.length,
+      r,
+      nl,
+      l,
+      ma,
+      ed,
+    });
 
     const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
     let tColdStart = 0;
@@ -876,16 +875,7 @@ export function FootyDropdown(cfg) {
 
         if (bestDist <= maxDist) {
           matchedItemsSet.add(it);
-          tier4.push({
-            item: it,
-            ed: bestDist,
-            v: obj ? it._v : 0,
-            n: normCleanLabel.length,
-            r: itemRank,
-            nl: normCleanLabel,
-            l: rawLabel,
-            ma: matchedAlias,
-          });
+          tier4.push(mkEntry(it, obj, rawLabel, normCleanLabel, itemRank, matchedAlias, bestDist));
         }
       };
 
