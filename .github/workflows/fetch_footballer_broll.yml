@@ -17,7 +17,7 @@ on:
         default: '3'
         type: string
       max_per_player:
-        description: 'Maximum clips to fetch per footballer (1-3)'
+        description: 'Maximum clips to fetch per footballer (strictly 1)'
         required: false
         default: '1'
         type: string
@@ -107,8 +107,8 @@ jobs:
           fi
 
           MAX_PER_VAL="${INPUT_MAX_PER_PLAYER:-1}"
-          if [[ ! "$MAX_PER_VAL" =~ ^[0-9]+$ ]] || [ "$MAX_PER_VAL" -lt 1 ] || [ "$MAX_PER_VAL" -gt 3 ]; then
-            echo "❌ Invalid max_per_player input: '$MAX_PER_VAL' (must be 1-3)" >&2
+          if [[ ! "$MAX_PER_VAL" =~ ^[0-9]+$ ]] || [ "$MAX_PER_VAL" -ne 1 ]; then
+            echo "❌ Invalid max_per_player input: '$MAX_PER_VAL' (must be 1)" >&2
             exit 1
           fi
 
@@ -121,7 +121,8 @@ jobs:
           CMD=(
             python3 scripts/fetch_footballer_broll.py
             --limit "$LIMIT_VAL"
-            --max-per-player "$MAX_PER_VAL"
+            --max-per-player 1
+            --min-peak-market-value 50000000
             --max-duration "$MAX_DUR_VAL"
             --sources 'pexels,pixabay,wikimedia,ytdlp'
             --replenish
@@ -226,6 +227,7 @@ jobs:
                       f"| Dry run | {bool(data.get('dry_run', False))} |",
                       f"| Target players evaluated | {len(data.get('requested_players') or [])} |",
                       f"| Skipped (existing) | {len(data.get('skipped_existing') or [])} |",
+                      f"| Skipped (<=50M peak market value) | {len(data.get('skipped_market_value') or [])} |",
                       f"| Accepted clips | {len(data.get('accepted') or [])} |",
                       f"| Rejected candidates | {len(data.get('rejected') or [])} |",
                       f"| Errors | {len(data.get('errors') or [])} |",
@@ -308,8 +310,9 @@ jobs:
               "Automated watermark-free 9:16 portrait HD (`>=720x1280`) footballer b-roll refresh.",
               "",
               "### Quality & Filtering Guarantees",
-              "- Pre-download watermark/repost/CapCut/overlay metadata rejection",
-              "- Post-download frame-level letterbox/pillarbox and static corner watermark inspection",
+              "- Player peak market value filter strictly `> 50M EUR` (at most 1 b-roll clip per player)",
+              "- Pre-download watermark/repost/CapCut/overlay/slideshow/interview/gaming/non-football metadata rejection",
+              "- Post-download frame-level letterbox/pillarbox, static corner watermark, and static/Ken Burns zoom-pan rejection",
               "- Strict 9:16 portrait HD (`>=720x1280`) validation",
               "- Trimmed H.264 `yuv420p` MP4 with `-an` and `-movflags +faststart`",
               "",
