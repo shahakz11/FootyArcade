@@ -614,6 +614,7 @@
       'footy-top10-engine.min.js',
       'footy-permalink.min.js',
       `footy-i18n.${l}.min.js`,
+      `footy-i18n-modals.${l}.min.js`,
       'catalog/players/_seed.json',
       'catalog/clubs/_seed.json',
     ].forEach((p) => add(`/games/${p}${q}`));
