@@ -3,11 +3,12 @@
 // Keep this module free of gameplay-only imports so games/footy-shell.min.js
 // and games/footy-ui.min.js share the exact same static core chunks.
 
-import { runtimeState } from './state.js';
+import { runtimeState, setBootIsBackInTime } from './state.js';
 import {
   $id,
   enforceCanonicalDomain,
   getLocale,
+  getLocaleDir,
   getLocalePrefix,
   stripLocalePrefix,
   isSpanishLocale,
@@ -23,11 +24,9 @@ import {
   applyDisplayPrefs,
   remapEmojiGrid,
 } from './core.js';
-import { setBootIsBackInTime } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum, getGamePuzzleDate } from './registry.js';
 import { FootyAnnouncer, FootyDialogProxy, initBypassAndLandmarks } from './accessibility.js';
 import { toast, notifyLoadError, _bindLazy } from './notifications.js';
-import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
   getUrlSource,
@@ -39,7 +38,6 @@ import {
   trackEvent,
   initLanguageSwitcher,
 } from './analytics.js';
-import { FootyDailyProgress } from './daily-progress.js';
 
 /**
  * Shared runtime bootstrap for ESM and compatibility entrypoints.
@@ -79,9 +77,9 @@ export function bootstrapFootyRuntime(
       announce: FootyAnnouncer.announce,
       FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
       initBypassAndLandmarks,
-      FootyStorage,
       initAccentColor,
       getLocale,
+      getLocaleDir,
       getLocalePrefix,
       stripLocalePrefix,
       isSpanishLocale,
@@ -104,7 +102,6 @@ export function bootstrapFootyRuntime(
       setDisplayPrefs,
       applyDisplayPrefs,
       GAMES_REGISTRY,
-      FootyDailyProgress,
       isNewGame,
       getGamePuzzleNum,
       getGamePuzzleDate,

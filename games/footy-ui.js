@@ -166,6 +166,9 @@
     pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
   };
 
+  const getLocaleDir = (l) =>
+    (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(getLocale(l))?.dir) || 'ltr';
+
   const normalizeLocale = (l) => {
     if (
       typeof FootyI18n < 'u' &&
@@ -9813,9 +9816,11 @@
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     runtimeState._initDelegatedAnalytics?.();
     if (typeof FootyI18n > 'u') return;
+    const i = FootyI18n,
+      de = typeof document < 'u' && document.documentElement;
+    if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
-    const i = FootyI18n;
     container.innerHTML = i.renderLanguageSwitcher
       ? i
           .renderLanguageSwitcher()
@@ -35560,9 +35565,9 @@
         announce: FootyAnnouncer.announce,
         FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
-        FootyStorage,
         initAccentColor,
         getLocale,
+        getLocaleDir,
         getLocalePrefix,
         stripLocalePrefix,
         isSpanishLocale,
@@ -35585,7 +35590,6 @@
         setDisplayPrefs,
         applyDisplayPrefs,
         GAMES_REGISTRY,
-        FootyDailyProgress,
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,
@@ -35783,6 +35787,8 @@
     bootstrapFootyRuntime(
       global,
       {
+        FootyStorage,
+        FootyDailyProgress,
         announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
         announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
         FootyCatalog,

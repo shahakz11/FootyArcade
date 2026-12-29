@@ -1546,24 +1546,6 @@ async function buildFootyUiJs(
               loader: 'js',
             };
           });
-          // Inline runtime-bootstrap.js into each ESM entrypoint (footy-ui.min.js and
-          // footy-shell.min.js) instead of emitting a tiny 3rd static chunk + extra
-          // modulepreload HTTP request on every page.
-          build.onResolve({ filter: /^\.\/runtime-bootstrap\.js$/ }, (args) => ({
-            path: `${path.resolve(args.resolveDir, args.path)}?entry=${path.basename(args.importer, '.js')}`,
-            namespace: 'bootstrap-inline',
-          }));
-          build.onLoad({ filter: /.*/, namespace: 'bootstrap-inline' }, (args) => {
-            const realPath = args.path.split('?')[0];
-            return {
-              contents: compactRedundantI18nFallbacks(
-                fs.readFileSync(realPath, 'utf8'),
-                bilingualKeys
-              ),
-              resolveDir: path.dirname(realPath),
-              loader: 'js',
-            };
-          });
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
@@ -1953,14 +1935,20 @@ function buildFootyUiCss() {
   };
 }
 
+function loadLocaleGlossary(locale, rootDir = ROOT) {
+  const catalog = loadLocaleCatalog(locale, rootDir);
+  if (!catalog || !catalog.glossary) {
+    throw new Error(`Missing glossary in data/i18n/${locale}.json`);
+  }
+  return catalog.glossary;
+}
+
 function loadEsGlossary(rootDir = ROOT) {
-  const glossaryPath = path.join(rootDir, 'data', 'i18n_es_glossary.json');
-  return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
+  return loadLocaleGlossary('es', rootDir);
 }
 
 function loadPtGlossary(rootDir = ROOT) {
-  const glossaryPath = path.join(rootDir, 'data', 'i18n_pt_glossary.json');
-  return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
+  return loadLocaleGlossary('pt', rootDir);
 }
 
 function mergeGlossaryNationalities(glossary) {

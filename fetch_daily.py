@@ -49,6 +49,7 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.jsonld_graph import (
+    CURATED_LEAGUE_MODE_PT_BY_EN,
     CURATED_LEAGUE_MODE_ROUTES,
     get_manifest_lastmod,
     get_stable_file_lastmod,
@@ -121,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "171"
+ASSET_VERSION = "172"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1352,10 +1353,19 @@ def render_game_html_for_locale(
         head_html = rendered
         body_html = ""
 
-    # 3. Localize <head>: lang attribute, canonical, asset paths, i18n bundle, metadata & JSON-LD
+    # 3. Localize <head>: lang & dir attributes, canonical, asset paths, i18n bundle, metadata & JSON-LD
+    locale_dir = str(locale_cfg.get("dir", "ltr")).strip().lower()
+    if locale_dir not in ("ltr", "rtl"):
+        locale_dir = "ltr"
+
+    def _replace_html_root(match):
+        attrs = re.sub(r'\s+dir="[^"]*"', "", match.group(1) + match.group(2))
+        attrs = re.sub(r'\s+lang="[^"]*"', "", attrs)
+        return f'<html lang="{html_lang}" dir="{locale_dir}"{attrs}>'
+
     head_html = re.sub(
         r'<html\b([^>]*?)\blang="[^"]*"([^>]*?)>',
-        rf'<html\1lang="{html_lang}"\2>',
+        _replace_html_root,
         head_html,
         count=1,
     )
@@ -4260,8 +4270,18 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     ]
 
     pt_hub_by_en_path = {
+        "leagues/": "pt/ligas/",
         "leagues/brasileirao/": "pt/ligas/brasileirao/",
         "leagues/copa-libertadores/": "pt/ligas/copa-libertadores/",
+        "guides/": "pt/guias/",
+        "guides/football-wordle-games/": "pt/guias/jogos-wordle-futebol/",
+        "guides/how-to-play/": "pt/guias/como-jogar/",
+        "guides/transfer-trivia-fact-check/": "pt/guias/verificacao-dados-transferencias/",
+        "guides/daily-football-trivia-alternatives/": "pt/guias/alternativas-trivia-futebol-diaria/",
+        "guides/2-player-football-trivia/": "pt/guias/trivia-futebol-2-jogadores/",
+        "play/pass-and-play/": "pt/jogar/pasa-e-joga/",
+        "play/online-challenge/": "pt/jogar/desafio-online/",
+        "play/practice/": "pt/jogar/pratica/",
         "nations/brazil/": "pt/selecoes/brasil/",
         "nations/portugal/": "pt/selecoes/portugal/",
         "clubs/flamengo/": "pt/clubes/flamengo/",
@@ -4269,6 +4289,10 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "clubs/benfica/": "pt/clubes/benfica/",
         "clubs/porto/": "pt/clubes/porto/",
         "clubs/sporting-cp/": "pt/clubes/sporting-cp/",
+        **{
+            en_p.lstrip("/"): pt_p.lstrip("/")
+            for en_p, pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.items()
+        },
     }
 
     for g in live_games:

@@ -61,14 +61,18 @@ import {
 } from './lives.js';
 import { FootyStorage } from './storage.js';
 import {
+  bootstrapFootyRuntime,
   getActiveGameMetadata,
   isPassAndPlayActive,
   trackEvent,
   bindGameStartListeners,
 } from './analytics.js';
-import { initGameSuggestions, initDailyRolloverBanner } from './daily-progress.js';
+import {
+  FootyDailyProgress,
+  initGameSuggestions,
+  initDailyRolloverBanner,
+} from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
-import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
   createAutoInitHowToPlay,
   createAutoInitChallenge,
@@ -216,6 +220,8 @@ const _te = (name) => (params) => trackEvent(name, params);
 bootstrapFootyRuntime(
   window,
   {
+    FootyStorage,
+    FootyDailyProgress,
     announceHint: FootyAnnouncer.announceHint,
     announceReveal: FootyAnnouncer.announceReveal,
     FootyCatalog,

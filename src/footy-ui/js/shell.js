@@ -14,16 +14,15 @@
 import {
   _once,
   bootLazyModules,
-  resolveActiveLocale,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { notifyLoadError } from './notifications.js';
-import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { autoInitSuggestions } from './daily-progress.js';
+import { FootyStorage } from './storage.js';
+import { bootstrapFootyRuntime, getActiveGameMetadata, trackEvent } from './analytics.js';
+import { FootyDailyProgress, autoInitSuggestions } from './daily-progress.js';
 import { ensurePwaPromptBuffer, initPwaBoot } from './pwa-prompt-buffer.js';
-import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
 
@@ -35,43 +34,8 @@ if (_entryUrl) {
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _g = globalThis;
 const _noop = () => {};
-const _i18n = () => window?.FootyI18n;
-const _loadI18n = (kind, check) =>
-  new Promise((res, rej) => {
-    const d = document;
-    if (!d?.head || !_g.HTMLScriptElement) return rej();
-    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
-    const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
-    const s = d.createElement('script');
-    let done;
-    const end = (ok) => {
-      if (done) return;
-      done = 1;
-      clearTimeout(t);
-      s.remove?.();
-      (ok === 1 && (!check || check()) ? res : rej)();
-    };
-    const t = setTimeout(end, 3e3);
-    s.src = ex
-      ? ex.replace('i18n-shell.', `i18n-${kind}.`)
-      : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
-    s.async = 1;
-    s.onload = () => end(1);
-    s.onerror = end;
-    d.head.appendChild(s);
-  });
-const _loadShell = _once(() => _loadI18n('shell', _i18n));
-const _loadModals = _once(() => _loadI18n('modals'));
-const _ensureI18n = async () => {
-  if (!_i18n()) await _loadShell().catch(_noop);
-  const i = _i18n();
-  if (
-    i &&
-    !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn &&
-    _g.navigator?.onLine !== false
-  )
-    await _loadModals().catch(_noop);
-};
+const _loadShellI18n = _once(() => import('./shell-i18n.js'));
+const _ensureI18n = () => _loadShellI18n().then((m) => m.ensureShellI18n(), _noop);
 const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
 const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, err);
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
@@ -90,6 +54,8 @@ const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lob
 bootstrapFootyRuntime(
   window,
   {
+    FootyStorage,
+    FootyDailyProgress,
     initDisplaySettings: mountSettingsTrigger,
   },
   [

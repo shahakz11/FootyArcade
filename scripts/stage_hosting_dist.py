@@ -1848,7 +1848,35 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Unable to validate LatAm hub gate: {exc}")
 
-    trilingual_groups: list[tuple[str, str, str]] = [("/", "/es/", "/pt/")]
+    trilingual_groups: list[tuple[str, str, str]] = [
+        ("/", "/es/", "/pt/"),
+        ("/leagues/", "/es/ligas/", "/pt/ligas/"),
+        ("/guides/", "/es/guias/", "/pt/guias/"),
+        (
+            "/guides/football-wordle-games/",
+            "/es/guias/juegos-wordle-futbol/",
+            "/pt/guias/jogos-wordle-futebol/",
+        ),
+        ("/guides/how-to-play/", "/es/guias/como-jugar/", "/pt/guias/como-jogar/"),
+        (
+            "/guides/transfer-trivia-fact-check/",
+            "/es/guias/verificacion-datos-fichajes/",
+            "/pt/guias/verificacao-dados-transferencias/",
+        ),
+        (
+            "/guides/daily-football-trivia-alternatives/",
+            "/es/guias/alternativas-trivia-futbol-diaria/",
+            "/pt/guias/alternativas-trivia-futebol-diaria/",
+        ),
+        (
+            "/guides/2-player-football-trivia/",
+            "/es/guias/trivia-futbol-2-jugadores/",
+            "/pt/guias/trivia-futebol-2-jogadores/",
+        ),
+        ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/pasa-e-joga/"),
+        ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
+        ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
+    ]
     for gid in PT_PILOT_GAME_IDS:
         trilingual_groups.append(
             (f"/games/{gid}.html", f"/es/games/{gid}.html", f"/pt/games/{gid}.html")
@@ -1857,6 +1885,12 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
         trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
     for en_path, es_path, pt_path in PT_PILOT_ENTITY_ROUTES:
         trilingual_groups.append((en_path, es_path, pt_path))
+    from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN, CURATED_LEAGUE_MODE_ROUTES
+
+    for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
+        pt_path = CURATED_LEAGUE_MODE_PT_BY_EN.get(en_path)
+        if pt_path:
+            trilingual_groups.append((en_path, es_path, pt_path))
     for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
         trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 

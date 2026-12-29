@@ -85,6 +85,9 @@ const _LOCALE_META = {
   pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
 };
 
+export const getLocaleDir = (l) =>
+  (typeof FootyI18n < 'u' && FootyI18n.getLocaleMeta?.(getLocale(l))?.dir) || 'ltr';
+
 export const normalizeLocale = (l) => {
   if (
     typeof FootyI18n < 'u' &&

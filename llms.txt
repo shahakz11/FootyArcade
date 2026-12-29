@@ -66,7 +66,7 @@
 | **Isso e Aquilo** | 5 Vidas | https://playmaker.best/pt/games/this_and_that.html |
 | **Qualquer Um Menos** | 5 Vidas | https://playmaker.best/pt/games/anyone_but.html |
 | **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
-| **Companheiros** | Ilimitado | https://playmaker.best/pt/games/teammates.html |
+| **Companheiros** | Sem limite (10 rodadas) | https://playmaker.best/pt/games/teammates.html |
 | **Mais ou Menos** | 5 Vidas | https://playmaker.best/pt/games/more_or_less.html |
 
 ## Key Facts, Social Features & Verification

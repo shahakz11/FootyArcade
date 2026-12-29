@@ -2806,13 +2806,13 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(out["en"], "(149 goals)")
 
     def test_canonical_es_glossary_parity_between_python_and_js_runtime(self):
-        """Verify data/i18n_es_glossary.json is the single source of truth for scripts/i18n_es.py and JS runtime bundles."""
+        """Verify data/i18n/es.json glossary is the single source of truth for scripts/i18n_es.py and JS runtime bundles."""
         from scripts import i18n_es
 
-        glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
-        self.assertTrue(os.path.isfile(glossary_path), "data/i18n_es_glossary.json must exist")
-        with open(glossary_path, encoding="utf-8") as fh:
-            glossary = json.load(fh)
+        catalog_path = os.path.join(self.root_dir, "data", "i18n", "es.json")
+        self.assertTrue(os.path.isfile(catalog_path), "data/i18n/es.json must exist")
+        with open(catalog_path, encoding="utf-8") as fh:
+            glossary = json.load(fh)["glossary"]
 
         self.assertEqual(i18n_es.POSITIONS_ES, glossary["positions"])
         self.assertEqual(i18n_es.CORE_NATIONALITIES_ES, glossary["nationalities"])
@@ -3212,9 +3212,9 @@ class TestSpanishLocalization(unittest.TestCase):
 
     def test_no_inline_spanish_glossary_dicts_in_production_python(self):
         """Static AST guard: ban hardcoded EN->ES nationality or passport-tier dicts outside scripts/i18n_es.py."""
-        glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
-        with open(glossary_path, encoding="utf-8") as fh:
-            glossary = json.load(fh)
+        catalog_path = os.path.join(self.root_dir, "data", "i18n", "es.json")
+        with open(catalog_path, encoding="utf-8") as fh:
+            glossary = json.load(fh)["glossary"]
         nationalities_es = {
             **glossary["nationalities"],
             **glossary.get("additional_nationalities", {}),
@@ -3263,9 +3263,9 @@ class TestSpanishLocalization(unittest.TestCase):
 
     def test_inline_spanish_glossary_dict_guard_rejects_duplicates_and_allows_reverse_maps(self):
         """Verify the AST guard rejects synthetic EN->ES dicts and ignores ES->EN reverse lookups."""
-        glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
-        with open(glossary_path, encoding="utf-8") as fh:
-            glossary = json.load(fh)
+        catalog_path = os.path.join(self.root_dir, "data", "i18n", "es.json")
+        with open(catalog_path, encoding="utf-8") as fh:
+            glossary = json.load(fh)["glossary"]
         nationalities_es = {
             **glossary["nationalities"],
             **glossary.get("additional_nationalities", {}),
