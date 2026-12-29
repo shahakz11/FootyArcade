@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from pathlib import Path
 
 from playwright.sync_api import Page, Route, expect
 
@@ -26,6 +27,8 @@ from tests._playwright_e2e_helpers import (
     create_isolated_page,
     trigger_and_verify_scorecard_png_download,
 )
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 COOKIE_CONSENT_INIT_SCRIPT = """(() => {
     try {
@@ -1406,11 +1409,16 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         )
 
         for route, width, height, anchor_sel, is_more_or_less in cases:
+            route_path = route.split("?", 1)[0]
+            route_html = (REPO_ROOT / route_path).read_text(encoding="utf-8")
+            date_match = re.search(r'const\s+PUZZLE_DATE\s*=\s*"(\d{4}-\d{2}-\d{2})"', route_html)
             context, page, guard = create_isolated_page(
                 self.browser,
                 viewport={"width": width, "height": height},
             )
             try:
+                if date_match:
+                    page.clock.install(time=f"{date_match.group(1)}T12:00:00Z")
                 context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
                 page.goto(self.url_for(route), wait_until="domcontentloaded")
                 _assert_setup_visible_and_onboarding_suppressed(page)
