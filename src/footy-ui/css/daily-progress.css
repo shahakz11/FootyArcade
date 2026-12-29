@@ -252,11 +252,6 @@ html[lang^='pt'] .fa-offline-pill {
   border-width: 2px;
   border-left-width: 5px;
 }
-:root[data-contrast='high']:not([data-theme='dark']) .fa-rollover-banner-cta {
-  border-color: #022c22;
-  background: #065f46;
-  color: #ffffff;
-}
 @media (max-width: 639px) {
   .fa-rollover-banner {
     position: relative;

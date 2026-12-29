@@ -181,7 +181,7 @@ function createQuizHarness({ lang, league, includeSummaryHeading = true, feedbac
   };
 }
 
-// 1. EN and ES full lifecycle: no load hijack, ARIA states, non-color badges, non-interrupting feedback focus
+// 1. EN, ES, and PT full lifecycle: no load hijack, ARIA states, non-color badges, non-interrupting feedback focus
 for (const tc of [
   {
     lang: 'en',
@@ -200,6 +200,15 @@ for (const tc of [
     optionCorrect: 'Respuesta correcta',
     optionSelectedCorrect: 'Tu selección, correcta',
     optionSelectedIncorrect: 'Tu selección, incorrecta',
+  },
+  {
+    lang: 'pt',
+    league: 'Brasileirão',
+    okPrefix: 'Correto!',
+    badPrefix: 'Quase lá.',
+    optionCorrect: 'Resposta correta',
+    optionSelectedCorrect: 'Sua seleção, correta',
+    optionSelectedIncorrect: 'Sua seleção, incorreta',
   },
 ]) {
   const h = createQuizHarness({ lang: tc.lang, league: tc.league, includeSummaryHeading: true });

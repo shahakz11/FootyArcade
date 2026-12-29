@@ -160,12 +160,85 @@
     return 'green';
   }
 
-  function applyModeToDom(mode, es, cardsArg) {
+  const HUB_LOCALE_COPY = {
+    en: {
+      pnpCta: 'PLAY 2P PASS & PLAY',
+      replayPack: 'REPLAY PACK',
+      continuePack: (n) => `CONTINUE #${n}`,
+      startPack: 'START PACK',
+      solved: 'SOLVED',
+      completed: 'COMPLETED',
+      stripLabel: (league) => `${league} PROGRESS`,
+      stripCount: (s, t) => `${s} / ${t} PUZZLES SOLVED`,
+      ctaContinue: 'CONTINUE',
+      ctaStart: 'START',
+      ctaReplay: 'REPLAY',
+    },
+    es: {
+      pnpCta: 'JUGAR 2P PASA Y JUEGA',
+      replayPack: 'REPETIR PACK',
+      continuePack: (n) => `CONTINUAR #${n}`,
+      startPack: 'EMPEZAR PACK',
+      solved: 'RESUELTOS',
+      completed: 'COMPLETADO',
+      stripLabel: (league) => `PROGRESO ${league}`,
+      stripCount: (s, t) => `${s} / ${t} PUZZLES RESUELTOS`,
+      ctaContinue: 'CONTINUAR',
+      ctaStart: 'EMPEZAR',
+      ctaReplay: 'REPETIR',
+    },
+    pt: {
+      pnpCta: 'JOGAR 2P PASSAR E JOGAR',
+      replayPack: 'REJOGAR PACK',
+      continuePack: (n) => `CONTINUAR #${n}`,
+      startPack: 'INICIAR PACK',
+      solved: 'RESOLVIDOS',
+      completed: 'CONCLUÍDO',
+      stripLabel: (league) => `PROGRESSO ${league}`,
+      stripCount: (s, t) => `${s} / ${t} DESAFIOS RESOLVIDOS`,
+      ctaContinue: 'CONTINUAR',
+      ctaStart: 'INICIAR',
+      ctaReplay: 'REJOGAR',
+    },
+  };
+
+  function resolveHubLocale(langOrEs) {
+    if (typeof langOrEs === 'boolean') return langOrEs ? 'es' : 'en';
+    if (typeof langOrEs === 'string' && langOrEs) {
+      const code = langOrEs.trim().toLowerCase().slice(0, 2);
+      if (HUB_LOCALE_COPY[code]) return code;
+    }
+    if (typeof FootyI18n !== 'undefined') {
+      if (typeof FootyI18n.getLang === 'function') {
+        const g = String(FootyI18n.getLang() || '')
+          .trim()
+          .toLowerCase()
+          .slice(0, 2);
+        if (HUB_LOCALE_COPY[g]) return g;
+      }
+      if (typeof FootyI18n.isPortuguese === 'function' && FootyI18n.isPortuguese()) return 'pt';
+      if (typeof FootyI18n.isSpanish === 'function' && FootyI18n.isSpanish()) return 'es';
+    }
+    if (typeof document !== 'undefined') {
+      const docLang = String(document.documentElement?.lang || '')
+        .trim()
+        .toLowerCase()
+        .slice(0, 2);
+      if (HUB_LOCALE_COPY[docLang]) return docLang;
+    }
+    if (typeof window !== 'undefined' && window.location?.pathname) {
+      const p = window.location.pathname;
+      if (/^\/pt(?:\/|$)/i.test(p)) return 'pt';
+      if (/^\/es(?:\/|$)/i.test(p)) return 'es';
+    }
+    return 'en';
+  }
+
+  function applyModeToDom(mode, langOrEs, cardsArg) {
     if (typeof document === 'undefined') return normalizeMode(mode);
     const normalized = normalizeMode(mode);
     const is2p = normalized === 'pass-and-play';
-    const esMode =
-      typeof es === 'boolean' ? es : typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
+    const copy = HUB_LOCALE_COPY[resolveHubLocale(langOrEs)] || HUB_LOCALE_COPY.en;
     const cards =
       Array.isArray(cardsArg) && cardsArg.length
         ? cardsArg
@@ -178,7 +251,7 @@
       el && typeof el.getAttribute === 'function' ? el.getAttribute(k) || '' : '';
     const qs = (el, sel) =>
       el && typeof el.querySelector === 'function' ? el.querySelector(sel) : null;
-    const pnpCtaLabel = esMode ? 'JUGAR 2P PASA Y JUEGA' : 'PLAY 2P PASS & PLAY';
+    const pnpCtaLabel = copy.pnpCta;
 
     cards.forEach((card) => {
       const soloHref = ga(card, 'data-solo-href') || withPassAndPlayMode(ga(card, 'href'), false);
@@ -265,7 +338,8 @@
     if (!cards.length) return null;
 
     injectStyles();
-    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
+    const locale = resolveHubLocale();
+    const copy = HUB_LOCALE_COPY[locale] || HUB_LOCALE_COPY.en;
     const ga = (el, k) => el.getAttribute(k) || '';
     const qs = (el, sel) => (el.querySelector ? el.querySelector(sel) : null);
     let totalSolved = 0;
@@ -317,16 +391,10 @@
 
       const ctaSpan = qs(card, '[data-lm-cta-label]');
       const soloCtaText = isCompleted
-        ? es
-          ? 'REPETIR PACK'
-          : 'REPLAY PACK'
+        ? copy.replayPack
         : solved > 0
-          ? es
-            ? `CONTINUAR #${nextNum}`
-            : `CONTINUE #${nextNum}`
-          : es
-            ? 'EMPEZAR PACK'
-            : 'START PACK';
+          ? copy.continuePack(nextNum)
+          : copy.startPack;
       card.setAttribute('data-solo-cta', soloCtaText);
       if (ctaSpan) {
         ctaSpan.textContent = soloCtaText;
@@ -334,7 +402,7 @@
 
       let progRow = qs(card, '.fa-lm-card-progress');
       const fillWidth = solved > 0 ? Math.max(4, Math.round((solved / packTotal) * 100)) : 0;
-      const solvedText = `${solved} / ${packTotal} ${es ? 'RESUELTOS' : 'SOLVED'}`;
+      const solvedText = `${solved} / ${packTotal} ${copy.solved}`;
       if (!progRow) {
         progRow = document.createElement('div');
         progRow.className = 'fa-lm-card-progress';
@@ -361,7 +429,7 @@
           wrap.className = 'fa-lm-badge-group';
           const badge = document.createElement('span');
           badge.className = `fa-lm-completed-badge fa-accent-badge-${hue}`;
-          badge.textContent = es ? 'COMPLETADO' : 'COMPLETED';
+          badge.textContent = copy.completed;
           topRow.insertBefore(wrap, tagSpan);
           wrap.appendChild(badge);
           wrap.appendChild(tagSpan);
@@ -378,15 +446,15 @@
       ).toUpperCase();
       const fillPct =
         totalSolved > 0 ? Math.max(4, Math.round((totalSolved / totalPuzzles) * 100)) : 0;
-      const stripLabel = es ? `PROGRESO ${leagueName}` : `${leagueName} PROGRESS`;
-      const stripCount = `${totalSolved} / ${totalPuzzles} PUZZLES ${es ? 'RESUELTOS' : 'SOLVED'}`;
+      const stripLabel = copy.stripLabel(leagueName);
+      const stripCount = copy.stripCount(totalSolved, totalPuzzles);
       const cta = firstResume || firstUnfinished || firstCardInfo;
       const ctaText = cta
         ? firstResume
-          ? `${es ? 'CONTINUAR' : 'CONTINUE'}: ${cta.modeTitle} #${cta.nextNum}`
+          ? `${copy.ctaContinue}: ${cta.modeTitle} #${cta.nextNum}`
           : firstUnfinished
-            ? `${es ? 'EMPEZAR' : 'START'}: ${cta.modeTitle} #${cta.nextNum}`
-            : `${es ? 'REPETIR' : 'REPLAY'}: ${cta.modeTitle}`
+            ? `${copy.ctaStart}: ${cta.modeTitle} #${cta.nextNum}`
+            : `${copy.ctaReplay}: ${cta.modeTitle}`
         : '';
       const ctaHref = cta ? withPassAndPlayMode(cta.targetHref, is2p) : '';
 
@@ -402,7 +470,7 @@
     }
 
     bindModeToggle();
-    applyModeToDom(effectiveMode, es, cards);
+    applyModeToDom(effectiveMode, locale, cards);
 
     return {
       leagueSlug,
