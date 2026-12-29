@@ -87,10 +87,6 @@ const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
 const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lobby', el, o));
 
-const _D = 'DailyLeaderboard';
-const _G = 'GlobalLeaderboard';
-const _P = 'PrivateLeague';
-
 bootstrapFootyRuntime(
   window,
   {
@@ -109,14 +105,18 @@ bootstrapFootyRuntime(
       loadStats,
       'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData,ensureMilestonesBackfilled,getTrophyShelfData,shareMilestoneCard',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal,trackPushLanding'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal,syncPushPlayedToday,trackPushLanding'],
     [
       loadPwa,
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
     ],
     [
       loadLeaderboard,
-      `getLeaderboardApiUrl,sanitizeLeaderboardNickname,normalize${_P}Code,sanitize${_P}Name,getLeaderboardParticipantId,get${_D}Nickname,set${_D}Nickname,getJoined${_P}s,saveJoined${_P}s,getSelectedLeaderboardScope,setSelectedLeaderboardScope,build${_P}InviteUrl,build${_P}ShareText,build${_P}InviteText,normalizeDailyGameScore,collectToday${_D}Entries,fetch${_D},submit${_D}Scores,create${_P},join${_P},leave${_P},syncOptedInDailyScores,replayPending${_D}Sync,build${_G}Url,build${_G}ShareText,build${_G}InviteText,build${_G}ScorecardPayload,share${_G}RankText,share${_G}RankWhatsApp,share${_P}InviteWhatsApp,share${_G}RankImage,inviteFriendsToLeaderboard,open${_D}Modal,close${_D}Modal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_reset${_D}StateForTest`,
+      'get$ApiUrl,sanitize$Nickname,normalize#Code,sanitize#Name,get$ParticipantId,get%Nickname,set%Nickname,getJoined#s,saveJoined#s,getSelected$Scope,setSelected$Scope,build#InviteUrl,build#ShareText,build#InviteText,normalizeDailyGameScore,collectToday%Entries,fetch%,submit%Scores,create#,join#,leave#,syncOptedInDailyScores,replayPending%Sync,build@Url,build@ShareText,build@InviteText,build@ScorecardPayload,share@RankText,share@RankWhatsApp,share#InviteWhatsApp,share@RankImage,inviteFriendsTo$,open%Modal,close%Modal,initLobby$,renderPostGame$Card,_reset%StateForTest'
+        .replace(/%/g, 'Daily$')
+        .replace(/@/g, 'Global$')
+        .replace(/#/g, 'PrivateLeague')
+        .replace(/\$/g, 'Leaderboard'),
     ],
   ],
   () => {
