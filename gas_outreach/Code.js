@@ -121,7 +121,12 @@ const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
   'admin',
   'careers',
 ];
-const KNOWN_PARKED_DOMAINS = ['mundomaldini.com', 'rubenmartin.es', 'marcadorint.com'];
+const KNOWN_PARKED_DOMAINS = [
+  'mundomaldini.com',
+  'rubenmartin.es',
+  'marcadorint.com',
+  'cartolafcdicas.com',
+];
 const FREEMAIL_DOMAINS = [
   'gmail.com',
   'googlemail.com',
@@ -3486,7 +3491,7 @@ const PORTUGUESE_LEADS = [
     status: 'READY',
     company: 'Lance!',
     category: 'Portal Esportivo (Brasil)',
-    email: 'redacao@lance.com.br',
+    email: 'contato@lance.com.br',
     fallbackChannel: 'Web Contato',
     fallbackUrl: 'https://www.lance.com.br/fale-conosco',
     subject: '12 desafios diários de futebol e Copa Libertadores prontos para linkar no Lance!',
@@ -3506,7 +3511,7 @@ const PORTUGUESE_LEADS = [
     status: 'READY',
     company: 'Coluna do Fla',
     category: 'Mídia de Clube (Flamengo / Brasil)',
-    email: 'contato@colunadofla.com',
+    email: 'adm@colunadofla.com',
     fallbackChannel: 'Web Contato',
     fallbackUrl: 'https://colunadofla.com/contato/',
     subject: 'Desafio diário do Flamengo para a Nação no Coluna do Fla',
@@ -3518,7 +3523,7 @@ const PORTUGUESE_LEADS = [
     category: 'Mídia de Clube (Palmeiras / Brasil)',
     email: 'contato@nossopalestra.com.br',
     fallbackChannel: 'Web Contato',
-    fallbackUrl: 'https://nossopalestra.com.br/contato/',
+    fallbackUrl: 'https://nossopalestra.com.br/fale-conosco/',
     subject: 'Desafio diário do Palmeiras pronto para linkar no Nosso Palestra',
     body: 'Olá equipe do Nosso Palestra,\n\nO Nosso Palestra é parada obrigatória para os torcedores do Palmeiras acompanharem bastidores, escalações e debates diários. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nSeus leitores podem acessar direto o nosso Hub do Palmeiras (parte de 40 Hubs de Clubes, 16 Hubs de Seleções, 10 Hubs de Liga e 3 Hubs de Premiações), montar Ligas Privadas de Amigos (?league=CODE) e jogar Lin\'em Up (Escalação) com Passa e Joga (2 jogadores) e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/clubes/palmeiras/?utm_source=nosso_palestra&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=club_palmeiras\n\nMais detalhes sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=nosso_palestra&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nPodemos conversar 5 minutos sobre destacar o desafio diário para a torcida alviverde?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
   },
@@ -3531,16 +3536,6 @@ const PORTUGUESE_LEADS = [
     fallbackUrl: 'https://www.ogol.com.br/contact.php',
     subject: 'Desafios diários de estatísticas do futebol prontos para linkar no oGol',
     body: 'Olá equipe do oGol,\n\nO oGol é uma das bases de estatísticas e históricos de jogadores mais consultadas pelos fãs de futebol no Brasil. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026 que se renova às 00:00 UTC.\n\nSem esforço de engenharia, vocês podem linkar direto o desafio diário Top Scorers (Artilheiros) — apoiado por 10 Hubs de Liga (incluindo Brasileirão e Copa Libertadores), 3 Hubs de Premiações, 40 Hubs de Clubes, 16 Hubs de Seleções, Raridade de Escolha ao Vivo e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/top_scorers.html?utm_source=ogol_brasil&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=game_top_scorers\n\nMais detalhes sobre o projeto em português: https://playmaker.best/pt/about.html?utm_source=ogol_brasil&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTeriam 10 minutos para conversarmos com o time editorial ou de parcerias?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
-  },
-  {
-    status: 'READY',
-    company: 'Cartola FC Dicas',
-    category: 'Fantasy & Escalações (Brasil)',
-    email: 'contato@cartolafcdicas.com',
-    fallbackChannel: 'Web Contato',
-    fallbackUrl: 'https://www.cartolafcdicas.com/contato',
-    subject: 'Desafio diário entre rodadas para cartoleiros no Cartola FC Dicas',
-    body: 'Olá equipe do Cartola FC Dicas,\n\nSabemos que os cartoleiros passam a semana inteira analisando escalações, scouts e mercado entre as rodadas do Brasileirão. Criamos o Playmaker, um arcade gratuito de 12 jogos diários de futebol em português com dados verificados do Transfermarkt atualizados até junho de 2026.\n\nEntre fechamentos de mercado, sua comunidade pode disputar Ligas Privadas de Amigos (?league=CODE) e jogar Lin\'em Up (Escalação) — com 10 Hubs de Liga (incluindo Brasileirão e Copa Libertadores), 3 Hubs de Premiações, Raridade de Escolha ao Vivo e Arquivo de 7 Dias:\nhttps://playmaker.best/pt/games/linem_up.html?utm_source=cartola_fc_dicas&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=game_linem_up\n\nSaiba mais sobre o Playmaker em português: https://playmaker.best/pt/about.html?utm_source=cartola_fc_dicas&utm_medium=outreach_email&utm_campaign=partner_outreach_pt&utm_content=about_pt\n\nTopam testar um link diário para sua comunidade entre rodadas?\n\nUm abraço,\n\nPlaymaker Team\n\nVocê está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.\nSe preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
   },
   {
     status: 'READY',
