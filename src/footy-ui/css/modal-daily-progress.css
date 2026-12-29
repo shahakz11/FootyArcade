@@ -185,9 +185,9 @@
   max-width: 100%;
   padding: 0.45rem 0.75rem;
   border-radius: 9999px;
-  border: 1px solid rgba(var(--fa-correct-rgb), 0.5);
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  color: var(--fa-positive-text);
+  border: 1px solid var(--fa-correct-hex);
+  background: var(--fa-badge-solved-bg);
+  color: var(--fa-correct-hex);
   font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -243,19 +243,20 @@
   outline-offset: 2px;
 }
 
-:root[data-theme='light'] .fa-modal-reminder-btn {
-  background: var(--fa-badge-solved-bg);
-  border-color: var(--fa-correct-hex);
-  color: var(--fa-correct-hex);
+:root[data-theme='dark'] .fa-modal-reminder-btn {
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border-color: rgba(var(--fa-correct-rgb), 0.5);
+  color: var(--fa-positive-text);
 }
 
 :root[data-contrast='high'] .fa-modal-reminder-btn {
   border-color: var(--fa-correct-hex);
-  color: var(--fa-positive-text);
+  color: var(--fa-correct-hex);
 }
 
-:root[data-theme='light'][data-contrast='high'] .fa-modal-reminder-btn {
-  color: var(--fa-correct-hex);
+:root[data-theme='dark'][data-contrast='high'] .fa-modal-reminder-btn {
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
 }
 
 .fa-modal-daily-progress-track {
@@ -276,9 +277,9 @@
 
 /* ── 12/12 Daily Sweep Celebration Banner (End-Game Modal) ── */
 .fa-modal-daily-progress.is-daily-sweep {
-  border-color: rgba(245, 158, 11, 0.72);
-  background: linear-gradient(90deg, rgba(5, 150, 105, 0.2) 0%, rgba(245, 158, 11, 0.18) 100%);
-  box-shadow: 0 0 22px rgba(245, 158, 11, 0.16);
+  border-color: #d97706;
+  background: linear-gradient(90deg, rgba(159, 244, 204, 0.32) 0%, rgba(255, 222, 164, 0.55) 100%);
+  box-shadow: 0 6px 18px -6px rgba(123, 89, 0, 0.18);
   animation: fa-modal-sweep-pulse 1.4s ease-in-out 2;
 }
 .fa-modal-daily-progress.is-daily-sweep.is-daily-sweep-static {
@@ -288,10 +289,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  color: #fef3c7;
+  color: #111c2d;
 }
 .fa-daily-sweep-icon {
-  color: #f59e0b;
+  color: #7b5900;
 }
 .fa-modal-sweep-segments {
   display: grid;
@@ -302,8 +303,8 @@
 .fa-modal-sweep-seg {
   height: 7px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #059669 0%, #10b981 100%);
-  box-shadow: 0 0 6px rgba(5, 150, 105, 0.4);
+  background: #0b6e4f;
+  box-shadow: none;
 }
 .fa-modal-sweep-cta-row {
   display: grid;
@@ -355,9 +356,9 @@
   min-height: 44px;
   padding: 0.55rem 0.85rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(var(--fa-cta-rgb, 5, 150, 105), 0.6);
-  background: var(--fa-surface-subtle-bg);
-  color: var(--fa-positive-text);
+  border: 1px solid var(--fa-correct-hex);
+  background: var(--fa-badge-solved-bg);
+  color: var(--fa-correct-hex);
   font-family: var(--fa-font-display, 'Barlow Condensed', sans-serif);
   font-style: italic;
   font-weight: 800;
@@ -400,25 +401,25 @@
     box-shadow: 0 0 24px rgba(245, 158, 11, 0.3);
   }
 }
-:root[data-theme='light'] .fa-modal-daily-progress.is-daily-sweep {
-  border-color: #d97706;
-  background: linear-gradient(90deg, rgba(159, 244, 204, 0.32) 0%, rgba(255, 222, 164, 0.55) 100%);
-  box-shadow: 0 6px 18px -6px rgba(123, 89, 0, 0.18);
+:root[data-theme='dark'] .fa-modal-daily-progress.is-daily-sweep {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.2) 0%, rgba(245, 158, 11, 0.18) 100%);
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.16);
 }
-:root[data-theme='light'] .fa-modal-sweep-title {
-  color: #111c2d;
+:root[data-theme='dark'] .fa-modal-sweep-title {
+  color: #fef3c7;
 }
-:root[data-theme='light'] .fa-daily-sweep-icon {
-  color: #7b5900;
+:root[data-theme='dark'] .fa-daily-sweep-icon {
+  color: #f59e0b;
 }
-:root[data-theme='light'] .fa-modal-sweep-seg {
-  background: #0b6e4f;
-  box-shadow: none;
+:root[data-theme='dark'] .fa-modal-sweep-seg {
+  background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+  box-shadow: 0 0 6px rgba(5, 150, 105, 0.4);
 }
-:root[data-theme='light'] #fa-modal-share-scorecard-image-btn {
-  background: var(--fa-badge-solved-bg);
-  border-color: var(--fa-correct-hex);
-  color: var(--fa-correct-hex);
+:root[data-theme='dark'] #fa-modal-share-scorecard-image-btn {
+  background: var(--fa-surface-subtle-bg);
+  border-color: rgba(var(--fa-cta-rgb, 5, 150, 105), 0.6);
+  color: var(--fa-positive-text);
 }
 :root[data-contrast='high'] .fa-modal-daily-progress.is-daily-sweep {
   border-width: 2px;
@@ -574,15 +575,15 @@
   text-transform: uppercase;
   line-height: 1.15;
   white-space: nowrap;
-  background: rgba(245, 158, 11, 0.18);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fbbf24;
+  background: rgba(180, 83, 9, 0.12);
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  color: #92400e;
 }
 
-:root[data-theme='light'] .fa-modal-quick-pick-status {
-  background: rgba(180, 83, 9, 0.12);
-  border-color: rgba(180, 83, 9, 0.35);
-  color: #92400e;
+:root[data-theme='dark'] .fa-modal-quick-pick-status {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
 }
 
 :root[data-contrast='high'] .fa-modal-quick-pick {
@@ -592,15 +593,16 @@
 
 :root[data-contrast='high'] .fa-modal-quick-pick-status {
   border-width: 1.5px;
-  background: rgba(245, 158, 11, 0.25);
-  border-color: #fbbf24;
-  color: #fef3c7;
-}
-
-:root[data-theme='light'][data-contrast='high'] .fa-modal-quick-pick-status {
   background: #fef3c7;
   border-color: #92400e;
   color: #78350f;
+}
+
+:root[data-theme='dark'][data-contrast='high'] .fa-modal-quick-pick-status {
+  border-width: 1.5px;
+  background: rgba(245, 158, 11, 0.25);
+  border-color: #fbbf24;
+  color: #fef3c7;
 }
 
 .fa-modal-all-done-cta {
@@ -1270,7 +1272,7 @@ html[data-contrast='high'] .fa-png-preview-btn {
 .fa-milestone-banner-emblem.is-amber {
   border-color: rgba(245, 158, 11, 0.65);
   background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
+  color: #b45309;
 }
 
 .fa-milestone-banner-copy {
@@ -1292,7 +1294,7 @@ html[data-contrast='high'] .fa-png-preview-btn {
 }
 
 .fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
-  color: #fbbf24;
+  color: #b45309;
 }
 
 .fa-milestone-more-pill {
@@ -1359,9 +1361,9 @@ html[data-contrast='high'] .fa-png-preview-btn {
   }
 }
 
-:root[data-theme='light'] .fa-milestone-banner-emblem.is-amber,
-:root[data-theme='light'] .fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
-  color: #b45309;
+:root[data-theme='dark'] .fa-milestone-banner-emblem.is-amber,
+:root[data-theme='dark'] .fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
+  color: #fbbf24;
 }
 
 @media (max-width: 480px) {
