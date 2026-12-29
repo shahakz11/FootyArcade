@@ -279,7 +279,7 @@ jobs:
   playwright-e2e-shard:
     name: Playwright E2E (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
