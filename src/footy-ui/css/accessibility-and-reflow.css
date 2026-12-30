@@ -128,7 +128,7 @@ footer div:has(> .fa-social-link) {
   }
 
   header.fa-game-header img[src*='playmaker_header_logo'] {
-    max-height: 16px;
+    max-height: 24px;
     width: auto;
   }
 
@@ -262,10 +262,6 @@ footer div:has(> .fa-social-link) {
 
   header[class] > a:first-child {
     gap: 2px;
-  }
-
-  header.fa-game-header img[src*='playmaker_header_logo'] {
-    max-height: 12px;
   }
 
   header:not(.fa-game-header) img[src*='playmaker_header_logo'] {
