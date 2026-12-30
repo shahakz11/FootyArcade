@@ -124,7 +124,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
   border-radius: 9999px;
   border: 1px solid var(--fa-border-default);
   background: var(--fa-surface-elevated-bg);
@@ -141,11 +140,13 @@
 }
 .fa-filter-chip {
   flex-shrink: 0;
+  min-height: 36px;
   padding: 8px 14px;
   font-size: 0.78rem;
 }
 .fa-filter-toggle {
   gap: 6px;
+  min-height: 36px;
   padding: 5px 12px;
   font-size: 0.74rem;
 }
