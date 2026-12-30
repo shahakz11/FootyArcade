@@ -541,6 +541,139 @@ class TestPwaManifests(unittest.TestCase):
                 f"Missing narrow/wide screenshot in {spec['rel_path']}",
             )
 
+    def test_capture_script_specs_cover_all_manifest_screenshots(self) -> None:
+        """scripts/capture_pwa_screenshots.py CAPTURE_SPECS covers every manifest screenshot filename and dimension."""
+        from scripts.capture_pwa_screenshots import CAPTURE_SPECS
+
+        manifest_shots: set[tuple[str, int, int]] = set()
+        for spec in self.MANIFEST_SPECS:
+            manifest = json.loads((REPO_ROOT / spec["rel_path"]).read_text(encoding="utf-8"))
+            for shot in manifest.get("screenshots", []):
+                asset_path = _resolve_manifest_asset(spec["url"], shot["src"])
+                w_str, h_str = str(shot["sizes"]).split("x", 1)
+                manifest_shots.add((asset_path.name, int(w_str), int(h_str)))
+
+        script_shots = {(spec.filename, spec.width, spec.height) for spec in CAPTURE_SPECS}
+        self.assertEqual(
+            script_shots,
+            manifest_shots,
+            "CAPTURE_SPECS in scripts/capture_pwa_screenshots.py must match all manifest "
+            "screenshot filenames and dimensions across EN, ES, and PT manifests",
+        )
+
+    def test_pwa_screenshots_metadata_freshness_guard(self) -> None:
+        """scripts/pwa_screenshots.meta.json matches committed PNG SHA-256s and current lobby structural fingerprints."""
+        from scripts.capture_pwa_screenshots import (
+            CAPTURE_SPECS,
+            DEFAULT_METADATA_PATH,
+            LOBBY_FINGERPRINT_ELEMENT_IDS,
+            compute_file_sha256,
+            compute_lobby_structural_fingerprint,
+        )
+
+        recapture_hint = "Run `python3 scripts/capture_pwa_screenshots.py` to refresh PWA install screenshots and metadata."
+        self.assertTrue(
+            DEFAULT_METADATA_PATH.is_file(),
+            f"Missing screenshot metadata file {DEFAULT_METADATA_PATH.relative_to(REPO_ROOT)}. {recapture_hint}",
+        )
+        self.assertFalse(
+            DEFAULT_METADATA_PATH.relative_to(REPO_ROOT).as_posix().startswith("assets/pwa/"),
+            "Screenshot freshness metadata must live outside assets/pwa/ so Hosting does not publish it",
+        )
+
+        meta = json.loads(DEFAULT_METADATA_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(
+            meta.get("fingerprint_elements"),
+            list(LOBBY_FINGERPRINT_ELEMENT_IDS),
+            f"Metadata fingerprint_elements drift detected. {recapture_hint}",
+        )
+
+        meta_screenshots = meta.get("screenshots", {})
+        meta_routes = meta.get("routes", {})
+        self.assertEqual(
+            set(meta_screenshots.keys()),
+            {spec.filename for spec in CAPTURE_SPECS},
+            f"Metadata screenshots keys do not match CAPTURE_SPECS. {recapture_hint}",
+        )
+
+        seen_routes: set[str] = set()
+        for spec in CAPTURE_SPECS:
+            entry = meta_screenshots[spec.filename]
+            png_path = REPO_ROOT / "assets" / "pwa" / spec.filename
+            self.assertEqual(
+                entry.get("route"),
+                spec.route,
+                f"Metadata route mismatch for {spec.filename}. {recapture_hint}",
+            )
+            self.assertEqual(
+                (entry.get("width"), entry.get("height")),
+                (spec.width, spec.height),
+                f"Metadata dimensions mismatch for {spec.filename}. {recapture_hint}",
+            )
+            actual_sha = compute_file_sha256(png_path)
+            self.assertEqual(
+                entry.get("sha256"),
+                actual_sha,
+                f"Committed PNG {spec.filename} hash does not match {DEFAULT_METADATA_PATH.name}. {recapture_hint}",
+            )
+
+            if spec.route not in seen_routes:
+                seen_routes.add(spec.route)
+                actual_fp = compute_lobby_structural_fingerprint(REPO_ROOT / spec.route)
+                self.assertEqual(
+                    meta_routes.get(spec.route),
+                    actual_fp,
+                    f"Lobby structural markup changed in {spec.route} "
+                    f"({', '.join('#' + i for i in LOBBY_FINGERPRINT_ELEMENT_IDS)}). {recapture_hint}",
+                )
+
+    def test_lobby_structural_fingerprint_detects_drift_and_ignores_unrelated_edits(self) -> None:
+        """Structural lobby fingerprinting detects changes in tracked regions and ignores unrelated copy/SEO edits."""
+        from scripts.capture_pwa_screenshots import compute_lobby_structural_fingerprint
+
+        base_html = """<!DOCTYPE html>
+<html>
+<head><title>Original SEO Title</title><meta name="description" content="Copy A"></head>
+<body>
+  <header>
+    <div id="lang-switcher"><a href="/">EN</a><span>|</span><a href="/es/">ES</a><span>|</span><a href="/pt/">PT</a></div>
+  </header>
+  <main>
+    <p>Unrelated hero copy v1.</p>
+    <section id="fa-daily-progress-strip"><span class="fa-skeleton"></span></section>
+    <div id="fa-lobby-filters"><h3>SELECT CHALLENGE</h3></div>
+  </main>
+</body>
+</html>"""
+
+        unrelated_edit_html = base_html.replace("Original SEO Title", "Updated SEO Title").replace(
+            "Unrelated hero copy v1.", "Updated marketing copy v2."
+        )
+        switcher_edit_html = base_html.replace(
+            '<span>|</span><a href="/pt/">PT</a>',
+            '<span>|</span><a href="/pt/">PT</a><span>|</span><a href="/fr/">FR</a>',
+        )
+        missing_region_html = base_html.replace(
+            '<div id="fa-lobby-filters"><h3>SELECT CHALLENGE</h3></div>', ""
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            p_base = tmp_dir / "base.html"
+            p_unrelated = tmp_dir / "unrelated.html"
+            p_switcher = tmp_dir / "switcher.html"
+            p_missing = tmp_dir / "missing.html"
+            p_base.write_text(base_html, encoding="utf-8")
+            p_unrelated.write_text(unrelated_edit_html, encoding="utf-8")
+            p_switcher.write_text(switcher_edit_html, encoding="utf-8")
+            p_missing.write_text(missing_region_html, encoding="utf-8")
+
+            fp_base = compute_lobby_structural_fingerprint(p_base)
+            self.assertEqual(fp_base, compute_lobby_structural_fingerprint(p_unrelated))
+            self.assertNotEqual(fp_base, compute_lobby_structural_fingerprint(p_switcher))
+            with self.assertRaises(ValueError):
+                compute_lobby_structural_fingerprint(p_missing)
+
     def test_stdlib_png_decoder_handles_rgb_rgba_plte_and_all_filters(self) -> None:
         """Stdlib PNG decoder accurately unfilters 8-bit RGB, RGBA, and PLTE PNGs across filter types 0-4."""
 
