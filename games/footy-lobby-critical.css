@@ -411,6 +411,10 @@ html[data-theme=dark] .fa-2p-badge {
   border-radius: 9999px;
   background: var(--fa-border-subtle);
 }
+.fa-daily-strip-utils,
+.fa-daily-strip-share-row {
+  display: contents;
+}
 .fa-daily-strip-action {
   flex: 0 0 auto;
   display: flex;
@@ -533,41 +537,100 @@ html[data-theme=dark] .fa-2p-badge {
 }
 @media (max-width: 639px) {
   #fa-daily-progress-strip {
-    min-height: 173px;
+    min-height: 158px;
   }
   .fa-daily-strip {
-    padding: 0.5rem 0.75rem;
-    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    gap: 0.4rem;
   }
   .fa-daily-strip-main {
-    gap: 0.35rem;
+    gap: 0.3rem;
   }
   .fa-daily-strip-meta {
     font-size: 0.625rem;
-    gap: 0.2rem 0.3rem;
+    gap: 0.25rem 0.3rem;
+  }
+  .fa-daily-strip-count-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
   }
   .fa-daily-strip-count {
     letter-spacing: 0.02em;
+    white-space: nowrap;
   }
   .fa-daily-strip-reset {
+    margin-left: auto;
+    flex-shrink: 0;
     gap: 0.15rem;
     letter-spacing: 0.01em;
   }
   .fa-daily-strip-reset-label {
     display: none;
   }
+  .fa-daily-strip-utils {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    width: 100%;
+    order: 3;
+  }
+  .fa-daily-strip-utils .fa-daily-strip-badges-chip,
+  .fa-daily-strip-utils .fa-daily-strip-reminder-chip,
+  #fa-daily-progress-strip .fa-daily-strip-utils .fa-offline-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    margin-left: 0;
+    padding: 0.25rem 0.4rem;
+    gap: 0.2rem;
+    font-size: 0.5625rem;
+    letter-spacing: 0.02em;
+    white-space: normal;
+    text-align: center;
+  }
+  .fa-daily-strip-utils .fa-daily-strip-badges-chip > span:last-child,
+  .fa-daily-strip-utils .fa-daily-strip-reminder-chip > span:last-child,
+  .fa-daily-strip-utils .fa-offline-pill > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .fa-daily-strip-action {
     width: 100%;
     flex-direction: column;
     align-items: stretch;
+    gap: 0.4rem;
   }
   .fa-daily-strip-cta,
-  .fa-daily-strip-done-badge,
-  .fa-daily-strip-share-btn {
+  .fa-daily-strip-done-badge {
     width: 100%;
   }
+  .fa-daily-strip-share-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.45rem;
+    width: 100%;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-scorecard-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.6875rem;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-image-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.6875rem;
+  }
   html[lang=es] #fa-daily-progress-strip {
-    min-height: 174px;
+    min-height: 158px;
   }
   #fa-lobby-filters {
     min-height: 102px;
@@ -589,6 +652,11 @@ html[data-theme=dark] .fa-2p-badge {
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-meta {
     flex-wrap: nowrap;
   }
+  #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-utils {
+    width: auto;
+    order: 0;
+    flex: 0 1 auto;
+  }
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-streak,
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
   #fa-streak-risk-banner + #fa-daily-progress-strip .fa-offline-pill {
@@ -608,14 +676,29 @@ html[data-theme=dark] .fa-2p-badge {
     gap: 0.25rem;
   }
   .fa-daily-strip-meta {
-    font-size: 0.6rem;
+    font-size: 0.5625rem;
     gap: 0.15rem 0.25rem;
     flex-wrap: nowrap;
   }
   .fa-daily-strip-count-group {
     gap: 0.25rem;
     min-width: 0;
+    overflow: hidden;
   }
+  .fa-daily-strip-count {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #fa-hub-arcade-streak-pill {
+    font-size: 0.52rem;
+    padding: 0.08rem 0.32rem;
+    letter-spacing: 0.01em;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #fa-daily-progress-strip .fa-daily-strip-utils,
   #fa-daily-progress-strip .fa-daily-strip-badges-chip,
   #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
   #fa-daily-progress-strip .fa-offline-pill {
@@ -631,6 +714,21 @@ html[data-theme=dark] .fa-2p-badge {
   .fa-daily-strip-cta-pill {
     font-size: 0.62rem;
     padding: 0.15rem 0.45rem;
+  }
+  .fa-daily-strip-share-row {
+    gap: 0.35rem;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-scorecard-btn {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.625rem;
+    gap: 0.25rem;
+  }
+  .fa-daily-strip-share-row #fa-hub-share-image-btn {
+    padding: 0.4rem 0.55rem;
+    min-width: 44px;
+  }
+  .fa-daily-strip-share-image-label {
+    display: none;
   }
   #fa-lobby-filters,
   html[lang=es] #fa-lobby-filters {
@@ -659,124 +757,4 @@ html[data-theme=dark] .fa-2p-badge {
 }
 :is(.fa-status-badge-won, .fa-status-badge-partial, .fa-status-badge-loss, .fa-status-badge-in-progress) .material-symbols-outlined {
   color: inherit !important;
-}
-.fa-matchday-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background-color: #ffffff;
-  border: 1px solid rgba(5, 150, 105, 0.28);
-  border-left: 4px solid #059669;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-  max-width: 100%;
-  box-sizing: border-box;
-}
-:root[data-theme=dark] .fa-matchday-banner {
-  background-color: rgba(15, 23, 42, 0.78);
-  border-color: rgba(52, 211, 153, 0.28);
-  border-left-color: #10b981;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-}
-.fa-matchday-banner-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.fa-matchday-banner-hook {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background-color: #ecfdf5;
-  border: 1px solid rgba(5, 150, 105, 0.3);
-  color: #065f46;
-  font-family: "Barlow Condensed", var(--fa-font-headline, sans-serif);
-  font-size: 0.85rem;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  line-height: 1.15;
-  text-transform: uppercase;
-  max-width: 100%;
-}
-:root[data-theme=dark] .fa-matchday-banner-hook {
-  background-color: rgba(16, 185, 129, 0.16);
-  border-color: rgba(52, 211, 153, 0.38);
-  color: #6ee7b7;
-}
-.fa-matchday-banner-clash {
-  font-family: "Plus Jakarta Sans", var(--fa-font-body, sans-serif);
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-:root[data-theme=dark] .fa-matchday-banner-clash {
-  color: #f8fafc;
-}
-.fa-matchday-banner-comp {
-  font-family: var(--fa-font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #475569;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-:root[data-theme=dark] .fa-matchday-banner-comp {
-  color: #94a3b8;
-}
-.fa-matchday-card-badge {
-  background-color: #fef3c7;
-  border-color: rgba(217, 119, 6, 0.45);
-  color: #92400e;
-}
-:root[data-theme=dark] .fa-matchday-card-badge {
-  background-color: rgba(245, 158, 11, 0.16);
-  border-color: rgba(245, 158, 11, 0.42);
-  color: #fbbf24;
-}
-.fa-matchday-card-badge .material-symbols-outlined {
-  color: inherit !important;
-}
-@media (max-width: 639px) {
-  .fa-matchday-banner {
-    padding: 5px 10px;
-    gap: 4px 8px;
-    border-radius: 10px;
-    margin-top: 6px !important;
-  }
-  .fa-matchday-banner + #fa-daily-progress-strip {
-    margin-top: 6px !important;
-  }
-  .fa-matchday-banner-left {
-    flex-wrap: wrap;
-    gap: 3px 6px;
-  }
-  .fa-matchday-banner-hook {
-    font-size: 0.68rem;
-    line-height: 1.2;
-    padding: 2px 7px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .fa-matchday-banner-clash {
-    font-size: 0.72rem;
-    line-height: 1.2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .fa-matchday-banner-comp {
-    display: none;
-  }
 }
