@@ -242,7 +242,14 @@ const BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS = [
 const CLEANUP_OFF_TOPIC_DOMAINS = ['elordenmundial.com', 'lanternpodcasts.com'];
 const MAX_COMPANY_NAME_LENGTH = 40;
 const MAX_NO_EMAIL_PENDING_REVIEW_PER_RUN = 3;
-const PROTECTED_CLEANUP_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT'];
+const PROTECTED_CLEANUP_STATUSES = [
+  'SENT',
+  'REPLIED',
+  'BOUNCED',
+  'UNSUBSCRIBED',
+  'FALLBACK_SENT',
+  'SENDING',
+];
 const MULTI_PART_TLDS = [
   '.co.uk',
   '.org.uk',
@@ -6073,6 +6080,21 @@ function withOutreachSendLease_(options, callback) {
       : OUTREACH_SEND_LEASE_TTL_MS;
   const acq = tryAcquireOutreachSendLease_(opts.runner || 'outreach', ttlMs, opts.lockWaitMs);
   if (!acq.acquired) {
+    if (opts.throwOnLocked) {
+      if (opts.lockedLogMessage) Logger.log(opts.lockedLogMessage);
+      const lockErr = new Error(
+        opts.lockedErrorMessage ||
+          'Could not acquire OUTREACH_SEND_LEASE for ' +
+            String(opts.runner || 'outreach') +
+            ' (' +
+            String(acq.reason || 'lease_active') +
+            '); retry shortly'
+      );
+      lockErr.code = 'locked';
+      lockErr.retryable = true;
+      lockErr.reason = acq.reason || 'lease_active';
+      throw lockErr;
+    }
     return buildOutreachSendLockedOutcome_(opts);
   }
 
@@ -12707,7 +12729,18 @@ function reconcileLiveOutreachSheets(options) {
   if (dryRun) {
     return runSteps();
   }
-  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reconcile live outreach sheets', runSteps);
+  return withOutreachSendLease_(
+    {
+      runner: 'reconcileLiveOutreachSheets',
+      lockWaitMs: INGEST_LOCK_WAIT_MS,
+      throwOnLocked: true,
+      lockedLogMessage:
+        'reconcileLiveOutreachSheets blocked: OUTREACH_SEND_LEASE is currently held by an active send run.',
+      lockedErrorMessage:
+        'Could not acquire OUTREACH_SEND_LEASE for reconcile live outreach sheets; an outreach send batch is active, retry shortly',
+    },
+    () => withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reconcile live outreach sheets', runSteps)
+  );
 }
 
 /**
@@ -13220,7 +13253,7 @@ function companyNeedsHygieneRepair_(company, domain, subject) {
 /**
  * Dry-runnable maintenance action that audits and remediates dirty prospect rows across
  * Outreach - English and Outreach - Spanish without touching protected sent history
- * (SENT, REPLIED, BOUNCED, UNSUBSCRIBED, FALLBACK_SENT).
+ * or in-flight rows (SENT, REPLIED, BOUNCED, UNSUBSCRIBED, FALLBACK_SENT, SENDING).
  *
  * @param {Object=} options { dryRun: boolean (default true), tabNames: string[] }
  */
@@ -13509,21 +13542,34 @@ function cleanupDirtyProspectRows(options) {
     return execute();
   }
 
-  const lock = LockService.getScriptLock();
-  if (!lock || !lock.tryLock(INGEST_LOCK_WAIT_MS)) {
-    const lockErr = new Error(
-      'Could not acquire script lock for prospect cleanup after waiting ' +
-        INGEST_LOCK_WAIT_MS +
-        'ms; retry shortly'
-    );
-    lockErr.code = 'locked';
-    throw lockErr;
-  }
-  try {
-    return execute();
-  } finally {
-    lock.releaseLock();
-  }
+  return withOutreachSendLease_(
+    {
+      runner: 'cleanupDirtyProspectRows',
+      lockWaitMs: INGEST_LOCK_WAIT_MS,
+      throwOnLocked: true,
+      lockedLogMessage:
+        'cleanupDirtyProspectRows blocked: OUTREACH_SEND_LEASE is currently held by an active send run.',
+      lockedErrorMessage:
+        'Could not acquire OUTREACH_SEND_LEASE for prospect cleanup; an outreach send batch is active, retry shortly',
+    },
+    () => {
+      const lock = LockService.getScriptLock();
+      if (!lock || !lock.tryLock(INGEST_LOCK_WAIT_MS)) {
+        const lockErr = new Error(
+          'Could not acquire script lock for prospect cleanup after waiting ' +
+            INGEST_LOCK_WAIT_MS +
+            'ms; retry shortly'
+        );
+        lockErr.code = 'locked';
+        throw lockErr;
+      }
+      try {
+        return execute();
+      } finally {
+        lock.releaseLock();
+      }
+    }
+  );
 }
 
 /**
