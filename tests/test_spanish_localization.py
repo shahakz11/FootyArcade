@@ -2493,7 +2493,7 @@ class TestSpanishLocalization(unittest.TestCase):
             "Expected localized natVal/posVal metadata in both hero and modal inside revealMysteryPlayerAndModalSummary",
         )
         self.assertEqual(
-            src.count("= revealMysteryPlayerAndModalSummary(stats)"),
+            len(re.findall(r"=\s*revealMysteryPlayerAndModalSummary\(stats\b", src)),
             2,
             "Expected both live (endGame) and restored (onAlreadyPlayed) paths to call revealMysteryPlayerAndModalSummary",
         )

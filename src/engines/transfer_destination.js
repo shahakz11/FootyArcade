@@ -825,14 +825,16 @@ FootyUI.bootGamePermalink(
           message: FootyI18n.t('td_correct_club_msg', { club: guessedName }),
         });
 
-        // Flash correct glow on the just-completed card
+        updateStepState();
+
+        // Reveal newly completed step card after updateStepState sets base classes
         const doneContent = document.getElementById(`step-content-${activeStep - 1}`);
         if (doneContent) {
-          doneContent.classList.add('correct-glow');
-          setTimeout(() => doneContent.classList.remove('correct-glow'), 1500);
+          doneContent.classList.add('fa-reveal-slot', 'fa-reveal-glow', 'correct-glow');
+          setTimeout(() => {
+            doneContent.classList.remove('fa-reveal-slot', 'fa-reveal-glow', 'correct-glow');
+          }, 1500);
         }
-
-        updateStepState();
         if (pnpActive) {
           if (pnpRes?.ended || boardExhausted) endGame(true);
           return;
@@ -962,13 +964,16 @@ FootyUI.bootGamePermalink(
         const progEl = document.getElementById('progress-counter');
         if (progEl) progEl.textContent = score;
 
+        updateStepState();
+
         const doneContent = document.getElementById(`step-content-${activeStep - 1}`);
         if (doneContent) {
-          doneContent.classList.add('correct-glow');
-          setTimeout(() => doneContent.classList.remove('correct-glow'), 1500);
+          doneContent.classList.add('fa-reveal-slot', 'fa-reveal-glow', 'correct-glow');
+          setTimeout(() => {
+            doneContent.classList.remove('fa-reveal-slot', 'fa-reveal-glow', 'correct-glow');
+          }, 1500);
         }
 
-        updateStepState();
         checkWinLoss();
         saveCurrentProgress();
         return true;
