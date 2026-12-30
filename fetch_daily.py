@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "184"
+ASSET_VERSION = "185"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -839,7 +839,164 @@ def generate_pt_manifest(root_dir=ROOT_DIR):
     return out_path
 
 
-def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
+MATCHDAY_BANNER_START = "<!-- MATCHDAY_BANNER_START -->"
+MATCHDAY_BANNER_END = "<!-- MATCHDAY_BANNER_END -->"
+
+
+def resolve_web_matchday_hook(matchday_context, lang="en"):
+    """Return the localized matchday hook for EN, ES, or PT web surfaces."""
+    try:
+        from scripts.social_uploader_utils import resolve_matchday_hook
+
+        return resolve_matchday_hook(matchday_context, lang=lang)
+    except Exception:
+        norm = str(lang or "en").strip().lower()
+        if norm.startswith("es"):
+            key, fallback = "hook_es", "⚔️ ¡ESPECIAL DE JORNADA!"
+        elif norm.startswith("pt"):
+            key, fallback = "hook_pt", "⚔️ ESPECIAL DE RODADA!"
+        else:
+            key, fallback = "hook", "⚔️ MATCHDAY SPECIAL!"
+        if not isinstance(matchday_context, dict):
+            return fallback
+        val = str(matchday_context.get(key) or "").strip()
+        return val or fallback
+
+
+def render_lobby_matchday_banner_html(matchday_context, lang="en"):
+    """Render a compact, static, zero-CLS localized matchday banner for lobby pages."""
+    if not isinstance(matchday_context, dict):
+        return ""
+    clash_name = str(matchday_context.get("clash_name") or "").strip()
+    competition = str(matchday_context.get("competition") or "").strip()
+    hook = resolve_web_matchday_hook(matchday_context, lang=lang)
+    if not clash_name and not hook:
+        return ""
+    matched_games = [
+        str(gid).strip()
+        for gid in (matchday_context.get("context_matched_games") or [])
+        if str(gid).strip()
+    ]
+    norm = str(lang or "en").strip().lower()
+    if norm.startswith("es"):
+        aria_label = "Especial de jornada de hoy"
+    elif norm.startswith("pt"):
+        aria_label = "Especial de rodada de hoje"
+    else:
+        aria_label = "Today's matchday special"
+
+    clash_html = (
+        f'<span class="fa-matchday-banner-clash">{html_lib.escape(clash_name)}</span>'
+        if clash_name
+        else ""
+    )
+    comp_html = (
+        f'<span class="fa-matchday-banner-comp">{html_lib.escape(competition)}</span>'
+        if competition
+        else ""
+    )
+    data_games_attr = html_lib.escape(",".join(matched_games), quote=True)
+    return (
+        f'\n        <section id="fa-matchday-banner" class="fa-matchday-banner" role="region" '
+        f'aria-label="{html_lib.escape(aria_label, quote=True)}" '
+        f'data-matchday-games="{data_games_attr}">\n'
+        f'            <div class="fa-matchday-banner-left">\n'
+        f'                <span class="fa-matchday-banner-hook">{html_lib.escape(hook)}</span>\n'
+        f"                {clash_html}\n"
+        f"            </div>\n"
+        f"            {comp_html}\n"
+        f"        </section>\n        "
+    )
+
+
+def inject_lobby_matchday_banner(html_text, matchday_context, lang="en"):
+    """Idempotently injects or clears the static matchday banner on a lobby HTML document."""
+    banner_html = render_lobby_matchday_banner_html(matchday_context, lang=lang)
+    replacement = f"{MATCHDAY_BANNER_START}{banner_html}{MATCHDAY_BANNER_END}"
+    marker_re = re.compile(
+        rf"{re.escape(MATCHDAY_BANNER_START)}.*?{re.escape(MATCHDAY_BANNER_END)}",
+        flags=re.DOTALL,
+    )
+    if marker_re.search(html_text):
+        return marker_re.sub(lambda _m: replacement, html_text, count=1)
+    strip_re = re.compile(
+        r"([ \t]*<!-- Daily Progress Strip)",
+        flags=re.IGNORECASE,
+    )
+    if strip_re.search(html_text):
+        return strip_re.sub(
+            lambda m: f"        {replacement}\n\n{m.group(1)}",
+            html_text,
+            count=1,
+        )
+    return html_text
+
+
+def sync_lobby_matchday_banners(root_dir=ROOT_DIR, matchday_context=None):
+    """Updates static matchday banners on index.html, es/index.html, and pt/index.html."""
+    targets = (
+        (os.path.join(root_dir, "index.html"), "en"),
+        (os.path.join(root_dir, "es", "index.html"), "es"),
+        (os.path.join(root_dir, "pt", "index.html"), "pt"),
+    )
+    for path, lang in targets:
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            original = f.read()
+        updated = inject_lobby_matchday_banner(original, matchday_context, lang=lang)
+        if updated != original:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(updated)
+
+
+def render_game_matchday_pill_html(matchday_context, game_id, lang="en"):
+    """Render a compact static matchday pill badge if game_id is in context_matched_games."""
+    if not isinstance(matchday_context, dict) or not game_id:
+        return ""
+    matched_games = matchday_context.get("context_matched_games") or []
+    if game_id not in matched_games:
+        return ""
+    hook = resolve_web_matchday_hook(matchday_context, lang=lang)
+    clash_name = str(matchday_context.get("clash_name") or "").strip()
+    clash_part = (
+        f'<span class="fa-game-matchday-pill-sep" aria-hidden="true">·</span>'
+        f'<span class="fa-game-matchday-pill-clash">{html_lib.escape(clash_name)}</span>'
+        if clash_name
+        else ""
+    )
+    return (
+        f'<div id="fa-game-matchday-pill" class="fa-game-matchday-pill-wrap" '
+        f'data-matchday-game="{html_lib.escape(str(game_id), quote=True)}">'
+        f'<span class="fa-game-matchday-pill">'
+        f'<span class="fa-game-matchday-pill-hook">{html_lib.escape(hook)}</span>'
+        f"{clash_part}"
+        f"</span></div>"
+    )
+
+
+def inject_game_matchday_pill(html_text, matchday_context, game_id, lang="en"):
+    """Idempotently injects a static matchday pill right inside <main> on aligned daily game pages."""
+    cleaned = re.sub(
+        r'\n?[ \t]*<div\s+id=["\']fa-game-matchday-pill["\'][^>]*>.*?</div>',
+        "",
+        html_text,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    pill_html = render_game_matchday_pill_html(matchday_context, game_id, lang=lang)
+    if not pill_html:
+        return cleaned
+    return re.sub(
+        r"(<main\b[^>]*>)",
+        lambda m: f"{m.group(1)}\n        {pill_html}",
+        cleaned,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+
+
+def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_context=None):
     """Generates pt/index.html with zero-signup above-the-fold pilot games and Lusophone/LatAm hubs."""
     from scripts import build_content_hubs
     from scripts.jsonld_graph import (
@@ -1123,6 +1280,8 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None):
                 12 desafios diários de futebol em português. Novos jogos todos os dias às 00:00 UTC.
             </p>
         </section>
+
+        {MATCHDAY_BANNER_START}{render_lobby_matchday_banner_html(matchday_context, lang="pt")}{MATCHDAY_BANNER_END}
 
         <!-- Daily Progress Strip (populated by FootyLobby + FootyDailyProgress) -->
         <section id="fa-daily-progress-strip" class="fa-daily-strip" aria-label="Progresso diário de hoje">
@@ -4682,6 +4841,7 @@ def compile_game(
     output_dir=None,
     es_output_dir=None,
     pools_dir=None,
+    matchday_context=None,
 ):
     """
     Compile a single game HTML for a given puzzle_num.
@@ -4811,6 +4971,13 @@ def compile_game(
             )
             loc_html = inject_inline_consent_init(loc_html, ROOT_DIR)
             loc_html = inject_inline_route_prefetch(loc_html, ROOT_DIR)
+            if not is_archive_page and not is_permalink_page:
+                loc_html = inject_game_matchday_pill(
+                    loc_html,
+                    matchday_context=matchday_context,
+                    game_id=game_id,
+                    lang=loc_code,
+                )
             if is_archive_page:
                 loc_html = re.sub(
                     r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
@@ -5099,6 +5266,16 @@ def main():
         )
         if pnum_today is not None:
             today_puzzle_date = (utc_now + timedelta(days=args.offset)).strftime("%Y-%m-%d")
+            today_ledger_entry = (
+                schedule_ledger.get(today_puzzle_date)
+                if isinstance(schedule_ledger, dict)
+                else None
+            )
+            today_matchday_context = (
+                today_ledger_entry.get("matchday_context")
+                if isinstance(today_ledger_entry, dict)
+                else None
+            )
             compile_game(
                 game_cfg,
                 pnum_today,
@@ -5108,6 +5285,7 @@ def main():
                 all_games=all_games,
                 force=args.force,
                 puzzle_date=today_puzzle_date,
+                matchday_context=today_matchday_context,
             )
 
         # Back-in-time files
@@ -5163,13 +5341,27 @@ def main():
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     should_rebuild_hubs = is_full_build or args.rebuild_hubs
     if is_full_build:
+        build_ledger_entry = (
+            schedule_ledger.get(build_base_date.isoformat())
+            if isinstance(schedule_ledger, dict)
+            else None
+        )
+        build_matchday_context = (
+            build_ledger_entry.get("matchday_context")
+            if isinstance(build_ledger_entry, dict)
+            else None
+        )
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, and legal footers deterministically
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
             all_games, ROOT_DIR, build_date=build_base_date.isoformat()
         )
         pt_home_path = generate_pt_homepage(
-            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
+            all_games,
+            ROOT_DIR,
+            build_date=build_base_date.isoformat(),
+            matchday_context=build_matchday_context,
         )
+        sync_lobby_matchday_banners(ROOT_DIR, matchday_context=build_matchday_context)
         offline_outputs = build_offline_pages.generate_offline_pages(ROOT_DIR)
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
         print(
