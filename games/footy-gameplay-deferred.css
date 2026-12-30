@@ -505,6 +505,80 @@ input.fa-has-clear-btn {
     box-sizing: border-box;
   }
 }
+@keyframes fa-reveal-slot {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes fa-reveal-hero {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes fa-reveal-stat {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes fa-reveal-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--fa-correct-rgb), 0.45);
+  }
+  45% {
+    box-shadow: 0 0 0 4px rgba(var(--fa-correct-rgb), 0.28);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--fa-correct-rgb), 0);
+  }
+}
+.fa-reveal-slot {
+  animation: fa-reveal-slot 0.32s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+.fa-reveal-hero {
+  animation: fa-reveal-hero 0.36s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+.fa-reveal-stat {
+  animation: fa-reveal-stat 0.3s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+.fa-reveal-glow {
+  animation: fa-reveal-glow 0.6s ease-out 1 both;
+}
+.fa-reveal-slot.fa-reveal-glow {
+  animation: fa-reveal-slot 0.32s cubic-bezier(0.22, 1, 0.36, 1) 1 both, fa-reveal-glow 0.6s ease-out 1 both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-reveal-slot,
+  .fa-reveal-hero,
+  .fa-reveal-stat,
+  .fa-reveal-glow,
+  .animate-slot-flip {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
 /* src/footy-ui/css/gameplay-deferred.css */
 :root {
