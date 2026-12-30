@@ -3052,14 +3052,14 @@ const VAR_REASON_TEMPLATES_ = {
     pt: 'O VAR não pôde verificar que {guess} marcou esses gols pelo {club}.',
   },
   ts_excluded_comp: {
-    en: '{comp} goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
-    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
-    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League qualificam).',
+    en: '{comp} goals do not count for club-span Top Scorers (only domestic top-flight leagues and UEFA main-tournament goals qualify).',
+    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las ligas nacionales de primera división y la fase principal de las competiciones UEFA).',
+    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas ligas nacionais da primeira divisão e a fase principal das competições UEFA qualificam).',
   },
   ts_all_comp: {
-    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
-    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
-    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League contam).',
+    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only domestic top-flight leagues and UEFA main-tournament goals count).',
+    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las ligas nacionales de primera división y la fase principal de las competiciones UEFA).',
+    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas ligas nacionais da primeira divisão e a fase principal das competições UEFA contam).',
   },
   ts_invalid_window: {
     en: 'Unable to verify valid puzzle year window.',
@@ -3107,9 +3107,9 @@ const VAR_REASON_TEMPLATES_ = {
     pt: 'Foi citado um período anterior a {startY} ({earliest}) sem um subtotal explícito pós-{startY} ou divisão por temporada.',
   },
   ts_ungrounded_no_comp: {
-    en: 'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
-    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas Big-5 de primera división o competiciones UEFA válidas.',
-    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas Big-5 da primeira divisão ou competições UEFA válidas.',
+    en: 'Ungrounded VAR response must explicitly cite qualifying domestic top-flight or UEFA competitions.',
+    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas nacionales de primera división o competiciones UEFA válidas.',
+    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas nacionais da primeira divisão ou competições UEFA válidas.',
   },
   ts_ungrounded_no_span: {
     en: 'Ungrounded VAR response must include an explicit post-{startY} span or per-season split within {startY}–{endY}.',
@@ -4510,7 +4510,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "' during the " +
       yearRange +
       ' span (official club aliases/name variants are accepted).\n' +
-      '   * Qualifying competitions ONLY: Big-5 top-flight leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1) plus UEFA Champions League and UEFA Europa League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n' +
+      "   * Qualifying competitions ONLY: the club's domestic top-flight league (Big-5 top-flight leagues: Premier League, La Liga, Serie A, Bundesliga, Ligue 1; or other national first divisions such as Belgian Pro League, Eredivisie, Primeira Liga, Scottish Premiership, Süper Lig) plus UEFA Champions League, UEFA Europa League, and UEFA Conference League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n" +
       "   * The 'goals' field MUST be the player's qualifying goals scored specifically for '" +
       parsedTopScorers.club +
       "' within " +
@@ -9954,7 +9954,7 @@ function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
 
 /**
  * Deterministically rejects club_span Top Scorers approvals whose stat or reason
- * cites excluded second-tier/lower-division leagues, domestic cups, Conference League,
+ * cites excluded second-tier/lower-division leagues, domestic cups,
  * or unfiltered all-competitions totals as the basis for the goal tally.
  */
 function validateClubSpanCompetitionScope_(statStr, reasonStr) {
@@ -9972,7 +9972,7 @@ function validateClubSpanCompetitionScope_(statStr, reasonStr) {
   );
 
   const excludedCompRe =
-    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?|(?:uefa\s+)?(?:europa\s+)?conference\s+league)\b/i;
+    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?)\b/i;
 
   const statExcludedMatch = statText.match(excludedCompRe);
   if (statExcludedMatch) {
@@ -10108,7 +10108,7 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
   const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
 
   const hasQualifyingCompetitionEvidence =
-    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|big[\s-]*5|top[\s-]*flight)\b/i.test(
+    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|belgian\s+(?:pro\s+league|first\s+division(?:\s+a)?)|jupiler\s+pro\s+league|pro\s+league|eredivisie|primeira\s+liga|liga\s+portugal|scottish\s+premiership|s[uü]per\s+lig|first\s+division|top[\s-]*flight|big[\s-]*5|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|(?:uefa\s+)?(?:europa\s+)?conference\s+league|\buecl\b)\b/i.test(
       statText + ' ' + reason
     );
 
@@ -17528,7 +17528,7 @@ function upsertDailyLeaderboardEntriesInLock_(params) {
   const updateNicknameOnly = Boolean(params.updateNicknameOnly);
 
   if (normalizedEntries.length === 0 && !updateNicknameOnly) {
-    return { doc: doc, upsertedCount: 0 };
+    return { doc: doc, upsertedCount: 0, nicknameChanged: false };
   }
 
   const plainTodayUtc = formatSheetPlainTextDate_(todayUtc);
@@ -17581,14 +17581,23 @@ function upsertDailyLeaderboardEntriesInLock_(params) {
       if (rowDate === todayUtc && rowGame) {
         existingIndexByKey.set(rowDate + '|' + rowPid + '|' + rowGame, i);
       }
-      if (isNicknameOnlyMode) {
-        const tsMs = parseSheetTimestampMs_(row[cols.updatedAtIdx]);
-        const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
-        if (safeTs >= latestParticipantTs) {
-          latestParticipantTs = safeTs;
-          latestParticipantRowIdx = i;
-        }
+      const tsMs = parseSheetTimestampMs_(row[cols.updatedAtIdx]);
+      const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+      if (safeTs >= latestParticipantTs) {
+        latestParticipantTs = safeTs;
+        latestParticipantRowIdx = i;
       }
+    }
+  }
+
+  let nicknameChanged = latestParticipantRowIdx === -1;
+  if (!nicknameChanged) {
+    const latestRow = existingRows[latestParticipantRowIdx];
+    const latestStoredNickname = String(
+      unquoteSheetCell_(Array.isArray(latestRow) ? latestRow[cols.playerNameIdx] : '') || ''
+    ).trim();
+    if (latestStoredNickname !== nickname) {
+      nicknameChanged = true;
     }
   }
 
@@ -17614,11 +17623,15 @@ function upsertDailyLeaderboardEntriesInLock_(params) {
       const prevPts = Number(prevRow[cols.normalizedPointsIdx]) || 0;
       const prevNickname = String(unquoteSheetCell_(prevRow[cols.playerNameIdx]) || '').trim();
       if (entry.normalizedPoints > prevPts) {
+        if (prevNickname !== nickname) {
+          nicknameChanged = true;
+        }
         existingRows[idx] = sanitizeRow(
           buildRowFromHeaderMap_(headers, headerMap, newRowFields, prevRow)
         );
         updatedIndices.add(idx);
       } else if (prevNickname !== nickname) {
+        nicknameChanged = true;
         existingRows[idx] = sanitizeRow(
           buildRowFromHeaderMap_(
             headers,
@@ -17765,6 +17778,7 @@ function upsertDailyLeaderboardEntriesInLock_(params) {
   return {
     doc: doc,
     upsertedCount: upsertedCount,
+    nicknameChanged: nicknameChanged,
     postWriteRows: postWriteRows,
     postWriteHeaders: headers,
     postWriteSheetTz: sheetTz,
@@ -17882,12 +17896,13 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     postWriteHeaders = upsertResult.postWriteHeaders;
     postWriteSheetTz = upsertResult.postWriteSheetTz;
 
-    if (updateNicknameOnly) {
+    if (updateNicknameOnly || upsertResult.nicknameChanged) {
       const memberNickSync = syncPrivateLeagueMemberNicknameInLock_({
         doc: doc,
         persistedSpreadsheetId: persistedSpreadsheetId,
         participantId: participantId,
         nickname: nickname,
+        updatedAt: updatedAt,
       });
       doc = memberNickSync.doc;
       discoveredActiveLeagueCodes = memberNickSync.activeLeagueCodes;
@@ -18747,21 +18762,56 @@ function syncPrivateLeagueMemberNicknameInLock_(params) {
   const persistedSpreadsheetId = params.persistedSpreadsheetId || getPersistedSpreadsheetId_();
   const participantId = String(params.participantId || '').trim();
   const nickname = String(params.nickname || '').trim();
+  const hasPreloadedMemberRows =
+    Array.isArray(params.memberRows) && Array.isArray(params.memberHeaders);
+  const updatedAt =
+    params.updatedAt !== undefined && params.updatedAt !== null
+      ? String(params.updatedAt).trim()
+      : '';
+  const skipMembershipCacheWrite = Boolean(params.skipMembershipCacheWrite);
   if (!participantId || !nickname) {
     return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
   }
 
-  // Fast exit when per-participant membership cache explicitly confirms zero active leagues
-  const cachedMemberCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
-  if (Array.isArray(cachedMemberCodes) && cachedMemberCodes.length === 0) {
-    return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+  if (!hasPreloadedMemberRows) {
+    // Fast exit when per-participant or sharded membership cache explicitly confirms zero active leagues
+    const cachedMemberCodes = safeCacheGetJson_(getPrivateLeagueMemberCacheKey_(participantId));
+    if (Array.isArray(cachedMemberCodes) && cachedMemberCodes.length === 0) {
+      return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+    }
+    if (!Array.isArray(cachedMemberCodes)) {
+      const activeLookup = getShardedCacheIndexEntry_(
+        PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
+        participantId
+      );
+      if (activeLookup.hit) {
+        const rawCodes = Array.isArray(activeLookup.value) ? activeLookup.value : [];
+        const normalizedCodes = [];
+        const seenCodes = new Set();
+        for (let i = 0; i < rawCodes.length; i++) {
+          const code = normalizePrivateLeagueCode_(rawCodes[i]);
+          if (code && !seenCodes.has(code)) {
+            seenCodes.add(code);
+            normalizedCodes.push(code);
+          }
+        }
+        safeCachePutJson_(
+          getPrivateLeagueMemberCacheKey_(participantId),
+          normalizedCodes,
+          PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+        );
+        if (normalizedCodes.length === 0) {
+          return { doc: doc, updatedCount: 0, activeLeagueCodes: [] };
+        }
+      }
+    }
   }
 
-  let membersSheet = null;
-  let memberRows = null;
-  let memberHeaders = null;
+  let membersSheet = hasPreloadedMemberRows ? params.membersSheet || null : null;
+  let memberRows = hasPreloadedMemberRows ? params.memberRows : null;
+  let memberHeaders = hasPreloadedMemberRows ? params.memberHeaders : null;
 
-  if (!doc && persistedSpreadsheetId) {
+  if (memberRows === null && !doc && persistedSpreadsheetId) {
     const cachedMemberHeaders = getCachedSheetHeadersForV4_(
       PRIVATE_LEAGUE_MEMBERS_SHEET_HEADER_CONFIG_,
       SHEET_INIT_CACHE_KEY_PRIVATE_LEAGUE_MEMBERS
@@ -18841,6 +18891,25 @@ function syncPrivateLeagueMemberNicknameInLock_(params) {
 
   if (rowNumbersToUpdate.length > 0) {
     const sanitizedNickname = sanitizeCellValue(nickname);
+    const sanitizedUpdatedAt = updatedAt ? sanitizeCellValue(updatedAt) : '';
+    const shouldUpdateJoinedAt = Boolean(sanitizedUpdatedAt && mCols.joinedAtIdx >= 0);
+    const nickAndJoinedContiguous =
+      shouldUpdateJoinedAt && mCols.joinedAtIdx === mCols.playerNameIdx + 1;
+    const joinedColLetter = shouldUpdateJoinedAt ? colIndexToLetter_(mCols.joinedAtIdx) : '';
+
+    for (let u = 0; u < rowNumbersToUpdate.length; u++) {
+      const rowIdx = rowNumbersToUpdate[u] - 2;
+      const targetRow = Array.isArray(memberRows[rowIdx]) ? memberRows[rowIdx].slice() : [];
+      while (targetRow.length < memberHeaders.length) {
+        targetRow.push('');
+      }
+      targetRow[mCols.playerNameIdx] = sanitizedNickname;
+      if (shouldUpdateJoinedAt) {
+        targetRow[mCols.joinedAtIdx] = sanitizedUpdatedAt;
+      }
+      memberRows[rowIdx] = targetRow;
+    }
+
     const contiguousRanges = groupContiguousRowNumbers_(rowNumbersToUpdate);
     const activeSpreadsheetId = persistedSpreadsheetId || getPersistedSpreadsheetId_();
     let wroteV4 = false;
@@ -18854,22 +18923,59 @@ function syncPrivateLeagueMemberNicknameInLock_(params) {
         const batchData = [];
         for (let r = 0; r < contiguousRanges.length; r++) {
           const seg = contiguousRanges[r];
-          const values = [];
-          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-            values.push([sanitizedNickname]);
+          if (nickAndJoinedContiguous) {
+            const values = [];
+            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+              values.push([sanitizedNickname, sanitizedUpdatedAt]);
+            }
+            batchData.push({
+              range:
+                "'" +
+                PRIVATE_LEAGUE_MEMBERS_SHEET_NAME +
+                "'!" +
+                nickColLetter +
+                seg.start +
+                ':' +
+                joinedColLetter +
+                seg.end,
+              values: values,
+            });
+          } else {
+            const nickValues = [];
+            const joinedValues = [];
+            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+              nickValues.push([sanitizedNickname]);
+              if (shouldUpdateJoinedAt) {
+                joinedValues.push([sanitizedUpdatedAt]);
+              }
+            }
+            batchData.push({
+              range:
+                "'" +
+                PRIVATE_LEAGUE_MEMBERS_SHEET_NAME +
+                "'!" +
+                nickColLetter +
+                seg.start +
+                ':' +
+                nickColLetter +
+                seg.end,
+              values: nickValues,
+            });
+            if (shouldUpdateJoinedAt) {
+              batchData.push({
+                range:
+                  "'" +
+                  PRIVATE_LEAGUE_MEMBERS_SHEET_NAME +
+                  "'!" +
+                  joinedColLetter +
+                  seg.start +
+                  ':' +
+                  joinedColLetter +
+                  seg.end,
+                values: joinedValues,
+              });
+            }
           }
-          batchData.push({
-            range:
-              "'" +
-              PRIVATE_LEAGUE_MEMBERS_SHEET_NAME +
-              "'!" +
-              nickColLetter +
-              seg.start +
-              ':' +
-              nickColLetter +
-              seg.end,
-            values: values,
-          });
         }
         Sheets.Spreadsheets.Values.batchUpdate(
           {
@@ -18898,22 +19004,43 @@ function syncPrivateLeagueMemberNicknameInLock_(params) {
         for (let r = 0; r < contiguousRanges.length; r++) {
           const seg = contiguousRanges[r];
           const count = seg.end - seg.start + 1;
-          const values = [];
-          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-            values.push([sanitizedNickname]);
+          if (nickAndJoinedContiguous) {
+            const values = [];
+            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+              values.push([sanitizedNickname, sanitizedUpdatedAt]);
+            }
+            membersSheet.getRange(seg.start, mCols.playerNameIdx + 1, count, 2).setValues(values);
+          } else {
+            const nickValues = [];
+            const joinedValues = [];
+            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+              nickValues.push([sanitizedNickname]);
+              if (shouldUpdateJoinedAt) {
+                joinedValues.push([sanitizedUpdatedAt]);
+              }
+            }
+            membersSheet
+              .getRange(seg.start, mCols.playerNameIdx + 1, count, 1)
+              .setValues(nickValues);
+            if (shouldUpdateJoinedAt) {
+              membersSheet
+                .getRange(seg.start, mCols.joinedAtIdx + 1, count, 1)
+                .setValues(joinedValues);
+            }
           }
-          membersSheet.getRange(seg.start, mCols.playerNameIdx + 1, count, 1).setValues(values);
         }
       }
     }
   }
 
-  const allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders);
-  updatePrivateLeagueParticipantMembershipCache_(
-    participantId,
-    activeLeagueCodes,
-    allActiveMembers
-  );
+  if (!skipMembershipCacheWrite) {
+    const allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders);
+    updatePrivateLeagueParticipantMembershipCache_(
+      participantId,
+      activeLeagueCodes,
+      allActiveMembers
+    );
+  }
 
   return {
     doc: doc,
@@ -19246,6 +19373,7 @@ function handleCreatePrivateLeague_(payload) {
   const nowIso = now.toISOString();
   let leagueCode = '';
   let upsertedCount = 0;
+  let syncedMemberNicknameCount;
   let updatedParticipantCodes;
   let allActiveMembers;
   let postWriteLeagueRows;
@@ -19484,6 +19612,20 @@ function handleCreatePrivateLeague_(payload) {
     postWriteLeagueHeaders = leagueHeaders;
     postWriteMemberHeaders = memberHeaders;
 
+    const memberNickSync = syncPrivateLeagueMemberNicknameInLock_({
+      doc: doc,
+      persistedSpreadsheetId: persistedSpreadsheetId,
+      participantId: participantId,
+      nickname: nickname,
+      memberRows: postWriteMemberRows,
+      memberHeaders: memberHeaders,
+      membersSheet: membersSheet,
+      updatedAt: nowIso,
+      skipMembershipCacheWrite: true,
+    });
+    doc = memberNickSync.doc;
+    syncedMemberNicknameCount = memberNickSync.updatedCount;
+
     if (normalizedEntries.length > 0) {
       const upsertResult = upsertDailyLeaderboardEntriesInLock_({
         doc: doc,
@@ -19533,7 +19675,9 @@ function handleCreatePrivateLeague_(payload) {
       getDailyLeaderboardCacheKey_('daily', todayUtc),
       getDailyLeaderboardCacheKey_('weekly', todayUtc),
     ]);
-    invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  }
+  if (upsertedCount > 0 || syncedMemberNicknameCount > 0) {
+    invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, updatedParticipantCodes);
   }
   invalidatePrivateLeagueCache_(leagueCode, todayUtc);
 
@@ -19652,6 +19796,7 @@ function handleJoinPrivateLeague_(payload) {
   let alreadyMember = false;
   let memberCount;
   let upsertedCount = 0;
+  let syncedMemberNicknameCount;
   let updatedParticipantCodes;
   let allActiveMembers;
   let postWriteLeagueRows;
@@ -20027,6 +20172,20 @@ function handleJoinPrivateLeague_(payload) {
     postWriteLeagueHeaders = leagueHeaders;
     postWriteMemberHeaders = memberHeaders;
 
+    const memberNickSync = syncPrivateLeagueMemberNicknameInLock_({
+      doc: doc,
+      persistedSpreadsheetId: persistedSpreadsheetId,
+      participantId: participantId,
+      nickname: nickname,
+      memberRows: postWriteMemberRows,
+      memberHeaders: memberHeaders,
+      membersSheet: membersSheet,
+      updatedAt: nowIso,
+      skipMembershipCacheWrite: true,
+    });
+    doc = memberNickSync.doc;
+    syncedMemberNicknameCount = memberNickSync.updatedCount;
+
     if (normalizedEntries.length > 0) {
       const upsertResult = upsertDailyLeaderboardEntriesInLock_({
         doc: doc,
@@ -20075,7 +20234,9 @@ function handleJoinPrivateLeague_(payload) {
       getDailyLeaderboardCacheKey_('daily', todayUtc),
       getDailyLeaderboardCacheKey_('weekly', todayUtc),
     ]);
-    invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  }
+  if (upsertedCount > 0 || syncedMemberNicknameCount > 0) {
+    invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, updatedParticipantCodes);
   }
   invalidatePrivateLeagueCache_(leagueCode, todayUtc);
 
