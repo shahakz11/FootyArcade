@@ -7547,6 +7547,71 @@
   const PUZZLE_COMPLETE_DEFER_MS = 150;
   const PWA_I18N_TIMEOUT_MS = 3000;
 
+  const PWA_FALLBACKS = {
+    pwa_badge_app: ['App', 'App', 'App'],
+    pwa_banner_desc: [
+      'Install for instant daily quizzes & streak tracking!',
+      '¡Instálala para jugar los retos diarios al instante y seguir tu racha!',
+      'Instale para quizzes diários instantâneos e sequências!',
+    ],
+    pwa_close_label: ['Close', 'Cerrar', 'Fechar'],
+    pwa_dismiss_label: ['Dismiss banner', 'Descartar aviso', 'Dispensar aviso'],
+    pwa_fallback_guidance: [
+      'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".',
+      'Abre el menú del navegador (⋮) y selecciona "Instalar aplicación" o "Añadir a pantalla de inicio".',
+      'Toque no menu do navegador (⋮) e selecione "Instalar aplicativo" ou "Adicionar à tela inicial".',
+    ],
+    pwa_icon_alt: ['Playmaker Icon', 'Icono de Playmaker', 'Ícone do Playmaker'],
+    pwa_install_btn: ['Install', 'Instalar', 'Instalar'],
+    pwa_install_label: ['Install App', 'Instalar aplicación', 'Instalar App'],
+    pwa_ios_desc: [
+      'Install this app on your iPhone or iPad for the best fullscreen arcade experience:',
+      'Instala esta app en tu iPhone o iPad para disfrutar del arcade a pantalla completa:',
+      'Instale este app no seu iPhone ou iPad para jogar em tela cheia:',
+    ],
+    pwa_ios_done: ['Got It!', '¡Entendido!', 'Entendi!'],
+    pwa_ios_step1_post: [
+      "button {icon} in Safari's toolbar",
+      '{icon} en la barra de Safari',
+      '{icon} na barra do Safari',
+    ],
+    pwa_ios_step1_pre: ['Tap the', 'Pulsa el botón', 'Toque no botão'],
+    pwa_ios_step1_share: ['Share', 'Compartir', 'Compartilhar'],
+    pwa_ios_step2_add: [
+      'Add to Home Screen',
+      'Añadir a pantalla de inicio',
+      'Adicionar à Tela de Início',
+    ],
+    pwa_ios_step2_pre: [
+      'Scroll down and tap',
+      'Desliza hacia abajo y pulsa',
+      'Role para baixo e toque em',
+    ],
+    pwa_ios_title: ['Install Playmaker', 'Instalar Playmaker', 'Instalar Playmaker'],
+  };
+
+  function pwaT(key, vars) {
+    const entry = PWA_FALLBACKS[key];
+    const lang = getLocale();
+    const idx = lang === 'es' ? 1 : lang === 'pt' ? 2 : 0;
+    const fallback = entry ? entry[idx] || entry[0] : key;
+    let text = uiT(key, vars, fallback);
+    if ((!text || text === key) && fallback !== key) text = fallback;
+    if (vars && typeof vars === 'object' && text.includes('{')) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(`{${k}}`, String(v));
+      }
+    }
+    return text;
+  }
+
+  function getPwaI18nSrc(lang) {
+    const ex = document.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+    if (ex) return ex.replace('i18n-shell.', 'i18n-modals.');
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+    return `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
+  }
+
   function hasPwaI18nKeys(lang) {
     const dict = typeof window !== 'undefined' && window.FootyI18n?.TRANSLATIONS?.[lang];
     return Boolean(dict && dict.pwa_banner_desc && dict.pwa_ios_desc);
@@ -7556,45 +7621,57 @@
     if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
     const lang = getLocale();
     if (hasPwaI18nKeys(lang)) return false;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     if (typeof document === 'undefined' || !document.head || !globalThis.HTMLScriptElement) {
       return false;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return typeof globalThis.caches?.match === 'function';
     }
     return true;
   }
 
   function ensurePwaI18n() {
-    if (!needsPwaI18nLoad()) return Promise.resolve(true);
+    if (!needsPwaI18nLoad()) return Promise.resolve(hasPwaI18nKeys(getLocale()));
     const lang = getLocale();
     if (pwaI18nPromise && pwaI18nLang === lang) return pwaI18nPromise;
     pwaI18nLang = lang;
-    pwaI18nPromise = new Promise((resolve) => {
-      const d = document;
-      const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
-      const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
-      const s = d.createElement('script');
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        s.remove?.();
-        const loaded = hasPwaI18nKeys(lang);
-        if (!loaded) {
+    const src = getPwaI18nSrc(lang);
+    pwaI18nPromise = (async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        let cached = null;
+        try {
+          cached = await globalThis.caches?.match?.(src);
+        } catch {}
+        if (!cached) {
           pwaI18nPromise = null;
           pwaI18nLang = '';
+          return false;
         }
-        resolve(loaded);
-      };
-      const timer = setTimeout(finish, PWA_I18N_TIMEOUT_MS);
-      s.src = ex
-        ? ex.replace('i18n-shell.', 'i18n-modals.')
-        : `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
-      s.async = true;
-      s.onload = finish;
-      s.onerror = finish;
-      d.head.appendChild(s);
-    });
+      }
+      return new Promise((resolve) => {
+        const d = document;
+        const s = d.createElement('script');
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          s.remove?.();
+          const loaded = hasPwaI18nKeys(lang);
+          if (!loaded) {
+            pwaI18nPromise = null;
+            pwaI18nLang = '';
+          }
+          resolve(loaded);
+        };
+        const timer = setTimeout(finish, PWA_I18N_TIMEOUT_MS);
+        s.src = src;
+        s.async = true;
+        s.onload = finish;
+        s.onerror = finish;
+        d.head.appendChild(s);
+      });
+    })();
     return pwaI18nPromise;
   }
 
@@ -7799,11 +7876,8 @@
     trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod, extra));
   }
 
-  const PWA_FALLBACK_GUIDANCE_DEFAULT =
-    'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
-
   function showPWAFallbackGuidance() {
-    const guidance = uiT('pwa_fallback_guidance', PWA_FALLBACK_GUIDANCE_DEFAULT);
+    const guidance = pwaT('pwa_fallback_guidance');
     toast(guidance);
     FootyAnnouncer?.announce?.(guidance, 'polite');
     return guidance;
@@ -7841,11 +7915,7 @@
               es: `${shareIconHtml} en la barra de Firefox`,
               pt: `${shareIconHtml} na barra do Firefox`,
             }[lang] || `button ${shareIconHtml} in Firefox's toolbar`
-          : uiT(
-              'pwa_ios_step1_post',
-              { icon: shareIconHtml },
-              `button ${shareIconHtml} in Safari's toolbar`
-            );
+          : pwaT('pwa_ios_step1_post', { icon: shareIconHtml });
 
     if (fromManual && typeof window !== 'undefined' && $id('fa-settings-modal')) {
       window.FootyUI?.closeSettingsModal?.();
@@ -7858,12 +7928,12 @@
     overlay.innerHTML =
       `<div class="fa-pwa-ios-sheet"><div class="fa-pwa-ios-head">` +
       `<div class="fa-pwa-ios-brand">${faIconSvg(ICON_INSTALL_MOBILE, 24, 'fa-pwa-ios-ico')}` +
-      `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
-      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
-      `<p class="fa-pwa-ios-desc">${uiT('pwa_ios_desc', '')}</p>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${step1PostHtml}</span></div>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
-      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
+      `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${pwaT('pwa_ios_title')}</h3></div>` +
+      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_close_label')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
+      `<p class="fa-pwa-ios-desc">${pwaT('pwa_ios_desc')}</p>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${pwaT('pwa_ios_step1_pre')} <strong>${pwaT('pwa_ios_step1_share')}</strong> ${step1PostHtml}</span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${pwaT('pwa_ios_step2_pre')} <strong>${pwaT('pwa_ios_step2_add')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
+      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${pwaT('pwa_ios_done')}</button></div>`;
     document.body.appendChild(overlay);
     const iosMeta = pwaMeta('ios_sheet', {
       ...(entrySource ? { entry_source: entrySource } : {}),
@@ -7934,11 +8004,11 @@
     wrap.className = 'fa-pwa-banner-wrap';
     const iconPath = '/assets/favicon-192.png';
     wrap.innerHTML =
-      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" />` +
-      `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
-      `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(_PWA_ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
-      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
+      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${pwaT('pwa_icon_alt')}" class="fa-pwa-icon" />` +
+      `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${pwaT('pwa_badge_app')}</span></div>` +
+      `<div class="fa-pwa-desc">${pwaT('pwa_banner_desc')}</div></div>` +
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${pwaT('pwa_install_label')}">${faIconSvg(_PWA_ICON_DOWNLOAD, 16)} ${pwaT('pwa_install_btn')}</button>` +
+      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_dismiss_label')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown', pwaMeta());
 
