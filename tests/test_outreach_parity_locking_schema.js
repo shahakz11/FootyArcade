@@ -4149,9 +4149,9 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
         'READY',
         'Gmail',
         'Podcast',
-        'hello@thesetpieces.com',
-        'Web Contact',
-        'https://thesetpieces.com/contact-us/',
+        'show@stak.london',
+        'Twitter DM',
+        'https://x.com/FootballRamble',
         'Old Subject',
         'Old Body',
         '',
@@ -4231,7 +4231,7 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(first.steps.dirtyProspectCleanup.protectedSkipped, 4);
     assert.ok(
       first.steps.englishSetup.updated >= 2,
-      'EN setup must update Sidemen & The Set Pieces'
+      'EN setup must update Sidemen & Football Ramble'
     );
     assert.ok(first.steps.spanishSetup.updated >= 1, 'ES setup must update La Opinión');
     assert.strictEqual(first.steps.portugueseSetup.tabCreated, true);
@@ -4247,12 +4247,12 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(sidemenRow[0], 'NEEDS_FALLBACK');
     assert.ok(!/8\s+League\s+Hubs/i.test(sidemenRow[7]), 'Sidemen body must be refreshed');
 
-    const setPiecesRow = env.sheets['Outreach - English']._rows.find(
-      (r) => r[3] === 'hello@thesetpieces.com'
+    const footballRambleRow = env.sheets['Outreach - English']._rows.find(
+      (r) => r[3] === 'show@stak.london'
     );
-    assert.ok(setPiecesRow, 'The Set Pieces row must exist on English sheet');
-    assert.strictEqual(setPiecesRow[0], 'NEEDS_FALLBACK');
-    assert.strictEqual(setPiecesRow[1], 'The Set Pieces');
+    assert.ok(footballRambleRow, 'Football Ramble row must exist on English sheet');
+    assert.strictEqual(footballRambleRow[0], 'NEEDS_FALLBACK');
+    assert.strictEqual(footballRambleRow[1], 'Football Ramble');
 
     const laOpinionRow = env.sheets['Outreach - Spanish']._rows.find(
       (r) => r[3] === 'advertise@impremedia.com'
@@ -4261,13 +4261,13 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(laOpinionRow[0], 'NEEDS_FALLBACK');
     assert.strictEqual(laOpinionRow[1], 'La Opinión (US Hispanic)');
 
-    // Fallback Queue must contain Sidemen, The Set Pieces, La Opinión, and Diario Depor
+    // Fallback Queue must contain Sidemen, Football Ramble, La Opinión, and Diario Depor
     const fallbackCompanies = new Set(
       env.sheets['Fallback Queue']._rows.slice(1).map((r) => String(r[3] || '').trim())
     );
     for (const expectedCompany of [
       'Sidemen',
-      'The Set Pieces',
+      'Football Ramble',
       'La Opinión (US Hispanic)',
       'Diario Depor (Perú)',
     ]) {
