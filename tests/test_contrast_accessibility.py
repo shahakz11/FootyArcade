@@ -2781,7 +2781,35 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             encoding="utf-8",
         ) as f:
             theme_overrides_css = f.read()
-        self.assertIn(":is(.text-red-300, .text-red-400)", theme_overrides_css)
+        error_bridge_match = re.search(
+            r":root:not\(\[data-theme=['\"]dark['\"]\]\)\s*:is\(([^)]+)\)\s*\{[^}]*color:\s*var\(--fa-error-hex\)(?:\s*!important)?\s*(?:;|\})",
+            theme_overrides_css,
+        )
+        self.assertIsNotNone(
+            error_bridge_match,
+            "src/footy-ui/css/theme-overrides.css missing light-theme :is(...) error utility bridge mapping to var(--fa-error-hex)",
+        )
+        error_bridge_selectors = {
+            selector.strip()
+            for selector in error_bridge_match.group(1).split(",")
+            if selector.strip()
+        }
+        for expected_selector in (
+            ".text-red-300",
+            ".text-red-400",
+            ".text-rose-300",
+            ".text-rose-400",
+            ".text-error",
+            r".text-error\/80",
+            r".text-error\/85",
+            r".text-error\/90",
+            r".hover\:text-error:hover",
+        ):
+            self.assertIn(
+                expected_selector,
+                error_bridge_selectors,
+                f"Expected {expected_selector} in light-theme error utility bridge in theme-overrides.css",
+            )
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "accessibility-and-reflow.css"),

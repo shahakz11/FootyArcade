@@ -656,6 +656,7 @@ FootyUI.bootGamePermalink(
         valEl.className =
           'font-headline text-4xl sm:text-5xl text-negative-border tracking-wide tabular-nums';
         challengerCard.classList.add('border-negative');
+        FootyUI.shakeElement?.('challenger-card');
         if (!pnpActive) livesCtrl.loseLife();
         const msg = tr(
           'mol_wrong_toast',

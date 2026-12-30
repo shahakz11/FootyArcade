@@ -154,6 +154,16 @@
     'anyone_but',
   ];
 
+  const LATAM_LEAGUE_MODES = [
+    'top_transfers',
+    'transfer_destination',
+    'teammates',
+    'more_or_less',
+    'club_connect',
+    'player_chain',
+    'anyone_but',
+  ];
+
   const LEAGUE_MODES = {
     'premier-league': DOMESTIC_LEAGUE_MODES,
     'la-liga': DOMESTIC_LEAGUE_MODES,
@@ -162,6 +172,8 @@
     'serie-a': DOMESTIC_LEAGUE_MODES,
     bundesliga: DOMESTIC_LEAGUE_MODES,
     'ligue-1': DOMESTIC_LEAGUE_MODES,
+    brasileirao: LATAM_LEAGUE_MODES,
+    'copa-libertadores': LATAM_LEAGUE_MODES,
     // club_connect is structurally club-only and excluded from the international World Cup hub
     'world-cup': [
       'top_scorers',
@@ -232,22 +244,13 @@
     return lang === 'es' ? es : lang === 'pt' ? pt : en;
   }
 
-  const PT_LIVE_LEAGUE_HUBS = {
-    brasileirao: 'brasileirao',
-    'copa-libertadores': 'copa-libertadores',
-  };
-
   function resolveLeagueHubUrl(slug, langArg) {
     const lang = typeof langArg === 'string' ? langArg : langArg ? 'es' : getLang();
     if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) {
       return `${getLocalePrefix(lang)}/`;
     }
     if (lang === 'es') return `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`;
-    if (lang === 'pt') {
-      return Object.prototype.hasOwnProperty.call(PT_LIVE_LEAGUE_HUBS, slug)
-        ? `/pt/ligas/${PT_LIVE_LEAGUE_HUBS[slug]}/`
-        : `/leagues/${slug}/`;
-    }
+    if (lang === 'pt') return `/pt/ligas/${slug === 'world-cup' ? 'copa-do-mundo' : slug}/`;
     return `/leagues/${slug}/`;
   }
 
@@ -411,7 +414,7 @@
       .trim()
       .toLowerCase();
     if (!s) return '';
-    return s === 'mundial' ? 'world-cup' : s;
+    return s === 'mundial' || s === 'copa-do-mundo' ? 'world-cup' : s;
   }
 
   function getStaticLeagueSlug() {
