@@ -169,7 +169,7 @@
         </section>
 
         <!-- Lives & {{t.tpl_surrender_0aa676}} Bar -->
-        <section id="fa-lives-bar" class="flex items-start sm:items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg min-h-[136px] sm:min-h-0">
+        <section id="fa-lives-bar" class="flex items-start sm:items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
             <div class="flex items-center gap-2 sm:gap-3">
                 <div class="flex items-center gap-1.5 text-error" data-fa-heart>
                     <svg id="fa-heart-icon" class="w-5 h-5 sm:w-6 sm:h-6 text-error shrink-0 transition-transform" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
@@ -192,6 +192,9 @@
                 <button id="give-up-btn" class="text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-error transition-colors px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-container hover:bg-error/10 border border-white/5 cursor-pointer">{{t.tpl_give_up_749225}}</button>
                 <button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" {{t.tpl_title_local_2_player_pass_play}}>
                     <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span>{{t.tpl_pass_play}}
+                </button>
+                <button id="fa-oc-lobby-btn" type="button" class="fa-filter-chip fa-oc-lobby-btn" aria-label="{{t.oc_title}}" title="{{t.oc_title}}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8"/></svg><span>{{t.oc_title}}</span>
                 </button>
             </div>
         </section>

@@ -6628,6 +6628,17 @@ def _strip_daily_matchday_pill(html_text):
     )
 
 
+def _strip_open_challenge_lobby_btn(html_text):
+    """Strip pre-rendered #fa-oc-lobby-btn inherited from daily game templates."""
+    return re.sub(
+        r'\n?[ \t]*<button\b[^>]*\bid=["\']fa-oc-lobby-btn["\'][^>]*>.*?</button>',
+        "",
+        html_text,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
 def _strip_self_league_suggestion_link(html_text, current_path):
     """Remove self-link matching current_path inside inherited .fa-suggestions-leagues strip."""
 
@@ -6818,6 +6829,7 @@ def render_league_mode_page(
     html_text = _strip_daily_game_data(html_text)
     html_text = _strip_day_nav_links(html_text)
     html_text = _strip_daily_matchday_pill(html_text)
+    html_text = _strip_open_challenge_lobby_btn(html_text)
 
     # 1b. Promoted League x Mode pages unconditionally run in League Mode, so retain the
     # deferred static footy-league-mode.min.js script right after footy-permalink.min.js.
