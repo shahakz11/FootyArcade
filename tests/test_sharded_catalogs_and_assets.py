@@ -1752,12 +1752,13 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # and to 17.05 KB (+0.05 KB) for 3-digit ASSET_VERSION (?v=101+) and modulepreload chunk hash
         # gzip entropy headroom above main's 16.998 KB baseline (no HTML content growth),
         # and to 17.10 KB (+0.05 KB) for PR #1089 trilingual hreflang="pt-BR" + EN|ES|PT switcher on
-        # the 96 pilot game pages and "Portuguese" in Organization availableLanguage.
+        # the 96 pilot game pages and "Portuguese" in Organization availableLanguage,
+        # and to 17.15 KB (+0.05 KB) for the eager gameplay-only streak-core chunk modulepreload link.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            17.10,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.10 KB budget",
+            17.15,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.15 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -2002,10 +2003,15 @@ async function checkBundle(bundlePath, isEsm) {{
             0,
             "games/footy-shell.min.js must statically import shared core chunk(s) from ./chunks/",
         )
-        self.assertEqual(
-            shell_static_chunks,
-            ui_static_chunks,
-            f"games/footy-shell.min.js ({shell_static_chunks}) and games/footy-ui.min.js ({ui_static_chunks}) must share the exact same static core chunks",
+        self.assertTrue(
+            set(shell_static_chunks).issubset(set(ui_static_chunks)),
+            f"games/footy-shell.min.js ({shell_static_chunks}) static core chunks must be shared with games/footy-ui.min.js ({ui_static_chunks})",
+        )
+        gameplay_only_static_chunks = sorted(set(ui_static_chunks) - set(shell_static_chunks))
+        self.assertLessEqual(
+            len(gameplay_only_static_chunks),
+            1,
+            f"Expected at most 1 gameplay-only static chunk (streak-core) in games/footy-ui.min.js; got {gameplay_only_static_chunks}",
         )
         for feature in ("feedback", "settings"):
             self.assertTrue(
@@ -2088,6 +2094,8 @@ async function checkBundle(bundlePath, isEsm) {{
             "initStatsModal",
             "initChallenge",
             "CLUB_ALIASES",
+            "recordArcadeDailyPlay",
+            "recordYesterdayRepair",
         ):
             self.assertNotIn(
                 gameplay_token,

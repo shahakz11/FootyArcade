@@ -560,15 +560,29 @@ export function FootyStorage(gameId, opts) {
         ? { ...extra, guessHistory: extra.guessHistory.slice(-40) }
         : extra
       : null;
+    const preSaveFallback =
+      !isPersistentPack && archiveMode && !streakHooks?.y ? cloneMain(d) : null;
     d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
     save(d);
     if (isRepair) arcadeStreakUpdate = streakHooks?.r?.(today) || null;
-    else if (!isPersistentPack && archiveMode && !streakHooks?.y) {
-      loadStreakCore().then(
-        (m) =>
-          m?.isYesterdayArchivePlay?.(gameId, puzzleNum, today, extra) &&
-          m.recordYesterdayRepair?.(today)
-      );
+    else if (preSaveFallback) {
+      loadStreakCore().then((m) => {
+        if (!m?.isYesterdayArchivePlay?.(gameId, puzzleNum, today, extra)) return;
+        const preArcade = m.getArcadeStreakState?.() || null;
+        const upd = m.recordYesterdayRepair?.(today);
+        if (upd?.repaired && !upd.alreadyCounted && upd.current >= 3) {
+          runMilestoneHook((mh) =>
+            mh.e?.(recordDate, {
+              preSaveRecord: {
+                gameId: scopedGameId,
+                record: preSaveFallback,
+                arcadeStreak: preArcade,
+              },
+              repairedYesterday: true,
+            })
+          );
+        }
+      });
     }
     const result = withActiveStreak(arcadeStreakUpdate?.repaired ? load() : d);
     if (

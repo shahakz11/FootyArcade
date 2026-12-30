@@ -377,7 +377,10 @@ export function recordArcadeDailyPlay(referenceDate) {
   state.lastPlayedDate = today;
   state.best = Math.max(state.best, state.current);
   const saved = saveArcadeStreakState(state);
-  if (freezeUsed) _trackStreakEvent('streak_freeze_used', saved, yesterday, 'daily_play');
+  if (freezeUsed) {
+    _reconcileDailyGameStreaks(readAllDailyGameRecords(1), today);
+    _trackStreakEvent('streak_freeze_used', saved, yesterday, 'daily_play');
+  }
   if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
   return _emit(saved, {
     freezeUsed,
