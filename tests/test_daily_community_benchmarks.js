@@ -4636,6 +4636,245 @@ async function runTests() {
       `✓ 14. 50,000-row benchmark passed — Full: read=${fullEventsRowsRead} rows, write=${fullWriteRows} rows, time=${fullMs}ms | Incremental (+${DELTA_ROWS} delta): read=${incEventsRowsRead} rows, write=${incWriteRows} rows, time=${incMs}ms`
     );
   }
+
+  // ── Test 15: Cached get_daily_benchmarks bypasses ScriptLock; client sends participantId ──
+  {
+    const seedRows = [
+      [
+        'Timestamp',
+        'Event',
+        'Game ID',
+        'Puzzle Number',
+        'Score',
+        'Max Score',
+        'Won',
+        'Outcome',
+        'Solve Time Sec',
+        'Back In Time',
+        'Is Replay',
+        'League ID',
+        'Visitor ID',
+      ],
+    ];
+    for (let i = 0; i < 25; i++) {
+      seedRows.push([
+        `2026-12-27T00:${String(i).padStart(2, '0')}:00.000Z`,
+        'game_end',
+        'passport_fc',
+        42,
+        i < 20 ? 6 : 2,
+        6,
+        i < 20,
+        i < 20 ? 'win' : 'loss',
+        45,
+        false,
+        false,
+        '',
+        '',
+      ]);
+    }
+    const { sandbox, sheets, cacheStore } = createGasHarness(seedRows);
+    sandbox.runDailyBenchmarkRollup();
+    cacheStore.clear();
+    const benchSheet = sheets.get('Daily_Puzzle_Benchmarks');
+
+    let scriptLockCalls = 0;
+    let allowScriptLock = true;
+    sandbox.LockService.getScriptLock = () => {
+      scriptLockCalls += 1;
+      return {
+        tryLock: () => allowScriptLock,
+        releaseLock: () => {},
+      };
+    };
+
+    // 1. Cold cache miss populates ScriptCache and acquires ScriptLock once for rate limiting
+    const missRes = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'passport_fc',
+            puzzleNum: '42',
+            participantId: 'p_cache_hit_bench_1',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(missRes.status, 'success');
+    assert.strictEqual(missRes.ready, true);
+    assert.strictEqual(missRes.sampleCount, 25);
+    assert.strictEqual(scriptLockCalls, 1, 'Cold cache miss must check rate limit via ScriptLock');
+
+    // 2. Warm cache hit must NOT call LockService.getScriptLock() even when lock would fail
+    scriptLockCalls = 0;
+    allowScriptLock = false;
+    const readsBeforeHit = benchSheet.getReadCount();
+    const hitRes = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'passport_fc',
+            puzzleNum: '42',
+            participantId: 'p_cache_hit_bench_2',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(hitRes.status, 'success');
+    assert.strictEqual(hitRes.ready, true);
+    assert.strictEqual(hitRes.sampleCount, 25);
+    assert.strictEqual(
+      scriptLockCalls,
+      0,
+      'Cached get_daily_benchmarks hit must bypass LockService.getScriptLock()'
+    );
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeHit,
+      'Cached get_daily_benchmarks hit must not read sheet'
+    );
+
+    // 3. Uncached puzzle under ScriptLock contention still fails closed with zero sheet reads
+    const contendedMissRes = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'passport_fc',
+            puzzleNum: '43',
+            participantId: 'p_cache_hit_bench_2',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(contendedMissRes.status, 'rate_limited');
+    assert.strictEqual(contendedMissRes.scope, 'error');
+    assert.strictEqual(contendedMissRes.retryAfterSec, 60);
+    assert.strictEqual(
+      scriptLockCalls,
+      1,
+      'Uncached get_daily_benchmarks miss must still invoke ScriptLock rate limiter'
+    );
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeHit,
+      'Failed-closed get_daily_benchmarks miss must perform zero sheet reads'
+    );
+
+    // 4. Client fetchDailyBenchmark sends participantId (opts, localStorage, generated, and private-mode fallback)
+    const { pathToFileURL } = require('url');
+    const lazyUtils = await import(
+      `${pathToFileURL(path.join(ROOT, 'src/footy-ui/js/lazy-utils.js')).href}?pid_test=1`
+    );
+
+    const origFetch = global.fetch;
+    const origLocalStorage = global.localStorage;
+    const origSessionStorage = global.sessionStorage;
+    const capturedUrls = [];
+    const mockOkBench = (gameId, puzzleNum) => ({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          status: 'success',
+          ready: false,
+          gameId,
+          puzzleNum,
+          sampleCount: 0,
+          minSample: 20,
+        }),
+    });
+
+    try {
+      const memLocal = new Map();
+      global.sessionStorage = {
+        getItem: () => null,
+        setItem: () => {},
+      };
+      global.localStorage = {
+        getItem: (k) => (memLocal.has(k) ? memLocal.get(k) : null),
+        setItem: (k, v) => memLocal.set(k, String(v)),
+      };
+      global.fetch = (url) => {
+        capturedUrls.push(String(url));
+        const parsed = new URL(String(url));
+        return Promise.resolve(
+          mockOkBench(
+            parsed.searchParams.get('gameId'),
+            Number(parsed.searchParams.get('puzzleNum'))
+          )
+        );
+      };
+
+      // 4a. Explicit opts.participantId
+      await lazyUtils.fetchDailyBenchmark('passport_fc', 501, {
+        participantId: 'p_explicit_bench_1',
+      });
+      assert.strictEqual(
+        new URL(capturedUrls[0]).searchParams.get('participantId'),
+        'p_explicit_bench_1',
+        'fetchDailyBenchmark must honor explicit opts.participantId'
+      );
+
+      // 4b. Existing localStorage fa_oc_participant_id
+      memLocal.set('fa_oc_participant_id', 'p_stored_browser_99');
+      await lazyUtils.fetchDailyBenchmark('passport_fc', 502);
+      assert.strictEqual(
+        new URL(capturedUrls[1]).searchParams.get('participantId'),
+        'p_stored_browser_99',
+        'fetchDailyBenchmark must reuse localStorage fa_oc_participant_id'
+      );
+
+      // 4c. Empty localStorage generates and persists p_ ID
+      memLocal.clear();
+      await lazyUtils.fetchDailyBenchmark('passport_fc', 503);
+      const generatedPid = new URL(capturedUrls[2]).searchParams.get('participantId');
+      assert.match(
+        generatedPid,
+        /^p_[a-zA-Z0-9_-]{4,62}$/,
+        'fetchDailyBenchmark must generate a valid p_ participantId when missing'
+      );
+      assert.strictEqual(
+        memLocal.get('fa_oc_participant_id'),
+        generatedPid,
+        'fetchDailyBenchmark must persist generated participantId under fa_oc_participant_id'
+      );
+
+      // 4d. Blocked localStorage (private browsing) falls back to a stable per-session in-memory p_ ID
+      global.localStorage = {
+        getItem: () => {
+          throw new Error('SecurityError: storage blocked');
+        },
+        setItem: () => {
+          throw new Error('SecurityError: storage blocked');
+        },
+      };
+      await lazyUtils.fetchDailyBenchmark('passport_fc', 504);
+      await lazyUtils.fetchDailyBenchmark('passport_fc', 505);
+      const fallbackPid1 = new URL(capturedUrls[3]).searchParams.get('participantId');
+      const fallbackPid2 = new URL(capturedUrls[4]).searchParams.get('participantId');
+      assert.match(
+        fallbackPid1,
+        /^p_[a-zA-Z0-9_-]{4,62}$/,
+        'Private-browsing fallback must still send a valid p_ participantId'
+      );
+      assert.strictEqual(
+        fallbackPid1,
+        fallbackPid2,
+        'Private-browsing fallback must reuse the same per-session in-memory participantId'
+      );
+    } finally {
+      global.fetch = origFetch;
+      global.localStorage = origLocalStorage;
+      global.sessionStorage = origSessionStorage;
+    }
+
+    console.log(
+      '✓ 15. Cached get_daily_benchmarks bypasses ScriptLock and client fetchDailyBenchmark sends participantId'
+    );
+  }
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 

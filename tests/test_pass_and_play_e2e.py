@@ -267,7 +267,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     with self.subTest(locale=locale, mode=mode):
                         page.goto(
                             self.url_for(f"{prefix}{mode}.html?mode=pass-and-play"),
-                            wait_until="domcontentloaded",
+                            wait_until="load",
                         )
                         _assert_setup_visible_and_onboarding_suppressed(page)
                         # Verify default Current Puzzle is selected (packSlug == "")
