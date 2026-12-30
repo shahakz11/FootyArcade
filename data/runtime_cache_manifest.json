@@ -42,11 +42,11 @@
   "bundles": {
     "games/footy-ui.min.js": "86f4da19cd6ef573",
     "games/footy-shell.min.js": "ae4b5293b1e36148",
-    "games/footy-ui.min.css": "4e5733c904235b11",
-    "games/footy-lobby-critical.min.css": "11c4f87e3ac3b644",
-    "games/footy-ui-deferred.min.css": "d62ecf3e1e8ed84d",
+    "games/footy-ui.min.css": "3c3a53f4fe9e4db6",
+    "games/footy-lobby-critical.min.css": "e1f4a817a8dc551d",
+    "games/footy-ui-deferred.min.css": "394224cb4a3d0ceb",
     "games/footy-lobby-deferred.min.css": "8765c67cb8de06a8",
-    "games/footy-gameplay-deferred.min.css": "861b871b98133b95",
+    "games/footy-gameplay-deferred.min.css": "9fed38a288dcd8c1",
     "games/footy-i18n.en.min.js": "7adb24ad55b51ba6",
     "games/footy-i18n.es.min.js": "5c16a8673efadbe4",
     "games/footy-i18n.pt.min.js": "b13909c0758cef1d",
@@ -63,5 +63,5 @@
     "games/footy-pass-and-play.min.js": "8f6c922344b7203e",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "fb9987a1ab9f5935"
+  "runtimeFingerprint": "df678256eae9c920"
 }

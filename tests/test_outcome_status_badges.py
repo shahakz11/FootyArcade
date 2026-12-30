@@ -126,8 +126,8 @@ class TestOutcomeStatusBadges(unittest.TestCase):
         self.assertIn(">Fallado</span>", out["esMissed"])
 
     def test_css_defines_badge_and_forced_colors_rules(self):
-        """Verify games/footy-ui.css defines pill, compact, semantic, and forced-colors styles."""
-        css_path = os.path.join(ROOT_DIR, "games", "footy-ui.css")
+        """Verify games/footy-gameplay-deferred.css defines pill, compact, semantic, and forced-colors styles."""
+        css_path = os.path.join(ROOT_DIR, "games", "footy-gameplay-deferred.css")
         with open(css_path, encoding="utf-8") as fh:
             css = fh.read()
 

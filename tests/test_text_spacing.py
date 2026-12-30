@@ -144,13 +144,14 @@ class TestTextSpacing(unittest.TestCase):
         self.assertIn("min-width: 0", wrap_body)
 
         # Requirement 5: .fa-outcome-badge and .fa-outcome-badge__label wrap instead of clipping
-        badge_match = re.search(r"(?m)^\.fa-outcome-badge\s*\{([^}]+)\}", css)
+        gameplay_css = read_file("games/footy-gameplay-deferred.css")
+        badge_match = re.search(r"(?m)^\.fa-outcome-badge\s*\{([^}]+)\}", gameplay_css)
         self.assertIsNotNone(badge_match, ".fa-outcome-badge rule missing")
         badge_body = badge_match.group(1)
         self.assertNotIn("white-space: nowrap", badge_body)
         self.assertIn("white-space: normal", badge_body)
 
-        label_match = re.search(r"(?m)^\.fa-outcome-badge__label\s*\{([^}]+)\}", css)
+        label_match = re.search(r"(?m)^\.fa-outcome-badge__label\s*\{([^}]+)\}", gameplay_css)
         self.assertIsNotNone(label_match, ".fa-outcome-badge__label rule missing")
         label_body = label_match.group(1)
         self.assertNotIn("overflow: hidden", label_body)
