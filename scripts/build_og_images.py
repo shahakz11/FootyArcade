@@ -740,7 +740,34 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             )
         )
 
-    # 5. Lusophone PT-BR entity hub cards (5 clubs + 2 nations)
+    # 5. Lusophone PT-BR entity directory & hub cards (2 directory indexes + 5 clubs + 2 nations)
+    written.append(
+        render_og_card(
+            title="Clubes de Futebol PT-BR",
+            subtitle="Flamengo, Palmeiras, Benfica, FC Porto e Sporting CP com dados do Transfermarkt.",
+            badge="DIRETÓRIO DE CLUBES · PT-BR",
+            chips=["5 Clubes Verificados", "Transfermarkt EUR", "Passaporte FC"],
+            cta="EXPLORAR CLUBES →",
+            accent_hex="#f59e0b",
+            domain_label="playmaker.best/pt/clubes/",
+            out_path=og_dir / "hub-clubs-pt.png",
+            logo=logo,
+        )
+    )
+    written.append(
+        render_og_card(
+            title="Seleções em Português",
+            subtitle="Seleção Brasileira (5★) e Seleção de Portugal com transferências recordes e lendas.",
+            badge="SELEÇÕES · PT-BR",
+            chips=["Brasil & Portugal", "Transfermarkt EUR", "Copa 2026"],
+            cta="EXPLORAR SELEÇÕES →",
+            accent_hex="#39ff14",
+            domain_label="playmaker.best/pt/selecoes/",
+            out_path=og_dir / "hub-nations-pt.png",
+            logo=logo,
+        )
+    )
+
     for club in CLUB_HUB_CONFIGS:
         slug = club["slug"]
         if slug not in PT_ENTITY_COPY:
