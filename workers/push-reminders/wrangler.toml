@@ -1,10 +1,7 @@
 name = "playmaker-push-reminders"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
-
-routes = [
-  { pattern = "push.playmaker.best", custom_domain = true, zone_name = "playmaker.best" }
-]
+workers_dev = true
 
 [observability]
 enabled = true
@@ -26,5 +23,37 @@ database_name = "playmaker-push-reminders"
 migrations_dir = "migrations"
 
 [vars]
+VAPID_SUBJECT = "mailto:support@playmaker.best"
+ALLOWED_ORIGINS = "https://playmaker.best,https://www.playmaker.best"
+
+# Optional custom-domain deployment environment once playmaker.best is onboarded to Cloudflare DNS.
+# Enable via `wrangler deploy --env custom_domain` or repository variable PUSH_WORKER_USE_CUSTOM_DOMAIN=true.
+[env.custom_domain]
+name = "playmaker-push-reminders"
+workers_dev = false
+routes = [
+  { pattern = "push.playmaker.best", custom_domain = true, zone_name = "playmaker.best" }
+]
+
+[env.custom_domain.observability]
+enabled = true
+
+[env.custom_domain.observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[env.custom_domain.observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+[env.custom_domain.triggers]
+crons = ["*/15 * * * *"]
+
+[[env.custom_domain.d1_databases]]
+binding = "PUSH_DB"
+database_name = "playmaker-push-reminders"
+migrations_dir = "migrations"
+
+[env.custom_domain.vars]
 VAPID_SUBJECT = "mailto:support@playmaker.best"
 ALLOWED_ORIGINS = "https://playmaker.best,https://www.playmaker.best"

@@ -47,6 +47,7 @@ RULESETS_DIR = REPO_ROOT / ".github" / "rulesets"
 MAIN_RULESET_PATH = RULESETS_DIR / "main-branch-protection.json"
 DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
+DEPLOY_PUSH_WORKER_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy_push_worker.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
@@ -4172,6 +4173,7 @@ jobs:
             ("github-actions", "/"),
             ("npm", "/"),
             ("npm", "/video_engine"),
+            ("npm", "/workers/push-reminders"),
             ("pip", "/"),
             ("pre-commit", "/"),
         )
@@ -4279,6 +4281,7 @@ jobs:
             ".github/dependabot.yml",
             "github-actions",
             "/video_engine",
+            "/workers/push-reminders",
             "pip",
             "pre-commit",
         ):
@@ -6867,6 +6870,122 @@ class TestB(unittest.TestCase):
             rc = check_league_drift(REPO_ROOT)
         self.assertEqual(rc, 1)
         self.assertIn("leagues/europa-league/more-or-less/index.html", stderr.getvalue())
+
+    def test_deploy_push_worker_workflow_invariants(self):
+        self.assertTrue(
+            DEPLOY_PUSH_WORKER_WORKFLOW_PATH.is_file(),
+            ".github/workflows/deploy_push_worker.yml must exist",
+        )
+        workflow_text = DEPLOY_PUSH_WORKER_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertTrue(
+            _workflow_triggers_on_pull_request(workflow_text),
+            "deploy_push_worker.yml must declare a pull_request trigger",
+        )
+        self.assertRegex(
+            workflow_text,
+            r"(?m)^permissions:\s*\n\s+contents:\s+read\s*$",
+            "deploy_push_worker.yml must keep top-level permissions set to contents: read",
+        )
+        self.assertNotIn(
+            "npx --yes",
+            workflow_text,
+            "deploy_push_worker.yml must not run floating npx --yes commands",
+        )
+        self.assertNotIn(
+            "wrangler@4",
+            workflow_text,
+            "deploy_push_worker.yml must not invoke floating wrangler@4",
+        )
+        self.assertNotIn(
+            "wrangler secret put",
+            workflow_text,
+            "deploy_push_worker.yml must use atomic wrangler secret bulk",
+        )
+
+        jobs = _parse_workflow_job_blocks(workflow_text)
+        self.assertIn("validate", jobs, "deploy_push_worker.yml must define a validate job")
+        self.assertIn("deploy", jobs, "deploy_push_worker.yml must define a deploy job")
+
+        validate_block = jobs["validate"]
+        self.assertNotIn(
+            "secrets.",
+            validate_block,
+            "deploy_push_worker.yml validate job must not access repository secrets",
+        )
+        for expected in (
+            "./.github/actions/setup-node-cached",
+            "workers/push-reminders/package-lock.json",
+            "node tests/test_web_push_reminders.js",
+            "node scripts/verify_push_config.js --require-worker-provisioned",
+            "node scripts/lint_push_migrations.js",
+            "wrangler d1 migrations apply playmaker-push-reminders --local",
+            "wrangler deploy --dry-run",
+        ):
+            self.assertIn(
+                expected,
+                validate_block,
+                f"deploy_push_worker.yml validate job must include {expected!r}",
+            )
+
+        deploy_block = jobs["deploy"]
+        self.assertIn(
+            "needs: validate",
+            deploy_block,
+            "deploy_push_worker.yml deploy job must be gated by needs: validate",
+        )
+        self.assertIn(
+            "./.github/actions/setup-node-cached",
+            deploy_block,
+            "deploy_push_worker.yml deploy job must use ./.github/actions/setup-node-cached",
+        )
+        self.assertIn(
+            "inputs.verify_only",
+            deploy_block,
+            "deploy_push_worker.yml deploy job must preserve verify_only dispatch mode",
+        )
+        dry_run_idx = deploy_block.find("wrangler deploy --dry-run")
+        migrate_idx = deploy_block.find(
+            "wrangler d1 migrations apply playmaker-push-reminders --remote"
+        )
+        deploy_idx = deploy_block.find("wrangler deploy 2>&1")
+        secret_idx = deploy_block.find("wrangler secret bulk")
+        smoke_idx = deploy_block.find("/api/push/health")
+        self.assertGreater(dry_run_idx, -1, "deploy job must run wrangler deploy --dry-run")
+        self.assertGreater(migrate_idx, dry_run_idx, "dry-run must execute before D1 migrations")
+        self.assertGreater(
+            deploy_idx, migrate_idx, "wrangler deploy must execute after D1 migrations"
+        )
+        self.assertGreater(secret_idx, deploy_idx, "wrangler secret bulk must execute after deploy")
+        self.assertGreater(
+            smoke_idx, secret_idx, "live endpoint smoke tests must run after secret sync"
+        )
+
+        worker_pkg = json.loads(
+            (REPO_ROOT / "workers" / "push-reminders" / "package.json").read_text(encoding="utf-8")
+        )
+        wrangler_ver = worker_pkg.get("devDependencies", {}).get("wrangler", "")
+        self.assertRegex(
+            wrangler_ver,
+            r"^\d+\.\d+\.\d+$",
+            "workers/push-reminders/package.json must pin an exact wrangler version",
+        )
+        self.assertTrue(
+            (REPO_ROOT / "workers" / "push-reminders" / "package-lock.json").is_file(),
+            "workers/push-reminders/package-lock.json must exist",
+        )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            "deploy_push_worker.yml",
+            "node tests/test_web_push_reminders.js",
+            "npm run check:deploy",
+            "npm run dry-run",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for push worker validation",
+            )
 
 
 if __name__ == "__main__":
