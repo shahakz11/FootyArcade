@@ -35,15 +35,16 @@ import re
 from urllib.parse import quote as url_quote
 
 from scripts.build_geo_surfaces import format_lives_label, load_seo_metadata
-from scripts.i18n_es import (
-    translate_match_round,
-    translate_nationality_es,
-    translate_position_es,
-)
+from scripts.i18n_es import translate_nationality_es
 from scripts.i18n_locale import (
     get_locale_config,
     get_locale_dir,
     get_locale_route,
+    normalize_locale_code,
+    translate_formation,
+    translate_match_round,
+    translate_nationality,
+    translate_position,
 )
 from scripts.jsonld_graph import (
     DATE_PUBLISHED,
@@ -63,7 +64,6 @@ from scripts.league_mode_pt_content import (
     build_howto_pt,
     build_tactics_pt,
     build_title_and_desc_pt,
-    localize_table_headers_pt,
 )
 from scripts.league_mode_expansion_data import (
     EXPANSION_MODES,
@@ -1261,40 +1261,52 @@ def _mode_unit(league_slug, mode, is_es):
     return mode["unit_es"] if is_es else mode["unit_en"]
 
 
-def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lang=None):
+def _build_mode_record_table(root_dir, league_slug, game_id, records, lang="en"):
     """Build verified Transfermarkt record table (title, headers, rows) for <article>."""
-    effective_lang = lang or ("es" if is_es else "en")
+    code = normalize_locale_code(lang)
+    is_es = code == "es"
+    is_pt = code == "pt"
     lmeta = LEAGUE_META[league_slug]
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
-    award = lmeta["award_es"] if is_es else lmeta["award_en"]
+    lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
+    award = lmeta["award_pt"] if is_pt else (lmeta["award_es"] if is_es else lmeta["award_en"])
     prep_es = lmeta["prep_es"]
+    prep_pt = lmeta["prep_pt"]
 
     if game_id in EXPANSION_MODES:
         puzzles = _load_pack_puzzles(root_dir, league_slug, game_id)
-        return build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es)
+        return build_expansion_record_table(puzzles, league_slug, lmeta, game_id, lang=code)
 
     if game_id == "top_scorers":
         if league_slug == "world-cup":
             wc_scorers = records.get("wc_scorers", [])
             title = (
-                "Archivo Verificado de Botas de Oro del Mundial (1998–2022)"
-                if is_es
-                else "Verified World Cup Golden Boot Archive (1998–2022)"
+                "Arquivo Verificado de Chuteiras de Ouro da Copa do Mundo (1998–2022)"
+                if is_pt
+                else (
+                    "Archivo Verificado de Botas de Oro del Mundial (1998–2022)"
+                    if is_es
+                    else "Verified World Cup Golden Boot Archive (1998–2022)"
+                )
             )
             headers = (
-                ("Torneo", "Bota de Oro", "Selección", "Goles (PJ)")
-                if is_es
-                else ("Tournament", "Golden Boot Leader", "Nation", "Goals (Apps)")
+                ("Torneio", "Artilheiro da Copa", "Seleção", "Gols (Jogos)")
+                if is_pt
+                else (
+                    ("Torneo", "Bota de Oro", "Selección", "Goles (PJ)")
+                    if is_es
+                    else ("Tournament", "Golden Boot Leader", "Nation", "Goals (Apps)")
+                )
             )
             rows = []
             for entry in wc_scorers:
                 top = entry["scorers"][0]
                 t_label = entry["selected_target"].replace(
-                    "FIFA World Cup ", "Mundial " if is_es else "World Cup "
+                    "FIFA World Cup ",
+                    "Copa do Mundo " if is_pt else ("Mundial " if is_es else "World Cup "),
                 )
                 nation_label = top.get("nationality") or top.get("club_name", "")
-                if is_es:
-                    nation_label = translate_nationality_es(nation_label)
+                if is_es or is_pt:
+                    nation_label = translate_nationality(nation_label, code)
                 rows.append(
                     (
                         t_label,
@@ -1307,14 +1319,22 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
 
         puzzles = _load_pack_puzzles(root_dir, league_slug, "top_scorers")
         title = (
-            f"Líderes Verificados de {award} {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} {award} Season Leaders (Transfermarkt)"
+            f"Artilheiros Verificados {prep_pt} {lname} ({award}, Transfermarkt)"
+            if is_pt
+            else (
+                f"Líderes Verificados de {award} {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} {award} Season Leaders (Transfermarkt)"
+            )
         )
         headers = (
-            ("Temporada", "Líder Goleador", "Club", "Goles (PJ)")
-            if is_es
-            else ("Season", "Top Scorer", "Club", "Goals (Apps)")
+            ("Temporada", "Artilheiro", "Clube", "Gols (Jogos)")
+            if is_pt
+            else (
+                ("Temporada", "Líder Goleador", "Club", "Goles (PJ)")
+                if is_es
+                else ("Season", "Top Scorer", "Club", "Goals (Apps)")
+            )
         )
         rows = []
         for p in puzzles[:8]:
@@ -1343,14 +1363,22 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
         puzzles = _load_pack_puzzles(root_dir, league_slug, "top_transfers")
         if league_slug == "world-cup":
             title = (
-                "Récords Verificados de Traspasos por Selección Mundialista"
-                if is_es
-                else "Verified Record Transfers by World Cup Nation"
+                "Transferências Recordes Verificadas por Seleção da Copa do Mundo"
+                if is_pt
+                else (
+                    "Récords Verificados de Traspasos por Selección Mundialista"
+                    if is_es
+                    else "Verified Record Transfers by World Cup Nation"
+                )
             )
             headers = (
-                ("Selección", "Jugador Récord", "Traspaso", "Coste (€)", "Año")
-                if is_es
-                else ("Nation", "Record Player", "Transfer Path", "Fee (€)", "Year")
+                ("Seleção", "Jogador Recorde", "Transferência", "Valor (€)", "Ano")
+                if is_pt
+                else (
+                    ("Selección", "Jugador Récord", "Traspaso", "Coste (€)", "Año")
+                    if is_es
+                    else ("Nation", "Record Player", "Transfer Path", "Fee (€)", "Year")
+                )
             )
             # Prefer champion nations first, then highest-fee distinct nations
             champ_rows = records.get("champion_transfer_rows") or []
@@ -1359,7 +1387,7 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
             for r in champ_rows[:8]:
                 nation = r["nation"]
                 seen_nations.add(nation)
-                nation_label = translate_nationality_es(nation) if is_es else nation
+                nation_label = translate_nationality(nation, code) if (is_es or is_pt) else nation
                 rows.append(
                     (
                         nation_label,
@@ -1378,7 +1406,9 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
                         continue
                     t0 = transfers[0]
                     seen_nations.add(nation)
-                    nation_label = translate_nationality_es(nation) if is_es else nation
+                    nation_label = (
+                        translate_nationality(nation, code) if (is_es or is_pt) else nation
+                    )
                     rows.append(
                         (
                             nation_label,
@@ -1393,14 +1423,22 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
             return title, headers, rows
 
         title = (
-            f"Fichajes Récord Verificados por Club {prep_es} {lname}"
-            if is_es
-            else f"Verified {lname} Club Record Transfers (Transfermarkt)"
+            f"Contratações Recordes Verificadas por Clube {prep_pt} {lname}"
+            if is_pt
+            else (
+                f"Fichajes Récord Verificados por Club {prep_es} {lname}"
+                if is_es
+                else f"Verified {lname} Club Record Transfers (Transfermarkt)"
+            )
         )
         headers = (
-            ("Club", "Fichaje Récord", "Procedencia", "Coste (€)", "Año")
-            if is_es
-            else ("Club", "Record Signing", "From Club", "Fee (€)", "Year")
+            ("Clube", "Contratação Recorde", "Clube de Origem", "Valor (€)", "Ano")
+            if is_pt
+            else (
+                ("Club", "Fichaje Récord", "Procedencia", "Coste (€)", "Año")
+                if is_es
+                else ("Club", "Record Signing", "From Club", "Fee (€)", "Year")
+            )
         )
         club_records = []
         for p in puzzles:
@@ -1480,14 +1518,22 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
                     picked_names.add(cname)
             puzzles = picked
         title = (
-            f"Rangos de Fichajes Verificados en Conexión de Clubes {prep_es} {lname}"
-            if is_es
-            else f"Verified {lname} Club Connect Signing Ranges (Transfermarkt)"
+            f"Faixas de Contratações Verificadas em Conexão de Clubes {prep_pt} {lname}"
+            if is_pt
+            else (
+                f"Rangos de Fichajes Verificados en Conexión de Clubes {prep_es} {lname}"
+                if is_es
+                else f"Verified {lname} Club Connect Signing Ranges (Transfermarkt)"
+            )
         )
         headers = (
-            ("Club", "Pista #1 (Menor)", "Pista #5 (Mayor)", "Rango de Años")
-            if is_es
-            else ("Club", "Clue #1 (Lowest)", "Clue #5 (Highest)", "Year Span")
+            ("Clube", "Pista #1 (Menor)", "Pista #5 (Maior)", "Período")
+            if is_pt
+            else (
+                ("Club", "Pista #1 (Menor)", "Pista #5 (Mayor)", "Rango de Años")
+                if is_es
+                else ("Club", "Clue #1 (Lowest)", "Clue #5 (Highest)", "Year Span")
+            )
         )
         rows = []
         for p in puzzles[:10]:
@@ -1535,23 +1581,27 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
             if len(ucl_unique) >= 12:
                 puzzles = ucl_unique
         title = (
-            f"Cruces Verificados de Esto y Aquello {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} This & That Grid Intersections (Transfermarkt)"
+            f"Cruzamentos Verificados de Isso e Aquilo {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Cruces Verificados de Esto y Aquello {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} This & That Grid Intersections (Transfermarkt)"
+            )
         )
         headers = (
-            ("Criterio A", "Criterio B", "Jugadores Válidos", "Ejemplos Verificados")
-            if is_es
-            else ("Criterion A", "Criterion B", "Valid Players", "Verified Examples")
+            ("Critério A", "Critério B", "Jogadores Válidos", "Exemplos Verificados")
+            if is_pt
+            else (
+                ("Criterio A", "Criterio B", "Jugadores Válidos", "Ejemplos Verificados")
+                if is_es
+                else ("Criterion A", "Criterion B", "Valid Players", "Verified Examples")
+            )
         )
         rows = []
         seen_pairs = set()
-        stmt_a_key = (
-            f"statement_a_{effective_lang}" if effective_lang in ("es", "pt") else "statement_a"
-        )
-        stmt_b_key = (
-            f"statement_b_{effective_lang}" if effective_lang in ("es", "pt") else "statement_b"
-        )
+        stmt_a_key = f"statement_a_{code}" if code in ("es", "pt") else "statement_a"
+        stmt_b_key = f"statement_b_{code}" if code in ("es", "pt") else "statement_b"
         for p in puzzles:
             pdata = p.get("data", {})
             st_a = pdata.get(stmt_a_key) or pdata.get("statement_a", "")
@@ -1570,14 +1620,22 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
     if game_id == "player_chain":
         puzzles = _load_pack_puzzles(root_dir, league_slug, "player_chain")
         title = (
-            f"Cadenas de Trayectoria Verificadas {prep_es} {lname} (Transfermarkt)"
-            if is_es
-            else f"Verified {lname} Player Chain Career Paths (Transfermarkt)"
+            f"Cadeias de Carreira Verificadas {prep_pt} {lname} (Transfermarkt)"
+            if is_pt
+            else (
+                f"Cadenas de Trayectoria Verificadas {prep_es} {lname} (Transfermarkt)"
+                if is_es
+                else f"Verified {lname} Player Chain Career Paths (Transfermarkt)"
+            )
         )
         headers = (
-            ("Jugador Misterioso", "País · Posición", "Pasos", "Cadena de Clubes Verificada")
-            if is_es
-            else ("Mystery Player", "Nation · Position", "Steps", "Verified Club Chain")
+            ("Jogador Misterioso", "País · Posição", "Passos", "Cadeia de Clubes Verificada")
+            if is_pt
+            else (
+                ("Jugador Misterioso", "País · Posición", "Pasos", "Cadena de Clubes Verificada")
+                if is_es
+                else ("Mystery Player", "Nation · Position", "Steps", "Verified Club Chain")
+            )
         )
         rows = []
         seen_targets = set()
@@ -1589,12 +1647,14 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
             seen_targets.add(target)
             nat = pdata.get("target_nationality", "")
             pos = pdata.get("target_position", "")
-            if is_es:
-                nat = translate_nationality_es(nat)
-                pos = translate_position_es(pos)
+            if is_es or is_pt:
+                nat = translate_nationality(nat, code)
+                pos = translate_position(pos, code)
             steps = pdata.get("steps") or []
             clubs = [
-                translate_nationality_es(s.get("club", "")) if is_es else s.get("club", "")
+                translate_nationality(s.get("club", ""), code)
+                if (is_es or is_pt)
+                else s.get("club", "")
                 for s in steps
                 if s.get("club")
             ]
@@ -1615,22 +1675,32 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
     if league_slug == "world-cup":
         wc_linem = records.get("wc_linem", [])
         title = (
-            "Partidos Clásicos Verificados en Once Inicial del Mundial (2006–2022)"
-            if is_es
-            else "Verified World Cup Classic Lineups Archive (2006–2022)"
+            "Partidas Clássicas Verificadas em Escalação da Copa do Mundo (2006–2022)"
+            if is_pt
+            else (
+                "Partidos Clásicos Verificados en Once Inicial del Mundial (2006–2022)"
+                if is_es
+                else "Verified World Cup Classic Lineups Archive (2006–2022)"
+            )
         )
         headers = (
-            ("Año", "Ronda", "Partido", "Marcador", "Estadio")
-            if is_es
-            else ("Year", "Round", "Fixture", "Score", "Venue")
+            ("Ano", "Fase", "Partida", "Placar", "Estádio")
+            if is_pt
+            else (
+                ("Año", "Ronda", "Partido", "Marcador", "Estadio")
+                if is_es
+                else ("Year", "Round", "Fixture", "Score", "Venue")
+            )
         )
         rows = [
             (
                 str(m["season"]),
-                translate_match_round(m.get("round", ""), "es") if is_es else m.get("round", ""),
+                translate_match_round(m.get("round", ""), code)
+                if (is_es or is_pt)
+                else m.get("round", ""),
                 (
-                    f"{translate_nationality_es(m['home_club_name'])} vs {translate_nationality_es(m['away_club_name'])}"
-                    if is_es
+                    f"{translate_nationality(m['home_club_name'], code)} vs {translate_nationality(m['away_club_name'], code)}"
+                    if (is_es or is_pt)
                     else f"{m['home_club_name']} vs {m['away_club_name']}"
                 ),
                 f"{m['home_club_score']}–{m['away_club_score']}",
@@ -1642,14 +1712,22 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
 
     puzzles = _load_pack_puzzles(root_dir, league_slug, "linem_up")
     title = (
-        f"Alineaciones Históricas Verificadas {prep_es} {lname} (Transfermarkt)"
-        if is_es
-        else f"Verified {lname} Historic Match Lineups (Transfermarkt)"
+        f"Escalações Históricas Verificadas {prep_pt} {lname} (Transfermarkt)"
+        if is_pt
+        else (
+            f"Alineaciones Históricas Verificadas {prep_es} {lname} (Transfermarkt)"
+            if is_es
+            else f"Verified {lname} Historic Match Lineups (Transfermarkt)"
+        )
     )
     headers = (
-        ("Fecha", "Partido", "Marcador", "Formaciones")
-        if is_es
-        else ("Date", "Fixture", "Score", "Formations")
+        ("Data", "Partida", "Placar", "Formações")
+        if is_pt
+        else (
+            ("Fecha", "Partido", "Marcador", "Formaciones")
+            if is_es
+            else ("Date", "Fixture", "Score", "Formations")
+        )
     )
     rows = []
     seen_clashes = set()
@@ -1662,12 +1740,17 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lan
         if clash in seen_clashes:
             continue
         seen_clashes.add(clash)
+        home_form = pdata.get("home_club_formation", "–")
+        away_form = pdata.get("away_club_formation", "–")
+        if is_pt:
+            home_form = translate_formation(home_form, "pt")
+            away_form = translate_formation(away_form, "pt")
         rows.append(
             (
                 str(pdata.get("date", "")),
                 clash,
                 f"{pdata.get('home_club_score', 0)}–{pdata.get('away_club_score', 0)}",
-                f"{pdata.get('home_club_formation', '–')} vs {pdata.get('away_club_formation', '–')}",
+                f"{home_form} vs {away_form}",
             )
         )
         if len(rows) >= 8:
@@ -5036,21 +5119,13 @@ def _render_jsonld(
     )
     home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
     leagues_crumb = "Ligas" if (is_es or is_pt) else "Leagues"
-    breadcrumb_nodes = (
-        [
-            (home_crumb, home_url),
-            (leagues_crumb, leagues_url),
-            (f"{lname} · {mname}", canonical_url),
-        ]
-        if is_pt
-        else [
-            (home_crumb, home_url),
-            (leagues_crumb, leagues_url),
-            (lname, hub_url),
-            (leaf_label, canonical_url),
-        ]
-    )
-    og_img_lang = "es" if is_es else "en"
+    breadcrumb_nodes = [
+        (home_crumb, home_url),
+        (leagues_crumb, leagues_url),
+        (lname, hub_url),
+        (leaf_label, canonical_url),
+    ]
+    og_img_lang = code
 
     graph = [
         build_organization_node(games=games, lang=code),
@@ -5971,7 +6046,7 @@ def _render_editorial_article(
         cov_label = "Cobertura Verificada:"
         cov_text = f"{pack_total} {unit} verificados no Transfermarkt (junho de 2026)."
         links_html = (
-            f'<a href="{hub_href}" class="text-accent hover:underline font-bold">Todas as Ligas PT-BR</a>'
+            f'<a href="{hub_href}" class="text-accent hover:underline font-bold">Hub {html_lib.escape(lname)}</a>'
             ' <span aria-hidden="true">·</span> '
             f'<a href="{base_game_href}" class="text-accent hover:underline font-bold">{html_lib.escape(mname)} Diário</a>'
             ' <span aria-hidden="true">·</span> '
@@ -6731,29 +6806,36 @@ def render_league_mode_page(
     canonical_url = f"{SITE_URL}{canonical_path}"
     asset_prefix = "../" * (int(locale_cfg.get("assetDepth", 1)) + 2)
 
+    table_title, table_headers, table_rows = _build_mode_record_table(
+        root_dir=root_dir,
+        league_slug=league_slug,
+        game_id=game_id,
+        records=records,
+        lang=code,
+    )
+
     if is_pt:
         title, desc = build_title_and_desc_pt(league_slug, lmeta, mode, pack_total)
-        table_title_raw, table_headers_en, table_rows = _build_mode_record_table(
-            root_dir=root_dir,
+        faqs = build_faqs_pt(league_slug, lmeta, mode, records, pack_total, lives_label)
+        tactics_pt = build_tactics_pt(league_slug, lmeta, mode, pack_total)
+        gate_errors = validate_league_mode_quality_gate(
             league_slug=league_slug,
             game_id=game_id,
-            records=records,
-            is_es=False,
+            pack_total=pack_total,
+            table_rows=table_rows,
+            table_headers=table_headers,
+            tactics_pt=tactics_pt,
+            faqs_pt=faqs,
             lang="pt",
         )
-        table_title = f"Registros Verificados · {lmeta['name_pt']} {mode['name_pt']}"
-        table_headers = localize_table_headers_pt(table_headers_en)
-        faqs = build_faqs_pt(league_slug, lmeta, mode, records, pack_total, lives_label)
+        if gate_errors:
+            raise ValueError(
+                f"League x Mode quality gate failed for {league_slug}/{game_id} (pt): "
+                + "; ".join(gate_errors)
+            )
         howto = build_howto_pt(lmeta, mode, pack_total, lives_label)
     else:
         title, desc = _build_title_and_desc(league_slug, mode, pack_total, is_es=is_es)
-        table_title, table_headers, table_rows = _build_mode_record_table(
-            root_dir=root_dir,
-            league_slug=league_slug,
-            game_id=game_id,
-            records=records,
-            is_es=is_es,
-        )
         faqs = _build_faqs(
             league_slug, mode, records, table_rows, pack_total, lives_label, is_es=is_es
         )
