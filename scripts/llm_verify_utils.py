@@ -1156,49 +1156,126 @@ def parse_anyone_but_numeric_cutoffs(criteria_text):
     return {"min_market_value": min_val, "min_career_goals": min_goals}
 
 
-def load_career_stats_profiles_lookup(stats_path=None):
+def load_career_stats_profiles_lookup(stats_path=None, historical_goals_path=None):
     """
-    Loads data/player_career_stats_summary.json into {'by_id': {...}, 'by_name': {...}}
-    for fast Anyone But career-goal cutoff enforcement.
+    Loads data/player_career_stats_summary.json and data/historical_career_goals.json
+    into {'by_id': {...}, 'by_name': {...}} for fast Anyone But career-goal cutoff enforcement.
     """
     path = stats_path or os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
-    if not os.path.exists(path):
-        return {"by_id": {}, "by_name": {}}
-    try:
+    hist_path = (
+        historical_goals_path
+        if historical_goals_path is not None
+        else (
+            os.path.join(PROJECT_ROOT, "data", "historical_career_goals.json")
+            if stats_path is None
+            else None
+        )
+    )
+
+    def _load_json(file_path):
+        if not file_path or not os.path.exists(file_path):
+            return None
         try:
-            from scripts.player_catalog_cache import load_json_cached
+            try:
+                from scripts.player_catalog_cache import load_json_cached
 
-            payload = load_json_cached(path)
-        except ImportError:
-            with open(path, encoding="utf-8") as f:
-                payload = json.load(f)
-    except Exception:
-        return {"by_id": {}, "by_name": {}}
+                return load_json_cached(file_path)
+            except ImportError:
+                with open(file_path, encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:
+            return None
 
-    profiles = payload.get("profiles") if isinstance(payload, dict) else None
-    if not isinstance(profiles, dict):
-        return {"by_id": {}, "by_name": {}}
+    def _profile_goals(prof):
+        if not isinstance(prof, dict):
+            return 0
+        overall_g = int((prof.get("overall") or {}).get("total_goals") or 0)
+        club_g = int((prof.get("club") or {}).get("goals") or 0)
+        return max(overall_g, club_g)
 
     by_id = {}
     by_name = {}
-    for pid_key, prof in profiles.items():
-        if not isinstance(prof, dict):
-            continue
-        pid_str = str(prof.get("player_id", pid_key)).strip()
-        if pid_str:
-            by_id[pid_str] = prof
-        norm_name = _normalize_pool_key(prof.get("name", ""))
-        if norm_name:
-            prev = by_name.get(norm_name)
-            if prev is None:
-                by_name[norm_name] = prof
-            else:
-                prev_goals = int((prev.get("overall") or {}).get("total_goals") or 0)
-                curr_goals = int((prof.get("overall") or {}).get("total_goals") or 0)
-                if curr_goals > prev_goals:
+
+    payload = _load_json(path)
+    profiles = payload.get("profiles") if isinstance(payload, dict) else None
+    if isinstance(profiles, dict):
+        for pid_key, prof in profiles.items():
+            if not isinstance(prof, dict):
+                continue
+            pid_str = str(prof.get("player_id", pid_key)).strip()
+            if pid_str:
+                by_id[pid_str] = prof
+            norm_name = _normalize_pool_key(prof.get("name", ""))
+            if norm_name:
+                prev = by_name.get(norm_name)
+                if prev is None or _profile_goals(prof) > _profile_goals(prev):
                     by_name[norm_name] = prof
 
+    hist_payload = _load_json(hist_path)
+    hist_players = hist_payload.get("players") if isinstance(hist_payload, dict) else None
+    if isinstance(hist_players, dict):
+        for pid_key, rec in hist_players.items():
+            if not isinstance(rec, dict):
+                continue
+            pid_str = str(rec.get("player_id", pid_key)).strip()
+            hist_goals = rec.get("career_goals")
+            if hist_goals is None:
+                continue
+            try:
+                hist_goals_int = int(hist_goals)
+            except (TypeError, ValueError):
+                continue
+            hist_prof = {
+                "player_id": rec.get("player_id", pid_key),
+                "name": rec.get("name", ""),
+                "nationality": rec.get("nationality", ""),
+                "overall": {"total_goals": hist_goals_int},
+            }
+            if pid_str:
+                prev_id = by_id.get(pid_str)
+                if prev_id is None or hist_goals_int > _profile_goals(prev_id):
+                    by_id[pid_str] = hist_prof
+            norm_name = _normalize_pool_key(rec.get("name", ""))
+            if norm_name:
+                prev_name = by_name.get(norm_name)
+                if prev_name is None or hist_goals_int > _profile_goals(prev_name):
+                    by_name[norm_name] = hist_prof
+
     return {"by_id": by_id, "by_name": by_name}
+
+
+def _lookup_career_stats_profile(catalog_entry, canonical_name="", career_stats_lookup=None):
+    """Resolves a player's verified career stats profile strictly by player_id (or non-conflicting name)."""
+    lookup = (
+        career_stats_lookup
+        if isinstance(career_stats_lookup, dict)
+        else load_career_stats_profiles_lookup()
+    )
+    by_id = lookup.get("by_id") if isinstance(lookup.get("by_id"), dict) else {}
+    by_name = lookup.get("by_name") if isinstance(lookup.get("by_name"), dict) else {}
+
+    prof = None
+    cand_pid_str = ""
+    if isinstance(catalog_entry, dict):
+        raw_pid = catalog_entry.get("player_id")
+        if raw_pid is None:
+            raw_pid = catalog_entry.get("id")
+        if raw_pid is not None and str(raw_pid).strip():
+            cand_pid_str = str(raw_pid).strip()
+            prof = by_id.get(cand_pid_str)
+
+    if prof is None:
+        lookup_name = canonical_name or (
+            catalog_entry.get("Name", "") if isinstance(catalog_entry, dict) else ""
+        )
+        norm_name = _normalize_pool_key(lookup_name)
+        if norm_name:
+            name_prof = by_name.get(norm_name)
+            if isinstance(name_prof, dict):
+                prof_pid = name_prof.get("player_id")
+                if not cand_pid_str or prof_pid is None or str(prof_pid).strip() == cand_pid_str:
+                    prof = name_prof
+    return prof
 
 
 def evaluate_anyone_but_numeric_cutoffs(
@@ -1210,67 +1287,64 @@ def evaluate_anyone_but_numeric_cutoffs(
     """
     Shared numeric cutoff filter for Anyone But tables.
     Enforces:
-      - MarketValue >= min_market_value (from all_players.json catalog_entry)
+      - verified peak_market_value >= min_market_value (from data/player_career_stats_summary.json
+        or catalog_entry['peak_market_value']; never synthetic catalog MarketValue / autocomplete_weight)
       - overall.total_goals >= min_career_goals (from data/player_career_stats_summary.json)
 
     Returns (decision, reason) where decision is:
       - 'pass': candidate satisfies all detected numeric cutoffs
       - 'reject': candidate violates a numeric cutoff (must NOT be appended or routed)
-      - 'review': career-goal candidate is absent from data/player_career_stats_summary.json
-                  and must be routed to human review instead of auto-appended
+      - 'review': candidate lacks a verified peak_market_value or career-goals profile in
+                  data/player_career_stats_summary.json and must be routed to human review
     """
     cutoffs = parse_anyone_but_numeric_cutoffs(criteria_text)
     min_val = cutoffs["min_market_value"]
     min_goals = cutoffs["min_career_goals"]
 
-    if min_val > 0 and isinstance(catalog_entry, dict):
-        raw_mv = catalog_entry.get("MarketValue", 0)
-        try:
-            mv = float(raw_mv or 0)
-        except (TypeError, ValueError):
-            mv = 0.0
-        if mv < min_val:
+    prof = None
+    if min_val > 0 or min_goals > 0:
+        prof = _lookup_career_stats_profile(
+            catalog_entry,
+            canonical_name=canonical_name,
+            career_stats_lookup=career_stats_lookup,
+        )
+
+    if min_val > 0:
+        verified_pmv = None
+        if isinstance(prof, dict) and prof.get("peak_market_value") is not None:
+            try:
+                val = float(prof.get("peak_market_value"))
+                if val > 0:
+                    verified_pmv = val
+            except (TypeError, ValueError):
+                verified_pmv = None
+        if (
+            verified_pmv is None
+            and isinstance(catalog_entry, dict)
+            and catalog_entry.get("peak_market_value") is not None
+        ):
+            try:
+                val = float(catalog_entry.get("peak_market_value"))
+                if val > 0:
+                    verified_pmv = val
+            except (TypeError, ValueError):
+                verified_pmv = None
+
+        if verified_pmv is None:
+            return (
+                "review",
+                f"Candidate lacks a verified peak_market_value profile in "
+                f"data/player_career_stats_summary.json — cannot verify "
+                f"€{min_val / 1_000_000:g}M cutoff automatically; requires human review.",
+            )
+        if verified_pmv < min_val:
             return (
                 "reject",
-                f"Peak market value €{mv / 1_000_000:.2f}M is below required "
+                f"Verified peak market value €{verified_pmv / 1_000_000:.2f}M is below required "
                 f"€{min_val / 1_000_000:g}M cutoff",
             )
 
     if min_goals > 0:
-        lookup = (
-            career_stats_lookup
-            if isinstance(career_stats_lookup, dict)
-            else load_career_stats_profiles_lookup()
-        )
-        by_id = lookup.get("by_id") if isinstance(lookup.get("by_id"), dict) else {}
-        by_name = lookup.get("by_name") if isinstance(lookup.get("by_name"), dict) else {}
-
-        prof = None
-        cand_pid_str = ""
-        if isinstance(catalog_entry, dict):
-            raw_pid = catalog_entry.get("player_id")
-            if raw_pid is None:
-                raw_pid = catalog_entry.get("id")
-            if raw_pid is not None and str(raw_pid).strip():
-                cand_pid_str = str(raw_pid).strip()
-                prof = by_id.get(cand_pid_str)
-
-        if prof is None:
-            lookup_name = canonical_name or (
-                catalog_entry.get("Name", "") if isinstance(catalog_entry, dict) else ""
-            )
-            norm_name = _normalize_pool_key(lookup_name)
-            if norm_name:
-                name_prof = by_name.get(norm_name)
-                if isinstance(name_prof, dict):
-                    prof_pid = name_prof.get("player_id")
-                    if (
-                        not cand_pid_str
-                        or prof_pid is None
-                        or str(prof_pid).strip() == cand_pid_str
-                    ):
-                        prof = name_prof
-
         if not isinstance(prof, dict):
             return (
                 "review",

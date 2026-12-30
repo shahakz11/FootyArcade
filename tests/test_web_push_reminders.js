@@ -437,7 +437,12 @@ class FakeElement {
 function createClientHarness(pathname = '/index.html', opts = {}) {
   const storageMap = new Map();
   const sessionMap = new Map();
-  if (opts.grantConsent !== false) storageMap.set('footy_consent', 'granted');
+  if (opts.grantConsent !== false) {
+    storageMap.set('footy_consent', 'granted');
+    if (opts.preGrantCookieConsent) {
+      storageMap.set('playmaker_cookie_consent', 'granted');
+    }
+  }
   if (opts.initialPrefs) {
     storageMap.set('footy_v2_reminder_prefs', JSON.stringify(opts.initialPrefs));
   }
@@ -449,6 +454,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
 
   const gtagCalls = [];
   const fetchCalls = [];
+  const beaconCalls = [];
   const docListeners = new Map();
   const winListeners = new Map();
   const historyReplaceCalls = [];
@@ -533,10 +539,29 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   };
 
   const swReg = { pushManager };
+  const locationReplaceCalls = [];
   const navigatorObj = {
     userAgent: opts.userAgent || 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0.0.0 Mobile',
     maxTouchPoints: opts.maxTouchPoints || 0,
     onLine: opts.onLine !== undefined ? opts.onLine : true,
+    ...(opts.captureSendBeacon
+      ? {
+          sendBeacon(url, data) {
+            let body = null;
+            try {
+              body = typeof data === 'string' ? JSON.parse(data) : null;
+            } catch (_) {
+              // leave body as null on non-JSON payloads
+            }
+            beaconCalls.push({
+              url,
+              body,
+              beforeRedirect: locationReplaceCalls.length === 0,
+            });
+            return true;
+          },
+        }
+      : {}),
     ...(opts.noServiceWorker
       ? {}
       : {
@@ -591,7 +616,6 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     };
   };
 
-  const locationReplaceCalls = [];
   const windowObj = {
     location: {
       origin: 'https://playmaker.best',
@@ -715,6 +739,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     remindersApi,
     gtagCalls,
     fetchCalls,
+    beaconCalls,
     locationReplaceCalls,
     historyReplaceCalls,
     NotificationMock,
@@ -1028,10 +1053,14 @@ async function runTests() {
     const clickEvents = h.gtagCalls.filter((c) => c.eventName === 'daily_reminder_push_click');
     assert.strictEqual(clickEvents.length, 1);
     assert.strictEqual(clickEvents[0].params.method, 'web_push');
+    assert.strictEqual(clickEvents[0].params.transport_type, 'beacon');
     assert.strictEqual(h.locationReplaceCalls.length, 0);
 
     // PT lobby with next_unplayed=1 routes to next unplayed game preserving UTM params
+    // and flushes daily_reminder_push_click synchronously via navigator.sendBeacon before location.replace
     const hPt = createClientHarness('/pt/', {
+      preGrantCookieConsent: true,
+      captureSendBeacon: true,
       search:
         '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push&next_unplayed=1',
       dailyProgressSnapshot: {
@@ -1040,6 +1069,28 @@ async function runTests() {
         nextUnplayed: { id: 'top_transfers', url: 'games/top_transfers.html' },
       },
     });
+    const ptClickGtag = hPt.gtagCalls.filter((c) => c.eventName === 'daily_reminder_push_click');
+    assert.strictEqual(ptClickGtag.length, 1);
+    assert.strictEqual(ptClickGtag[0].params.transport_type, 'beacon');
+    const ptPushBeacons = hPt.beaconCalls.filter((b) => {
+      const evs =
+        b.body && b.body.type === 'analytics_batch' && Array.isArray(b.body.events)
+          ? b.body.events
+          : b.body
+            ? [b.body]
+            : [];
+      return evs.some((e) => e.eventName === 'daily_reminder_push_click');
+    });
+    assert.strictEqual(
+      ptPushBeacons.length,
+      1,
+      'daily_reminder_push_click must flush immediately via navigator.sendBeacon'
+    );
+    assert.strictEqual(
+      ptPushBeacons[0].beforeRedirect,
+      true,
+      'daily_reminder_push_click beacon must fire before location.replace unloads the page'
+    );
     assert.strictEqual(hPt.locationReplaceCalls.length, 1);
     assert.strictEqual(
       hPt.locationReplaceCalls[0],

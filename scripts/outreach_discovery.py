@@ -324,7 +324,6 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "whoscored.com",
         "squawka.com",
         "thesefootballtimes.co",
-        "breakingthelines.com",
         "totalfootballanalysis.com",
         "fantasyfootballhub.co.uk",
         "fantasyfootballscout.co.uk",

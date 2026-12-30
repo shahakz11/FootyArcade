@@ -484,6 +484,8 @@ try:
         EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
         HOOK_PT_MAP as HOOK_PT_MAP,
+        TOP_TEAMS as _SYNC_TOP_TEAMS,
+        fixture_prestige_tier,
         generate_hook_es,
         generate_hook_pt,
         normalize_club_name as _canonical_club_display,
@@ -493,6 +495,8 @@ except ImportError:
         EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
         HOOK_PT_MAP as HOOK_PT_MAP,
+        TOP_TEAMS as _SYNC_TOP_TEAMS,
+        fixture_prestige_tier,
         generate_hook_es,
         generate_hook_pt,
         normalize_club_name as _canonical_club_display,
@@ -2815,7 +2819,44 @@ def build_schedule_ledger(
 
             return True
 
-        def _prepare_fixture(fx):
+        _sync_top_teams_canon = frozenset(canonicalize_club_name(c) for c in _SYNC_TOP_TEAMS if c)
+
+        def _club_pool_counts(canon_c):
+            if not canon_c:
+                return (0, 0)
+            primary_pool = len(club_puzzles.get(canon_c, ())) + len(
+                passport_club_puzzles.get(canon_c, ())
+            )
+            secondary_pool = (
+                len(scorers_club_puzzles.get(canon_c, ()))
+                + len(linem_up_club_puzzles.get(canon_c, ()))
+                + len(destination_club_puzzles.get(canon_c, ()))
+                + len(played_with_club_puzzles.get(canon_c, ()))
+                + len(teammates_club_puzzles.get(canon_c, ()))
+                + sum(
+                    len(pc["club_puzzles"].get(canon_c, ())) for pc in pair_club_lookahead.values()
+                )
+            )
+            return (primary_pool, secondary_pool)
+
+        def _club_feature_rank(raw_c, canon_c):
+            if not canon_c:
+                return (0, 0, 0, 0, 0)
+            is_giant = 1 if (raw_c in _SYNC_TOP_TEAMS or canon_c in _sync_top_teams_canon) else 0
+            primary_pool, secondary_pool = _club_pool_counts(canon_c)
+            if is_giant and primary_pool > 0:
+                # Two giants that both have primary-mode puzzles tie here so home_club is
+                # preserved, avoiding over-concentration on a handful of mega-clubs.
+                return (1, 1, 1, 0, 0)
+            return (
+                is_giant,
+                1 if primary_pool > 0 else 0,
+                1 if (primary_pool + secondary_pool) > 0 else 0,
+                primary_pool,
+                secondary_pool,
+            )
+
+        def _prepare_fixture(fx, cal_idx=0):
             fx_home = fx.get("home_club", "")
             fx_away = fx.get("away_club", "")
             fx_comp = fx.get("competition", "")
@@ -2830,11 +2871,26 @@ def build_schedule_ledger(
                 else None
             )
 
-            # Derby alternation: feature the club NOT featured in the previous meeting
+            # Derby alternation: feature the club NOT featured in the previous meeting.
+            # When no prior derby alternation history exists, prefer the giant club in
+            # TOP_TEAMS and the club with a larger non-zero puzzle pool instead of
+            # blindly defaulting to home_club (which can be a zero-puzzle cup minnow).
             last_club = last_featured_derby.get(fx_derby_key) if fx_derby_key else None
             if last_club == fx_canon_home:
                 fx_chosen, fx_alt = fx_away, fx_home
                 fx_canon_chosen, fx_canon_alt = fx_canon_away, fx_canon_home
+            elif last_club == fx_canon_away:
+                fx_chosen, fx_alt = fx_home, fx_away
+                fx_canon_chosen, fx_canon_alt = fx_canon_home, fx_canon_away
+            elif not fx_is_intl and fx_canon_home and fx_canon_away:
+                if _club_feature_rank(fx_away, fx_canon_away) > _club_feature_rank(
+                    fx_home, fx_canon_home
+                ):
+                    fx_chosen, fx_alt = fx_away, fx_home
+                    fx_canon_chosen, fx_canon_alt = fx_canon_away, fx_canon_home
+                else:
+                    fx_chosen, fx_alt = fx_home, fx_away
+                    fx_canon_chosen, fx_canon_alt = fx_canon_home, fx_canon_away
             else:
                 fx_chosen, fx_alt = fx_home, fx_away
                 fx_canon_chosen, fx_canon_alt = fx_canon_home, fx_canon_away
@@ -2852,6 +2908,8 @@ def build_schedule_ledger(
                 "alt_club": fx_alt,
                 "canon_chosen": fx_canon_chosen,
                 "canon_alt": fx_canon_alt,
+                "prestige_tier": fixture_prestige_tier(fx),
+                "cal_idx": cal_idx,
             }
 
         def _fixture_alignment_score(prep):
@@ -2888,6 +2946,17 @@ def build_schedule_ledger(
                 )
                 if canon_c
             ]
+            is_comp_milestone = bool(
+                prep["fixture"].get("milestone") and not club_pairs and prep["canon_comp"]
+            )
+            if is_comp_milestone:
+                seen_ms = set()
+                for raw_ms in COMPETITION_FALLBACK_CLUBS.get(prep["canon_comp"], ()):
+                    canon_ms = canonicalize_club_name(raw_ms)
+                    if canon_ms and canon_ms not in seen_ms:
+                        seen_ms.add(canon_ms)
+                        club_pairs.append((raw_ms, canon_ms))
+
             cc_aligned = 0
             if "club_connect" in game_meta_map:
                 for raw_c, canon_c in club_pairs:
@@ -2896,7 +2965,7 @@ def build_schedule_ledger(
                             "club_connect",
                             p,
                             target_club=raw_c,
-                            is_matchday=True,
+                            is_matchday=not is_comp_milestone,
                             allow_marquee=True,
                             enforce_entity_freeze=True,
                         )
@@ -2913,7 +2982,7 @@ def build_schedule_ledger(
                             "top_transfers",
                             p,
                             target_club=raw_c,
-                            is_matchday=True,
+                            is_matchday=not is_comp_milestone,
                             allow_marquee=True,
                             enforce_entity_freeze=True,
                         )
@@ -2930,7 +2999,7 @@ def build_schedule_ledger(
                         is_puzzle_valid(
                             "passport_fc",
                             p,
-                            is_matchday=True,
+                            is_matchday=not is_comp_milestone,
                             allow_marquee=True,
                             enforce_entity_freeze=True,
                         )
@@ -2938,6 +3007,34 @@ def build_schedule_ledger(
                     ):
                         pfc_aligned = 1
                         break
+
+            # Evaluate competition-level domestic cup final milestones using their parent league
+            # fallback from DOMESTIC_CUP_FALLBACK_LEAGUE when primary club pools are exhausted.
+            if is_comp_milestone and (cc_aligned + tt_aligned) == 0:
+                fallback_league = DOMESTIC_CUP_FALLBACK_LEAGUE.get(prep["canon_comp"])
+                if fallback_league:
+                    league_ts = any(
+                        is_puzzle_valid(
+                            "top_scorers",
+                            p,
+                            is_matchday=True,
+                            allow_marquee=True,
+                            enforce_entity_freeze=True,
+                        )
+                        for p in scorers_comp_puzzles.get(fallback_league, ())
+                    )
+                    league_lu = any(
+                        is_puzzle_valid(
+                            "linem_up",
+                            p,
+                            is_matchday=True,
+                            allow_marquee=True,
+                            enforce_entity_freeze=True,
+                        )
+                        for p in linem_up_comp_puzzles.get(fallback_league, ())
+                    )
+                    if league_ts or league_lu:
+                        cc_aligned = 1
 
             return (cc_aligned + tt_aligned, pfc_aligned)
 
@@ -2958,20 +3055,24 @@ def build_schedule_ledger(
         secondary_derby_keys = []
         is_milestone = False
         milestone_comp_clubs = []
+        colliding_milestones = []
 
         if day_fixtures:
-            prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
+            prepared_fixtures = [
+                _prepare_fixture(fx, cal_idx=idx) for idx, fx in enumerate(day_fixtures)
+            ]
             if len(prepared_fixtures) > 1:
-                latam_comps = {"brasileirao", "copa libertadores", "argentine primera division"}
-                preserve_non_latam_lead = prepared_fixtures[0]["canon_comp"] not in latam_comps
-                prepared_fixtures = sorted(
-                    prepared_fixtures,
-                    key=lambda prep: (
-                        0 if (preserve_non_latam_lead and prep["canon_comp"] in latam_comps) else 1,
-                        _fixture_alignment_score(prep),
-                    ),
-                    reverse=True,
-                )
+
+                def _fixture_sort_key(prep):
+                    cc_tt_score, pfc_score = _fixture_alignment_score(prep)
+                    return (
+                        prep["prestige_tier"],
+                        -cc_tt_score,
+                        -pfc_score,
+                        prep["cal_idx"],
+                    )
+
+                prepared_fixtures = sorted(prepared_fixtures, key=_fixture_sort_key)
             active_prep = prepared_fixtures[0]
 
             fixture = active_prep["fixture"]
@@ -2991,18 +3092,24 @@ def build_schedule_ledger(
             is_milestone = bool(
                 not is_international and not canon_chosen and not canon_alt and canon_comp
             )
-            latam_comps = {"brasileirao", "copa libertadores", "argentine primera division"}
             # Build ordered secondary colliding-fixture clubs and derby pairs from remaining fixtures
             seen_sec_clubs = {c for c in (canon_chosen, canon_alt) if c}
             seen_sec_derbies = {derby_key} if derby_key else set()
             for sec_prep in prepared_fixtures[1:]:
-                if sec_prep["is_international"]:
-                    continue
                 if (
                     is_milestone
-                    and canon_comp not in latam_comps
-                    and sec_prep["canon_comp"] in latam_comps
+                    and sec_prep["fixture"].get("milestone")
+                    and sec_prep["prestige_tier"] == active_prep["prestige_tier"]
+                    and not sec_prep["is_international"]
+                    and sec_prep["canon_comp"]
                 ):
+                    colliding_milestones.append(sec_prep)
+                if sec_prep["is_international"]:
+                    continue
+                if is_milestone:
+                    # On competition-level milestone dates (e.g. domestic cup finals), keep
+                    # puzzle alignment focused on the milestone's own competition & affiliated
+                    # clubs rather than letting unrelated colliding league fixtures hijack slots.
                     continue
                 sec_dk = sec_prep["derby_key"]
                 if sec_dk and sec_dk not in seen_sec_derbies:
@@ -3018,11 +3125,15 @@ def build_schedule_ledger(
 
             if is_milestone:
                 seen_ms_clubs = set()
-                for raw_ms_club in COMPETITION_FALLBACK_CLUBS.get(canon_comp, ()):
-                    canon_ms_club = canonicalize_club_name(raw_ms_club)
-                    if canon_ms_club and canon_ms_club not in seen_ms_clubs:
-                        seen_ms_clubs.add(canon_ms_club)
-                        milestone_comp_clubs.append((raw_ms_club, canon_ms_club))
+                ms_comp_keys = [canon_comp] + [
+                    sec_ms["canon_comp"] for sec_ms in colliding_milestones
+                ]
+                for ms_comp_key in ms_comp_keys:
+                    for raw_ms_club in COMPETITION_FALLBACK_CLUBS.get(ms_comp_key, ()):
+                        canon_ms_club = canonicalize_club_name(raw_ms_club)
+                        if canon_ms_club and canon_ms_club not in seen_ms_clubs:
+                            seen_ms_clubs.add(canon_ms_club)
+                            milestone_comp_clubs.append((raw_ms_club, canon_ms_club))
 
         secondary_canon_clubs = [canon_c for _, canon_c in secondary_matchday_clubs]
 
@@ -3143,7 +3254,7 @@ def build_schedule_ledger(
                     ):
                         break
             if best_pass1_candidate is not None and (
-                game_id not in _entity_drain_modes or best_pass1_key[2] == 0
+                best_pass1_key[2] == 0 if game_id in _entity_drain_modes else best_pass1_key[2] < 2
             ):
                 record_selection(game_id, best_pass1_candidate)
                 rotation_cursor[game_id] = (best_pass1_candidate % g_cycle) + 1
@@ -3690,17 +3801,67 @@ def build_schedule_ledger(
         ctx_entry = None
         if fixture:
             # On repeat head-to-head clashes, strictly honor derby alternation for featured_club
+            # unless the alternated club has zero available puzzles while the opponent has puzzles.
             if derby_key and last_featured_derby.get(derby_key) is not None:
-                featured = chosen_club
+                if (
+                    not is_international
+                    and sum(_club_pool_counts(canon_chosen)) == 0
+                    and sum(_club_pool_counts(canon_alt)) > 0
+                ):
+                    featured = alt_club
+                else:
+                    featured = chosen_club
             else:
                 featured = chosen_club_actual or chosen_club
             if derby_key:
                 last_featured_derby[derby_key] = canonicalize_club_name(featured)
+            ctx_clash_name = clash_name
+            ctx_hashtags = list(
+                fixture.get("hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"])
+            )
+            secondary_milestones_meta = []
+            if colliding_milestones:
+                combined_names = [clash_name]
+                seen_tags = {t.lower() for t in ctx_hashtags}
+                for sec_ms in colliding_milestones:
+                    sec_fx = sec_ms["fixture"]
+                    sec_name = sec_ms["clash_name"]
+                    sec_comp = sec_ms["comp"]
+                    if sec_name and sec_name not in combined_names:
+                        combined_names.append(sec_name)
+                    sec_tags = list(sec_fx.get("hashtags", []))
+                    for tag in sec_tags:
+                        if tag.lower() not in seen_tags:
+                            seen_tags.add(tag.lower())
+                            ctx_hashtags.append(tag)
+                    sec_hook_en = sec_fx.get("hook", f"⚔️ {sec_name.upper()} SPECIAL!")
+                    secondary_milestones_meta.append(
+                        {
+                            "clash_name": sec_name,
+                            "competition": sec_comp,
+                            "hook": sec_hook_en,
+                            "hook_es": _resolve_hook_es(
+                                sec_hook_en,
+                                sec_comp,
+                                sec_fx.get("hook_es"),
+                                clash_name=sec_name,
+                            ),
+                            "hook_pt": _resolve_hook_pt(
+                                sec_hook_en,
+                                sec_comp,
+                                sec_fx.get("hook_pt"),
+                                clash_name=sec_name,
+                            ),
+                            "hashtags": sec_tags,
+                        }
+                    )
+                ctx_clash_name = " & ".join(combined_names)
+
             hook_en = fixture.get("hook", f"⚔️ {clash_name.upper()} SPECIAL!")
             hook_es = _resolve_hook_es(hook_en, comp, fixture.get("hook_es"), clash_name=clash_name)
             hook_pt = _resolve_hook_pt(hook_en, comp, fixture.get("hook_pt"), clash_name=clash_name)
             ctx_entry = {
-                "clash_name": clash_name,
+                "clash_name": ctx_clash_name,
                 "competition": comp,
                 "home_club": home,
                 "away_club": away,
@@ -3708,11 +3869,11 @@ def build_schedule_ledger(
                 "hook": hook_en,
                 "hook_es": hook_es,
                 "hook_pt": hook_pt,
-                "hashtags": fixture.get(
-                    "hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"]
-                ),
+                "hashtags": ctx_hashtags,
                 "context_matched_games": [],
             }
+            if secondary_milestones_meta:
+                ctx_entry["secondary_milestones"] = secondary_milestones_meta
             day_entry["matchday_context"] = ctx_entry
 
         # Ordered club/nationality targets for secondary matchday-aligned modes
@@ -4195,9 +4356,31 @@ def build_schedule_ledger(
                         break
                 if selected_pfc is None:
                     for nat in matchday_canon_nats:
+                        nat_cands = sorted(
+                            passport_nat_puzzles.get(nat, []),
+                            key=lambda p: (
+                                1
+                                if any(
+                                    is_prim
+                                    for _, is_prim, _ in pfc_upcoming_clubs.get(
+                                        pfc_p_to_club.get(p), ()
+                                    )
+                                )
+                                else 0,
+                                -min(
+                                    (
+                                        fx_d - day_idx
+                                        for fx_d, _, _ in pfc_upcoming_clubs.get(
+                                            pfc_p_to_club.get(p), ()
+                                        )
+                                    ),
+                                    default=10**9,
+                                ),
+                            ),
+                        )
                         selected_pfc = select_first_valid(
                             "passport_fc",
-                            passport_nat_puzzles.get(nat, []),
+                            nat_cands,
                             is_matchday=True,
                         )
                         if selected_pfc is not None:
