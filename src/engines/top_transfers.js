@@ -212,7 +212,11 @@ FootyUI.bootGamePermalink(
             else if (v < 1000) v *= 1000000;
             feeNum = Math.round(v);
           } else {
-            const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
+            const raw = (
+              (res.stat || '') +
+              ' ' +
+              (res.reason_en || res.reason || '')
+            ).toLowerCase();
             const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
             if (m) {
               let v = parseFloat(m[1]);
@@ -236,7 +240,9 @@ FootyUI.bootGamePermalink(
 
         // 2. Determine year
         let yearDisplay = '2020';
-        const yearMatch = (res.year || res.reason || '').toString().match(/\b(19\d\d|20\d\d)\b/);
+        const yearMatch = (res.year || res.reason_en || res.reason || '')
+          .toString()
+          .match(/\b(19\d\d|20\d\d)\b/);
         if (yearMatch) {
           yearDisplay = yearMatch[1];
         }
@@ -272,7 +278,7 @@ FootyUI.bootGamePermalink(
             return null;
           }
           if (!fromClub && !toClub) {
-            const parseMatch = (res.reason || '').match(
+            const parseMatch = (res.reason_en || res.reason || '').match(
               /from\s+([A-Za-z0-9\s.]+?)\s+to\s+([A-Za-z0-9\s.]+?)(?:\s+in|\s+for|\s*,|\s*\.|\s*\(|$)/i
             );
             if (parseMatch) {
