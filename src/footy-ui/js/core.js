@@ -108,17 +108,17 @@ export const normalizeLocale = (l) => {
 export const getLocale = (l) => {
   if (l != null && l !== '') return normalizeLocale(l);
   const g = _nl(_i18n()?.getLang?.());
-  const p =
+  let p =
     (g !== 'en' && isSupportedLocale(g) && g) ||
     (typeof window < 'u' && _nl(window.location?.pathname?.match(_LRE)?.[1])) ||
     (typeof document < 'u' && _nl(document.documentElement?.lang)) ||
     g;
-  if (isSupportedLocale(p)) return p;
-  try {
-    const s = typeof localStorage < 'u' && _nl(localStorage.getItem('footy_lang'));
-    if (isSupportedLocale(s)) return s;
-  } catch {}
-  return 'en';
+  if (!isSupportedLocale(p)) {
+    try {
+      p = _nl(localStorage.getItem('playmaker_lang') || localStorage.getItem('footy_lang'));
+    } catch {}
+  }
+  return isSupportedLocale(p) ? p : 'en';
 };
 
 export const resolveActiveLocale = getLocale;

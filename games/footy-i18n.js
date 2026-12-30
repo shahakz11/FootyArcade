@@ -3193,7 +3193,8 @@
   }
 
   function switchLanguage(targetLang) {
-    const newLang = targetLang || (currentLang === 'es' ? 'en' : 'es');
+    const newLang =
+      targetLang || (currentLang === 'en' ? 'es' : currentLang === 'es' ? 'pt' : 'en');
     setLang(newLang);
     if (_win?.location) {
       _win.location.href = getCounterpartUrl(newLang);

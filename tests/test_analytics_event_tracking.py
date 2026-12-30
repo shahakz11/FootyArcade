@@ -3538,6 +3538,12 @@ for (const slug of clientLeagueSlugs) {
   );
 }
 assert.strictEqual(serverLeagueSlugs.mundial, true, 'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include mundial');
+assert.strictEqual(serverLeagueSlugs.brasileirao, true, 'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include brasileirao');
+assert.strictEqual(
+  serverLeagueSlugs['copa-libertadores'],
+  true,
+  'PUBLIC_EVENT_URL_LEAGUE_SLUGS_ must include copa-libertadores'
+);
 
 // 2. Verify scrubEventUrl_() behavior across europa-league, brasileirao, copa-libertadores, unknown leagues, c= queries/hashes, and edge cases
 assert.strictEqual(
@@ -3551,6 +3557,14 @@ assert.strictEqual(
 assert.strictEqual(
   gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=europa-league'),
   'https://playmaker.best/games/linem_up.html?league=europa-league'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/pt/games/linem_up.html?league=brasileirao&utm_source=ig'),
+  'https://playmaker.best/pt/games/linem_up.html?league=brasileirao&utm_source=ig'
+);
+assert.strictEqual(
+  gasCtx.scrubEventUrl_('https://playmaker.best/pt/games/linem_up.html?league=copa-libertadores&league=AB12CD&fbclid=123'),
+  'https://playmaker.best/pt/games/linem_up.html?league=copa-libertadores'
 );
 assert.strictEqual(
   gasCtx.scrubEventUrl_('https://playmaker.best/games/linem_up.html?league=Europa-League&utm_source=ig'),
