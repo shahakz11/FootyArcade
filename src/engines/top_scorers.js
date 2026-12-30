@@ -168,7 +168,7 @@ FootyUI.bootGamePermalink(
         if (res.goals && !isNaN(res.goals)) {
           goalsNum = parseInt(res.goals, 10);
         } else {
-          const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
+          const raw = ((res.stat || '') + ' ' + (res.reason_en || res.reason || '')).toLowerCase();
           const m = raw.match(/(\d+)\s*(?:goals?|g\b)/i);
           if (m) goalsNum = parseInt(m[1], 10);
         }
@@ -228,7 +228,7 @@ FootyUI.bootGamePermalink(
           '—';
         let clubDisplay = res.club || '—';
         if (clubDisplay === '—') {
-          const forMatch = (res.reason || '').match(
+          const forMatch = (res.reason_en || res.reason || '').match(
             /(?:for|with|at)\s+([A-Za-z0-9\s.]+?)(?:\s+in|\s+during|\s*,|\s*\.|\s*\(|$)/i
           );
           if (forMatch && forMatch[1]) clubDisplay = forMatch[1].trim();

@@ -1376,6 +1376,99 @@ async function run() {
     assert.strictEqual(statsDismiss.arcade_streak, 1);
   });
 
+  // Test: end-modal streak repair strip emits structured reason='repair_available' on view & click and flushes click immediately via beacon
+  await test('end-modal streak repair strip emits structured reason and flushes streak_repair_cta_click via beacon', () => {
+    const initialLocal = {
+      footy_v2_top_transfers: {
+        played: 3,
+        won: 3,
+        streak: 3,
+        bestStreak: 3,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 10,
+        history: {
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+          9: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 3,
+        best: 3,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    };
+
+    const h = createHarness({ pathname: '/games/top_transfers.html', initialLocal });
+    h.clearEvents();
+
+    const modal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'top_transfers',
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+      bestStreak: 3,
+      message: 'Nice work!',
+      track: false,
+    });
+
+    const events = h.flushEvents();
+    const viewEvents = events.filter((e) => e.eventName === 'streak_risk_banner_view');
+    assert.strictEqual(viewEvents.length, 1, 'Expected 1 end_modal streak_risk_banner_view');
+    assert.strictEqual(viewEvents[0].surface, 'end_modal');
+    assert.strictEqual(viewEvents[0].reason, 'repair_available');
+    assert.strictEqual(viewEvents[0].extraDetails, 'comeback_status: repair_available');
+
+    const viewGtag = h.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'streak_risk_banner_view'
+    );
+    assert.ok(viewGtag, 'Expected GA4 streak_risk_banner_view event');
+    assert.strictEqual(viewGtag[2].surface, 'end_modal');
+    assert.strictEqual(viewGtag[2].reason, 'repair_available');
+
+    const repairCta = h.document.getElementById('modal-arcade-repair-cta');
+    assert.ok(repairCta, 'Expected #modal-arcade-repair-cta in end modal');
+
+    h.clearEvents();
+    repairCta.click();
+
+    // Must flush immediately via navigator.sendBeacon WITHOUT needing flushAnalyticsBatch()
+    assert.strictEqual(
+      h.beaconCalls.length,
+      1,
+      'streak_repair_cta_click must flush immediately via navigator.sendBeacon'
+    );
+    const beaconEvs =
+      h.beaconCalls[0].body?.type === 'analytics_batch' &&
+      Array.isArray(h.beaconCalls[0].body.events)
+        ? h.beaconCalls[0].body.events
+        : [h.beaconCalls[0].body];
+    const clickEv = beaconEvs.find((e) => e && e.eventName === 'streak_repair_cta_click');
+    assert.ok(clickEv, 'Expected streak_repair_cta_click in immediate beacon payload');
+    assert.strictEqual(clickEv.surface, 'end_modal');
+    assert.strictEqual(clickEv.reason, 'repair_available');
+    assert.strictEqual(clickEv.extraDetails, 'comeback_status: repair_available');
+
+    const clickGtag = h.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'streak_repair_cta_click'
+    );
+    assert.ok(clickGtag, 'Expected GA4 streak_repair_cta_click event');
+    assert.strictEqual(clickGtag[2].surface, 'end_modal');
+    assert.strictEqual(clickGtag[2].reason, 'repair_available');
+    assert.strictEqual(
+      clickGtag[2].transport_type,
+      'beacon',
+      'streak_repair_cta_click must set GA4 transport_type=beacon'
+    );
+  });
+
   console.log(`\nAll ${passed} streak-loop accuracy & telemetry tests passed!`);
 }
 
