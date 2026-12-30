@@ -37,6 +37,7 @@ if _ROOT_DIR not in sys.path:
 import fetch_daily
 import more_or_less_generator
 from scripts.alias_utils import get_canonical_player_resolver
+from scripts.i18n_locale import localize_anyone_but_label
 from scripts.player_catalog_cache import load_cached_player_resolver
 
 WORLD_CUP_CHAMPION_NATIONS: tuple[str, ...] = (
@@ -2106,6 +2107,12 @@ def _load_anyone_but_packs(
         labels = []
         for r in rows:
             label = (r.get("table_label") or "").strip()
+            label_es = (r.get("table_label_es") or "").strip() or localize_anyone_but_label(
+                label, "es"
+            )
+            label_pt = (r.get("table_label_pt") or "").strip() or localize_anyone_but_label(
+                label, "pt"
+            )
             labels.append(label)
             raw_answers = json.loads(r.get("answers", "[]"))
             raw_answer_ids = json.loads(r.get("answer_player_ids", "[]") or "[]")
@@ -2115,6 +2122,8 @@ def _load_anyone_but_packs(
             tbl_obj = {
                 "table_number": int(r.get("table_number", 1) or 1),
                 "label": label,
+                "label_es": label_es,
+                "label_pt": label_pt,
                 "answer_count": len(answers),
                 "answers": answers,
             }

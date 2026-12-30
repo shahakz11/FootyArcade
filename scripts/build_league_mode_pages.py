@@ -1261,8 +1261,9 @@ def _mode_unit(league_slug, mode, is_es):
     return mode["unit_es"] if is_es else mode["unit_en"]
 
 
-def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
+def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es, lang=None):
     """Build verified Transfermarkt record table (title, headers, rows) for <article>."""
+    effective_lang = lang or ("es" if is_es else "en")
     lmeta = LEAGUE_META[league_slug]
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     award = lmeta["award_es"] if is_es else lmeta["award_en"]
@@ -1545,14 +1546,16 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
         )
         rows = []
         seen_pairs = set()
+        stmt_a_key = (
+            f"statement_a_{effective_lang}" if effective_lang in ("es", "pt") else "statement_a"
+        )
+        stmt_b_key = (
+            f"statement_b_{effective_lang}" if effective_lang in ("es", "pt") else "statement_b"
+        )
         for p in puzzles:
             pdata = p.get("data", {})
-            st_a = (
-                pdata.get("statement_a_es") if is_es else pdata.get("statement_a")
-            ) or pdata.get("statement_a", "")
-            st_b = (
-                pdata.get("statement_b_es") if is_es else pdata.get("statement_b")
-            ) or pdata.get("statement_b", "")
+            st_a = pdata.get(stmt_a_key) or pdata.get("statement_a", "")
+            st_b = pdata.get(stmt_b_key) or pdata.get("statement_b", "")
             pair_key = (st_a, st_b)
             if not st_a or not st_b or pair_key in seen_pairs:
                 continue
@@ -5119,8 +5122,9 @@ def _render_jsonld(
     )
 
 
-def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
+def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es, lang=None):
     """Build 4 league-and-mode-specific verified Transfermarkt historical factoids strictly from pack JSONs and records."""
+    effective_lang = lang or ("es" if is_es else "en")
     lmeta = LEAGUE_META[league_slug]
     if game_id in EXPANSION_MODES:
         puzzles = _load_pack_puzzles(root_dir, league_slug, game_id)
@@ -5581,14 +5585,16 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
         criteria_counts = {}
         categories = {}
         unique_answers = set()
+        stmt_a_key = (
+            f"statement_a_{effective_lang}" if effective_lang in ("es", "pt") else "statement_a"
+        )
+        stmt_b_key = (
+            f"statement_b_{effective_lang}" if effective_lang in ("es", "pt") else "statement_b"
+        )
         for p in puzzles:
             pdata = p.get("data", {})
-            sa = pdata.get("statement_a_es" if is_es else "statement_a") or pdata.get(
-                "statement_a", ""
-            )
-            sb = pdata.get("statement_b_es" if is_es else "statement_b") or pdata.get(
-                "statement_b", ""
-            )
+            sa = pdata.get(stmt_a_key) or pdata.get("statement_a", "")
+            sb = pdata.get(stmt_b_key) or pdata.get("statement_b", "")
             ans = pdata.get("answer_names") or []
             tot = int(pdata.get("total_answers") or len(ans))
             cat = pdata.get("category") or "other"
@@ -6733,6 +6739,7 @@ def render_league_mode_page(
             game_id=game_id,
             records=records,
             is_es=False,
+            lang="pt",
         )
         table_title = f"Registros Verificados · {lmeta['name_pt']} {mode['name_pt']}"
         table_headers = localize_table_headers_pt(table_headers_en)
