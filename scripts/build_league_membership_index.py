@@ -701,13 +701,41 @@ def build_league_membership_index(
                                 ):
                                     comp_player_ids[comp].add(pid)
 
+    # 6. Collect distinct season counts per club for UEFA competitions (CL/EL) from games.csv
+    #    so downstream league pack builders can filter Europa League clubs by primary-competition tier.
+    uefa_club_seasons: dict[str, dict[int, set[str]]] = {
+        "CL": defaultdict(set),
+        "EL": defaultdict(set),
+    }
+    games_csv = os.path.join(dc_dir, "games.csv")
+    if os.path.exists(games_csv):
+        with open(games_csv, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                comp = (row.get("competition_id") or "").strip()
+                if comp not in uefa_club_seasons:
+                    continue
+                season = (row.get("season") or "").strip()
+                if not season:
+                    continue
+                for col in ("home_club_id", "away_club_id"):
+                    cid_raw = (row.get(col) or "").strip()
+                    if cid_raw.isdigit():
+                        uefa_club_seasons[comp][int(cid_raw)].add(season)
+
     competitions_payload = {}
     for comp, league_name in TARGET_COMPETITIONS.items():
-        competitions_payload[comp] = {
+        comp_entry: dict[str, object] = {
             "league_name": league_name,
             "club_ids": sorted(comp_club_ids[comp]),
             "player_ids": sorted(comp_player_ids[comp]),
         }
+        if comp in uefa_club_seasons and uefa_club_seasons[comp]:
+            comp_entry["club_season_counts"] = {
+                str(cid): len(uefa_club_seasons[comp][cid])
+                for cid in sorted(comp_club_ids[comp])
+                if uefa_club_seasons[comp].get(cid)
+            }
+        competitions_payload[comp] = comp_entry
 
     return {
         "version": 1,
