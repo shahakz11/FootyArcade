@@ -1112,10 +1112,14 @@ _FACT_CHECK_JSON_SCHEMA = (
     '  "confidence": 0.0 to 1.0,\n'
     '  "discrepancies": ["description of definite factual falsehood"],\n'
     '  "suggested_corrections": [\n'
-    '    {"field": "...", "current": "...", "correct": "...", "reason": "..."}\n'
+    '    {"field": "<schema_column or schema_column (Player: Exact Player Name)>", '
+    '"current": "<exact current value>", "correct": "<exact replacement value>", "reason": "..."}\n'
     "  ],\n"
     '  "notes": "1-sentence referee remark"\n'
-    "}"
+    "}\n"
+    "Each suggested_corrections item MUST target exactly one atomic schema column with exact "
+    "current and correct scalar values (never emit no-op edits where current equals correct, "
+    "and never use a bare player name as field)."
 )
 
 _TRANSFER_MODE_PROMPT_SPEC = {
@@ -1202,6 +1206,18 @@ NON_POOL_AI_PROMPTS = {
 }
 
 
+_PLAYER_SCOPED_REVIEW_GAMES = frozenset(
+    {
+        "top_scorers",
+        "top_transfers",
+        "club_connect",
+        "transfer_destination",
+        "played_with",
+        "more_or_less",
+    }
+)
+
+
 def build_fact_check_prompts(game_id, puzzle_num, question, current_data_summary):
     """Builds mode-specific (system_prompt, user_prompt) for non-pool Tier 2 fact-checking."""
     gid = str(game_id or "").strip()
@@ -1214,12 +1230,21 @@ def build_fact_check_prompts(game_id, puzzle_num, question, current_data_summary
         if allowed_fields
         else ""
     )
+    player_scope_hint = (
+        f"Because '{gid}' has multiple player rows per puzzle, emit one atomic schema column per "
+        "suggested_corrections item and ALWAYS include '(Player: <exact player name>)' in "
+        "suggested_corrections[].field (for example, 'goals (Player: Duván Zapata)' or "
+        "'from_club_name (Player: Jude Bellingham)').\n"
+        if gid in _PLAYER_SCOPED_REVIEW_GAMES
+        else "Emit one atomic schema column per suggested_corrections item.\n"
+    )
     system_prompt = (
         f"You are the senior fact-checking referee for Playmaker Football trivia ({gid or 'daily puzzle'}).\n"
         "Your job is to verify whether the answers for an upcoming daily puzzle are true, complete, and accurate.\n"
         "IMPORTANT FACT-CHECKING RULES:\n"
         f"{spec['rules']}\n"
         f"{allowed_fields_hint}"
+        f"{player_scope_hint}"
         f"{_FACT_CHECK_JSON_SCHEMA}"
     )
     user_prompt = (
@@ -12459,28 +12484,127 @@ def extract_applied_manifest_from_merge(ledger_path=None, base_ledger_json=None,
 
 
 _SCOPED_REVIEW_FIELD_RE = re.compile(
-    r"^(?P<base>[A-Za-z0-9_]+)\s*\(\s*(?P<scope_kind>Table|Step)\s+(?P<scope_num>\d+)\s*\)$",
+    r"^(?P<base>[A-Za-z0-9_.]+)\s*\(\s*"
+    r"(?:(?P<scope_kind>Table|Step)\s+(?P<scope_num>\d+)"
+    r"|Player\s*:\s*(?P<player_name>[^()]+?))\s*\)$",
     re.IGNORECASE,
+)
+
+_CSV_PLAYER_SCOPE_COLUMNS = (
+    "player_name",
+    "teammate_name",
+    "name",
+    "target_player",
+    "excluded_player",
 )
 
 
 def _parse_scoped_review_field(raw_field):
     """
-    Parses scoped pool field labels emitted by _pool_review_field_and_scope, e.g.:
-    - 'answers (Table 2)' -> ('answers', None, 2)
-    - 'valid_players (Step 3)' -> ('valid_players', 3, None)
-    - 'answer_names' -> ('answer_names', None, None)
+    Parses scoped review field labels, e.g.:
+    - 'answers (Table 2)' -> ('answers', None, 2, None)
+    - 'valid_players (Step 3)' -> ('valid_players', 3, None, None)
+    - 'goals (Player: Duván Zapata)' -> ('goals', None, None, 'Duván Zapata')
+    - 'answer_names' -> ('answer_names', None, None, None)
     """
     cleaned = str(raw_field or "").strip()
     m = _SCOPED_REVIEW_FIELD_RE.match(cleaned)
     if not m:
-        return cleaned, None, None
+        return cleaned, None, None, None
     base_field = m.group("base").strip()
+    raw_player = m.group("player_name")
+    if raw_player is not None:
+        player_name = raw_player.strip()
+        if not player_name:
+            return cleaned, None, None, None
+        return base_field, None, None, player_name
     scope_kind = m.group("scope_kind").strip().lower()
     scope_num = int(m.group("scope_num"))
     if scope_kind == "step":
-        return base_field, scope_num, None
-    return base_field, None, scope_num
+        return base_field, scope_num, None, None
+    return base_field, None, scope_num, None
+
+
+def validate_flagged_review_item(game_id, puzzle_num, corr, default_reason=""):
+    """
+    Validates a single AI suggested_correction before queuing to 'Puzzle Review'.
+    Returns (validated_item_or_None, skip_reason_or_None).
+    """
+    gid = str(game_id or "").strip()
+    schema = GAME_CSV_SCHEMAS.get(gid)
+    if not schema:
+        return None, "invalid_game_id"
+    if not isinstance(corr, dict):
+        return None, "invalid_payload"
+
+    raw_field = "" if corr.get("field") is None else str(corr.get("field")).strip()
+    if not raw_field:
+        return None, "missing_field"
+
+    base_field, parsed_step, parsed_table, _parsed_player = _parse_scoped_review_field(raw_field)
+    if (parsed_step is not None and parsed_step <= 0) or (
+        parsed_table is not None and parsed_table <= 0
+    ):
+        return None, "invalid_scope"
+    if base_field not in schema["fields"]:
+        return None, "invalid_field"
+
+    current_val = "" if corr.get("current") is None else str(corr.get("current")).strip()
+    correct_val = "" if corr.get("correct") is None else str(corr.get("correct")).strip()
+    if not correct_val:
+        return None, "empty_correct"
+    if normalize_str(current_val) == normalize_str(correct_val):
+        return None, "noop"
+
+    reason_raw = corr.get("reason")
+    reason_val = (
+        str(reason_raw).strip()
+        if reason_raw is not None and str(reason_raw).strip()
+        else str(default_reason or "").strip()
+    )
+    return (
+        {
+            "game_id": gid,
+            "puzzle_num": puzzle_num,
+            "field": raw_field,
+            "current": current_val,
+            "correct": correct_val,
+            "reason": reason_val,
+        },
+        None,
+    )
+
+
+def build_validated_flagged_reviews(ai_checks):
+    """
+    Builds validated 'Puzzle Review' rows from Tier 2 AI check results.
+    Drops invalid fields, no-ops, empty corrections, and non-actionable placeholders,
+    returning (flagged_reviews, skipped_counts).
+    """
+    flagged_reviews = []
+    skipped_counts = {}
+    for check in ai_checks or []:
+        res = check.get("result") or {}
+        if not res.get("confirmed_discrepancy"):
+            continue
+        gid = check.get("game_id", "")
+        pnum = check.get("puzzle_num", 0)
+        corrections = res.get("suggested_corrections") or []
+        if not corrections:
+            skipped_counts["no_structured_correction"] = (
+                skipped_counts.get("no_structured_correction", 0) + 1
+            )
+            continue
+        default_reason = res.get("notes", "")
+        for corr in corrections:
+            validated, skip_reason = validate_flagged_review_item(
+                gid, pnum, corr, default_reason=default_reason
+            )
+            if validated is not None:
+                flagged_reviews.append(validated)
+            elif skip_reason:
+                skipped_counts[skip_reason] = skipped_counts.get(skip_reason, 0) + 1
+    return flagged_reviews, skipped_counts
 
 
 def _get_dot_path_value(obj, dot_path):
@@ -12577,7 +12701,7 @@ def _apply_more_or_less_review_to_json(item, schema, games_by_id=None, recompile
         return False, f"Invalid puzzleNum '{raw_pnum}'"
 
     raw_field = (item.get("field") or "").strip()
-    field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+    field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(raw_field)
     if (parsed_step is not None and parsed_step <= 0) or (
         parsed_table is not None and parsed_table <= 0
     ):
@@ -12625,6 +12749,13 @@ def _apply_more_or_less_review_to_json(item, schema, games_by_id=None, recompile
             return False, f"Failed to generate more_or_less puzzle #{pnum}: {exc}"
 
         explicit_name = str(item.get("playerName") or item.get("player_name") or "").strip()
+        if parsed_player is not None:
+            if explicit_name and normalize_str(explicit_name) != normalize_str(parsed_player):
+                return (
+                    False,
+                    f"Conflicting player scope in field '{raw_field}' vs player_name='{explicit_name}'",
+                )
+            explicit_name = parsed_player
         curr_val_str = curr
         curr_name_hint = ""
         if ":" in curr:
@@ -12924,7 +13055,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         return False, f"Invalid puzzleNum '{raw_pnum}'"
 
     raw_field = (item.get("field") or "").strip()
-    field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+    field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(raw_field)
     if (parsed_step is not None and parsed_step <= 0) or (
         parsed_table is not None and parsed_table <= 0
     ):
@@ -12981,6 +13112,29 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
             )
         table_filter = parsed_table
 
+    player_filter = item.get("playerName")
+    if player_filter is None:
+        player_filter = item.get("player_name")
+    if player_filter is not None:
+        player_filter = str(player_filter).strip() or None
+    if parsed_player is not None:
+        if player_filter is not None and normalize_str(player_filter) != normalize_str(
+            parsed_player
+        ):
+            return (
+                False,
+                f"Conflicting player scope in field '{raw_field}' vs player_name='{player_filter}'",
+            )
+        player_filter = parsed_player
+
+    player_col = next((col for col in _CSV_PLAYER_SCOPE_COLUMNS if col in fieldnames), None)
+    if player_filter is not None and player_col is None:
+        return (
+            False,
+            f"Player scope '(Player: {player_filter})' is not supported for '{csv_path}' (no player column)",
+        )
+    player_filter_norm = normalize_str(player_filter) if player_filter is not None else None
+
     matching_indices = []
     for idx, r in enumerate(rows):
         try:
@@ -12995,9 +13149,17 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         if table_filter is not None and "table_number" in r:
             if str(r.get("table_number", "")).strip() != str(table_filter).strip():
                 continue
+        if player_filter_norm is not None:
+            if normalize_str(str(r.get(player_col, ""))) != player_filter_norm:
+                continue
         matching_indices.append(idx)
 
     if not matching_indices:
+        if player_filter is not None:
+            return (
+                False,
+                f"No matching rows found in '{csv_path}' for puzzle #{pnum} and player '{player_filter}'",
+            )
         return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
 
     is_pool_field = field in schema["pool_fields"]
@@ -13149,7 +13311,53 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
             already_written_atomically = True
 
-    if not already_written_atomically and not is_optional_accepted_clubs:
+    if (
+        not already_written_atomically
+        and not is_optional_accepted_clubs
+        and not is_structured_array_field
+        and not is_pool_field
+    ):
+        if len(matching_indices) == 1:
+            r = rows[matching_indices[0]]
+            existing_val = str(r.get(field, "")).strip()
+            if not curr or (
+                existing_val.lower() == curr.lower()
+                or normalize_str(existing_val) == normalize_str(curr)
+            ):
+                if existing_val == corr:
+                    already_present = True
+                else:
+                    r[field] = corr
+                    updated = True
+        else:
+            if not curr:
+                return (
+                    False,
+                    f"Ambiguous multi-row scalar update for [{gid} #{pnum}] field '{field}': "
+                    f"{len(matching_indices)} rows matched; specify '(Player: <name>)' to target a single row",
+                )
+            value_matched_indices = [
+                idx
+                for idx in matching_indices
+                if str(rows[idx].get(field, "")).strip().lower() == curr.lower()
+                or normalize_str(str(rows[idx].get(field, "")).strip()) == normalize_str(curr)
+            ]
+            if len(value_matched_indices) > 1:
+                return (
+                    False,
+                    f"Ambiguous multi-row scalar update for [{gid} #{pnum}] field '{field}' "
+                    f"with current='{curr}': {len(value_matched_indices)} rows matched; "
+                    "specify '(Player: <name>)' to target a single row",
+                )
+            if len(value_matched_indices) == 1:
+                r = rows[value_matched_indices[0]]
+                existing_val = str(r.get(field, "")).strip()
+                if existing_val == corr:
+                    already_present = True
+                else:
+                    r[field] = corr
+                    updated = True
+    elif not already_written_atomically and not is_optional_accepted_clubs:
         for idx in matching_indices:
             r = rows[idx]
             if is_structured_array_field:
@@ -13267,23 +13475,6 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 updated = True
                 if step_filter is None and table_filter is None and not curr:
                     break
-            else:
-                existing_val = str(r.get(field, "")).strip()
-                if curr:
-                    if existing_val.lower() == curr.lower() or normalize_str(
-                        existing_val
-                    ) == normalize_str(curr):
-                        if existing_val == corr:
-                            already_present = True
-                        else:
-                            r[field] = corr
-                            updated = True
-                elif len(matching_indices) == 1:
-                    if existing_val == corr:
-                        already_present = True
-                    else:
-                        r[field] = corr
-                        updated = True
 
     if not updated:
         if already_present:
@@ -16924,42 +17115,17 @@ def main():
             f"Errors: {error_count}, Warnings: {warning_count}, Fixes: {fixes_count} | "
             f"AI Checks: {len(verifier.ai_checks)} ({ai_error_count} errors, {ai_skipped_count} skipped)"
         )
-        # Collect any flagged discrepancies and suggestions for the 'Puzzle Review' sheet
-        flagged_reviews = []
-        for check in verifier.ai_checks:
-            res = check.get("result", {})
-            if res.get("confirmed_discrepancy"):
-                gid = check.get("game_id", "")
-                pnum = check.get("puzzle_num", 0)
-                corrections = res.get("suggested_corrections", [])
-                discrepancies = res.get("model1_discrepancies", []) + res.get(
-                    "model2_discrepancies", []
-                )
-                if corrections:
-                    for corr in corrections:
-                        flagged_reviews.append(
-                            {
-                                "game_id": gid,
-                                "puzzle_num": pnum,
-                                "field": corr.get("field", "Transfer/Record"),
-                                "current": corr.get("current", ""),
-                                "correct": corr.get("correct", ""),
-                                "reason": corr.get("reason", res.get("notes", "")),
-                            }
-                        )
-                else:
-                    flagged_reviews.append(
-                        {
-                            "game_id": gid,
-                            "puzzle_num": pnum,
-                            "field": "Factual Verification",
-                            "current": "Discrepancy Flagged",
-                            "correct": "Review Needed",
-                            "reason": "; ".join(discrepancies[:2])
-                            if discrepancies
-                            else res.get("notes", ""),
-                        }
-                    )
+        # Collect validated discrepancies and suggestions for the 'Puzzle Review' sheet
+        flagged_reviews, skipped_review_counts = build_validated_flagged_reviews(verifier.ai_checks)
+        total_skipped_reviews = sum(skipped_review_counts.values())
+        if total_skipped_reviews > 0:
+            skipped_detail = ", ".join(
+                f"{reason}={count}" for reason, count in sorted(skipped_review_counts.items())
+            )
+            summary_text += (
+                f" | Review Queue: {len(flagged_reviews)} queued, "
+                f"{total_skipped_reviews} skipped ({skipped_detail})"
+            )
 
         if league_pack_sample_info:
             sampled_list = league_pack_sample_info.get("sampledPuzzles") or []

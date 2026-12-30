@@ -11032,6 +11032,342 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             f"Expected career-club mismatch error for Bukayo Saka at Vorskla Poltava, got: {errors}",
         )
 
+    def test_parse_scoped_review_field_supports_player_step_and_table_scopes(self):
+        from scripts.verify_daily_puzzles import _parse_scoped_review_field
+
+        self.assertEqual(
+            _parse_scoped_review_field("goals (Player: Duván Zapata)"),
+            ("goals", None, None, "Duván Zapata"),
+        )
+        self.assertEqual(
+            _parse_scoped_review_field("  appearances (player:  Josip Iličić ) "),
+            ("appearances", None, None, "Josip Iličić"),
+        )
+        self.assertEqual(
+            _parse_scoped_review_field("overall.total_goals (Player: Miroslav Klose)"),
+            ("overall.total_goals", None, None, "Miroslav Klose"),
+        )
+        self.assertEqual(
+            _parse_scoped_review_field("valid_players (Step 3)"),
+            ("valid_players", 3, None, None),
+        )
+        self.assertEqual(
+            _parse_scoped_review_field("answers (Table 2)"),
+            ("answers", None, 2, None),
+        )
+        self.assertEqual(
+            _parse_scoped_review_field("answer_names"),
+            ("answer_names", None, None, None),
+        )
+        # Empty player name must not parse as a valid player scope
+        self.assertEqual(
+            _parse_scoped_review_field("goals (Player:   )"),
+            ("goals (Player:   )", None, None, None),
+        )
+
+    def test_apply_approved_review_player_scoped_single_row_targeting_and_ambiguity_guard(self):
+        tmpdir = tempfile.mkdtemp(prefix="test_player_scoped_review_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        tmp_csv = os.path.join(tmpdir, "daily_scorers_games.csv")
+
+        fieldnames = [
+            "game_day",
+            "selected_target",
+            "player_name",
+            "club_name",
+            "goals",
+            "appearances",
+            "nationality",
+            "player_id",
+        ]
+        initial_rows = [
+            {
+                "game_day": "144",
+                "selected_target": "Atalanta (2015-2025)",
+                "player_name": "Duván Zapata",
+                "club_name": "Atalanta",
+                "goals": "60",
+                "appearances": "153",
+                "nationality": "Colombia",
+                "player_id": "73794",
+            },
+            {
+                "game_day": "144",
+                "selected_target": "Atalanta (2015-2025)",
+                "player_name": "Josip Iličić",
+                "club_name": "Atalanta",
+                "goals": "60",
+                "appearances": "149",
+                "nationality": "Slovenia",
+                "player_id": "80351",
+            },
+        ]
+        with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(initial_rows)
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["top_scorers"] = dict(GAME_CSV_SCHEMAS["top_scorers"])
+        patched_schemas["top_scorers"]["csv_resolver"] = lambda _pnum: tmp_csv
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=None),
+        ):
+            # 1) Unscoped update when two players share identical goals value is rejected
+            ok_ambig, msg_ambig = apply_approved_review_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 144,
+                    "field": "goals",
+                    "current": "60",
+                    "correct": "82",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_ambig)
+            self.assertIn("Ambiguous", msg_ambig)
+
+            # 2) Unscoped update with empty current on multi-row puzzle is rejected
+            ok_empty, msg_empty = apply_approved_review_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 144,
+                    "field": "goals",
+                    "current": "",
+                    "correct": "82",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_empty)
+            self.assertIn("Ambiguous", msg_empty)
+
+            with open(tmp_csv, encoding="utf-8") as f:
+                rows_after_reject = list(csv.DictReader(f))
+            self.assertEqual([r["goals"] for r in rows_after_reject], ["60", "60"])
+
+            # 3) Non-existent player scope is rejected cleanly
+            ok_missing, msg_missing = apply_approved_review_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 144,
+                    "field": "goals (Player: Nonexistent Striker)",
+                    "current": "60",
+                    "correct": "82",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_missing)
+            self.assertIn("Nonexistent Striker", msg_missing)
+
+            # 4) Player-scoped update (accent-insensitive) updates ONLY Duván Zapata's row
+            ok_scoped, msg_scoped = apply_approved_review_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 144,
+                    "field": "goals (Player: Duvan Zapata)",
+                    "current": "60",
+                    "correct": "82",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_scoped, msg_scoped)
+
+        with open(tmp_csv, encoding="utf-8") as f:
+            rows_after_update = list(csv.DictReader(f))
+        by_player = {r["player_name"]: r for r in rows_after_update}
+        self.assertEqual(by_player["Duván Zapata"]["goals"], "82")
+        self.assertEqual(by_player["Josip Iličić"]["goals"], "60")
+
+        # 5) Rollback parity: deterministic audit ERROR rolls back the player-scoped CSV edit
+        def _failing_audit(self_verifier, _gid, _pnum):
+            self_verifier.issues.append(
+                {"severity": "ERROR", "message": "Simulated deterministic error"}
+            )
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", _failing_audit),
+        ):
+            ok_rb, msg_rb = apply_approved_review_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 144,
+                    "field": "goals (Player: Josip Iličić)",
+                    "current": "60",
+                    "correct": "999",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_rb)
+            self.assertIn("rolled back", msg_rb.lower())
+
+        with open(tmp_csv, encoding="utf-8") as f:
+            rows_after_rb = list(csv.DictReader(f))
+        by_player_rb = {r["player_name"]: r for r in rows_after_rb}
+        self.assertEqual(by_player_rb["Josip Iličić"]["goals"], "60")
+
+    def test_fact_check_prompts_include_atomic_column_and_player_scope_instructions(self):
+        from scripts.verify_daily_puzzles import (
+            _FACT_CHECK_JSON_SCHEMA,
+            build_fact_check_prompts,
+        )
+
+        self.assertIn("atomic schema column", _FACT_CHECK_JSON_SCHEMA)
+        self.assertIn("no-op", _FACT_CHECK_JSON_SCHEMA.lower())
+        for gid in ("top_scorers", "top_transfers", "club_connect", "transfer_destination"):
+            sys_prompt, _usr_prompt = build_fact_check_prompts(gid, 144, "Q", "Summary")
+            self.assertIn("(Player:", sys_prompt)
+            self.assertIn("atomic schema column", sys_prompt)
+            expected_fields = ", ".join(sorted(GAME_CSV_SCHEMAS[gid]["fields"]))
+            self.assertIn(expected_fields, sys_prompt)
+
+    def test_flagged_reviews_producer_validates_drops_noops_and_logs_skipped_counts(self):
+        from scripts.verify_daily_puzzles import build_validated_flagged_reviews
+
+        ai_checks = [
+            {
+                "game_id": "top_scorers",
+                "puzzle_num": 144,
+                "result": {
+                    "confirmed_discrepancy": True,
+                    "notes": "Audit remarks",
+                    "suggested_corrections": [
+                        # Valid player-scoped correction
+                        {
+                            "field": "goals (Player: Duván Zapata)",
+                            "current": "60",
+                            "correct": "82",
+                            "reason": "Official Serie A + UCL tally",
+                        },
+                        # No-op (identical normalized value)
+                        {
+                            "field": "goals (Player: Josip Iličić)",
+                            "current": "60",
+                            "correct": " 60 ",
+                            "reason": "No change",
+                        },
+                        # No-op with diacritic difference only
+                        {
+                            "field": "player_name (Player: Duván Zapata)",
+                            "current": "Duván Zapata",
+                            "correct": "Duvan Zapata",
+                            "reason": "Accent only",
+                        },
+                        # Empty replacement
+                        {
+                            "field": "appearances (Player: Duván Zapata)",
+                            "current": "153",
+                            "correct": "   ",
+                            "reason": "Empty correct",
+                        },
+                        # Raw AI player name as field (invalid schema column)
+                        {
+                            "field": "Duván Zapata",
+                            "current": "60 goals",
+                            "correct": "82 goals",
+                            "reason": "Unscoped player name",
+                        },
+                        # Missing field (must NOT fall back to "Transfer/Record")
+                        {
+                            "current": "Atalanta",
+                            "correct": "Napoli",
+                            "reason": "Missing field key",
+                        },
+                        # Explicit placeholder field
+                        {
+                            "field": "Transfer/Record",
+                            "current": "Old",
+                            "correct": "New",
+                            "reason": "Legacy placeholder",
+                        },
+                    ],
+                },
+            },
+            # Confirmed discrepancy with no structured corrections (must NOT emit Factual Verification / Review Needed)
+            {
+                "game_id": "club_connect",
+                "puzzle_num": 77,
+                "result": {
+                    "confirmed_discrepancy": True,
+                    "model1_discrepancies": ["Ambiguous discrepancy"],
+                    "model2_discrepancies": ["Ambiguous discrepancy"],
+                    "suggested_corrections": [],
+                    "notes": "No structured edit",
+                },
+            },
+        ]
+
+        flagged, skipped = build_validated_flagged_reviews(ai_checks)
+        self.assertEqual(len(flagged), 1)
+        self.assertEqual(flagged[0]["game_id"], "top_scorers")
+        self.assertEqual(flagged[0]["puzzle_num"], 144)
+        self.assertEqual(flagged[0]["field"], "goals (Player: Duván Zapata)")
+        self.assertEqual(flagged[0]["current"], "60")
+        self.assertEqual(flagged[0]["correct"], "82")
+        self.assertEqual(skipped.get("noop"), 2)
+        self.assertEqual(skipped.get("empty_correct"), 1)
+        self.assertEqual(skipped.get("invalid_field"), 2)
+        self.assertEqual(skipped.get("missing_field"), 1)
+        self.assertEqual(skipped.get("no_structured_correction"), 1)
+
+        # Verify main() records skipped counts in Puzzle Audits summary and omits placeholders
+        captured_webhook = {}
+
+        def fake_send_webhook(**kwargs):
+            captured_webhook.update(kwargs)
+            return True
+
+        def fake_execute_tier2(verifier, game_meta, **kwargs):
+            verifier.ai_checks.extend(ai_checks)
+            return []
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_KEY"}, clear=False),
+            patch.object(
+                sys,
+                "argv",
+                [
+                    "verify_daily_puzzles.py",
+                    "--offset",
+                    "1",
+                    "--no-fix",
+                    "--report-sheet",
+                    "--dry-run",
+                    "--exit-zero",
+                ],
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.PuzzleVerifier.run_deterministic_audit",
+                return_value=("Q", "S", {"type": "standard"}),
+            ),
+            patch("scripts.verify_daily_puzzles.PuzzleVerifier.audit_master_entities"),
+            patch("scripts.verify_daily_puzzles.PuzzleVerifier.audit_league_packs"),
+            patch(
+                "scripts.verify_daily_puzzles.execute_tier2_tasks", side_effect=fake_execute_tier2
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.send_webhook_report", side_effect=fake_send_webhook
+            ),
+        ):
+            verifier_main()
+
+        sent_flagged = captured_webhook.get("flagged_reviews") or []
+        self.assertEqual(len(sent_flagged), 1)
+        self.assertEqual(sent_flagged[0]["field"], "goals (Player: Duván Zapata)")
+        self.assertFalse(
+            any(
+                r.get("field") in ("Transfer/Record", "Factual Verification")
+                or r.get("correct") == "Review Needed"
+                for r in sent_flagged
+            )
+        )
+        summary = captured_webhook.get("summary") or ""
+        self.assertIn("Review Queue: 1 queued, 7 skipped", summary)
+        self.assertIn("noop=2", summary)
+        self.assertIn("no_structured_correction=1", summary)
+
 
 if __name__ == "__main__":
     unittest.main()
