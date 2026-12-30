@@ -564,7 +564,7 @@
 - **Overview:** More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 shows the Anchor player's active stat against a Challenger with a hidden comparable count metric. Predict More or Less before losing 5 lives; every matchup pairs distinct players, distinct stats, and unequal values before the Challenger slides into the Anchor slot. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Resets daily at 00:00 UTC.
 - **How to Play:**
   1. **Compare the Anchor and Challenger Stats:** Read the revealed stat on the Anchor player card and compare it against the hidden stat on the Challenger player card.
-  2. **Pick More or Less:** Click More or Less — or press the Up and Down arrow keys — to predict whether the Challenger's stat is higher or lower before losing your 5 lives.
+  2. **Pick More or Less:** Click More or Less — or focus the More/Less buttons and press the Up/Down arrow keys or M/L — to predict whether the Challenger's stat is higher or lower before losing your 5 lives.
   3. **Ride the Sliding Chain:** After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat until you complete all 10 rounds.
 - **FAQs:**
   - **Q:** What is More or Less? **A:** More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain.
@@ -806,7 +806,7 @@
 - **Resumen:** Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con 7 días de archivo.
 - **Cómo Jugar:**
   1. **Compara las estadísticas de ambos jugadores:** Observa la estadística revelada en la carta base y compárala con la estadística oculta del nuevo retador.
-  2. **Elige Más o Menos:** Pulsa Más o Menos — o usa las flechas Arriba y Abajo — para predecir si la cifra del retador es mayor o menor antes de perder tus 5 vidas.
+  2. **Elige Más o Menos:** Pulsa Más o Menos — o enfoca los botones Más/Menos y usa las flechas Arriba/Abajo o M/L — para predecir si la cifra del retador es mayor o menor antes de perder tus 5 vidas.
   3. **Avanza por la cadena deslizante:** Tras cada revelación, el retador pasa a ser la carta base frente a un nuevo futbolista y una nueva estadística hasta completar las 10 rondas.
 - **Preguntas Frecuentes:**
   - **P:** ¿Qué es Más o Menos? **R:** Más o Menos es un puzzle diario de 10 rondas de estadísticas de fútbol de Playmaker donde cada ronda enfrenta a un nuevo jugador con una nueva estadística en una cadena deslizante.
