@@ -3238,6 +3238,28 @@ class TestSocialSharePngHelper(unittest.TestCase):
         ):
             self.assertIn(ptr, llms_text, f"llms.txt missing PT-BR pointer: {ptr}")
 
+    def test_pt_marketing_301_redirect_in_firebase_json(self):
+        """Verify firebase.json defines 301 redirects for /marketing, /es/marketing, and /pt/marketing."""
+        firebase_cfg = json.loads(
+            open(os.path.join(ROOT_DIR, "firebase.json"), encoding="utf-8").read()
+        )
+        redirects = firebase_cfg.get("hosting", {}).get("redirects", [])
+        redirect_map = {
+            r.get("source"): (r.get("destination"), r.get("type"))
+            for r in redirects
+            if isinstance(r, dict)
+        }
+        for src, dst in (
+            ("/marketing", "/marketing.html"),
+            ("/es/marketing", "/es/marketing.html"),
+            ("/pt/marketing", "/pt/marketing.html"),
+        ):
+            self.assertEqual(
+                redirect_map.get(src),
+                (dst, 301),
+                f"firebase.json missing 301 redirect {src} -> {dst}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

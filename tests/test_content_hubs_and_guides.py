@@ -1903,8 +1903,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
         geo_md = (REPO_ROOT / "GEO-ANALYSIS.md").read_text(encoding="utf-8")
-        self.assertIn("612 canonical URLs", geo_md)
-        self.assertIn("612-URL", geo_md)
+        self.assertIn("836 canonical URLs", geo_md)
+        self.assertIn("836-URL", geo_md)
+        self.assertNotIn("612 canonical URLs", geo_md)
+        self.assertNotIn("612-URL", geo_md)
         self.assertNotIn("516 canonical URLs", geo_md)
         self.assertNotIn("516-URL", geo_md)
         self.assertNotIn("222 canonical URLs", geo_md)

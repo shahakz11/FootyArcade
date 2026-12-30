@@ -9905,9 +9905,9 @@ def render_latam_competition_hub(
     breadcrumb_id = f"{canonical_url}#breadcrumb"
     itemlist_id = f"{canonical_url}#games"
     itemlist_name = (
-        f"Jogos de Trivia — {name}"
+        f"Desafios de Trivia — {name}"
         if is_pt
-        else (f"Juegos de Trivia de {name}" if is_es else f"{name} Trivia Games")
+        else (f"Retos de Trivia de {name}" if is_es else f"{name} Trivia Games")
     )
     graph_nodes = [
         build_organization_node(games, lang=lang),

@@ -547,18 +547,18 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
-            f"> Playmaker ({SITE_URL}/) is a free web-based daily football and soccer trivia arcade "
+            f"> Playmaker ({SITE_URL}/) is a free daily football and soccer trivia arcade "
             f"and football Wordle platform with {len(live_games)} daily browser puzzles in English ({SITE_URL}/), "
-            f"Spanish ({SITE_URL}/es/), and Portuguese ({SITE_URL}/pt/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt "
+            f"Spanish ({SITE_URL}/es/), and Portuguese ({SITE_URL}/pt/). Resets at {cadence}; Transfermarkt "
             f"records through {freshness_en}{mol_summary_clause}."
         ),
         "",
         "## Hubs, Directories & Sitemaps",
-        f"- **Primary Hubs (EN/ES/PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
-        f"- **LatAm Hubs (EN/ES/PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
-        f"- **Lusophone Hubs (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-        f"- **About / Contact / Press (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/es/about.html | {SITE_URL}/pt/about.html | {SITE_URL}/contact.html | {SITE_URL}/es/contact.html | {SITE_URL}/pt/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
-        f"- **Report Bug / Privacy / Terms (EN/ES/PT-BR):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html | {SITE_URL}/pt/terms.html",
+        f"- **Primary Hubs:** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
+        f"- **LatAm Hubs:** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
+        f"- **Lusophone Hubs:** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
+        f"- **About / Contact / Press:** {SITE_URL}/about.html | {SITE_URL}/es/about.html | {SITE_URL}/pt/about.html | {SITE_URL}/contact.html | {SITE_URL}/es/contact.html | {SITE_URL}/pt/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
+        f"- **Report Bug / Privacy / Terms:** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html | {SITE_URL}/pt/terms.html",
         f"- **Leagues & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages (EN/ES/PT):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/ | {SITE_URL}/pt/ligas/",
         f"- **League Hubs (LaLiga / La Liga, EN/ES/PT):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
         f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
@@ -613,18 +613,18 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "",
             "## Key Facts, Social Features & Verification",
             (
-                "- **Data & Freshness:** Senior club appearances, transfers, and goals since 1990 "
-                "from verified Transfermarkt snapshots through "
+                "- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals "
+                "since 1990 through "
                 + (
                     f"{freshness_en} ({freshness_es}) for {len(live_games) - 1} modes and {mol_freshness_en} ({mol_freshness_es}) "
                     f"for More or Less / Más o Menos "
                     if (mol_freshness_en != freshness_en or mol_freshness_es != freshness_es)
                     else f"{freshness_en} ({freshness_es}) across all {len(live_games)} modes "
                 )
-                + "(plus official UEFA/FIFA/league records for Lin'em Up). "
-                f"Editorial review: {review_en} ({review_es}). Built-in VAR appeal workflow validates disputed records."
+                + "(plus official UEFA/FIFA/league sheets for Lin'em Up). "
+                f"Review: {review_en} ({review_es}). Built-in VAR appeals."
             ),
-            "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in browser localStorage.",
+            "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
             (
                 f"- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All {len(live_games)} modes "
                 "(up to 1,200 points/day): win rate, average score, Top X% percentile."
@@ -1855,6 +1855,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
     pt_league_mode_urls_str = " | ".join(
         f"{SITE_URL}{pt_p}" for pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.values()
     )
+    freshness_pt = get_dataset_cutoff(lang="pt", root_dir=root_dir)
     lines.extend(
         [
             "## Português (PT-BR) & Hubs da América Latina",
@@ -1869,8 +1870,8 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
             f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
             f"- **95 Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
-            f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
-            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
+            f"- **Suporte, Imprensa & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
+            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
         ]
     )
