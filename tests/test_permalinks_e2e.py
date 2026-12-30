@@ -149,7 +149,14 @@ class TestPermalinksE2E(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rewrites = _load_permalink_rewrites()
-        cls.missing_paths: set[str] = {"/games/puzzles/played_with/p2.json"}
+        pw_today = _get_embedded_puzzle_num("games/played_with.html")
+        cls.retained_pw_num = max(1, pw_today - 10)
+        cls.missing_pw_num = max(1, pw_today - 11)
+        tt_today = _get_embedded_puzzle_num("games/top_transfers.html")
+        cls.retained_tt_num = max(1, tt_today - 10)
+        cls.missing_paths: set[str] = {
+            f"/games/puzzles/played_with/p{cls.missing_pw_num}.json",
+        }
         handler_cls = _make_rewrite_handler(cls.rewrites, cls.missing_paths)
         cls.httpd = _ReusableTCPServer(("127.0.0.1", 0), handler_cls)
         cls.port = cls.httpd.server_address[1]
@@ -209,10 +216,12 @@ class TestPermalinksE2E(unittest.TestCase):
         )
 
     def test_archived_permalink_en_and_es_boot_without_404(self):
+        pnum = self.retained_pw_num
+        expected_json_path = f"/games/puzzles/played_with/p{pnum}.json"
         for lang, route in [
-            ("en", "/games/played_with_p1.html"),
-            ("es", "/es/games/played_with_p1.html"),
-            ("pt", "/pt/games/played_with_p1.html"),
+            ("en", f"/games/played_with_p{pnum}.html"),
+            ("es", f"/es/games/played_with_p{pnum}.html"),
+            ("pt", f"/pt/games/played_with_p{pnum}.html"),
         ]:
             with self.subTest(lang=lang, route=route):
                 page, guard = self._new_page()
@@ -233,14 +242,12 @@ class TestPermalinksE2E(unittest.TestCase):
                 )
 
                 puzzle_responses = [
-                    status
-                    for path, status in responses
-                    if path == "/games/puzzles/played_with/p1.json"
+                    status for path, status in responses if path == expected_json_path
                 ]
                 self.assertEqual(
                     puzzle_responses,
                     [200],
-                    f"Expected HTTP 200 for /games/puzzles/played_with/p1.json on {route}, got {responses}",
+                    f"Expected HTTP 200 for {expected_json_path} on {route}, got {responses}",
                 )
 
                 poisoned_404s = [
@@ -255,7 +262,7 @@ class TestPermalinksE2E(unittest.TestCase):
                 )
 
                 badge_text = page.locator("#puzzle-badge").inner_text().strip()
-                self.assertIn("#1", badge_text)
+                self.assertIn(f"#{pnum}", badge_text)
 
                 catalog_base = page.evaluate(
                     "() => window.FootyUI.FootyCatalog.getConfig().baseUrl"
@@ -343,15 +350,15 @@ class TestPermalinksE2E(unittest.TestCase):
             ),
             (
                 "en_missing",
-                "/games/played_with_p2.html",
-                "/games/puzzles/played_with/p2.json",
+                f"/games/played_with_p{self.missing_pw_num}.html",
+                f"/games/puzzles/played_with/p{self.missing_pw_num}.json",
                 "could not be found",
                 "Play Today's Puzzle",
             ),
             (
                 "es_missing",
-                "/es/games/played_with_p2.html",
-                "/games/puzzles/played_with/p2.json",
+                f"/es/games/played_with_p{self.missing_pw_num}.html",
+                f"/games/puzzles/played_with/p{self.missing_pw_num}.json",
                 "No se encontró",
                 "Jugar el puzzle de hoy",
             ),
@@ -841,12 +848,15 @@ class TestPermalinksE2E(unittest.TestCase):
 
     def test_uncached_permalink_503_offline_recovery_and_retry_en_es_pt(self):
         """Uncached archive permalinks returning HTTP 503 render localized offline recovery with retry across EN/ES/PT."""
+        pw_num = self.retained_pw_num
+        tt_num = self.retained_tt_num
         cases = (
             (
                 "en_played_with",
                 "played_with",
-                "/games/played_with_p1.html",
-                "/games/puzzles/played_with/p1.json",
+                pw_num,
+                f"/games/played_with_p{pw_num}.html",
+                f"/games/puzzles/played_with/p{pw_num}.json",
                 "isn't available offline",
                 "Try Again",
                 "#clue-cards-section > div",
@@ -854,8 +864,9 @@ class TestPermalinksE2E(unittest.TestCase):
             (
                 "es_played_with",
                 "played_with",
-                "/es/games/played_with_p1.html",
-                "/games/puzzles/played_with/p1.json",
+                pw_num,
+                f"/es/games/played_with_p{pw_num}.html",
+                f"/games/puzzles/played_with/p{pw_num}.json",
                 "no está disponible sin conexión",
                 "Reintentar",
                 "#clue-cards-section > div",
@@ -863,8 +874,9 @@ class TestPermalinksE2E(unittest.TestCase):
             (
                 "pt_played_with",
                 "played_with",
-                "/pt/games/played_with_p1.html",
-                "/games/puzzles/played_with/p1.json",
+                pw_num,
+                f"/pt/games/played_with_p{pw_num}.html",
+                f"/games/puzzles/played_with/p{pw_num}.json",
                 "não está disponível offline",
                 "Tentar novamente",
                 "#clue-cards-section > div",
@@ -872,8 +884,9 @@ class TestPermalinksE2E(unittest.TestCase):
             (
                 "en_top_transfers",
                 "top_transfers",
-                "/games/top_transfers_p1.html",
-                "/games/puzzles/top_transfers/p1.json",
+                tt_num,
+                f"/games/top_transfers_p{tt_num}.html",
+                f"/games/puzzles/top_transfers/p{tt_num}.json",
                 "isn't available offline",
                 "Try Again",
                 "#guess-input",
@@ -882,6 +895,7 @@ class TestPermalinksE2E(unittest.TestCase):
         for (
             label,
             game_id,
+            pnum,
             route,
             puzzle_json_path,
             expected_heading,
@@ -941,7 +955,7 @@ class TestPermalinksE2E(unittest.TestCase):
 
                 page.wait_for_selector(ready_selector, timeout=5000)
                 page.wait_for_function(
-                    "() => { const t = document.getElementById('puzzle-badge')?.textContent || ''; return t.includes('#1') && !/OFFLINE|SIN CONEXI/i.test(t); }",
+                    f"() => {{ const t = document.getElementById('puzzle-badge')?.textContent || ''; return t.includes('#{pnum}') && !/OFFLINE|SIN CONEXI/i.test(t); }}",
                     timeout=5000,
                 )
                 self.assertEqual(
@@ -953,8 +967,9 @@ class TestPermalinksE2E(unittest.TestCase):
 
     def test_uncached_permalink_503_online_event_auto_reloads(self):
         """Firing the browser online event after an HTTP 503 offline recovery card auto-reloads and boots the puzzle."""
-        route = "/games/played_with_p1.html"
-        puzzle_json_path = "/games/puzzles/played_with/p1.json"
+        pnum = self.retained_pw_num
+        route = f"/games/played_with_p{pnum}.html"
+        puzzle_json_path = f"/games/puzzles/played_with/p{pnum}.json"
         page, guard = self._new_page(
             allowed_http_errors=[(503, puzzle_json_path)],
             allowed_console_errors=[re.compile(r"status of 503\b")],
@@ -985,11 +1000,140 @@ class TestPermalinksE2E(unittest.TestCase):
 
         page.wait_for_selector("#clue-cards-section > div", timeout=5000)
         page.wait_for_function(
-            "() => { const t = document.getElementById('puzzle-badge')?.textContent || ''; return t.includes('#1') && !/OFFLINE/i.test(t); }",
+            f"() => {{ const t = document.getElementById('puzzle-badge')?.textContent || ''; return t.includes('#{pnum}') && !/OFFLINE/i.test(t); }}",
             timeout=5000,
         )
         self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
         guard.assert_no_errors(f"503 online auto-reload {route}")
+
+    def test_pruned_archive_permalink_recovers_without_404_and_oldest_retained_disables_prev(self):
+        """Pruned permalinks (< today - 90) fail fast with localized 90-day recovery without 404 fetches, and oldest retained disables Prev."""
+        today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        min_archive_num = max(1, today_num - 90)
+        self.assertGreater(
+            min_archive_num,
+            1,
+            f"Expected top_transfers to have min_archive_num > 1 (today_num={today_num})",
+        )
+
+        # 1. Pruned permalinks in EN, ES, PT render localized 90-day recovery card with zero 404 puzzle fetches
+        for lang, route, expected_heading, expected_days, expected_today_cta in (
+            (
+                "en",
+                "/games/top_transfers_p1.html",
+                "no longer in the archive",
+                "90 days",
+                "Play Today's Puzzle",
+            ),
+            (
+                "es",
+                "/es/games/top_transfers_p1.html",
+                "ya no está en el archivo",
+                "90 días",
+                "Jugar el puzzle de hoy",
+            ),
+            (
+                "pt",
+                "/pt/games/top_transfers_p1.html",
+                "não está mais no arquivo",
+                "90 dias",
+                "Jogar o desafio de hoje",
+            ),
+        ):
+            with self.subTest(phase="pruned_recovery", lang=lang, route=route):
+                page, guard = self._new_page(allowed_console_errors=["net::ERR_FAILED"])
+                puzzle_fetches: list[str] = []
+                responses_404: list[str] = []
+
+                def _abort_puzzle(req_route):
+                    puzzle_fetches.append(urlsplit(req_route.request.url).path)
+                    req_route.abort()
+
+                page.route("**/games/puzzles/**", _abort_puzzle)
+                page.on(
+                    "response",
+                    lambda resp: (
+                        responses_404.append(urlsplit(resp.url).path)
+                        if resp.status == 404 and "/games/puzzles/" in resp.url
+                        else None
+                    ),
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#fa-permalink-recovery", timeout=5000)
+
+                self.assertEqual(
+                    responses_404,
+                    [],
+                    f"{route}: expected zero 404 puzzle fetches, got {responses_404}",
+                )
+                self.assertLessEqual(
+                    len(puzzle_fetches),
+                    1,
+                    f"{route}: footy-permalink.js must not issue a puzzle fetch for pruned permalink: {puzzle_fetches}",
+                )
+                prefetch_unconsumed = page.evaluate(
+                    "() => window.__faRoutePrefetch === undefined || window.__faRoutePrefetch !== null"
+                )
+                self.assertTrue(
+                    prefetch_unconsumed,
+                    f"{route}: pruned permalink should fail fast without consuming __faRoutePrefetch",
+                )
+
+                recovery = page.locator("#fa-permalink-recovery")
+                self.assertTrue(recovery.is_visible())
+                recovery_text = recovery.inner_text()
+                self.assertIn(expected_heading, recovery_text)
+                self.assertIn(expected_days, recovery_text)
+                self.assertIn(expected_today_cta, recovery_text)
+                self.assertEqual(
+                    page.locator("#fa-permalink-today").get_attribute("href"),
+                    "top_transfers.html",
+                )
+                self.assertEqual(
+                    page.locator("#fa-permalink-oldest").get_attribute("href"),
+                    f"top_transfers_p{min_archive_num}.html",
+                )
+                guard.assert_no_errors(f"pruned permalink {route}")
+
+        # 2. Oldest retained puzzle disables #nav-back-btn and clamps buildBackInTimeLinks
+        oldest_route = f"/games/top_transfers_p{min_archive_num}.html"
+        page, guard = self._new_page()
+        page.add_init_script(
+            """
+            localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+            localStorage.setItem('footy_rules_seen_top_transfers', '1');
+            """
+        )
+        page.goto(f"http://127.0.0.1:{self.port}{oldest_route}", wait_until="domcontentloaded")
+        page.wait_for_selector("#guess-input", timeout=5000)
+        page.wait_for_function(
+            f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{min_archive_num}')",
+            timeout=5000,
+        )
+
+        back_btn = page.locator("#nav-back-btn")
+        self.assertEqual(back_btn.get_attribute("aria-disabled"), "true")
+        self.assertIsNone(back_btn.get_attribute("href"))
+        self.assertEqual(back_btn.locator(".fa-nav-status-dot").count(), 0)
+
+        front_btn = page.locator("#nav-front-btn")
+        self.assertEqual(
+            front_btn.get_attribute("href"),
+            f"top_transfers_p{min_archive_num + 1}.html",
+        )
+
+        pill_nums = page.evaluate(
+            f"() => window.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, {min_archive_num}).filter((l) => !l.isToday).map((l) => l.puzzleNum)"
+        )
+        self.assertTrue(
+            len(pill_nums) > 0, "Expected newer archive pills on oldest retained puzzle"
+        )
+        self.assertTrue(
+            all(n >= min_archive_num for n in pill_nums),
+            f"Archive pill strip must not emit any puzzle < {min_archive_num}, got {pill_nums}",
+        )
+        guard.assert_no_errors(f"oldest retained puzzle {oldest_route}")
 
 
 if __name__ == "__main__":

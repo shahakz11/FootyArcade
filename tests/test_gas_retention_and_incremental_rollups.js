@@ -38,6 +38,9 @@ function createMockSheet(name, initialRows = [], opts = {}) {
     appendRawRow(row) {
       rows.push(row.slice());
     },
+    appendRow(row) {
+      rows.push(row.slice());
+    },
     clearContents() {
       rows.length = 0;
     },
@@ -349,6 +352,15 @@ function createGasEnv({
     Utilities: {
       formatDate: (d) => new RealDate(d).toISOString(),
       sleep: () => {},
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (text) => ({
+        getContent: () => String(text),
+        setMimeType() {
+          return this;
+        },
+      }),
     },
   };
   if (mockSheetsV4) {
@@ -1868,6 +1880,923 @@ console.log('▶ Running GAS Retention Compaction, Time Guards & Incremental Rol
 
   console.log(
     '  ✓ computeOutreachAttributionRollup falls back to full scan when boundary row fingerprint mismatches'
+  );
+}
+
+// ── Test 14: Generalized per-sheet write-freeze isolation, TTL cap, aliases & tryAppendRowsViaSheetsV4_ bypass ──
+{
+  const env = createGasEnv({
+    initialSheets: {
+      Events: [makeEventsHeader()],
+      Feedback: [['Timestamp', 'Category', 'Message', 'URL']],
+      Outreach_Referrals: [
+        [
+          'UTC Date',
+          'UTM Source',
+          'UTM Medium',
+          'UTM Campaign',
+          'UTM Content',
+          'Locale',
+          'Path',
+          'Landings',
+          'Last Updated',
+        ],
+      ],
+    },
+    enableSheetsV4: true,
+  });
+
+  // Persist spreadsheet ID and warm header caches so v4 append is eligible
+  env.propsStore.SHEET_SPREADSHEET_ID = 'spreadsheet-retention-test';
+  const v4AppendCalls = [];
+  env.sandbox.Sheets.Spreadsheets.Values.append = (body, spreadsheetId, range) => {
+    v4AppendCalls.push({ range, rows: body.values });
+    return { updates: { updatedRows: body.values.length } };
+  };
+
+  const tabConfigs = [
+    {
+      name: 'Events',
+      headerConfig: {
+        cacheKey: 'sheet_headers_v17_events',
+        minCachedLength: 2,
+      },
+      headers: makeEventsHeader(),
+      sampleRow: () => makeEventRow({ ts: '2026-12-20T10:00:00.000Z' }),
+    },
+    {
+      name: 'Feedback',
+      headerConfig: {
+        cacheKey: 'sheet_headers_v1_feedback',
+        minCachedLength: 3,
+      },
+      headers: ['Timestamp', 'Category', 'Message', 'URL'],
+      sampleRow: () => ['2026-12-20T10:00:00.000Z', 'bug', 'test msg', 'https://playmaker.best/'],
+    },
+    {
+      name: 'Outreach_Referrals',
+      headerConfig: {
+        cacheKey: 'sheet_headers_v1_outreach_referrals',
+        minCachedLength: 3,
+      },
+      headers: [
+        'UTC Date',
+        'UTM Source',
+        'UTM Medium',
+        'UTM Campaign',
+        'UTM Content',
+        'Locale',
+        'Path',
+        'Landings',
+        'Last Updated',
+      ],
+      sampleRow: () => [
+        '2026-12-20',
+        'panenka',
+        'outreach_email',
+        'winter',
+        'cta1',
+        'en',
+        '/',
+        1,
+        '2026-12-20T10:00:00.000Z',
+      ],
+    },
+  ];
+
+  for (const cfg of tabConfigs) {
+    env.cacheStore[cfg.headerConfig.cacheKey] = JSON.stringify(cfg.headers);
+  }
+
+  // Verify cache key normalization and legacy Events compatibility
+  assert.strictEqual(
+    env.sandbox.getSheetMaintenanceWriteFreezeCacheKey_('Events'),
+    'events_maintenance_write_freeze_v1'
+  );
+  assert.strictEqual(
+    env.sandbox.getSheetMaintenanceWriteFreezeCacheKey_('Feedback'),
+    'feedback_maintenance_write_freeze_v1'
+  );
+  assert.strictEqual(
+    env.sandbox.getSheetMaintenanceWriteFreezeCacheKey_('VAR Reviews'),
+    'var_reviews_maintenance_write_freeze_v1'
+  );
+  assert.strictEqual(
+    env.sandbox.getSheetMaintenanceWriteFreezeCacheKey_('Outreach_Referrals'),
+    'outreach_referrals_maintenance_write_freeze_v1'
+  );
+
+  // Verify 360-second TTL upper bound and Events backwards-compatible alias interoperability
+  env.sandbox.setSheetMaintenanceWriteFreeze_('Events', 'ttl_cap_test', 9999);
+  assert.strictEqual(env.sandbox.isEventsMaintenanceWriteFreezeActive_(), true);
+  assert.strictEqual(env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'), true);
+  const evFreezePayload = JSON.parse(env.cacheStore.events_maintenance_write_freeze_v1);
+  assert.strictEqual(
+    evFreezePayload.expiresAtMs - evFreezePayload.startedAtMs,
+    360 * 1000,
+    'TTL must be bounded to 360 seconds'
+  );
+  env.sandbox.clearEventsMaintenanceWriteFreeze_();
+  assert.strictEqual(env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'), false);
+
+  // Verify per-sheet isolation and tryAppendRowsViaSheetsV4_ bypass for each tab
+  for (const target of tabConfigs) {
+    v4AppendCalls.length = 0;
+    env.sandbox.setSheetMaintenanceWriteFreeze_(target.name, 'unit_test_freeze', 360);
+
+    for (const candidate of tabConfigs) {
+      const res = env.sandbox.tryAppendRowsViaSheetsV4_(
+        candidate.name,
+        candidate.headerConfig,
+        () => [candidate.sampleRow()],
+        'unit_test'
+      );
+      if (candidate.name === target.name) {
+        assert.strictEqual(
+          res.ok,
+          false,
+          `${candidate.name} must bypass Sheets v4 while its freeze is active`
+        );
+        assert.strictEqual(res.written, 0);
+      } else {
+        assert.strictEqual(
+          res.ok,
+          true,
+          `${candidate.name} must remain unblocked while only ${target.name} is frozen`
+        );
+        assert.strictEqual(res.written, 1);
+      }
+    }
+    assert.strictEqual(
+      v4AppendCalls.some((c) => c.range.includes(`'${target.name}'`)),
+      false,
+      `Sheets.Spreadsheets.Values.append must not be called for frozen tab ${target.name}`
+    );
+
+    env.sandbox.clearSheetMaintenanceWriteFreeze_(target.name);
+    const afterClear = env.sandbox.tryAppendRowsViaSheetsV4_(
+      target.name,
+      target.headerConfig,
+      () => [target.sampleRow()],
+      'unit_test'
+    );
+    assert.strictEqual(
+      afterClear.ok,
+      true,
+      `${target.name} must resume Sheets v4 append once freeze is cleared`
+    );
+  }
+
+  console.log(
+    '  ✓ Per-sheet write-freeze isolates Events, Feedback, VAR Reviews, and Outreach_Referrals with 360s TTL cap and v4 bypass'
+  );
+}
+
+// ── Test 15: handleVarCheck bypasses Sheets v4 append during VAR Reviews write-freeze and uses DocumentLock fallback ──
+{
+  const varHeaders = [
+    'Timestamp',
+    'Visitor ID',
+    'Session ID',
+    'Game ID',
+    'Puzzle #',
+    'Puzzle ID',
+    'Theme',
+    'Guess',
+    'Context',
+    'Verdict',
+    'Reason',
+    'Confidence',
+    'Model Used',
+    'Attempt Count',
+    'Latency (ms)',
+    'Cache Hit',
+    'Rate Limited',
+    'Fallback Used',
+    'Error Details',
+    'Prompt Version',
+    'Locale',
+    'Client Player ID',
+    'Canonical Player ID',
+    'Step Number',
+  ];
+
+  const env = createGasEnv({
+    initialSheets: {
+      'VAR Reviews': [varHeaders],
+    },
+    initialProperties: {
+      SHEET_SPREADSHEET_ID: 'spreadsheet-retention-test',
+      GEMINI_API_KEY: 'test-gemini-key',
+    },
+    enableSheetsV4: true,
+  });
+
+  // Warm VAR Reviews header cache so v4 fast path would otherwise execute
+  env.cacheStore.sheet_headers_v1_var_reviews = JSON.stringify(varHeaders);
+
+  let v4GetCalls = 0;
+  let v4AppendCalls = 0;
+  env.sandbox.Sheets.Spreadsheets.Values.get = () => {
+    v4GetCalls += 1;
+    return { values: [varHeaders] };
+  };
+  env.sandbox.Sheets.Spreadsheets.Values.append = () => {
+    v4AppendCalls += 1;
+    return { updates: { updatedRows: 1 } };
+  };
+
+  let docLockAcquires = 0;
+  let docLockHeldDuringAppend = false;
+  let docLockHeld = false;
+  env.sandbox.LockService.getDocumentLock = () => ({
+    tryLock: () => {
+      docLockAcquires += 1;
+      docLockHeld = true;
+      return true;
+    },
+    releaseLock: () => {
+      docLockHeld = false;
+    },
+  });
+  const varSheet = env.sheetsMap.get('VAR Reviews');
+  const origAppendRow = varSheet.appendRow.bind(varSheet);
+  varSheet.appendRow = (row) => {
+    docLockHeldDuringAppend = docLockHeld;
+    return origAppendRow(row);
+  };
+
+  env.sandbox.UrlFetchApp = {
+    fetch: () => ({
+      getResponseCode: () => 200,
+      getContentText: () =>
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      accepted: false,
+                      reason: 'Did not meet transfer cutoff.',
+                      confidence: 'high',
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    }),
+  };
+
+  // Activate VAR Reviews write-freeze -> handleVarCheck must skip Sheets v4 and use DocumentLock fallback
+  env.sandbox.setSheetMaintenanceWriteFreeze_('VAR Reviews', 'var_prune_test', 360);
+  const frozenResp = JSON.parse(
+    env.sandbox
+      .handleVarCheck({
+        type: 'var_check',
+        visitorId: 'visitor-freeze-1',
+        sessionId: 'session-freeze-1',
+        gameId: 'top_transfers',
+        puzzleNum: 10,
+        puzzleId: '10',
+        theme: 'Real Madrid',
+        guess: 'Eden Hazard',
+        context: 'Club mode. Cutoff: €30M',
+      })
+      .getContent()
+  );
+  assert.strictEqual(frozenResp.accepted, false);
+  assert.strictEqual(
+    v4AppendCalls,
+    0,
+    'handleVarCheck must skip Sheets.Spreadsheets.Values.append while VAR Reviews freeze is active'
+  );
+  assert.strictEqual(
+    v4GetCalls,
+    0,
+    'handleVarCheck must skip Sheets.Spreadsheets.Values.get while VAR Reviews freeze is active'
+  );
+  assert.strictEqual(
+    docLockAcquires,
+    1,
+    'handleVarCheck must fall back to DocumentLock while VAR Reviews freeze is active'
+  );
+  assert.strictEqual(
+    docLockHeldDuringAppend,
+    true,
+    'VAR Reviews fallback appendRow must execute under DocumentLock'
+  );
+  assert.strictEqual(
+    varSheet.getRows().length,
+    2,
+    'VAR Reviews row must be persisted via DocumentLock fallback'
+  );
+
+  // Clear VAR Reviews write-freeze -> next handleVarCheck resumes lock-free Sheets v4 append
+  env.sandbox.clearSheetMaintenanceWriteFreeze_('VAR Reviews');
+  const unfrozenResp = JSON.parse(
+    env.sandbox
+      .handleVarCheck({
+        type: 'var_check',
+        visitorId: 'visitor-freeze-2',
+        sessionId: 'session-freeze-2',
+        gameId: 'top_transfers',
+        puzzleNum: 11,
+        puzzleId: '11',
+        theme: 'Barcelona',
+        guess: 'Ousmane Dembele',
+        context: 'Club mode. Cutoff: €50M',
+      })
+      .getContent()
+  );
+  assert.strictEqual(unfrozenResp.accepted, false);
+  assert.strictEqual(
+    v4AppendCalls,
+    1,
+    'handleVarCheck must resume lock-free Sheets v4 append once VAR Reviews freeze is cleared'
+  );
+  assert.strictEqual(
+    docLockAcquires,
+    1,
+    'Unfrozen handleVarCheck must not acquire DocumentLock for VAR Reviews append'
+  );
+
+  console.log(
+    '  ✓ handleVarCheck skips Sheets v4 append during VAR Reviews write-freeze and falls back to DocumentLock'
+  );
+}
+
+// ── Test 16: pruneEventsRetentionTab_ holds write-freeze across drain, snapshot, compaction, watermark shift & flush, and clears in finally ──
+{
+  const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+  const expiredTs1 = new Date(nowMs - 45 * DAY_MS).toISOString();
+  const expiredTs2 = new Date(nowMs - 40 * DAY_MS).toISOString();
+  const freshTs1 = new Date(nowMs - 5 * DAY_MS).toISOString();
+  const freshTs2 = new Date(nowMs - 2 * DAY_MS).toISOString();
+
+  const headers = makeEventsHeader();
+  const env = createGasEnv({
+    initialSheets: {
+      Events: [
+        headers,
+        makeEventRow({ ts: expiredTs1, gameId: 'passport_fc', puzzleNum: 10 }),
+        makeEventRow({ ts: freshTs1, gameId: 'passport_fc', puzzleNum: 50 }),
+        makeEventRow({ ts: expiredTs2, gameId: 'passport_fc', puzzleNum: 11 }),
+        makeEventRow({ ts: freshTs2, gameId: 'passport_fc', puzzleNum: 50 }),
+      ],
+    },
+    initialProperties: {
+      SHEET_SPREADSHEET_ID: 'spreadsheet-retention-test',
+    },
+    enableSheetsV4: true,
+  });
+
+  // Establish both watermarks at row 5
+  env.sandbox.runDailyBenchmarkRollup();
+  env.sandbox.runOutreachAttributionRollup();
+  assert.strictEqual(env.propsStore.BENCHMARK_ROLLUP_EVENTS_WATERMARK, '5');
+  assert.strictEqual(env.propsStore.OUTREACH_ROLLUP_EVENTS_WATERMARK, '5');
+
+  env.cacheStore.sheet_headers_v17_events = JSON.stringify(headers);
+  let v4AppendCalls = 0;
+  env.sandbox.Sheets.Spreadsheets.Values.append = () => {
+    v4AppendCalls += 1;
+    return { updates: { updatedRows: 1 } };
+  };
+
+  const timeline = [];
+  let concurrentV4ResultDuringDelete = null;
+  let sleepCalls = [];
+  env.sandbox.Utilities.sleep = (ms) => {
+    sleepCalls.push(ms);
+    timeline.push({
+      op: 'sleep',
+      ms,
+      freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'),
+    });
+  };
+  const origFlush = env.sandbox.SpreadsheetApp.flush;
+  env.sandbox.SpreadsheetApp.flush = () => {
+    timeline.push({
+      op: 'flush',
+      freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'),
+    });
+    return origFlush();
+  };
+  const evSheet = env.sheetsMap.get('Events');
+  const origGetRange = evSheet.getRange.bind(evSheet);
+  evSheet.getRange = (...args) => {
+    const r = origGetRange(...args);
+    const origGetVals = r.getValues.bind(r);
+    const origSetVals = r.setValues.bind(r);
+    r.getValues = () => {
+      timeline.push({
+        op: 'getValues',
+        freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'),
+      });
+      return origGetVals();
+    };
+    r.setValues = (vals) => {
+      timeline.push({
+        op: 'setValues',
+        freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'),
+      });
+      return origSetVals(vals);
+    };
+    return r;
+  };
+  const origDeleteRows = evSheet.deleteRows.bind(evSheet);
+  evSheet.deleteRows = (rowPos, howMany) => {
+    timeline.push({
+      op: 'deleteRows',
+      freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'),
+    });
+    // Simulate a concurrent live append attempting Sheets v4 during compaction
+    concurrentV4ResultDuringDelete = env.sandbox.tryAppendRowsViaSheetsV4_(
+      'Events',
+      { cacheKey: 'sheet_headers_v17_events', minCachedLength: 2 },
+      () => [makeEventRow({ ts: new Date(nowMs).toISOString(), gameId: 'club_connect' })],
+      'concurrent_live_append'
+    );
+    return origDeleteRows(rowPos, howMany);
+  };
+  let lockReleasedWhileFrozen = null;
+  env.sandbox.LockService.getDocumentLock = () => ({
+    tryLock: () => true,
+    releaseLock: () => {
+      lockReleasedWhileFrozen = env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events');
+      timeline.push({ op: 'releaseLock', freezeActive: lockReleasedWhileFrozen });
+    },
+  });
+
+  const pruneRes = env.sandbox.pruneEventsRetentionTab_(env.doc, nowMs, null);
+  assert.strictEqual(pruneRes.prunedRows, 2);
+  assert.strictEqual(pruneRes.benchmarkWatermark, 3);
+  assert.strictEqual(pruneRes.outreachWatermark, 3);
+  assert.strictEqual(
+    concurrentV4ResultDuringDelete.ok,
+    false,
+    'Concurrent Events v4 append during prune must return { ok: false, written: 0 }'
+  );
+  assert.strictEqual(v4AppendCalls, 0);
+  assert.strictEqual(sleepCalls.length, 1, 'Drain pause must execute once before snapshot read');
+  assert.ok(
+    sleepCalls[0] >= 500 && sleepCalls[0] <= 1500,
+    `Drain pause must be within 500-1500ms, got ${sleepCalls[0]}`
+  );
+  assert.strictEqual(timeline[0].op, 'sleep', 'Drain sleep must run before snapshot reads');
+  assert.strictEqual(timeline[0].freezeActive, true, 'Freeze must be active during drain sleep');
+  const deleteIdx = timeline.map((e) => e.op).lastIndexOf('deleteRows');
+  const releaseIdx = timeline.map((e) => e.op).indexOf('releaseLock');
+  const frozenFlushIdx = timeline.findIndex(
+    (e, idx) => e.op === 'flush' && idx > deleteIdx && idx < releaseIdx && e.freezeActive === true
+  );
+  assert.ok(
+    frozenFlushIdx !== -1,
+    `Expected safeSpreadsheetFlush_ after deleteRows while Events write-freeze is active (timeline: ${JSON.stringify(timeline)})`
+  );
+  for (let i = 0; i <= frozenFlushIdx; i++) {
+    assert.strictEqual(
+      timeline[i].freezeActive,
+      true,
+      `Events write-freeze must remain active during ${timeline[i].op} (index ${i})`
+    );
+  }
+  assert.strictEqual(
+    lockReleasedWhileFrozen,
+    false,
+    'Events write-freeze must be cleared before DocumentLock release'
+  );
+  assert.strictEqual(env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'), false);
+
+  // Queued live append arrives after maintenance lock release -> watermark alignment stays exact
+  evSheet.appendRow(
+    makeEventRow({
+      ts: new Date(nowMs).toISOString(),
+      gameId: 'club_connect',
+      puzzleNum: 51,
+      score: 6,
+      maxScore: 6,
+      won: true,
+      outcome: 'win',
+    })
+  );
+  assert.strictEqual(evSheet.getRows().length, 4, 'Zero dropped rows: header + 2 fresh + 1 live');
+  const nextBench = env.sandbox.runDailyBenchmarkRollup();
+  assert.strictEqual(
+    nextBench.incremental,
+    true,
+    'Post-prune incremental benchmark rollup must stay aligned without mismatch'
+  );
+  assert.strictEqual(nextBench.watermark, 4);
+
+  // Exception path: throwing during deleteRows must still clear write-freeze in finally
+  evSheet.appendRow(makeEventRow({ ts: expiredTs1, gameId: 'passport_fc', puzzleNum: 9 }));
+  env.sandbox.runDailyBenchmarkRollup();
+  env.sandbox.runOutreachAttributionRollup();
+  evSheet.deleteRows = () => {
+    assert.strictEqual(env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'), true);
+    throw new Error('simulated_events_delete_failure');
+  };
+  assert.throws(
+    () => env.sandbox.pruneEventsRetentionTab_(env.doc, nowMs, null),
+    /simulated_events_delete_failure/
+  );
+  assert.strictEqual(
+    env.sandbox.isSheetMaintenanceWriteFreezeActive_('Events'),
+    false,
+    'Events write-freeze must be cleared in finally even when pruning throws'
+  );
+
+  console.log(
+    '  ✓ pruneEventsRetentionTab_ holds write-freeze across drain/read/compact/shift/flush and clears in finally'
+  );
+}
+
+// ── Test 17: pruneSimpleTimestampRetentionTab_ holds per-sheet freeze for Feedback & VAR Reviews and clears in finally ──
+{
+  const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+  const oldTs = new Date(nowMs - 200 * DAY_MS).toISOString();
+  const freshTs = new Date(nowMs - 2 * DAY_MS).toISOString();
+
+  for (const tabSpec of [
+    {
+      tabName: 'Feedback',
+      propKey: 'FEEDBACK_RETENTION_TTL_DAYS',
+      defaultTtl: 180,
+      headers: ['Timestamp', 'Category', 'Message'],
+      expiredRow: [oldTs, 'bug', 'old bug'],
+      freshRow: [freshTs, 'idea', 'fresh idea'],
+      liveRow: [new Date(nowMs).toISOString(), 'bug', 'live during maintenance'],
+    },
+    {
+      tabName: 'VAR Reviews',
+      propKey: 'VAR_REVIEWS_RETENTION_TTL_DAYS',
+      defaultTtl: 90,
+      headers: ['Timestamp', 'Visitor ID', 'Guess'],
+      expiredRow: [oldTs, 'v-old', 'Old Guess'],
+      freshRow: [freshTs, 'v-fresh', 'Fresh Guess'],
+      liveRow: [new Date(nowMs).toISOString(), 'v-live', 'Live Guess'],
+    },
+  ]) {
+    const env = createGasEnv({
+      initialSheets: {
+        [tabSpec.tabName]: [tabSpec.headers, tabSpec.expiredRow, tabSpec.freshRow],
+      },
+      initialProperties: {
+        SHEET_SPREADSHEET_ID: 'spreadsheet-retention-test',
+      },
+      enableSheetsV4: true,
+    });
+
+    const headerCacheKey =
+      tabSpec.tabName === 'Feedback' ? 'sheet_headers_v1_feedback' : 'sheet_headers_v1_var_reviews';
+    env.cacheStore[headerCacheKey] = JSON.stringify(tabSpec.headers);
+    let v4AppendCalls = 0;
+    env.sandbox.Sheets.Spreadsheets.Values.append = () => {
+      v4AppendCalls += 1;
+      return { updates: { updatedRows: 1 } };
+    };
+
+    const timeline = [];
+    let concurrentBypassResult = null;
+    env.sandbox.Utilities.sleep = (ms) => {
+      timeline.push({
+        op: 'sleep',
+        ms,
+        freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName),
+      });
+    };
+    const origFlush = env.sandbox.SpreadsheetApp.flush;
+    env.sandbox.SpreadsheetApp.flush = () => {
+      timeline.push({
+        op: 'flush',
+        freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName),
+      });
+      return origFlush();
+    };
+    const sheet = env.sheetsMap.get(tabSpec.tabName);
+    const origGetDataRange = sheet.getDataRange.bind(sheet);
+    sheet.getDataRange = () => {
+      const dr = origGetDataRange();
+      return {
+        getValues: () => {
+          timeline.push({
+            op: 'getDataRange',
+            freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName),
+          });
+          return dr.getValues();
+        },
+      };
+    };
+    const origGetRange = sheet.getRange.bind(sheet);
+    sheet.getRange = (...args) => {
+      const r = origGetRange(...args);
+      const origSetValues = r.setValues.bind(r);
+      r.setValues = (vals) => {
+        timeline.push({
+          op: 'setValues',
+          freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName),
+        });
+        return origSetValues(vals);
+      };
+      return r;
+    };
+    const origDeleteRows = sheet.deleteRows.bind(sheet);
+    sheet.deleteRows = (rowPos, howMany) => {
+      timeline.push({
+        op: 'deleteRows',
+        freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName),
+      });
+      concurrentBypassResult = env.sandbox.tryAppendRowsViaSheetsV4_(
+        tabSpec.tabName,
+        { cacheKey: headerCacheKey, minCachedLength: 1 },
+        () => [tabSpec.liveRow],
+        'concurrent_simple_prune'
+      );
+      return origDeleteRows(rowPos, howMany);
+    };
+    let freezeAtRelease = null;
+    env.sandbox.LockService.getDocumentLock = () => ({
+      tryLock: () => true,
+      releaseLock: () => {
+        freezeAtRelease = env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName);
+        timeline.push({ op: 'releaseLock', freezeActive: freezeAtRelease });
+      },
+    });
+
+    const res = env.sandbox.pruneSimpleTimestampRetentionTab_(
+      env.doc,
+      tabSpec.tabName,
+      tabSpec.propKey,
+      tabSpec.defaultTtl,
+      nowMs,
+      null
+    );
+    assert.strictEqual(res.prunedRows, 1);
+    assert.strictEqual(res.remainingRows, 1);
+    assert.strictEqual(concurrentBypassResult.ok, false);
+    assert.strictEqual(v4AppendCalls, 0);
+    const ops = timeline.map((e) => e.op);
+    assert.deepStrictEqual(
+      ops.slice(0, 5),
+      ['sleep', 'getDataRange', 'setValues', 'deleteRows', 'flush'],
+      `${tabSpec.tabName}: expected sleep -> snapshot -> setValues -> deleteRows -> flush order (got ${JSON.stringify(ops)})`
+    );
+    assert.strictEqual(ops[ops.length - 1], 'releaseLock');
+    for (let i = 0; i < 5; i++) {
+      assert.strictEqual(
+        timeline[i].freezeActive,
+        true,
+        `${tabSpec.tabName}: write-freeze must be active during ${timeline[i].op}`
+      );
+    }
+    assert.strictEqual(
+      freezeAtRelease,
+      false,
+      `${tabSpec.tabName}: write-freeze must clear before DocumentLock release`
+    );
+
+    // Simulated exception during setValues must still clear per-sheet write-freeze in finally
+    sheet.appendRow(tabSpec.expiredRow);
+    sheet.getRange = (...args) => {
+      const r = origGetRange(...args);
+      r.setValues = () => {
+        assert.strictEqual(env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName), true);
+        throw new Error(`simulated_${tabSpec.tabName}_failure`);
+      };
+      return r;
+    };
+    assert.throws(
+      () =>
+        env.sandbox.pruneSimpleTimestampRetentionTab_(
+          env.doc,
+          tabSpec.tabName,
+          tabSpec.propKey,
+          tabSpec.defaultTtl,
+          nowMs,
+          null
+        ),
+      new RegExp(`simulated_${tabSpec.tabName}_failure`)
+    );
+    assert.strictEqual(
+      env.sandbox.isSheetMaintenanceWriteFreezeActive_(tabSpec.tabName),
+      false,
+      `${tabSpec.tabName}: write-freeze must clear in finally on exception`
+    );
+  }
+
+  console.log(
+    '  ✓ pruneSimpleTimestampRetentionTab_ guards Feedback and VAR Reviews with drain/flush/finally cleanup'
+  );
+}
+
+// ── Test 18: compactOutreachReferralsSheet_ guards Outreach_Referrals, drains in-flight appends, flushes & clears in finally ──
+{
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const env = createGasEnv({
+    initialSheets: {
+      Outreach_Referrals: [
+        refHeaders,
+        [
+          '2026-12-20',
+          'panenka',
+          'outreach_email',
+          'winter',
+          'cta1',
+          'en',
+          '/',
+          2,
+          '2026-12-20T10:00:00.000Z',
+        ],
+        [
+          '2026-12-20',
+          'panenka',
+          'outreach_email',
+          'winter',
+          'cta1',
+          'en',
+          '/',
+          3,
+          '2026-12-20T11:00:00.000Z',
+        ],
+      ],
+    },
+    initialProperties: {
+      SHEET_SPREADSHEET_ID: 'spreadsheet-retention-test',
+    },
+    enableSheetsV4: true,
+  });
+
+  env.cacheStore.sheet_headers_v1_outreach_referrals = JSON.stringify(refHeaders);
+  let v4AppendCalls = 0;
+  env.sandbox.Sheets.Spreadsheets.Values.append = () => {
+    v4AppendCalls += 1;
+    return { updates: { updatedRows: 1 } };
+  };
+
+  const refSheet = env.sheetsMap.get('Outreach_Referrals');
+  const timeline = [];
+  let concurrentBypassDuringCompact = null;
+
+  // Simulate an in-flight v4 append landing during the drain pause (before getDataRange)
+  env.sandbox.Utilities.sleep = (ms) => {
+    timeline.push({
+      op: 'sleep',
+      ms,
+      freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+    });
+    refSheet.appendRawRow([
+      '2026-12-20',
+      'panenka',
+      'outreach_email',
+      'winter',
+      'cta1',
+      'en',
+      '/',
+      4,
+      '2026-12-20T12:00:00.000Z',
+    ]);
+  };
+  const origFlush = env.sandbox.SpreadsheetApp.flush;
+  env.sandbox.SpreadsheetApp.flush = () => {
+    timeline.push({
+      op: 'flush',
+      freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+    });
+    return origFlush();
+  };
+  const origGetDataRange = refSheet.getDataRange.bind(refSheet);
+  refSheet.getDataRange = () => {
+    const dr = origGetDataRange();
+    return {
+      getValues: () => {
+        timeline.push({
+          op: 'getDataRange',
+          freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+        });
+        return dr.getValues();
+      },
+    };
+  };
+  const origGetRange = refSheet.getRange.bind(refSheet);
+  refSheet.getRange = (...args) => {
+    const r = origGetRange(...args);
+    const origSetValues = r.setValues.bind(r);
+    r.setValues = (vals) => {
+      timeline.push({
+        op: 'setValues',
+        freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+      });
+      return origSetValues(vals);
+    };
+    return r;
+  };
+  const origDeleteRows = refSheet.deleteRows.bind(refSheet);
+  refSheet.deleteRows = (rowPos, howMany) => {
+    timeline.push({
+      op: 'deleteRows',
+      freezeActive: env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+    });
+    concurrentBypassDuringCompact = env.sandbox.tryAppendRowsViaSheetsV4_(
+      'Outreach_Referrals',
+      {
+        cacheKey: 'sheet_headers_v1_outreach_referrals',
+        minCachedLength: 3,
+      },
+      () => [
+        [
+          '2026-12-20',
+          'panenka',
+          'outreach_email',
+          'winter',
+          'cta1',
+          'en',
+          '/',
+          1,
+          '2026-12-20T12:05:00.000Z',
+        ],
+      ],
+      'concurrent_outreach_compact'
+    );
+    return origDeleteRows(rowPos, howMany);
+  };
+
+  const compactRes = env.sandbox.compactOutreachReferralsSheet_(env.doc, 'UTC');
+  assert.strictEqual(compactRes.compacted, true);
+  assert.strictEqual(compactRes.rowsBefore, 3);
+  assert.strictEqual(compactRes.rowsAfter, 1);
+  assert.strictEqual(compactRes.rowsRemoved, 2);
+  assert.strictEqual(concurrentBypassDuringCompact.ok, false);
+  assert.strictEqual(v4AppendCalls, 0);
+  assert.deepStrictEqual(
+    timeline.map((e) => e.op),
+    ['sleep', 'getDataRange', 'setValues', 'deleteRows', 'flush']
+  );
+  for (const entry of timeline) {
+    assert.strictEqual(
+      entry.freezeActive,
+      true,
+      `Outreach_Referrals write-freeze must be active during ${entry.op}`
+    );
+  }
+  assert.strictEqual(
+    env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+    false,
+    'Outreach_Referrals write-freeze must be cleared in finally after flush'
+  );
+  const rowsAfter = refSheet.getRows();
+  assert.strictEqual(rowsAfter.length, 2);
+  assert.strictEqual(
+    rowsAfter[1][7],
+    9,
+    'In-flight landing arriving during drain pause must be summed (2 + 3 + 4 = 9) with zero loss'
+  );
+  assert.strictEqual(rowsAfter[1][8], '2026-12-20T12:00:00.000Z');
+
+  // Exception path: throwing during deleteRows must still clear write-freeze in finally
+  refSheet.appendRawRow([
+    '2026-12-20',
+    'panenka',
+    'outreach_email',
+    'winter',
+    'cta1',
+    'en',
+    '/',
+    1,
+    '2026-12-20T12:10:00.000Z',
+  ]);
+  refSheet.deleteRows = () => {
+    assert.strictEqual(
+      env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+      true
+    );
+    throw new Error('simulated_outreach_compact_failure');
+  };
+  assert.throws(
+    () => env.sandbox.compactOutreachReferralsSheet_(env.doc, 'UTC'),
+    /simulated_outreach_compact_failure/
+  );
+  assert.strictEqual(
+    env.sandbox.isSheetMaintenanceWriteFreezeActive_('Outreach_Referrals'),
+    false,
+    'Outreach_Referrals write-freeze must clear in finally on exception'
+  );
+
+  console.log(
+    '  ✓ compactOutreachReferralsSheet_ guards Outreach_Referrals across drain/compact/flush and clears in finally'
   );
 }
 
