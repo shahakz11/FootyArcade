@@ -569,13 +569,56 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
   modal2.show({ won: true, score: 10, maxScore: 10, streak: 7, gameId: 'top_scorers' });
   assert.deepStrictEqual(enEnv.sfxCalls, ['dailySweep', 'milestone']);
 
-  // Lobby EN & ES Daily Sweep banners
+  // Lobby EN & ES Daily Sweep banners + once-per-day confetti burst
   enEnv.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 7 });
   assert.ok(enEnv.elements.hubStrip.classList.contains('is-daily-sweep'));
   assert.ok(enEnv.elements.hubStrip.innerHTML.includes('DAILY SWEEP 12/12'));
+  assert.ok(
+    enEnv.elements.hubStrip.innerHTML.indexOf('id="fa-hub-all-done-badge"') <
+      enEnv.elements.hubStrip.innerHTML.indexOf('class="fa-daily-strip-share-row"'),
+    '12/12 Daily Sweep must render #fa-hub-all-done-badge above .fa-daily-strip-share-row'
+  );
+  const sweepConfetti = enEnv.document.getElementById('fa-lobby-sweep-confetti');
+  assert.ok(sweepConfetti, '12/12 Daily Sweep must spawn #fa-lobby-sweep-confetti');
+  assert.ok(
+    sweepConfetti.innerHTML.includes('fa-lobby-confetti-piece'),
+    'Lobby sweep confetti must contain particle elements'
+  );
+  const cleanupTimers = Array.from(enEnv.timeouts.values()).filter((t) => t.ms === 1800);
+  assert.ok(cleanupTimers.length >= 1, 'Lobby sweep confetti must schedule 1800ms auto-cleanup');
+  cleanupTimers.forEach((t) => t.fn());
+  assert.strictEqual(
+    enEnv.elements.hubStrip.children.some((c) => c.id === 'fa-lobby-sweep-confetti'),
+    false,
+    'Lobby sweep confetti must be removed after 1800ms cleanup'
+  );
 
+  // Second render on the same UTC day must NOT replay confetti
   enEnv.FootyLobby.renderDailyProgressStrip({ lang: 'es', arcadeStreak: 7 });
   assert.ok(enEnv.elements.hubStrip.innerHTML.includes('PLENO DIARIO 12/12'));
+  assert.strictEqual(
+    enEnv.elements.hubStrip.children.some((c) => c.id === 'fa-lobby-sweep-confetti'),
+    false,
+    'Same-day re-render must not replay #fa-lobby-sweep-confetti'
+  );
+
+  // Reduced motion must spawn zero lobby confetti nodes
+  const rmEnv = createEnv({
+    url: 'https://playmaker.best/',
+    includeLobby: true,
+    reducedMotion: true,
+  });
+  rmEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
+    new rmEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win', {
+      puzzleDate: todayIso,
+    });
+  });
+  rmEnv.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 7 });
+  assert.strictEqual(
+    rmEnv.elements.hubStrip.children.some((c) => c.id === 'fa-lobby-sweep-confetti'),
+    false,
+    'prefersReducedMotion() must prevent spawning #fa-lobby-sweep-confetti'
+  );
 });
 
 test('exposes streak, milestone, and dailySweep in FootySfx and fires wrong cue in non-FootyLives modes', () => {
@@ -605,6 +648,10 @@ test('exposes streak, milestone, and dailySweep in FootySfx and fires wrong cue 
 
 test('keeps all new celebration CSS out of critical stylesheet (0 bytes added to critical CSS)', () => {
   const criticalCss = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.min.css'), 'utf8');
+  const lobbyCriticalCss = fs.readFileSync(
+    path.join(REPO_ROOT, 'games', 'footy-lobby-critical.min.css'),
+    'utf8'
+  );
   const deferredCss = fs.readFileSync(
     path.join(REPO_ROOT, 'games', 'footy-ui-deferred.min.css'),
     'utf8'
@@ -626,8 +673,10 @@ test('keeps all new celebration CSS out of critical stylesheet (0 bytes added to
     '.fa-clean-sheet-pill',
     '.fa-streak-milestone',
     '.fa-daily-sweep-banner',
+    '.fa-lobby-sweep-confetti',
   ]) {
     assert.ok(!criticalCss.includes(token), `Critical CSS must not contain ${token}`);
+    assert.ok(!lobbyCriticalCss.includes(token), `Lobby critical CSS must not contain ${token}`);
     assert.ok(nonCriticalCss.includes(token), `Deferred CSS or lazy chunks must contain ${token}`);
   }
 });
