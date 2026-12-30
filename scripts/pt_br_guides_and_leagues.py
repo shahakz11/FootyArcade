@@ -60,36 +60,83 @@ PT_GUIDE_SPECS: dict[str, dict] = {
         ),
         "sections": [
             (
-                "Por que o Playmaker é o Arcade Completo de Futebol Diário",
+                "Por que o Playmaker é o Arcade Completo de Wordle de Futebol Diário",
                 (
-                    "Em vez de oferecer apenas um quiz por dia, o Playmaker reúne 12 modos complementares "
-                    "sobre contratações recordes, trajetórias de carreira, artilheiros, escalações históricas, "
-                    "conexões entre clubes e comparações de estatísticas. Cada partida leva de 1 a 3 minutos "
-                    "e funciona 100% grátis no celular ou computador, sem cadastro."
+                    "Quem procura jogos estilo Wordle de futebol em português costuma encontrar sites com "
+                    "apenas um desafio isolado por dia. O Playmaker reúne 12 modos complementares no mesmo "
+                    "arcade diário, cobrindo contratações recordes em euros (€), trajetórias de carreira "
+                    "clube a clube, artilheiros por temporada, escalações clássicas de grandes decisões, "
+                    "conexões entre clubes, companheiros de elenco e comparações rápidas de estatísticas. "
+                    "Cada partida dura de 1 a 3 minutos, roda 100% grátis no navegador do celular ou "
+                    "computador sem exigir cadastro e entrega uma grade compartilhável sem spoilers para "
+                    "enviar no WhatsApp ou X."
                 ),
             ),
             (
-                "Modos Mais Jogados no Brasil",
+                "Os Modos Estilo Wordle de Futebol Mais Jogados no Brasil",
                 (
-                    "Os favoritos da comunidade brasileira são Top Transferências (adivinhar as 10 maiores "
-                    "contratações em euros), Escalação (reconstruir o time titular de grandes decisões), "
-                    "Destino da Transferência (seguir a carreira de um craque clube a clube) e Mais ou Menos "
-                    "(comparar gols, jogos e valores em 10 rodadas)."
+                    "Entre a comunidade brasileira, os favoritos combinam lógica de dedução com memória "
+                    "futebolística: em Top Transferências você tenta descobrir as 10 maiores contratações "
+                    "pagas de um clube ou seleção em euros; em Destino da Transferência você segue a linha "
+                    "do tempo reversa de um craque até identificar o jogador misterioso; em Escalação você "
+                    "reconstrói o onze titular de finais da Copa do Mundo, Champions League ou clássicos "
+                    "europeus; e em Isso e Aquilo você preenche uma grade 3x3 cruzando clubes, títulos e "
+                    "nacionalidades — no mesmo espírito de jogos como Futebol 11, Immaculate Footy e Termo, "
+                    "mas com 12 variações diárias em português do Brasil."
                 ),
             ),
             (
-                "Prática Ilimitada e Duelos com Amigos",
+                "Como Funcionam o Reinício às 00:00 UTC, as Vidas e a Sequência Diária",
                 (
-                    "Terminou os 12 tabuleiros do dia? Continue jogando nos 95 pacotes por liga em Prática "
-                    "Ilimitada ou desafie amigos no modo Passa e Joga (2 jogadores no mesmo aparelho) e "
-                    "Desafio Online com link direto para WhatsApp."
+                    "Todos os 12 tabuleiros diários renovam juntos às 00:00 UTC (21h no horário de "
+                    "Brasília), permitindo que amigos no Brasil, em Portugal e no mundo inteiro joguem "
+                    "exatamente os mesmos desafios no mesmo dia. Os modos de tabuleiro oferecem de 3 a 6 "
+                    "vidas conforme a mecânica, com dicas opcionais que revelam nacionalidade, posição, "
+                    "ano ou clube de origem. Suas vitórias, pontuações normalizadas (até 1.200 pontos por "
+                    "dia na Classificação Global) e 18 medalhas de marco ficam salvas localmente no "
+                    "navegador com total privacidade, sem precisar criar login ou informar e-mail."
+                ),
+            ),
+            (
+                "Dados Verificados do Transfermarkt até Junho de 2026 e Revisão do VAR",
+                (
+                    "Nada estraga mais um jogo diário de futebol do que respostas desatualizadas ou "
+                    "critérios confusos. Por isso, todas as transferências em euros (€), exclusões de "
+                    "empréstimos, artilharias e registros de partidas sênior desde 1990 no Playmaker são "
+                    "auditados contra snapshots verificados do Transfermarkt atualizados até junho de "
+                    "2026. Além disso, nos modos de resposta aberta como Isso e Aquilo, Conexão de Clubes, "
+                    "Cadeia de Jogadores e Qualquer Um Menos, o botão Consultar VAR permite auditar em "
+                    "tempo real qualquer jogador válido que você citar."
+                ),
+            ),
+            (
+                "Prática Ilimitada por Liga, Brasileirão, Libertadores e Duelos 2P",
+                (
+                    "Terminou os 12 tabuleiros diários e quer continuar jogando? Acesse os pacotes de "
+                    "Prática Ilimitada filtrados para Copa do Mundo, Liga dos Campeões, Premier League, "
+                    "La Liga, Serie A, Bundesliga, Ligue 1 e Liga Europa, ou explore os hubs verificados "
+                    "do Brasileirão Série A (17 clubes e 252 jogadores na base BRA1) e da Copa Libertadores "
+                    "(32 clubes e 405 jogadores na base CLI). Você também pode ativar o modo Passa e Joga "
+                    "para duelar em 2 jogadores no mesmo aparelho ou enviar um link de Desafio Online no "
+                    "WhatsApp para competir na mesma semente de desafio."
+                ),
+            ),
+            (
+                "Dicas Rápidas para Manter sua Sequência nos Jogos Estilo Wordle de Futebol",
+                (
+                    "Para proteger sua sequência diária, comece pelos modos em que você tem maior "
+                    "segurança — como Artilheiros ou Mais ou Menos — e avance depois para grades abertas "
+                    "como Isso e Aquilo e Passaporte FC. Aproveite o buscador com autocompletar para "
+                    "confirmar a grafia exata de cada atleta, revise as tabelas verificadas nos hubs de "
+                    "ligas quando quiser aquecer a memória e salve o Playmaker na tela inicial do celular "
+                    "como aplicativo web gratuito para abrir os 12 desafios do dia em um toque."
                 ),
             ),
         ],
         "faqs": [
             (
                 "Qual é o melhor jogo estilo Wordle de futebol em português?",
-                "O Playmaker oferece 12 modos diários em português do Brasil — incluindo Top Transferências, Escalação, Artilheiros, Companheiros e Mais ou Menos — grátis e sem cadastro.",
+                "O Playmaker oferece 12 modos diários em português do Brasil — incluindo Top Transferências, Escalação, Artilheiros, Isso e Aquilo, Companheiros e Mais ou Menos — grátis e sem cadastro.",
             ),
             (
                 "Que horas os novos desafios diários são liberados?",
@@ -98,6 +145,14 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             (
                 "Preciso baixar aplicativo ou criar conta para jogar?",
                 "Não. Todos os jogos rodam direto no navegador do celular ou computador e salvam sua sequência localmente sem exigir login.",
+            ),
+            (
+                "O Playmaker tem cobertura do Brasileirão, Copa Libertadores e Copa do Mundo?",
+                "Sim. Além dos 12 modos diários, o Playmaker oferece hubs dedicados em português para Copa do Mundo, Liga dos Campeões, Premier League, La Liga, Brasileirão Série A e Copa Libertadores.",
+            ),
+            (
+                "Como funciona a grade compartilhável sem spoilers?",
+                "Ao encerrar qualquer partida, clique em Compartilhar para copiar o resumo em emojis ou baixar o cartão PNG com sua pontuação sem revelar os nomes dos jogadores do dia.",
             ),
         ],
     },
@@ -120,29 +175,74 @@ PT_GUIDE_SPECS: dict[str, dict] = {
         ),
         "sections": [
             (
-                "1. Escolha um dos 12 Desafios Diários",
+                "1. Escolha um dos 12 Desafios Diários de Futebol",
                 (
-                    "Cada modo testa um recorte diferente do futebol mundial: transferências em euros "
-                    "(Top Transferências e Destino da Transferência), gols por temporada (Artilheiros), "
-                    "memória tática (Escalação), conexões de carreira (Cadeia de Jogadores, Jogou Com e "
-                    "Companheiros), nacionalidades (Passaporte FC) e comparações rápidas (Mais ou Menos)."
+                    "Cada modo do Playmaker testa uma habilidade diferente da sua memória futebolística "
+                    "em partidas rápidas de 1 a 3 minutos no navegador. Os modos de mercado (Top "
+                    "Transferências e Destino da Transferência) trabalham taxas definitivas em euros (€) "
+                    "verificadas no Transfermarkt; Artilheiros cobra o top 10 de gols de grandes ligas; "
+                    "Escalação desafia você a completar o onze titular de jogos históricos; Conexão de "
+                    "Clubes, Cadeia de Jogadores, Jogou Com e Companheiros exploram vínculos de vestiário; "
+                    "Passaporte FC e Isso e Aquilo cruzam nacionalidades e clubes; Qualquer Um Menos exige "
+                    "evitar o nome proibido; e Mais ou Menos coloca estatísticas frente a frente."
                 ),
             ),
             (
                 "2. Use o Buscador com Autocompletar e Gerencie suas Vidas",
                 (
-                    "Digite o nome do jogador ou clube e selecione na lista oficial para evitar erros de "
-                    "digitação. Acertos ficam travados no tabuleiro sem custo; cada erro desconta 1 vida "
-                    "(exceto em Mais ou Menos, que usa 10 rodadas). Dicas opcionais revelam ano, valor, "
-                    "nacionalidade ou posição."
+                    "Ao abrir qualquer desafio, comece digitando o nome do jogador ou clube no campo de "
+                    "busca e selecione o registro oficial na lista de sugestões para evitar erros de "
+                    "acentuação ou grafia. Cada acerto fica travado automaticamente no tabuleiro sem "
+                    "consumir vidas, enquanto palpites incorretos descontam 1 vida (os modos variam entre "
+                    "3, 5 ou 6 vidas, além de Companheiros com 10 rodadas). Quando ficar em dúvida em uma "
+                    "casa difícil, ative as dicas opcionais para revelar nacionalidade, posição, temporada "
+                    "ou valor de mercado e preservar sua sequência."
                 ),
             ),
             (
-                "3. Revise Respostas no VAR e Compartilhe Sem Spoilers",
+                "3. Consulte o VAR Automático em Modos de Resposta Aberta",
                 (
-                    "Se você acreditar que um jogador se encaixa no critério mas não foi aceito, clique em "
-                    "Consultar VAR para validar o registro contra a base do Transfermarkt. Ao final, copie "
-                    "sua grade de emojis ou gere o cartão PNG para compartilhar com amigos."
+                    "Nos modos em que vários jogadores podem satisfazer o mesmo critério — como Isso e "
+                    "Aquilo, Conexão de Clubes, Cadeia de Jogadores, Passaporte FC e Qualquer Um Menos — "
+                    "você nunca fica preso a uma lista fixa escondida. Se digitar um jogador sênior que "
+                    "acredita cumprir a regra, clique em Consultar VAR: o verificador audita na hora o "
+                    "histórico oficial de jogos e transferências desde 1990 contra os snapshots verificados "
+                    "do Transfermarkt atualizados até junho de 2026."
+                ),
+            ),
+            (
+                "4. Entenda a Pontuação Global, Raridade e Arquivo de 7 Dias",
+                (
+                    "Cada um dos 12 modos gera até 100 pontos normalizados por dia, somando no máximo "
+                    "1.200 pontos diários na Classificação Global e nas Ligas Privadas de amigos. Em modos "
+                    "com múltiplas respostas possíveis, o selo de raridade mostra em tempo real qual "
+                    "percentual da comunidade escolheu o mesmo jogador que você. Perdeu algum dia da "
+                    "semana? Use o seletor de datas no topo de cada modo para jogar os últimos 7 dias do "
+                    "arquivo ou consulte o arquivo de respostas dos últimos 90 dias em /pt/respostas/."
+                ),
+            ),
+            (
+                "5. Jogue em 2 Jogadores (Passa e Joga), Desafio Online e Pacotes por Liga",
+                (
+                    "Depois de concluir o circuito diário, clique em Passa e Joga para alternar palpites "
+                    "com um amigo no mesmo celular (com escolha de 3, 5 ou 7 vidas e relógio opcional por "
+                    "turno) ou gere um link de Desafio Online para disputar a mesma semente pelo WhatsApp. "
+                    "Para treinar competições específicas sem limite diário, abra os hubs em português da "
+                    "Copa do Mundo, Liga dos Campeões, Premier League, La Liga, Brasileirão Série A e Copa "
+                    "Libertadores — tudo gratuito, sem cadastro e com progresso salvo no seu navegador."
+                ),
+            ),
+            (
+                "6. Como Usar o Seletor de Idiomas, Cartões PNG e Medalhas de Marco",
+                (
+                    "No topo de qualquer página do Playmaker, o seletor EN | ES | PT permite alternar "
+                    "instantaneamente entre inglês, espanhol e português do Brasil mantendo você na página "
+                    "equivalente de cada jogo, liga ou guia. Ao concluir uma partida diária, você pode "
+                    "gerar um cartão PNG pronto para Stories ou copiar a grade de emojis sem spoilers "
+                    "para o WhatsApp, enquanto desbloqueia as 18 medalhas de marco por sequência, vitórias "
+                    "totais, precisão e exploração dos 12 modos. Todo o progresso é salvo localmente no "
+                    "seu navegador com privacidade total, sem cadastro, sem anúncios intrusivos e pronto "
+                    "para jogar no celular ou no computador a qualquer hora."
                 ),
             ),
         ],
@@ -158,6 +258,14 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             (
                 "Como funciona a pontuação na Classificação Global?",
                 "Cada um dos 12 modos gera até 100 pontos diários (máximo de 1.200 pontos por dia) de acordo com precisão, vidas restantes e uso de dicas.",
+            ),
+            (
+                "Preciso criar conta para salvar minha sequência e minhas medalhas?",
+                "Não. Sua sequência diária, estatísticas e 18 medalhas de marco ficam salvas localmente no navegador sem exigir login ou senha.",
+            ),
+            (
+                "Posso jogar os pacotes de ligas sem afetar minha pontuação diária?",
+                "Sim. Os pacotes temáticos em /pt/ligas/ e os quizzes de 15 perguntas funcionam de forma independente dos 12 desafios diários das 00:00 UTC.",
             ),
         ],
     },
@@ -287,43 +395,92 @@ PT_GUIDE_SPECS: dict[str, dict] = {
         "badge": "COMPARATIVO 2026 · 12 MODOS EM UM SÓ LUGAR",
         "title": "Alternativas de Trivia Diária de Futebol | Playmaker",
         "description": (
-            "Compare alternativas de trivia diária de futebol em português: carreira, "
-            "grade, artilheiros e transferências nos 12 modos grátis do Playmaker."
+            "Compare alternativas ao Futebol 11 e trivias diárias de futebol em português: "
+            "grade 3x3, carreira, escalação e transferências grátis no Playmaker."
         ),
         "h1": 'ALTERNATIVAS DE <span class="text-primary-container neon-text-glow">TRIVIA DIÁRIA DE FUTEBOL</span>',
         "subtitle": (
-            "Reúna em um só arcade os melhores formatos de quiz diário de futebol em português do "
-            "Brasil, com prática ilimitada por liga e cobertura do Brasileirão e Libertadores."
+            "Procurando alternativas ao Futebol 11, Immaculate Footy ou Football Grid em português? "
+            "Reúna em um só arcade 12 modos diários grátis, prática ilimitada por liga e hubs do Brasileirão e Libertadores."
         ),
         "sections": [
             (
-                "Todos os Formatos Clássicos em Uma Única Página",
+                "Todos os Formatos Clássicos de Trivia de Futebol em Uma Única Página",
                 (
-                    "Quem gosta de jogos diários de futebol costuma alternar entre vários sites diferentes "
-                    "para jogar grade de clubes, adivinhar carreira, escalação ou comparações de estatísticas. "
-                    "O Playmaker unifica 12 formatos em português com a mesma interface rápida e sem anúncios intrusivos."
+                    "Quem joga diariamente Futebol 11, Football Grid, Immaculate Footy, Career Path ou "
+                    "quizzes estilo Wordle de futebol costuma abrir cinco ou seis sites diferentes todos "
+                    "os dias para completar sua rotina. O Playmaker unifica 12 formatos complementares "
+                    "100% em português do Brasil na mesma interface rápida, leve e sem anúncios intrusivos: "
+                    "você joga grade de cruzamentos (Isso e Aquilo), trajetória de carreira reversa "
+                    "(Destino da Transferência), times titulares clássicos (Escalação), maiores "
+                    "contratações em euros (Top Transferências), artilharias (Artilheiros), conexões de "
+                    "vestiário (Conexão de Clubes, Cadeia de Jogadores, Jogou Com e Companheiros), "
+                    "nacionalidades (Passaporte FC), exclusão estratégica (Qualquer Um Menos) e duelos "
+                    "de estatísticas (Mais ou Menos)."
                 ),
             ),
             (
-                "Cobertura Brasileira e Sul-Americana",
+                "O Que Diferencia o Playmaker de Outras Alternativas ao Futebol 11",
                 (
-                    "Além das grandes ligas europeias e da Copa do Mundo, o Playmaker traz hubs dedicados "
-                    "ao Brasileirão Série A, Copa Libertadores, Seleção Brasileira, Flamengo, Palmeiras, "
-                    "Benfica, FC Porto e Sporting CP."
+                    "Enquanto a maioria das alternativas entrega apenas uma grade ou um enigma diário e "
+                    "encerra a sessão em dois minutos, o Playmaker combina três diferenciais raros: "
+                    "(1) todos os valores de transferência em euros (€), exclusões de empréstimos, gols "
+                    "e partidas sênior desde 1990 são verificados em snapshots do Transfermarkt até junho "
+                    "de 2026; (2) nos modos abertos, o botão Consultar VAR valida na hora respostas "
+                    "disputadas sem depender de gabarito rígido; e (3) você pode jogar sozinho ou chamar "
+                    "um amigo no modo 2P Passar e Jogar no mesmo celular, além de criar Ligas Privadas "
+                    "com código de 6 caracteres sem cadastro."
                 ),
             ),
             (
-                "Sem Limite de 1 Partida por Dia",
+                "Cobertura Brasileira, Sul-Americana e Lusófona Dedicada",
                 (
-                    "Quando terminar o circuito diário, acesse os 95 pacotes em Prática Ilimitada para "
-                    "treinar Premier League, Champions League, LaLiga, Serie A, Bundesliga, Ligue 1, Europa "
-                    "League e Copa do Mundo quando quiser."
+                    "Muitos jogos internacionais de trivia de futebol ignoram clubes brasileiros e "
+                    "sul-americanos. No Playmaker, além dos grandes torneios da FIFA e UEFA (Copa do "
+                    "Mundo, Liga dos Campeões, Premier League, La Liga, Serie A, Bundesliga, Ligue 1 e "
+                    "Liga Europa), você encontra hubs verificados em português para o Brasileirão Série A "
+                    "(17 clubes e 252 jogadores na base BRA1), Copa Libertadores (32 clubes e 405 jogadores "
+                    "na base CLI), Seleção Brasileira, Seleção de Portugal, Flamengo, Palmeiras, Benfica, "
+                    "FC Porto e Sporting CP — cada um com dados oficiais e links diretos para jogar."
+                ),
+            ),
+            (
+                "Sem Limite de Uma Partida por Dia: 95 Pacotes e Quizzes de 15 Perguntas",
+                (
+                    "Bateu vontade de continuar jogando depois de zerar os 12 tabuleiros diários das "
+                    "00:00 UTC? Os pacotes temáticos em /pt/ligas/ e /pt/jogar/pratica/ liberam 95 "
+                    "pacotes jogáveis por competição sem afetar sua sequência diária, acompanhados de "
+                    "quizzes interativos de 15 perguntas verificadas nos hubs de cada liga. Você também "
+                    "pode revisitar os últimos 7 dias de tabuleiros diários ou consultar as respostas "
+                    "comentadas dos últimos 90 dias no arquivo em /pt/respostas/."
+                ),
+            ),
+            (
+                "Como Migrar Sua Rotina Diária de Futebol em Menos de Um Minuto",
+                (
+                    "Para começar agora, escolha qualquer um dos 12 modos listados acima — todos abrem "
+                    "instantaneamente no navegador sem login e sem pagar nada. Uma boa sequência para quem "
+                    "vem do Futebol 11 é iniciar por Isso e Aquilo (grade de critérios), seguir para "
+                    "Destino da Transferência (carreira clube a clube) e Escalação (onze titular clássico) "
+                    "e fechar com Top Transferências ou Mais ou Menos. Ao final, copie sua grade sem "
+                    "spoilers para o grupo do WhatsApp e convide a turma para uma Liga Privada."
+                ),
+            ),
+            (
+                "Resumo Comparativo: Por Que Jogadores Brasileiros Ficam no Playmaker",
+                (
+                    "Reunindo 12 jogos diários estilo Wordle de futebol em português, 95 pacotes por "
+                    "competição em Prática Ilimitada, quizzes interativos de 15 perguntas nos hubs de "
+                    "Copa do Mundo, Liga dos Campeões, Premier League, La Liga, Brasileirão Série A e "
+                    "Copa Libertadores, além de revisão automática do VAR e modo 2 jogadores local, o "
+                    "Playmaker entrega em uma única aba tudo o que um fã de futebol busca todos os dias "
+                    "às 21h (00:00 UTC) sem cadastro, sem paywall e sem precisar trocar de site."
                 ),
             ),
         ],
         "faqs": [
             (
-                "O Playmaker tem jogos parecidos com grade de futebol e carreira de jogador?",
+                "O Playmaker tem jogos parecidos com Futebol 11, grade de futebol e carreira de jogador?",
                 "Sim. Isso e Aquilo traz o formato de grade de futebol, Destino da Transferência e Cadeia de Jogadores testam trajetórias de carreira e Escalação desafia times titulares históricos.",
             ),
             (
@@ -333,6 +490,14 @@ PT_GUIDE_SPECS: dict[str, dict] = {
             (
                 "Quanto custa jogar os 12 modos e os pacotes de prática?",
                 "É 100% gratuito e não exige assinatura nem login.",
+            ),
+            (
+                "Como o Playmaker evita erros ou respostas faltando nas grades?",
+                "Todos os dados são verificados no Transfermarkt até junho de 2026 e os modos de resposta aberta incluem o botão Consultar VAR para auditar jogadores válidos em tempo real.",
+            ),
+            (
+                "Posso jogar com amigos no WhatsApp ou no mesmo celular?",
+                "Sim. Use o modo Passa e Joga para duelar em 2 jogadores no mesmo aparelho, envie um link de Desafio Online pelo WhatsApp ou crie uma Liga Privada sem cadastro.",
             ),
         ],
     },
@@ -693,11 +858,23 @@ def render_pt_guide_page(route_key: str, hubs_mod, games, date_modified=None) ->
     hue = accent_hue_from_hex(spec["accent"])
     short_name = spec["title"].replace(" | Playmaker", "")
 
+    live_games = get_live_games(games)
+    play_cards_html = "\n".join(
+        f"""                <a href="/pt/games/{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">{_esc(get_game_locale_field(g, "name", "pt"))}</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{_esc(format_lives_label(g, lang="pt"))}</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in live_games
+    )
+
     sections_html = "\n".join(
-        f"""        <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
-            <h2 class="font-headline text-2xl italic uppercase text-accent">{_esc(sec_title)}</h2>
-            <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{_esc(sec_body)}</p>
-        </section>"""
+        f"""            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">{_esc(sec_title)}</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{_esc(sec_body)}</p>
+            </section>"""
         for sec_title, sec_body in spec["sections"]
     )
 
@@ -761,7 +938,19 @@ def render_pt_guide_page(route_key: str, hubs_mod, games, date_modified=None) ->
             <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">{_esc(spec["subtitle"])}</p>
         </section>
 
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">JOGUE OS 12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
+                <a href="/pt/" class="font-mono text-xs text-accent hover:underline">Abrir Arcade PT-BR →</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{play_cards_html}
+            </div>
+        </section>
+
+        <article class="space-y-5">
 {sections_html}
+        </article>
 
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PERGUNTAS FREQUENTES</h2>

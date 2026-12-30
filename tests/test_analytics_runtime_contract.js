@@ -12420,10 +12420,17 @@ async function runSupportFormTests() {
         return Array.from(m[0].matchAll(/<a[^>]+href="([^"]+)"/g), (x) => x[1]);
       };
       const ptLatamCases = [
+        ['/pt/ligas/', 'leagues', undefined],
         ['/pt/ligas/brasileirao/', 'brasileirao', 'brasileirao'],
         ['/pt/ligas/copa-libertadores/', 'copa-libertadores', 'copa-libertadores'],
+        ['/pt/ligas/copa-do-mundo/', 'world-cup', 'world-cup'],
+        ['/pt/ligas/champions-league/', 'champions-league', 'champions-league'],
+        ['/pt/ligas/premier-league/', 'premier-league', 'premier-league'],
+        ['/pt/ligas/la-liga/', 'la-liga', 'la-liga'],
       ];
       const ptLusophoneCases = [
+        ['/pt/clubes/', 'clubs', undefined],
+        ['/pt/selecoes/', 'nations', undefined],
         ['/pt/selecoes/brasil/', 'brazil', undefined],
         ['/pt/selecoes/portugal/', 'portugal', undefined],
         ['/pt/clubes/flamengo/', 'flamengo', undefined],
