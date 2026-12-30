@@ -1962,7 +1962,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
     <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-12">
-        <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
+        <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" data-breadcrumb="true" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
             <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
             <span aria-hidden="true">/</span>
             <span class="text-on-background">{"Trivia de Fútbol" if is_es else "Football Trivia"}</span>
@@ -2578,7 +2578,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         r">\n+<",
         "><",
         f"""<main class="fa-hub-main">
-<nav aria-label="{crumb_aria}" class="fa-crumb">
+<nav aria-label="{crumb_aria}" data-breadcrumb="true" class="fa-crumb">
 <a href="{home_href}">{crumb_home}</a>
 <span aria-hidden="true">/</span>
 <span class="text-on-background">{crumb_here}</span>
@@ -2927,7 +2927,7 @@ def render_dated_answers_archive_page(
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
 <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
-<nav aria-label="{dated_crumb_aria}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant">
+<nav aria-label="{dated_crumb_aria}" data-breadcrumb="true" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant">
 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{dated_crumb_home}</a>
 <span aria-hidden="true">/</span>
 <a href="{answers_index_path}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{dated_crumb_answers}</a>
