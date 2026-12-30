@@ -4076,7 +4076,91 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     )
 
 
-def render_wordle_guide(games, lang, date_modified=None):
+def _build_wordle_micro_trivia_payload(transfers_by_club, lang, game_prefix, home_href, mode_count):
+    """Builds a deterministic Transfermarkt-verified record signings pool for the Wordle guide mini-puzzle."""
+    is_es = lang == "es"
+    if not transfers_by_club:
+        transfers_csv = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "daily_transfer_games.csv",
+        )
+        transfers_by_club = defaultdict(dict)
+        if os.path.isfile(transfers_csv):
+            with open(transfers_csv, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    club = row.get("selected_club", "").strip()
+                    fee = float(row.get("transfer_fee") or 0)
+                    date_str = row.get("transfer_date", "").strip()
+                    year = date_str[:4] if len(date_str) >= 4 else ""
+                    key = (row["player_name"].strip(), club, year)
+                    if (
+                        key not in transfers_by_club[club]
+                        or fee > transfers_by_club[club][key]["fee"]
+                    ):
+                        transfers_by_club[club][key] = {
+                            "player_name": row["player_name"].strip(),
+                            "to_club": club,
+                            "fee": fee,
+                            "fee_str": format_eur(fee),
+                            "year": year,
+                        }
+
+    all_transfers = []
+    for club_records in transfers_by_club.values():
+        for rec in club_records.values():
+            if rec.get("player_name") and float(rec.get("fee") or 0) > 0:
+                all_transfers.append(rec)
+
+    all_transfers.sort(
+        key=lambda r: (
+            -float(r.get("fee") or 0),
+            r.get("player_name", "").lower(),
+            r.get("year", ""),
+        )
+    )
+
+    seen_players = set()
+    answers = []
+    for rec in all_transfers:
+        pname = rec["player_name"].strip()
+        pkey = pname.lower()
+        if pkey in seen_players:
+            continue
+        seen_players.add(pkey)
+        hint_parts = [rec.get("fee_str") or format_eur(rec.get("fee", 0))]
+        if rec.get("to_club"):
+            hint_parts.append(rec["to_club"])
+        if rec.get("year"):
+            hint_parts.append(rec["year"])
+        answers.append({"n": pname, "h": " · ".join(hint_parts)})
+        if len(answers) >= 35:
+            break
+
+    return {
+        "lang": "es" if is_es else "en",
+        "entityType": "guide",
+        "entitySlug": "juegos-wordle-futbol" if is_es else "football-wordle-games",
+        "entityName": "Juegos Wordle de Fútbol" if is_es else "Football Wordle Games",
+        "prompt": (
+            "Mini-Puzzle Diario: Nombra 5 fichajes récord verificados de fútbol"
+            if is_es
+            else "Daily Mini-Puzzle: Name 5 verified record football signings"
+        ),
+        "targetCount": min(5, len(answers)),
+        "totalPool": len(answers),
+        "ctaHref": f"{game_prefix}top_transfers.html",
+        "ctaLabel": "Jugar Top Fichajes" if is_es else "Play Full Top Transfers",
+        "secondaryCtaHref": home_href,
+        "secondaryCtaLabel": (
+            f"Ver los {mode_count} Modos Diarios"
+            if is_es
+            else f"Explore All {mode_count} Daily Modes"
+        ),
+        "answers": answers,
+    }
+
+
+def render_wordle_guide(games, lang, date_modified=None, transfers_by_club=None):
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
@@ -4505,7 +4589,58 @@ def render_wordle_guide(games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
-    main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
+    from scripts import build_entity_hubs
+
+    wordle_payload = _build_wordle_micro_trivia_payload(
+        transfers_by_club=transfers_by_club,
+        lang=lang,
+        game_prefix=game_prefix,
+        home_href=home_href,
+        mode_count=mode_count,
+    )
+    micro_trivia_html = build_entity_hubs._render_micro_trivia_section(wordle_payload)
+
+    switcher_specs = (
+        ("transfer_destination", "Trayectoria" if is_es else "Career Path"),
+        ("linem_up", "Once Incompleto" if is_es else "Missing XI"),
+        ("played_with", "Compañeros" if is_es else "Teammates"),
+        ("top_transfers", "Fichajes" if is_es else "Transfer Fees"),
+        ("this_and_that", "Cuadrícula" if is_es else "Dual-Criteria Grid"),
+        ("anyone_but", "Trivia Inversa" if is_es else "Inverse Trivia"),
+    )
+    switcher_cards_html = []
+    for gid, format_label in switcher_specs:
+        g_obj = games_by_id.get(gid, {})
+        mode_name = g_obj.get("name_es" if is_es else "name", gid)
+        hue = accent_hue_from_hex(g_obj.get("accentHex", "#10b981"))
+        switcher_cards_html.append(
+            f'                <a href="{game_prefix}{gid}.html" data-wordle-format="{gid}" '
+            f'class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 '
+            f'border border-white/10 hover:border-accent/50 transition-colors group">'
+            f'<span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{esc(format_label)}</span>'
+            f'<span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-{hue} leading-tight">'
+            f"<span>{esc(mode_name)}</span>"
+            f'<span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>'
+            f"</span></a>"
+        )
+    switcher_heading = (
+        "ELIGE UN FORMATO WORDLE PARA JUGAR AL INSTANTE"
+        if is_es
+        else "INSTANT-PLAY 6-FORMAT WORDLE SWITCHER"
+    )
+    switcher_pill = "6 FORMATOS · SIN REGISTRO" if is_es else "6 FORMATS · ZERO SIGN-UP"
+    format_switcher_html = f"""        <section data-wordle-format-switcher="true" aria-label="{esc(switcher_heading)}" class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-background">{esc(switcher_heading)}</h2>
+                <span class="font-mono text-[11px] text-accent uppercase tracking-wider">{esc(switcher_pill)}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+{chr(10).join(switcher_cards_html)}
+            </div>
+        </section>"""
+
+    main_html = f"""        <div class="space-y-5">
+        <section class="text-center max-w-3xl mx-auto space-y-2">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -4513,9 +4648,14 @@ def render_wordle_guide(games, lang, date_modified=None):
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{"Juegos Wordle de Fútbol" if is_es else "Football Wordle Games"}</span>
             </nav>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+            <h1 class="font-headline text-3xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
         </section>
+
+{micro_trivia_html}
+
+{format_switcher_html}
+        </div>
 
         <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
             <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{direct_answer_title}</div>
@@ -4572,6 +4712,7 @@ def render_wordle_guide(games, lang, date_modified=None):
         jsonld_obj=jsonld_obj,
         main_html=main_html,
         og_type="article",
+        extra_scripts=["games/entity-micro-trivia.js"],
     )
 
 
@@ -9425,7 +9566,11 @@ def render_latam_competition_hub(
                 breadcrumb_id=breadcrumb_id,
             ),
             build_item_list_node(
-                f"{name} Trivia Games",
+                (
+                    f"Desafios de Trivia — {name}"
+                    if is_pt
+                    else (f"Retos de Trivia de {name}" if is_es else f"{name} Trivia Games")
+                ),
                 [(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
                 node_id=itemlist_id,
             ),
@@ -9756,7 +9901,9 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         write_manifest_page(
             root_dir,
             GUIDE_ROUTES["football_wordle"]["en_path"],
-            lambda dm: render_wordle_guide(games, lang="en", date_modified=dm),
+            lambda dm: render_wordle_guide(
+                games, lang="en", date_modified=dm, transfers_by_club=transfers_by_club
+            ),
             build_date=date_modified,
         )
     )
@@ -9764,7 +9911,9 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         write_manifest_page(
             root_dir,
             GUIDE_ROUTES["football_wordle"]["es_path"],
-            lambda dm: render_wordle_guide(games, lang="es", date_modified=dm),
+            lambda dm: render_wordle_guide(
+                games, lang="es", date_modified=dm, transfers_by_club=transfers_by_club
+            ),
             build_date=date_modified,
         )
     )

@@ -1237,6 +1237,42 @@ class TestContentHubsAndGuides(unittest.TestCase):
             )
             self.assertGreaterEqual(len(schema_questions), 6)
 
+            # Playable above-the-fold mini-puzzle & 6-format instant-play switcher
+            self.assertIn(
+                'id="fa-entity-micro-trivia"',
+                html,
+                f"{rel_path} missing playable mini-puzzle widget",
+            )
+            self.assertIn(
+                'id="fa-entity-micro-trivia-data"',
+                html,
+                f"{rel_path} missing verified mini-puzzle payload",
+            )
+            self.assertIn(
+                "games/entity-micro-trivia.js",
+                html,
+                f"{rel_path} missing entity-micro-trivia.js script",
+            )
+            self.assertIn(
+                'data-wordle-format-switcher="true"',
+                html,
+                f"{rel_path} missing 6-format instant-play switcher",
+            )
+            mode_prefix = "/es/games/" if rel_path.startswith("es/") else "/games/"
+            for gid in (
+                "transfer_destination",
+                "linem_up",
+                "played_with",
+                "top_transfers",
+                "this_and_that",
+                "anyone_but",
+            ):
+                self.assertIn(
+                    f'href="{mode_prefix}{gid}.html" data-wordle-format="{gid}"',
+                    html,
+                    f"{rel_path} missing switcher link for {gid}",
+                )
+
     def test_no_zero_lives_or_stale_mode_counts_and_guides_index_valid(self):
         games_manifest = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
         live_games = [g for g in games_manifest if g.get("status") != "coming_soon"]
@@ -1903,8 +1939,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
         geo_md = (REPO_ROOT / "GEO-ANALYSIS.md").read_text(encoding="utf-8")
-        self.assertIn("612 canonical URLs", geo_md)
-        self.assertIn("612-URL", geo_md)
+        self.assertIn("836 canonical URLs", geo_md)
+        self.assertIn("836-URL", geo_md)
+        self.assertNotIn("612 canonical URLs", geo_md)
+        self.assertNotIn("612-URL", geo_md)
         self.assertNotIn("516 canonical URLs", geo_md)
         self.assertNotIn("516-URL", geo_md)
         self.assertNotIn("222 canonical URLs", geo_md)
