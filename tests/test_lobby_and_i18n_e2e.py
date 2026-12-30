@@ -1653,6 +1653,182 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 )
                 guard.assert_no_errors(f"day2 lobby play CTA {route}")
 
+    def test_mobile_day2_habit_banner_compact_layout_en_es_pt(self):
+        """Mobile 320x568 and 390x844 EN/ES/PT-BR lobbies render compact single-row Day-2 banner (<72px), short copy, 44px hit targets, hidden Remind Me, and zero overflow."""
+        day1_seed = """
+        localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+            version: 1,
+            current: 1,
+            best: 1,
+            lastPlayedDate: '2026-12-22',
+            freezes: 0,
+            maxFreezes: 2,
+            lastEarnedAtStreak: 0,
+            frozenDates: [],
+            repairedDates: []
+        }));
+        localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+            played: 1,
+            won: 1,
+            streak: 1,
+            bestStreak: 1,
+            lastPlayedDate: '2026-12-22',
+            lastPuzzleNum: 100,
+            history: {
+                '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' }
+            }
+        }));
+        """
+        viewports = (
+            {"width": 320, "height": 568},
+            {"width": 390, "height": 844},
+        )
+        locales = (
+            ("en", "/index.html", "Make it a 2-day streak!", "Play"),
+            ("es", "/es/index.html", "¡Racha de 2 días hoy!", "Jugar"),
+            ("pt", "/pt/index.html", "Chegue a 2 dias hoje!", "Jogar"),
+        )
+
+        for lang, route, expected_short_title, expected_short_cta in locales:
+            for viewport in viewports:
+                vp_label = f"{viewport['width']}x{viewport['height']}"
+                with self.subTest(lang=lang, route=route, viewport=vp_label):
+                    page, guard = self._new_guarded_page(viewport=viewport)
+                    try:
+                        page.clock.install(time="2026-12-23T12:00:00Z")
+                        page.add_init_script(day1_seed)
+                        page.goto(f"{self.base_url}{route}", wait_until="load")
+                        self._wait_for_lobby_cards(page, 12)
+                        page.wait_for_function(
+                            """() => {
+                                const link = document.querySelector('link[href*="footy-lobby-deferred"]');
+                                return !link || (link.media === 'all' && Boolean(link.sheet));
+                            }""",
+                            timeout=5000,
+                        )
+
+                        banner = page.locator("#fa-streak-risk-banner.fa-streak-risk-banner--day1")
+                        banner.wait_for(state="visible", timeout=5000)
+                        self.assertEqual(
+                            banner.get_attribute("data-risk-tier"),
+                            "day1_nudge",
+                            f"{route} ({vp_label}): expected day1_nudge risk tier",
+                        )
+
+                        state = page.evaluate(
+                            """() => {
+                                const bannerEl = document.getElementById('fa-streak-risk-banner');
+                                const bannerStyle = getComputedStyle(bannerEl);
+                                const bannerRect = bannerEl.getBoundingClientRect();
+                                const shortEls = Array.from(
+                                    bannerEl.querySelectorAll('.fa-streak-risk-cta-short')
+                                );
+                                const fullEls = Array.from(
+                                    bannerEl.querySelectorAll('.fa-streak-risk-cta-full')
+                                );
+                                const remindEl = bannerEl.querySelector('.fa-streak-risk-remind-cta');
+                                const playEl = document.getElementById('fa-streak-risk-play-btn');
+                                const playRect = playEl ? playEl.getBoundingClientRect() : null;
+                                const dismissEl = document.getElementById('fa-streak-risk-dismiss-btn');
+                                const dismissRect = dismissEl ? dismissEl.getBoundingClientRect() : null;
+                                return {
+                                    flexDirection: bannerStyle.flexDirection,
+                                    bannerHeight: bannerRect.height,
+                                    shortCount: shortEls.length,
+                                    shortDisplays: shortEls.map((el) => getComputedStyle(el).display),
+                                    shortTexts: shortEls.map((el) => el.textContent.trim()),
+                                    fullCount: fullEls.length,
+                                    fullDisplays: fullEls.map((el) => getComputedStyle(el).display),
+                                    remindPresent: Boolean(remindEl),
+                                    remindDisplay: remindEl ? getComputedStyle(remindEl).display : null,
+                                    playAriaLabel: playEl?.getAttribute('aria-label') || '',
+                                    playWidth: playRect ? playRect.width : 0,
+                                    playHeight: playRect ? playRect.height : 0,
+                                    dismissWidth: dismissRect ? dismissRect.width : 0,
+                                    dismissHeight: dismissRect ? dismissRect.height : 0,
+                                    scrollWidth: document.documentElement.scrollWidth,
+                                    innerWidth: window.innerWidth,
+                                };
+                            }"""
+                        )
+
+                        self.assertEqual(
+                            state["flexDirection"],
+                            "row",
+                            f"{route} ({vp_label}): Day-2 banner must stay single-row",
+                        )
+                        self.assertLess(
+                            state["bannerHeight"],
+                            72,
+                            f"{route} ({vp_label}): Day-2 banner height {state['bannerHeight']}px exceeded 72px",
+                        )
+                        self.assertGreaterEqual(
+                            state["shortCount"],
+                            3,
+                            f"{route} ({vp_label}): expected short spans for title, desc, and Play CTA",
+                        )
+                        for disp in state["shortDisplays"]:
+                            self.assertNotEqual(
+                                disp,
+                                "none",
+                                f"{route} ({vp_label}): .fa-streak-risk-cta-short must be visible on mobile",
+                            )
+                        self.assertIn(expected_short_title, state["shortTexts"])
+                        self.assertIn(expected_short_cta, state["shortTexts"])
+
+                        self.assertGreaterEqual(
+                            state["fullCount"],
+                            3,
+                            f"{route} ({vp_label}): expected full spans for title, desc, and Play CTA",
+                        )
+                        for disp in state["fullDisplays"]:
+                            self.assertEqual(
+                                disp,
+                                "none",
+                                f"{route} ({vp_label}): .fa-streak-risk-cta-full must be hidden on mobile",
+                            )
+                        self.assertTrue(
+                            state["remindPresent"],
+                            f"{route} ({vp_label}): expected .fa-streak-risk-remind-cta in DOM",
+                        )
+                        self.assertEqual(
+                            state["remindDisplay"],
+                            "none",
+                            f"{route} ({vp_label}): .fa-streak-risk-remind-cta must be hidden below 480px",
+                        )
+                        self.assertTrue(
+                            bool(state["playAriaLabel"].strip()),
+                            f"{route} ({vp_label}): #fa-streak-risk-play-btn must have full aria-label",
+                        )
+                        self.assertGreaterEqual(
+                            state["playWidth"],
+                            44,
+                            f"{route} ({vp_label}): Play CTA width {state['playWidth']}px < 44px",
+                        )
+                        self.assertGreaterEqual(
+                            state["playHeight"],
+                            44,
+                            f"{route} ({vp_label}): Play CTA height {state['playHeight']}px < 44px",
+                        )
+                        self.assertGreaterEqual(
+                            state["dismissWidth"],
+                            44,
+                            f"{route} ({vp_label}): Dismiss button width {state['dismissWidth']}px < 44px",
+                        )
+                        self.assertGreaterEqual(
+                            state["dismissHeight"],
+                            44,
+                            f"{route} ({vp_label}): Dismiss button height {state['dismissHeight']}px < 44px",
+                        )
+                        self.assertLessEqual(
+                            state["scrollWidth"],
+                            state["innerWidth"],
+                            f"{route} ({vp_label}): horizontal overflow {state['scrollWidth']} > {state['innerWidth']}",
+                        )
+                        guard.assert_no_errors(f"mobile day2 habit banner {route} ({vp_label})")
+                    finally:
+                        page.context.close()
+
     def test_mobile_lobby_chrome_streak_repair_and_compact_counts_en_and_es(self):
         """Mobile 320x568 and 390x667 EN/ES lobbies render compact streak-repair banner, short CTA copy, compact filter count, and zero overflow."""
         viewports = (
