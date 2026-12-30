@@ -2219,9 +2219,14 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             ig_cap = build_instagram_caption(game_id, target_name, matchday_context=ctx, lang="es")
             tt_cap = build_tiktok_caption(game_id, target_name, matchday_context=ctx, lang="es")
 
+            self.assertLessEqual(
+                len(yt_title),
+                100,
+                f"YouTube ES title exceeded 100 chars on {date_key}: {yt_title}",
+            )
             self.assertTrue(
-                yt_title.startswith(f"{hook_es} "),
-                f"YouTube ES title leaked/missed hook_es on {date_key}: {yt_title}",
+                yt_title.startswith(f"{hook_es} ") or yt_title.startswith("⚔️ JORNADA: "),
+                f"YouTube ES title leaked/missed localized hook on {date_key}: {yt_title}",
             )
             self.assertNotIn(hook_en, yt_title, f"YouTube ES title leaked EN hook on {date_key}")
             self.assertTrue(
