@@ -586,5 +586,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-30_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-30",
+    "lang": "en",
+    "posted_at": "2026-12-30T14:04:37.152516+00:00",
+    "publish_id": "v_inbox_file~v2.7725097586054580245",
+    "target_name": "Marquinhos",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
