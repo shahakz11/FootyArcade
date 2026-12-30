@@ -431,6 +431,9 @@
       },
     });
     const saveCurrentProgress = persistence.save;
+    function checkAlreadyPlayed() {
+      return persistence.hydrate();
+    }
 
     function initUI() {
       setText(
@@ -462,8 +465,10 @@
       tbody.textContent = '';
 
       getItems().forEach((item, i) => {
-        const hintAria = tr('row_hint_aria', `Reveal all hints for row #${i + 1}`, { num: i + 1 });
-        const revealAria = tr('row_reveal_aria', `Reveal player for row #${i + 1}`, {
+        const hintAria = FootyI18n.tr('row_hint_aria', `Reveal all hints for row #${i + 1}`, {
+          num: i + 1,
+        });
+        const revealAria = FootyI18n.tr('row_reveal_aria', `Reveal player for row #${i + 1}`, {
           num: i + 1,
         });
         const itemKey = getItemKey(item, i);
@@ -533,7 +538,6 @@
           b.type = 'button';
           b.id = id;
           b.title = aria;
-          b.setAttribute('aria-label', aria);
           if (disabled) b.disabled = true;
           b.addEventListener('click', onClick);
           const ic = mk('span', iconCls, iconName);
@@ -542,29 +546,29 @@
           return b;
         };
 
-        actionsDiv.appendChild(
-          mkActionBtn(
-            `hint-btn-${i}`,
-            hasHints
-              ? HINT_BTN_USED
-              : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
-            hasHints ? `${ICON_CLS} text-correct/50` : ICON_CLS,
-            hasHints ? 'check_circle' : 'lightbulb',
-            hintAria,
-            () => revealHint(i),
-            hasHints
-          )
+        const hintBtn = mkActionBtn(
+          `hint-btn-${i}`,
+          hasHints
+            ? HINT_BTN_USED
+            : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
+          hasHints ? `${ICON_CLS} text-correct/50` : ICON_CLS,
+          hasHints ? 'check_circle' : 'lightbulb',
+          hintAria,
+          () => revealHint(i),
+          hasHints
         );
-        actionsDiv.appendChild(
-          mkActionBtn(
-            `reveal-btn-${i}`,
-            `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
-            ICON_CLS,
-            'visibility',
-            revealAria,
-            () => revealPlayerRow(i)
-          )
+        hintBtn.setAttribute('aria-label', hintAria);
+        actionsDiv.appendChild(hintBtn);
+        const revealBtn = mkActionBtn(
+          `reveal-btn-${i}`,
+          `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
+          ICON_CLS,
+          'visibility',
+          revealAria,
+          () => revealPlayerRow(i)
         );
+        revealBtn.setAttribute('aria-label', revealAria);
+        actionsDiv.appendChild(revealBtn);
         actionsTd.appendChild(actionsDiv);
 
         const outcomeDiv = mk(
@@ -1213,7 +1217,7 @@
 
       initUI();
       renderTable();
-      persistence.hydrate();
+      checkAlreadyPlayed();
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
@@ -1295,7 +1299,7 @@
             INITIAL_LIVES
           );
           initUI();
-          persistence.hydrate();
+          checkAlreadyPlayed();
         },
       });
 
