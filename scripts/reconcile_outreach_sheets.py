@@ -53,6 +53,49 @@ DEFAULT_RECONCILE_INITIAL_BACKOFF_SECONDS = 2.0
 DEFAULT_RECONCILE_MAX_BACKOFF_SECONDS = 15.0
 DEFAULT_RECONCILE_MAX_TOTAL_BACKOFF_SECONDS = 45.0
 
+_BUSY_ERROR_CODES = frozenset({"locked", "busy", "lock_timeout", "lock_contention"})
+
+
+def is_busy_or_locked_error(exc: GasHttpError) -> bool:
+    """Returns True when a GasHttpError reflects lock/lease/busy contention."""
+    code = str(getattr(exc, "code", "") or "").strip().lower()
+    if code in _BUSY_ERROR_CODES:
+        return True
+    resp = getattr(exc, "response_data", None)
+    if isinstance(resp, dict):
+        resp_status = str(resp.get("status") or "").strip().lower()
+        resp_code = str(resp.get("code") or resp.get("reason") or "").strip().lower()
+        if resp_status in _BUSY_ERROR_CODES or resp_code in _BUSY_ERROR_CODES:
+            return True
+    return False
+
+
+def format_deferred_reconciliation_summary(
+    reason: str,
+    message: str,
+    *,
+    dry_run: bool = False,
+    attempts: int = 1,
+) -> str:
+    """Formats a deferred reconciliation notice for GitHub Actions step summary."""
+    mode_label = "Dry-Run Preview" if dry_run else "Deferred (Active Send Batch)"
+    lines = [
+        f"### Outreach Sheet Reconciliation ({mode_label})",
+        "",
+        (
+            f"- **Status:** Deferred (`{reason}`) after `{int(attempts)}` attempt(s) because "
+            "an active outreach send batch currently holds `OUTREACH_SEND_LEASE`."
+        ),
+        f"- **Detail:** {message}",
+        (
+            "- **Next action:** Zero sheet writes were performed. Re-run reconciliation via "
+            "`workflow_dispatch` (`reconcile_outreach_sheets=true`) or on the next deploy once "
+            "the active send batch finishes."
+        ),
+        "",
+    ]
+    return "\n".join(lines)
+
 
 def run_outreach_reconciliation(
     *,
@@ -232,6 +275,32 @@ def main(argv: list[str] | None = None) -> int:
         help="Maximum retry attempts on transient or locked/busy responses.",
     )
     parser.add_argument(
+        "--initial-backoff-seconds",
+        type=float,
+        default=DEFAULT_RECONCILE_INITIAL_BACKOFF_SECONDS,
+        help="Initial exponential backoff delay in seconds before retrying.",
+    )
+    parser.add_argument(
+        "--max-backoff-seconds",
+        type=float,
+        default=DEFAULT_RECONCILE_MAX_BACKOFF_SECONDS,
+        help="Maximum single backoff sleep interval in seconds.",
+    )
+    parser.add_argument(
+        "--max-total-backoff-seconds",
+        type=float,
+        default=DEFAULT_RECONCILE_MAX_TOTAL_BACKOFF_SECONDS,
+        help="Maximum cumulative backoff sleep budget in seconds across retries.",
+    )
+    parser.add_argument(
+        "--defer-on-busy",
+        action="store_true",
+        help=(
+            "Exit 0 with a deferred warning/summary when retries are exhausted due to "
+            "Apps Script locked/busy contention (e.g., active OUTREACH_SEND_LEASE)."
+        ),
+    )
+    parser.add_argument(
         "--step-summary-path",
         default=None,
         help="Optional path to append Markdown summary (defaults to $GITHUB_STEP_SUMMARY).",
@@ -257,8 +326,42 @@ def main(argv: list[str] | None = None) -> int:
             api_token=args.api_token,
             timeout=args.timeout,
             max_retries=args.max_retries,
+            initial_backoff_seconds=args.initial_backoff_seconds,
+            max_backoff_seconds=args.max_backoff_seconds,
+            max_total_backoff_seconds=args.max_total_backoff_seconds,
         )
-    except (RuntimeError, GasHttpError) as exc:
+    except GasHttpError as exc:
+        safe_msg = redact_secrets(str(exc), secrets)
+        if args.defer_on_busy and is_busy_or_locked_error(exc):
+            reason = str(exc.code or "locked").strip() or "locked"
+            deferred_md = format_deferred_reconciliation_summary(
+                reason,
+                safe_msg,
+                dry_run=args.dry_run,
+                attempts=exc.attempts,
+            )
+            write_step_summary(deferred_md, summary_path=args.step_summary_path)
+            if args.json_out:
+                deferred_payload = {
+                    "status": "deferred",
+                    "reason": reason,
+                    "retryable": True,
+                    "dryRun": bool(args.dry_run),
+                    "attempts": int(exc.attempts),
+                    "message": safe_msg,
+                }
+                pathlib.Path(args.json_out).write_text(
+                    json.dumps(deferred_payload, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+            print(redact_secrets(deferred_md, secrets))
+            print(
+                f"⏳ Outreach sheet reconciliation deferred due to active send lease ({reason}): {safe_msg}"
+            )
+            return 0
+        print(f"❌ Outreach sheet reconciliation failed: {safe_msg}", file=sys.stderr)
+        return 1
+    except RuntimeError as exc:
         safe_msg = redact_secrets(str(exc), secrets)
         print(f"❌ Outreach sheet reconciliation failed: {safe_msg}", file=sys.stderr)
         return 1
