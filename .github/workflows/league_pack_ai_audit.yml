@@ -2,8 +2,8 @@ name: League Pack AI Audit
 
 on:
   schedule:
-    # Daily at 03:15 UTC (offset from 02:30 UTC daily CSV audit and before 05:00 UTC override sync)
-    - cron: '15 3 * * *'
+    # Twice weekly (Tue/Fri) at 03:15 UTC to fit inside free-tier 20 RPD Gemini quota
+    - cron: '15 3 * * 2,5'
   workflow_dispatch:
     inputs:
       sample_size:
@@ -47,10 +47,11 @@ jobs:
 
       - name: League Pack Rotating AI Fact-Check (Advisory — Search-Grounded Gemini)
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.AUDIT_GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
           GEMINI_AUDIT_MODELS: ${{ vars.GEMINI_AUDIT_MODELS }}
-          SAMPLE_SIZE: ${{ inputs.sample_size || '12' }}
+          GEMINI_BATCH_POOL_CONSENSUS: '1'
+          SAMPLE_SIZE: ${{ inputs.sample_size || vars.LEAGUE_PACK_AUDIT_SAMPLE_SIZE || '6' }}
           LEAGUES: ${{ inputs.leagues || '' }}
           SEED: ${{ inputs.seed || '' }}
         run: |

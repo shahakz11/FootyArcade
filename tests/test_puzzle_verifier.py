@@ -1998,7 +1998,10 @@ class TestPuzzleVerifier(_SharedReadOnlyCatalogMixin, unittest.TestCase):
 
         def fake_urlopen(req, timeout=25):
             body = json.loads(req.data.decode("utf-8"))
-            prompt_text = body["contents"][0]["parts"][0]["text"]
+            sys_parts = (body.get("systemInstruction") or {}).get("parts") or []
+            sys_text = "".join(p.get("text", "") for p in sys_parts if isinstance(p, dict))
+            user_text = body["contents"][0]["parts"][0]["text"]
+            prompt_text = f"{sys_text}\n{user_text}"
             time.sleep(1.0)
             if "strict football historian referee" in prompt_text:
                 with counter_lock:
@@ -11372,6 +11375,167 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
         self.assertIn("Review Queue: 1 queued, 7 skipped", summary)
         self.assertIn("noop=2", summary)
         self.assertIn("no_structured_correction=1", summary)
+
+    def test_single_model_unconfirmed_preserves_review_rows_and_tracks_degradation(self):
+        from scripts.verify_daily_puzzles import (
+            build_validated_flagged_reviews,
+            cross_examine_fact_with_ai,
+        )
+
+        # Standard fact check: Model 1 flags discrepancy, Model 2 fails -> preserves suggested_corrections
+        def fake_fact_m2_down(models, sys_p, usr_p, **kwargs):
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "all_factual": False,
+                    "discrepancies": ["Wrong goals"],
+                    "suggested_corrections": [
+                        {
+                            "field": "goals (Player: Duván Zapata)",
+                            "current": "60",
+                            "correct": "82",
+                            "reason": "Official tally",
+                        }
+                    ],
+                    "model_used": "gemini-2.5-flash-lite (Search Grounded)",
+                    "notes": "M1 flagged",
+                }
+            return {"status": "error", "reason": "All Model 2 quota exhausted"}
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=fake_fact_m2_down):
+            res = cross_examine_fact_with_ai("top_scorers", 144, "Q", "S")
+
+        self.assertEqual(res["status"], "single_model_unconfirmed")
+        self.assertIs(res["confirmed_discrepancy"], False)
+        self.assertEqual(res["review_confidence"], "single_model_unconfirmed")
+        self.assertEqual(len(res["suggested_corrections"]), 1)
+
+        flagged, _ = build_validated_flagged_reviews(
+            [{"game_id": "top_scorers", "puzzle_num": 144, "result": res}]
+        )
+        self.assertEqual(len(flagged), 1)
+        self.assertTrue(flagged[0]["reason"].startswith("[UNCONFIRMED 1/2 MODELS] "))
+
+        # verifier_main marks AI_DEGRADED when >=3 single-model checks exceed outage threshold
+        single_checks = [
+            {
+                "game_id": "top_scorers",
+                "puzzle_num": 140 + idx,
+                "result": {
+                    "status": "single_model_unconfirmed",
+                    "confirmed_discrepancy": False,
+                    "suggested_corrections": [],
+                    "notes": "M2 down",
+                },
+            }
+            for idx in range(3)
+        ]
+
+        captured_webhook = {}
+
+        def fake_send_webhook(**kwargs):
+            captured_webhook.update(kwargs)
+            return True
+
+        def fake_execute_tier2(verifier, game_meta, **kwargs):
+            verifier.ai_checks.extend(single_checks)
+            return []
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_KEY"}, clear=False),
+            patch.object(
+                sys,
+                "argv",
+                [
+                    "verify_daily_puzzles.py",
+                    "--offset",
+                    "1",
+                    "--no-fix",
+                    "--report-sheet",
+                    "--dry-run",
+                    "--exit-zero",
+                ],
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.PuzzleVerifier.run_deterministic_audit",
+                return_value=("Q", "S", {"type": "standard"}),
+            ),
+            patch("scripts.verify_daily_puzzles.PuzzleVerifier.audit_master_entities"),
+            patch("scripts.verify_daily_puzzles.PuzzleVerifier.audit_league_packs"),
+            patch(
+                "scripts.verify_daily_puzzles.execute_tier2_tasks", side_effect=fake_execute_tier2
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.send_webhook_report", side_effect=fake_send_webhook
+            ),
+        ):
+            verifier_main()
+
+        self.assertEqual(captured_webhook.get("status"), "AI_DEGRADED")
+
+    def test_cross_examine_pool_with_ai_batch_consensus(self):
+        calls = []
+
+        def fake_batch_ai(models, sys_p, usr_p, **kwargs):
+            calls.append(models)
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "qualifying_players": ["Alpha One", "Beta Two", "Gamma Three"],
+                    "model_used": "gemini-2.5-flash",
+                }
+            return {
+                "results": [
+                    {"player": "Alpha One", "verified": True, "reason": "Played senior matches"},
+                    {"player": "Beta Two", "verified": False, "reason": "Youth only"},
+                    {"player": "Gamma Three", "verified": True, "reason": "Confirmed"},
+                ],
+                "model_used": "gemini-2.5-flash-lite",
+            }
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=fake_batch_ai):
+            res = cross_examine_pool_with_ai(
+                "player_chain",
+                5,
+                2,
+                "Played for A & B",
+                ["Existing"],
+                catalog_lookup={},
+                batch_consensus=True,
+            )
+
+        self.assertEqual(len(calls), 2, "Batch consensus must make 1 Model-1 call + 1 Model-2 call")
+        self.assertEqual(res["status"], "success")
+        self.assertTrue(res["confirmed_discrepancy"])
+        self.assertEqual(res["missing_added"], ["Alpha One", "Gamma Three"])
+
+        # When batch Model-2 fails, candidates remain unconfirmed review-only (0 missing_added)
+        def fake_batch_fail(models, sys_p, usr_p, **kwargs):
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "qualifying_players": ["Alpha One", "Beta Two"],
+                    "model_used": "gemini-2.5-flash",
+                }
+            return {"status": "error", "reason": "Model 2 exhausted"}
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=fake_batch_fail):
+            fail_res = cross_examine_pool_with_ai(
+                "anyone_but",
+                12,
+                1,
+                "Played for Chelsea",
+                ["Existing"],
+                catalog_lookup={},
+                batch_consensus=True,
+            )
+
+        self.assertEqual(fail_res["status"], "single_model_unconfirmed")
+        self.assertEqual(fail_res["missing_added"], [])
+        self.assertEqual(len(fail_res["suggested_corrections"]), 2)
+        self.assertTrue(
+            all(
+                c["reason"].startswith("[UNCONFIRMED 1/2 MODELS] ")
+                for c in fail_res["suggested_corrections"]
+            )
+        )
 
 
 if __name__ == "__main__":

@@ -336,28 +336,28 @@ function runTests() {
   // 2. Sequential waterfall: 1 call on healthy appeal, 0 fetchAll calls, bounded Retry-After sleep on 429/503, immediate fallback on 404/invalid JSON
   {
     const expectedWaterfallModels = [
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-3-flash-preview',
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-helium',
       'gemini-4-hydrogen',
-      'gemini-3-flash-preview',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
     ];
 
-    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-3.5-flash-lite and 0 fetchAll calls
+    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-2.5-flash-lite and 0 fetchAll calls
     const { sandbox, fetchAllCalls, fetchCalls, sleepCalls, logs } = loadGasSandbox({
       fetchHandler: (url, opts) => {
         assert(url.includes(`${expectedWaterfallModels[0]}:generateContent`));
         assert.strictEqual(opts.headers['x-goog-api-key'], 'test-gemini-key');
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch, 'Must enable googleSearch');
-        assert.deepStrictEqual(
+        assert.strictEqual(
           body.generationConfig.thinkingConfig,
-          { thinkingLevel: 'LOW' },
-          'Gemini 4/Helium/3.x requests must set thinkingConfig.thinkingLevel=LOW to avoid 35s+ timeouts'
+          undefined,
+          'Gemini 2.5 requests must omit thinkingConfig'
         );
         assert.strictEqual(
           body.generationConfig.responseMimeType,
@@ -434,25 +434,25 @@ function runTests() {
       .find((obj) => obj && obj.event === 'var_check_timing');
     assert(timingLog, 'Expected var_check_timing log entry');
     assert.strictEqual(timingLog.tierUsed, 1);
-    assert.strictEqual(timingLog.modelUsed, 'gemini-3.5-flash-lite (Search Grounded)');
+    assert.strictEqual(timingLog.modelUsed, 'gemini-2.5-flash-lite (Search Grounded)');
     assert.strictEqual(typeof timingLog.llmElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.sheetsElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.totalElapsedMs, 'number');
 
-    // 2b. HTTP 429 on gemini-3.5-flash-lite with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-3.1-flash-lite once
+    // 2b. HTTP 429 on gemini-2.5-flash-lite with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-2.5-flash once
     const clock429 = { now: 1000000 };
     const env429 = loadGasSandbox({
       clock: clock429,
       fetchHandler: (url, _opts, callNum) => {
         clock429.now += 800;
         if (callNum === 1) {
-          assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+          assert(url.includes('gemini-2.5-flash-lite:generateContent'));
           return makeHttpErrorResponse(429, 'Rate limit exceeded', { 'Retry-After': '2' });
         }
-        assert(url.includes('gemini-3.1-flash-lite:generateContent'));
+        assert(url.includes('gemini-2.5-flash:generateContent'));
         return makeGeminiOkResponse({
           accepted: true,
-          reason: 'Recovered via gemini-3.1-flash-lite after 429',
+          reason: 'Recovered via gemini-2.5-flash after 429',
           goals: 15,
           stat: '15 Goals',
         });
@@ -491,7 +491,7 @@ function runTests() {
         }
         return makeGeminiOkResponse({
           accepted: false,
-          reason: 'Verified rejection on flash-lite',
+          reason: 'Verified rejection on flash',
         });
       },
     });
@@ -510,7 +510,7 @@ function runTests() {
       `Expected capped sleep <= 4000ms, got ${env503.sleepCalls[0]}`
     );
 
-    // 2d. HTTP 404 or invalid JSON on gemini-3.5-flash-lite -> immediate fallback with 0 sleep
+    // 2d. HTTP 404 or invalid JSON on gemini-2.5-flash-lite -> immediate fallback with 0 sleep
     const immediateFailoverCases = [
       { name: 'HTTP 404', primaryRes: makeHttpErrorResponse(404, 'Model not found') },
       {
@@ -528,13 +528,13 @@ function runTests() {
       const env = loadGasSandbox({
         fetchHandler: (url, _opts, callNum) => {
           if (callNum === 1) {
-            assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+            assert(url.includes('gemini-2.5-flash-lite:generateContent'));
             return fc.primaryRes;
           }
-          assert(url.includes('gemini-3.1-flash-lite:generateContent'));
+          assert(url.includes('gemini-2.5-flash:generateContent'));
           return makeGeminiOkResponse({
             accepted: true,
-            reason: `Recovered via gemini-3.1-flash-lite after ${fc.name}`,
+            reason: `Recovered via gemini-2.5-flash after ${fc.name}`,
             goals: 15,
             stat: '15 Goals',
           });
@@ -606,15 +606,15 @@ function runTests() {
   // 3. Grounded + ungrounded fallback waterfall (9 active models incl. Gemini 2.5), per-model 429 cooldowns, hard grounding short-circuiting, optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
   {
     const expectedWaterfallModels = [
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-3-flash-preview',
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-helium',
       'gemini-4-hydrogen',
-      'gemini-3-flash-preview',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
     ];
     const expectsThinkingConfig = (modelName) =>
       /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(modelName);
@@ -731,7 +731,7 @@ function runTests() {
     }
 
     // 3b. Per-model free-tier HTTP 429 (bare limit: 0 without grounding error phrase) advances to next
-    // grounded model with 0 sleep and does NOT write a key-wide grounding cooldown
+    // grounded model with 0 sleep, caches 1h per-model cooldown, and does NOT write a key-wide grounding cooldown
     {
       const freeTierClock = { now: 1500000 };
       const varSheet = createTrackedSheet([]);
@@ -742,20 +742,16 @@ function runTests() {
           freeTierClock.now += 700;
           const body = JSON.parse(opts.payload);
           if (callNum === 1) {
-            assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+            assert(url.includes('gemini-2.5-flash-lite:generateContent'));
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(
               429,
-              'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-3.5-flash-lite',
+              'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-2.5-flash-lite',
               { 'Retry-After': '15' }
             );
           }
-          assert.strictEqual(
-            callNum,
-            2,
-            'Must advance to next grounded model gemini-3.1-flash-lite'
-          );
-          assert(url.includes('gemini-3.1-flash-lite:generateContent'));
+          assert.strictEqual(callNum, 2, 'Must advance to next grounded model gemini-2.5-flash');
+          assert(url.includes('gemini-2.5-flash:generateContent'));
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
             'Per-model bare limit: 0 must keep googleSearch enabled for subsequent grounded models'
@@ -805,14 +801,14 @@ function runTests() {
         })
         .find((o) => o && o.event === 'var_check_timing');
       assert(timingLog, 'Expected timing log for secondary grounded model recovery');
-      assert.strictEqual(timingLog.modelUsed, 'gemini-3.1-flash-lite (Search Grounded)');
+      assert.strictEqual(timingLog.modelUsed, 'gemini-2.5-flash (Search Grounded)');
       assert.strictEqual(timingLog.tierUsed, 2);
       assert(
         timingLog.totalElapsedMs < 5000,
         `Secondary grounded recovery must stay fast, got ${timingLog.totalElapsedMs}ms`
       );
       assert(
-        String(varSheet._rows[1][22]).includes('gemini-3.5-flash-lite (search=true) HTTP 429'),
+        String(varSheet._rows[1][22]).includes('gemini-2.5-flash-lite (search=true) HTTP 429'),
         'VAR Reviews error column should record the grounded 429 before secondary recovery'
       );
     }
@@ -837,7 +833,7 @@ function runTests() {
           }
           assert.strictEqual(body.tools, undefined);
           assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
-          assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+          assert(url.includes('gemini-2.5-flash-lite:generateContent'));
           return makeGeminiOkResponse({
             accepted: false,
             reason: `Recovered ungrounded after ${scCase.name}`,
@@ -870,7 +866,7 @@ function runTests() {
             return makeHttpErrorResponse(429, 'Too many requests', { 'Retry-After': '1' });
           }
           assert.strictEqual(callNum, 3, 'Must continue to 3rd grounded model on call 3');
-          assert(url.includes('gemini-3.8-flash:generateContent'));
+          assert(url.includes('gemini-3-flash-preview:generateContent'));
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
             'Consecutive generic 429s must keep googleSearch enabled for remaining grounded models'
@@ -878,7 +874,7 @@ function runTests() {
           assert.strictEqual(body.generationConfig.responseMimeType, undefined);
           return makeGeminiOkResponse({
             accepted: false,
-            reason: 'Verified grounded on gemini-3.8-flash after 2 grounded 429s',
+            reason: 'Verified grounded on gemini-3-flash-preview after 2 grounded 429s',
           });
         },
       });
@@ -898,11 +894,9 @@ function runTests() {
       );
     }
 
-    // 3e. Single plan/billing 429 retries model 2 grounded (0 cooldowns); repeated generic or plan/billing 429s
-    // write 5-min per-model cooldowns (never a 1h key-level cooldown) and continue through remaining grounded models
-    // all the way to grounded gemini-2.5-flash; explicit grounding denial (isSearchGroundingUnavailableError_)
-    // still writes a 1h key-level cooldown and short-circuits; ungrounded 429 caches a 5-min per-model cooldown;
-    // ungrounded fallback rulings are never cached for VAR_RULING_CACHE_TTL_SECONDS (21600s)
+    // 3e. Non-RPM plan/billing 429 immediately caches a 1h per-model cooldown (never a key-level cooldown)
+    // and advances grounded; generic transient 429 bursts write 5-min per-model cooldowns;
+    // explicit grounding denial writes 1h key-level cooldown; ungrounded rulings are never cached.
     {
       const billing429Body =
         '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details."}}';
@@ -910,7 +904,7 @@ function runTests() {
       const genericCheckEnv = loadGasSandbox({ geminiKey: 'generic-429-key' });
       assert.strictEqual(
         genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
+          { model: 'gemini-2.5-flash-lite', useSearch: true },
           { ok: false, statusCode: 429, rawResponse: billing429Body, error: '' }
         ),
         false,
@@ -918,11 +912,11 @@ function runTests() {
       );
       assert.strictEqual(
         genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
+          { model: 'gemini-2.5-flash-lite', useSearch: true },
           {
             ok: false,
             statusCode: 429,
-            rawResponse: 'Quota exceeded, limit: 0 for model gemini-3.5-flash-lite',
+            rawResponse: 'Quota exceeded, limit: 0 for model gemini-2.5-flash-lite',
             error: '',
           }
         ),
@@ -931,7 +925,7 @@ function runTests() {
       );
       assert.strictEqual(
         genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
+          { model: 'gemini-2.5-flash-lite', useSearch: true },
           {
             ok: false,
             statusCode: 429,
@@ -944,14 +938,14 @@ function runTests() {
       );
       assert.strictEqual(
         genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
+          { model: 'gemini-2.5-flash-lite', useSearch: true },
           { ok: false, statusCode: 403, rawResponse: 'Forbidden', error: '' }
         ),
         true,
         'HTTP 403 must match isSearchGroundingUnavailableError_'
       );
 
-      // Single transient plan/billing 429 on model 1 retries model 2 grounded and writes 0 cooldowns
+      // Single non-RPM plan/billing 429 immediately writes 1h per-model cooldown (not key-wide) and retries model 2 grounded
       const single429Cache = createMockCache();
       const single429Env = loadGasSandbox({
         geminiKey: 'transient-key-1',
@@ -959,14 +953,14 @@ function runTests() {
         fetchHandler: (url, opts, callNum) => {
           const body = JSON.parse(opts.payload);
           if (callNum === 1) {
-            assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+            assert(url.includes('gemini-2.5-flash-lite:generateContent'));
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(429, billing429Body, { 'Retry-After': '0' });
           }
-          assert(url.includes('gemini-3.1-flash-lite:generateContent'));
+          assert(url.includes('gemini-2.5-flash:generateContent'));
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
-            'Single generic 429 must fall back to next grounded model, not ungrounded'
+            'Single plan/billing 429 must fall back to next grounded model, not ungrounded'
           );
           return makeGeminiOkResponse({
             accepted: true,
@@ -980,18 +974,28 @@ function runTests() {
         puzzleNum: 13,
         theme: 'Arsenal & Chelsea',
         clubs: ['Arsenal', 'Chelsea'],
-        guess: 'Transient 429 Single Call',
+        guess: 'Plan Billing Single Call',
         visitorId: 'v-bill-single',
       });
       assert.strictEqual(single429Res.isError, false);
       assert.strictEqual(single429Res.accepted, true);
       assert.strictEqual(single429Env.fetchCalls.length, 2);
-      for (const k of single429Cache.store.keys()) {
-        assert(
-          !k.startsWith('var_grounding_unavail_'),
-          `Single generic 429 must not write any grounding cooldown key, found ${k}`
-        );
-      }
+      const singleGlobalKey =
+        single429Env.sandbox.buildVarGroundingCooldownCacheKey_('transient-key-1');
+      assert.strictEqual(
+        single429Cache.store.has(singleGlobalKey),
+        false,
+        'Single plan/billing 429 must not write key-wide grounding cooldown'
+      );
+      const singleModelKey = single429Env.sandbox.buildVarGroundingCooldownCacheKey_(
+        'transient-key-1',
+        'gemini-2.5-flash-lite'
+      );
+      assert.strictEqual(
+        single429Cache.ttls.get(singleModelKey),
+        3600,
+        'Non-RPM plan/billing 429 must immediately write 1h per-model cooldown'
+      );
 
       // Repeated generic transient 429 burst (2 consecutive) writes only 5-minute per-model cooldowns
       // and continues trying remaining grounded models (both within the same appeal and on the next appeal)
@@ -1005,10 +1009,10 @@ function runTests() {
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(429, generic429Body, { 'Retry-After': '0' });
           }
-          // Call 3 (same appeal) and Call 4 (next appeal) both run gemini-3.8-flash grounded!
+          // Call 3 (same appeal) and Call 4 (next appeal) both run gemini-3-flash-preview grounded!
           assert(
-            url.includes('gemini-3.8-flash:generateContent'),
-            `Expected grounded model gemini-3.8-flash on call ${callNum}, got ${url}`
+            url.includes('gemini-3-flash-preview:generateContent'),
+            `Expected grounded model gemini-3-flash-preview on call ${callNum}, got ${url}`
           );
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
@@ -1016,7 +1020,7 @@ function runTests() {
           );
           return makeGeminiOkResponse({
             accepted: true,
-            reason: 'Verified Arsenal and Chelsea spells grounded on gemini-3.8-flash.',
+            reason: 'Verified Arsenal and Chelsea spells grounded on gemini-3-flash-preview.',
           });
         },
       });
@@ -1039,11 +1043,11 @@ function runTests() {
       );
       const m1Key = burstEnv.sandbox.buildVarGroundingCooldownCacheKey_(
         'transient-burst-key',
-        'gemini-3.5-flash-lite'
+        'gemini-2.5-flash-lite'
       );
       const m2Key = burstEnv.sandbox.buildVarGroundingCooldownCacheKey_(
         'transient-burst-key',
-        'gemini-3.1-flash-lite'
+        'gemini-2.5-flash'
       );
       assert.strictEqual(burstCache.ttls.get(m1Key), 300, 'Model 1 cooldown must use 5-min TTL');
       assert.strictEqual(burstCache.ttls.get(m2Key), 300, 'Model 2 cooldown must use 5-min TTL');
@@ -1060,8 +1064,8 @@ function runTests() {
       assert.strictEqual(burstRes2.accepted, true);
       assert.strictEqual(burstEnv.fetchCalls.length, 4);
 
-      // Plan/billing 429s across Gemini 3.x/4.x grounded models cache per-model 5-minute cooldowns
-      // (never a 1-hour key-level cooldown) and still invoke grounded gemini-2.5-flash without thinkingConfig
+      // Plan/billing 429s across first 7 grounded models cache immediate 1-hour per-model cooldowns
+      // (never a key-level cooldown) and still invoke grounded gemini-helium
       const freePlanCache = createMockCache();
       const freePlanEnv = loadGasSandbox({
         geminiKey: 'free-plan-billing-key',
@@ -1073,21 +1077,16 @@ function runTests() {
             return makeHttpErrorResponse(429, billing429Body, { 'Retry-After': '5' });
           }
           assert(
-            url.includes('gemini-2.5-flash:generateContent'),
-            `Expected grounded gemini-2.5-flash on call ${callNum}, got ${url}`
+            url.includes('gemini-helium:generateContent'),
+            `Expected grounded gemini-helium on call ${callNum}, got ${url}`
           );
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
-            'gemini-2.5-flash fallback must run with googleSearch enabled'
-          );
-          assert.strictEqual(
-            body.generationConfig.thinkingConfig,
-            undefined,
-            'gemini-2.5-flash must omit thinkingConfig'
+            'gemini-helium fallback must run with googleSearch enabled'
           );
           return makeGeminiOkResponse({
             accepted: true,
-            reason: 'Verified Arsenal and Chelsea spells via grounded gemini-2.5-flash.',
+            reason: 'Verified Arsenal and Chelsea spells via grounded gemini-helium.',
           });
         },
       });
@@ -1121,8 +1120,8 @@ function runTests() {
         );
         assert.strictEqual(
           freePlanCache.ttls.get(exhaustedKey),
-          300,
-          `Expected 5-min per-model cooldown for ${exhaustedModel}`
+          3600,
+          `Expected 1h per-model cooldown for ${exhaustedModel}`
         );
       }
       const freePlanRes2 = invokeVarCheck(freePlanEnv.sandbox, {
@@ -1138,7 +1137,7 @@ function runTests() {
       assert.strictEqual(
         freePlanEnv.fetchCalls.length,
         9,
-        'Second appeal must skip cooled 3.x/4.x models and hit grounded gemini-2.5-flash in 1 call'
+        'Second appeal must skip cooled models and hit grounded gemini-helium in 1 call'
       );
 
       // Ungrounded HTTP 429 caches a 5-minute per-model cooldown so next appeal skips exhausted model
@@ -1151,16 +1150,16 @@ function runTests() {
         cache: ungroundedRlCache,
         fetchHandler: (url, _opts, callNum) => {
           if (callNum === 1) {
-            assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+            assert(url.includes('gemini-2.5-flash-lite:generateContent'));
             return makeHttpErrorResponse(429, generic429Body, { 'Retry-After': '0' });
           }
           assert(
-            url.includes('gemini-3.1-flash-lite:generateContent'),
-            `Expected gemini-3.1-flash-lite on call ${callNum}, got ${url}`
+            url.includes('gemini-2.5-flash:generateContent'),
+            `Expected gemini-2.5-flash on call ${callNum}, got ${url}`
           );
           return makeGeminiOkResponse({
             accepted: false,
-            reason: 'Verified via secondary Flash-Lite.',
+            reason: 'Verified via secondary Flash.',
           });
         },
       });
@@ -1182,7 +1181,7 @@ function runTests() {
       assert.strictEqual(
         ungroundedRlEnv.fetchCalls.length,
         3,
-        'Second appeal must skip cooled ungrounded gemini-3.5-flash-lite and hit gemini-3.1-flash-lite directly'
+        'Second appeal must skip cooled ungrounded gemini-2.5-flash-lite and hit gemini-2.5-flash directly'
       );
 
       // Explicit limit: 0 grounding 429 still short-circuits on attempt 1 with 0 sleep and caches 1h cooldown per API key
@@ -1193,7 +1192,7 @@ function runTests() {
         fetchHandler: (url, opts, callNum) => {
           const body = JSON.parse(opts.payload);
           if (callNum === 1) {
-            assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+            assert(url.includes('gemini-2.5-flash-lite:generateContent'));
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(
               429,
@@ -1201,7 +1200,7 @@ function runTests() {
               { 'Retry-After': '10' }
             );
           }
-          assert(url.includes('gemini-3.5-flash-lite:generateContent'));
+          assert(url.includes('gemini-2.5-flash-lite:generateContent'));
           assert.strictEqual(body.tools, undefined);
           assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
           return makeGeminiOkResponse({
@@ -1882,7 +1881,7 @@ function runTests() {
           });
         }
         if (scenario === 'primary_429_failover') {
-          if (url.includes('gemini-3.5-flash-lite:')) {
+          if (url.includes('gemini-2.5-flash-lite:')) {
             clock.now += LATENCY.gemini429Ms;
             return makeHttpErrorResponse(429, 'Rate limited', { 'Retry-After': '0' });
           }
@@ -2663,6 +2662,107 @@ function runTests() {
 
     console.log(
       '  ✓ HTTP 402 fast-fails after 1 fetch, caches 300s hashed outage cooldown, preserves rate limits during cooldown, and recovers on expiry'
+    );
+  }
+
+  // 10. VAR_GEMINI_API_KEY precedence, VAR_GEMINI_MODELS override, HTTP 404 immediate 1h cooldown, and RPM 429 non-blacklisting
+  {
+    const isolatedCache = createMockCache();
+    const isolatedEnv = loadGasSandbox({
+      geminiKey: 'shared-fallback-key',
+      extraProps: {
+        VAR_GEMINI_API_KEY: 'isolated-var-key',
+        VAR_GEMINI_MODELS: 'custom-model-a, custom-model-b, custom-model-a',
+      },
+      cache: isolatedCache,
+      fetchHandler: (url, opts, callNum) => {
+        assert.strictEqual(opts.headers['x-goog-api-key'], 'isolated-var-key');
+        if (callNum === 1) {
+          assert(url.includes('custom-model-a:generateContent'));
+          return makeHttpErrorResponse(404, 'Model not found');
+        }
+        assert(url.includes('custom-model-b:generateContent'));
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Verified via custom-model-b',
+          goals: 12,
+          stat: '12 Goals',
+        });
+      },
+    });
+    const res10 = invokeVarCheck(isolatedEnv.sandbox, {
+      gameId: 'top_scorers',
+      puzzleNum: 90,
+      theme: 'Champions League 2023/24',
+      guess: 'Harry Kane',
+      context: 'Cutoff is 8 goals',
+      visitorId: 'v-iso-1',
+    });
+    assert.strictEqual(res10.isError, false);
+    assert.strictEqual(res10.accepted, true);
+    assert.strictEqual(isolatedEnv.fetchCalls.length, 2);
+    const notFoundKey = isolatedEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+      'isolated-var-key',
+      'custom-model-a'
+    );
+    assert.strictEqual(
+      isolatedCache.ttls.get(notFoundKey),
+      3600,
+      'HTTP 404 must immediately cache a 1h per-model cooldown'
+    );
+
+    // Explicit RPM 429 must NOT write a per-model cooldown (even on repeated calls)
+    const rpmCache = createMockCache();
+    const rpmBody = JSON.stringify({
+      error: {
+        code: 429,
+        message: 'Quota exceeded for requests per minute. Please retry in 1s.',
+        details: [
+          {
+            violations: [
+              {
+                quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier',
+                quotaValue: '10',
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const rpmEnv = loadGasSandbox({
+      geminiKey: 'rpm-only-key',
+      cache: rpmCache,
+      fetchHandler: (_url, _opts, callNum) => {
+        if (callNum <= 2) {
+          return makeHttpErrorResponse(429, rpmBody, { 'Retry-After': '1' });
+        }
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Verified after RPM retry',
+          goals: 12,
+          stat: '12 Goals',
+        });
+      },
+    });
+    invokeVarCheck(rpmEnv.sandbox, {
+      gameId: 'top_scorers',
+      puzzleNum: 91,
+      theme: 'Champions League 2023/24',
+      guess: 'RPM Check Player',
+      context: 'Cutoff is 8 goals',
+      visitorId: 'v-rpm-1',
+    });
+    const rpmModelKey = rpmEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+      'rpm-only-key',
+      'gemini-2.5-flash-lite'
+    );
+    assert.strictEqual(
+      rpmCache.store.has(rpmModelKey),
+      false,
+      'Explicit RPM 429 must NOT blacklist model in CacheService'
+    );
+    console.log(
+      '  ✓ VAR_GEMINI_API_KEY precedence, VAR_GEMINI_MODELS override, HTTP 404 1h cooldown, and RPM 429 non-blacklisting verified'
     );
   }
 

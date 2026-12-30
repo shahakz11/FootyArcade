@@ -1,0 +1,73 @@
+name: Ops Watchdog — CI & PR Health
+
+on:
+  workflow_run:
+    workflows:
+      - Deploy Playmaker to Firebase Hosting
+      - Deploy Push Reminders Worker (Cloudflare D1)
+      - Daily Puzzle AI Audit
+      - League Pack AI Audit
+      - Daily Social Auto-Publisher (Carousels & Shorts)
+      - Social Media Auto-Reply Bot (YouTube, Instagram & TikTok)
+      - Daily Outreach Attribution Rollup
+      - Weekly Outreach Prospect Discovery
+      - Weekly Fixtures & Schedule Sync
+      - Fetch Footballer Portrait B-Roll
+      - Sync & Verify cron-job.org Schedules
+      - Sync Approved VAR Overrides
+    types: [completed]
+    branches:
+      - main
+  schedule:
+    - cron: '45 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report planned issue actions without mutating GitHub Issues'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-watchdog-${{ github.event.workflow_run.name || 'full' }}
+  cancel-in-progress: false
+
+jobs:
+  ops_watchdog:
+    name: Reconcile Ops Watchdog Issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Audit workflows and reconcile deduplicated GitHub Issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TRIGGERED_WORKFLOW_NAME: ${{ github.event.workflow_run.name || '' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          args=(--audit --repo "${GITHUB_REPOSITORY}")
+          if [ -n "${TRIGGERED_WORKFLOW_NAME}" ]; then
+            args+=(--workflow-name "${TRIGGERED_WORKFLOW_NAME}")
+          fi
+          if [ "${DRY_RUN}" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          python3 scripts/ops_issue_sync.py "${args[@]}"
