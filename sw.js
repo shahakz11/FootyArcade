@@ -120,6 +120,14 @@ function formatCacheDailyPackError(err) {
   return name || message || String(err);
 }
 
+function isCatalogSeedPathname(pathname) {
+  return (
+    typeof pathname === 'string' &&
+    pathname.includes('/games/catalog/') &&
+    pathname.endsWith('/_seed.json')
+  );
+}
+
 async function handleCacheDailyPack(data, event) {
   const rawUrls = Array.isArray(data.urls) ? data.urls : [];
   const dateKey = typeof data.dateKey === 'string' ? data.dateKey : '';
@@ -156,7 +164,9 @@ async function handleCacheDailyPack(data, event) {
           batch.map(async (urlObj) => {
             const isHtml = urlObj.pathname.endsWith('.html') || urlObj.pathname.endsWith('/');
             const isGamesCatalog = isGamesCatalogPathname(urlObj.pathname);
+            const isCatalogSeed = isCatalogSeedPathname(urlObj.pathname);
             const isDailyMutable = isHtml || isGamesCatalog;
+            const canonicalSeedKey = isCatalogSeed ? urlObj.origin + urlObj.pathname : null;
             const cacheKey = isHtml
               ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
               : isGamesCatalog
@@ -165,6 +175,12 @@ async function handleCacheDailyPack(data, event) {
             if (!isDailyMutable) {
               const existing = await cache.match(cacheKey);
               if (existing && existing.status === 200) {
+                if (canonicalSeedKey && cacheKey !== canonicalSeedKey) {
+                  const canonicalExisting = await cache.match(canonicalSeedKey);
+                  if (!canonicalExisting) {
+                    await cache.put(canonicalSeedKey, existing.clone());
+                  }
+                }
                 return true;
               }
             }
@@ -175,7 +191,12 @@ async function handleCacheDailyPack(data, event) {
             if (!response || response.status !== 200) {
               return false;
             }
-            await cache.put(cacheKey, response);
+            if (canonicalSeedKey && cacheKey !== canonicalSeedKey) {
+              await cache.put(cacheKey, response.clone());
+              await cache.put(canonicalSeedKey, response);
+            } else {
+              await cache.put(cacheKey, response);
+            }
             return true;
           })
         );
@@ -934,54 +955,74 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, and versioned /games/league-packs/ chunks/pools
+  //    For /games/catalog/*/_seed.json, fall back to a canonical pathname lookup on exact query miss so Offline Daily Pack seeds stay readable across asset version skew.
   const isVersionedAsset = url.searchParams.has('v');
+  const isCatalogSeed = isCatalogSeedPathname(url.pathname);
+  const canonicalSeedKey = isCatalogSeed ? url.origin + url.pathname : null;
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        if (!isCatalogShard && !isVersionedAsset && !isImmutableChunk) {
-          // Fetch in background to revalidate non-immutable, unversioned static assets and unversioned league packs
-          const bgRevalidate = fetch(request)
-            .then((networkResponse) => {
-              if (networkResponse && networkResponse.status === 200) {
-                return caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
-              }
-            })
-            .catch(() => {});
-          if (typeof event.waitUntil === 'function') {
-            event.waitUntil(bgRevalidate);
+    caches
+      .match(request)
+      .then(
+        (exactCached) =>
+          exactCached || (canonicalSeedKey ? caches.match(canonicalSeedKey) : undefined)
+      )
+      .then((cachedResponse) => {
+        if (cachedResponse) {
+          if (!isCatalogShard && !isVersionedAsset && !isImmutableChunk) {
+            // Fetch in background to revalidate non-immutable, unversioned static assets and unversioned league packs
+            const bgRevalidate = fetch(request)
+              .then((networkResponse) => {
+                if (networkResponse && networkResponse.status === 200) {
+                  return caches
+                    .open(CACHE_NAME)
+                    .then((cache) => cache.put(request, networkResponse));
+                }
+              })
+              .catch(() => {});
+            if (typeof event.waitUntil === 'function') {
+              event.waitUntil(bgRevalidate);
+            }
           }
+          return cachedResponse;
         }
-        return cachedResponse;
-      }
 
-      return fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            trackCacheWrite(
-              event,
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone))
-            );
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          if (isCatalogShard || isLeaguePackJson) {
-            return new Response(
-              JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
-              {
-                status: 503,
-                statusText: 'Service Unavailable',
-                headers: { 'Content-Type': 'application/json; charset=utf-8' },
-              }
-            );
-          }
-          return new Response('Offline', {
-            status: 503,
-            statusText: 'Service Unavailable',
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        return fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseClone = networkResponse.clone();
+              const canonicalClone =
+                canonicalSeedKey && request.url !== canonicalSeedKey
+                  ? networkResponse.clone()
+                  : null;
+              trackCacheWrite(
+                event,
+                caches.open(CACHE_NAME).then((cache) => {
+                  const writeExact = cache.put(request, responseClone);
+                  return canonicalClone
+                    ? Promise.all([writeExact, cache.put(canonicalSeedKey, canonicalClone)])
+                    : writeExact;
+                })
+              );
+            }
+            return networkResponse;
+          })
+          .catch(() => {
+            if (isCatalogShard || isLeaguePackJson) {
+              return new Response(
+                JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
+                {
+                  status: 503,
+                  statusText: 'Service Unavailable',
+                  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                }
+              );
+            }
+            return new Response('Offline', {
+              status: 503,
+              statusText: 'Service Unavailable',
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            });
           });
-        });
-    })
+      })
   );
 });

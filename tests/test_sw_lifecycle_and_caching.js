@@ -1908,6 +1908,96 @@ async function runTests() {
     );
   }
 
+  // 11. CACHE_DAILY_PACK caches players/_seed.json and clubs/_seed.json so offline requests resolve
+  //     from Cache Storage for both exact ?v= matches and mismatched/unversioned query params
+  {
+    let offline = false;
+    const harness = createSwHarness(async (url) => {
+      if (offline) throw new Error('Network offline');
+      return createMockResponse(`seed:${url}`, {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      });
+    });
+
+    const packRes = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/games/catalog/players/_seed.json?v=194', '/games/catalog/clubs/_seed.json?v=194'],
+      dateKey: '2026-12-30',
+    });
+    assert.strictEqual(packRes.replies[0].ready, true, 'Daily pack seed caching must report ready');
+    assert.strictEqual(packRes.replies[0].cachedCount, 2);
+
+    const cacheMap = harness.cachesByName.get(activeCacheName);
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/catalog/players/_seed.json?v=194'),
+      'Exact versioned players/_seed.json must be cached'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/catalog/players/_seed.json'),
+      'Canonical pathname players/_seed.json must also be cached'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/catalog/clubs/_seed.json?v=194'),
+      'Exact versioned clubs/_seed.json must be cached'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/catalog/clubs/_seed.json'),
+      'Canonical pathname clubs/_seed.json must also be cached'
+    );
+
+    offline = true;
+    // Exact version match offline
+    const exactPlayers = await harness.dispatchFetch(
+      'https://playmaker.best/games/catalog/players/_seed.json?v=194'
+    );
+    assert.strictEqual(exactPlayers.response.status, 200);
+    assert.strictEqual(
+      exactPlayers.response._body,
+      'seed:https://playmaker.best/games/catalog/players/_seed.json?v=194'
+    );
+
+    const exactClubs = await harness.dispatchFetch(
+      'https://playmaker.best/games/catalog/clubs/_seed.json?v=194'
+    );
+    assert.strictEqual(exactClubs.response.status, 200);
+    assert.strictEqual(
+      exactClubs.response._body,
+      'seed:https://playmaker.best/games/catalog/clubs/_seed.json?v=194'
+    );
+
+    // Mismatched asset version (?v=195) and unversioned requests fall back to canonical pathname
+    const skewedPlayers = await harness.dispatchFetch(
+      'https://playmaker.best/games/catalog/players/_seed.json?v=195'
+    );
+    assert.strictEqual(skewedPlayers.response.status, 200);
+    assert.strictEqual(
+      skewedPlayers.response._body,
+      'seed:https://playmaker.best/games/catalog/players/_seed.json?v=194',
+      'Mismatched ?v= players/_seed.json must resolve via canonical pathname fallback'
+    );
+
+    const unversionedClubs = await harness.dispatchFetch(
+      'https://playmaker.best/games/catalog/clubs/_seed.json'
+    );
+    assert.strictEqual(unversionedClubs.response.status, 200);
+    assert.strictEqual(
+      unversionedClubs.response._body,
+      'seed:https://playmaker.best/games/catalog/clubs/_seed.json?v=194',
+      'Unversioned clubs/_seed.json must resolve via canonical pathname fallback'
+    );
+
+    // Uncached non-seed catalog shard still returns HTTP 503 offline
+    const uncachedShard = await harness.dispatchFetch(
+      'https://playmaker.best/games/catalog/players/mes.json?v=194'
+    );
+    assert.strictEqual(uncachedShard.response.status, 503);
+
+    console.log(
+      '✓ 11. sw.js resolves offline players/_seed.json and clubs/_seed.json from Cache Storage after CACHE_DAILY_PACK across exact and mismatched ?v= queries'
+    );
+  }
+
   console.log('\nAll Service Worker lifecycle and caching tests passed.');
 }
 

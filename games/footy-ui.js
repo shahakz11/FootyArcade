@@ -3471,7 +3471,9 @@
       const hit = matchExactInList(type, localItems, q) || findCached(type, q);
       if (hit) return hit;
       const res = await loadQueryResult(type, q);
-      return res?.ok && res.items?.length ? matchExactInList(type, res.items, q) : null;
+      if (res?.ok) return res.items?.length ? matchExactInList(type, res.items, q) : null;
+      await loadSeedResult(type);
+      return findCached(type, q);
     }
 
     function configure(opts) {
@@ -5527,6 +5529,13 @@
       cfg.onSelect?.(item);
     }
 
+    async function loadOfflineFallbackItems() {
+      try {
+        await FootyCatalog.loadSeedResult?.(catalogType);
+      } catch (_) {}
+      return FootyCatalog.getLoadedItems(catalogType);
+    }
+
     // Public methods
     Object.assign(this, {
       clearSelection: () => {
@@ -5600,9 +5609,9 @@
         if (catalogType) {
           remoteSource = FootyCatalog.getCachedForQuery(catalogType, q);
           if (remoteSource === null) {
-            const res = await FootyCatalog.loadQueryResult(catalogType, q);
+            const res = await FootyCatalog.loadQueryResult(catalogType, q).catch(() => null);
             lastFetchError = !res?.ok;
-            remoteSource = lastFetchError ? FootyCatalog.getLoadedItems(catalogType) : res.items;
+            remoteSource = lastFetchError ? await loadOfflineFallbackItems() : res.items;
           }
           const remoteExact = findExact(remoteSource);
           if (remoteExact) return remoteExact;
@@ -5649,17 +5658,20 @@
       const finishFetch = (failed, poolSource) => {
         clearTimeout(loadingTimer);
         if (mySeq !== requestSeq || trimInput() !== q) return null;
-        const matches = renderPools([cfg.data, poolSource], failed);
+        const matches = renderPools(
+          failed && !poolSource?.length ? [] : [cfg.data, poolSource],
+          failed
+        );
         if (opts?.focusInput) input.focus();
         return matches;
       };
 
       return FootyCatalog.loadQueryResult(catalogType, q)
-        .then((res) => {
+        .then(async (res) => {
           const failed = !res?.ok;
-          return finishFetch(failed, failed ? FootyCatalog.getLoadedItems(catalogType) : res.items);
+          return finishFetch(failed, failed ? await loadOfflineFallbackItems() : res.items);
         })
-        .catch(() => finishFetch(true, FootyCatalog.getLoadedItems(catalogType)));
+        .catch(async () => finishFetch(true, await loadOfflineFallbackItems()));
     }
 
     // Debounce helper
