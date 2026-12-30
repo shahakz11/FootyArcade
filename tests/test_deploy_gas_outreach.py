@@ -1332,6 +1332,124 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
         self.assertEqual(rc_missing, 1)
         mock_open_missing.assert_not_called()
 
+    def test_reconcile_runner_defer_on_busy_and_configurable_retry_budget(self):
+        locked_response = _FakeResponse(
+            200,
+            json.dumps(
+                {
+                    "status": "error",
+                    "code": "locked",
+                    "retryable": True,
+                    "message": "Could not acquire OUTREACH_SEND_LEASE for reconcile live outreach sheets",
+                }
+            ),
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "deferred_summary.md")
+            json_out_path = os.path.join(tmpdir, "deferred.json")
+            stdout_buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.gas_http_client.urllib.request.urlopen",
+                    side_effect=[locked_response, locked_response, locked_response],
+                ) as mock_open,
+                mock.patch("scripts.gas_http_client.time.sleep") as mock_sleep,
+                redirect_stdout(stdout_buf),
+            ):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "super-secret-defer-token",
+                        "--max-retries",
+                        "2",
+                        "--initial-backoff-seconds",
+                        "3.0",
+                        "--max-backoff-seconds",
+                        "10.0",
+                        "--max-total-backoff-seconds",
+                        "12.0",
+                        "--defer-on-busy",
+                        "--step-summary-path",
+                        summary_path,
+                        "--json-out",
+                        json_out_path,
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(mock_open.call_count, 3)
+            self.assertEqual([call.args[0] for call in mock_sleep.call_args_list], [3.0, 6.0])
+            self.assertNotIn("super-secret-defer-token", stdout_buf.getvalue())
+            self.assertIn("deferred", stdout_buf.getvalue().lower())
+
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_md = fh.read()
+            self.assertIn("Deferred (Active Send Batch)", summary_md)
+            self.assertIn("OUTREACH_SEND_LEASE", summary_md)
+            self.assertNotIn("super-secret-defer-token", summary_md)
+
+            with open(json_out_path, encoding="utf-8") as fh:
+                deferred_json = json.load(fh)
+            self.assertEqual(deferred_json["status"], "deferred")
+            self.assertEqual(deferred_json["reason"], "locked")
+            self.assertTrue(deferred_json["retryable"])
+            self.assertEqual(deferred_json["attempts"], 3)
+
+        # Without --defer-on-busy, sustained locked contention still exits 1
+        with (
+            mock.patch(
+                "scripts.gas_http_client.urllib.request.urlopen",
+                side_effect=[locked_response, locked_response],
+            ),
+            mock.patch("scripts.gas_http_client.time.sleep"),
+        ):
+            stderr_buf = io.StringIO()
+            with mock.patch("sys.stderr", stderr_buf):
+                rc_strict = reconcile_outreach_sheets.main(
+                    [
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "super-secret-strict-token",
+                        "--max-retries",
+                        "1",
+                        "--initial-backoff-seconds",
+                        "0.0",
+                    ]
+                )
+        self.assertEqual(rc_strict, 1)
+        self.assertNotIn("super-secret-strict-token", stderr_buf.getvalue())
+
+        # Even with --defer-on-busy, unauthorized errors must fail fast with exit 1
+        with (
+            mock.patch(
+                "scripts.gas_http_client.urllib.request.urlopen",
+                side_effect=[
+                    _FakeResponse(
+                        200, json.dumps({"status": "unauthorized", "message": "Invalid token"})
+                    )
+                ],
+            ) as mock_unauth_open,
+            mock.patch("scripts.gas_http_client.time.sleep") as mock_unauth_sleep,
+        ):
+            stderr_unauth = io.StringIO()
+            with mock.patch("sys.stderr", stderr_unauth):
+                rc_unauth = reconcile_outreach_sheets.main(
+                    [
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "bad-secret-token-xyz",
+                        "--defer-on-busy",
+                    ]
+                )
+        self.assertEqual(rc_unauth, 1)
+        self.assertEqual(mock_unauth_open.call_count, 1)
+        mock_unauth_sleep.assert_not_called()
+        self.assertNotIn("bad-secret-token-xyz", stderr_unauth.getvalue())
+
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
     @classmethod
@@ -1555,7 +1673,9 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             clasp_idx,
             "Reconciliation step must run immediately after clasp deploy + live smoke test",
         )
-        self.assertIn("python3 scripts/reconcile_outreach_sheets.py", deploy_outreach_block)
+        self.assertIn(
+            "python3 scripts/reconcile_outreach_sheets.py --defer-on-busy", deploy_outreach_block
+        )
         self.assertIn(
             "python3 scripts/reconcile_outreach_sheets.py --dry-run", deploy_outreach_block
         )

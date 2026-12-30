@@ -39,7 +39,7 @@ from outreach_prospector import (  # noqa: E402
 )
 
 PROTECTED_STATUSES = frozenset(
-    {"SENT", "REPLIED", "BOUNCED", "UNSUBSCRIBED", "FALLBACK_SENT", "SKIP"}
+    {"SENT", "REPLIED", "BOUNCED", "UNSUBSCRIBED", "FALLBACK_SENT", "SENDING", "SKIP"}
 )
 OFF_TOPIC_CLEANUP_DOMAINS = frozenset({"elordenmundial.com", "lanternpodcasts.com"})
 _SOCIAL_TAG_RE = re.compile(
