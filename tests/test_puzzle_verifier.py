@@ -8285,26 +8285,52 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
             )
 
     def test_sync_approved_overrides_tracks_more_or_less_json_and_ledger_paths(self):
-        """sync_approved_overrides.yml tracks data/player_career_stats_summary.json and data/approved_override_ledger.json."""
+        """sync_approved_overrides.yml aligns on.pull_request.paths, env.SYNC_TRACKED_PATHS, git status, and add-paths with both ledger constants."""
+        from scripts.verify_daily_puzzles import (
+            DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH,
+            DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
+        )
+        from tests.test_ci_parity import _validate_sync_approved_overrides_pathspecs
+
         wf_path = os.path.join(PROJECT_ROOT, ".github", "workflows", "sync_approved_overrides.yml")
         with open(wf_path, encoding="utf-8") as f:
             wf_text = f.read()
 
-        jobs_start = wf_text.index("\njobs:\n")
-        top_level = wf_text[:jobs_start]
-        self.assertIn("'daily_*_games.csv'", top_level)
-        self.assertIn("'data/approved_override_ledger.json'", top_level)
-        self.assertIn("'data/player_career_stats_summary.json'", top_level)
-        self.assertIn("'games/league-packs/**'", top_level)
-        self.assertIn("'games/pools/**'", top_level)
-        self.assertIn(
-            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/",
-            wf_text,
+        required_ledgers = (
+            os.path.relpath(DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH, PROJECT_ROOT).replace(
+                os.sep, "/"
+            ),
+            os.path.relpath(DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH, PROJECT_ROOT).replace(
+                os.sep, "/"
+            ),
         )
-        self.assertIn(
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'",
-            wf_text,
+        parsed = _validate_sync_approved_overrides_pathspecs(wf_text, required_ledgers)
+        self.assertEqual(
+            parsed["pull_request_paths"],
+            [
+                "daily_*_games.csv",
+                "data/approved_override_ledger.json",
+                "data/approved_league_review_ledger.json",
+                "data/player_career_stats_summary.json",
+                "games/league-packs/**",
+                "games/pools/**",
+            ],
         )
+        self.assertEqual(
+            parsed["env_sync_tracked_paths"],
+            [
+                "daily_*_games.csv",
+                "data/approved_override_ledger.json",
+                "data/approved_league_review_ledger.json",
+                "data/player_career_stats_summary.json",
+                "games/league-packs/",
+                "games/pools/",
+            ],
+        )
+        self.assertTrue(parsed["changes_uses_env"])
+        self.assertTrue(parsed["add_paths_uses_env"])
+        self.assertFalse(parsed["prep_has_adhoc_git_add"])
+        self.assertTrue(parsed["fallback_has_dirty_ledger_guard"])
 
     def test_player_chain_step2_plus_addition_cascades_upward_without_rollback(self):
         """Adding a player to player_chain Step 2+ cascades upward to Steps 1..N-1 in both update_player_chain_pools and apply_approved_review_to_csv, while removals do not alter earlier steps."""
