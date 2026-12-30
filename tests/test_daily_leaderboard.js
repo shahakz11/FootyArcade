@@ -149,11 +149,18 @@ function createGasSandbox(opts = {}) {
       });
     },
     remove: (k) => {
+      removedCacheKeys.push(k);
       cacheStore.delete(k);
       cacheTtls.delete(k);
     },
-    removeAll: (ks) => (ks || []).forEach((k) => cacheStore.delete(k)),
+    removeAll: (ks) =>
+      (ks || []).forEach((k) => {
+        removedCacheKeys.push(k);
+        cacheStore.delete(k);
+      }),
   };
+
+  const removedCacheKeys = [];
 
   const rpcCounts = {
     getActiveSpreadsheet: 0,
@@ -231,8 +238,19 @@ function createGasSandbox(opts = {}) {
     if (!sheet) {
       throw new Error(`Unable to parse range: ${a1}`);
     }
+    const gridLimit =
+      typeof sheet._maxGridRows === 'number'
+        ? sheet._maxGridRows
+        : typeof opts.maxGridRows === 'number'
+          ? opts.maxGridRows
+          : null;
     for (let r = 0; r < values.length; r++) {
       const rowIdx = parsed.startRow - 1 + r;
+      if (gridLimit !== null && rowIdx + 1 > gridLimit) {
+        throw new Error(
+          `Range (${a1}) exceeds grid limits. Max rows: ${gridLimit}, max columns: 26`
+        );
+      }
       while (sheet._rows.length <= rowIdx) sheet._rows.push([]);
       for (let c = 0; c < values[r].length; c++) {
         sheet._rows[rowIdx][parsed.startCol + c] = values[r][c];
@@ -268,16 +286,36 @@ function createGasSandbox(opts = {}) {
       };
     }
     if (!disabledV4.has('append')) {
-      sheetsV4Values.append = (resource, spreadsheetId, range) => {
+      sheetsV4Values.append = (resource, spreadsheetId, range, optionalArgs) => {
         rpcCounts.v4Append += 1;
-        v4Calls.push({ method: 'append', spreadsheetId, range, values: resource.values });
-        if (v4Faults.append) throw v4Faults.append;
+        v4Calls.push({
+          method: 'append',
+          spreadsheetId,
+          range,
+          values: resource.values,
+          optionalArgs: optionalArgs ? { ...optionalArgs } : optionalArgs,
+        });
+        const appendFault =
+          typeof v4Faults.append === 'function'
+            ? v4Faults.append(range, resource, optionalArgs)
+            : v4Faults.append;
+        if (appendFault) throw appendFault;
         const parsed = parseA1Range(range);
         const sheet = sheets.get(parsed.sheetName);
         if (!sheet) {
           throw new Error(`Unable to parse range: ${range}`);
         }
         (resource.values || []).forEach((row) => sheet._rows.push([...row]));
+        if (
+          optionalArgs &&
+          optionalArgs.insertDataOption === 'INSERT_ROWS' &&
+          typeof opts.maxGridRows === 'number'
+        ) {
+          sheet._maxGridRows = Math.max(
+            typeof sheet._maxGridRows === 'number' ? sheet._maxGridRows : opts.maxGridRows,
+            sheet._rows.length
+          );
+        }
         return { spreadsheetId };
       };
     }
@@ -285,7 +323,11 @@ function createGasSandbox(opts = {}) {
       sheetsV4Values.batchUpdate = (resource, spreadsheetId) => {
         rpcCounts.v4BatchUpdate += 1;
         v4Calls.push({ method: 'batchUpdate', spreadsheetId, data: resource.data });
-        if (v4Faults.batchUpdate) throw v4Faults.batchUpdate;
+        const batchUpdateFault =
+          typeof v4Faults.batchUpdate === 'function'
+            ? v4Faults.batchUpdate(resource)
+            : v4Faults.batchUpdate;
+        if (batchUpdateFault) throw batchUpdateFault;
         (resource.data || []).forEach((item) => {
           writeA1Range(item.range, item.values || []);
         });
@@ -393,6 +435,7 @@ function createGasSandbox(opts = {}) {
     sheets,
     cacheStore,
     cacheTtls,
+    removedCacheKeys,
     sheetReadCounts,
     sheetWriteCounts,
     triggers,
@@ -6762,7 +6805,7 @@ async function run() {
     });
     assert.strictEqual(coldCreate.status, 'success');
 
-    // Warm create -> 1 batchGet + 1 batchUpdate + 0 SpreadsheetApp
+    // Warm create -> 1 batchGet + 2 append + 0 batchUpdate + 0 SpreadsheetApp
     rpcCounts.getActiveSpreadsheet = 0;
     rpcCounts.v4BatchGet = 0;
     rpcCounts.v4BatchUpdate = 0;
@@ -6776,17 +6819,19 @@ async function run() {
     assert.strictEqual(warmCreate.status, 'success');
     const code = warmCreate.league.code;
     assert.strictEqual(rpcCounts.v4BatchGet, 1);
-    assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.v4Append, 2);
+    assert.strictEqual(rpcCounts.v4BatchUpdate, 0);
     assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
     assert.ok(
       JSON.parse(cacheStore.get('priv_league_v1_member_p_warm_owner')).includes(code),
       'Create must update participant membership cache'
     );
 
-    // Warm join -> 1 batchGet + 1 batchUpdate + 0 SpreadsheetApp
+    // Warm new-member join -> 1 batchGet + 1 append + 1 batchUpdate (last_active_at) + 0 SpreadsheetApp
     rpcCounts.getActiveSpreadsheet = 0;
     rpcCounts.v4BatchGet = 0;
     rpcCounts.v4BatchUpdate = 0;
+    rpcCounts.v4Append = 0;
     const warmJoin = post({
       type: 'join_private_league',
       participantId: 'p_warm_joiner',
@@ -6797,16 +6842,18 @@ async function run() {
     assert.strictEqual(warmJoin.alreadyMember, false);
     assert.strictEqual(warmJoin.league.memberCount, 2);
     assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(rpcCounts.v4Append, 1);
     assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
     assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
     assert.deepStrictEqual(JSON.parse(cacheStore.get('priv_league_v1_member_p_warm_joiner')), [
       code,
     ]);
 
-    // Warm leave -> 1 batchGet + 1 batchUpdate + 0 SpreadsheetApp
+    // Warm leave -> 1 batchGet + 1 batchUpdate + 0 append + 0 SpreadsheetApp
     rpcCounts.getActiveSpreadsheet = 0;
     rpcCounts.v4BatchGet = 0;
     rpcCounts.v4BatchUpdate = 0;
+    rpcCounts.v4Append = 0;
     const warmLeave = post({
       type: 'leave_private_league',
       participantId: 'p_warm_joiner',
@@ -6816,6 +6863,7 @@ async function run() {
     assert.strictEqual(warmLeave.wasMember, true);
     assert.strictEqual(rpcCounts.v4BatchGet, 1);
     assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.v4Append, 0);
     assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
     assert.deepStrictEqual(
       JSON.parse(cacheStore.get('priv_league_v1_member_p_warm_joiner')),
@@ -6823,10 +6871,38 @@ async function run() {
       'Leave must remove league from participant membership cache'
     );
 
+    // Warm rejoin (reactivating left member) -> 1 batchGet + 1 in-place batchUpdate + 0 append + 0 SpreadsheetApp
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    rpcCounts.v4BatchUpdate = 0;
+    rpcCounts.v4Append = 0;
+    const warmRejoin = post({
+      type: 'join_private_league',
+      participantId: 'p_warm_joiner',
+      nickname: 'JoinerRejoined',
+      leagueCode: code,
+    });
+    assert.strictEqual(warmRejoin.status, 'success');
+    assert.strictEqual(warmRejoin.alreadyMember, false);
+    assert.strictEqual(warmRejoin.league.memberCount, 2);
+    assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.v4Append, 0);
+    assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
+
+    // Leave again so we can test fallback on v4 batchUpdate error during rejoin
+    const leaveBeforeFallback = post({
+      type: 'leave_private_league',
+      participantId: 'p_warm_joiner',
+      leagueCode: code,
+    });
+    assert.strictEqual(leaveBeforeFallback.status, 'success');
+
     // Fallback on v4 batchUpdate error during rejoin
     rpcCounts.getActiveSpreadsheet = 0;
     rpcCounts.v4BatchGet = 0;
     rpcCounts.v4BatchUpdate = 0;
+    rpcCounts.v4Append = 0;
     v4Faults.batchUpdate = new Error('Simulated v4 write failure');
     const fallbackRejoin = post({
       type: 'join_private_league',
@@ -6838,6 +6914,7 @@ async function run() {
     assert.strictEqual(fallbackRejoin.league.memberCount, 2);
     assert.strictEqual(rpcCounts.v4BatchGet, 1);
     assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.v4Append, 0);
     assert.strictEqual(
       rpcCounts.getActiveSpreadsheet,
       1,
@@ -6886,6 +6963,219 @@ async function run() {
     assert.strictEqual(sbAppend.rpcCounts.v4BatchGet, 1);
     assert.strictEqual(sbAppend.rpcCounts.v4Append, 2);
     assert.strictEqual(sbAppend.rpcCounts.getActiveSpreadsheet, 0);
+  });
+
+  await test('GAS Private Leagues Sheets v4 append: stays on v4 past 1,000-row grid limit and avoids duplicate rows on partial failures', () => {
+    // 1. 999 existing Private_League_Members rows with a 1,000-row sheet grid limit
+    const gridSb = createGasSandbox({ enableSheetsV4: true, maxGridRows: 1000 });
+    const seedCreate = gridSb.post({
+      type: 'create_private_league',
+      participantId: 'p_grid_seed',
+      nickname: 'GridSeed',
+      leagueName: 'Grid Seed FC',
+    });
+    assert.strictEqual(seedCreate.status, 'success');
+
+    const membersSheet = gridSb.sheets.get('Private_League_Members');
+    // Header row (1) + 1 seeded member row = 2 rows; pad with 998 'left' rows to hit 1,000 total rows (999 data rows)
+    const fillerJoinedAt = '2026-01-01T00:00:00.000Z';
+    for (let i = 0; i < 998; i++) {
+      membersSheet._rows.push(['OLD999', `p_left_${i}`, `LeftPlayer${i}`, fillerJoinedAt, 'left']);
+    }
+    assert.strictEqual(membersSheet._rows.length, 1000);
+
+    // Warm create past row 1,000 stays on Sheets v4 append (0 SpreadsheetApp, caches intact)
+    gridSb.rpcCounts.getActiveSpreadsheet = 0;
+    gridSb.rpcCounts.v4BatchGet = 0;
+    gridSb.rpcCounts.v4Append = 0;
+    gridSb.rpcCounts.v4BatchUpdate = 0;
+    gridSb.v4Calls.length = 0;
+    const gridCreate = gridSb.post({
+      type: 'create_private_league',
+      participantId: 'p_grid_creator',
+      nickname: 'GridCreator',
+      leagueName: 'Row 1001 FC',
+    });
+    assert.strictEqual(gridCreate.status, 'success');
+    const gridCode = gridCreate.league.code;
+    assert.strictEqual(gridSb.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(gridSb.rpcCounts.v4Append, 2);
+    assert.strictEqual(gridSb.rpcCounts.v4BatchUpdate, 0);
+    assert.strictEqual(gridSb.rpcCounts.getActiveSpreadsheet, 0);
+    assert.strictEqual(membersSheet._rows.length, 1001);
+    const createAppends = gridSb.v4Calls.filter((c) => c.method === 'append');
+    assert.strictEqual(createAppends.length, 2);
+    assert.strictEqual(createAppends[0].range, "'Private_Leagues'!A1");
+    assert.deepStrictEqual(createAppends[0].optionalArgs, {
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+    });
+    assert.strictEqual(createAppends[1].range, "'Private_League_Members'!A1");
+    assert.deepStrictEqual(createAppends[1].optionalArgs, {
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+    });
+    assert.ok(gridSb.cacheStore.has('sheet_init_v1_private_leagues'));
+    assert.ok(gridSb.cacheStore.has('sheet_headers_v1_private_leagues'));
+    assert.ok(gridSb.cacheStore.has('sheet_init_v1_private_league_members'));
+    assert.ok(gridSb.cacheStore.has('sheet_headers_v1_private_league_members'));
+
+    // Warm new-member join past row 1,000 stays on Sheets v4 append + last_active_at batchUpdate
+    gridSb.rpcCounts.getActiveSpreadsheet = 0;
+    gridSb.rpcCounts.v4BatchGet = 0;
+    gridSb.rpcCounts.v4Append = 0;
+    gridSb.rpcCounts.v4BatchUpdate = 0;
+    gridSb.v4Calls.length = 0;
+    const gridJoin = gridSb.post({
+      type: 'join_private_league',
+      participantId: 'p_grid_joiner',
+      nickname: 'GridJoiner',
+      leagueCode: gridCode,
+    });
+    assert.strictEqual(gridJoin.status, 'success');
+    assert.strictEqual(gridJoin.league.memberCount, 2);
+    assert.strictEqual(gridSb.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(gridSb.rpcCounts.v4Append, 1);
+    assert.strictEqual(gridSb.rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(gridSb.rpcCounts.getActiveSpreadsheet, 0);
+    assert.strictEqual(membersSheet._rows.length, 1002);
+    const joinAppends = gridSb.v4Calls.filter((c) => c.method === 'append');
+    assert.strictEqual(joinAppends.length, 1);
+    assert.strictEqual(joinAppends[0].range, "'Private_League_Members'!A1");
+    assert.deepStrictEqual(joinAppends[0].optionalArgs, {
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+    });
+    assert.ok(gridSb.cacheStore.has('sheet_init_v1_private_leagues'));
+    assert.ok(gridSb.cacheStore.has('sheet_headers_v1_private_leagues'));
+    assert.ok(gridSb.cacheStore.has('sheet_init_v1_private_league_members'));
+    assert.ok(gridSb.cacheStore.has('sheet_headers_v1_private_league_members'));
+
+    // 2. Partial failure after the first append in handleCreatePrivateLeague_
+    const partialCreateSb = createGasSandbox({ enableSheetsV4: true });
+    assert.strictEqual(
+      partialCreateSb.post({
+        type: 'create_private_league',
+        participantId: 'p_partial_seed',
+        nickname: 'PartialSeed',
+        leagueName: 'Seed Partial FC',
+      }).status,
+      'success'
+    );
+    partialCreateSb.rpcCounts.getActiveSpreadsheet = 0;
+    partialCreateSb.rpcCounts.v4Append = 0;
+    partialCreateSb.removedCacheKeys.length = 0;
+    partialCreateSb.v4Faults.append = (range) =>
+      String(range).includes('Private_League_Members')
+        ? new Error('Simulated member append failure')
+        : null;
+    const partialCreate = partialCreateSb.post({
+      type: 'create_private_league',
+      participantId: 'p_partial_owner',
+      nickname: 'PartialOwner',
+      leagueName: 'No Dup League FC',
+    });
+    partialCreateSb.v4Faults.append = null;
+    assert.strictEqual(partialCreate.status, 'success');
+    const partialCode = partialCreate.league.code;
+    assert.strictEqual(partialCreateSb.rpcCounts.v4Append, 2);
+    assert.strictEqual(partialCreateSb.rpcCounts.getActiveSpreadsheet, 1);
+    const matchingLeagueRows = partialCreateSb.sheets
+      .get('Private_Leagues')
+      ._rows.slice(1)
+      .filter((r) => r[0] === partialCode);
+    const matchingMemberRows = partialCreateSb.sheets
+      .get('Private_League_Members')
+      ._rows.slice(1)
+      .filter((r) => r[0] === partialCode);
+    assert.strictEqual(
+      matchingLeagueRows.length,
+      1,
+      'Partial failure on second append must not write a duplicate Private_Leagues row'
+    );
+    assert.strictEqual(
+      matchingMemberRows.length,
+      1,
+      'Fallback must write the missing Private_League_Members row'
+    );
+    assert.ok(
+      !partialCreateSb.removedCacheKeys.includes('sheet_init_v1_private_leagues'),
+      'Private_Leagues init cache must not be invalidated when only member append fails'
+    );
+    assert.ok(
+      !partialCreateSb.removedCacheKeys.includes('sheet_headers_v1_private_leagues'),
+      'Private_Leagues headers cache must not be invalidated when only member append fails'
+    );
+    assert.ok(
+      partialCreateSb.removedCacheKeys.includes('sheet_init_v1_private_league_members'),
+      'Private_League_Members init cache must be invalidated on member append error'
+    );
+    assert.ok(
+      partialCreateSb.removedCacheKeys.includes('sheet_headers_v1_private_league_members'),
+      'Private_League_Members headers cache must be invalidated on member append error'
+    );
+
+    // 3. Partial failure after the member append in handleJoinPrivateLeague_
+    const partialJoinSb = createGasSandbox({ enableSheetsV4: true });
+    const joinTarget = partialJoinSb.post({
+      type: 'create_private_league',
+      participantId: 'p_join_owner',
+      nickname: 'JoinOwner',
+      leagueName: 'Partial Join FC',
+    });
+    assert.strictEqual(joinTarget.status, 'success');
+    const joinTargetCode = joinTarget.league.code;
+    const leaguesSheet = partialJoinSb.sheets.get('Private_Leagues');
+    const targetLeagueRow = leaguesSheet._rows.find((r) => r[0] === joinTargetCode);
+    targetLeagueRow[4] = '2026-01-01T00:00:00.000Z';
+
+    partialJoinSb.rpcCounts.getActiveSpreadsheet = 0;
+    partialJoinSb.rpcCounts.v4Append = 0;
+    partialJoinSb.rpcCounts.v4BatchUpdate = 0;
+    partialJoinSb.removedCacheKeys.length = 0;
+    partialJoinSb.v4Faults.batchUpdate = new Error('Simulated last_active_at batchUpdate failure');
+    const partialJoin = partialJoinSb.post({
+      type: 'join_private_league',
+      participantId: 'p_partial_joiner',
+      nickname: 'PartialJoiner',
+      leagueCode: joinTargetCode,
+    });
+    partialJoinSb.v4Faults.batchUpdate = null;
+    assert.strictEqual(partialJoin.status, 'success');
+    assert.strictEqual(partialJoin.league.memberCount, 2);
+    assert.strictEqual(partialJoinSb.rpcCounts.v4Append, 1);
+    assert.strictEqual(partialJoinSb.rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(partialJoinSb.rpcCounts.getActiveSpreadsheet, 1);
+    const joinerRows = partialJoinSb.sheets
+      .get('Private_League_Members')
+      ._rows.slice(1)
+      .filter((r) => r[0] === joinTargetCode && r[1] === 'p_partial_joiner');
+    assert.strictEqual(
+      joinerRows.length,
+      1,
+      'Partial failure on last_active_at batchUpdate must not insert a duplicate member row'
+    );
+    assert.notStrictEqual(
+      targetLeagueRow[4],
+      '2026-01-01T00:00:00.000Z',
+      'Fallback must still update Private_Leagues.last_active_at'
+    );
+    assert.ok(
+      !partialJoinSb.removedCacheKeys.includes('sheet_init_v1_private_league_members'),
+      'Private_League_Members init cache must not be invalidated when only league activity update fails'
+    );
+    assert.ok(
+      !partialJoinSb.removedCacheKeys.includes('sheet_headers_v1_private_league_members'),
+      'Private_League_Members headers cache must not be invalidated when only league activity update fails'
+    );
+    assert.ok(
+      partialJoinSb.removedCacheKeys.includes('sheet_init_v1_private_leagues'),
+      'Private_Leagues init cache must be invalidated on league activity batchUpdate error'
+    );
+    assert.ok(
+      partialJoinSb.removedCacheKeys.includes('sheet_headers_v1_private_leagues'),
+      'Private_Leagues headers cache must be invalidated on league activity batchUpdate error'
+    );
   });
 
   await test('GAS Private Leagues RPC-count regression: batched v4 RPC counts stay strictly below sequential SpreadsheetApp baseline', () => {
