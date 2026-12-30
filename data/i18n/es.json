@@ -1510,6 +1510,8 @@
     "png_preview_title": "TU TARJETA PARA COMPARTIR",
     "png_save_btn": "GUARDAR PNG",
     "png_share_btn": "COMPARTIR IMAGEN",
+    "popup_blocked_copied_toast": "Ventana bloqueada — ¡resultado copiado al portapapeles! 📋",
+    "popup_blocked_manual_toast": "Ventana bloqueada — copia tu resultado abajo.",
     "post_game_completed": "Juego Completado",
     "prev": "Anterior",
     "puzzle": "PUZZLE",
@@ -1877,9 +1879,11 @@
     "var_token_refunded": "✓ FICHA DEVUELTA (1 VAR DISPONIBLE • {used}/{max} USADAS)",
     "var_unavailable_title": "VAR NO DISPONIBLE",
     "view_results_share": "Ver Resultados y Compartir",
+    "whatsapp_opened_toast": "Abriendo WhatsApp…",
     "win_pct": "% Victoria",
     "win_streak": "Racha Ganada",
-    "wins": "Victorias"
+    "wins": "Victorias",
+    "x_opened_toast": "Abriendo X…"
   },
   "templates": {
     "modal_attr_clues": "Pistas",

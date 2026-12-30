@@ -195,8 +195,8 @@ async function testSharedOnceAndNotifications() {
     assert.strictEqual(lazyAttempts, 2);
     assert.strictEqual(container.children.length, 3, 'Successful retry must not show error toast');
 
-    // Downstream method error after module loads must still reject normally
-    await assert.rejects(() => api.throwDownstream(), /downstream-error/);
+    // Downstream method error after module loads must still throw normally after rebind
+    assert.throws(() => api.throwDownstream(), /downstream-error/);
 
     await new Promise((r) => prevSetTimeout(r, 20));
     assert.strictEqual(unhandled.length, 0, 'Zero unhandled promise rejections expected');

@@ -825,7 +825,7 @@ async function runShareAttributionTests() {
     url: 'https://playmaker.best/games/top_transfers.html?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
     consent: 'granted',
   });
-  shareEnv.mockWin.open = () => {};
+  shareEnv.mockWin.open = () => ({ closed: false, opener: shareEnv.mockWin });
   shareEnv.fetchCalls.length = 0;
   shareEnv.gtagCalls.length = 0;
 

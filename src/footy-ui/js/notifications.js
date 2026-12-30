@@ -32,7 +32,20 @@ export function notifyLoadError() {
 }
 
 export function _bindLazy(target, load, names) {
-  for (const name of names.split(',')) {
-    target[name] = (...args) => load().then((m) => m[name](...args), notifyLoadError);
+  const list = names.split(',');
+  const wrappers = {};
+  const bindLoaded = (m) => {
+    for (const name of list) {
+      if (target[name] === wrappers[name] && typeof m?.[name] === 'function') {
+        target[name] = m[name];
+      }
+    }
+    return m;
+  };
+  for (const name of list) {
+    const wrapper = (...args) => load().then((m) => bindLoaded(m)[name](...args), notifyLoadError);
+    wrappers[name] = wrapper;
+    target[name] = wrapper;
   }
+  return () => load().then(bindLoaded);
 }

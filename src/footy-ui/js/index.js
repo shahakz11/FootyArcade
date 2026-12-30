@@ -99,6 +99,8 @@ const loadOnboarding = _once(() =>
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
+const loadShare = _once(() => import('./share.js'));
+let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 const _importDailyProgressUi = _once(() => import('./daily-progress-ui.js'));
@@ -126,6 +128,7 @@ function FootyModal(cfg) {
   this.hide = () => (seq++, impl ? impl.hide() : hideEl());
   this.show = (o) => {
     const q = ++seq;
+    preloadShare();
     if (impl) return impl.show(o);
     if (runtimeState.forceGameEndBeacon && o && !o.isRestore && !preTracked) {
       preTracked = true;
@@ -297,8 +300,12 @@ bootstrapFootyRuntime(
       'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
     ],
     [
-      _once(() => import('./share.js')),
+      loadShare,
       'share,shareWhatsApp,shareX,shareImage,renderScorecardPreview,shareOpenChallengeImage,buildShareText,buildShareUrl',
+      (preload) => {
+        preloadShare = () => (_isOnline() ? preload().catch(_noop) : Promise.resolve());
+        runtimeState._preloadShare = preloadShare;
+      },
     ],
     [_once(() => import('./var.js')), 'showFeedback,startVarReview'],
     [

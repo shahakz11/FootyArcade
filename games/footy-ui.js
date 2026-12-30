@@ -4276,9 +4276,23 @@
   }
 
   function _bindLazy(target, load, names) {
-    for (const name of names.split(',')) {
-      target[name] = (...args) => load().then((m) => m[name](...args), notifyLoadError);
+    const list = names.split(',');
+    const wrappers = {};
+    const bindLoaded = (m) => {
+      for (const name of list) {
+        if (target[name] === wrappers[name] && typeof m?.[name] === 'function') {
+          target[name] = m[name];
+        }
+      }
+      return m;
+    };
+    for (const name of list) {
+      const wrapper = (...args) =>
+        load().then((m) => bindLoaded(m)[name](...args), notifyLoadError);
+      wrappers[name] = wrapper;
+      target[name] = wrapper;
     }
+    return () => load().then(bindLoaded);
   }
 
   // ── Module: src/footy-ui/js/dropdown.js ──
@@ -30058,10 +30072,18 @@
     return payload;
   }
 
-  function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extra) {
+  function _trackShareEvent(
+    method,
+    shareChannel,
+    shareUrl,
+    gameId,
+    opts,
+    extra,
+    eventName = 'share'
+  ) {
     const ss = opts?.shareSurface || opts?.share_surface;
     const es = opts?.entrySource || opts?.entry_source;
-    trackEvent('share', {
+    trackEvent(eventName, {
       method,
       shareChannel,
       shareUrl,
@@ -30561,9 +30583,52 @@
     const [opts, , resolvedGameId, resolvedPuzzleNum] = _shareCtx(rawOpts);
     const text = buildShareText(opts, source);
     const shareUrl = _buildShareUrlForOpts(opts, source, resolvedGameId, resolvedPuzzleNum);
-    _trackShareEvent(source, source, shareUrl, resolvedGameId, opts);
-    window.open(urlBase + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
-    toast(_tKey(toastKey, enToast), 'success');
+    const url = urlBase + encodeURIComponent(text);
+    let popup = null;
+    try {
+      popup = window.open(url, '_blank');
+    } catch (_) {}
+    if (popup && !popup.closed) {
+      try {
+        popup.opener = null;
+      } catch (_) {}
+      _trackShareEvent(source, source, shareUrl, resolvedGameId, opts);
+      toast(_tKey(toastKey, enToast), 'success');
+      return;
+    }
+    const finishBlocked = (copied) => {
+      if (copied) {
+        _w()?.FootyUI?.playSfx?.('shareCopy');
+        toast(
+          _tKey('popup_blocked_copied_toast', 'Pop-up blocked — result copied to clipboard! 📋'),
+          'info'
+        );
+      } else {
+        toast(
+          _tKey('popup_blocked_manual_toast', 'Pop-up blocked — copy your result below.'),
+          'error'
+        );
+        _showManualCopyBox(text);
+      }
+      _trackShareEvent(
+        copied ? 'popup_blocked_clipboard' : 'popup_blocked_manual_copy',
+        source,
+        shareUrl,
+        resolvedGameId,
+        opts,
+        { outcome_reason: 'popup_blocked' },
+        'share_popup_blocked'
+      );
+    };
+    const nav = typeof navigator < 'u' ? navigator : null;
+    if (nav?.clipboard?.writeText) {
+      nav.clipboard.writeText(text).then(
+        () => finishBlocked(true),
+        () => finishBlocked(copyTextViaExecCommand(text))
+      );
+    } else {
+      finishBlocked(copyTextViaExecCommand(text));
+    }
   }
 
   /**
@@ -35445,6 +35510,7 @@
         };
       }
 
+      runtimeState._preloadShare?.();
       bindShare(waBtn, () =>
         window.FootyUI?.shareWhatsApp?.({ ...opts, shareSurface: 'result_modal_whatsapp_btn' })
       );
@@ -36383,7 +36449,10 @@
     ));
 
     if (lazy) {
-      for (const [load, names] of lazy) _bindLazy(ui, load, names);
+      for (const [load, names, onBind] of lazy) {
+        const preload = _bindLazy(ui, load, names);
+        onBind?.(preload);
+      }
     }
 
     global.FootyConsent = FootyConsent;
