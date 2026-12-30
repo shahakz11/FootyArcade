@@ -783,6 +783,7 @@ FootyUI.bootGamePermalink(
           .map((p) => (p && p.player_name ? String(p.player_name).trim() : ''))
           .filter(Boolean);
         const revealedPlayers = allPuzzlePlayers.slice(0, cardsAtGuess);
+        FootyUI.shakeElement?.('fa-guess-panel');
         if (pnpActive) {
           const totalClues = allPuzzlePlayers.length > 0 ? allPuzzlePlayers.length : totalPlayers;
           wrongGuesses.add(guessedName);

@@ -1315,6 +1315,7 @@ FootyUI.bootGamePermalink(
       } else {
         // Wrong guess
         wrongGuessesCtrl.add(matchedPlayer);
+        FootyUI.shakeElement?.('fa-guess-panel');
         if (pnpActive) {
           const pnpRes = FootyEngineKit.onGuessResult({ isCorrect: false, guess: playerName });
           FootyUI.toast(

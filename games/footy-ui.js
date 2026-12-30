@@ -4230,6 +4230,7 @@
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
   const isObj = (v) => Boolean(v && typeof v === 'object');
+  const getName = (p) => (p && (p.Name || p.name || p.player_name)) || '';
   const getNat = (p) =>
     (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
   const getPos = (p) => (p && (p.Position || p.position)) || '';
@@ -4241,7 +4242,7 @@
 
   function formatPlayerBadge(p) {
     if (!isObj(p)) return '';
-    const name = p.Name || p.name || p.player_name || '';
+    const name = getName(p);
     if (name && ALL_SUFFIX_RE.test(name)) return '';
     const rawNat = getNat(p);
     const rawPos = getPos(p);
@@ -4279,9 +4280,7 @@
           if (typeof res === 'string' && res !== '[object Object]') return res;
         } catch (e) {}
       }
-      return isObj(item)
-        ? item.name || item.Name || item.player_name || item.club_name || ''
-        : String(item || '');
+      return isObj(item) ? item.name || getName(item) || item.club_name || '' : String(item || '');
     }
 
     const maxResults = cfg.maxResults || 25;
@@ -4311,9 +4310,8 @@
         : 1;
     }
 
-    function nowMs() {
-      return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
-    }
+    const nowMs = () =>
+      typeof performance < 'u' && performance.now ? performance.now() : Date.now();
 
     const setAttr = (el, k, v) => el.setAttribute(k, v);
     const removeAttr = (el, name) => {
@@ -4406,8 +4404,7 @@
       setAttr(statusEl, 'role', 'status');
       setAttr(statusEl, 'aria-live', 'polite');
       setAttr(statusEl, 'aria-atomic', 'true');
-      if (list.parentNode?.appendChild) list.parentNode.appendChild(statusEl);
-      else document.body?.appendChild?.(statusEl);
+      (list.parentNode?.appendChild ? list.parentNode : document.body)?.appendChild?.(statusEl);
     }
 
     // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
@@ -4492,9 +4489,11 @@
     };
     const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
+    const win = typeof window < 'u' ? window : null;
+
     const isCoarsePointerDevice = () => {
       try {
-        return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+        return Boolean(win?.matchMedia?.('(pointer: coarse)')?.matches);
       } catch (_) {
         return false;
       }
@@ -4508,13 +4507,13 @@
 
     function cancelScheduledPosition() {
       if (positionRafId === null) return;
-      if (typeof window !== 'undefined') window.cancelAnimationFrame?.(positionRafId);
+      win?.cancelAnimationFrame?.(positionRafId);
       positionRafId = null;
     }
 
     const readVv = () => {
-      const ih = window.innerHeight || 0;
-      const vv = window.visualViewport;
+      const ih = win?.innerHeight || 0;
+      const vv = win?.visualViewport;
       const h = vv?.height > 0 ? vv.height : ih;
       return [ih, vv, h, ih > 0 && h < ih - 100];
     };
@@ -4589,9 +4588,8 @@
         setStyle(k, v);
     }
 
-    let dlBufPrevPrev = new Int32Array(64);
-    let dlBufPrev = new Int32Array(64);
-    let dlBufCurr = new Int32Array(64);
+    const mkDlBufs = (n) => [new Int32Array(n), new Int32Array(n), new Int32Array(n)];
+    let [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(64);
 
     function boundedDamerauLevenshtein(a, b, maxDist) {
       const m = a.length;
@@ -4602,10 +4600,7 @@
       if (a === b) return 0;
 
       if (n + 1 > dlBufCurr.length) {
-        const nextLen = Math.max(n + 1, dlBufCurr.length * 2);
-        dlBufPrevPrev = new Int32Array(nextLen);
-        dlBufPrev = new Int32Array(nextLen);
-        dlBufCurr = new Int32Array(nextLen);
+        [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(Math.max(n + 1, dlBufCurr.length * 2));
       }
 
       let prevPrev = dlBufPrevPrev;
@@ -5206,26 +5201,27 @@
       let prevSpace = true;
 
       for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
         const c = text.charCodeAt(i);
         let chunk = '';
         if (c >= 65 && c <= 90) {
           chunk = String.fromCharCode(c + 32);
           prevSpace = false;
-        } else if (" \t-._'".includes(text[i])) {
+        } else if (" \t-._'".includes(ch)) {
           if (!prevSpace) {
             chunk = ' ';
             prevSpace = true;
           }
         } else if (c > 127) {
           chunk =
-            FAST_DIACRITIC_MAP[text[i]] ||
-            text[i]
+            FAST_DIACRITIC_MAP[ch] ||
+            ch
               .normalize('NFD')
               .replace(/[\u0300-\u036f]/g, '')
               .toLowerCase();
           if (chunk) prevSpace = false;
         } else {
-          chunk = text[i];
+          chunk = ch;
           prevSpace = false;
         }
 
@@ -5340,24 +5336,28 @@
         appendHighlightedLabel(label, itemLabel, activeQuery);
         row.appendChild(label);
 
-        if (effectiveBadgeFn) {
-          const badgeText = effectiveBadgeFn(item);
-          const isAllAlias =
+        const badgeText = effectiveBadgeFn?.(item);
+        if (
+          badgeText &&
+          !(
             item &&
             (ALL_SUFFIX_RE.test(itemLabel) ||
               (isObj(item) &&
-                (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
-                  (!getPos(item) && !getNat(item)))));
-          if (badgeText && !isAllAlias) {
-            const disambig = isObj(item)
-              ? String(item.Disambiguator || item.disambiguator || '').trim()
-              : '';
-            const fullBadgeText =
+                (ALL_SUFFIX_RE.test(getName(item)) || (!getPos(item) && !getNat(item)))))
+          )
+        ) {
+          const disambig = isObj(item)
+            ? String(item.Disambiguator || item.disambiguator || '').trim()
+            : '';
+          row.appendChild(
+            mkEl(
+              'span',
+              'fa-row-badge',
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
-                : badgeText;
-            row.appendChild(mkEl('span', 'fa-row-badge', fullBadgeText));
-          }
+                : badgeText
+            )
+          );
         }
 
         if (used) {
@@ -5431,10 +5431,7 @@
       getSelected: () => selectedItem,
       hasFetchError: () => lastFetchError,
       reportSubmitError: (opts) =>
-        reportCatalogError(
-          this,
-          Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts)
-        ),
+        reportCatalogError(this, { entity: isClubDropdown ? 'clubs' : 'players', ...opts }),
       setData: (newData) => {
         cfg.data = newData;
         rebuildIndex();
@@ -5635,9 +5632,9 @@
 
     const handleViewportScroll = () => {
       if (!list || isHidden(list)) return;
-      if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+      if (win?.requestAnimationFrame) {
         if (positionRafId !== null) return;
-        positionRafId = window.requestAnimationFrame(() => {
+        positionRafId = win.requestAnimationFrame(() => {
           if (positionRafId === null) return;
           positionRafId = null;
           positionList();
@@ -5655,16 +5652,16 @@
       lastVvHeight = vvH;
       handleViewportScroll();
     };
-    const vv = typeof window !== 'undefined' && window.visualViewport;
+    const vv = win?.visualViewport;
     const toggleViewportListeners = (on) => {
       const m = on ? 'addEventListener' : 'removeEventListener';
       if (vv?.addEventListener) {
         vv[m]?.('resize', handleViewportResize);
         vv[m]?.('scroll', handleViewportScroll);
       } else {
-        window?.[m]?.('resize', handleViewportResize);
+        win?.[m]?.('resize', handleViewportResize);
       }
-      window?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
+      win?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
       document[m]?.('click', handleDocumentClick);
     };
 
@@ -5723,6 +5720,8 @@
 
   const isBool = (v) => !!(isAnalyticsFn(v) ? v() : v);
   const isArr = Array.isArray;
+  const listen = (el, on, name, fn, cap) =>
+    el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
 
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
@@ -5861,20 +5860,18 @@
       isAnalyticsFn(o) ? o : isAnalyticsFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd;
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
     const clearTimer = () => (clearTimeout(timer), (timer = null));
-    const hasVarModal = () => Boolean(D()?.querySelector?.('.fa-var-modal-backdrop'));
+    const hasVarModal = () => !!D()?.querySelector?.('.fa-var-modal-backdrop');
     const hasOpenVarUi = () =>
-      hasVarModal() ||
-      Boolean(D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
+      hasVarModal() || !!D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]');
     const onUnload = () => flushPendingLoss();
     const setPending = (active) => {
       pendingLossActive = runtimeState.hasPendingVarLoss = active;
       if (unloadBound === active) return;
       const w = W();
-      const m = active ? 'addEventListener' : 'removeEventListener';
-      if (!w?.[m]) return;
+      if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
       unloadBound = active;
-      w[m]('pagehide', onUnload);
-      w[m]('beforeunload', onUnload);
+      listen(w, active, 'pagehide', onUnload);
+      listen(w, active, 'beforeunload', onUnload);
     };
     const resetPending = () => (clearTimer(), (pendingOv = null), setPending(false));
     const clearPendingLoss = (opts) => {
@@ -5983,7 +5980,7 @@
       schedulePendingLoss,
       clearPendingLoss,
       flushPendingLoss,
-      hasPendingLoss: () => pendingLossActive || Boolean(getLc()?.hasPendingDead?.()),
+      hasPendingLoss: () => pendingLossActive || !!getLc()?.hasPendingDead?.(),
       guardApproval,
       isAutoDeadSuppressed: () => suppress,
       runWithAutoDeadSuppressed,
@@ -6241,8 +6238,8 @@
       (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
     );
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
-    const readStatus = (n, arch, today) => {
-      try {
+    const readStatus = (n, arch, today) =>
+      safeTry(() => {
         const s = today && storage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
@@ -6256,9 +6253,8 @@
                 : 'loss';
           if (storage?.getInProgress?.(n, arch)) return 'in_progress';
         }
-      } catch (_) {}
-      return 'unplayed';
-    };
+        return 'unplayed';
+      }, 'unplayed');
     const todayNum = !isArchive
       ? curNum
       : curNum > 0 && activeDay > 0
@@ -6387,11 +6383,29 @@
     return true;
   }
 
+  const _shakeTimers = new WeakMap();
+
   function shakeElement(elOrId, durationMs = 400) {
     const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-    if (!el?.classList) return;
-    el.classList.add('animate-shake');
-    setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+    const cl = el?.classList;
+    if (!cl) return;
+    const cls = 'animate-shake';
+    const ev = 'animationend';
+    _shakeTimers.get(el)?.();
+    cl.remove(cls);
+    void el.offsetWidth;
+    cl.add(cls);
+    let t;
+    const h = (e) => {
+      if (e && (e.target !== el || (e.animationName && e.animationName !== 'fa-shake'))) return;
+      clearTimeout(t);
+      listen(el, 0, ev, h);
+      _shakeTimers.delete(el);
+      cl.remove(cls);
+    };
+    t = setTimeout(h, durationMs);
+    listen(el, 1, ev, h);
+    _shakeTimers.set(el, h);
   }
 
   const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
@@ -6409,8 +6423,6 @@
           PAUSE_DLG_RE.test(i?.el?.id || '')
         )
       );
-    const listen = (el, on, name, fn, cap) =>
-      el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
     let onPauseSave = isAnalyticsFn(opts.onPauseSave) ? opts.onPauseSave : null;
     let accumMs = 0;
     let startedAt = null;
