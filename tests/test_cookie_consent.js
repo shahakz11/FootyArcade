@@ -1615,6 +1615,16 @@ console.log(
         expected: 'https://playmaker.best/games/top_scorers.html?league=europa-league',
       },
       {
+        label: 'public ?league=brasileirao preserved while private code and click ID stripped',
+        href: 'https://playmaker.best/pt/games/top_scorers.html?league=brasileirao&league=AB12CD&fbclid=777',
+        expected: 'https://playmaker.best/pt/games/top_scorers.html?league=brasileirao',
+      },
+      {
+        label: 'public ?league=copa-libertadores preserved while private code stripped',
+        href: 'https://playmaker.best/pt/games/linem_up.html?league=XY98ZW&league=copa-libertadores',
+        expected: 'https://playmaker.best/pt/games/linem_up.html?league=copa-libertadores',
+      },
+      {
         label: 'benign anchor #faq preserved',
         href: 'https://playmaker.best/index.html#faq',
         expected: 'https://playmaker.best/#faq',
