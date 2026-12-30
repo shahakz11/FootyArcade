@@ -681,4 +681,224 @@ test('keeps all new celebration CSS out of critical stylesheet (0 bytes added to
   }
 });
 
+test('plays milestone SFX once for Trophy Shelf unlocks (wins_10, explorer_12, precision_5, streak_100) without win/streak double-fire', () => {
+  const explicitBadgeCases = [
+    {
+      badge: { id: 'wins_10', category: 'wins', target: 10, accent: 'green', icon: 'trophy' },
+      streak: 2,
+    },
+    {
+      badge: {
+        id: 'explorer_12',
+        category: 'explorer',
+        target: 12,
+        accent: 'green',
+        icon: 'compass',
+      },
+      streak: 1,
+    },
+    {
+      badge: {
+        id: 'precision_5',
+        category: 'precision',
+        target: 5,
+        accent: 'green',
+        icon: 'target',
+      },
+      streak: 4,
+    },
+  ];
+  for (const { badge, streak } of explicitBadgeCases) {
+    const env = createEnv({ url: 'https://playmaker.best/games/played_with.html' });
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      streak,
+      gameId: 'played_with',
+      newlyUnlockedMilestones: [badge],
+    });
+    assert.deepStrictEqual(
+      env.sfxCalls,
+      ['milestone'],
+      `Expected single milestone SFX for ${badge.id}, got ${JSON.stringify(env.sfxCalls)}`
+    );
+    const banner = env.document.getElementById('fa-modal-milestone-banner');
+    assert.ok(banner, `Expected #fa-modal-milestone-banner for ${badge.id}`);
+    assert.strictEqual(banner.getAttribute('data-badge-id'), badge.id);
+  }
+
+  // 50-day and 100-day streaks (beyond legacy [30, 14, 7, 3] tiers) play milestone once
+  for (const streakTier of [50, 100]) {
+    const env = createEnv({ url: 'https://playmaker.best/games/top_transfers.html' });
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      streak: streakTier,
+      gameId: 'top_transfers',
+    });
+    assert.deepStrictEqual(
+      env.sfxCalls,
+      ['milestone'],
+      `Expected single milestone SFX for streak_${streakTier}, got ${JSON.stringify(env.sfxCalls)}`
+    );
+    const banner = env.document.getElementById('fa-modal-milestone-banner');
+    assert.ok(banner, `Expected #fa-modal-milestone-banner for streak_${streakTier}`);
+    assert.strictEqual(banner.getAttribute('data-badge-id'), `streak_${streakTier}`);
+  }
+
+  // Live storage-driven wins_10 unlock: non-destructive SFX check preserves consumeLastMilestoneUnlocks for banner
+  const liveEnv = createEnv({ url: 'https://playmaker.best/games/played_with.html' });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const pastDay = '2026-03-01';
+  const priorGames = liveEnv.FootyUI.GAMES_REGISTRY.slice(0, 9);
+  for (const g of priorGames) {
+    liveEnv.window.localStorage.setItem(
+      `footy_v2_${g.id}`,
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        maxStreak: 1,
+        lastPlayedDate: pastDay,
+        history: { [pastDay]: { won: true, outcome: 'win', score: 10, maxScore: 10 } },
+      })
+    );
+  }
+  new liveEnv.FootyUI.FootyStorage('played_with').recordResult(10, true, 10, 10, false, 'win', {
+    puzzleDate: todayIso,
+  });
+  const liveModal = new liveEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+  liveModal.show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 1,
+    gameId: 'played_with',
+  });
+  assert.deepStrictEqual(
+    liveEnv.sfxCalls,
+    ['milestone'],
+    `Live wins_10 unlock must play milestone once, got ${JSON.stringify(liveEnv.sfxCalls)}`
+  );
+  const liveBanner = liveEnv.document.getElementById('fa-modal-milestone-banner');
+  assert.ok(liveBanner, 'Non-destructive early unlock check must still populate milestone banner');
+  assert.strictEqual(liveBanner.getAttribute('data-badge-id'), 'wins_10');
+});
+
+test('guards milestone SFX against dailySweep precedence, excluded modes, and explicit empty unlocks', () => {
+  // 1. Simultaneous 12/12 daily sweep + sweep_1/explorer_12 plays only dailySweep once
+  const sweepEnv = createEnv({ url: 'https://playmaker.best/games/top_transfers.html' });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  sweepEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
+    new sweepEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win', {
+      puzzleDate: todayIso,
+    });
+  });
+  const sweepModal = new sweepEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+  sweepModal.show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 1,
+    gameId: 'top_transfers',
+    newlyUnlockedMilestones: [
+      { id: 'sweep_1', category: 'sweep', target: 1, accent: 'amber', icon: 'crown' },
+      { id: 'explorer_12', category: 'explorer', target: 12, accent: 'green', icon: 'compass' },
+    ],
+  });
+  assert.deepStrictEqual(sweepEnv.sfxCalls, ['dailySweep']);
+
+  // 2. Excluded modes (league pack, Pass & Play, non-repair archive) must not play milestone SFX
+  const leagueEnv = createEnv({
+    url: 'https://playmaker.best/games/top_transfers.html?league=premier-league',
+  });
+  leagueEnv.window.FootyLeagueMode = {
+    active: { slug: 'premier-league', gameId: 'top_transfers', leagueName: 'Premier League' },
+  };
+  new leagueEnv.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 1,
+    gameId: 'top_transfers',
+    newlyUnlockedMilestones: [
+      { id: 'wins_10', category: 'wins', target: 10, accent: 'green', icon: 'trophy' },
+    ],
+  });
+  assert.deepStrictEqual(leagueEnv.sfxCalls, ['win']);
+  assert.strictEqual(leagueEnv.document.getElementById('fa-modal-milestone-banner'), null);
+
+  const pnpEnv = createEnv({ url: 'https://playmaker.best/games/top_transfers.html' });
+  new pnpEnv.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 1,
+    gameId: 'top_transfers',
+    isPassAndPlay: true,
+    newlyUnlockedMilestones: [
+      { id: 'wins_10', category: 'wins', target: 10, accent: 'green', icon: 'trophy' },
+    ],
+  });
+  assert.deepStrictEqual(pnpEnv.sfxCalls, ['win']);
+  assert.strictEqual(pnpEnv.document.getElementById('fa-modal-milestone-banner'), null);
+
+  const archiveEnv = createEnv({ url: 'https://playmaker.best/games/top_transfers_d1.html' });
+  new archiveEnv.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 7,
+    gameId: 'top_transfers',
+    isBackInTime: true,
+    newlyUnlockedMilestones: [
+      { id: 'wins_10', category: 'wins', target: 10, accent: 'green', icon: 'trophy' },
+    ],
+  });
+  assert.deepStrictEqual(archiveEnv.sfxCalls, ['streak']);
+  assert.strictEqual(archiveEnv.document.getElementById('fa-modal-milestone-banner'), null);
+
+  // 3. Explicit newlyUnlockedMilestones: [] suppresses fallback getLastMilestoneUnlocks() & per-game streak
+  const emptyEnv = createEnv({ url: 'https://playmaker.best/games/played_with.html' });
+  const pastDay = '2026-03-01';
+  for (const g of emptyEnv.FootyUI.GAMES_REGISTRY.slice(0, 9)) {
+    emptyEnv.window.localStorage.setItem(
+      `footy_v2_${g.id}`,
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        maxStreak: 1,
+        lastPlayedDate: pastDay,
+        history: { [pastDay]: { won: true, outcome: 'win', score: 10, maxScore: 10 } },
+      })
+    );
+  }
+  new emptyEnv.FootyUI.FootyStorage('played_with').recordResult(10, true, 10, 10, false, 'win', {
+    puzzleDate: todayIso,
+  });
+  new emptyEnv.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 7,
+    gameId: 'played_with',
+    newlyUnlockedMilestones: [],
+  });
+  assert.deepStrictEqual(emptyEnv.sfxCalls, ['streak']);
+  assert.strictEqual(emptyEnv.document.getElementById('fa-modal-milestone-banner'), null);
+});
+
 console.log(`\nAll ${passed} celebration choreography tests passed!`);

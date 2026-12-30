@@ -325,7 +325,29 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           PLAYMAKER_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
-        run: node scripts/verify_push_config.js --require-vapid-key
+          WEB_PUSH_ENABLED: ${{ vars.WEB_PUSH_ENABLED }}
+        run: |
+          set -euo pipefail
+          if [ "${WEB_PUSH_ENABLED:-}" = "true" ]; then
+            node scripts/verify_push_config.js --require-vapid-key
+          else
+            node scripts/verify_push_config.js
+            if [ -z "${PLAYMAKER_VAPID_PUBLIC_KEY:-}" ]; then
+              echo "::warning::Web Push reminders are disabled in degraded calendar-only mode because vars.WEB_PUSH_ENABLED is not 'true' and secrets.VAPID_PUBLIC_KEY is empty. Configure CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_DATABASE_ID, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY, run deploy_push_worker.yml, and set repository variable WEB_PUSH_ENABLED=true to activate Web Push."
+              if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          ### Web Push Reminders: Degraded Calendar-Only Mode
+
+          Web Push reminders are disabled for this build because repository variable `WEB_PUSH_ENABLED` is not set to `true` and secret `VAPID_PUBLIC_KEY` is empty. The site will hide the Web Push toggle in Settings and continue offering `.ics` and Google Calendar reminders.
+
+          To enable production Web Push reminders:
+          1. Configure repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY`.
+          2. Run `.github/workflows/deploy_push_worker.yml` (start with `verify_only: true`, then deploy) to migrate D1 and verify `https://push.playmaker.best/api/push/health` and `/api/push/config`.
+          3. Set repository variable `WEB_PUSH_ENABLED=true` to enforce strict `--require-vapid-key` validation on every production deploy.
+          EOF
+              fi
+            fi
+          fi
 
       - name: Compile, stage, and verify site guardrails
         run: |

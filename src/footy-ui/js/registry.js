@@ -214,7 +214,11 @@ export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
   if (winDate && ISO_DATE_RE.test(winDate)) {
     const winGameId = win?.GAME_ID || '';
     const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
+    const today = new Date().toISOString().slice(0, 10);
+    const liveNum = game && hasValidNum ? getGamePuzzleNum(game, today) : 0;
+    const staleToday = winDate === today && liveNum > 0 && Math.floor(n) !== liveNum;
     if (
+      !staleToday &&
       (!winGameId || !gameId || winGameId === gameId) &&
       (!Number.isFinite(winPuzzleNum) ||
         winPuzzleNum <= 0 ||
@@ -276,12 +280,15 @@ export function resolveIsBackInTime(path, gameId, puzzleNum) {
   if (pathGid && gid && pathGid !== gid) return true;
   const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
   const today = new Date().toISOString().slice(0, 10);
-  const pDate =
-    pNum === permNum
-      ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
-        (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
-      : '';
-  if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) return pDate !== today;
   const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
-  return liveNum > 0 ? pNum !== liveNum : true;
+  if (liveNum > 0 && pNum !== liveNum) return true;
+  const win = typeof window < 'u' ? window : null;
+  const winNum = Number(win?.PUZZLE_NUMBER);
+  const winMatchesPerm = !Number.isFinite(winNum) || winNum <= 0 || Math.floor(winNum) === permNum;
+  const pDate =
+    pNum === permNum && winMatchesPerm
+      ? (win && win.PUZZLE_DATE) || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      : '';
+  if (typeof pDate === 'string' && ISO_DATE_RE.test(pDate)) return pDate !== today;
+  return !(liveNum > 0);
 }
