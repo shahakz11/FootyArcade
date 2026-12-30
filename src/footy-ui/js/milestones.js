@@ -183,7 +183,13 @@ export function saveMilestonesState(state) {
 function _readDailyRecordsMap(preSaveRecord) {
   const { readCached: rc, normalizeMain: nm } = _msSt();
   const map = new Map();
-  if (typeof localStorage === 'undefined') return map;
+  let storage;
+  try {
+    storage = typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch (_) {
+    return map;
+  }
+  if (!storage) return map;
   const overrideId = _msIsPlainObj(preSaveRecord) ? preSaveRecord.gameId : null;
   for (const id of _MS_DAILY_GAME_IDS) {
     if (overrideId && id === overrideId) {
@@ -196,7 +202,7 @@ function _readDailyRecordsMap(preSaveRecord) {
       rec = rc(key, nm)?.d || null;
     } else {
       try {
-        const raw = localStorage.getItem(key);
+        const raw = storage.getItem(key);
         if (raw) rec = JSON.parse(raw);
       } catch (_) {}
     }

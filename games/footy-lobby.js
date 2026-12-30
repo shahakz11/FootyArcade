@@ -565,28 +565,28 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-7JTCVBIO.js',
     'chunk-D5AEM6ST.js',
+    'chunk-FKSTRET6.js',
     'chunk-FYQNKMTW.js',
-    'chunk-H7IE4AWH.js',
     'chunk-IRD4DWI6.js',
-    'chunk-IVFFBBGT.js',
     'chunk-J344KZ37.js',
-    'chunk-JKW4HK3Y.js',
     'chunk-JZTSGSAZ.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-TPGYBJEM.js',
     'chunk-WC4IM33H.js',
+    'chunk-X3C26BLW.js',
     'chunk-XR7SKRZN.js',
     'chunk-ZF4GXDKD.js',
-    'daily-scorecard-share-E2W3C5QK.js',
-    'modal-K26TBKL7.js',
+    'daily-scorecard-share-VK6II6PE.js',
+    'modal-UV4IBAT4.js',
     'onboarding-KVGOONDU.js',
     'pwa-K4RJIFBN.js',
-    'settings-KSX52UOK.js',
+    'settings-LZVVMGN3.js',
     'share-2WF3AYEA.js',
     'shell-i18n-O2WM5BE5.js',
-    'stats-AB2RPLKB.js',
+    'stats-T2Q5XSEP.js',
     'var-5RHYBSGV.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -998,14 +998,18 @@
   function forEachStatRecord(preloadedStats, fn) {
     if (preloadedStats?.forEach && (preloadedStats.size > 0 || preloadedStats.length > 0)) {
       preloadedStats.forEach(fn);
-    } else if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number') {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key?.startsWith('footy_v2_') || /_(?:inprogress|league_)/.test(key)) continue;
-        try {
-          fn(JSON.parse(localStorage.getItem(key) || '{}'));
-        } catch (_) {}
-      }
+    } else {
+      try {
+        if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number') {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key?.startsWith('footy_v2_') || /_(?:inprogress|league_)/.test(key)) continue;
+            try {
+              fn(JSON.parse(localStorage.getItem(key) || '{}'));
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
     }
   }
 

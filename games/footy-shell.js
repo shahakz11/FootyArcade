@@ -2783,7 +2783,13 @@
   function readAllDailyGameRecords(withKeys) {
     const { readCached: rc, normalizeMain: nm } = _st();
     const out = [];
-    if (typeof localStorage === 'undefined' || !rc) return out;
+    let storage;
+    try {
+      storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (_) {
+      return out;
+    }
+    if (!storage || !rc) return out;
     const seen = new Set([
       _ARCADE_KEY,
       ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
@@ -2797,8 +2803,8 @@
       if (e?.d) out.push(withKeys ? [key, e.d] : e.d);
     }
     try {
-      for (let i = 0; i < (localStorage.length || 0); i++) {
-        const key = localStorage.key?.(i);
+      for (let i = 0; i < (storage.length || 0); i++) {
+        const key = storage.key?.(i);
         if (
           !key ||
           seen.has(key) ||
@@ -3238,15 +3244,23 @@
       }
     } catch (_) {}
   };
-  const normalizeMain = (p = {}) => ({
-    played: p.played || 0,
-    won: p.won || 0,
-    streak: p.streak || 0,
-    bestStreak: p.bestStreak || 0,
-    lastPlayedDate: p.lastPlayedDate || null,
-    lastPuzzleNum: p.lastPuzzleNum ?? null,
-    history: { ...p.history },
-  });
+  const normCount = (v) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const normalizeMain = (p) => {
+    const o = isPlainObj(p) ? p : {};
+    const played = normCount(o.played);
+    return {
+      played,
+      won: Math.min(played, normCount(o.won)),
+      streak: normCount(o.streak),
+      bestStreak: normCount(o.bestStreak),
+      lastPlayedDate: isStr(o.lastPlayedDate) && o.lastPlayedDate ? o.lastPlayedDate : null,
+      lastPuzzleNum: o.lastPuzzleNum ?? null,
+      history: isPlainObj(o.history) ? { ...o.history } : {},
+    };
+  };
 
   function setStorageScopeResolver(fn) {
     storageScopeResolver = typeof fn === 'function' ? fn : null;
@@ -4100,7 +4114,13 @@
   function _readDailyRecordsMap(preSaveRecord) {
     const { readCached: rc, normalizeMain: nm } = _msSt();
     const map = new Map();
-    if (typeof localStorage === 'undefined') return map;
+    let storage;
+    try {
+      storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (_) {
+      return map;
+    }
+    if (!storage) return map;
     const overrideId = _msIsPlainObj(preSaveRecord) ? preSaveRecord.gameId : null;
     for (const id of _MS_DAILY_GAME_IDS) {
       if (overrideId && id === overrideId) {
@@ -4113,7 +4133,7 @@
         rec = rc(key, nm)?.d || null;
       } else {
         try {
-          const raw = localStorage.getItem(key);
+          const raw = storage.getItem(key);
           if (raw) rec = JSON.parse(raw);
         } catch (_) {}
       }
@@ -13638,11 +13658,12 @@
   }
 
   function buildGameStatsData(gameId, stats, todayStatus) {
-    const played = Number(stats.played) || 0;
-    const won = Number(stats.won) || 0;
-    const winPct = played > 0 ? Math.round((won / played) * 100) : 0;
-    const streak = Number(stats.streak) || 0;
-    const bestStreak = Number(stats.bestStreak) || 0;
+    const s = stats && typeof stats === 'object' ? stats : {};
+    const played = Math.max(0, Math.floor(Number(s.played) || 0));
+    const won = Math.max(0, Math.floor(Number(s.won) || 0));
+    const winPct = played > 0 ? Math.min(100, Math.max(0, Math.round((won / played) * 100))) : 0;
+    const streak = Math.max(0, Math.floor(Number(s.streak) || 0));
+    const bestStreak = Math.max(0, Math.floor(Number(s.bestStreak) || 0));
 
     const isClueGame = CLUE_STATS_GAMES.has(gameId);
     const missedLabel = statsT('stats_missed', 'Missed');
@@ -13667,14 +13688,19 @@
       activeMeta?.gameId === gameId && Number(activeMeta.puzzleNum) > 0
         ? String(Number(activeMeta.puzzleNum))
         : '';
-    const history = stats.history || {};
+    const history =
+      s.history && typeof s.history === 'object' && !Array.isArray(s.history) ? s.history : {};
     const lk =
-      stats.lastPlayedDate === today && stats.lastPuzzleNum !== null
-        ? String(stats.lastPuzzleNum)
+      s.lastPlayedDate === today && s.lastPuzzleNum !== null && s.lastPuzzleNum !== undefined
+        ? String(s.lastPuzzleNum)
         : '';
+    const isEntryObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
     let todayResult =
-      (lk && !lk.startsWith('bit_') && history[lk]) ||
-      (activePuzzleKey && !activePuzzleKey.startsWith('bit_') && history[activePuzzleKey]) ||
+      (lk && !lk.startsWith('bit_') && isEntryObj(history[lk]) && history[lk]) ||
+      (activePuzzleKey &&
+        !activePuzzleKey.startsWith('bit_') &&
+        isEntryObj(history[activePuzzleKey]) &&
+        history[activePuzzleKey]) ||
       null;
     let totalDistributed = 0;
     let bestTimeSec = null;
@@ -13683,13 +13709,14 @@
     Object.keys(history).forEach((k) => {
       if (typeof k === 'string' && k.startsWith('bit_')) return;
       const entry = history[k];
-      if (!todayResult && entry?.date === today) todayResult = entry;
+      if (!isEntryObj(entry)) return;
+      if (!todayResult && entry.date === today) todayResult = entry;
       const bucket = classifyStatsBucket(gameId, entry);
       if (bucket && Object.prototype.hasOwnProperty.call(counts, bucket)) {
         counts[bucket]++;
         totalDistributed++;
       }
-      if (entry && (entry.won === true || entry.outcome === 'win')) {
+      if (entry.won === true || entry.outcome === 'win') {
         const t = Number(entry.solveTimeSec);
         if (Number.isFinite(t) && t > 0) {
           const sec = Math.round(t);
@@ -13699,7 +13726,7 @@
         }
       }
     });
-    const hasPlayedToday = stats.lastPlayedDate === today || Boolean(todayResult);
+    const hasPlayedToday = s.lastPlayedDate === today || Boolean(todayResult);
     const todayBucket = todayResult ? classifyStatsBucket(gameId, todayResult) : null;
     const avgTimeSec = timedWins > 0 ? Math.round(totalTimeSec / timedWins) : null;
 
@@ -13732,7 +13759,7 @@
       todayStatus,
       todayBucket,
       totalDistributed,
-      lastPuzzleNum: stats.lastPuzzleNum,
+      lastPuzzleNum: s.lastPuzzleNum ?? null,
       bestTimeSec,
       avgTimeSec,
       timedWins,
@@ -13776,7 +13803,8 @@
       };
     });
 
-    const winPct = totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0;
+    const winPct =
+      totalPlayed > 0 ? Math.min(100, Math.max(0, Math.round((totalWon / totalPlayed) * 100))) : 0;
     const streakMetrics = computeArcadeStreakMetrics(rawRecords, referenceDate);
     const arcadeStreak = streakMetrics.currentArcadeStreak;
     const bestArcadeStreak = streakMetrics.bestArcadeStreak;
@@ -14111,7 +14139,7 @@
     const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
     const defaultSelectedId =
       lobbyData.totalPlayed > 0
-        ? (lobbyData.games.find((g) => g.data.played > 0) || lobbyData.games[0]).id
+        ? (lobbyData.games.find((g) => g.data.played > 0) || lobbyData.games[0])?.id || null
         : null;
 
     lobbyModalState = {
@@ -14836,48 +14864,51 @@
       if (todayPuzzleNum > 0) {
         const benchResult =
           data.todayResult || new FootyStorage(gameId).getPuzzleResult(todayPuzzleNum, false);
-        fetchDailyBenchmark(gameId, todayPuzzleNum, { surface: 'stats_modal' }).then((bench) => {
-          if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
-          const benchEl =
-            $id('stats-community-benchmark') || modal.querySelector?.('#stats-community-benchmark');
-          if (!benchEl) return;
-          const html = renderCommunityBenchmarkHtml(bench, {
-            gameId,
-            puzzleNum: todayPuzzleNum,
-            score: benchResult?.score,
-            maxScore: benchResult?.maxScore,
-          });
-          if (!html) return;
-          benchEl.innerHTML = html;
-          benchEl.classList?.remove('hidden');
-          trackEvent('community_benchmark_render', {
-            gameId,
-            puzzleNum: todayPuzzleNum,
-            surface: 'stats_modal',
-            reason: bench.ready ? 'ready' : 'low_sample',
-            method: bench._fromCache ? 'cache_hit' : 'network',
-            locale: lang,
-          });
+        fetchDailyBenchmark(gameId, todayPuzzleNum, { surface: 'stats_modal' })
+          .then((bench) => {
+            if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
+            const benchEl =
+              $id('stats-community-benchmark') ||
+              modal.querySelector?.('#stats-community-benchmark');
+            if (!benchEl) return;
+            const html = renderCommunityBenchmarkHtml(bench, {
+              gameId,
+              puzzleNum: todayPuzzleNum,
+              score: benchResult?.score,
+              maxScore: benchResult?.maxScore,
+            });
+            if (!html) return;
+            benchEl.innerHTML = html;
+            benchEl.classList?.remove('hidden');
+            trackEvent('community_benchmark_render', {
+              gameId,
+              puzzleNum: todayPuzzleNum,
+              surface: 'stats_modal',
+              reason: bench.ready ? 'ready' : 'low_sample',
+              method: bench._fromCache ? 'cache_hit' : 'network',
+              locale: lang,
+            });
 
-          if (bench.ready && data.totalDistributed > 0 && Number(bench.maxScore) > 0) {
-            const legendEl =
-              $id('stats-community-avg-legend') ||
-              modal.querySelector?.('#stats-community-avg-legend');
-            legendEl?.classList?.remove('hidden');
-            const barsWrap = $id('stats-bars-wrap') || modal.querySelector?.('#stats-bars-wrap');
-            if (barsWrap && typeof document.createElement === 'function') {
-              const ratio = Math.max(
-                0.12,
-                Math.min(0.94, Number(bench.avgScore) / Number(bench.maxScore))
-              );
-              const marker = $el('div');
-              marker.className = 'fa-stats-avg-marker';
-              marker.setAttribute('aria-hidden', 'true');
-              marker.style.left = `calc(3.975rem + (100% - 3.975rem) * ${ratio.toFixed(3)})`;
-              barsWrap.appendChild?.(marker);
+            if (bench.ready && data.totalDistributed > 0 && Number(bench.maxScore) > 0) {
+              const legendEl =
+                $id('stats-community-avg-legend') ||
+                modal.querySelector?.('#stats-community-avg-legend');
+              legendEl?.classList?.remove('hidden');
+              const barsWrap = $id('stats-bars-wrap') || modal.querySelector?.('#stats-bars-wrap');
+              if (barsWrap && typeof document.createElement === 'function') {
+                const ratio = Math.max(
+                  0.12,
+                  Math.min(0.94, Number(bench.avgScore) / Number(bench.maxScore))
+                );
+                const marker = $el('div');
+                marker.className = 'fa-stats-avg-marker';
+                marker.setAttribute('aria-hidden', 'true');
+                marker.style.left = `calc(3.975rem + (100% - 3.975rem) * ${ratio.toFixed(3)})`;
+                barsWrap.appendChild?.(marker);
+              }
             }
-          }
-        });
+          })
+          .catch(() => {});
       }
     }
   }

@@ -207,8 +207,6 @@ function createHarness(pathname, opts = {}) {
       href: `https://playmaker.best${pathname}`,
       search: '',
     },
-    localStorage,
-    sessionStorage: localStorage,
     addEventListener: () => {},
     removeEventListener: () => {},
     matchMedia: () => ({ matches: false }),
@@ -225,8 +223,6 @@ function createHarness(pathname, opts = {}) {
   const sandbox = {
     window: windowObj,
     document,
-    localStorage,
-    sessionStorage: localStorage,
     location: windowObj.location,
     navigator: windowObj.navigator,
     gtag: windowObj.gtag,
@@ -256,6 +252,28 @@ function createHarness(pathname, opts = {}) {
     Error,
     Promise,
   };
+  if (opts.throwingStorage) {
+    const makeStorageErr = () => {
+      const err = new Error('Access is denied for this document.');
+      err.name = 'SecurityError';
+      return err;
+    };
+    for (const target of [windowObj, sandbox]) {
+      for (const prop of ['localStorage', 'sessionStorage']) {
+        Object.defineProperty(target, prop, {
+          configurable: true,
+          get() {
+            throw makeStorageErr();
+          },
+        });
+      }
+    }
+  } else {
+    windowObj.localStorage = localStorage;
+    windowObj.sessionStorage = localStorage;
+    sandbox.localStorage = localStorage;
+    sandbox.sessionStorage = localStorage;
+  }
   windowObj.window = windowObj;
 
   vm.createContext(sandbox);
@@ -1245,6 +1263,93 @@ test('computeLobbyStatsData emits root-relative URLs and localized Spanish title
     'Top Fichajes',
     'top_transfers should render as Top Fichajes on Spanish routes'
   );
+});
+
+test('opens lobby and game statistics modals without error when storage throws SecurityError', () => {
+  const lobbyH = createHarness('/index.html', { throwingStorage: true });
+  lobbyH.fireDOMContentLoaded();
+  const lobbyBtn = lobbyH.document.getElementById('stats-btn');
+  assert.ok(lobbyBtn, '#stats-btn should mount on lobby even when storage is restricted');
+
+  assert.doesNotThrow(() => lobbyBtn.click(), 'opening lobby stats must not throw SecurityError');
+  const lobbyModal = lobbyH.document.getElementById('stats-modal');
+  assert.ok(
+    lobbyModal && !lobbyModal.classList.contains('hidden'),
+    '#stats-modal should open cleanly on lobby with restricted storage'
+  );
+  assert.ok(
+    lobbyModal.innerHTML.includes('Arcade Statistics'),
+    'lobby modal should render overview content when storage is restricted'
+  );
+  lobbyH.FootyUI.closeStatsModal();
+
+  const gameH = createHarness('/games/top_transfers.html', { throwingStorage: true });
+  gameH.fireDOMContentLoaded();
+  const gameBtn = gameH.document.getElementById('stats-btn');
+  assert.ok(gameBtn, '#stats-btn should mount on game page even when storage is restricted');
+
+  assert.doesNotThrow(() => gameBtn.click(), 'opening game stats must not throw SecurityError');
+  const gameModal = gameH.document.getElementById('stats-modal');
+  assert.ok(
+    gameModal && !gameModal.classList.contains('hidden'),
+    '#stats-modal should open cleanly on game page with restricted storage'
+  );
+  gameH.FootyUI.closeStatsModal();
+});
+
+test('handles corrupted localStorage stats records gracefully and clamps winPct to 0..100', () => {
+  const h = createHarness('/index.html');
+  const today = new Date().toISOString().slice(0, 10);
+
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 5,
+      won: 4,
+      streak: 2,
+      bestStreak: 3,
+      lastPlayedDate: today,
+      lastPuzzleNum: 150,
+      history: {
+        150: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today, solveTimeSec: 38 },
+        bad: null,
+        strEntry: 'corrupt',
+      },
+    })
+  );
+  h.localStorage.setItem('footy_v2_club_connect', 'null');
+  h.localStorage.setItem(
+    'footy_v2_top_scorers',
+    JSON.stringify({
+      played: -5,
+      won: 99,
+      streak: 'bad',
+      bestStreak: null,
+      lastPlayedDate: 123,
+      history: 'not-an-object',
+    })
+  );
+  h.localStorage.setItem('footy_v2_player_chain', '{broken json');
+
+  const summary = h.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(summary.totalPlayed, 5, 'corrupted negative played must clamp to 0');
+  assert.strictEqual(summary.totalWon, 4, 'corrupted won > played must clamp to played');
+  assert.strictEqual(summary.winPct, 80, 'overall lobby winPct must stay within 0..100');
+
+  const tsData = h.FootyUI.computeGameStatsData('top_scorers');
+  assert.strictEqual(tsData.played, 0);
+  assert.strictEqual(tsData.won, 0);
+  assert.strictEqual(tsData.winPct, 0);
+
+  assert.doesNotThrow(
+    () => h.FootyUI.openStatsModal('lobby'),
+    'opening lobby stats modal with corrupted storage records must not throw'
+  );
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal && !modal.classList.contains('hidden'), '#stats-modal should open cleanly');
+  assert.ok(modal.innerHTML.includes('80%'), 'lobby modal should display clamped 80% win rate');
+  assert.ok(!modal.innerHTML.includes('NaN'), 'lobby modal must never render NaN');
+  h.FootyUI.closeStatsModal();
 });
 
 console.log(`\nAll ${passed} tests passed!`);
