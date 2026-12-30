@@ -594,6 +594,65 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 )
                 guard.assert_no_errors(context=f"excluded-mode-{mode_name}")
 
+    def test_live_wins_10_unlock_plays_milestone_sfx_once(self) -> None:
+        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 900})
+        guard.allow_http_error(404, "/404.html")
+        page.add_init_script(
+            """(() => {
+                window.__playedSfxCues = [];
+                let _footySfx = undefined;
+                const wrapSfx = (sfx) => {
+                    if (sfx && typeof sfx.play === 'function' && !sfx.__playSpied) {
+                        const origPlay = sfx.play.bind(sfx);
+                        sfx.play = (cue) => {
+                            window.__playedSfxCues.push(cue);
+                            return origPlay(cue);
+                        };
+                        sfx.__playSpied = true;
+                    }
+                    return sfx;
+                };
+                Object.defineProperty(window, 'FootySfx', {
+                    configurable: true,
+                    get() {
+                        return _footySfx;
+                    },
+                    set(val) {
+                        _footySfx = wrapSfx(val);
+                    },
+                });
+            })();"""
+        )
+        _apply_local_storage(page, self.base_url, _seed_records_payload(include_9_wins=True))
+
+        page.goto(self.url_for("games/played_with.html"), wait_until="domcontentloaded")
+        _win_played_with_clue_one(page)
+
+        banner = page.locator("#fa-modal-milestone-banner")
+        expect(banner).to_be_visible(timeout=5000)
+        page.wait_for_function(
+            "() => (window.__playedSfxCues || []).includes('milestone')",
+            timeout=5000,
+        )
+
+        played_cues = page.evaluate("() => window.__playedSfxCues || []")
+        self.assertEqual(
+            played_cues.count("milestone"),
+            1,
+            f"Expected exactly one 'milestone' SFX cue on live wins_10 unlock, got {played_cues!r}",
+        )
+        self.assertNotIn(
+            "win",
+            played_cues,
+            f"Must not double-fire 'win' cue alongside 'milestone', got {played_cues!r}",
+        )
+        self.assertNotIn(
+            "streak",
+            played_cues,
+            f"Must not double-fire 'streak' cue alongside 'milestone', got {played_cues!r}",
+        )
+        guard.assert_no_errors(context="live-wins-10-milestone-sfx")
+
 
 if __name__ == "__main__":
     unittest.main()

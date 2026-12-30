@@ -2902,7 +2902,11 @@
     if (winDate && ISO_DATE_RE.test(winDate)) {
       const winGameId = win?.GAME_ID || '';
       const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
+      const today = new Date().toISOString().slice(0, 10);
+      const liveNum = game && hasValidNum ? getGamePuzzleNum(game, today) : 0;
+      const staleToday = winDate === today && liveNum > 0 && Math.floor(n) !== liveNum;
       if (
+        !staleToday &&
         (!winGameId || !gameId || winGameId === gameId) &&
         (!Number.isFinite(winPuzzleNum) ||
           winPuzzleNum <= 0 ||
@@ -2964,14 +2968,18 @@
     if (pathGid && gid && pathGid !== gid) return true;
     const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
     const today = new Date().toISOString().slice(0, 10);
-    const pDate =
-      pNum === permNum
-        ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
-          (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
-        : '';
-    if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) return pDate !== today;
     const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
-    return liveNum > 0 ? pNum !== liveNum : true;
+    if (liveNum > 0 && pNum !== liveNum) return true;
+    const win = typeof window < 'u' ? window : null;
+    const winNum = Number(win?.PUZZLE_NUMBER);
+    const winMatchesPerm =
+      !Number.isFinite(winNum) || winNum <= 0 || Math.floor(winNum) === permNum;
+    const pDate =
+      pNum === permNum && winMatchesPerm
+        ? (win && win.PUZZLE_DATE) || (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+        : '';
+    if (typeof pDate === 'string' && ISO_DATE_RE.test(pDate)) return pDate !== today;
+    return !(liveNum > 0);
   }
 
   // ── Module: src/footy-ui/js/catalog.js ──
@@ -6982,8 +6990,12 @@
   function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
     const today = _refDate(referenceDate);
     const w = typeof window < 'u' ? window : null;
-    const d = [extra?.puzzleDate, w?.PUZZLE_DATE].find(_isUtc);
-    if (d) return utcDayDiff(d, today) === 1;
+    if (_isUtc(extra?.puzzleDate)) return utcDayDiff(extra.puzzleDate, today) === 1;
+    if (_isUtc(w?.PUZZLE_DATE)) {
+      const diff = utcDayDiff(w.PUZZLE_DATE, today);
+      if (diff === 1) return true;
+      if (diff > 1) return false;
+    }
     const m = (w?.location?.pathname || '').match(/_d([1-9]\d*)\.html$/);
     if (m) return m[1] === '1';
     const liveNum = getGamePuzzleNum(gameId, today);
@@ -9151,15 +9163,20 @@
       leagueId = bodySlug || normalizeLeagueId(stripQH(path).match(LEAGUE_PATH_RE)?.[1]);
     }
 
+    const permNum = +(path.match(/_p(\d+)\.html$/)?.[1] || 0);
     let puzzleNum = +(
       ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/)?.[1] ||
-      path.match(/_p(\d+)\.html$/)?.[1] ||
+      permNum ||
       0
     );
     let puzzleId = 0;
     if (win) {
       puzzleNum = win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER < 'u' ? PUZZLE_NUMBER : puzzleNum);
       puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID < 'u' ? PUZZLE_ID : puzzleId);
+    }
+    if (permNum > 0 && +puzzleNum !== permNum) {
+      puzzleNum = permNum;
+      puzzleId = permNum;
     }
     puzzleId ||= puzzleNum;
     const al = win?.FootyLeagueMode?.active;
@@ -9673,9 +9690,15 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
+        const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
         preConsentQueue.push([
           eventName,
-          { ...params, ...resolveEventMeta(getActiveGameMetadata()) },
+          {
+            ...params,
+            ...resolveEventMeta(getActiveGameMetadata()),
+            ...(queuedUrl && { url: queuedUrl }),
+            locale: getActiveLocale(params),
+          },
           ts,
         ]);
         persistPreConsentQueue();
@@ -9688,12 +9711,11 @@
 
     if (!canDispatchAnalytics(1)) return;
 
-    if (isPageView && !isOff) {
+    const skipStartGuard = replayingPriorPreConsent || isOff;
+    if (isPageView && !skipStartGuard) {
       if (runtimeState.hasTrackedPageView) return;
       runtimeState.hasTrackedPageView = true;
     }
-
-    const skipStartGuard = replayingPriorPreConsent || isOff;
     if (isStart) {
       if (!skipStartGuard) {
         if (runtimeState.hasTrackedGameStart) return;
@@ -9730,10 +9752,15 @@
     const hintText = params.hintText ?? params.hint_text;
 
     let extraDetails = params.extraDetails || '';
-    const path = getPathname();
+    const priorPath =
+      replayingPriorPreConsent && params.url
+        ? safeTry(() => new URL(params.url, 'https://a').pathname, '')
+        : '';
+    const path = priorPath || getPathname();
+    const pathRoute = priorPath ? classifyNonGameRoute(priorPath) : meta.gameId;
     for (const [k, v] of [
-      ['guide', meta.gameId === 'guides' && pathSeg2(path)],
-      ['archive_date', meta.gameId === 'answers' && resolveArchiveDateSlug(path)],
+      ['guide', pathRoute === 'guides' && pathSeg2(path)],
+      ['archive_date', pathRoute === 'answers' && resolveArchiveDateSlug(path)],
       ['source', urlSource],
       ['method', params.method],
       ['hintType', hintType],
@@ -9745,7 +9772,9 @@
       }
     }
 
-    const cleanEventUrl = sanitizeAnalyticsUrl((isOff && params.url) || window.location.href);
+    const cleanEventUrl = sanitizeAnalyticsUrl(
+      (skipStartGuard && params.url) || window.location.href
+    );
 
     const payload = {
       type: 'event',
@@ -31962,6 +31991,78 @@
     return false;
   }
 
+  function resolveArcadeStreakMilestoneValue(opts, lastUpdate, curArcade) {
+    if (
+      Number.isFinite(opts?.arcadeStreakMilestone) &&
+      STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+    ) {
+      return Number(opts.arcadeStreakMilestone);
+    }
+    if (
+      lastUpdate &&
+      !lastUpdate.alreadyCounted &&
+      STREAK_MILESTONES.includes(lastUpdate.milestone)
+    ) {
+      return lastUpdate.milestone;
+    }
+    if (STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade) {
+      return curArcade;
+    }
+    return null;
+  }
+
+  function resolveMilestoneUnlocks({
+    opts,
+    activeLeague,
+    isArchivePath,
+    isPassAndPlaySession,
+    isRestore,
+    isWin,
+    resolvedStreak,
+    arcadeStreakMilestone,
+    lastArcadeUpdate,
+    consume = false,
+  }) {
+    const isYesterdayRepairUnlock = Boolean(
+      isArchivePath && lastArcadeUpdate?.repaired && !lastArcadeUpdate?.alreadyCounted
+    );
+    const allowMilestoneBanner =
+      !activeLeague && !isPassAndPlaySession && (!isArchivePath || isYesterdayRepairUnlock);
+    const explicitUnlocks = Array.isArray(opts?.newlyUnlockedMilestones)
+      ? opts.newlyUnlockedMilestones
+      : null;
+    const pendingUnlocks = explicitUnlocks
+      ? [...explicitUnlocks]
+      : allowMilestoneBanner && !isRestore
+        ? consume
+          ? consumeLastMilestoneUnlocks()
+          : getLastMilestoneUnlocks()
+        : [];
+    if (pendingUnlocks.length === 0 && allowMilestoneBanner) {
+      const exactStreakMilestone =
+        arcadeStreakMilestone &&
+        STREAK_MILESTONES.includes(arcadeStreakMilestone) &&
+        (explicitUnlocks === null || Number.isFinite(opts?.arcadeStreakMilestone))
+          ? arcadeStreakMilestone
+          : explicitUnlocks === null &&
+              !isArchivePath &&
+              isWin &&
+              STREAK_MILESTONES.includes(resolvedStreak)
+            ? resolvedStreak
+            : null;
+      if (exactStreakMilestone) {
+        pendingUnlocks.push({
+          id: `streak_${exactStreakMilestone}`,
+          category: 'streak',
+          target: exactStreakMilestone,
+          accent: 'amber',
+          icon: 'flame',
+        });
+      }
+    }
+    return { allowMilestoneBanner, pendingUnlocks };
+  }
+
   // ────────────────────────────────────────────────────────
   // 3. FootyModal — End-game modal (success / failure)
   // ────────────────────────────────────────────────────────
@@ -32934,11 +33035,18 @@
           if (typeof dailySnapshot?.completed === 'number')
             dailyCompleted = dailySnapshot.completed;
         } catch (_) {}
+        const today = todayStr();
+        const lastStreakUpdate = getLastArcadeStreakUpdate();
+        const arcadeStreakMetrics = computeArcadeStreakMetrics(dailyRecords, today);
+        const arcadeStreak = Math.max(
+          arcadeStreakMetrics.currentArcadeStreak,
+          lastStreakUpdate?.current || 0
+        );
         if (!skipConfetti) {
           const isSweepNow = Boolean(!activeLeague && dailySnapshot?.allCompleted);
           let playedDailySweep = false;
           if (isSweepNow) {
-            const sweepKey = `fa_daily_sweep_sfx_${todayStr()}`;
+            const sweepKey = `fa_daily_sweep_sfx_${today}`;
             let alreadyCelebrated = false;
             try {
               alreadyCelebrated = localStorage?.getItem(sweepKey) === '1';
@@ -32953,7 +33061,30 @@
           }
           if (!playedDailySweep) {
             const ui = (typeof window < 'u' ? window : globalThis)?.FootyUI;
-            if (isWin && STREAK_MILESTONE_TIERS.includes(resolvedStreak)) {
+            const resolvedArcadeStreakForSfx = Number.isFinite(opts.arcadeStreak)
+              ? Number(opts.arcadeStreak)
+              : arcadeStreak;
+            const earlyArcadeStreakMilestone = resolveArcadeStreakMilestoneValue(
+              opts,
+              lastStreakUpdate,
+              resolvedArcadeStreakForSfx
+            );
+            const earlyMilestoneState = resolveMilestoneUnlocks({
+              opts,
+              activeLeague,
+              isArchivePath,
+              isPassAndPlaySession,
+              isRestore,
+              isWin,
+              resolvedStreak,
+              arcadeStreakMilestone: earlyArcadeStreakMilestone,
+              lastArcadeUpdate: lastStreakUpdate,
+              consume: false,
+            });
+            const hasMilestoneUnlock =
+              earlyMilestoneState.allowMilestoneBanner &&
+              earlyMilestoneState.pendingUnlocks.length > 0;
+            if (hasMilestoneUnlock) {
               ui?.playSfx?.('milestone');
             } else if (isWin && resolvedStreak >= 2) {
               ui?.playSfx?.('streak');
@@ -32963,13 +33094,6 @@
           }
         }
         const isReturningPlayer = totalPlayed > 1;
-        const today = todayStr();
-        const lastStreakUpdate = getLastArcadeStreakUpdate();
-        const arcadeStreakMetrics = computeArcadeStreakMetrics(dailyRecords, today);
-        const arcadeStreak = Math.max(
-          arcadeStreakMetrics.currentArcadeStreak,
-          lastStreakUpdate?.current || 0
-        );
         const playedDates = new Set();
         for (const rec of dailyRecords) collectPlayedDatesFromRecord(rec, playedDates);
         let earliestPriorDate = null;
@@ -33329,17 +33453,7 @@
             : (lastUpdate?.freezes ?? metrics.freezes);
         const maxFreezes = metrics.maxFreezes || 2;
         if (!isRollover) {
-          arcadeStreakMilestone =
-            Number.isFinite(opts.arcadeStreakMilestone) &&
-            STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
-              ? Number(opts.arcadeStreakMilestone)
-              : lastUpdate &&
-                  !lastUpdate.alreadyCounted &&
-                  STREAK_MILESTONES.includes(lastUpdate.milestone)
-                ? lastUpdate.milestone
-                : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
-                  ? curArcade
-                  : null;
+          arcadeStreakMilestone = resolveArcadeStreakMilestoneValue(opts, lastUpdate, curArcade);
         }
 
         const showModalRepairStrip = Boolean(
@@ -35347,42 +35461,18 @@
           }
 
           let milestoneEl = $id('fa-modal-milestone-banner');
-          const isYesterdayRepairUnlock = Boolean(
-            isArchivePath &&
-            getLastArcadeStreakUpdate()?.repaired &&
-            !getLastArcadeStreakUpdate()?.alreadyCounted
-          );
-          const allowMilestoneBanner = !activeLeague && (!isArchivePath || isYesterdayRepairUnlock);
-          const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
-            ? opts.newlyUnlockedMilestones
-            : null;
-          const pendingUnlocks = explicitUnlocks
-            ? [...explicitUnlocks]
-            : allowMilestoneBanner && !isRestore
-              ? consumeLastMilestoneUnlocks()
-              : [];
-          if (pendingUnlocks.length === 0 && allowMilestoneBanner) {
-            const exactStreakMilestone =
-              arcadeStreakMilestone &&
-              STREAK_MILESTONES.includes(arcadeStreakMilestone) &&
-              (explicitUnlocks === null || Number.isFinite(opts.arcadeStreakMilestone))
-                ? arcadeStreakMilestone
-                : explicitUnlocks === null &&
-                    !isArchivePath &&
-                    isWin &&
-                    STREAK_MILESTONES.includes(resolvedStreak)
-                  ? resolvedStreak
-                  : null;
-            if (exactStreakMilestone) {
-              pendingUnlocks.push({
-                id: `streak_${exactStreakMilestone}`,
-                category: 'streak',
-                target: exactStreakMilestone,
-                accent: 'amber',
-                icon: 'flame',
-              });
-            }
-          }
+          const { allowMilestoneBanner, pendingUnlocks } = resolveMilestoneUnlocks({
+            opts,
+            activeLeague,
+            isArchivePath,
+            isPassAndPlaySession,
+            isRestore,
+            isWin,
+            resolvedStreak,
+            arcadeStreakMilestone,
+            lastArcadeUpdate: getLastArcadeStreakUpdate(),
+            consume: true,
+          });
           if (pendingUnlocks.length > 0 && allowMilestoneBanner) {
             const primary = pendingUnlocks[0];
             const copy = getMilestoneCopy(primary, {

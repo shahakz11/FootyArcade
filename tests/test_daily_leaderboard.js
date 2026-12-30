@@ -2853,8 +2853,9 @@ async function run() {
     assert.strictEqual(fullRes.code, 'league_full');
   });
 
-  await test('GAS Private Leagues: filters Daily/Weekly standings including out-of-top-50 and 0-pt members, caches 60s, and reflects nickname/score updates with zero extra member writes', () => {
-    const { ctx, post, get, sheetReadCounts, sheetWriteCounts, cacheTtls } = createGasSandbox();
+  await test('GAS Private Leagues: filters Daily/Weekly standings including out-of-top-50 and 0-pt members, caches 60s, and syncs nickname changes while skipping unchanged member writes', () => {
+    const { ctx, post, get, sheets, sheetReadCounts, sheetWriteCounts, cacheTtls } =
+      createGasSandbox();
     const doc = ctx.getActiveSpreadsheetAndPersistId_();
     const todayUtc = new Date().toISOString().slice(0, 10);
     const threeDaysAgoUtc = new Date(Date.now() - 3 * 86400 * 1000).toISOString().slice(0, 10);
@@ -2982,8 +2983,8 @@ async function run() {
     assert.strictEqual(weekly.entries[0].nickname, 'Samira');
     assert.strictEqual(weekly.entries[0].totalPoints, 80);
 
-    // Updating Alex's nickname + score via submit_daily_leaderboard_score updates private league
-    // with ZERO extra writes to Private_League_Members
+    // Updating Alex's nickname + score via submit_daily_leaderboard_score syncs Private_League_Members
+    // once so the new nickname persists past 14-day Daily_Leaderboard_Entries pruning
     const memberWritesBefore = sheetWriteCounts.get('Private_League_Members') || 0;
     post({
       type: 'submit_daily_leaderboard_score',
@@ -2995,7 +2996,15 @@ async function run() {
         { gameId: 'top_scorers', score: 10, maxScore: 10 },
       ],
     });
-    assert.strictEqual(sheetWriteCounts.get('Private_League_Members') || 0, memberWritesBefore);
+    assert.strictEqual(
+      sheetWriteCounts.get('Private_League_Members') || 0,
+      memberWritesBefore + 1,
+      'Nickname change during score submit must persist to Private_League_Members'
+    );
+    const alexMemberRow = sheets
+      .get('Private_League_Members')
+      ._rows.find((r) => String(r[1]) === 'p_alex_01');
+    assert.strictEqual(alexMemberRow[2], 'AlexTheGreat');
 
     const dailyAfterSync = get({
       action: 'get_daily_leaderboard',
@@ -3011,6 +3020,21 @@ async function run() {
     assert.strictEqual(dailyAfterSync.entries[0].nickname, 'AlexTheGreat');
     assert.strictEqual(dailyAfterSync.entries[0].totalPoints, 190);
     assert.strictEqual(dailyAfterSync.entries[0].gamesCompleted, 2);
+
+    // Subsequent score submission with the SAME nickname performs ZERO extra Private_League_Members writes
+    const memberWritesAfterRename = sheetWriteCounts.get('Private_League_Members') || 0;
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_alex_01',
+      nickname: 'AlexTheGreat',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'club_connect', score: 2, maxScore: 5, won: true }],
+    });
+    assert.strictEqual(
+      sheetWriteCounts.get('Private_League_Members') || 0,
+      memberWritesAfterRename,
+      'Unchanged nickname score submit must incur zero extra Private_League_Members writes'
+    );
   });
 
   await test('GAS Private Leagues: prunes inactive leagues older than 90 days and keeps active ones', () => {
@@ -8434,6 +8458,387 @@ async function run() {
       toHostLookup(sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', memberPid)),
       { hit: false, found: false, value: undefined }
     );
+  });
+
+  await test('GAS Private Leagues: nickname edit with updateNicknameOnly: false persists in Private_League_Members after 14-day pruning and preserves unchanged submit v4 read budgets', () => {
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const { ctx, post, get, sheets, cacheStore, v4Calls, sheetReadCounts } = sb;
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // Create League A as p_edit_user, and League B as another host that p_edit_user joins
+    const leagueA = post({
+      type: 'create_private_league',
+      participantId: 'p_edit_user',
+      nickname: 'OrigNick',
+      leagueName: 'Edit Sync A',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 7, maxScore: 10 }],
+    });
+    assert.strictEqual(leagueA.status, 'success');
+    const codeA = leagueA.league.code;
+
+    const leagueB = post({
+      type: 'create_private_league',
+      participantId: 'p_other_host',
+      nickname: 'OtherHost',
+      leagueName: 'Edit Sync B',
+    });
+    assert.strictEqual(leagueB.status, 'success');
+    const codeB = leagueB.league.code;
+
+    const joinedB = post({
+      type: 'join_private_league',
+      participantId: 'p_edit_user',
+      nickname: 'OrigNick',
+      leagueCode: codeB,
+    });
+    assert.strictEqual(joinedB.status, 'success');
+
+    // Warm daily & weekly caches for both leagues
+    for (const code of [codeA, codeB]) {
+      for (const period of ['daily', 'weekly']) {
+        const res = get({
+          action: 'get_daily_leaderboard',
+          period,
+          leagueCode: code,
+          participantId: 'p_edit_user',
+        });
+        assert.strictEqual(res.status, 'success');
+        assert.strictEqual(res.me.nickname, 'OrigNick');
+      }
+    }
+
+    // Player has played today, so client sends updateNicknameOnly: false with today's entries
+    const renameRes = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_edit_user',
+      nickname: 'EditedNick',
+      utcDate: todayUtc,
+      updateNicknameOnly: false,
+      entries: [{ gameId: 'top_transfers', score: 7, maxScore: 10 }],
+    });
+    assert.strictEqual(renameRes.status, 'success');
+
+    // Both active Private_League_Members rows must be updated to EditedNick
+    const memberRowsAfter = sheets
+      .get('Private_League_Members')
+      ._rows.slice(1)
+      .filter((r) => String(r[1]) === 'p_edit_user' && String(r[4]) === 'active');
+    assert.strictEqual(memberRowsAfter.length, 2);
+    for (const row of memberRowsAfter) {
+      assert.strictEqual(row[2], 'EditedNick');
+    }
+
+    // Both leagues' daily & weekly caches must be invalidated
+    for (const code of [codeA, codeB]) {
+      assert.strictEqual(cacheStore.has(`priv_league_v1_${code}_daily_${todayUtc}`), false);
+      assert.strictEqual(cacheStore.has(`priv_league_v1_${code}_weekly_${todayUtc}`), false);
+    }
+
+    // Unchanged score submission must run 0 Private_League_Members reads & 0 writes
+    v4Calls.length = 0;
+    sheetReadCounts.clear();
+    const unchangedRes = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_edit_user',
+      nickname: 'EditedNick',
+      utcDate: todayUtc,
+      updateNicknameOnly: false,
+      entries: [{ gameId: 'top_scorers', score: 9, maxScore: 10 }],
+    });
+    assert.strictEqual(unchangedRes.status, 'success');
+    const memberV4Calls = v4Calls.filter(
+      (c) =>
+        String(c.range || '').includes('Private_League_Members') ||
+        (c.ranges || []).some((r) => String(r).includes('Private_League_Members')) ||
+        (c.data || []).some((d) => String(d.range || '').includes('Private_League_Members'))
+    );
+    assert.strictEqual(
+      memberV4Calls.length,
+      0,
+      'Unchanged score submit must execute 0 Sheets v4 calls on Private_League_Members'
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      0,
+      'Unchanged score submit must execute 0 SpreadsheetApp reads on Private_League_Members'
+    );
+
+    // Prune Daily_Leaderboard_Entries > 14 days later; EditedNick must still persist in both leagues
+    const twentyDaysLaterMs = Date.now() + 20 * 86400 * 1000;
+    const pruneRes = ctx.pruneExpiredDailyLeaderboardEntries(twentyDaysLaterMs);
+    assert.ok(pruneRes.pruned >= 2, 'Expected Daily_Leaderboard_Entries rows to be pruned');
+    assert.strictEqual(
+      sheets.get('Daily_Leaderboard_Entries')._rows.length,
+      1,
+      'Only header row should remain in Daily_Leaderboard_Entries after pruning'
+    );
+
+    for (const code of [codeA, codeB]) {
+      cacheStore.delete(`priv_league_v1_${code}_daily_${todayUtc}`);
+      const postPrune = get({
+        action: 'get_daily_leaderboard',
+        period: 'daily',
+        leagueCode: code,
+        participantId: 'p_edit_user',
+      });
+      assert.strictEqual(postPrune.status, 'success');
+      assert.strictEqual(
+        postPrune.me.nickname,
+        'EditedNick',
+        `Expected EditedNick to survive 14-day pruning in league ${code}`
+      );
+    }
+  });
+
+  await test('GAS Private Leagues: create & join sync nicknames across all active leagues (with & without entries), update Joined At, invalidate caches, and preserve v4 read budgets', () => {
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const { ctx, post, get, sheets, cacheStore, v4Calls } = sb;
+    const nowMs = Date.now();
+    const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
+    const olderIso = new Date(nowMs - 2 * 3600 * 1000).toISOString();
+
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    ctx.ensurePrivateLeaguesSheet_(doc);
+    ctx.ensurePrivateLeagueMembersSheet_(doc);
+
+    // Seed an older Daily_Leaderboard_Entries row under NickV1
+    lbSheet.appendRow([
+      "'" + todayUtc,
+      'p_multi_sync',
+      'NickV1',
+      'top_transfers',
+      6,
+      10,
+      60,
+      olderIso,
+    ]);
+
+    // Track lock state on Sheets v4 reads
+    let lockHeld = false;
+    const origAcquire = ctx.acquireSheetWriteLock_;
+    const origRelease = ctx.releaseSheetWriteLock_;
+    const taggedV4Reads = [];
+    const origBatchGet = ctx.Sheets.Spreadsheets.Values.batchGet;
+    const origGet = ctx.Sheets.Spreadsheets.Values.get;
+    ctx.acquireSheetWriteLock_ = (...args) => {
+      const res = origAcquire(...args);
+      if (res && res.acquired) lockHeld = true;
+      return res;
+    };
+    ctx.releaseSheetWriteLock_ = (...args) => {
+      lockHeld = false;
+      return origRelease(...args);
+    };
+    ctx.Sheets.Spreadsheets.Values.batchGet = (id, params) => {
+      taggedV4Reads.push({
+        method: 'batchGet',
+        lockHeld,
+        ranges: Array.from((params && params.ranges) || []),
+      });
+      return origBatchGet(id, params);
+    };
+    ctx.Sheets.Spreadsheets.Values.get = (id, range) => {
+      taggedV4Reads.push({ method: 'get', lockHeld, range: String(range || '') });
+      return origGet(id, range);
+    };
+
+    // 1. Create League 1 as NickV1, plus create & leave League Left (inactive row must stay untouched)
+    const l1 = post({
+      type: 'create_private_league',
+      participantId: 'p_multi_sync',
+      nickname: 'NickV1',
+      leagueName: 'Sync League 1',
+    });
+    const code1 = l1.league.code;
+
+    const lLeft = post({
+      type: 'create_private_league',
+      participantId: 'p_multi_sync',
+      nickname: 'NickV1',
+      leagueName: 'Left League',
+    });
+    const codeLeft = lLeft.league.code;
+    post({
+      type: 'leave_private_league',
+      participantId: 'p_multi_sync',
+      leagueCode: codeLeft,
+    });
+
+    // Warm League 1 daily & weekly caches, then inject a stale empty per-participant cache
+    get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code1,
+      participantId: 'p_multi_sync',
+    });
+    get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: code1,
+      participantId: 'p_multi_sync',
+    });
+    assert.ok(cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`));
+    assert.ok(cacheStore.has(`priv_league_v1_${code1}_weekly_${todayUtc}`));
+    cacheStore.set('priv_league_v1_member_p_multi_sync', '[]');
+
+    // 2. Create League 2 as NickV2 with EMPTY entries: must sync League 1, update Joined At,
+    //    invalidate League 1 caches, bypass stale empty member cache, and run 0 extra member reads
+    taggedV4Reads.length = 0;
+    v4Calls.length = 0;
+    const l2 = post({
+      type: 'create_private_league',
+      participantId: 'p_multi_sync',
+      nickname: 'NickV2',
+      leagueName: 'Sync League 2',
+      utcDate: todayUtc,
+      entries: [],
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(l2.status, 'success');
+    const code2 = l2.league.code;
+
+    // Only 1 in-lock batchGet (Leagues + Members) and 0 post-lock batchGet; 1 post-lock get (Daily_Leaderboard_Entries)
+    const createPostLockReads = taggedV4Reads.filter((r) => !r.lockHeld);
+    assert.strictEqual(
+      createPostLockReads.filter((r) => r.method === 'batchGet').length,
+      0,
+      'create_private_league with empty entries must execute 0 post-lock batchGet calls'
+    );
+    assert.strictEqual(
+      createPostLockReads.filter((r) => r.method === 'get').length,
+      1,
+      'create_private_league with empty entries must execute 1 post-lock Values.get (Daily_Leaderboard_Entries)'
+    );
+    assert.strictEqual(
+      taggedV4Reads.filter((r) => r.lockHeld).length,
+      1,
+      'create_private_league must incur 0 extra in-lock reads for nickname sync'
+    );
+
+    // League 1 daily & weekly caches must be invalidated immediately even with empty entries
+    assert.strictEqual(cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`), false);
+    assert.strictEqual(cacheStore.has(`priv_league_v1_${code1}_weekly_${todayUtc}`), false);
+
+    // League 1 member row must have NickV2 and Joined At > olderIso, so older NickV1 daily row doesn't override it
+    const l1RowAfterCreate = sheets
+      .get('Private_League_Members')
+      ._rows.find((r) => r[0] === code1 && r[1] === 'p_multi_sync');
+    assert.strictEqual(l1RowAfterCreate[2], 'NickV2');
+    assert.ok(Date.parse(String(l1RowAfterCreate[3])) > Date.parse(olderIso));
+
+    const l1SnapAfterCreate = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code1,
+      participantId: 'p_multi_sync',
+    });
+    assert.strictEqual(l1SnapAfterCreate.me.nickname, 'NickV2');
+    assert.strictEqual(l1SnapAfterCreate.me.totalPoints, 60);
+
+    // 3. Join League 3 (created by another host) as NickV3 with EMPTY entries
+    const l3 = post({
+      type: 'create_private_league',
+      participantId: 'p_host_3',
+      nickname: 'HostThree',
+      leagueName: 'Sync League 3',
+    });
+    const code3 = l3.league.code;
+
+    // Warm League 1 & League 2 caches
+    get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code1,
+      participantId: 'p_multi_sync',
+    });
+    get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code2,
+      participantId: 'p_multi_sync',
+    });
+    assert.ok(cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`));
+    assert.ok(cacheStore.has(`priv_league_v1_${code2}_daily_${todayUtc}`));
+
+    taggedV4Reads.length = 0;
+    const j3 = post({
+      type: 'join_private_league',
+      participantId: 'p_multi_sync',
+      nickname: 'NickV3',
+      leagueCode: code3,
+      utcDate: todayUtc,
+      entries: [],
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(j3.status, 'success');
+    assert.strictEqual(
+      taggedV4Reads.filter((r) => r.lockHeld).length,
+      1,
+      'join_private_league must incur 0 extra in-lock reads for nickname sync'
+    );
+    assert.strictEqual(cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`), false);
+    assert.strictEqual(cacheStore.has(`priv_league_v1_${code2}_daily_${todayUtc}`), false);
+
+    for (const code of [code1, code2, code3]) {
+      const mRow = sheets
+        .get('Private_League_Members')
+        ._rows.find((r) => r[0] === code && r[1] === 'p_multi_sync');
+      assert.strictEqual(
+        mRow[2],
+        'NickV3',
+        `Expected NickV3 in Private_League_Members for ${code}`
+      );
+      const snap = get({
+        action: 'get_daily_leaderboard',
+        period: 'daily',
+        leagueCode: code,
+        participantId: 'p_multi_sync',
+      });
+      assert.strictEqual(snap.me.nickname, 'NickV3', `Expected NickV3 in snapshot for ${code}`);
+    }
+
+    // 4. Rejoin League 3 (alreadyMember: true) as NickV4 WITH entries -> 0 post-lock reads and all 3 leagues synced
+    taggedV4Reads.length = 0;
+    const j3WithEntries = post({
+      type: 'join_private_league',
+      participantId: 'p_multi_sync',
+      nickname: 'NickV4',
+      leagueCode: code3,
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_scorers', score: 9, maxScore: 10 }],
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(j3WithEntries.status, 'success');
+    assert.strictEqual(j3WithEntries.alreadyMember, true);
+    assert.strictEqual(j3WithEntries.snapshot.me.nickname, 'NickV4');
+    assert.strictEqual(
+      taggedV4Reads.filter((r) => !r.lockHeld).length,
+      0,
+      'join_private_league with entries must execute 0 post-lock Sheets v4 reads'
+    );
+
+    for (const code of [code1, code2, code3]) {
+      const mRow = sheets
+        .get('Private_League_Members')
+        ._rows.find((r) => r[0] === code && r[1] === 'p_multi_sync');
+      assert.strictEqual(mRow[2], 'NickV4');
+      const snap = get({
+        action: 'get_daily_leaderboard',
+        period: 'daily',
+        leagueCode: code,
+        participantId: 'p_multi_sync',
+      });
+      assert.strictEqual(snap.me.nickname, 'NickV4');
+    }
+
+    // Inactive ('left') row must remain untouched
+    const leftRow = sheets
+      .get('Private_League_Members')
+      ._rows.find((r) => r[0] === codeLeft && r[1] === 'p_multi_sync');
+    assert.strictEqual(leftRow[4], 'left');
+    assert.strictEqual(leftRow[2], 'NickV1', 'Inactive left member row must not be modified');
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
