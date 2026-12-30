@@ -4025,6 +4025,100 @@ jobs:
             "auto-update-prs.yml must preserve single-PR pull_request labeled trigger",
         )
 
+    def test_auto_update_prs_workflow_recovery_triggers_and_prioritization(self):
+        auto_update_path = WORKFLOWS_DIR / "auto-update-prs.yml"
+        workflow_text = auto_update_path.read_text(encoding="utf-8")
+
+        # Recovery triggers: workflow_run (CI + Deploy only, never self-triggering) and 30-min schedule
+        on_start = workflow_text.index("\non:\n")
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[on_start:jobs_start]
+
+        self.assertIn(
+            "workflow_run:",
+            top_level_block,
+            "auto-update-prs.yml must define a workflow_run recovery trigger",
+        )
+        self.assertIn(
+            "CI — Tests & Builds",
+            top_level_block,
+            "auto-update-prs.yml workflow_run must trigger on 'CI — Tests & Builds'",
+        )
+        self.assertIn(
+            "Deploy Playmaker to Firebase Hosting",
+            top_level_block,
+            "auto-update-prs.yml workflow_run must trigger on 'Deploy Playmaker to Firebase Hosting'",
+        )
+        self.assertNotIn(
+            "Auto-Update Open PRs",
+            top_level_block,
+            "auto-update-prs.yml must not self-trigger on its own workflow_run completions",
+        )
+        self.assertIn(
+            "completed",
+            top_level_block,
+            "auto-update-prs.yml workflow_run must listen on completed runs",
+        )
+        self.assertIn(
+            "schedule:",
+            top_level_block,
+            "auto-update-prs.yml must define a schedule fallback trigger",
+        )
+        self.assertIn(
+            "*/30 * * * *",
+            top_level_block,
+            "auto-update-prs.yml schedule trigger must run every 30 minutes (*/30 * * * *)",
+        )
+        self.assertIn(
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            top_level_block,
+            "auto-update-prs.yml must disable cancel-in-progress for bulk triggers while keeping per-PR concurrency",
+        )
+
+        # Job condition must restrict workflow_run to successful runs
+        self.assertIn(
+            "github.event.workflow_run.conclusion == 'success'",
+            workflow_text,
+            "auto-update-prs.yml must filter workflow_run runs to conclusion == 'success'",
+        )
+
+        # Pool-budget guard must cover push, workflow_run, and schedule (excluding workflow_dispatch and pull_request)
+        self.assertRegex(
+            workflow_text,
+            r"\['push',\s*'workflow_run',\s*'schedule'\]\.includes\(\s*context\.eventName\s*\)",
+            "auto-update-prs.yml must enforce MAX_ACTIVE_WORKFLOW_RUNS on push, workflow_run, and schedule",
+        )
+
+        # Passing-check prioritization across the three required gates via checks.listForRef
+        self.assertIn(
+            "checks?.listForRef",
+            workflow_text,
+            "auto-update-prs.yml must inspect required check runs via github.rest.checks.listForRef",
+        )
+        for required_gate in (
+            "CI Gate (All Tests & Builds)",
+            "Lint Gate (All Checks)",
+            "Deploy PR Verification Gate",
+        ):
+            self.assertIn(
+                required_gate,
+                workflow_text,
+                f"auto-update-prs.yml must prioritize PRs passing {required_gate!r}",
+            )
+
+        # AGENTS.md documents recovery triggers, prioritization, and local test command
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            "workflow_run",
+            "*/30 * * * *",
+            "tests/test_auto_update_prs.js",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} in PR Auto-Update & Auto-Merge Workflow",
+            )
+
     def test_deploy_workflow_enforces_full_history_checkout_and_scoped_actions_read(self):
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
 

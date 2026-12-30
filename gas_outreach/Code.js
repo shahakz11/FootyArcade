@@ -1402,13 +1402,16 @@ function scanHeaderRowPositions_(sheet, targetSet) {
  * - If any OUTREACH_ATTRIBUTION_HEADERS exist in row 1, inserts only the missing header count
  *   immediately before the earliest attribution column so attribution data is shifted intact.
  */
-function migrateAndEnsureFollowUpHeaders_(sheet) {
+function migrateAndEnsureFollowUpHeaders_(sheet, migrationState) {
   if (!sheet) {
     return { threadIdCol: null, followupStageCol: null, nextActionDateCol: null };
   }
 
   if (sheet.getLastRow() === 0) {
     writeMatrixToSheetSafe_(sheet, 1, 1, [HEADERS]);
+    if (migrationState && typeof migrationState === 'object') {
+      migrationState.changed = true;
+    }
     return {
       threadIdCol: COL_THREAD_ID,
       followupStageCol: COL_FOLLOWUP_STAGE,
@@ -1463,6 +1466,9 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
         .setFontWeight('bold')
         .setHorizontalAlignment('center');
     }
+    if (migrationState && typeof migrationState === 'object') {
+      migrationState.changed = true;
+    }
     return resolveFollowUpColumns_(sheet);
   }
 
@@ -1504,6 +1510,9 @@ function migrateAndEnsureFollowUpHeaders_(sheet) {
       .setFontColor('#39FF14')
       .setFontWeight('bold')
       .setHorizontalAlignment('center');
+  }
+  if (migrationState && typeof migrationState === 'object') {
+    migrationState.changed = true;
   }
 
   return resolveFollowUpColumns_(sheet);
@@ -3873,11 +3882,17 @@ function setupSheetTab(tabName, leads, options) {
     sheet = ss.insertSheet(tabName);
   }
 
+  let headersWrittenOrMigrated = false;
   if (!dryRun) {
     if (sheet.getLastRow() === 0) {
       sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+      headersWrittenOrMigrated = true;
     } else {
-      migrateAndEnsureFollowUpHeaders_(sheet);
+      const migrationState = { changed: false };
+      migrateAndEnsureFollowUpHeaders_(sheet, migrationState);
+      if (migrationState.changed) {
+        headersWrittenOrMigrated = true;
+      }
     }
   }
 
@@ -3923,6 +3938,7 @@ function setupSheetTab(tabName, leads, options) {
   }
 
   const rowsToAppend = [];
+  const pendingCellUpdates = [];
   let added = 0;
   let updated = 0;
   let preserved = 0;
@@ -4004,28 +4020,28 @@ function setupSheetTab(tabName, leads, options) {
     if (hasChanges && existing.rowIndex > 1) {
       if (!dryRun) {
         if (shouldDowngradeStatus) {
-          sheet.getRange(existing.rowIndex, statusCol).setValue('NEEDS_FALLBACK');
+          pendingCellUpdates.push({
+            rowIndex: existing.rowIndex,
+            col: statusCol,
+            value: 'NEEDS_FALLBACK',
+          });
           existing.row[statusCol - 1] = 'NEEDS_FALLBACK';
         }
         if (shouldRefreshCompany) {
-          sheet.getRange(existing.rowIndex, companyCol).setValue(nextCompany);
+          pendingCellUpdates.push({
+            rowIndex: existing.rowIndex,
+            col: companyCol,
+            value: nextCompany,
+          });
           existing.row[companyCol - 1] = nextCompany;
         }
-        sheet.getRange(existing.rowIndex, categoryCol).setValue(nextCategory);
-        if (
-          fallbackUrlCol === fallbackChannelCol + 1 &&
-          subjectCol === fallbackChannelCol + 2 &&
-          bodyCol === fallbackChannelCol + 3
-        ) {
-          sheet
-            .getRange(existing.rowIndex, fallbackChannelCol, 1, 4)
-            .setValues([[nextFallbackChannel, nextFallbackUrl, nextSubject, nextBody]]);
-        } else {
-          sheet.getRange(existing.rowIndex, fallbackChannelCol).setValue(nextFallbackChannel);
-          sheet.getRange(existing.rowIndex, fallbackUrlCol).setValue(nextFallbackUrl);
-          sheet.getRange(existing.rowIndex, subjectCol).setValue(nextSubject);
-          sheet.getRange(existing.rowIndex, bodyCol).setValue(nextBody);
-        }
+        pendingCellUpdates.push(
+          { rowIndex: existing.rowIndex, col: categoryCol, value: nextCategory },
+          { rowIndex: existing.rowIndex, col: fallbackChannelCol, value: nextFallbackChannel },
+          { rowIndex: existing.rowIndex, col: fallbackUrlCol, value: nextFallbackUrl },
+          { rowIndex: existing.rowIndex, col: subjectCol, value: nextSubject },
+          { rowIndex: existing.rowIndex, col: bodyCol, value: nextBody }
+        );
         existing.row[categoryCol - 1] = nextCategory;
         existing.row[fallbackChannelCol - 1] = nextFallbackChannel;
         existing.row[fallbackUrlCol - 1] = nextFallbackUrl;
@@ -4039,50 +4055,67 @@ function setupSheetTab(tabName, leads, options) {
   }
 
   if (!dryRun) {
+    if (pendingCellUpdates.length > 0) {
+      writeSparseCellUpdatesBatched_(sheet, pendingCellUpdates);
+    }
+
+    let appendedStartRow = null;
     if (rowsToAppend.length > 0) {
-      const startRow = Math.max(sheet.getLastRow(), 1) + 1;
+      appendedStartRow = Math.max(sheet.getLastRow(), 1) + 1;
       sheet
-        .getRange(startRow, 1, rowsToAppend.length, rowsToAppend[0].length)
+        .getRange(appendedStartRow, 1, rowsToAppend.length, rowsToAppend[0].length)
         .setValues(rowsToAppend);
     }
 
-    // Format header row
-    const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
-    headerRange
-      .setBackground('#0E0E0E')
-      .setFontColor('#39FF14')
-      .setFontWeight('bold')
-      .setHorizontalAlignment('center');
+    const shouldFormatTab = !existedBefore || headersWrittenOrMigrated || opts.forceFormat === true;
 
-    // Status dropdown validation
-    const statusRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(STATUS_OPTIONS, true)
-      .build();
-    sheet
-      .getRange(2, statusCol, Math.max(sheet.getLastRow() - 1, 1), 1)
-      .setDataValidation(statusRule);
+    if (shouldFormatTab) {
+      // Format header row
+      const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
+      headerRange
+        .setBackground('#0E0E0E')
+        .setFontColor('#39FF14')
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
 
-    // Column widths
-    sheet.setFrozenRows(1);
-    sheet.setColumnWidth(1, 110); // Status
-    sheet.setColumnWidth(2, 220); // Company
-    sheet.setColumnWidth(3, 160); // Category
-    sheet.setColumnWidth(4, 230); // Primary Email
-    sheet.setColumnWidth(5, 180); // Fallback Channel
-    sheet.setColumnWidth(6, 260); // Fallback URL / Handle
-    sheet.setColumnWidth(7, 300); // Subject
-    sheet.setColumnWidth(8, 420); // Body
-    sheet.setColumnWidth(9, 170); // Timestamp
-    sheet.setColumnWidth(10, 250); // Notes / Log
-    const followUpCols = resolveFollowUpColumns_(sheet);
-    if (followUpCols.threadIdCol) {
-      sheet.setColumnWidth(followUpCols.threadIdCol, 180); // Thread ID
-    }
-    if (followUpCols.followupStageCol) {
-      sheet.setColumnWidth(followUpCols.followupStageCol, 120); // Follow-Up Stage
-    }
-    if (followUpCols.nextActionDateCol) {
-      sheet.setColumnWidth(followUpCols.nextActionDateCol, 140); // Next Action Date
+      // Status dropdown validation
+      const statusRule = SpreadsheetApp.newDataValidation()
+        .requireValueInList(STATUS_OPTIONS, true)
+        .build();
+      sheet
+        .getRange(2, statusCol, Math.max(sheet.getLastRow() - 1, 1), 1)
+        .setDataValidation(statusRule);
+
+      // Column widths
+      sheet.setFrozenRows(1);
+      sheet.setColumnWidth(1, 110); // Status
+      sheet.setColumnWidth(2, 220); // Company
+      sheet.setColumnWidth(3, 160); // Category
+      sheet.setColumnWidth(4, 230); // Primary Email
+      sheet.setColumnWidth(5, 180); // Fallback Channel
+      sheet.setColumnWidth(6, 260); // Fallback URL / Handle
+      sheet.setColumnWidth(7, 300); // Subject
+      sheet.setColumnWidth(8, 420); // Body
+      sheet.setColumnWidth(9, 170); // Timestamp
+      sheet.setColumnWidth(10, 250); // Notes / Log
+      const followUpCols = resolveFollowUpColumns_(sheet);
+      if (followUpCols.threadIdCol) {
+        sheet.setColumnWidth(followUpCols.threadIdCol, 180); // Thread ID
+      }
+      if (followUpCols.followupStageCol) {
+        sheet.setColumnWidth(followUpCols.followupStageCol, 120); // Follow-Up Stage
+      }
+      if (followUpCols.nextActionDateCol) {
+        sheet.setColumnWidth(followUpCols.nextActionDateCol, 140); // Next Action Date
+      }
+    } else if (appendedStartRow !== null && rowsToAppend.length > 0) {
+      // Existing formatted tab with appended rows: apply status validation only to new rows
+      const statusRule = SpreadsheetApp.newDataValidation()
+        .requireValueInList(STATUS_OPTIONS, true)
+        .build();
+      sheet
+        .getRange(appendedStartRow, statusCol, rowsToAppend.length, 1)
+        .setDataValidation(statusRule);
     }
 
     if (opts.skipFlush !== true) {
@@ -7440,6 +7473,187 @@ function writeColumnCellUpdatesBatched_(sheet, col, rowUpdates) {
 
   sheet.getRange(runStartRow, col, runValues.length, 1).setValues(runValues);
   rpcCount++;
+  return rpcCount;
+}
+
+/**
+ * Coalesces sparse 2D { rowIndex, col, value } cell updates into minimal contiguous
+ * rectangular SpreadsheetApp setValues() blocks without touching unmodified rows or columns.
+ * Returns the number of setValues() RPCs issued.
+ */
+function writeSparseCellUpdatesBatched_(sheet, cellUpdates) {
+  if (!sheet || !Array.isArray(cellUpdates) || cellUpdates.length === 0) {
+    return 0;
+  }
+
+  const byRow = Object.create(null);
+  const rowNumbers = [];
+  for (let i = 0; i < cellUpdates.length; i++) {
+    const entry = cellUpdates[i];
+    if (
+      !entry ||
+      typeof entry.rowIndex !== 'number' ||
+      !Number.isFinite(entry.rowIndex) ||
+      typeof entry.col !== 'number' ||
+      !Number.isFinite(entry.col)
+    ) {
+      continue;
+    }
+    const rowIndex = Math.floor(entry.rowIndex);
+    const col = Math.floor(entry.col);
+    if (rowIndex < 1 || col < 1) continue;
+
+    let rowMap = byRow[rowIndex];
+    if (!rowMap) {
+      rowMap = Object.create(null);
+      byRow[rowIndex] = rowMap;
+      rowNumbers.push(rowIndex);
+    }
+    rowMap[col] = entry.value !== undefined ? entry.value : '';
+  }
+
+  if (rowNumbers.length === 0) {
+    return 0;
+  }
+
+  rowNumbers.sort((a, b) => a - b);
+
+  const runsBySpanKey = Object.create(null);
+  const spanKeys = [];
+
+  for (let r = 0; r < rowNumbers.length; r++) {
+    const rowIndex = rowNumbers[r];
+    const rowMap = byRow[rowIndex];
+    const cols = Object.keys(rowMap)
+      .map((k) => Number(k))
+      .sort((a, b) => a - b);
+    if (cols.length === 0) continue;
+
+    let runStartCol = cols[0];
+    let runValues = [rowMap[runStartCol]];
+
+    const pushRun = (startCol, values) => {
+      const spanKey = startCol + ':' + values.length;
+      let bucket = runsBySpanKey[spanKey];
+      if (!bucket) {
+        bucket = { startCol: startCol, numCols: values.length, rows: [] };
+        runsBySpanKey[spanKey] = bucket;
+        spanKeys.push(spanKey);
+      }
+      bucket.rows.push({ rowIndex: rowIndex, values: values });
+    };
+
+    for (let c = 1; c < cols.length; c++) {
+      const col = cols[c];
+      if (col === runStartCol + runValues.length) {
+        runValues.push(rowMap[col]);
+      } else {
+        pushRun(runStartCol, runValues);
+        runStartCol = col;
+        runValues = [rowMap[col]];
+      }
+    }
+    pushRun(runStartCol, runValues);
+  }
+
+  spanKeys.sort((a, b) => {
+    const ba = runsBySpanKey[a];
+    const bb = runsBySpanKey[b];
+    if (ba.startCol !== bb.startCol) return ba.startCol - bb.startCol;
+    return ba.numCols - bb.numCols;
+  });
+
+  let rpcCount = 0;
+  for (let s = 0; s < spanKeys.length; s++) {
+    const bucket = runsBySpanKey[spanKeys[s]];
+    const bucketRows = bucket.rows;
+    if (bucketRows.length === 0) continue;
+
+    let blockStartRow = bucketRows[0].rowIndex;
+    let blockMatrix = [bucketRows[0].values];
+
+    for (let i = 1; i < bucketRows.length; i++) {
+      const item = bucketRows[i];
+      if (item.rowIndex === blockStartRow + blockMatrix.length) {
+        blockMatrix.push(item.values);
+      } else {
+        sheet
+          .getRange(blockStartRow, bucket.startCol, blockMatrix.length, bucket.numCols)
+          .setValues(blockMatrix);
+        rpcCount++;
+        blockStartRow = item.rowIndex;
+        blockMatrix = [item.values];
+      }
+    }
+
+    sheet
+      .getRange(blockStartRow, bucket.startCol, blockMatrix.length, bucket.numCols)
+      .setValues(blockMatrix);
+    rpcCount++;
+  }
+
+  return rpcCount;
+}
+
+/**
+ * Deletes sheet rows in descending order, coalescing contiguous row indices into
+ * minimal sheet.deleteRows(startRow, count) calls when available.
+ * Falls back to descending sheet.deleteRow(rowIndex) only when sheet.deleteRows is absent.
+ * Returns the number of delete RPCs issued.
+ */
+function deleteSheetRowsBatched_(sheet, rowIndices) {
+  if (!sheet || !Array.isArray(rowIndices) || rowIndices.length === 0) {
+    return 0;
+  }
+
+  const seen = Object.create(null);
+  const uniqueRows = [];
+  for (let i = 0; i < rowIndices.length; i++) {
+    const raw = rowIndices[i];
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
+    const rowIndex = Math.floor(raw);
+    if (rowIndex < 1 || seen[rowIndex]) continue;
+    seen[rowIndex] = true;
+    uniqueRows.push(rowIndex);
+  }
+
+  if (uniqueRows.length === 0) {
+    return 0;
+  }
+
+  uniqueRows.sort((a, b) => b - a);
+
+  const runs = [];
+  let runEnd = uniqueRows[0];
+  let runStart = uniqueRows[0];
+
+  for (let i = 1; i < uniqueRows.length; i++) {
+    const rowIndex = uniqueRows[i];
+    if (rowIndex === runStart - 1) {
+      runStart = rowIndex;
+    } else {
+      runs.push({ startRow: runStart, count: runEnd - runStart + 1 });
+      runEnd = rowIndex;
+      runStart = rowIndex;
+    }
+  }
+  runs.push({ startRow: runStart, count: runEnd - runStart + 1 });
+
+  const hasDeleteRows = typeof sheet.deleteRows === 'function';
+  let rpcCount = 0;
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    if (hasDeleteRows) {
+      sheet.deleteRows(run.startRow, run.count);
+      rpcCount++;
+    } else {
+      for (let r = run.startRow + run.count - 1; r >= run.startRow; r--) {
+        sheet.deleteRow(r);
+        rpcCount++;
+      }
+    }
+  }
+
   return rpcCount;
 }
 
@@ -13710,6 +13924,7 @@ function cleanupDirtyProspectRows(options) {
       const lastRow = sheet.getLastRow();
       const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
       const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+      const pendingCellUpdates = [];
       const rowsToDelete = [];
       let tabScanned = 0;
 
@@ -13803,12 +14018,14 @@ function cleanupDirtyProspectRows(options) {
           });
 
           if (!dryRun) {
-            sheet.getRange(rowIndex, colStatus).setValue('PENDING_REVIEW');
-            sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
-            sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
-            sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
-            sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
-            sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+            pendingCellUpdates.push(
+              { rowIndex: rowIndex, col: colStatus, value: 'PENDING_REVIEW' },
+              { rowIndex: rowIndex, col: colCompany, value: sanitizeCellValue(cleanCompany) },
+              { rowIndex: rowIndex, col: colCategory, value: sanitizeCellValue(category.label) },
+              { rowIndex: rowIndex, col: colSubject, value: sanitizeCellValue(pitch.subject) },
+              { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(pitch.body) },
+              { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+            );
           }
           continue;
         }
@@ -13849,12 +14066,14 @@ function cleanupDirtyProspectRows(options) {
             });
 
             if (!dryRun) {
-              sheet.getRange(rowIndex, colStatus).setValue('PENDING_REVIEW');
-              sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
-              sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
-              sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
-              sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
-              sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+              pendingCellUpdates.push(
+                { rowIndex: rowIndex, col: colStatus, value: 'PENDING_REVIEW' },
+                { rowIndex: rowIndex, col: colCompany, value: sanitizeCellValue(cleanCompany) },
+                { rowIndex: rowIndex, col: colCategory, value: sanitizeCellValue(category.label) },
+                { rowIndex: rowIndex, col: colSubject, value: sanitizeCellValue(pitch.subject) },
+                { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(pitch.body) },
+                { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+              );
             }
             continue;
           }
@@ -13874,11 +14093,13 @@ function cleanupDirtyProspectRows(options) {
           });
 
           if (!dryRun) {
-            sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
-            sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
-            sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
-            sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
-            sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+            pendingCellUpdates.push(
+              { rowIndex: rowIndex, col: colCompany, value: sanitizeCellValue(cleanCompany) },
+              { rowIndex: rowIndex, col: colCategory, value: sanitizeCellValue(category.label) },
+              { rowIndex: rowIndex, col: colSubject, value: sanitizeCellValue(pitch.subject) },
+              { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(pitch.body) },
+              { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+            );
           }
           continue;
         }
@@ -13913,9 +14134,11 @@ function cleanupDirtyProspectRows(options) {
           });
 
           if (!dryRun) {
-            sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
-            sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
-            sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+            pendingCellUpdates.push(
+              { rowIndex: rowIndex, col: colSubject, value: sanitizeCellValue(pitch.subject) },
+              { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(pitch.body) },
+              { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+            );
           }
           continue;
         }
@@ -13923,11 +14146,12 @@ function cleanupDirtyProspectRows(options) {
         report.unchanged++;
       }
 
+      if (!dryRun && pendingCellUpdates.length > 0) {
+        writeSparseCellUpdatesBatched_(sheet, pendingCellUpdates);
+      }
+
       if (!dryRun && rowsToDelete.length > 0) {
-        rowsToDelete.sort((a, b) => b - a);
-        for (let d = 0; d < rowsToDelete.length; d++) {
-          sheet.deleteRow(rowsToDelete[d]);
-        }
+        deleteSheetRowsBatched_(sheet, rowsToDelete);
       }
 
       report.tabs[tabName] = { exists: true, scanned: tabScanned };
