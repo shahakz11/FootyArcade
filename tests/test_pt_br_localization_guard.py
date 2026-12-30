@@ -292,6 +292,96 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
         self.assertIn("label_es", ab_min_js)
         self.assertIn("label_pt", ab_min_js)
 
+    def test_pt_league_mode_pages_have_localized_tables_pt_og_images_and_4_level_breadcrumbs(self):
+        """All 95 /pt/ligas/*/*/index.html pages must have 0 English table leaks, -pt.png schema images, and 4-level breadcrumbs."""
+        import html as html_lib
+        import xml.etree.ElementTree as ET
+
+        from scripts.league_mode_expansion_data import detect_pt_table_english_leaks
+        from scripts.league_mode_pt_content import PT_LEAGUE_META
+
+        # 1. Verify every PT_LEAGUE_META hub_pt resolves on disk and in sitemap-core.xml
+        sitemap_tree = ET.parse(REPO_ROOT / "sitemap-core.xml")
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        sitemap_locs = {el.text.strip() for el in sitemap_tree.findall("sm:url/sm:loc", ns)}
+        for slug, meta in PT_LEAGUE_META.items():
+            hub_pt = meta["hub_pt"]
+            self.assertNotEqual(
+                hub_pt, "/pt/ligas/", f"PT_LEAGUE_META[{slug!r}]['hub_pt'] must point to league hub"
+            )
+            hub_file = REPO_ROOT / hub_pt.lstrip("/") / "index.html"
+            self.assertTrue(hub_file.is_file(), f"Missing PT hub on disk: {hub_file}")
+            self.assertIn(
+                f"https://playmaker.best{hub_pt}",
+                sitemap_locs,
+                f"PT hub {hub_pt} missing from sitemap-core.xml",
+            )
+
+        # 2. Audit all 95 generated PT-BR League x Mode HTML pages
+        pt_pages = sorted((REPO_ROOT / "pt" / "ligas").glob("*/*/index.html"))
+        self.assertEqual(
+            len(pt_pages), 95, f"Expected 95 PT League x Mode pages, got {len(pt_pages)}"
+        )
+
+        table_leaks: list[tuple[str, list[str]]] = []
+        schema_errors: list[str] = []
+
+        for page in pt_pages:
+            rel = str(page.relative_to(REPO_ROOT))
+            raw = page.read_text(encoding="utf-8")
+
+            m_tbl = re.search(
+                r'<table aria-labelledby="transfermarkt-records-heading"[\s\S]*?</table>',
+                raw,
+            )
+            self.assertIsNotNone(m_tbl, f"Missing verified record table in {rel}")
+            assert m_tbl is not None
+            tbl_html = m_tbl.group(0)
+            headers = [
+                html_lib.unescape(re.sub(r"<[^>]+>", "", th).strip())
+                for th in re.findall(r"<th[^>]*>([\s\S]*?)</th>", tbl_html)
+            ]
+            tbody_m = re.search(r"<tbody[^>]*>([\s\S]*?)</tbody>", tbl_html)
+            self.assertIsNotNone(tbody_m, f"Missing tbody in record table for {rel}")
+            assert tbody_m is not None
+            rows = [
+                [
+                    html_lib.unescape(re.sub(r"<[^>]+>", "", td).strip())
+                    for td in re.findall(r"<td[^>]*>([\s\S]*?)</td>", tr)
+                ]
+                for tr in re.findall(r"<tr[^>]*>([\s\S]*?)</tr>", tbody_m.group(1))
+            ]
+            leaks = detect_pt_table_english_leaks(headers, rows)
+            if leaks:
+                table_leaks.append((rel, leaks[:5]))
+
+            ld_m = JSONLD_SCRIPT_RE.search(raw)
+            self.assertIsNotNone(ld_m, f"Missing JSON-LD in {rel}")
+            assert ld_m is not None
+            graph = json.loads(ld_m.group(1)).get("@graph", [])
+            vg = next((n for n in graph if n.get("@type") == "VideoGame"), None)
+            bc = next((n for n in graph if n.get("@type") == "BreadcrumbList"), None)
+            if not vg or not str(vg.get("image", "")).endswith("-pt.png"):
+                schema_errors.append(
+                    f"{rel}: expected VideoGame.image ending in -pt.png, got {vg.get('image') if vg else None!r}"
+                )
+            items = (bc or {}).get("itemListElement", [])
+            if len(items) != 4:
+                schema_errors.append(f"{rel}: expected 4-level BreadcrumbList, got {len(items)}")
+            else:
+                hub_url = str(items[2].get("item", ""))
+                hub_disk = REPO_ROOT / hub_url.replace("https://playmaker.best/", "") / "index.html"
+                if (
+                    items[0].get("name") != "Início"
+                    or items[1].get("name") != "Ligas"
+                    or hub_url not in sitemap_locs
+                    or not hub_disk.is_file()
+                ):
+                    schema_errors.append(f"{rel}: invalid PT breadcrumb hierarchy {items}")
+
+        self.assertEqual(table_leaks, [], f"English table leaks in PT pages: {table_leaks[:5]}")
+        self.assertEqual(schema_errors, [], f"PT JSON-LD schema errors: {schema_errors[:5]}")
+
 
 if __name__ == "__main__":
     unittest.main()
