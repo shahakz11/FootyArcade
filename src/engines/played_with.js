@@ -14,18 +14,18 @@ FootyUI.bootGamePermalink(
   {
     gameId: GAME_ID,
     embeddedData: typeof DAILY_PLAYEDWITH_GAME !== 'undefined' ? DAILY_PLAYEDWITH_GAME : null,
-    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
-    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
-    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
-    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
-    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: bootGameData, puzzleNum: bootPuzzleNum, isBackInTime, dayOffset }) => {
+  ({
+    gameData: bootGameData,
+    puzzleNum: bootPuzzleNum,
+    isBackInTime,
+    dayOffset,
+    maxBackDays = 7,
+  }) => {
     const initialGameData = bootGameData;
     const initialPuzzleNum = bootPuzzleNum;
     let activeGameData = initialGameData;
     let puzzleNum = initialPuzzleNum;
-    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
     // Deduplicate and pre-index local player pool (full catalog loads lazily via FootyCatalog)
@@ -258,10 +258,7 @@ FootyUI.bootGamePermalink(
       initUI();
       FootyUI.initLanguageSwitcher();
       FootyUI.initGameSuggestions();
-      checkAlreadyPlayed();
-      if (!gameOver) {
-        restoreInProgressState();
-      }
+      persistence.hydrate();
     });
 
     function resetBoardForMatch(newData, meta) {
@@ -321,9 +318,9 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch();
       const giveUpBtn = document.getElementById('give-up-btn');
       if (giveUpBtn) giveUpBtn.classList.remove('hidden');
-      checkAlreadyPlayed();
+      persistence.checkPlayed();
       if (!gameOver) {
-        restoreInProgressState();
+        persistence.restore();
       }
     }
 
@@ -412,7 +409,7 @@ FootyUI.bootGamePermalink(
           clueNum: revealedClues.length,
           totalClues: activeGameData?.steps?.length || 5,
         });
-        saveCurrentProgress();
+        persistence.save();
         FootyUI.trackHint({
           hintType: 'nationality',
           hintText: activeGameData ? activeGameData.mystery_nationality : '',
@@ -467,7 +464,7 @@ FootyUI.bootGamePermalink(
           clueNum: revealedClues.length,
           totalClues: activeGameData?.steps?.length || 5,
         });
-        saveCurrentProgress();
+        persistence.save();
         FootyUI.trackHint({
           hintType: 'position',
           hintText: activeGameData ? activeGameData.mystery_position : '',
@@ -541,7 +538,7 @@ FootyUI.bootGamePermalink(
             clueNum: idx + 1,
             totalClues: activeGameData?.steps?.length || 5,
           });
-          saveCurrentProgress();
+          persistence.save();
           FootyUI.trackHint({
             hintType: 'matches_together',
             hintText: `${step.teammate_name || ''}: ${matchCount}`,
@@ -884,7 +881,7 @@ FootyUI.bootGamePermalink(
           totalClues,
           target: remainingLives <= 0 ? targetMystery : '',
         });
-        saveCurrentProgress();
+        persistence.save();
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -933,7 +930,7 @@ FootyUI.bootGamePermalink(
               totalClues: activeGameData?.steps?.length || 5,
             });
           }
-          saveCurrentProgress();
+          persistence.save();
           FootyUI.trackSkip({
             step: nextClue + 1,
             puzzleNum,
@@ -1089,19 +1086,6 @@ FootyUI.bootGamePermalink(
       if (modalBest && stats) modalBest.textContent = stats.bestStreak || 0;
 
       return pName;
-    }
-
-    function saveCurrentProgress() {
-      if (FootyEngineKit.isPassAndPlayActive()) return;
-      return persistence.save();
-    }
-
-    function restoreInProgressState() {
-      return persistence.restore();
-    }
-
-    function checkAlreadyPlayed() {
-      return persistence.checkPlayed();
     }
   }
 );
