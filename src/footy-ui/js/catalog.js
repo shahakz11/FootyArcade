@@ -353,7 +353,9 @@ export const FootyCatalog = (function () {
     const hit = matchExactInList(type, localItems, q) || findCached(type, q);
     if (hit) return hit;
     const res = await loadQueryResult(type, q);
-    return res?.ok && res.items?.length ? matchExactInList(type, res.items, q) : null;
+    if (res?.ok) return res.items?.length ? matchExactInList(type, res.items, q) : null;
+    await loadSeedResult(type);
+    return findCached(type, q);
   }
 
   function configure(opts) {
