@@ -8,8 +8,10 @@ import '../css/post-game-bar.css';
 import {
   $id,
   $el,
+  _once,
   getLocale,
   getLocalePrefix,
+  resolveActiveLocale,
   uiT,
   _tKey,
   escapeStatsHtml,
@@ -77,6 +79,59 @@ function _normalizeTimelineSteps(entries) {
 }
 
 const _mPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
+
+const _modalI18nSrc = () => {
+  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+  const ex =
+    typeof document !== 'undefined'
+      ? (
+          document.querySelector?.('script[src*="i18n-shell."]') ||
+          document.querySelector?.('script[src*="footy-i18n."]')
+        )?.getAttribute?.('src')
+      : null;
+  return ex
+    ? ex.replace(/i18n(?:-shell)?\./, 'i18n-modals.')
+    : `${m?.[1] || '/games/'}footy-i18n-modals.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+};
+
+const _loadModalI18nScript = _once(
+  () =>
+    new Promise((res, rej) => {
+      const d = typeof document !== 'undefined' ? document : null;
+      const g = globalThis;
+      if (!d?.head || !g.HTMLScriptElement) return rej();
+      const s = d.createElement('script');
+      let done;
+      const end = (ok) => {
+        if (done) return;
+        done = 1;
+        clearTimeout(t);
+        s.remove?.();
+        (ok === 1 ? res : rej)();
+      };
+      const t = setTimeout(end, 3e3);
+      s.src = _modalI18nSrc();
+      s.async = 1;
+      s.onload = () => end(1);
+      s.onerror = end;
+      d.head.appendChild(s);
+    })
+);
+
+function _needsModalI18n() {
+  if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
+  const dict = window.FootyI18n.TRANSLATIONS[resolveActiveLocale()];
+  return Boolean(dict && (!dict.m_eb || !dict.feedback_submit_btn));
+}
+
+export async function ensureModalI18n() {
+  const noop = () => {};
+  const g = globalThis;
+  if (!_needsModalI18n()) return;
+  if (g.navigator?.onLine !== false || (await g.caches?.match?.(_modalI18nSrc()).catch(noop))) {
+    await _loadModalI18nScript().catch(noop);
+  }
+}
 
 function computeGuessTimelineSummary(history, opts) {
   const steps = _normalizeTimelineSteps(history);
@@ -1408,7 +1463,7 @@ export function FootyModal(cfg, facade) {
     return playerName || targetName || 'soccer celebration';
   }
 
-  this.show = (opts) => {
+  const _renderShow = (opts) => {
     opts = opts || {};
     const lang = getLocale();
     clearCelebrationEffects();
@@ -4698,6 +4753,18 @@ export function FootyModal(cfg, facade) {
       }
       FootyAnnouncer.announce(parts.filter(Boolean).join(' '), 'polite');
     }
+  };
+
+  this.show = (opts) => {
+    if (
+      _needsModalI18n() &&
+      typeof document !== 'undefined' &&
+      document.head &&
+      globalThis.HTMLScriptElement
+    ) {
+      return ensureModalI18n().then(() => _renderShow(opts));
+    }
+    return _renderShow(opts);
   };
 }
 

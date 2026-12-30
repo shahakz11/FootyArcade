@@ -275,7 +275,7 @@ export function loadScorecardImageModule(customLoader) {
 export async function shareDailyScorecardImage(opts) {
   const cfg = opts || {};
   const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-  const isEs = lang === 'es';
+  const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
   const dateStr =
     typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
       ? cfg.dateStr
@@ -296,7 +296,7 @@ export async function shareDailyScorecardImage(opts) {
 
   const errToast = () =>
     (_ui()?.toast || toast)?.(
-      _scTr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang),
+      _scTr('img_err', pick('PNG error.', 'Error PNG.', 'Erro ao gerar PNG.'), null, lang),
       'error'
     );
 
@@ -337,7 +337,7 @@ export async function shareDailyScorecardImage(opts) {
       trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
     } else {
       (_ui()?.toast || toast)?.(
-        _scTr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang),
+        _scTr('img_ok', pick('PNG saved!', '¡PNG listo!', 'PNG salvo!'), null, lang),
         'success'
       );
       trackShare('image_download');

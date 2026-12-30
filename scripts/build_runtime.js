@@ -2262,15 +2262,34 @@ function buildMultiLocaleGlossaryMapsSource(esGlossary, ptGlossary) {
 }
 
 async function syncEsGlossaryInI18nSource(rawSource, glossary, ptGlossary = loadPtGlossary(ROOT)) {
-  const esMapsStart = rawSource.indexOf('const POSITIONS_ES = {};');
-  const esMapsEnd = rawSource.indexOf('  function renderLanguageSwitcher() {');
+  let sourceWithTranslations = rawSource;
+  const transStart = sourceWithTranslations.indexOf('const TRANSLATIONS = {');
+  const transEndMarker = '\n  };';
+  const transEnd = sourceWithTranslations.indexOf(transEndMarker, transStart);
+  if (transStart !== -1 && transEnd !== -1) {
+    const localeBlocks = LOCALE_CODES.map((loc) => {
+      const catalog = loadLocaleCatalog(loc, ROOT);
+      const runtime = (catalog && catalog.runtime) || {};
+      const sortedEntries = Object.keys(runtime)
+        .sort()
+        .map((k) => `      ${k}: ${JSON.stringify(runtime[k])},`)
+        .join('\n');
+      return `    ${loc}: {\n${sortedEntries}\n    },`;
+    }).join('\n');
+    sourceWithTranslations =
+      sourceWithTranslations.slice(0, transStart) +
+      `const TRANSLATIONS = {\n${localeBlocks}\n  };` +
+      sourceWithTranslations.slice(transEnd + transEndMarker.length);
+  }
+  const esMapsStart = sourceWithTranslations.indexOf('const POSITIONS_ES = {};');
+  const esMapsEnd = sourceWithTranslations.indexOf('  function renderLanguageSwitcher() {');
   if (esMapsStart === -1 || esMapsEnd === -1 || esMapsEnd <= esMapsStart) {
     throw new Error('Could not locate Spanish glossary section in games/footy-i18n.js');
   }
   const updated =
-    rawSource.slice(0, esMapsStart) +
+    sourceWithTranslations.slice(0, esMapsStart) +
     buildMultiLocaleGlossaryMapsSource(glossary, ptGlossary) +
-    rawSource.slice(esMapsEnd);
+    sourceWithTranslations.slice(esMapsEnd);
   return prettier.format(updated, {
     ...PRETTIER_CONFIG,
     parser: 'babel',
@@ -2313,10 +2332,52 @@ const GAMEPLAY_ONLY_KEYS = new Set([
   'puzzle_pill',
 ]);
 
+const EAGER_GAMEPLAY_KEYS = new Set([
+  'searching',
+  'share_success_toast',
+  'copied_btn',
+  'oc_title',
+  'oc_btn_aria',
+  'oc_copy_failed',
+  'oc_create_failed',
+  'oc_submit_unsynced',
+  'streak_day1_nudge_title',
+  'streak_day1_nudge_desc',
+  'pf_in_progress',
+  'img_saved',
+  'img_ok',
+  'img_err',
+  'share',
+  'daily_scorecard_title',
+  'daily_scorecard_completed',
+  'daily_scorecard_streak',
+  'daily_scorecard_streak_one',
+  'daily_scorecard_copied',
+  'daily_scorecard_copy_failed',
+]);
+
+const GAMEPLAY_MODAL_ONLY_KEYS = new Set([
+  'm_s',
+  'm_w',
+  'm_sw',
+  'm_swn',
+  'm_p',
+  'm_ex',
+  'm_eb',
+  'm_sb',
+  'm_er',
+  'clean_sheet_badge',
+  'modal_time_label',
+  'modal_action_zone_label',
+  'modal_league_action_zone_label',
+  'x_btn',
+  'oc_modal_create_cta',
+]);
+
 function extractI18nKeysFromFiles(filePaths, bilingualKeys) {
   const keys = new Set();
   const callRe =
-    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\buiT|\bpwaT|\bvarT|\bstatsT|\b_settingsT|\btrLeaderboard|\b_t|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
+    /(?:\bFootyI18n\.(?:t|tr)|\b_tKey|\b_sKey|\b_scTr|\b_ocT|\buiT|\bpwaT|\bvarT|\bstatsT|\b_settingsT|\btrLeaderboard|\b_t|\btr|\bt|\bi18nText)\s*\(([^)]*)\)/g;
   for (const filePath of filePaths) {
     if (!fs.existsSync(filePath)) continue;
     const src = fs.readFileSync(filePath, 'utf8');
@@ -2385,7 +2446,22 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   for (const k of rawModalKeys) {
     if (!coreKeys.has(k)) modalKeys.add(k);
   }
-  return { coreKeys, modalKeys };
+  for (const k of GAMEPLAY_MODAL_ONLY_KEYS) {
+    if (bilingualKeys.has(k) && !coreKeys.has(k)) modalKeys.add(k);
+  }
+  const challengePath = path.join(jsDir, 'challenge.js');
+  for (const k of extractI18nKeysFromFiles([challengePath], bilingualKeys)) {
+    if (k.startsWith('oc_') && !coreKeys.has(k) && !EAGER_GAMEPLAY_KEYS.has(k)) {
+      modalKeys.add(k);
+    }
+  }
+  const coreGameplayKeys = new Set();
+  for (const k of bilingualKeys) {
+    if (!modalKeys.has(k) || EAGER_GAMEPLAY_KEYS.has(k)) {
+      coreGameplayKeys.add(k);
+    }
+  }
+  return { coreKeys, modalKeys, coreGameplayKeys };
 }
 
 function packLocaleDictExpression(keys, localeDict) {
@@ -2680,6 +2756,7 @@ async function buildStandaloneTarget(
   const outfile = path.join(ROOT, target.out);
   const coreShellKeys = shellI18nKeySets && shellI18nKeySets.coreKeys;
   const modalShellKeys = shellI18nKeySets && shellI18nKeySets.modalKeys;
+  const coreGameplayKeys = shellI18nKeySets && shellI18nKeySets.coreGameplayKeys;
   const results = [];
   if (target.compatOut && Array.isArray(target.compatModules)) {
     const compatContent = await buildCompatIife(target);
@@ -2736,7 +2813,11 @@ async function buildStandaloneTarget(
       compacted = compactI18nSource(compacted, target.compactI18n, glossary, {
         shellOnly: Boolean(target.shellOnly),
         modalOnly: Boolean(target.modalOnly),
-        allowedKeys: target.shellOnly ? coreShellKeys : target.modalOnly ? modalShellKeys : null,
+        allowedKeys: target.shellOnly
+          ? coreShellKeys
+          : target.modalOnly
+            ? modalShellKeys
+            : coreGameplayKeys || null,
       });
     }
     if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);

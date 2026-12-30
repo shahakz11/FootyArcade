@@ -863,7 +863,15 @@
 
   function _getNavVisibleLabel(btn, direction, lang) {
     const isFront = direction === 'front';
-    const fallback = isFront ? (lang === 'es' ? 'Sig.' : 'Next') : lang === 'es' ? 'Ant.' : 'Prev';
+    const fallback = isFront
+      ? lang === 'pt'
+        ? 'Próx.'
+        : lang === 'es'
+          ? 'Sig.'
+          : 'Next'
+      : lang === 'pt' || lang === 'es'
+        ? 'Ant.'
+        : 'Prev';
     if (!btn) return fallback;
     const isLabelNode = (el) => {
       if (!el) return false;

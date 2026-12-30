@@ -84,21 +84,27 @@ const ONBOARDING_REGISTRY = {};
 // Cached dynamic imports grouped by on-demand feature
 const _noop = () => {};
 const _isOnline = () => globalThis.navigator?.onLine !== false;
+const _loadShellI18n = _once(() => import('./shell-i18n.js'));
+const _ensureI18n = () => _loadShellI18n().then((m) => m.ensureShellI18n(), _noop);
+const _withI18n = (p) => {
+  const i = _isOnline() && _ensureI18n();
+  return p.then((m) => (i || _ensureI18n()).then(() => m));
+};
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const loadChallenge = _once(() =>
-  import('./challenge.js').then((m) => ((window.FootyUI || {})._challengeApi = m))
+  _withI18n(import('./challenge.js')).then((m) => ((window.FootyUI || {})._challengeApi = m))
 );
-const loadFeedback = _once(() => import('./feedback.js'));
-const loadStats = _once(() => import('./stats.js'));
+const loadFeedback = _once(() => _withI18n(import('./feedback.js')));
+const loadStats = _once(() => _withI18n(import('./stats.js')));
 const loadOnboarding = _once(() =>
   import('./onboarding.js').then(
     (mod) => (Object.assign(ONBOARDING_REGISTRY, mod?.ONBOARDING_REGISTRY), mod)
   )
 );
-const loadSettings = _once(() => import('./settings.js'));
+const loadSettings = _once(() => _withI18n(import('./settings.js')));
 const loadPwa = _once(() => import('./pwa.js'));
-const loadModal = _once(() => import('./modal.js'));
+const loadModal = _once(() => _withI18n(import('./modal.js')));
 const loadShare = _once(() => import('./share.js'));
 let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
@@ -324,7 +330,7 @@ bootstrapFootyRuntime(
       'initPWAInstall,showIOSInstallSheet,renderPWABanner,triggerManualPWAInstall,getPWAInstallState',
     ],
     [
-      _once(() => import('./leaderboard.js')),
+      _once(() => _withI18n(import('./leaderboard.js'))),
       'openDailyLeaderboardModal,closeDailyLeaderboardModal,renderPostGameLeaderboardCard,syncOptedInDailyScores,replayPendingDailyLeaderboardSync',
     ],
     [

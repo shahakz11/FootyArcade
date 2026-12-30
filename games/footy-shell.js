@@ -1357,9 +1357,14 @@
     }
   }
 
-  function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
+  function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang, fallbackPt) {
     const resolvedLang = getLocale(lang);
-    const fallback = resolvedLang === 'es' ? fallbackEs : fallbackEn;
+    const fallback =
+      resolvedLang === 'pt'
+        ? fallbackPt || fallbackEn
+        : resolvedLang === 'es'
+          ? fallbackEs
+          : fallbackEn;
     let text =
       typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
         ? FootyI18n.tr(key, fallback, vars, resolvedLang)
@@ -1387,14 +1392,16 @@
         'Syncing to Daily Leaderboard as {name}...',
         'Sincronizando en la clasificación como {name}...',
         { name: savedNick },
-        resolvedLang
+        resolvedLang,
+        'Sincronizando na Classificação Diária como {name}...'
       );
       subText = trLeaderboard(
         'lb_post_game_syncing_sub',
         'Updating today’s standings...',
         'Actualizando la clasificación de hoy...',
         null,
-        resolvedLang
+        resolvedLang,
+        'Atualizando a classificação de hoje...'
       );
     } else if (state === 'failed') {
       titleText = trLeaderboard(
@@ -1402,14 +1409,16 @@
         'Saved locally as {name}',
         'Guardado localmente como {name}',
         { name: savedNick },
-        resolvedLang
+        resolvedLang,
+        'Salvo localmente como {name}'
       );
       subText = trLeaderboard(
         'lb_post_game_sync_pending_sub',
         'Could not sync right now — will retry automatically.',
         'No se pudo sincronizar ahora — se reintentará automáticamente.',
         null,
-        resolvedLang
+        resolvedLang,
+        'Não foi possível sincronizar agora — tentaremos novamente automaticamente.'
       );
     } else {
       titleText = trLeaderboard(
@@ -1417,18 +1426,27 @@
         'Saved offline as {name}',
         'Guardado sin conexión como {name}',
         { name: savedNick },
-        resolvedLang
+        resolvedLang,
+        'Salvo offline como {name}'
       );
       subText = trLeaderboard(
         'lb_post_game_saved_offline_sub',
         'Will sync to Daily Leaderboard when online.',
         'Se sincronizará con la Clasificación Diaria al volver a conectarte.',
         null,
-        resolvedLang
+        resolvedLang,
+        'Será sincronizado na Classificação Diária quando você estiver online.'
       );
     }
 
-    const retryLabel = trLeaderboard('lb_retry_btn', 'Retry', 'Reintentar', null, resolvedLang);
+    const retryLabel = trLeaderboard(
+      'lb_retry_btn',
+      'Retry',
+      'Reintentar',
+      null,
+      resolvedLang,
+      'Tentar novamente'
+    );
     const iconSvg = faIconSvg(isSyncing ? ICON_ROTATE_RIGHT : ICON_CLOUD_OFF, 20);
     const retryHtml = isSyncing
       ? ''
@@ -1465,14 +1483,16 @@
       'Synced to Daily Leaderboard as {name}',
       'Sincronizado en la clasificación como {name}',
       { name: savedNick },
-      resolvedLang
+      resolvedLang,
+      'Sincronizado na Classificação Diária como {name}'
     );
     const viewLabel = trLeaderboard(
       'lb_post_game_view',
       'View Standings',
       'Ver Clasificación',
       null,
-      resolvedLang
+      resolvedLang,
+      'Ver Classificação'
     );
     container.className = 'fa-modal-lb-card is-synced';
     container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
@@ -1492,28 +1512,32 @@
       'JOIN DAILY LEADERBOARD',
       'ÚNETE A LA CLASIFICACIÓN DIARIA',
       null,
-      resolvedLang
+      resolvedLang,
+      'ENTRE NA CLASSIFICAÇÃO DIÁRIA'
     );
     const hint = trLeaderboard(
       'lb_join_inline_hint',
       'Opt in to post today’s normalized score to the global standings.',
       'Activa tu apodo para subir tu puntuación diaria al ranking global.',
       null,
-      resolvedLang
+      resolvedLang,
+      'Ative seu apelido para enviar sua pontuação diária ao ranking global.'
     );
     const placeholder = trLeaderboard(
       'lb_nickname_placeholder',
       'Nickname (2–16 chars)',
       'Apodo (2–16 caracteres)',
       null,
-      resolvedLang
+      resolvedLang,
+      'Apelido (2–16 caracteres)'
     );
     const btnLabel = trLeaderboard(
       'lb_save_sync_btn',
       'Save & Sync',
       'Guardar y Sincronizar',
       null,
-      resolvedLang
+      resolvedLang,
+      'Salvar e Sincronizar'
     );
     const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
     container.className = 'fa-modal-lb-card';
@@ -2007,23 +2031,45 @@
       return stripEmojis(details);
     }
 
-    const _a11yReveal = (key, en, es, details, opts) => {
+    const _a11yReveal = (key, en, es, pt, details, opts) => {
       const d = formatDetails(details);
       if (!d) return '';
       const l = getLocale();
+      const label = l === 'pt' ? pt : l === 'es' ? es : en;
       return announce(
-        _tKey(key, `${l === 'es' ? es : en}: ${d}`, { name: d, details: d }, l),
+        _tKey(key, `${label}: ${d}`, { name: d, details: d }, l),
         opts?.politeness || 'polite'
       );
     };
 
     const announceHint = (details, opts) =>
-      _a11yReveal('a11y_hint_revealed', 'Hint revealed', 'Pista revelada', details, opts);
+      _a11yReveal(
+        'a11y_hint_revealed',
+        'Hint revealed',
+        'Pista revelada',
+        'Dica revelada',
+        details,
+        opts
+      );
 
     const announceReveal = (details, opts) =>
       opts?.type === 'step'
-        ? _a11yReveal('a11y_step_revealed', 'Step revealed', 'Paso revelado', details, opts)
-        : _a11yReveal('a11y_player_revealed', 'Player revealed', 'Jugador revelado', details, opts);
+        ? _a11yReveal(
+            'a11y_step_revealed',
+            'Step revealed',
+            'Paso revelado',
+            'Passo revelado',
+            details,
+            opts
+          )
+        : _a11yReveal(
+            'a11y_player_revealed',
+            'Player revealed',
+            'Jugador revelado',
+            'Jogador revelado',
+            details,
+            opts
+          );
 
     function clear() {
       ['polite', 'assertive'].forEach((level) => {
@@ -8672,11 +8718,13 @@
         const status = todayStatus?.status || 'unplayed';
         const fallbackTitle = game.defaultName || game.name || game.id || '';
         const title =
-          lang === 'es' && game.name_es
-            ? game.name_es
-            : game.nameKey
-              ? _tKey(game.nameKey, fallbackTitle, {}, lang)
-              : fallbackTitle;
+          lang === 'pt' && game.name_pt
+            ? game.name_pt
+            : lang === 'es' && game.name_es
+              ? game.name_es
+              : game.nameKey
+                ? _tKey(game.nameKey, fallbackTitle, {}, lang)
+                : fallbackTitle;
         const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
         if (isCompleted) completed++;
         return {
@@ -9344,7 +9392,7 @@
   async function shareDailyScorecardImage(opts) {
     const cfg = opts || {};
     const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
+    const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
     const dateStr =
       typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
         ? cfg.dateStr
@@ -9365,7 +9413,7 @@
 
     const errToast = () =>
       (_ui()?.toast || toast)?.(
-        _scTr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang),
+        _scTr('img_err', pick('PNG error.', 'Error PNG.', 'Erro ao gerar PNG.'), null, lang),
         'error'
       );
 
@@ -9406,7 +9454,7 @@
         trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
       } else {
         (_ui()?.toast || toast)?.(
-          _scTr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang),
+          _scTr('img_ok', pick('PNG saved!', '¡PNG listo!', 'PNG salvo!'), null, lang),
           'success'
         );
         trackShare('image_download');

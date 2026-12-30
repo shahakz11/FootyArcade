@@ -10,6 +10,18 @@ const ROOT = path.resolve(__dirname, '..');
 const SRC_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
 const EN_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.en.min.js'), 'utf8');
 const ES_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.es.min.js'), 'utf8');
+const EN_MODALS_CODE = fs.readFileSync(
+  path.join(ROOT, 'games', 'footy-i18n-modals.en.min.js'),
+  'utf8'
+);
+const ES_MODALS_CODE = fs.readFileSync(
+  path.join(ROOT, 'games', 'footy-i18n-modals.es.min.js'),
+  'utf8'
+);
+const PT_MODALS_CODE = fs.readFileSync(
+  path.join(ROOT, 'games', 'footy-i18n-modals.pt.min.js'),
+  'utf8'
+);
 const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
 
 function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://playmaker.best') {
@@ -62,12 +74,18 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   assert.deepStrictEqual(esApi, srcApi, 'ES bundle must preserve full window.FootyI18n API');
 }
 
-// 2. Full EN translation parity across all keys
+// 2. Full EN translation parity across core + lazy modal chunk
 {
   const { i18n: srcEn } = loadI18n(SRC_CODE, '/games/top_transfers.html');
-  const { i18n: minEn } = loadI18n(EN_CODE, '/games/top_transfers.html');
+  const { i18n: minEn, sandbox: minEnSb } = loadI18n(EN_CODE, '/games/top_transfers.html');
   const enKeys = Object.keys(srcEn.TRANSLATIONS.en);
   assert.ok(enKeys.length >= 489, `Expected >= 489 EN keys, got ${enKeys.length}`);
+  assert.strictEqual(
+    minEn.TRANSLATIONS.en.m_eb,
+    undefined,
+    'EN core bundle must not eagerly bundle modal-only key m_eb'
+  );
+  vm.runInContext(EN_MODALS_CODE, minEnSb);
   assert.strictEqual(Object.keys(minEn.TRANSLATIONS.en).length, enKeys.length);
   assert.strictEqual(
     Object.keys(minEn.TRANSLATIONS.es).length,
@@ -84,12 +102,18 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   );
 }
 
-// 3. Full ES translation parity across all keys and Spanish entity translators
+// 3. Full ES translation parity across core + lazy modal chunk and Spanish entity translators
 {
   const { i18n: srcEs } = loadI18n(SRC_CODE, '/es/games/top_transfers.html');
-  const { i18n: minEs } = loadI18n(ES_CODE, '/es/games/top_transfers.html');
+  const { i18n: minEs, sandbox: minEsSb } = loadI18n(ES_CODE, '/es/games/top_transfers.html');
   const esKeys = Object.keys(srcEs.TRANSLATIONS.es);
   assert.ok(esKeys.length >= 489, `Expected >= 489 ES keys, got ${esKeys.length}`);
+  assert.strictEqual(
+    minEs.TRANSLATIONS.es.m_eb,
+    undefined,
+    'ES core bundle must not eagerly bundle modal-only key m_eb'
+  );
+  vm.runInContext(ES_MODALS_CODE, minEsSb);
   assert.strictEqual(Object.keys(minEs.TRANSLATIONS.es).length, esKeys.length);
   assert.strictEqual(
     Object.keys(minEs.TRANSLATIONS.en).length,
@@ -478,16 +502,16 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 46500, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 55500, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 55500, `PT bundle raw size too large: ${ptRaw} B`);
-  assert.ok(enGz9 < 19500, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 23000, `ES bundle gz9 size too large: ${esGz9} B`);
-  assert.ok(ptGz9 < 23000, `PT bundle gz9 size too large: ${ptGz9} B`);
+  assert.ok(enRaw < 44000, `EN bundle raw size too large: ${enRaw} B (cap 44000 B)`);
+  assert.ok(esRaw < 51000, `ES bundle raw size too large: ${esRaw} B (cap 51000 B)`);
+  assert.ok(ptRaw < 51000, `PT bundle raw size too large: ${ptRaw} B (cap 51000 B)`);
+  assert.ok(enGz9 < 18500, `EN bundle gz9 size too large: ${enGz9} B (cap 18500 B)`);
+  assert.ok(esGz9 < 21500, `ES bundle gz9 size too large: ${esGz9} B (cap 21500 B)`);
+  assert.ok(ptGz9 < 21500, `PT bundle gz9 size too large: ${ptGz9} B (cap 21500 B)`);
 
   // 8. PT-BR locale bundle parity, entity translators, 3-way counterpart routing, and negative leakage checks
   const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
-  const { i18n: minPt } = loadI18n(PT_CODE, '/pt/games/top_transfers.html');
+  const { i18n: minPt, sandbox: minPtSb } = loadI18n(PT_CODE, '/pt/games/top_transfers.html');
   assert.deepStrictEqual(
     Object.keys(minPt).sort(),
     Object.keys(srcPt).sort(),
@@ -508,6 +532,12 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   assert.strictEqual(minPt.hasPortugueseCounterpart(), true);
   const ptKeys = Object.keys(srcPt.TRANSLATIONS.pt);
   assert.ok(ptKeys.length >= 600, `Expected >= 600 PT keys, got ${ptKeys.length}`);
+  assert.strictEqual(
+    minPt.TRANSLATIONS.pt.m_eb,
+    undefined,
+    'PT core bundle must not eagerly bundle modal-only key m_eb'
+  );
+  vm.runInContext(PT_MODALS_CODE, minPtSb);
   assert.strictEqual(Object.keys(minPt.TRANSLATIONS.pt).length, ptKeys.length);
   assert.strictEqual(Object.keys(minPt.TRANSLATIONS.en).length, 0);
   assert.strictEqual(Object.keys(minPt.TRANSLATIONS.es).length, 0);
@@ -1132,8 +1162,359 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
         `${bundleLabel}: getLocale() must default to en when storage is empty`
       );
     }
+    // 15. Static CI key-reference lint across all runtime UI modules in src/footy-ui/js/
+    {
+      const uiJsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
+      const uiFiles = fs
+        .readdirSync(uiJsDir)
+        .filter((f) => f.endsWith('.js'))
+        .sort();
+      const keyCallRe =
+        /\b(?:uiT|_tKey|_scTr|_ocT|trLeaderboard)\s*\(\s*['"]([a-z][a-z0-9_]{1,60})['"]/g;
+      const missingRefs = [];
+      let scannedRefs = 0;
+      for (const file of uiFiles) {
+        const src = fs.readFileSync(path.join(uiJsDir, file), 'utf8');
+        for (const m of src.matchAll(keyCallRe)) {
+          scannedRefs++;
+          const key = m[1];
+          for (const loc of localeCodes) {
+            if (typeof catalogs[loc][key] !== 'string' || !catalogs[loc][key].trim()) {
+              missingRefs.push(`${file}: missing "${key}" in data/i18n/${loc}.json`);
+            }
+          }
+        }
+      }
+      assert.ok(scannedRefs >= 300, `Expected >= 300 i18n key references, got ${scannedRefs}`);
+      assert.deepStrictEqual(
+        missingRefs,
+        [],
+        `Uncataloged runtime i18n keys found:\n  ${missingRefs.slice(0, 20).join('\n  ')}`
+      );
+    }
+
+    // 16. Verify all 14 missing runtime keys + 3 Open Challenge error keys and core vs modal split placement
+    {
+      const modalOnlyMilestoneKeys = [
+        'm_s',
+        'm_w',
+        'm_sw',
+        'm_swn',
+        'm_p',
+        'm_ex',
+        'm_eb',
+        'm_sb',
+        'clean_sheet_badge',
+        'modal_time_label',
+      ];
+      const eagerGameplayKeys = [
+        'searching',
+        'share_success_toast',
+        'copied_btn',
+        'oc_btn_aria',
+        'oc_copy_failed',
+        'oc_create_failed',
+        'oc_submit_unsynced',
+      ];
+      const coreBundles = { en: EN_CODE, es: ES_CODE, pt: PT_CODE };
+      for (const loc of localeCodes) {
+        const pathname =
+          loc === 'en' ? '/games/top_transfers.html' : `/${loc}/games/top_transfers.html`;
+        const env = loadI18n(coreBundles[loc], pathname);
+        const dict = env.i18n.TRANSLATIONS[loc];
+        for (const k of eagerGameplayKeys) {
+          assert.strictEqual(
+            dict[k],
+            catalogs[loc][k],
+            `games/footy-i18n.${loc}.min.js must eagerly include "${k}"`
+          );
+        }
+        for (const k of modalOnlyMilestoneKeys) {
+          assert.strictEqual(
+            dict[k],
+            undefined,
+            `games/footy-i18n.${loc}.min.js must keep modal-only key "${k}" out of core bundle`
+          );
+        }
+        vm.runInContext(modalCodes[loc], env.sandbox);
+        for (const k of modalOnlyMilestoneKeys) {
+          assert.strictEqual(
+            dict[k],
+            catalogs[loc][k],
+            `games/footy-i18n-modals.${loc}.min.js must hydrate "${k}"`
+          );
+        }
+        if (loc !== 'en') {
+          for (const k of [
+            'm_eb',
+            'm_sb',
+            'm_s',
+            'searching',
+            'share_success_toast',
+            'oc_copy_failed',
+          ]) {
+            assert.notStrictEqual(
+              catalogs[loc][k],
+              catalogs.en[k],
+              `${loc} translation for "${k}" must not leak English`
+            );
+          }
+        }
+      }
+    }
+
+    // 17. Gameplay modal.js lazy modal i18n chunk hydration (online, offline cache hit, offline cache miss)
+    // 18. Verify 3-way en/es/pt resolution across all 6 migrated fallback helpers
+    (async () => {
+      const modalSrc = fs.readFileSync(
+        path.join(ROOT, 'src', 'footy-ui', 'js', 'modal.js'),
+        'utf8'
+      );
+      assert.ok(
+        modalSrc.includes('ensureModalI18n') && modalSrc.includes('i18n-modals.'),
+        'src/footy-ui/js/modal.js must lazily load footy-i18n-modals.<locale>.min.js'
+      );
+      assert.ok(
+        modalSrc.includes('caches?.match'),
+        'src/footy-ui/js/modal.js must check caches.match() before injecting modal i18n script offline'
+      );
+      const runGameplayModalHydration = async ({ online, cacheHit }) => {
+        const injected = [];
+        const cacheChecks = [];
+        const env = loadI18n(PT_CODE, '/pt/games/top_transfers.html');
+        const sb = env.sandbox;
+        sb.document.readyState = 'loading';
+        sb.document.documentElement = { lang: 'pt-BR', style: { setProperty() {} } };
+        sb.document.querySelector = (sel) =>
+          sel === 'script[src*="footy-i18n."]'
+            ? { getAttribute: () => '../../games/footy-i18n.pt.min.js?v=194' }
+            : null;
+        sb.document.head = {
+          appendChild(el) {
+            injected.push(el.src);
+            vm.runInContext(PT_MODALS_CODE, sb);
+            el.onload?.();
+          },
+        };
+        sb.document.body = { appendChild() {}, classList: { add() {}, remove() {} } };
+        sb.document.getElementById = () => null;
+        sb.document.createElement = () => ({
+          style: {},
+          setAttribute() {},
+          getAttribute: () => null,
+          appendChild() {},
+          remove() {},
+          addEventListener() {},
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          classList: { add() {}, remove() {} },
+        });
+        sb.HTMLScriptElement = function HTMLScriptElement() {};
+        sb.navigator = { userAgent: 'node-test', onLine: online };
+        sb.caches = {
+          async match(req) {
+            cacheChecks.push(req);
+            return cacheHit ? { status: 200 } : undefined;
+          },
+        };
+        sb.sessionStorage = sb.localStorage;
+        sb.addEventListener = () => {};
+        sb.setTimeout = setTimeout;
+        sb.clearTimeout = clearTimeout;
+        sb.URLSearchParams = URLSearchParams;
+        vm.runInContext(UI_CODE, sb);
+        const modal = new sb.window.FootyUI.FootyModal({ modalId: 'result-modal' });
+        await modal.show({ won: true, score: 5, maxScore: 5, skipConfetti: true, track: false });
+        return { injected, cacheChecks, dict: sb.window.FootyI18n.TRANSLATIONS.pt };
+      };
+
+      const onlineRes = await runGameplayModalHydration({ online: true, cacheHit: false });
+      assert.deepStrictEqual(onlineRes.injected, ['../../games/footy-i18n-modals.pt.min.js?v=194']);
+      assert.strictEqual(onlineRes.dict.m_eb, 'MARCO DESBLOQUEADO');
+
+      const offlineHit = await runGameplayModalHydration({ online: false, cacheHit: true });
+      assert.deepStrictEqual(offlineHit.cacheChecks, [
+        '../../games/footy-i18n-modals.pt.min.js?v=194',
+      ]);
+      assert.deepStrictEqual(offlineHit.injected, [
+        '../../games/footy-i18n-modals.pt.min.js?v=194',
+      ]);
+      assert.strictEqual(offlineHit.dict.m_eb, 'MARCO DESBLOQUEADO');
+
+      const offlineMiss = await runGameplayModalHydration({ online: false, cacheHit: false });
+      assert.deepStrictEqual(offlineMiss.cacheChecks, [
+        '../../games/footy-i18n-modals.pt.min.js?v=194',
+      ]);
+      assert.deepStrictEqual(offlineMiss.injected, []);
+      assert.strictEqual(offlineMiss.dict.m_eb, undefined);
+
+      // 18a. daily-progress.js resolves game.name_pt for all 12 games in games.json
+      const gamesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
+      const makeUiSandboxNoI18n = (pathname) => {
+        const store = {};
+        const announced = [];
+        const toasts = [];
+        const sb = {
+          URL,
+          URLSearchParams,
+          Date,
+          Math,
+          JSON,
+          console,
+          setTimeout: (fn) => {
+            if (typeof fn === 'function') fn();
+            return 0;
+          },
+          clearTimeout: () => {},
+          localStorage: {
+            getItem: (k) => (k in store ? store[k] : null),
+            setItem: (k, v) => {
+              store[k] = String(v);
+            },
+            removeItem: (k) => {
+              delete store[k];
+            },
+          },
+          sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+          location: {
+            pathname,
+            search: '',
+            hash: '',
+            hostname: 'playmaker.best',
+            origin: 'https://playmaker.best',
+            href: 'https://playmaker.best' + pathname,
+          },
+          navigator: { userAgent: 'node-test', language: 'pt-BR' },
+          document: {
+            readyState: 'loading',
+            documentElement: {
+              lang: pathname.startsWith('/pt') ? 'pt-BR' : pathname.startsWith('/es') ? 'es' : 'en',
+              getAttribute: () => null,
+              setAttribute() {},
+              classList: { add() {}, remove() {}, contains: () => false },
+            },
+            head: { appendChild() {} },
+            body: {
+              appendChild(el) {
+                if (el && el.id && el.id.includes('a11y')) announced.push(el);
+              },
+              classList: { add() {}, remove() {} },
+            },
+            addEventListener() {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            getElementById: () => null,
+            createElement: () => ({
+              setAttribute() {},
+              getAttribute: () => null,
+              appendChild() {},
+              remove() {},
+              querySelector: () => null,
+              querySelectorAll: () => [],
+              addEventListener() {},
+              style: {},
+              textContent: '',
+              classList: { add() {}, remove() {}, contains: () => false },
+            }),
+          },
+          addEventListener() {},
+          removeEventListener() {},
+          dispatchEvent() {},
+          matchMedia: () => ({ matches: false, addEventListener() {} }),
+        };
+        sb.window = sb.self = sb.globalThis = sb;
+        vm.createContext(sb);
+        vm.runInContext(UI_CODE, sb);
+        sb.window.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+        return { sb, ui: sb.window.FootyUI, toasts };
+      };
+
+      for (const [loc, pathname, field] of [
+        ['en', '/', 'name'],
+        ['es', '/es/', 'name_es'],
+        ['pt', '/pt/', 'name_pt'],
+      ]) {
+        const { ui } = makeUiSandboxNoI18n(pathname);
+        const snap = ui.FootyDailyProgress.getSnapshot({ games: gamesJson, lang: loc });
+        assert.strictEqual(snap.games.length, gamesJson.length);
+        for (const g of gamesJson) {
+          const entry = snap.games.find((x) => x.id === g.id);
+          assert.strictEqual(
+            entry.title,
+            g[field],
+            `daily-progress.js (${loc}) must resolve ${field} for ${g.id}`
+          );
+        }
+      }
+
+      // 18b. accessibility.js 3-way fallback without FootyI18n
+      for (const [pathname, expectedHint, expectedStep, expectedPlayer] of [
+        ['/', 'Hint revealed: Real Madrid', 'Step revealed: Step 2', 'Player revealed: Pelé'],
+        ['/es/', 'Pista revelada: Real Madrid', 'Paso revelado: Step 2', 'Jugador revelado: Pelé'],
+        ['/pt/', 'Dica revelada: Real Madrid', 'Passo revelado: Step 2', 'Jogador revelado: Pelé'],
+      ]) {
+        const { ui } = makeUiSandboxNoI18n(pathname);
+        assert.strictEqual(ui.announceHint('Real Madrid'), expectedHint);
+        assert.strictEqual(ui.announceReveal('Step 2', { type: 'step' }), expectedStep);
+        assert.strictEqual(ui.announceReveal('Pelé'), expectedPlayer);
+      }
+
+      // 18c. daily-scorecard-share.js 3-way PNG toast fallback without FootyI18n
+      for (const [loc, pathname, expectedOk, expectedErr] of [
+        ['en', '/', 'PNG saved!', 'PNG error.'],
+        ['es', '/es/', '¡PNG listo!', 'Error PNG.'],
+        ['pt', '/pt/', 'PNG salvo!', 'Erro ao gerar PNG.'],
+      ]) {
+        const { ui, toasts } = makeUiSandboxNoI18n(pathname);
+        await ui.shareDailyScorecardImage({
+          lang: loc,
+          loadRenderer: () => ({
+            renderAndShareDailyScorecard: async () => ({ method: 'download', downloaded: true }),
+          }),
+        });
+        assert.strictEqual(toasts[0]?.msg, expectedOk, `daily-scorecard-share ok toast (${loc})`);
+        await ui.shareDailyScorecardImage({
+          lang: loc,
+          loadRenderer: () => ({
+            renderAndShareDailyScorecard: async () => ({ method: 'download', downloaded: false }),
+          }),
+        });
+        assert.strictEqual(toasts[1]?.msg, expectedErr, `daily-scorecard-share err toast (${loc})`);
+      }
+
+      // 18d. lazy-utils.js trLeaderboard 3-way fallback without FootyI18n
+      const lazyUtilsSrc = fs.readFileSync(
+        path.join(ROOT, 'src', 'footy-ui', 'js', 'lazy-utils.js'),
+        'utf8'
+      );
+      assert.ok(
+        lazyUtilsSrc.includes("resolvedLang === 'pt'"),
+        'src/footy-ui/js/lazy-utils.js trLeaderboard must resolve PT fallbacks'
+      );
+
+      // 18e. challenge.js _ocT 3-way fallback without FootyI18n
+      const challengeSrc = fs.readFileSync(
+        path.join(ROOT, 'src', 'footy-ui', 'js', 'challenge.js'),
+        'utf8'
+      );
+      assert.ok(
+        challengeSrc.includes("lang === 'pt' ? pt || en"),
+        'src/footy-ui/js/challenge.js _ocT must resolve 3-way en/es/pt fallbacks'
+      );
+
+      // 18f. games/footy-permalink.js _getNavVisibleLabel 3-way fallback
+      const permalinkSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
+      assert.ok(
+        permalinkSrc.includes("lang === 'pt'") && permalinkSrc.includes("'Próx.'"),
+        'games/footy-permalink.js _getNavVisibleLabel must resolve PT Próx./Ant. fallbacks'
+      );
+
+      console.log(
+        `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`
+      );
+    })().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
   }
-  console.log(
-    `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`
-  );
 }

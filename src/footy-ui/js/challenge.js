@@ -1033,30 +1033,37 @@ function _normalizeEntryPayload(raw, playerName, participantId) {
 
 const _ocQ = (root, id) => root.querySelector?.(`#${id}`) || $id(id);
 
-const _ocT = (k, en, es, v) => {
+const _ocT = (k, en, es, v, pt) => {
   const lang = getLocale();
-  return _tKey(k, lang === 'es' ? es : en, v || {}, lang);
+  const fb = lang === 'pt' ? pt || en : lang === 'es' ? es : en;
+  return _tKey(k, fb, v || {}, lang);
 };
 
 const _ocCopyFailMsg = () =>
   _ocT(
     'oc_copy_failed',
     'Could not copy link automatically.',
-    'No se pudo copiar el enlace automáticamente.'
+    'No se pudo copiar el enlace automáticamente.',
+    null,
+    'Não foi possível copiar o link automaticamente.'
   );
 
 const _ocCreateFailMsg = () =>
   _ocT(
     'oc_create_failed',
     "Couldn't create your Open Challenge right now. Check your connection and try again.",
-    'No pudimos crear tu Reto Abierto ahora mismo. Comprueba tu conexión e inténtalo de nuevo.'
+    'No pudimos crear tu Reto Abierto ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+    null,
+    'Não foi possível criar seu Desafio Aberto agora. Verifique sua conexão e tente novamente.'
   );
 
 const _ocSubmitUnsyncedMsg = () =>
   _ocT(
     'oc_submit_unsynced',
     "Score saved on this device, but couldn't sync to the live leaderboard right now.",
-    'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+    'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.',
+    null,
+    'Pontuação salva neste dispositivo, mas não foi possível sincronizar com o ranking ao vivo agora.'
   );
 
 function _ocEntryEventFields(id, entry, baseDetails) {

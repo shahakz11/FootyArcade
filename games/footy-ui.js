@@ -1641,9 +1641,14 @@
     }
   }
 
-  function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
+  function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang, fallbackPt) {
     const resolvedLang = getLocale(lang);
-    const fallback = resolvedLang === 'es' ? fallbackEs : fallbackEn;
+    const fallback =
+      resolvedLang === 'pt'
+        ? fallbackPt || fallbackEn
+        : resolvedLang === 'es'
+          ? fallbackEs
+          : fallbackEn;
     let text =
       typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
         ? FootyI18n.tr(key, fallback, vars, resolvedLang)
@@ -1671,14 +1676,16 @@
         'Syncing to Daily Leaderboard as {name}...',
         'Sincronizando en la clasificación como {name}...',
         { name: savedNick },
-        resolvedLang
+        resolvedLang,
+        'Sincronizando na Classificação Diária como {name}...'
       );
       subText = trLeaderboard(
         'lb_post_game_syncing_sub',
         'Updating today’s standings...',
         'Actualizando la clasificación de hoy...',
         null,
-        resolvedLang
+        resolvedLang,
+        'Atualizando a classificação de hoje...'
       );
     } else if (state === 'failed') {
       titleText = trLeaderboard(
@@ -1686,14 +1693,16 @@
         'Saved locally as {name}',
         'Guardado localmente como {name}',
         { name: savedNick },
-        resolvedLang
+        resolvedLang,
+        'Salvo localmente como {name}'
       );
       subText = trLeaderboard(
         'lb_post_game_sync_pending_sub',
         'Could not sync right now — will retry automatically.',
         'No se pudo sincronizar ahora — se reintentará automáticamente.',
         null,
-        resolvedLang
+        resolvedLang,
+        'Não foi possível sincronizar agora — tentaremos novamente automaticamente.'
       );
     } else {
       titleText = trLeaderboard(
@@ -1701,18 +1710,27 @@
         'Saved offline as {name}',
         'Guardado sin conexión como {name}',
         { name: savedNick },
-        resolvedLang
+        resolvedLang,
+        'Salvo offline como {name}'
       );
       subText = trLeaderboard(
         'lb_post_game_saved_offline_sub',
         'Will sync to Daily Leaderboard when online.',
         'Se sincronizará con la Clasificación Diaria al volver a conectarte.',
         null,
-        resolvedLang
+        resolvedLang,
+        'Será sincronizado na Classificação Diária quando você estiver online.'
       );
     }
 
-    const retryLabel = trLeaderboard('lb_retry_btn', 'Retry', 'Reintentar', null, resolvedLang);
+    const retryLabel = trLeaderboard(
+      'lb_retry_btn',
+      'Retry',
+      'Reintentar',
+      null,
+      resolvedLang,
+      'Tentar novamente'
+    );
     const iconSvg = faIconSvg(isSyncing ? ICON_ROTATE_RIGHT : ICON_CLOUD_OFF, 20);
     const retryHtml = isSyncing
       ? ''
@@ -1749,14 +1767,16 @@
       'Synced to Daily Leaderboard as {name}',
       'Sincronizado en la clasificación como {name}',
       { name: savedNick },
-      resolvedLang
+      resolvedLang,
+      'Sincronizado na Classificação Diária como {name}'
     );
     const viewLabel = trLeaderboard(
       'lb_post_game_view',
       'View Standings',
       'Ver Clasificación',
       null,
-      resolvedLang
+      resolvedLang,
+      'Ver Classificação'
     );
     container.className = 'fa-modal-lb-card is-synced';
     container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
@@ -1776,28 +1796,32 @@
       'JOIN DAILY LEADERBOARD',
       'ÚNETE A LA CLASIFICACIÓN DIARIA',
       null,
-      resolvedLang
+      resolvedLang,
+      'ENTRE NA CLASSIFICAÇÃO DIÁRIA'
     );
     const hint = trLeaderboard(
       'lb_join_inline_hint',
       'Opt in to post today’s normalized score to the global standings.',
       'Activa tu apodo para subir tu puntuación diaria al ranking global.',
       null,
-      resolvedLang
+      resolvedLang,
+      'Ative seu apelido para enviar sua pontuação diária ao ranking global.'
     );
     const placeholder = trLeaderboard(
       'lb_nickname_placeholder',
       'Nickname (2–16 chars)',
       'Apodo (2–16 caracteres)',
       null,
-      resolvedLang
+      resolvedLang,
+      'Apelido (2–16 caracteres)'
     );
     const btnLabel = trLeaderboard(
       'lb_save_sync_btn',
       'Save & Sync',
       'Guardar y Sincronizar',
       null,
-      resolvedLang
+      resolvedLang,
+      'Salvar e Sincronizar'
     );
     const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
     container.className = 'fa-modal-lb-card';
@@ -3636,23 +3660,45 @@
       return stripEmojis(details);
     }
 
-    const _a11yReveal = (key, en, es, details, opts) => {
+    const _a11yReveal = (key, en, es, pt, details, opts) => {
       const d = formatDetails(details);
       if (!d) return '';
       const l = getLocale();
+      const label = l === 'pt' ? pt : l === 'es' ? es : en;
       return announce(
-        _tKey(key, `${l === 'es' ? es : en}: ${d}`, { name: d, details: d }, l),
+        _tKey(key, `${label}: ${d}`, { name: d, details: d }, l),
         opts?.politeness || 'polite'
       );
     };
 
     const announceHint = (details, opts) =>
-      _a11yReveal('a11y_hint_revealed', 'Hint revealed', 'Pista revelada', details, opts);
+      _a11yReveal(
+        'a11y_hint_revealed',
+        'Hint revealed',
+        'Pista revelada',
+        'Dica revelada',
+        details,
+        opts
+      );
 
     const announceReveal = (details, opts) =>
       opts?.type === 'step'
-        ? _a11yReveal('a11y_step_revealed', 'Step revealed', 'Paso revelado', details, opts)
-        : _a11yReveal('a11y_player_revealed', 'Player revealed', 'Jugador revelado', details, opts);
+        ? _a11yReveal(
+            'a11y_step_revealed',
+            'Step revealed',
+            'Paso revelado',
+            'Passo revelado',
+            details,
+            opts
+          )
+        : _a11yReveal(
+            'a11y_player_revealed',
+            'Player revealed',
+            'Jugador revelado',
+            'Jogador revelado',
+            details,
+            opts
+          );
 
     function clear() {
       ['polite', 'assertive'].forEach((level) => {
@@ -13078,11 +13124,13 @@
         const status = todayStatus?.status || 'unplayed';
         const fallbackTitle = game.defaultName || game.name || game.id || '';
         const title =
-          lang === 'es' && game.name_es
-            ? game.name_es
-            : game.nameKey
-              ? _tKey(game.nameKey, fallbackTitle, {}, lang)
-              : fallbackTitle;
+          lang === 'pt' && game.name_pt
+            ? game.name_pt
+            : lang === 'es' && game.name_es
+              ? game.name_es
+              : game.nameKey
+                ? _tKey(game.nameKey, fallbackTitle, {}, lang)
+                : fallbackTitle;
         const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
         if (isCompleted) completed++;
         return {
@@ -13750,7 +13798,7 @@
   async function shareDailyScorecardImage(opts) {
     const cfg = opts || {};
     const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
-    const isEs = lang === 'es';
+    const pick = (en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
     const dateStr =
       typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
         ? cfg.dateStr
@@ -13771,7 +13819,7 @@
 
     const errToast = () =>
       (_ui()?.toast || toast)?.(
-        _scTr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang),
+        _scTr('img_err', pick('PNG error.', 'Error PNG.', 'Erro ao gerar PNG.'), null, lang),
         'error'
       );
 
@@ -13812,7 +13860,7 @@
         trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
       } else {
         (_ui()?.toast || toast)?.(
-          _scTr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang),
+          _scTr('img_ok', pick('PNG saved!', '¡PNG listo!', 'PNG salvo!'), null, lang),
           'success'
         );
         trackShare('image_download');
@@ -23923,30 +23971,37 @@
 
   const _ocQ = (root, id) => root.querySelector?.(`#${id}`) || $id(id);
 
-  const _ocT = (k, en, es, v) => {
+  const _ocT = (k, en, es, v, pt) => {
     const lang = getLocale();
-    return _tKey(k, lang === 'es' ? es : en, v || {}, lang);
+    const fb = lang === 'pt' ? pt || en : lang === 'es' ? es : en;
+    return _tKey(k, fb, v || {}, lang);
   };
 
   const _ocCopyFailMsg = () =>
     _ocT(
       'oc_copy_failed',
       'Could not copy link automatically.',
-      'No se pudo copiar el enlace automáticamente.'
+      'No se pudo copiar el enlace automáticamente.',
+      null,
+      'Não foi possível copiar o link automaticamente.'
     );
 
   const _ocCreateFailMsg = () =>
     _ocT(
       'oc_create_failed',
       "Couldn't create your Open Challenge right now. Check your connection and try again.",
-      'No pudimos crear tu Reto Abierto ahora mismo. Comprueba tu conexión e inténtalo de nuevo.'
+      'No pudimos crear tu Reto Abierto ahora mismo. Comprueba tu conexión e inténtalo de nuevo.',
+      null,
+      'Não foi possível criar seu Desafio Aberto agora. Verifique sua conexão e tente novamente.'
     );
 
   const _ocSubmitUnsyncedMsg = () =>
     _ocT(
       'oc_submit_unsynced',
       "Score saved on this device, but couldn't sync to the live leaderboard right now.",
-      'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+      'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.',
+      null,
+      'Pontuação salva neste dispositivo, mas não foi possível sincronizar com o ranking ao vivo agora.'
     );
 
   function _ocEntryEventFields(id, entry, baseDetails) {
@@ -32012,6 +32067,59 @@
 
   const _mPick = (lang, en, es, pt) => (lang === 'pt' ? pt : lang === 'es' ? es : en);
 
+  const _modalI18nSrc = () => {
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+    const ex =
+      typeof document !== 'undefined'
+        ? (
+            document.querySelector?.('script[src*="i18n-shell."]') ||
+            document.querySelector?.('script[src*="footy-i18n."]')
+          )?.getAttribute?.('src')
+        : null;
+    return ex
+      ? ex.replace(/i18n(?:-shell)?\./, 'i18n-modals.')
+      : `${m?.[1] || '/games/'}footy-i18n-modals.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
+  };
+
+  const _loadModalI18nScript = _once(
+    () =>
+      new Promise((res, rej) => {
+        const d = typeof document !== 'undefined' ? document : null;
+        const g = globalThis;
+        if (!d?.head || !g.HTMLScriptElement) return rej();
+        const s = d.createElement('script');
+        let done;
+        const end = (ok) => {
+          if (done) return;
+          done = 1;
+          clearTimeout(t);
+          s.remove?.();
+          (ok === 1 ? res : rej)();
+        };
+        const t = setTimeout(end, 3e3);
+        s.src = _modalI18nSrc();
+        s.async = 1;
+        s.onload = () => end(1);
+        s.onerror = end;
+        d.head.appendChild(s);
+      })
+  );
+
+  function _needsModalI18n() {
+    if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
+    const dict = window.FootyI18n.TRANSLATIONS[resolveActiveLocale()];
+    return Boolean(dict && (!dict.m_eb || !dict.feedback_submit_btn));
+  }
+
+  async function ensureModalI18n() {
+    const noop = () => {};
+    const g = globalThis;
+    if (!_needsModalI18n()) return;
+    if (g.navigator?.onLine !== false || (await g.caches?.match?.(_modalI18nSrc()).catch(noop))) {
+      await _loadModalI18nScript().catch(noop);
+    }
+  }
+
   function computeGuessTimelineSummary(history, opts) {
     const steps = _normalizeTimelineSteps(history);
     const cfg = opts || {};
@@ -33333,7 +33441,7 @@
       return playerName || targetName || 'soccer celebration';
     }
 
-    this.show = (opts) => {
+    const _renderShow = (opts) => {
       opts = opts || {};
       const lang = getLocale();
       clearCelebrationEffects();
@@ -36661,6 +36769,18 @@
         }
         FootyAnnouncer.announce(parts.filter(Boolean).join(' '), 'polite');
       }
+    };
+
+    this.show = (opts) => {
+      if (
+        _needsModalI18n() &&
+        typeof document !== 'undefined' &&
+        document.head &&
+        globalThis.HTMLScriptElement
+      ) {
+        return ensureModalI18n().then(() => _renderShow(opts));
+      }
+      return _renderShow(opts);
     };
   }
 
