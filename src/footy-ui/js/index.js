@@ -86,7 +86,10 @@ const _noop = () => {};
 const _isOnline = () => globalThis.navigator?.onLine !== false;
 const _loadShellI18n = _once(() => import('./shell-i18n.js'));
 const _ensureI18n = () => _loadShellI18n().then((m) => m.ensureShellI18n(), _noop);
-const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
+const _withI18n = (p) => {
+  const i = _isOnline() && _ensureI18n();
+  return p.then((m) => (i || _ensureI18n()).then(() => m));
+};
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const loadChallenge = _once(() =>
