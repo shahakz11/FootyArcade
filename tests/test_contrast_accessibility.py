@@ -1768,9 +1768,20 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
                     # In default dark mode, also verify keyboard focus restoration and Game Over modal
                     if contrast_mode == "default":
+                        initial_anchor = page.locator("#anchor-name").text_content()
                         page.locator("#btn-more").focus()
                         page.keyboard.press("Enter")
-                        page.wait_for_timeout(350)
+                        page.wait_for_function(
+                            """(prevAnchor) => {
+                                const btn = document.getElementById('btn-more');
+                                const anchor = document.getElementById('anchor-name');
+                                return Boolean(
+                                    btn && !btn.disabled && anchor && anchor.textContent !== prevAnchor
+                                );
+                            }""",
+                            arg=initial_anchor,
+                            timeout=5000,
+                        )
                         active_id = page.evaluate(
                             "() => document.activeElement && document.activeElement.id"
                         )
@@ -1780,7 +1791,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                             f"{route}: expected focus restored to #btn-more after round 1 reveal",
                         )
 
-                        for _ in range(12):
+                        for _ in range(15):
                             modal_hidden = page.evaluate(
                                 "() => document.getElementById('result-modal')?.classList.contains('hidden')"
                             )
@@ -1788,8 +1799,23 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                                 break
                             btn = page.locator("#btn-more")
                             if btn.is_enabled():
+                                prev_anchor = page.locator("#anchor-name").text_content()
                                 btn.click()
-                            page.wait_for_timeout(300)
+                                page.wait_for_function(
+                                    """(prevAnchor) => {
+                                        const modal = document.getElementById('result-modal');
+                                        if (modal && !modal.classList.contains('hidden')) return true;
+                                        const b = document.getElementById('btn-more');
+                                        const a = document.getElementById('anchor-name');
+                                        return Boolean(
+                                            b && !b.disabled && a && a.textContent !== prevAnchor
+                                        );
+                                    }""",
+                                    arg=prev_anchor,
+                                    timeout=5000,
+                                )
+                            else:
+                                page.wait_for_timeout(150)
 
                         page.wait_for_timeout(250)
                         modal_violations = page.evaluate(
