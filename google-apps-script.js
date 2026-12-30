@@ -56,6 +56,7 @@ function normalizeSupportedLocale_(rawLocale) {
 const CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
 const SHARDED_CACHE_INDEX_THRESHOLD_BYTES = Math.floor(CACHE_MAX_BYTES * 0.7); // Shard index maps above 70% of CACHE_MAX_BYTES
 const SHARDED_CACHE_INDEX_MAX_BUCKETS = 32;
+const SHARDED_CACHE_INDEX_UPDATE_LOCK_TIMEOUT_MS = 2000;
 let shardedCacheIndexVersionSeq_ = 0;
 const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
 const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
@@ -187,6 +188,7 @@ const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
 const PRIVATE_LEAGUE_NEGATIVE_CACHE_PREFIX = 'priv_league_v1_notfound_';
 const PRIVATE_LEAGUE_MEMBER_CACHE_PREFIX = 'priv_league_v1_member_';
 const PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY = 'priv_league_v1_active_members';
+const PRIVATE_LEAGUE_ACTIVE_MEMBERS_GEN_CACHE_KEY = 'priv_league_v1_active_members_gen';
 const PRIVATE_LEAGUE_TOUCHED_CACHE_PREFIX = 'priv_league_v1_touched_';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
 const PRIVATE_LEAGUE_NEGATIVE_CACHE_TTL_SECONDS = 60;
@@ -988,7 +990,22 @@ function getShardedCacheIndexShardKey_(baseKey, version, bucket) {
 
 function nextShardedCacheIndexVersion_() {
   shardedCacheIndexVersionSeq_ += 1;
-  return Date.now().toString(36) + '_' + shardedCacheIndexVersionSeq_.toString(36);
+  let randToken = '';
+  if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.getUuid === 'function') {
+    try {
+      randToken = String(Utilities.getUuid() || '')
+        .replace(/-/g, '')
+        .slice(0, 8);
+    } catch (e) {}
+  }
+  if (!randToken) {
+    randToken = Math.floor(Math.random() * 0x100000000)
+      .toString(36)
+      .padStart(6, '0');
+  }
+  return (
+    Date.now().toString(36) + '_' + shardedCacheIndexVersionSeq_.toString(36) + '_' + randToken
+  );
 }
 
 function isShardedCacheIndexManifest_(obj) {
@@ -1143,55 +1160,72 @@ function updateShardedCacheIndexEntry_(baseKey, entryKey, value, ttlSeconds) {
   if (!baseKey || entryKey === undefined || entryKey === null) {
     return false;
   }
-  const keyStr = String(entryKey);
-  const root = safeCacheGetJson_(baseKey);
-  if (!root || typeof root !== 'object' || Array.isArray(root)) {
-    return false;
-  }
-
-  if (isShardedCacheIndexManifest_(root)) {
-    const bucket = hashFnv1aBucket_(keyStr, root.b);
-    const shardKey = getShardedCacheIndexShardKey_(baseKey, root.v, bucket);
-    const shard = safeCacheGetJson_(shardKey);
-    if (!shard || typeof shard !== 'object' || Array.isArray(shard)) {
+  let acquiredLockHandle = null;
+  if (activeSheetWriteLockDepth_ === 0) {
+    const lockHandle = acquireSheetWriteLock_(SHARDED_CACHE_INDEX_UPDATE_LOCK_TIMEOUT_MS);
+    if (!lockHandle.acquired) {
       safeCacheRemoveKeys_([baseKey]);
       return false;
     }
-    if (value === undefined) {
-      delete shard[keyStr];
-    } else {
-      shard[keyStr] = value;
+    if (lockHandle.lock) {
+      acquiredLockHandle = lockHandle;
     }
-    const shardOk = safeCachePutJson_(shardKey, shard, ttlSeconds);
-    if (!shardOk) {
+  }
+  try {
+    const keyStr = String(entryKey);
+    const root = safeCacheGetJson_(baseKey);
+    if (!root || typeof root !== 'object' || Array.isArray(root)) {
+      return false;
+    }
+
+    if (isShardedCacheIndexManifest_(root)) {
+      const bucket = hashFnv1aBucket_(keyStr, root.b);
+      const shardKey = getShardedCacheIndexShardKey_(baseKey, root.v, bucket);
+      const shard = safeCacheGetJson_(shardKey);
+      if (!shard || typeof shard !== 'object' || Array.isArray(shard)) {
+        safeCacheRemoveKeys_([baseKey]);
+        return false;
+      }
+      if (value === undefined) {
+        delete shard[keyStr];
+      } else {
+        shard[keyStr] = value;
+      }
+      const shardOk = safeCachePutJson_(shardKey, shard, ttlSeconds);
+      if (!shardOk) {
+        safeCacheRemoveKeys_([baseKey]);
+        return false;
+      }
+      return true;
+    }
+
+    if (value === undefined) {
+      delete root[keyStr];
+    } else {
+      root[keyStr] = value;
+    }
+    let serialized;
+    try {
+      serialized = JSON.stringify(root);
+    } catch (err) {
+      console.warn('Sharded cache index update serialization failed for ' + baseKey + ':', err);
+      safeCacheRemoveKeys_([baseKey]);
+      return false;
+    }
+    if (getUtf8ByteLength_(serialized) > SHARDED_CACHE_INDEX_THRESHOLD_BYTES) {
+      return putShardedCacheIndex_(baseKey, root, ttlSeconds);
+    }
+    const inlineOk = safeCachePutJson_(baseKey, root, ttlSeconds);
+    if (!inlineOk) {
       safeCacheRemoveKeys_([baseKey]);
       return false;
     }
     return true;
+  } finally {
+    if (acquiredLockHandle) {
+      releaseSheetWriteLock_(acquiredLockHandle, 'Sharded Cache Index Update');
+    }
   }
-
-  if (value === undefined) {
-    delete root[keyStr];
-  } else {
-    root[keyStr] = value;
-  }
-  let serialized;
-  try {
-    serialized = JSON.stringify(root);
-  } catch (err) {
-    console.warn('Sharded cache index update serialization failed for ' + baseKey + ':', err);
-    safeCacheRemoveKeys_([baseKey]);
-    return false;
-  }
-  if (getUtf8ByteLength_(serialized) > SHARDED_CACHE_INDEX_THRESHOLD_BYTES) {
-    return putShardedCacheIndex_(baseKey, root, ttlSeconds);
-  }
-  const inlineOk = safeCachePutJson_(baseKey, root, ttlSeconds);
-  if (!inlineOk) {
-    safeCacheRemoveKeys_([baseKey]);
-    return false;
-  }
-  return true;
 }
 
 /**
@@ -3052,14 +3086,14 @@ const VAR_REASON_TEMPLATES_ = {
     pt: 'O VAR não pôde verificar que {guess} marcou esses gols pelo {club}.',
   },
   ts_excluded_comp: {
-    en: '{comp} goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
-    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
-    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League qualificam).',
+    en: '{comp} goals do not count for club-span Top Scorers (only domestic top-flight leagues and UEFA main-tournament goals qualify).',
+    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las ligas nacionales de primera división y la fase principal de las competiciones UEFA).',
+    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas ligas nacionais da primeira divisão e a fase principal das competições UEFA qualificam).',
   },
   ts_all_comp: {
-    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
-    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
-    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League contam).',
+    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only domestic top-flight leagues and UEFA main-tournament goals count).',
+    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las ligas nacionales de primera división y la fase principal de las competiciones UEFA).',
+    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas ligas nacionais da primeira divisão e a fase principal das competições UEFA contam).',
   },
   ts_invalid_window: {
     en: 'Unable to verify valid puzzle year window.',
@@ -3107,9 +3141,9 @@ const VAR_REASON_TEMPLATES_ = {
     pt: 'Foi citado um período anterior a {startY} ({earliest}) sem um subtotal explícito pós-{startY} ou divisão por temporada.',
   },
   ts_ungrounded_no_comp: {
-    en: 'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
-    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas Big-5 de primera división o competiciones UEFA válidas.',
-    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas Big-5 da primeira divisão ou competições UEFA válidas.',
+    en: 'Ungrounded VAR response must explicitly cite qualifying domestic top-flight or UEFA competitions.',
+    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas nacionales de primera división o competiciones UEFA válidas.',
+    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas nacionais da primeira divisão ou competições UEFA válidas.',
   },
   ts_ungrounded_no_span: {
     en: 'Ungrounded VAR response must include an explicit post-{startY} span or per-season split within {startY}–{endY}.',
@@ -4510,7 +4544,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "' during the " +
       yearRange +
       ' span (official club aliases/name variants are accepted).\n' +
-      '   * Qualifying competitions ONLY: Big-5 top-flight leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1) plus UEFA Champions League and UEFA Europa League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n' +
+      "   * Qualifying competitions ONLY: the club's domestic top-flight league (Big-5 top-flight leagues: Premier League, La Liga, Serie A, Bundesliga, Ligue 1; or other national first divisions such as Belgian Pro League, Eredivisie, Primeira Liga, Scottish Premiership, Süper Lig) plus UEFA Champions League, UEFA Europa League, and UEFA Conference League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n" +
       "   * The 'goals' field MUST be the player's qualifying goals scored specifically for '" +
       parsedTopScorers.club +
       "' within " +
@@ -9954,7 +9988,7 @@ function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
 
 /**
  * Deterministically rejects club_span Top Scorers approvals whose stat or reason
- * cites excluded second-tier/lower-division leagues, domestic cups, Conference League,
+ * cites excluded second-tier/lower-division leagues, domestic cups,
  * or unfiltered all-competitions totals as the basis for the goal tally.
  */
 function validateClubSpanCompetitionScope_(statStr, reasonStr) {
@@ -9972,7 +10006,7 @@ function validateClubSpanCompetitionScope_(statStr, reasonStr) {
   );
 
   const excludedCompRe =
-    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?|(?:uefa\s+)?(?:europa\s+)?conference\s+league)\b/i;
+    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?)\b/i;
 
   const statExcludedMatch = statText.match(excludedCompRe);
   if (statExcludedMatch) {
@@ -10108,7 +10142,7 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
   const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
 
   const hasQualifyingCompetitionEvidence =
-    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|big[\s-]*5|top[\s-]*flight)\b/i.test(
+    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|belgian\s+(?:pro\s+league|first\s+division(?:\s+a)?)|jupiler\s+pro\s+league|pro\s+league|eredivisie|primeira\s+liga|liga\s+portugal|scottish\s+premiership|s[uü]per\s+lig|first\s+division|top[\s-]*flight|big[\s-]*5|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|(?:uefa\s+)?(?:europa\s+)?conference\s+league|\buecl\b)\b/i.test(
       statText + ' ' + reason
     );
 
@@ -18661,6 +18695,21 @@ function buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders) {
   return byPid;
 }
 
+function getPrivateLeagueActiveMembersGen_() {
+  const token = safeCacheGetJson_(PRIVATE_LEAGUE_ACTIVE_MEMBERS_GEN_CACHE_KEY);
+  return typeof token === 'string' && token.length > 0 ? token : null;
+}
+
+function bumpPrivateLeagueActiveMembersGen_() {
+  const nextToken = nextShardedCacheIndexVersion_();
+  safeCachePutJson_(
+    PRIVATE_LEAGUE_ACTIVE_MEMBERS_GEN_CACHE_KEY,
+    nextToken,
+    SHEET_HEADERS_CACHE_TTL_SECONDS
+  );
+  return nextToken;
+}
+
 function cachePrivateLeagueParticipantMemberships_(participantIds, allActiveMembers) {
   const activeMap =
     allActiveMembers && typeof allActiveMembers === 'object' ? allActiveMembers : {};
@@ -19057,6 +19106,7 @@ function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, k
     if (Array.isArray(cachedCodes)) {
       codes = cachedCodes;
     } else {
+      const activeMembersGenBefore = getPrivateLeagueActiveMembersGen_();
       const activeLookup = getShardedCacheIndexEntry_(
         PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
         participantId
@@ -19072,11 +19122,13 @@ function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, k
             normalizedCodes.push(code);
           }
         }
-        safeCachePutJson_(
-          getPrivateLeagueMemberCacheKey_(participantId),
-          normalizedCodes,
-          PRIVATE_LEAGUE_CACHE_TTL_SECONDS
-        );
+        if (getPrivateLeagueActiveMembersGen_() === activeMembersGenBefore) {
+          safeCachePutJson_(
+            getPrivateLeagueMemberCacheKey_(participantId),
+            normalizedCodes,
+            PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+          );
+        }
         codes = normalizedCodes;
       }
     }
@@ -19119,6 +19171,7 @@ function touchPrivateLeaguesLastActiveForParticipant_(
         if (code) activeCodes.add(code);
       }
     } else {
+      const activeMembersGenBefore = getPrivateLeagueActiveMembersGen_();
       const activeLookup = getShardedCacheIndexEntry_(
         PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY,
         participantId
@@ -19134,15 +19187,18 @@ function touchPrivateLeaguesLastActiveForParticipant_(
             normalizedCodes.push(code);
           }
         }
-        safeCachePutJson_(
-          getPrivateLeagueMemberCacheKey_(participantId),
-          normalizedCodes,
-          PRIVATE_LEAGUE_CACHE_TTL_SECONDS
-        );
+        if (getPrivateLeagueActiveMembersGen_() === activeMembersGenBefore) {
+          safeCachePutJson_(
+            getPrivateLeagueMemberCacheKey_(participantId),
+            normalizedCodes,
+            PRIVATE_LEAGUE_CACHE_TTL_SECONDS
+          );
+        }
       }
     }
 
     if (activeCodes === null) {
+      const activeMembersGenBefore = getPrivateLeagueActiveMembersGen_();
       let memberRows = null;
       let memberHeaders = null;
       if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
@@ -19172,7 +19228,9 @@ function touchPrivateLeaguesLastActiveForParticipant_(
       }
       const allActive = buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders);
       const pidCodes = Array.isArray(allActive[participantId]) ? allActive[participantId] : [];
-      updatePrivateLeagueParticipantMembershipCache_(participantId, pidCodes, allActive);
+      if (getPrivateLeagueActiveMembersGen_() === activeMembersGenBefore) {
+        updatePrivateLeagueParticipantMembershipCache_(participantId, pidCodes, allActive);
+      }
       activeCodes = new Set(pidCodes);
     }
 
@@ -19617,17 +19675,16 @@ function handleCreatePrivateLeague_(payload) {
     allActiveMembers = buildActivePrivateLeaguesByParticipant_(postWriteMemberRows, memberHeaders);
     participantCodes.push(leagueCode);
     updatedParticipantCodes = participantCodes;
-  } finally {
-    releaseSheetWriteLock_(lockHandle, 'Create Private League');
-  }
-
-  if (Array.isArray(updatedParticipantCodes)) {
+    bumpPrivateLeagueActiveMembersGen_();
     updatePrivateLeagueParticipantMembershipCache_(
       participantId,
       updatedParticipantCodes,
       allActiveMembers
     );
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Create Private League');
   }
+
   safeCachePutJson_(
     getPrivateLeagueTouchedCacheKey_(leagueCode, todayUtc),
     true,
@@ -20240,17 +20297,16 @@ function handleJoinPrivateLeague_(payload) {
 
     allActiveMembers = buildActivePrivateLeaguesByParticipant_(postWriteMemberRows, memberHeaders);
     updatedParticipantCodes = participantCodes;
-  } finally {
-    releaseSheetWriteLock_(lockHandle, 'Join Private League');
-  }
-
-  if (Array.isArray(updatedParticipantCodes)) {
+    bumpPrivateLeagueActiveMembersGen_();
     updatePrivateLeagueParticipantMembershipCache_(
       participantId,
       updatedParticipantCodes,
       allActiveMembers
     );
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Join Private League');
   }
+
   safeCachePutJson_(
     getPrivateLeagueTouchedCacheKey_(leagueCode, todayUtc),
     true,
@@ -20480,18 +20536,17 @@ function handleLeavePrivateLeague_(payload) {
 
     allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows, memberHeaders);
     updatedParticipantCodes = remainingCodes;
-  } finally {
-    releaseSheetWriteLock_(lockHandle, 'Leave Private League');
-  }
-
-  invalidatePrivateLeagueCache_(leagueCode);
-  if (updatedParticipantCodes !== null) {
+    bumpPrivateLeagueActiveMembersGen_();
     updatePrivateLeagueParticipantMembershipCache_(
       participantId,
       updatedParticipantCodes,
       allActiveMembers
     );
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Leave Private League');
   }
+
+  invalidatePrivateLeagueCache_(leagueCode);
 
   return jsonResponse_({
     status: 'success',
@@ -20792,7 +20847,9 @@ function buildAndCachePrivateLeagueSnapshot_(
   todayUtc,
   preloaded
 ) {
-  const membershipOut = {};
+  const hasPreloadedMembers = Boolean(preloaded && Array.isArray(preloaded.memberRows));
+  const activeMembersGenBefore = hasPreloadedMembers ? null : getPrivateLeagueActiveMembersGen_();
+  const membershipOut = hasPreloadedMembers ? null : {};
   const snapshot = buildPrivateLeagueLeaderboardSnapshot_(
     leagueCode,
     period,
@@ -20803,8 +20860,10 @@ function buildAndCachePrivateLeagueSnapshot_(
   if (!snapshot) return null;
   const cacheKey = getPrivateLeagueCacheKey_(leagueCode, period, todayUtc);
   safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
-  const memberIds = snapshot.ranked.map((r) => r.participantId);
-  cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
+  if (!hasPreloadedMembers && getPrivateLeagueActiveMembersGen_() === activeMembersGenBefore) {
+    const memberIds = snapshot.ranked.map((r) => r.participantId);
+    cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
+  }
   return formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, false);
 }
 
@@ -20827,6 +20886,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       return buildOpenChallengeRateLimitResponse_(rl);
     }
     fromCache = false;
+    const activeMembersGenBefore = getPrivateLeagueActiveMembersGen_();
     const membershipOut = {};
     snapshot = buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc, membershipOut);
     if (!snapshot) {
@@ -20842,8 +20902,10 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       });
     }
     safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
-    const memberIds = snapshot.ranked.map((r) => r.participantId);
-    cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
+    if (getPrivateLeagueActiveMembersGen_() === activeMembersGenBefore) {
+      const memberIds = snapshot.ranked.map((r) => r.participantId);
+      cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
+    }
   }
 
   return jsonResponse_(formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCache));
@@ -20996,6 +21058,7 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
   }
 
   if (prunedCodes.size > 0) {
+    bumpPrivateLeagueActiveMembersGen_();
     safeCacheRemoveKeys_([PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY]);
     if (timer && timer.isExpired()) {
       return {

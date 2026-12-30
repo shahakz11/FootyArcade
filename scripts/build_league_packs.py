@@ -1577,12 +1577,21 @@ def _load_this_and_that_packs(
         if not answer_names:
             continue
 
+        stmt_a_pt = (
+            row.get("statement_a_pt") or ""
+        ).strip() or fetch_daily.translate_this_and_that_statement_pt(stmt_a)
+        stmt_b_pt = (
+            row.get("statement_b_pt") or ""
+        ).strip() or fetch_daily.translate_this_and_that_statement_pt(stmt_b)
+
         game_data = {
             "category": category,
             "statement_a": stmt_a,
             "statement_b": stmt_b,
             "statement_a_es": (row.get("statement_a_es") or "").strip(),
             "statement_b_es": (row.get("statement_b_es") or "").strip(),
+            "statement_a_pt": stmt_a_pt,
+            "statement_b_pt": stmt_b_pt,
             "total_answers": len(answer_names),
             "answer_names": answer_names,
             "answer_details": answer_details,
