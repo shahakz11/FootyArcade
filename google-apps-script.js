@@ -117,7 +117,11 @@ const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
 const OUTREACH_SCANNER_BURST_WINDOW_MS = 10 * 1000; // 10-second multi-content cross-link burst window
 const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 60 * 1000; // 60-second post-send scanner proximity window
-const OUTREACH_PROSPECT_TAB_NAMES = ['Outreach - English', 'Outreach - Spanish'];
+const OUTREACH_PROSPECT_TAB_NAMES = [
+  'Outreach - English',
+  'Outreach - Spanish',
+  'Outreach - Portuguese',
+];
 const OUTREACH_UTM_MEDIUMS = {
   email: true,
   organic_social: true,
@@ -11006,8 +11010,8 @@ function parsePreciseTimestampMs_(val, sheetTz) {
 }
 
 /**
- * Reads partner Sent Timestamp values from Outreach - English and Outreach - Spanish
- * when those tabs exist in the workbook. Gracefully returns {} when absent.
+ * Reads partner Sent Timestamp values from Outreach - English, Outreach - Spanish,
+ * and Outreach - Portuguese when those tabs exist in the workbook. Gracefully returns {} when absent.
  */
 function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
   const sentByPartner = {};

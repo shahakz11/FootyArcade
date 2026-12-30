@@ -3803,6 +3803,106 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     assert.strictEqual(rollup.totals.filtered_bot_landings, 2);
   }
 
+  // 25b-pt. Post-send 60s proximity filtering from Outreach - Portuguese (and graceful skip when absent)
+  {
+    const { ctx } = loadAnalyticsGas({
+      'Outreach - Portuguese': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Trivela Bot PT',
+          'editorial',
+          'bot@trivela.example',
+          '',
+          '',
+          'Assunto',
+          'Corpo',
+          '2026-12-27T12:00:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Leitor Humano PT',
+          'editorial',
+          'leitor@trivela.example',
+          '',
+          '',
+          'Assunto',
+          'Corpo',
+          '2026-12-27T12:00:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: [
+        refHeaders,
+        // Single-link PT hit 30s after Sent Timestamp -> filtered by 60s post-send rule
+        [
+          '2026-12-27',
+          'trivela_bot_pt',
+          'outreach_email',
+          'partner_outreach_pt',
+          'game_link',
+          'pt',
+          '/pt/',
+          1,
+          '2026-12-27T12:00:30.000Z',
+        ],
+        // Single-link PT hit 90s after Sent Timestamp -> counted normally as human
+        [
+          '2026-12-27',
+          'leitor_humano_pt',
+          'outreach_email',
+          'partner_outreach_pt',
+          'game_link',
+          'pt',
+          '/pt/',
+          1,
+          '2026-12-27T12:01:30.000Z',
+        ],
+      ],
+    });
+
+    const sentByPartner = ctx.readOutreachSentTimestampsByPartner_(
+      ctx.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.ok(
+      Array.isArray(sentByPartner.trivela_bot_pt) && sentByPartner.trivela_bot_pt.length === 1,
+      'readOutreachSentTimestampsByPartner_ must load Outreach - Portuguese Sent Timestamps'
+    );
+    assert.ok(
+      Array.isArray(sentByPartner.leitor_humano_pt) && sentByPartner.leitor_humano_pt.length === 1,
+      'readOutreachSentTimestampsByPartner_ must load all Outreach - Portuguese rows'
+    );
+
+    const scannerFlags = ctx.markOutreachScannerRows_(
+      [
+        {
+          source: 'trivela_bot_pt',
+          medium: 'outreach_email',
+          content: 'game_link',
+          eventMs: Date.parse('2026-12-27T12:00:30.000Z'),
+        },
+        {
+          source: 'leitor_humano_pt',
+          medium: 'outreach_email',
+          content: 'game_link',
+          eventMs: Date.parse('2026-12-27T12:01:30.000Z'),
+        },
+      ],
+      sentByPartner
+    );
+    assert.deepStrictEqual(Array.from(scannerFlags), [true, false]);
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.byPartner.trivela_bot_pt.cookieless_landings, 0);
+    assert.strictEqual(rollup.byPartner.trivela_bot_pt.filtered_bot_landings, 1);
+    assert.strictEqual(rollup.byPartner.leitor_humano_pt.cookieless_landings, 1);
+    assert.strictEqual(rollup.byPartner.leitor_humano_pt.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.totals.cookieless_landings, 1);
+    assert.strictEqual(rollup.totals.filtered_bot_landings, 1);
+  }
+
   // 25c. December 27 dataset (13 scanner rows across 5 partners) yields 0 cookieless_landings and 13 filtered_bot_landings without deleting raw rows
   {
     const dec27Rows = [
