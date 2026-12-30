@@ -243,6 +243,41 @@ def load_dc_market_values(whitelist=None, by_id=None):
     return dc_mv
 
 
+def load_stats_market_values(by_id=None, stats_path=None):
+    """Load verified Transfermarkt peak market values from data/player_career_stats_summary.json keyed strictly by player_id."""
+    if stats_path is None:
+        stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+    if not os.path.exists(stats_path):
+        return {}
+    try:
+        payload = load_json_cached(stats_path)
+    except Exception:
+        return {}
+    profiles = payload.get("profiles") if isinstance(payload, dict) else None
+    if not isinstance(profiles, dict):
+        return {}
+    stats_mv = {}
+    for pid_str, prof in profiles.items():
+        if not isinstance(prof, dict):
+            continue
+        pid = normalize_entity_id(prof.get("player_id", pid_str))
+        if pid is None:
+            continue
+        pid_key = str(pid)
+        if by_id is not None and pid_key not in by_id:
+            continue
+        raw_pmv = prof.get("peak_market_value")
+        if raw_pmv is None:
+            continue
+        try:
+            val = float(raw_pmv)
+        except (TypeError, ValueError):
+            continue
+        if val > 0.0:
+            stats_mv[pid_key] = max(stats_mv.get(pid_key, 0.0), val)
+    return stats_mv
+
+
 def _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat):
     """
     Resolve a player record to a whitelisted (player_id_key, canonical_name, canon_nat)
@@ -496,6 +531,7 @@ class PlayerIndex:
         dc_market_values=None,
         by_id=None,
         by_norm_name_nat=None,
+        stats_market_values=None,
     ):
         self.players = players
         self.p_clubs = p_clubs
@@ -504,6 +540,7 @@ class PlayerIndex:
         self.entity_clubs = entity_clubs
         self.player_goals = player_goals
         self.dc_mv = dc_market_values or {}
+        self.stats_mv = stats_market_values or {}
         self.by_id = by_id or {}
         self.by_norm_name_nat = by_norm_name_nat or {}
 
@@ -621,16 +658,32 @@ class PlayerIndex:
                             self.nat_goals_players[(nat, t)].add((pid, name))
 
     def get_player_peak_value(self, name=None, player_id=None):
-        """Returns player's peak market value in EUR keyed strictly by player_id."""
+        """Returns verified Transfermarkt peak market value in EUR keyed strictly by player_id.
+        Never falls back to catalog MarketValue / autocomplete_weight fame floors; returns 0.0 for unprofiled players."""
         pid = normalize_entity_id(player_id)
         if pid is None and name:
             pid = self.resolve_canonical_entity_id(name)
         if pid is None:
             return 0.0
         pid_key = str(pid)
+        stats_val = float(self.stats_mv.get(pid_key, 0.0) or 0.0)
+        if stats_val > 0.0:
+            return stats_val
         dc_val = float(self.dc_mv.get(pid_key, 0.0) or 0.0)
-        cat_val = float(self.by_id.get(pid_key, {}).get("market_value", 0.0) or 0.0)
-        return max(dc_val, cat_val)
+        cat_pmv = float(self.by_id.get(pid_key, {}).get("peak_market_value") or 0.0)
+        return max(dc_val, cat_pmv)
+
+    def get_player_prominence_weight(self, name=None, player_id=None):
+        """Returns fame/prominence ranking weight for non-MV candidate ordering & tie-breaking."""
+        pid = normalize_entity_id(player_id)
+        if pid is None and name:
+            pid = self.resolve_canonical_entity_id(name)
+        peak_val = self.get_player_peak_value(name, player_id=pid)
+        if pid is None:
+            return peak_val
+        pid_key = str(pid)
+        cat_weight = float(self.by_id.get(pid_key, {}).get("market_value", 0.0) or 0.0)
+        return max(peak_val, cat_weight)
 
     def resolve_canonical_entity_id(self, name, existing_pid=None):
         """Resolve a player display name to its single canonical entity_id (prefers crosswalk & catalog ID)."""
@@ -707,7 +760,7 @@ class PlayerIndex:
             seen_keys.add(ident_key)
             norm_n = normalize_player_name(canon_name)
             rank = (
-                self.get_player_peak_value(canon_name, player_id=ans_pid),
+                self.get_player_prominence_weight(canon_name, player_id=ans_pid),
                 1 if isinstance(ans_pid, int) else 0,
                 -ans_pid if isinstance(ans_pid, int) else 0,
             )
@@ -1172,6 +1225,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players, by_id=by_id)
+    stats_mv = load_stats_market_values(by_id=by_id)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1183,6 +1237,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
         dc_mv,
         by_id=by_id,
         by_norm_name_nat=by_norm_name_nat,
+        stats_market_values=stats_mv,
     )
 
     with open(csv_path, encoding="utf-8") as f:
@@ -1200,6 +1255,12 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     updated_rows = []
     total_added = 0
     rebound_count = 0
+    used_excluded_norm = {
+        normalize_player_name(r.get("excluded_player", "")).lower()
+        for r in rows
+        if r.get("excluded_player")
+    }
+    replacement_cands = None
 
     for gday in day_order:
         day_rows = by_day[gday]
@@ -1372,6 +1433,42 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                     item["answer_player_ids"] = new_pids
                     item["valid_for_excluded"] = True
                 rebound_count += len(processed)
+            else:
+                if replacement_cands is None:
+                    replacement_cands = sorted(
+                        (
+                            p
+                            for p, m in players.items()
+                            if index.get_player_prominence_weight(p) >= 10_000_000
+                            and len(index.get_entity_clubs(p) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
+                            and is_known_nationality(m.get("nationality", ""))
+                        ),
+                        key=lambda p: (-index.get_player_prominence_weight(p), p.lower()),
+                    )
+                for cand_name in replacement_cands:
+                    cnorm = normalize_player_name(cand_name).lower()
+                    if cnorm in used_excluded_norm:
+                        continue
+                    cand_pid = index.resolve_canonical_entity_id(cand_name)
+                    cand_combo = best_puzzle_for(
+                        cand_name, players, p_clubs, player_goals, index, excluded_pid=cand_pid
+                    )
+                    if cand_combo is not None and len(cand_combo) == len(processed):
+                        used_excluded_norm.add(cnorm)
+                        print(
+                            f"  Day {gday}: replaced unregenerable excluded_player '{excluded}' -> '{cand_name}' "
+                            f"({cand_pid}) -> {[c[1] for c in cand_combo]}"
+                        )
+                        for item, (_, new_lbl, new_ans, new_pids) in zip(processed, cand_combo):
+                            item["row"]["excluded_player"] = cand_name
+                            item["row"]["excluded_player_id"] = str(cand_pid or 0)
+                            item["excl_pid"] = cand_pid
+                            item["label"] = new_lbl
+                            item["answers"] = new_ans
+                            item["answer_player_ids"] = new_pids
+                            item["valid_for_excluded"] = True
+                        rebound_count += len(processed)
+                        break
 
         # Puzzle-level bounding pass: keep total unique answers across the 3 tables in [MIN_TOTAL_UNIQUE, MAX_TOTAL_UNIQUE]
         for _ in range(len(processed)):
@@ -1532,6 +1629,7 @@ def append_expand_dataset(
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players, by_id=by_id)
+    stats_mv = load_stats_market_values(by_id=by_id)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1543,19 +1641,21 @@ def append_expand_dataset(
         dc_mv,
         by_id=by_id,
         by_norm_name_nat=by_norm_name_nat,
+        stats_market_values=stats_mv,
     )
 
-    # Primary tier (>= 30M) + secondary tier (>= 10M) sorted by peak value
+    # Primary tier (>= 30M) + secondary tier (>= 10M) sorted by prominence weight
+    # (keeps legends eligible for non-MV criteria while club_value strictly checks verified peak MV)
     cands = sorted(
         (
             p
             for p, m in players.items()
-            if index.get_player_peak_value(p) >= 10_000_000
+            if index.get_player_prominence_weight(p) >= 10_000_000
             and len(index.get_entity_clubs(p) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
             and is_known_nationality(m.get("nationality", ""))
             and normalize_player_name(p).lower() not in used_excluded_norm
         ),
-        key=lambda p: -index.get_player_peak_value(p),
+        key=lambda p: -index.get_player_prominence_weight(p),
     )
     print(f"New excluded-player candidates: {len(cands)}")
 
@@ -1760,6 +1860,7 @@ def main():
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players, by_id=by_id)
+    stats_mv = load_stats_market_values(by_id=by_id)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1771,17 +1872,18 @@ def main():
         dc_mv,
         by_id=by_id,
         by_norm_name_nat=by_norm_name_nat,
+        stats_market_values=stats_mv,
     )
 
     cands = sorted(
         (
             p
             for p, m in players.items()
-            if index.get_player_peak_value(p) >= MIN_EXCLUDED_VAL
+            if index.get_player_prominence_weight(p) >= MIN_EXCLUDED_VAL
             and len(index.get_entity_clubs(p) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
             and is_known_nationality(m.get("nationality", ""))
         ),
-        key=lambda p: -index.get_player_peak_value(p),
+        key=lambda p: -index.get_player_prominence_weight(p),
     )
     print(f"Excluded-player candidates: {len(cands)}")
 
