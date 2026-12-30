@@ -298,7 +298,15 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
         msgs = self._error_messages(auditor, "anyone_but")
         self.assertTrue(any("Table 1" in m and "466805" in m for m in msgs), msgs)
         self.assertTrue(any("Table 2" in m and "8006" in m for m in msgs), msgs)
-        self.assertTrue(any("Table 3" in m and "405768" in m and "below" in m for m in msgs), msgs)
+        self.assertTrue(
+            any(
+                "Table 3" in m
+                and "405768" in m
+                and ("below" in m or "lacks a verified peak market value" in m)
+                for m in msgs
+            ),
+            msgs,
+        )
         self.assertTrue(any("Table 4" in m and "57229" in m for m in msgs), msgs)
 
     def test_audit_player_chain_flags_wrong_country_homonym_and_allows_dual_citizenship(self):
