@@ -57,6 +57,8 @@ export {
   updatePushReminderSchedule,
   disablePushReminders,
   syncPushPlayedToday,
+  doesSubscriptionMatchVapidKey,
+  handlePushSubscriptionRotated,
   trackPushLanding,
 } from './reminders.js';
 

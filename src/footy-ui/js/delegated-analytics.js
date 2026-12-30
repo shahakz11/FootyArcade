@@ -434,6 +434,21 @@ export function initDelegatedAnalyticsTracking() {
     doc?.addEventListener?.('visibilitychange', () => {
       if (doc.visibilityState === 'visible') replayPushPlayed();
     });
+    const sw = globalThis.navigator?.serviceWorker;
+    if (sw && typeof sw.addEventListener === 'function') {
+      sw.addEventListener('message', (ev) => {
+        const data = ev?.data;
+        if (!data || data.type !== 'PUSH_SUBSCRIPTION_ROTATED') return;
+        const endpoint = typeof data.endpoint === 'string' ? data.endpoint.trim() : '';
+        if (!endpoint) return;
+        const raw = safeTry(() => localStorage.getItem('footy_v2_reminder_prefs'));
+        if (!raw || !raw.includes('"pushEnabled":true')) return;
+        const prefs = safeTry(() => JSON.parse(raw));
+        if (!prefs?.pushEnabled || prefs.pushEndpoint === endpoint) return;
+        prefs.pushEndpoint = endpoint;
+        safeTry(() => localStorage.setItem('footy_v2_reminder_prefs', JSON.stringify(prefs)));
+      });
+    }
     replayLb();
     replayPushPlayed();
   }

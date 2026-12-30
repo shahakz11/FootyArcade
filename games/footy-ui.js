@@ -10335,6 +10335,21 @@
       doc?.addEventListener?.('visibilitychange', () => {
         if (doc.visibilityState === 'visible') replayPushPlayed();
       });
+      const sw = globalThis.navigator?.serviceWorker;
+      if (sw && typeof sw.addEventListener === 'function') {
+        sw.addEventListener('message', (ev) => {
+          const data = ev?.data;
+          if (!data || data.type !== 'PUSH_SUBSCRIPTION_ROTATED') return;
+          const endpoint = typeof data.endpoint === 'string' ? data.endpoint.trim() : '';
+          if (!endpoint) return;
+          const raw = safeTry(() => localStorage.getItem('footy_v2_reminder_prefs'));
+          if (!raw || !raw.includes('"pushEnabled":true')) return;
+          const prefs = safeTry(() => JSON.parse(raw));
+          if (!prefs?.pushEnabled || prefs.pushEndpoint === endpoint) return;
+          prefs.pushEndpoint = endpoint;
+          safeTry(() => localStorage.setItem('footy_v2_reminder_prefs', JSON.stringify(prefs)));
+        });
+      }
       replayLb();
       replayPushPlayed();
     }
@@ -19442,6 +19457,7 @@
   const ICS_FILENAME = 'playmaker-daily-reminder.ics';
   let _memoryReminderPrefs = null;
   let _inFlightPlayedSyncDate = '';
+  let _playedRecoveryAttempted = false;
 
   function normalizeReminderTime(raw) {
     const s = typeof raw === 'string' ? raw.trim() : '';
@@ -19986,6 +20002,91 @@
     return { endpoint, keys: { p256dh, auth } };
   }
 
+  function _toUint8Array(value) {
+    if (!value) return null;
+    if (value instanceof Uint8Array) return value;
+    if (ArrayBuffer.isView(value)) {
+      return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+    }
+    if (value instanceof ArrayBuffer) {
+      return new Uint8Array(value);
+    }
+    return null;
+  }
+
+  function doesSubscriptionMatchVapidKey(subscription, vapidPublicKey) {
+    if (!subscription || typeof vapidPublicKey !== 'string' || !vapidPublicKey.trim()) {
+      return false;
+    }
+    const rawKey =
+      subscription?.options?.applicationServerKey ?? subscription?.applicationServerKey;
+    const existingBytes = _toUint8Array(rawKey);
+    if (!existingBytes || existingBytes.length === 0) {
+      return false;
+    }
+    let expectedBytes;
+    try {
+      expectedBytes = urlBase64ToUint8Array(vapidPublicKey);
+    } catch (_) {
+      return false;
+    }
+    if (!expectedBytes || expectedBytes.length !== existingBytes.length) {
+      return false;
+    }
+    for (let i = 0; i < expectedBytes.length; i += 1) {
+      if (existingBytes[i] !== expectedBytes[i]) return false;
+    }
+    return true;
+  }
+
+  function _hasMismatchedVapidKey(subscription, vapidPublicKey) {
+    if (!subscription || typeof vapidPublicKey !== 'string' || !vapidPublicKey.trim()) {
+      return false;
+    }
+    const hasOptionsKey =
+      subscription.options != null &&
+      typeof subscription.options === 'object' &&
+      'applicationServerKey' in subscription.options;
+    const hasDirectKey = 'applicationServerKey' in subscription;
+    if (!hasOptionsKey && !hasDirectKey) {
+      return false;
+    }
+    return !doesSubscriptionMatchVapidKey(subscription, vapidPublicKey);
+  }
+
+  function handlePushSubscriptionRotated(data) {
+    if (!data || data.type !== 'PUSH_SUBSCRIPTION_ROTATED') {
+      return { ok: false, reason: 'ignored' };
+    }
+    const endpoint = typeof data.endpoint === 'string' ? data.endpoint.trim() : '';
+    if (!endpoint) {
+      return { ok: false, reason: 'invalid_endpoint' };
+    }
+    const current = getReminderPrefs();
+    if (!current.pushEnabled) {
+      return { ok: false, reason: 'not_enabled' };
+    }
+    if (current.pushEndpoint === endpoint) {
+      return { ok: true, unchanged: true, endpoint, prefs: current };
+    }
+    const prefs = setReminderPrefs({ pushEndpoint: endpoint });
+    return { ok: true, endpoint, prefs };
+  }
+
+  let _swRotationListenerBound = false;
+  function initPushRotationMessageListener() {
+    if (_swRotationListenerBound) return;
+    const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
+    if (!sw || typeof sw.addEventListener !== 'function') return;
+    _swRotationListenerBound = true;
+    sw.addEventListener('message', (event) => {
+      if (event?.data?.type === 'PUSH_SUBSCRIPTION_ROTATED') {
+        handlePushSubscriptionRotated(event.data);
+      }
+    });
+  }
+  initPushRotationMessageListener();
+
   function enablePushReminders(opts = {}) {
     return (async () => {
       const lang = _remLang(opts);
@@ -20069,17 +20170,26 @@
               ? fetch
               : null;
 
+        const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
+          apiOrigin,
+          fetchFn,
+          skipNetwork: opts.skipNetwork,
+          timeoutMs: opts.timeoutMs,
+        });
+        if (!vapidKey) {
+          return { ok: false, reason: 'vapid_unavailable' };
+        }
+
         sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
-            apiOrigin,
-            fetchFn,
-            skipNetwork: opts.skipNetwork,
-            timeoutMs: opts.timeoutMs,
-          });
-          if (!vapidKey) {
-            return { ok: false, reason: 'vapid_unavailable' };
+        if (sub && _hasMismatchedVapidKey(sub, vapidKey)) {
+          if (typeof sub.unsubscribe === 'function') {
+            try {
+              await sub.unsubscribe();
+            } catch (_) {}
           }
+          sub = null;
+        }
+        if (!sub) {
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(vapidKey),
@@ -20202,15 +20312,33 @@
           } catch (_) {}
         }
       };
+      let vapidKey = '';
+      try {
+        vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
+          apiOrigin,
+          fetchFn,
+          skipNetwork: opts.skipNetwork,
+          timeoutMs: opts.timeoutMs,
+        });
+      } catch (_) {}
+
       try {
         reg = await _getPushRegistration();
-        const sub = await reg?.pushManager?.getSubscription?.();
+        let sub = await reg?.pushManager?.getSubscription?.();
+        if (sub && vapidKey && _hasMismatchedVapidKey(sub, vapidKey)) {
+          if (typeof sub.unsubscribe === 'function') {
+            try {
+              await sub.unsubscribe();
+            } catch (_) {}
+          }
+          sub = null;
+        }
         if (sub) serialized = _serializeSubscriptionKeys(sub);
       } catch (_) {}
 
       const hasValidKeys = (s) => Boolean(s?.endpoint && s?.keys?.p256dh && s?.keys?.auth);
 
-      // If subscription or encryption keys are missing (e.g. after clearing site data),
+      // If subscription or encryption keys are missing (e.g. after clearing site data or VAPID rotation),
       // attempt a clean re-subscription when permission is already granted.
       if (
         !hasValidKeys(serialized) &&
@@ -20219,12 +20347,14 @@
         support.permission === 'granted'
       ) {
         try {
-          const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
-            apiOrigin,
-            fetchFn,
-            skipNetwork: opts.skipNetwork,
-            timeoutMs: opts.timeoutMs,
-          });
+          if (!vapidKey) {
+            vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
+              apiOrigin,
+              fetchFn,
+              skipNetwork: opts.skipNetwork,
+              timeoutMs: opts.timeoutMs,
+            });
+          }
           if (vapidKey) {
             const resub = await reg.pushManager.subscribe({
               userVisibleOnly: true,
@@ -20412,6 +20542,150 @@
         if (!res || !res.ok) {
           return { ok: false, reason: 'api_error', status: res?.status || 0 };
         }
+
+        let data = null;
+        if (typeof res.json === 'function') {
+          try {
+            data = await res.json();
+          } catch (_) {
+            data = null;
+          }
+        }
+
+        if (data && data.found === false) {
+          const permission =
+            typeof Notification !== 'undefined'
+              ? Notification.permission || 'default'
+              : 'unsupported';
+          if (permission === 'denied') {
+            setReminderPrefs({
+              pushEnabled: false,
+              pushEndpoint: null,
+              lastSyncedPlayedUtcDate: null,
+            });
+            return { ok: false, reason: 'permission_denied' };
+          }
+          if (_playedRecoveryAttempted) {
+            return { ok: false, reason: 'subscription_missing' };
+          }
+          _playedRecoveryAttempted = true;
+          if (permission !== 'granted') {
+            return { ok: false, reason: 'permission_not_granted' };
+          }
+
+          let createdSub = null;
+          const cleanupCreatedSub = async () => {
+            if (createdSub && typeof createdSub.unsubscribe === 'function') {
+              try {
+                await createdSub.unsubscribe();
+              } catch (_) {}
+            }
+          };
+          try {
+            const reg = await _getPushRegistration();
+            if (!reg || !reg.pushManager) {
+              return { ok: false, reason: 'sw_unavailable' };
+            }
+            const vapidKey = await _resolveVapidPublicKey(opts.vapidPublicKey, {
+              apiOrigin,
+              fetchFn,
+              timeoutMs: opts.timeoutMs,
+            });
+            if (!vapidKey) {
+              return { ok: false, reason: 'vapid_unavailable' };
+            }
+
+            let sub = await reg.pushManager.getSubscription?.();
+            if (sub && _hasMismatchedVapidKey(sub, vapidKey)) {
+              if (typeof sub.unsubscribe === 'function') {
+                try {
+                  await sub.unsubscribe();
+                } catch (_) {}
+              }
+              sub = null;
+            }
+            if (!sub && typeof reg.pushManager.subscribe === 'function') {
+              sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(vapidKey),
+              });
+              createdSub = sub || null;
+            }
+
+            const serialized = _serializeSubscriptionKeys(sub);
+            if (!serialized.endpoint || !serialized.keys.p256dh || !serialized.keys.auth) {
+              await cleanupCreatedSub();
+              return { ok: false, reason: 'subscription_invalid' };
+            }
+
+            const time = normalizeReminderTime(prefs.time);
+            const timeZone =
+              resolveLocalTimeZone(prefs.timeZone) || resolveLocalTimeZone() || 'UTC';
+            const locale = _remLang(opts);
+            const subRes = await _fetchWithTimeout(
+              fetchFn,
+              `${apiOrigin}/api/push/subscribe`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  endpoint: serialized.endpoint,
+                  keys: serialized.keys,
+                  time,
+                  timeZone,
+                  locale,
+                }),
+              },
+              opts.timeoutMs
+            );
+            if (!subRes || !subRes.ok) {
+              await cleanupCreatedSub();
+              return { ok: false, reason: 'recovery_failed', status: subRes?.status || 0 };
+            }
+
+            setReminderPrefs({
+              pushEnabled: true,
+              pushEndpoint: serialized.endpoint,
+              time,
+              timeZone,
+            });
+
+            const retryRes = await _fetchWithTimeout(
+              fetchFn,
+              `${apiOrigin}/api/push/played`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                keepalive: true,
+                body: JSON.stringify({ endpoint: serialized.endpoint, utcDate: rawDate }),
+              },
+              opts.timeoutMs
+            );
+            if (!retryRes || !retryRes.ok) {
+              return { ok: false, reason: 'recovery_played_failed', status: retryRes?.status || 0 };
+            }
+            let retryData = null;
+            if (typeof retryRes.json === 'function') {
+              try {
+                retryData = await retryRes.json();
+              } catch (_) {
+                retryData = null;
+              }
+            }
+            if (retryData && retryData.found === false) {
+              return { ok: false, reason: 'subscription_missing' };
+            }
+            setReminderPrefs({ lastSyncedPlayedUtcDate: rawDate });
+            return { ok: true, recovered: true, utcDate: rawDate };
+          } catch (recoveryErr) {
+            await cleanupCreatedSub();
+            return {
+              ok: false,
+              reason: recoveryErr?.name === 'AbortError' ? 'timeout' : 'recovery_failed',
+            };
+          }
+        }
+
         setReminderPrefs({ lastSyncedPlayedUtcDate: rawDate });
         return { ok: true, utcDate: rawDate };
       } catch (err) {
