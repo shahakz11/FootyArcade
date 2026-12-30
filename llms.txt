@@ -39,11 +39,11 @@
 | **More or Less** | Más o Menos | Mais ou Menos | 5 Lives | `/games/more_or_less.html` |
 
 ## Key Facts, Social Features & Verification
-- **Data & Freshness:** Official senior club appearances, transfers, and goalscoring records since 1990 from verified Transfermarkt snapshots through June 2026 (junio de 2026 / junho de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial review: December 2026 (diciembre de 2026 / dezembro de 2026). Built-in VAR appeal workflow validates disputed records.
-- **Access & Privacy:** 100% free with zero sign-up or paywalls; streaks, stats, and progress stay in browser localStorage.
-- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points/day). Daily Community Benchmarks show today's community win rate, average score, and Top X% percentile.
-- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings.
-- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) vs. live community picks.
-- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer).
-- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play (Pasar y Jugar) across all 12 modes with configurable lives (3/5/7), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, session series counter, Turn-by-Turn timeline recap, and cross-game switcher. Open Challenge supports live group leaderboards up to 200 entries.
-- **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, Canvas 2D PNG scorecards, synchronized 00:00 UTC daily resets, a playable 7-day game archive, and 90 EN/ES/PT dated answer archives in https://playmaker.best/sitemap-archive.xml.
+- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals since 1990 through June 2026 (junio de 2026 / junho de 2026) across all 12 modes (plus official UEFA/FIFA/league sheets for Lin'em Up). Review: December 2026 (diciembre de 2026 / dezembro de 2026). Built-in VAR appeals.
+- **Access & Privacy:** 100% free, zero sign-up or paywalls; streaks and stats stay in localStorage.
+- **Leaderboard & Community Benchmarks:** Global Daily & Weekly Leaderboard across all 12 modes (up to 1,200 pts/day), plus Daily Community Benchmarks (win rate, average score, Top X% percentile).
+- **Private Friend Leagues:** Zero-sign-up groups with 6-char join codes, `?league=CODE` invites, and daily/weekly standings.
+- **Live Pick Rarity:** Real-time per-slot pick rarity % badges and tiers (Unicorn to Household Name) vs. community picks.
+- **18 Milestone Badges & Trophy Shelf:** 18 localStorage badges across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).
+- **2-Player Pass & Play & Open Challenge:** Local 2-Player Pass & Play (Pasar y Jugar) across all 12 modes with 3/5/7 lives, turn shot clock (Off/15s/30s/45s), tie-breakers, series counter, Turn-by-Turn recap, and cross-game switcher; Open Challenge supports 200-entry live leaderboards.
+- **Reminders, Scorecards & Archives:** Recurring `.ics` / Google Calendar reminders, PNG scorecards, 00:00 UTC daily resets, playable 7-day archive, and 90 EN/ES/PT dated answer archives in https://playmaker.best/sitemap-archive.xml.
