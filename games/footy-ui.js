@@ -3474,12 +3474,28 @@
   const _setAttr = (el, k, v) => el?.setAttribute?.(k, v);
 
   const _dlg = () => runtimeState._footyDialog;
+  const _pendingOpens = new WeakMap();
+  let _openSeq = 0;
+  let _cancelBeforeSeq = 0;
+
   const FootyDialogProxy = {
-    open: (el, o) =>
-      _dlg()
-        ? _dlg().open(el, o)
-        : (runtimeState._loadDialog?.().then((m) => m?.FootyDialog?.open(el, o)) ?? null),
-    close: (el, o) => (_dlg() ? _dlg().close(el, o) : false),
+    open: (el, o) => {
+      if (_dlg()) return _dlg().open(el, o);
+      if (!el || !runtimeState._loadDialog) return null;
+      const token = ++_openSeq;
+      _pendingOpens.set(el, token);
+      return runtimeState._loadDialog().then((m) => {
+        if (token <= _cancelBeforeSeq || _pendingOpens.get(el) !== token) return null;
+        _pendingOpens.delete(el);
+        if (el.isConnected === false || el.classList?.contains?.('hidden')) return null;
+        return m?.FootyDialog?.open(el, o) ?? null;
+      });
+    },
+    close: (el, o) => {
+      if (el) _pendingOpens.delete(el);
+      else _cancelBeforeSeq = _openSeq;
+      return _dlg() ? _dlg().close(el, o) : false;
+    },
     focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
     setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
     isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),
@@ -32071,6 +32087,48 @@
         ? uiT('daily_left_one', '1 LEFT')
         : uiT('daily_left_count', { count: n }, `${n} LEFT`);
 
+    function resolveNextArchivePuzzle({
+      activeGameId = '',
+      isArchivePath = false,
+      curNum = 0,
+      dayOffset = 0,
+      getActiveStorage,
+    } = {}) {
+      if (!activeGameId || activeGameId === 'lobby') return null;
+      const st =
+        typeof getActiveStorage === 'function'
+          ? getActiveStorage()
+          : new FootyStorage(activeGameId);
+      if (!st) return null;
+      const validCurNum = Number.isInteger(curNum) && curNum > 0 ? curNum : 0;
+      const todayNum =
+        getGamePuzzleNum(activeGameId) ||
+        (dayOffset > 0 && validCurNum > 0 ? validCurNum + dayOffset : 0);
+      const maxArchiveNum = todayNum - 1;
+      if (maxArchiveNum < 1) return null;
+
+      const isPlayed = (p) => Boolean(st.getPuzzleResult(p, true) || st.getPuzzleResult(p, false));
+      const findFirstUnplayed = (from, to) => {
+        for (let p = from; p >= to; p--) {
+          if (!isPlayed(p)) return p;
+        }
+        return null;
+      };
+
+      const nextArchiveNum = isArchivePath
+        ? findFirstUnplayed(validCurNum > 1 ? Math.min(validCurNum - 1, maxArchiveNum) : 0, 1) ||
+          findFirstUnplayed(maxArchiveNum, Math.max(1, validCurNum + 1))
+        : findFirstUnplayed(maxArchiveNum, 1);
+
+      if (!nextArchiveNum) return null;
+      return {
+        puzzleNum: nextArchiveNum,
+        todayNum,
+        daysAgo: todayNum - nextArchiveNum,
+        href: `${activeGameId}_p${nextArchiveNum}.html`,
+      };
+    }
+
     function resolveNextGameCta(ctx = {}) {
       const lang = ctx.lang || (ctx.isEs === true ? 'es' : getLocale());
       const hasExplicitNullGame =
@@ -32244,6 +32302,46 @@
       }
 
       if (snapshot.allCompleted) {
+        if (isArchivePath && activeGameId && activeGameId !== 'lobby') {
+          const meta = getActiveGameMetadata();
+          const curNum =
+            typeof ctx.puzzleNum === 'number' && ctx.puzzleNum > 0 ? ctx.puzzleNum : meta.puzzleNum;
+          const archiveNext = resolveNextArchivePuzzle({
+            activeGameId,
+            isArchivePath: true,
+            curNum,
+            dayOffset: typeof ctx.dayOffset === 'number' ? ctx.dayOffset : meta.dayOffset,
+            getActiveStorage: ctx.getActiveStorage,
+          });
+          if (archiveNext) {
+            const title = _mPick(
+              lang,
+              `PLAY NEXT ARCHIVE: PUZZLE #${archiveNext.puzzleNum}`,
+              `SIGUIENTE ARCHIVO: PUZZLE #${archiveNext.puzzleNum}`,
+              `PRÓXIMO ARQUIVO: DESAFIO #${archiveNext.puzzleNum}`
+            );
+            const pill = uiT('feedback_archive_badge', 'Archive').toUpperCase();
+            return {
+              mode: 'archive',
+              kind: 'archive_next',
+              href: archiveNext.href,
+              title,
+              pill,
+              gameId: activeGameId,
+              puzzleNum: archiveNext.puzzleNum,
+              daysAgo: archiveNext.daysAgo,
+              snapshot,
+              eventName: 'archive_replay_click',
+              toGame: activeGameId,
+              dataAttrs: {
+                'data-game-id': activeGameId,
+                'data-puzzle-num': String(archiveNext.puzzleNum),
+                'data-days-ago': String(archiveNext.daysAgo),
+                'data-cta-mode': 'archive',
+              },
+            };
+          }
+        }
         const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
         const title = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
         return {
@@ -32277,6 +32375,14 @@
           locale: lang,
           surface,
           extraDetails: `${extraPrefix} | pack_completed: ${cta.solved}/${cta.total}`,
+        });
+      } else if (cta.kind === 'archive_next') {
+        trackEvent('archive_replay_click', {
+          game_id: cta.gameId || activeGameId || 'unknown',
+          days_ago: cta.daysAgo,
+          locale: cta.snapshot?.locale || lang,
+          surface,
+          extraDetails: `surface: ${surface}`,
         });
       } else {
         trackEvent(cta.eventName, {
@@ -35587,6 +35693,9 @@
               const dailyCta = resolveNextGameCta({
                 activeGameId: rolledOver ? null : activeGameId,
                 isArchivePath,
+                puzzleNum: resolvedPuzzleNum,
+                dayOffset: meta.dayOffset,
+                getActiveStorage,
                 activeLeague: null,
                 leagueApi,
                 lang,
@@ -35646,8 +35755,14 @@
                     target_status: chip.status || 'unplayed',
                   });
                 });
-              } else if (dailyCta && dailyCta.kind === 'daily_all_done') {
-                const hubUrl = dailyCta.href;
+              } else if (
+                dailyCta &&
+                (dailyCta.kind === 'daily_all_done' || dailyCta.kind === 'archive_next')
+              ) {
+                const hubUrl =
+                  dailyCta.kind === 'daily_all_done'
+                    ? dailyCta.href
+                    : FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
                 if (showSweepShareCtas) {
                   const shareScorecardLabel = uiT(
                     'modal_share_daily_scorecard_btn',
@@ -35656,12 +35771,44 @@
                   const imageLabel = uiT('img_btn', 'IMAGE');
                   const backToHubLabel = uiT('modal_back_to_hub_cta', 'BACK TO HUB');
                   const downloadIconHtml = faIconSvg(ICON_DOWNLOAD, 16, 'shrink-0');
+                  const sweepArchiveNext = resolveNextArchivePuzzle({
+                    activeGameId,
+                    isArchivePath: false,
+                    curNum: resolvedPuzzleNum,
+                    dayOffset: meta.dayOffset,
+                    getActiveStorage,
+                  });
+                  const hubLinkHtml = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+                  let secondaryRowHtml = hubLinkHtml;
+                  if (sweepArchiveNext) {
+                    const playArchiveLabel = _mPick(
+                      lang,
+                      'Play Archive',
+                      'Jugar Archivo',
+                      'Jogar Arquivo'
+                    );
+                    const archiveLinkHtml =
+                      `<a id="fa-modal-sweep-archive-cta" href="${sweepArchiveNext.href}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary fa-modal-sweep-archive-cta" ` +
+                      `data-game-id="${activeGameId}" data-puzzle-num="${sweepArchiveNext.puzzleNum}" data-days-ago="${sweepArchiveNext.daysAgo}">` +
+                      `${faIconSvg(ICON_HISTORY, 15, 'shrink-0')}<span>${escapeStatsHtml(playArchiveLabel)}</span></a>`;
+                    secondaryRowHtml = `<div class="fa-modal-sweep-secondary-row">${archiveLinkHtml}${hubLinkHtml}</div>`;
+                  }
                   ctaWrap.innerHTML =
                     `<div class="fa-modal-sweep-cta-row">` +
                     `<button id="fa-modal-share-scorecard-btn" type="button" class="fa-modal-share-scorecard-btn is-daily-sweep-primary">${faIconSvg(ICON_SHARE, 16, 'shrink-0')}<span>${escapeStatsHtml(shareScorecardLabel)}</span></button>` +
                     `<button id="fa-modal-share-scorecard-image-btn" type="button" class="fa-modal-share-scorecard-image-btn">${downloadIconHtml}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
                     `</div>` +
-                    `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+                    secondaryRowHtml;
+
+                  if (sweepArchiveNext) {
+                    qId(ctaWrap, 'fa-modal-sweep-archive-cta')?.addEventListener?.('click', () => {
+                      trackEvent('archive_replay_click', {
+                        game_id: activeGameId,
+                        days_ago: sweepArchiveNext.daysAgo,
+                        extraDetails: 'surface: daily_sweep_modal_secondary',
+                      });
+                    });
+                  }
 
                   const resolveSweepStreak = () => Number(getArcadeStreakState()?.current) || 0;
 
@@ -35710,54 +35857,27 @@
                       })
                       .catch(restore);
                   });
-                } else {
-                  const curNum = resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0;
-                  const st = activeGameId && activeGameId !== 'lobby' ? getActiveStorage() : null;
-                  let nextArchiveNum = null;
-                  if (isBackInTimeModal && st && curNum > 1) {
-                    for (let p = curNum - 1; p >= 1; p--) {
-                      if (!st.getPuzzleResult(p, true) && !st.getPuzzleResult(p, false)) {
-                        nextArchiveNum = p;
-                        break;
-                      }
-                    }
-                  }
-                  if (nextArchiveNum) {
-                    const todayNum =
-                      getGamePuzzleNum(activeGameId) ||
-                      (meta.dayOffset > 0 ? curNum + meta.dayOffset : 0);
-                    const daysAgo =
-                      todayNum > nextArchiveNum
-                        ? todayNum - nextArchiveNum
-                        : Math.max(1, curNum - nextArchiveNum);
-                    const nextArchiveText = _mPick(
-                      lang,
-                      `PLAY NEXT ARCHIVE: PUZZLE #${nextArchiveNum}`,
-                      `SIGUIENTE ARCHIVO: PUZZLE #${nextArchiveNum}`,
-                      `PRÓXIMO ARQUIVO: DESAFIO #${nextArchiveNum}`
-                    );
-                    const archivePillText = uiT('feedback_archive_badge', 'Archive').toUpperCase();
-                    const backToHubLabel = uiT('modal_back_to_hub_cta', 'BACK TO HUB');
-                    ctaWrap.innerHTML =
-                      renderCta(
-                        'fa-modal-next-archive-cta',
-                        `${activeGameId}_p${nextArchiveNum}.html`,
-                        `data-game-id="${activeGameId}" data-puzzle-num="${nextArchiveNum}" data-days-ago="${daysAgo}"`,
-                        nextArchiveText,
-                        archivePillText
-                      ) +
-                      `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
-                    qId(ctaWrap, 'fa-modal-next-archive-cta')?.addEventListener?.('click', () => {
-                      trackEvent('archive_replay_click', {
-                        game_id: activeGameId,
-                        days_ago: daysAgo,
-                        extraDetails: 'surface: end_modal_cta',
-                      });
+                } else if (dailyCta.kind === 'archive_next') {
+                  const backToHubLabel = uiT('modal_back_to_hub_cta', 'BACK TO HUB');
+                  ctaWrap.innerHTML =
+                    renderCta(
+                      'fa-modal-next-archive-cta',
+                      dailyCta.href,
+                      `data-game-id="${activeGameId}" data-puzzle-num="${dailyCta.puzzleNum}" data-days-ago="${dailyCta.daysAgo}"`,
+                      dailyCta.title,
+                      dailyCta.pill
+                    ) +
+                    `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+                  qId(ctaWrap, 'fa-modal-next-archive-cta')?.addEventListener?.('click', () => {
+                    trackEvent('archive_replay_click', {
+                      game_id: activeGameId,
+                      days_ago: dailyCta.daysAgo,
+                      extraDetails: 'surface: end_modal_cta',
                     });
-                  } else {
-                    const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-                    ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
-                  }
+                  });
+                } else {
+                  const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                  ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
                 }
                 bindDailyCta(
                   'fa-modal-all-done-cta',
@@ -35835,6 +35955,9 @@
         activeGameId: rolledOver && !isArchivePath && !activeLeague ? null : activeGameId,
         excludeCurrentGame: !(rolledOver && !isArchivePath && !activeLeague),
         isArchivePath,
+        puzzleNum: resolvedPuzzleNum,
+        dayOffset: meta.dayOffset,
+        getActiveStorage,
         activeLeague,
         leagueApi,
         lang,
@@ -35864,6 +35987,9 @@
             activeGameId: isArchivePath ? activeGameId : null,
             excludeCurrentGame: false,
             isArchivePath,
+            puzzleNum: resolvedPuzzleNum,
+            dayOffset: meta.dayOffset,
+            getActiveStorage,
             activeLeague,
             leagueApi,
             lang,
