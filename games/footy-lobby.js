@@ -575,6 +575,7 @@
     'daily-scorecard-share-GVQRNF32.js',
     'modal-CQJEWQKU.js',
     'onboarding-TUIHUV4Y.js',
+    'pwa-OX65ENDW.js',
     'settings-HCV4PFSQ.js',
     'share-HLEYEVT6.js',
     'stats-ZF5B2ZCS.js',

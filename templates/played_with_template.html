@@ -51,25 +51,25 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=182"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=182"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=182"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=182"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=183"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=183"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=183"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=183"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=182"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=182" />
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=183"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=183" />
     <link rel="modulepreload" href="../games/chunks/chunk-JGH3R5LA.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-PEZZML72.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-TGEPGGV4.js"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=182"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=182" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=183"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=183" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=182"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=183"/>
     </noscript>
-    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=182" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=183" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=182"/>
+        <link rel="stylesheet" href="../games/footy-gameplay-deferred.min.css?v=183"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const l=window.location,d=l.pathname||"",n=d.match(/\/(?:[a-z]{2}\/)?games\/([\w-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],f=n[2]?n[2].toLowerCase():"",$=`${/\/[a-z]{2}\/games\//i.test(d)?"../..":".."}/games/`,_=()=>{},w=encodeURIComponent,u=o=>o?`?v=${w(o)}`:"",a=o=>{const t=fetch(o).then(r=>{if(!r?.ok)throw r?.status||0;return r.json()});return t.catch(_),t},M=typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"",g=u(M.match(/[?&]v=([^&#]+)/)?.[1]);if(f==="p"){const o=+n[3];if(!(o>=1))return;const t=`${$}puzzles/${s}/p${o}.json${g}`;window.__faRoutePrefetch={type:"permalink",url:t,jsonPromise:a(t)};return}const k=l.search||"";if(f==="d"||!k)return;const R=new URLSearchParams(k),i=o=>R.get(o)||"",c=i("league").trim().toLowerCase().replace(/^(?:mundial|copa-do-mundo)$/,"world-cup"),y=/^(?:t(?:op_transfers|ransfer_destination|eammates)|more_or_less|club_connect|player_chain|anyone_but)$/.test(s);if(!c||!y&&!/^(?:top_scorers|linem_up|passport_fc|this_and_that|played_with)$/.test(s)||!/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1)$/.test(c)&&!(y&&/^(?:brasileirao|copa-libertadores)$/.test(c))&&(c!=="world-cup"||s==="club_connect"))return;const P=i("match").trim(),C=Math.max(1,parseInt(i("p")||i("idx"),10)||1),z=`${$}league-packs`,x=`${z}/${c}/${s}`,b=`${x}/index.json${g}`,I=a(b),e={type:"league",manifestUrl:b,manifestPromise:I};I.then(o=>{const t=+o?.count;if(!(t>0))return null;const r=+o.chunk_size||10;let p=Math.max(0,Math.min(t-1,C-1));const U=P?o.match_ids?.findIndex?.(L=>L!=null&&`${L}`===P):-1;U>=0&&(p=U);const j=p/r|0,S=o.chunks?.[j]||o.version||"",v=`${x}/c${j}.json${u(S)}`,h=o.puzzle_pools?.[p],m=h?`${z}/_pools/${w(h)}.json${u(o.pools?.[h])}`:"";return e.chunkUrl=v,e.chunkPromise=a(v),e.poolUrl=m,e.poolPromise=m?a(m):Promise.resolve(null),Promise.all([e.chunkPromise,e.poolPromise])}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 
@@ -488,9 +488,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=182"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=182"></script>
-    <script defer src="../games/footy-permalink.min.js?v=182"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=183"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=183"></script>
+    <script defer src="../games/footy-permalink.min.js?v=183"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -517,8 +517,8 @@
     </script>
 
     <!-- Game Engine Logic -->
-    <script defer src="../games/footy-engine-kit.min.js?v=182"></script>
-    <script defer src="../games/engines/played_with.min.js?v=182"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=183"></script>
+    <script defer src="../games/engines/played_with.min.js?v=183"></script>
 </body>
 
 </html>
