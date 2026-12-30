@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v197';
+const CACHE_NAME = 'playmaker-v198';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,21 +20,21 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=197',
-  './games/footy-ui.min.css?v=197',
-  './games/fonts/material-symbols-outlined.woff2?v=197',
-  './games/footy-i18n-shell.en.min.js?v=197',
-  './games/footy-i18n-shell.es.min.js?v=197',
-  './games/footy-i18n-shell.pt.min.js?v=197',
-  './games/footy-shell.min.js?v=197',
-  './games/footy-ui.min.js?v=197',
+  './games/tailwind.min.css?v=198',
+  './games/footy-ui.min.css?v=198',
+  './games/fonts/material-symbols-outlined.woff2?v=198',
+  './games/footy-i18n-shell.en.min.js?v=198',
+  './games/footy-i18n-shell.es.min.js?v=198',
+  './games/footy-i18n-shell.pt.min.js?v=198',
+  './games/footy-shell.min.js?v=198',
+  './games/footy-ui.min.js?v=198',
   './games/chunks/chunk-BFB3TJH7.js',
   './games/chunks/chunk-GGUKV2DF.js',
   './games/chunks/chunk-W6CXWXHT.js',
-  './games/chunks/delegated-analytics-VZJ2M5ZU.js',
+  './games/chunks/delegated-analytics-WVAHYPEX.js',
   './games/chunks/header-overflow-FSYXX5H5.js',
-  './games/footy-lobby.min.js?v=197',
-  './games/footy-sfx.min.js?v=197',
+  './games/footy-lobby.min.js?v=198',
+  './games/footy-sfx.min.js?v=198',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -221,6 +221,76 @@ self.addEventListener('message', (event) => {
 });
 
 const DEFAULT_PUSH_ICON = '/assets/favicon-192.png';
+const PUSH_API_ORIGIN = 'https://push.playmaker.best';
+const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+function decodeBase64UrlToUint8Array(base64String) {
+  const clean = String(base64String || '')
+    .trim()
+    .replace(/=+$/, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+  if (!clean) return new Uint8Array(0);
+  if (typeof atob === 'function') {
+    const padding = '='.repeat((4 - (clean.length % 4)) % 4);
+    const raw = atob((clean + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) {
+      out[i] = raw.charCodeAt(i);
+    }
+    return out;
+  }
+  const bytes = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    const val = BASE64URL_ALPHABET.indexOf(clean[i]);
+    if (val === -1) return new Uint8Array(0);
+    buffer = (buffer << 6) | val;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >>> bits) & 0xff);
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+function toKeyUint8Array(value) {
+  if (!value) return null;
+  if (value instanceof Uint8Array) return value;
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  if (value instanceof ArrayBuffer) {
+    return new Uint8Array(value);
+  }
+  return null;
+}
+
+function applicationServerKeysMatch(existingKey, expectedBytes) {
+  const existingBytes = toKeyUint8Array(existingKey);
+  if (!existingBytes || !expectedBytes || existingBytes.length === 0) return false;
+  if (existingBytes.length !== expectedBytes.length) return false;
+  for (let i = 0; i < expectedBytes.length; i += 1) {
+    if (existingBytes[i] !== expectedBytes[i]) return false;
+  }
+  return true;
+}
+
+function serializePushSubscription(sub) {
+  const json = sub && typeof sub.toJSON === 'function' ? sub.toJSON() : null;
+  const endpoint = String((json && json.endpoint) || (sub && sub.endpoint) || '').trim();
+  const p256dh = String((json && json.keys && json.keys.p256dh) || '').trim();
+  const auth = String((json && json.keys && json.keys.auth) || '').trim();
+  return { endpoint, keys: { p256dh, auth } };
+}
+
+function resolvePushApiOrigin() {
+  const override =
+    typeof self.__FA_PUSH_API_URL__ === 'string' ? self.__FA_PUSH_API_URL__.trim() : '';
+  return (override || PUSH_API_ORIGIN).replace(/\/+$/, '');
+}
 
 const PUSH_DEFAULT_COPY = {
   en: {
@@ -443,6 +513,121 @@ self.addEventListener('notificationclick', (event) => {
 
   if (event && typeof event.waitUntil === 'function') {
     event.waitUntil(work);
+  }
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const work = (async () => {
+    const apiOrigin = resolvePushApiOrigin();
+    let vapidPublicKey = '';
+    try {
+      const configRes = await fetch(`${apiOrigin}/api/push/config`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+      if (configRes && configRes.ok && typeof configRes.json === 'function') {
+        const configData = await configRes.json();
+        vapidPublicKey =
+          typeof configData?.vapidPublicKey === 'string' ? configData.vapidPublicKey.trim() : '';
+      }
+    } catch {
+      return;
+    }
+
+    const expectedKeyBytes = decodeBase64UrlToUint8Array(vapidPublicKey);
+    if (!vapidPublicKey || expectedKeyBytes.length === 0) {
+      return;
+    }
+
+    let newSub = (event && event.newSubscription) || null;
+    let serialized = serializePushSubscription(newSub);
+    const hasValidNewSub =
+      Boolean(serialized.endpoint && serialized.keys.p256dh && serialized.keys.auth) &&
+      applicationServerKeysMatch(
+        newSub && newSub.options ? newSub.options.applicationServerKey : null,
+        expectedKeyBytes
+      );
+
+    if (!hasValidNewSub) {
+      if (newSub && typeof newSub.unsubscribe === 'function') {
+        try {
+          await newSub.unsubscribe();
+        } catch {
+          // Proceed with fresh subscribe even if stale unsubscribe fails
+        }
+      }
+      const pushManager = self.registration && self.registration.pushManager;
+      if (!pushManager || typeof pushManager.subscribe !== 'function') {
+        return;
+      }
+      try {
+        newSub = await pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: expectedKeyBytes,
+        });
+      } catch {
+        return;
+      }
+      serialized = serializePushSubscription(newSub);
+      if (!serialized.endpoint || !serialized.keys.p256dh || !serialized.keys.auth) {
+        return;
+      }
+    }
+
+    const oldEndpoint = String(
+      (event && event.oldSubscription && event.oldSubscription.endpoint) || ''
+    ).trim();
+    if (!oldEndpoint) {
+      return;
+    }
+
+    let rotateRes;
+    try {
+      rotateRes = await fetch(`${apiOrigin}/api/push/rotate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          oldEndpoint,
+          endpoint: serialized.endpoint,
+          keys: serialized.keys,
+        }),
+      });
+    } catch {
+      return;
+    }
+
+    if (!rotateRes || !rotateRes.ok) {
+      return;
+    }
+
+    if (self.clients && typeof self.clients.matchAll === 'function') {
+      const windowClients = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+      if (Array.isArray(windowClients)) {
+        for (const client of windowClients) {
+          try {
+            if (
+              new URL(client.url).origin === self.location.origin &&
+              typeof client.postMessage === 'function'
+            ) {
+              client.postMessage({
+                type: 'PUSH_SUBSCRIPTION_ROTATED',
+                endpoint: serialized.endpoint,
+                oldEndpoint,
+              });
+            }
+          } catch {
+            // Ignore clients with invalid URLs or closed message ports
+          }
+        }
+      }
+    }
+  })();
+
+  if (event && typeof event.waitUntil === 'function') {
+    event.waitUntil(work.catch(() => {}));
   }
 });
 
