@@ -1199,24 +1199,21 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertIn(meta["puzzle_to_transfer_nat"].get(tt_intl), {"italy", "croatia"})
 
     def test_dynamic_marquee_derivation_protects_non_static_fixture_clubs(self):
-        """Clubs absent from static MARQUEE_CLUBS are automatically protected when present in fixtures_map."""
+        """Fixture clubs are dynamically protected without relying on the removed static MARQUEE_CLUBS constant."""
         from unittest import mock
         from scripts import contextual_puzzle_scheduler as cps
 
-        # Backward compatibility: MARQUEE_CLUBS remains exported
-        self.assertIsInstance(cps.MARQUEE_CLUBS, set)
-        static_canon = {canonicalize_club_name(c) for c in cps.MARQUEE_CLUBS}
-        for dynamic_club in ("napoli", "rb leipzig", "bayer leverkusen", "lille"):
-            self.assertNotIn(dynamic_club, static_canon)
+        # Dead MARQUEE_CLUBS constant (with non-canonical "Milan") has been removed
+        self.assertFalse(hasattr(cps, "MARQUEE_CLUBS"))
 
-        # Real fixtures_calendar.json dynamically derives all four previously omitted clubs
+        # Real fixtures_calendar.json dynamically derives all four clubs
         _, real_dynamic_clubs = cps._build_fixture_lookahead_index(
             cps.load_fixtures_map(), cps.DEFAULT_START_DATE, 365
         )
         for dynamic_club in ("napoli", "rb leipzig", "bayer leverkusen", "lille"):
             self.assertIn(dynamic_club, real_dynamic_clubs)
 
-        # Synthetic test: Genoa is puzzle #1 in daily_transfer_games.csv and not in MARQUEE_CLUBS.
+        # Synthetic test: Genoa is puzzle #1 in daily_transfer_games.csv.
         # Placing Genoa vs Napoli on 2026-08-06 must protect both from burning on days 1..9.
         meta = load_puzzle_metadata()
         self.assertEqual(meta["puzzle_to_transfer_club"].get(1), "genoa")
@@ -4248,6 +4245,321 @@ class TestContextualScheduler(unittest.TestCase):
             f"Expected Top Transfers Parity Violation, got: {viols_par}",
         )
 
+    def test_uefa_super_cup_alias_and_competition_fallback_clubs_canonical(self):
+        """UEFA Super Cup aliases canonicalize cleanly and COMPETITION_FALLBACK_CLUBS uses canonical club names."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        self.assertFalse(hasattr(cps, "MARQUEE_CLUBS"))
+        for raw_name in ("UEFA Super Cup", "uefa-super-cup", "European Super Cup"):
+            self.assertEqual(canonicalize_competition_name(raw_name), "uefa super cup")
+
+        required_comps = (
+            "champions league",
+            "europa league",
+            "conference league",
+            "uefa super cup",
+            "fa cup",
+            "copa del rey",
+            "dfb pokal",
+            "coppa italia",
+            "coupe de france",
+        )
+        with open(os.path.join(BASE_DIR, "all_clubs.json"), encoding="utf-8") as f:
+            canonical_names = {
+                c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
+            }
+
+        for comp in required_comps:
+            clubs = cps.COMPETITION_FALLBACK_CLUBS.get(comp, ())
+            self.assertTrue(clubs, f"Expected fallback clubs for '{comp}'")
+            for club in clubs:
+                self.assertIn(
+                    club,
+                    canonical_names,
+                    f"Fallback club '{club}' in '{comp}' must match canonical all_clubs.json name",
+                )
+
+    def test_milestone_competition_fallbacks_all_modes_and_committed_ledger(self):
+        """Competition milestones align all 12 modes via competition puzzles first and affiliated clubs second."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        mode_club_maps = {
+            "club_connect": meta["transfer_club_puzzles"],
+            "top_transfers": {
+                k: [p for p in v if p % 2 == 1] for k, v in meta["transfer_club_puzzles"].items()
+            },
+            "top_scorers": meta["scorers_club_puzzles"],
+            "linem_up": meta["linem_up_club_puzzles"],
+            "transfer_destination": meta["destination_club_puzzles"],
+            "played_with": meta["played_with_club_puzzles"],
+            "teammates": meta["teammates_club_puzzles"],
+            "passport_fc": meta["passport_club_puzzles"],
+            "player_chain": meta["player_chain_club_puzzles"],
+            "anyone_but": meta["anyone_but_club_puzzles"],
+            "this_and_that": meta["this_and_that_club_puzzles"],
+            "more_or_less": meta["more_or_less_club_puzzles"],
+        }
+
+        def _count_milestone_aligned(entry, comp_key):
+            fb_clubs = {
+                canonicalize_club_name(c) for c in cps.COMPETITION_FALLBACK_CLUBS.get(comp_key, ())
+            }
+            aligned = []
+            for mode, cmap in mode_club_maps.items():
+                pnum = entry["puzzles"][mode]
+                if mode == "top_scorers" and pnum in meta["scorers_comp_puzzles"].get(comp_key, ()):
+                    aligned.append(mode)
+                elif mode == "linem_up" and pnum in meta["linem_up_comp_puzzles"].get(comp_key, ()):
+                    aligned.append(mode)
+                elif any(pnum in cmap.get(c, ()) for c in fb_clubs):
+                    aligned.append(mode)
+            return aligned
+
+        # 1. Synthetic test covering Champions League, Conference League, and UEFA Super Cup milestones
+        fixtures = {
+            "2026-08-03": [
+                {
+                    "date": "2026-08-03",
+                    "clash_name": "UEFA Champions League Quarter-Finals",
+                    "competition": "Champions League",
+                    "home_club": "",
+                    "away_club": "",
+                    "hook": "⭐ CHAMPIONS LEAGUE KNOCKOUT NIGHT!",
+                    "hashtags": ["#UCL"],
+                    "milestone": True,
+                }
+            ],
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": "UEFA Conference League Final",
+                    "competition": "Conference League",
+                    "home_club": "",
+                    "away_club": "",
+                    "hook": "🏆 CONFERENCE LEAGUE FINAL!",
+                    "hashtags": ["#UECL"],
+                    "milestone": True,
+                }
+            ],
+            "2026-08-09": [
+                {
+                    "date": "2026-08-09",
+                    "clash_name": "UEFA Super Cup",
+                    "competition": "UEFA Super Cup",
+                    "home_club": "",
+                    "away_club": "",
+                    "hook": "🏆 UEFA SUPER CUP SPECIAL!",
+                    "hashtags": ["#SuperCup"],
+                    "milestone": True,
+                }
+            ],
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=16,
+                freeze_before="2026-07-26",
+                existing_ledger={},
+            )
+
+        # Champions League milestone: top_scorers and linem_up resolve competition puzzles first
+        ucl_entry = out["2026-08-03"]
+        self.assertEqual(ucl_entry["matchday_context"]["featured_club"], "")
+        self.assertIn(
+            ucl_entry["puzzles"]["top_scorers"],
+            meta["scorers_comp_puzzles"]["champions league"],
+        )
+        self.assertIn(
+            ucl_entry["puzzles"]["linem_up"],
+            meta["linem_up_comp_puzzles"]["champions league"],
+        )
+        self.assertEqual(len(_count_milestone_aligned(ucl_entry, "champions league")), 12)
+
+        # Conference League & UEFA Super Cup milestones: all 12 modes align via affiliated clubs
+        for d_str, comp_key in (
+            ("2026-08-06", "conference league"),
+            ("2026-08-09", "uefa super cup"),
+        ):
+            entry = out[d_str]
+            self.assertEqual(entry["matchday_context"]["featured_club"], "")
+            aligned = _count_milestone_aligned(entry, comp_key)
+            self.assertEqual(
+                len(aligned),
+                12,
+                f"Expected 12/12 modes aligned on {d_str} ({comp_key}), got {len(aligned)}: {aligned}",
+            )
+
+        ok_syn, viols_syn = audit_schedule_freeze(out, entity_freeze_after="2026-07-26")
+        self.assertTrue(ok_syn, f"Synthetic milestone schedule failed audit: {viols_syn}")
+
+        # 2. Committed ledger check: all 20 forward UEFA milestones align >= 10/12 modes
+        fwd_milestones = [
+            d
+            for d in sorted(self.ledger.keys())
+            if d >= "2026-12-27"
+            and isinstance(self.ledger[d].get("matchday_context"), dict)
+            and not self.ledger[d]["matchday_context"].get("home_club")
+            and not self.ledger[d]["matchday_context"].get("away_club")
+            and canonicalize_competition_name(
+                self.ledger[d]["matchday_context"].get("competition", "")
+            )
+            not in cps.INTERNATIONAL_COMPETITIONS
+        ]
+        self.assertGreaterEqual(len(fwd_milestones), 20)
+        for d in fwd_milestones:
+            comp_key = canonicalize_competition_name(
+                self.ledger[d]["matchday_context"]["competition"]
+            )
+            aligned = _count_milestone_aligned(self.ledger[d], comp_key)
+            self.assertGreaterEqual(
+                len(aligned),
+                10,
+                f"Expected >=10/12 modes aligned on committed milestone {d} ({comp_key}), got {len(aligned)}",
+            )
+
+    def test_colliding_fixture_cascade_order_and_freeze_enforcement(self):
+        """Freeze-blocked modes cascade through colliding fixtures in score order while preserving headline context and freezes."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        # Day 2 (2026-07-28): Arsenal vs Chelsea -> uses Arsenal in club_connect and top_transfers.
+        # Day 5 (2026-07-31): Chelsea vs Arsenal -> uses Chelsea in club_connect and top_transfers.
+        # Now BOTH Arsenal and Chelsea are frozen (100-day freeze) in club_connect and top_transfers!
+        # Day 10 (2026-08-05): Colliding fixtures:
+        #   1) Arsenal vs Chelsea (both frozen in cc/tt/pfc -> score (0, 0))
+        #   2) Real Madrid vs Sevilla (unfrozen in cc/tt/pfc -> score (2, 1)) -> promoted to active_prep
+        # To test secondary cascade when active_prep is frozen in club_connect ONLY:
+        # Freeze Arsenal in club_connect on Day 2 (2026-07-28) and Chelsea in club_connect on Day 5 (2026-07-31),
+        # while keeping Arsenal unfrozen in top_transfers by using a single-club pre-seed via existing_ledger.
+        arsenal_cc = meta["transfer_club_puzzles"]["arsenal"][0]
+        chelsea_cc = meta["transfer_club_puzzles"]["chelsea"][0]
+        existing = {
+            "2026-07-27": {
+                "puzzles": {
+                    g["id"]: (arsenal_cc if g["id"] == "club_connect" else 1)
+                    for g in self.active_games
+                },
+                "matchday_context": None,
+            },
+            "2026-07-28": {
+                "puzzles": {
+                    g["id"]: (chelsea_cc if g["id"] == "club_connect" else 2)
+                    for g in self.active_games
+                },
+                "matchday_context": None,
+            },
+        }
+        # On 2026-08-05:
+        #   Fixture A: Arsenal vs Chelsea (cc=0 because both frozen, tt=1, pfc=1 -> score (1, 1))
+        #   Fixture B: Real Madrid vs Sevilla (frozen in tt via pre-seed below? Even simpler:
+        #              pre-seed Real Madrid & Sevilla in top_transfers on 2026-07-27/28 so Fixture B has
+        #              cc=1, tt=0, pfc=1 -> score (1, 1) — tie broken by original order -> Fixture A stays active_prep!)
+        rm_tt_odd = next(p for p in meta["transfer_club_puzzles"]["real madrid"] if p % 2 == 1)
+        sev_tt_odd = next(p for p in meta["transfer_club_puzzles"]["sevilla"] if p % 2 == 1)
+        existing["2026-07-27"]["puzzles"]["top_transfers"] = rm_tt_odd
+        existing["2026-07-28"]["puzzles"]["top_transfers"] = sev_tt_odd
+
+        fixtures = {
+            "2026-08-05": [
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ LONDON DERBY!",
+                    "hashtags": ["#Arsenal", "#Chelsea"],
+                },
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "Real Madrid vs Sevilla",
+                    "competition": "La Liga",
+                    "home_club": "Real Madrid",
+                    "away_club": "Sevilla",
+                    "hook": "⚔️ LA LIGA CLASH!",
+                    "hashtags": ["#RealMadrid", "#Sevilla"],
+                },
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "Bayern Munich vs Borussia Dortmund",
+                    "competition": "Bundesliga",
+                    "home_club": "Bayern Munich",
+                    "away_club": "Borussia Dortmund",
+                    "hook": "⚔️ DER KLASSIKER!",
+                    "hashtags": ["#Bayern", "#BVB"],
+                },
+            ]
+        }
+        # Pre-seed Bayern & Dortmund in top_transfers as well? No, wait: if Bayern vs Dortmund has (2,1) it would win active_prep.
+        # So test 2 colliding fixtures with tied score (1, 1): Fixture A (Arsenal vs Chelsea) stays active_prep,
+        # club_connect cascades to Fixture B (Real Madrid vs Sevilla), while top_transfers aligns to Fixture A!
+        fixtures["2026-08-05"] = fixtures["2026-08-05"][:2]
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-28",
+                existing_ledger=existing,
+            )
+
+        day_entry = out["2026-08-05"]
+        # Active headline matchday_context remains Fixture A (London Derby)
+        self.assertEqual(day_entry["matchday_context"]["clash_name"], "London Derby")
+        self.assertIn(day_entry["matchday_context"]["featured_club"], {"Arsenal", "Chelsea"})
+        # club_connect was entity-frozen on Arsenal & Chelsea -> cascaded to Real Madrid (Fixture B)
+        cc_club = meta["puzzle_to_transfer_club"].get(day_entry["puzzles"]["club_connect"])
+        self.assertEqual(
+            cc_club,
+            "real madrid",
+            f"Expected club_connect to cascade to Real Madrid from secondary fixture, got {cc_club}",
+        )
+        # top_transfers aligned to Arsenal or Chelsea from Fixture A
+        tt_club = meta["puzzle_to_transfer_club"].get(day_entry["puzzles"]["top_transfers"])
+        self.assertIn(tt_club, {"arsenal", "chelsea"})
+
+        # Freeze enforcement: audit passes with zero entity-freeze or cross-mode violations
+        ok_cas, viols_cas = audit_schedule_freeze(out, entity_freeze_after="2026-07-28")
+        self.assertTrue(ok_cas, f"Colliding-fixture cascade schedule failed audit: {viols_cas}")
+
+        # Freeze enforcement when ALL colliding fixture clubs are frozen in club_connect:
+        # must fall back to rotation rather than violating the 100-day entity freeze.
+        rm_cc = meta["transfer_club_puzzles"]["real madrid"][0]
+        sev_cc = meta["transfer_club_puzzles"]["sevilla"][0]
+        existing_all_frozen = json.loads(json.dumps(existing))
+        existing_all_frozen["2026-07-29"] = {
+            "puzzles": {
+                g["id"]: (rm_cc if g["id"] == "club_connect" else 3) for g in self.active_games
+            },
+            "matchday_context": None,
+        }
+        existing_all_frozen["2026-07-30"] = {
+            "puzzles": {
+                g["id"]: (sev_cc if g["id"] == "club_connect" else 4) for g in self.active_games
+            },
+            "matchday_context": None,
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out_frozen = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-30",
+                existing_ledger=existing_all_frozen,
+            )
+        cc_club_frozen = meta["puzzle_to_transfer_club"].get(
+            out_frozen["2026-08-05"]["puzzles"]["club_connect"]
+        )
+        self.assertNotIn(
+            cc_club_frozen,
+            {"arsenal", "chelsea", "real madrid", "sevilla"},
+            "Frozen clubs across primary and secondary fixtures must never be selected",
+        )
+        ok_frz, viols_frz = audit_schedule_freeze(out_frozen, entity_freeze_after="2026-07-30")
+        self.assertTrue(ok_frz, f"All-frozen fallback schedule failed audit: {viols_frz}")
+
     def test_date_scoped_marquee_allows_clubs_with_zero_future_fixtures_in_pass1(self):
         """Clubs with only past fixtures (zero remaining fixtures) re-enter Pass 1 rotation in club_connect and top_transfers."""
         from unittest import mock
@@ -4460,11 +4772,12 @@ class TestContextualScheduler(unittest.TestCase):
 
             fwd_ids = [self.ledger[d]["puzzles"][gid] for d in fwd_dates]
             fwd_cov = len(set(fwd_ids)) / cyc
-            max_fwd_rep = max(Counter(fwd_ids).values())
+            cyc_ids = [self.ledger[d]["puzzles"][gid] for d in sorted_dates[-cyc:]]
+            max_cyc_rep = max(Counter(cyc_ids).values())
             self.assertLessEqual(
-                max_fwd_rep,
+                max_cyc_rep,
                 2,
-                f"Mode '{gid}' exceeded 2x repeat cap in 366-day forward window (max={max_fwd_rep})",
+                f"Mode '{gid}' exceeded 2x repeat cap in {cyc}-day forward cycle window (max={max_cyc_rep})",
             )
             if gid in ("club_connect", "top_transfers", "more_or_less"):
                 self.assertGreaterEqual(

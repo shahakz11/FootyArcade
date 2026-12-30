@@ -128,3 +128,37 @@ export async function executeWebShareOrCopy(opts) {
   const copied = await copyTextWithFallback(clipText, nav);
   return { method: copied ? 'clipboard' : 'failed', copied, text: clipText, url: clipUrl };
 }
+
+const _copyBtnTimers = new WeakMap();
+const _copyBtnDefaultHtml = new WeakMap();
+
+export function triggerCopyButtonConfirmation(btn, opts) {
+  if (!btn) return;
+  const cfg = opts || {};
+  const label = cfg.label || (cfg.lang === 'es' || cfg.lang === 'pt' ? 'COPIADO ✓' : 'COPIED ✓');
+  const durationMs = Number(cfg.durationMs) > 0 ? Number(cfg.durationMs) : 2000;
+  const cl = btn.classList;
+  if (!cl?.contains?.('is-copied')) {
+    _copyBtnDefaultHtml.set(btn, btn.innerHTML);
+  }
+  cl?.add?.('is-copied');
+  btn.setAttribute?.('data-copied', 'true');
+  btn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+    ` <span>${label}</span>`;
+  const prevTimer = _copyBtnTimers.get(btn);
+  if (prevTimer) clearTimeout(prevTimer);
+  const timerId = setTimeout(() => {
+    _copyBtnTimers.delete(btn);
+    const target = typeof cfg.resolveBtn === 'function' ? cfg.resolveBtn() : btn;
+    if (!target) return;
+    target.classList?.remove?.('is-copied');
+    target.removeAttribute?.('data-copied');
+    const defaultHtml = _copyBtnDefaultHtml.get(btn);
+    if (typeof defaultHtml === 'string') {
+      target.innerHTML = defaultHtml;
+    }
+    _copyBtnDefaultHtml.delete(btn);
+  }, durationMs);
+  _copyBtnTimers.set(btn, timerId);
+}

@@ -44,20 +44,20 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=179"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=179"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=179"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=179"/>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=179"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=179"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-JGH3R5LA.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-PEZZML72.js"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=183"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=183"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=183"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=183"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=183"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=183"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-TGEPGGV4.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=179" media="print" onload="this.media='all'"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-WCVZNGNP.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-X6VKJ7MI.js"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=183" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=179"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=183"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/footy-league-hub.min.css?v=179"/>
+    <link rel="stylesheet" href="../../../games/footy-league-hub.min.css?v=183"/>
     <style>
         :root {
             --fa-accent-rgb: 16,185,129;
@@ -130,7 +130,7 @@
           "url": "https://playmaker.best/pt/ligas/europa-league/",
           "inLanguage": "pt-BR",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-29",
+          "dateModified": "2026-12-30",
           "isPartOf": {
             "@id": "https://playmaker.best/pt/#website"
           },
@@ -794,29 +794,29 @@
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <a href="/pt/games/top_scorers.html?league=europa-league" rel="nofollow" data-league-slug="europa-league" data-game-id="top_scorers" data-pack-total="128" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                <a href="/pt/games/top_scorers.html?league=europa-league" rel="nofollow" data-league-slug="europa-league" data-game-id="top_scorers" data-pack-total="82" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between gap-2 mb-4">
                             <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-amber">
                                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sports_soccer</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-amber">128 TABELAS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-amber">82 TABELAS</span>
                         </div>
                         <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-amber">ARTILHEIROS</h3>
-                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivinhe o top 10 de artilheiros da Liga Europa em 128 tabelas de temporadas e clubes.</p>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivinhe o top 10 de artilheiros da Liga Europa em 82 tabelas de temporadas e clubes.</p>
                     </div>
                     <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-amber">
                         <span data-lm-cta-label>JOGAR DESAFIO</span>
                         <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/pt/games/top_transfers.html?league=europa-league" rel="nofollow" data-league-slug="europa-league" data-game-id="top_transfers" data-pack-total="81" data-accent-color="#0ea5e9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                <a href="/pt/games/top_transfers.html?league=europa-league" rel="nofollow" data-league-slug="europa-league" data-game-id="top_transfers" data-pack-total="47" data-accent-color="#0ea5e9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between gap-2 mb-4">
                             <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-cyan">
                                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-cyan">81 CLUBES</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-cyan">47 CLUBES</span>
                         </div>
                         <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-cyan">TOP TRANSFERÊNCIAS</h3>
                         <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Acerte as maiores contratações dos clubes da Liga Europa com valores do Transfermarkt.</p>
@@ -922,13 +922,13 @@
                         <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/pt/games/club_connect.html?league=europa-league" rel="nofollow" data-league-slug="europa-league" data-game-id="club_connect" data-pack-total="81" data-accent-color="#e879f9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                <a href="/pt/games/club_connect.html?league=europa-league" rel="nofollow" data-league-slug="europa-league" data-game-id="club_connect" data-pack-total="47" data-accent-color="#e879f9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between gap-2 mb-4">
                             <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-fuchsia">
                                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">hub</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-fuchsia">81 DESAFIOS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-fuchsia">47 DESAFIOS</span>
                         </div>
                         <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-fuchsia">CONEXÃO DE CLUBES</h3>
                         <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Descubra qual clube da Liga Europa contratou todos os 5 jogadores revelados.</p>
@@ -1439,9 +1439,9 @@
         <div class="fa-footer-links"><a href="/pt/">Arcade PT-BR</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/brasileirao/">Brasileirão Série A</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/brasil/">Seleção Brasileira</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/portugal/">Seleção de Portugal</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/flamengo/">Flamengo</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/palmeiras/">Palmeiras</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/benfica/">Benfica</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/porto/">FC Porto</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/sporting-cp/">Sporting CP</a></div>
         <div class="fa-footer-links"><a href="/pt/games/top_transfers.html">Top Transferências</a> <span aria-hidden="true">·</span> <a href="/pt/games/transfer_destination.html">Destino da Transferência</a> <span aria-hidden="true">·</span> <a href="/pt/games/top_scorers.html">Artilheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/club_connect.html">Conexão de Clubes</a> <span aria-hidden="true">·</span> <a href="/pt/games/player_chain.html">Cadeia de Jogadores</a> <span aria-hidden="true">·</span> <a href="/pt/games/played_with.html">Jogou Com</a> <span aria-hidden="true">·</span> <a href="/pt/games/passport_fc.html">Passaporte FC</a> <span aria-hidden="true">·</span> <a href="/pt/games/this_and_that.html">Isso e Aquilo</a> <span aria-hidden="true">·</span> <a href="/pt/games/anyone_but.html">Qualquer Um Menos</a> <span aria-hidden="true">·</span> <a href="/pt/games/linem_up.html">Escalação</a> <span aria-hidden="true">·</span> <a href="/pt/games/teammates.html">Companheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/more_or_less.html">Mais ou Menos</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.pt.min.js?v=179"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=179"></script>
-    <script defer src="../../../games/footy-league-hub.min.js?v=179"></script>
-    <script defer src="../../../games/league-quiz.js?v=179"></script>
+    <script defer src="../../../games/footy-i18n-shell.pt.min.js?v=183"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=183"></script>
+    <script defer src="../../../games/footy-league-hub.min.js?v=183"></script>
+    <script defer src="../../../games/league-quiz.js?v=183"></script>
 </body>
 </html>
