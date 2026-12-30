@@ -3052,14 +3052,14 @@ const VAR_REASON_TEMPLATES_ = {
     pt: 'O VAR não pôde verificar que {guess} marcou esses gols pelo {club}.',
   },
   ts_excluded_comp: {
-    en: '{comp} goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
-    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
-    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League qualificam).',
+    en: '{comp} goals do not count for club-span Top Scorers (only domestic top-flight leagues and UEFA main-tournament goals qualify).',
+    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las ligas nacionales de primera división y la fase principal de las competiciones UEFA).',
+    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas ligas nacionais da primeira divisão e a fase principal das competições UEFA qualificam).',
   },
   ts_all_comp: {
-    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
-    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
-    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League contam).',
+    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only domestic top-flight leagues and UEFA main-tournament goals count).',
+    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las ligas nacionales de primera división y la fase principal de las competiciones UEFA).',
+    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas ligas nacionais da primeira divisão e a fase principal das competições UEFA contam).',
   },
   ts_invalid_window: {
     en: 'Unable to verify valid puzzle year window.',
@@ -3107,9 +3107,9 @@ const VAR_REASON_TEMPLATES_ = {
     pt: 'Foi citado um período anterior a {startY} ({earliest}) sem um subtotal explícito pós-{startY} ou divisão por temporada.',
   },
   ts_ungrounded_no_comp: {
-    en: 'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
-    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas Big-5 de primera división o competiciones UEFA válidas.',
-    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas Big-5 da primeira divisão ou competições UEFA válidas.',
+    en: 'Ungrounded VAR response must explicitly cite qualifying domestic top-flight or UEFA competitions.',
+    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas nacionales de primera división o competiciones UEFA válidas.',
+    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas nacionais da primeira divisão ou competições UEFA válidas.',
   },
   ts_ungrounded_no_span: {
     en: 'Ungrounded VAR response must include an explicit post-{startY} span or per-season split within {startY}–{endY}.',
@@ -4510,7 +4510,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "' during the " +
       yearRange +
       ' span (official club aliases/name variants are accepted).\n' +
-      '   * Qualifying competitions ONLY: Big-5 top-flight leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1) plus UEFA Champions League and UEFA Europa League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n' +
+      "   * Qualifying competitions ONLY: the club's domestic top-flight league (Big-5 top-flight leagues: Premier League, La Liga, Serie A, Bundesliga, Ligue 1; or other national first divisions such as Belgian Pro League, Eredivisie, Primeira Liga, Scottish Premiership, Süper Lig) plus UEFA Champions League, UEFA Europa League, and UEFA Conference League main tournaments. Strictly EXCLUDE second-tier leagues (Championship, 2. Bundesliga, Segunda Division, Serie B, Ligue 2, etc.), lower divisions, and domestic cups (FA Cup, EFL Cup/League Cup, DFB-Pokal, Copa del Rey, Coppa Italia, Coupe de France, etc.).\n" +
       "   * The 'goals' field MUST be the player's qualifying goals scored specifically for '" +
       parsedTopScorers.club +
       "' within " +
@@ -9954,7 +9954,7 @@ function hasContradictoryTransferClubsInReason_(reason, fromClub, toClub) {
 
 /**
  * Deterministically rejects club_span Top Scorers approvals whose stat or reason
- * cites excluded second-tier/lower-division leagues, domestic cups, Conference League,
+ * cites excluded second-tier/lower-division leagues, domestic cups,
  * or unfiltered all-competitions totals as the basis for the goal tally.
  */
 function validateClubSpanCompetitionScope_(statStr, reasonStr) {
@@ -9972,7 +9972,7 @@ function validateClubSpanCompetitionScope_(statStr, reasonStr) {
   );
 
   const excludedCompRe =
-    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?|(?:uefa\s+)?(?:europa\s+)?conference\s+league)\b/i;
+    /\b(?:(?:efl\s+)?championship|2\.?\s*bundesliga|zweite\s+bundesliga|segunda\s+division|la\s*liga\s*(?:2|hypermotion|smartbank)|serie\s+b|ligue\s+2|efl\s+league\s+(?:one|two)|league\s+(?:one|two)|3\.?\s*liga|second[\s-]+(?:tier|division)|lower[\s-]+(?:tier|division)|fa\s+cup|efl\s+cup|carabao\s+cup|(?:football\s+)?league\s+cup|dfb[\s-]*pokal|copa\s+del\s+rey|coppa\s+italia|coupe\s+de\s+france|coupe\s+de\s+la\s+ligue|domestic\s+cups?)\b/i;
 
   const statExcludedMatch = statText.match(excludedCompRe);
   if (statExcludedMatch) {
@@ -10108,7 +10108,7 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
   const hasExplicitInWindowSubtotal = hasExplicitSubtractionLanguage && hasExplicitInWindowSpan;
 
   const hasQualifyingCompetitionEvidence =
-    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|big[\s-]*5|top[\s-]*flight)\b/i.test(
+    /\b(?:premier\s+league|la\s*liga|serie\s+a|bundesliga|ligue\s+1|belgian\s+(?:pro\s+league|first\s+division(?:\s+a)?)|jupiler\s+pro\s+league|pro\s+league|eredivisie|primeira\s+liga|liga\s+portugal|scottish\s+premiership|s[uü]per\s+lig|first\s+division|top[\s-]*flight|big[\s-]*5|(?:uefa\s+)?champions\s+league|\bucl\b|(?:uefa\s+)?europa\s+league|\buel\b|(?:uefa\s+)?(?:europa\s+)?conference\s+league|\buecl\b)\b/i.test(
       statText + ' ' + reason
     );
 
