@@ -29,11 +29,16 @@ const ATTRIBUTION_HEADERS = [
   'Last Referral At',
 ];
 
-function createMockSheet(name, initialRows = [], { supportInsertColumns = false } = {}) {
+function createMockSheet(
+  name,
+  initialRows = [],
+  { supportInsertColumns = false, onGetValues = null } = {}
+) {
   const rows = initialRows.map((r) => [...r]);
   const columnWidths = {};
   const insertColumnsCalls = [];
   const writeLog = [];
+  const readLog = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -42,6 +47,11 @@ function createMockSheet(name, initialRows = [], { supportInsertColumns = false 
         return row[startCol - 1] !== undefined ? row[startCol - 1] : '';
       },
       getValues() {
+        const entry = { op: 'getValues', sheet: name, startRow, startCol, numRows, numCols };
+        readLog.push(entry);
+        if (typeof onGetValues === 'function') {
+          onGetValues(entry);
+        }
         const out = [];
         for (let r = 0; r < numRows; r++) {
           const row = rows[startRow - 1 + r] || [];
@@ -103,6 +113,7 @@ function createMockSheet(name, initialRows = [], { supportInsertColumns = false 
     _columnWidths: columnWidths,
     _insertColumnsCalls: insertColumnsCalls,
     _writeLog: writeLog,
+    _readLog: readLog,
     getName: () => name,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
@@ -5005,6 +5016,379 @@ function runTests() {
 
     console.log(
       '  ✓ Rate-only lockout exempts delivered Stage 1 follow-ups while pausing cold sends, and burst cooldown blocks all paths'
+    );
+  }
+
+  // 19. Batched column-span reads in collectFallbackLeads (<= 15 RPCs regardless of M),
+  //     lock-free collection in refreshFallbackQueueTab_, skipLock parity, and multi-layout parity
+  {
+    function buildScaledThreeTabSheets(totalMatches, onGetValues) {
+      const perTab = [
+        Math.floor(totalMatches / 3),
+        Math.floor(totalMatches / 3),
+        totalMatches - 2 * Math.floor(totalMatches / 3),
+      ];
+      const configs = [
+        { tabName: 'Outreach - English', prefix: 'EN', count: perTab[0], urlPath: '/' },
+        { tabName: 'Outreach - Spanish', prefix: 'ES', count: perTab[1], urlPath: '/es/' },
+        { tabName: 'Outreach - Portuguese', prefix: 'PT', count: perTab[2], urlPath: '/pt/' },
+      ];
+      const sheets = {};
+      for (const cfg of configs) {
+        const rows = [FULL_HEADERS];
+        for (let i = 0; i < cfg.count; i++) {
+          // Interleave non-matching rows so matched rows are non-contiguous
+          rows.push([
+            'SENT',
+            `${cfg.prefix} Delivered ${i}`,
+            'Blog',
+            `sent${i}@example.com`,
+            '',
+            '',
+            'Pitch',
+            'Delivered body',
+            '2026-12-01T10:00:00.000Z',
+            'Delivered ok',
+            '',
+            '',
+            '',
+          ]);
+          const isBounced = i % 2 === 0;
+          const isSocial = i % 3 === 0;
+          rows.push([
+            isBounced ? 'BOUNCED' : 'NEEDS_FALLBACK',
+            `${cfg.prefix} Lead ${i}`,
+            'Media',
+            isBounced ? `bounce${i}@example.com` : '',
+            isSocial ? 'X DM' : 'Web Form',
+            isSocial
+              ? `https://x.com/${cfg.prefix.toLowerCase()}lead${i}`
+              : `https://lead${i}.example/contact`,
+            'Pitch Subject',
+            `Playmaker: https://playmaker.best${cfg.urlPath}?utm_source=${cfg.prefix.toLowerCase()}_lead_${i}&utm_medium=email`,
+            isBounced ? '2026-12-05T12:00:00.000Z' : '',
+            `${cfg.prefix} note ${i}`,
+            '',
+            '',
+            '',
+          ]);
+        }
+        sheets[cfg.tabName] = createMockSheet(cfg.tabName, rows, { onGetValues });
+      }
+      return { sheets, perTab };
+    }
+
+    // 19a: Constant <= 15 getValues() RPCs across M = 25, 50, 100, 200 for skipEmailBody false & true
+    for (const skipEmailBody of [false, true]) {
+      const rpcCountsByM = {};
+      for (const m of [25, 50, 100, 200]) {
+        const reads = [];
+        const { sheets, perTab } = buildScaledThreeTabSheets(m, (entry) => reads.push(entry));
+        const { sandbox } = loadSandbox({ sheets });
+
+        const collected = sandbox.collectFallbackLeads(null, { skipEmailBody });
+        rpcCountsByM[m] = reads.length;
+
+        assert.strictEqual(
+          collected.total,
+          m,
+          `Expected ${m} leads for skipEmailBody=${skipEmailBody}`
+        );
+        assert.strictEqual(collected.byTab['Outreach - English'].length, perTab[0]);
+        assert.strictEqual(collected.byTab['Outreach - Spanish'].length, perTab[1]);
+        assert.strictEqual(collected.byTab['Outreach - Portuguese'].length, perTab[2]);
+        assert.ok(
+          reads.length <= 15,
+          `collectFallbackLeads(M=${m}, skipEmailBody=${skipEmailBody}) must issue <= 15 getValues() RPCs, got ${reads.length}`
+        );
+
+        if (skipEmailBody) {
+          const emailBodyReads = reads.filter(
+            (r) => r.startRow >= 2 && r.startCol <= 8 && r.startCol + r.numCols - 1 >= 8
+          );
+          assert.strictEqual(
+            emailBodyReads.length,
+            0,
+            'skipEmailBody: true must never read Email Body column (col 8) on data rows'
+          );
+        }
+
+        // Spot-check first and last matched items in each tab for rowIndex and field integrity
+        const enItems = collected.byTab['Outreach - English'];
+        assert.strictEqual(enItems[0].rowIndex, 3);
+        assert.strictEqual(enItems[0].company, 'EN Lead 0');
+        assert.strictEqual(enItems[0].language, 'EN');
+        assert.strictEqual(enItems[0].notes, 'EN note 0');
+        const lastPt = collected.byTab['Outreach - Portuguese'][perTab[2] - 1];
+        assert.strictEqual(lastPt.rowIndex, perTab[2] * 2 + 1);
+        assert.strictEqual(lastPt.company, `PT Lead ${perTab[2] - 1}`);
+        assert.strictEqual(lastPt.language, 'PT');
+        assert.strictEqual(lastPt.notes, `PT note ${perTab[2] - 1}`);
+      }
+      assert.strictEqual(
+        rpcCountsByM[200],
+        rpcCountsByM[25],
+        `getValues() RPC count must stay constant as M scales (25->200) for skipEmailBody=${skipEmailBody}`
+      );
+    }
+
+    // 19b: refreshFallbackQueueTab_(ss) without opts.collected executes all collectFallbackLeads reads
+    //      strictly BEFORE ScriptLock.tryLock is called (zero reads while lock is held)
+    {
+      const timeline = [];
+      let lockHeld = false;
+      const readsWhileLocked = [];
+      const { sheets } = buildScaledThreeTabSheets(30, (entry) => {
+        timeline.push({ kind: 'read', entry });
+        if (lockHeld) {
+          readsWhileLocked.push(entry);
+        }
+      });
+      const { sandbox, lockEvents } = loadSandbox({ sheets });
+
+      const origGetScriptLock = sandbox.LockService.getScriptLock;
+      sandbox.LockService.getScriptLock = () => {
+        const inner = origGetScriptLock();
+        return {
+          tryLock: (waitMs) => {
+            timeline.push({ kind: 'tryLock', waitMs });
+            const acquired = inner.tryLock(waitMs);
+            if (acquired) lockHeld = true;
+            return acquired;
+          },
+          releaseLock: () => {
+            lockHeld = false;
+            timeline.push({ kind: 'releaseLock' });
+            return inner.releaseLock();
+          },
+        };
+      };
+
+      const refreshed = sandbox.refreshFallbackQueueTab_();
+      assert.strictEqual(refreshed.total, 30);
+      assert.strictEqual(
+        readsWhileLocked.length,
+        0,
+        `refreshFallbackQueueTab_ must execute zero collection reads while ScriptLock is held, got ${readsWhileLocked.length}`
+      );
+      const firstLockIdx = timeline.findIndex((e) => e.kind === 'tryLock');
+      const lastReadIdx = timeline.map((e) => e.kind).lastIndexOf('read');
+      assert.ok(firstLockIdx > 0, 'ScriptLock.tryLock must be called after collection reads');
+      assert.ok(
+        lastReadIdx < firstLockIdx,
+        `All collection reads must finish before ScriptLock.tryLock (lastReadIdx=${lastReadIdx}, firstLockIdx=${firstLockIdx})`
+      );
+      const totalReads = timeline.filter((e) => e.kind === 'read').length;
+      assert.ok(totalReads <= 15, `Expected <= 15 getValues() calls, got ${totalReads}`);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+      assert.strictEqual(sheets['Fallback Queue']._rows.length, 31);
+    }
+
+    // 19c: refreshFallbackQueueTab_(ss, { skipLock: true }) acquires zero locks and executes <= 15 getValues() calls
+    {
+      const reads = [];
+      const { sheets } = buildScaledThreeTabSheets(60, (entry) => reads.push(entry));
+      const { sandbox, lockEvents, flushCalls } = loadSandbox({ sheets });
+
+      const refreshed = sandbox.refreshFallbackQueueTab_(null, { skipLock: true });
+      assert.strictEqual(refreshed.total, 60);
+      assert.strictEqual(lockEvents.length, 0, 'skipLock: true must acquire zero locks');
+      assert.ok(
+        reads.length <= 15,
+        `skipLock: true must issue <= 15 getValues() calls, got ${reads.length}`
+      );
+      assert.ok(flushCalls.length >= 1, 'skipLock: true must still flush spreadsheet writes');
+      assert.strictEqual(sheets['Fallback Queue']._rows.length, 61);
+    }
+
+    // 19d: Output parity across shifted/partial EN, headerless ES, and standard PT tabs with non-contiguous rows
+    {
+      const reads = [];
+      const shiftedPartialEn = createMockSheet(
+        'Outreach - English',
+        [
+          [
+            'Notes / Log',
+            'Fallback URL / Handle',
+            'Company / Entity',
+            'Status',
+            'Fallback Channel',
+            'Email Body',
+          ],
+          [
+            'Bounce 550',
+            'https://x.com/shiftedfc',
+            'Shifted FC',
+            'BOUNCED',
+            'X DM',
+            'Try: https://playmaker.best/?utm_source=shifted_fc&utm_medium=email',
+          ],
+          ['Ok', '', 'Delivered FC', 'SENT', '', 'Body'],
+          ['Pending', '', 'Ready FC', 'READY', '', 'Body'],
+          [
+            'No email found',
+            'https://partialfc.example/contact',
+            'Partial FC',
+            'NEEDS_FALLBACK',
+            'Web Form',
+            'Try: https://playmaker.best/?utm_source=partial_fc&utm_medium=email',
+          ],
+        ],
+        { onGetValues: (e) => reads.push(e) }
+      );
+      const headerlessEs = createMockSheet(
+        'Outreach - Spanish',
+        [
+          ['', '', '', '', '', '', '', '', '', ''],
+          ['SENT', 'Skip ES', 'Blog', 'ok@es.example', '', '', 'S', 'B', '2026-12-01', ''],
+          [
+            'NEEDS_FALLBACK',
+            'Sin Cabecera FC',
+            'Podcast',
+            '',
+            'Instagram DM',
+            '@sincabecerafc',
+            'Asunto',
+            'Prueba: https://playmaker.best/es/?utm_source=sin_cabecera_fc&utm_medium=email',
+            '2026-12-04T08:00:00.000Z',
+            'Sin correo',
+          ],
+          ['READY', 'Ready ES', 'Blog', 'r@es.example', '', '', 'S', 'B', '', ''],
+          [
+            'BOUNCED',
+            'Rebote ES',
+            'Medio',
+            'bad@es.example',
+            'Web Form',
+            'https://rebote.example/contacto',
+            'Asunto',
+            'Prueba: https://playmaker.best/es/?utm_source=rebote_es&utm_medium=email',
+            '2026-12-06T09:00:00.000Z',
+            '550 bounce',
+          ],
+        ],
+        { onGetValues: (e) => reads.push(e) }
+      );
+      const standardPt = createMockSheet(
+        'Outreach - Portuguese',
+        [
+          FULL_HEADERS,
+          [
+            'BOUNCED',
+            'Craque BR',
+            'Newsletter',
+            'bad@craque.br',
+            'X DM',
+            'https://x.com/craquebr',
+            'Assunto',
+            'Jogue: https://playmaker.best/pt/?utm_source=craque_br&utm_medium=email',
+            '2026-12-07T11:00:00.000Z',
+            'Hard bounce PT',
+            '',
+            '',
+            '',
+          ],
+          [
+            'SENT',
+            'Sent BR',
+            'Blog',
+            'ok@br.example',
+            '',
+            '',
+            'S',
+            'B',
+            '2026-12-01',
+            '',
+            '',
+            '',
+            '',
+          ],
+          [
+            'NEEDS_FALLBACK',
+            'Resenha FC',
+            'Portal',
+            '',
+            'Web Form',
+            'https://resenhafc.com.br/contato',
+            'Assunto',
+            'Jogue: https://playmaker.best/pt/?utm_source=resenha_fc&utm_medium=email',
+            '',
+            'Sem email publico',
+            '',
+            '',
+            '',
+          ],
+        ],
+        { onGetValues: (e) => reads.push(e) }
+      );
+
+      const { sandbox } = loadSandbox({
+        sheets: {
+          'Outreach - English': shiftedPartialEn,
+          'Outreach - Spanish': headerlessEs,
+          'Outreach - Portuguese': standardPt,
+        },
+      });
+
+      const collected = sandbox.collectFallbackLeads();
+      assert.strictEqual(collected.total, 6);
+      assert.strictEqual(collected.bouncedCount, 3);
+      assert.strictEqual(collected.needsFallbackCount, 3);
+      assert.ok(
+        reads.length <= 15,
+        `Multi-layout 3-tab collection must issue <= 15 getValues() calls, got ${reads.length}`
+      );
+
+      const shiftedFirst = collected.byTab['Outreach - English'][0];
+      assert.strictEqual(shiftedFirst.rowIndex, 2);
+      assert.strictEqual(shiftedFirst.company, 'Shifted FC');
+      assert.strictEqual(shiftedFirst.category, '');
+      assert.strictEqual(shiftedFirst.sentTimestamp, '');
+      assert.strictEqual(shiftedFirst.fallbackChannel, 'X DM');
+      assert.strictEqual(shiftedFirst.fallbackUrl, 'https://x.com/shiftedfc');
+      assert.strictEqual(shiftedFirst.notes, 'Bounce 550');
+      assert.strictEqual(shiftedFirst.channelType, 'social_dm');
+      assert.ok(shiftedFirst.playmakerUrl.includes('utm_source=shifted_fc'));
+
+      const shiftedSecond = collected.byTab['Outreach - English'][1];
+      assert.strictEqual(shiftedSecond.rowIndex, 5);
+      assert.strictEqual(shiftedSecond.company, 'Partial FC');
+      assert.strictEqual(shiftedSecond.channelType, 'web_form');
+      assert.strictEqual(shiftedSecond.notes, 'No email found');
+
+      const esFirst = collected.byTab['Outreach - Spanish'][0];
+      assert.strictEqual(esFirst.rowIndex, 3);
+      assert.strictEqual(esFirst.language, 'ES');
+      assert.strictEqual(esFirst.company, 'Sin Cabecera FC');
+      assert.strictEqual(esFirst.category, 'Podcast');
+      assert.strictEqual(esFirst.fallbackChannel, 'Instagram DM');
+      assert.strictEqual(esFirst.fallbackUrl, '@sincabecerafc');
+      assert.strictEqual(esFirst.sentTimestamp, '2026-12-04T08:00:00.000Z');
+      assert.strictEqual(esFirst.notes, 'Sin correo');
+      assert.strictEqual(esFirst.channelType, 'social_dm');
+
+      const esSecond = collected.byTab['Outreach - Spanish'][1];
+      assert.strictEqual(esSecond.rowIndex, 5);
+      assert.strictEqual(esSecond.company, 'Rebote ES');
+      assert.strictEqual(esSecond.channelType, 'web_form');
+
+      const ptFirst = collected.byTab['Outreach - Portuguese'][0];
+      assert.strictEqual(ptFirst.rowIndex, 2);
+      assert.strictEqual(ptFirst.language, 'PT');
+      assert.strictEqual(ptFirst.company, 'Craque BR');
+      assert.strictEqual(ptFirst.channelType, 'social_dm');
+      assert.ok(ptFirst.playmakerUrl.includes('utm_source=craque_br'));
+
+      const ptSecond = collected.byTab['Outreach - Portuguese'][1];
+      assert.strictEqual(ptSecond.rowIndex, 4);
+      assert.strictEqual(ptSecond.company, 'Resenha FC');
+      assert.strictEqual(ptSecond.channelType, 'web_form');
+      assert.strictEqual(ptSecond.notes, 'Sem email publico');
+    }
+
+    console.log(
+      '  ✓ Batched collectFallbackLeads (<= 15 RPCs across M=25..200), lock-free refreshFallbackQueueTab_ reads, skipLock, and multi-layout parity verified'
     );
   }
 
