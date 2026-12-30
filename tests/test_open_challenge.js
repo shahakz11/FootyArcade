@@ -1370,9 +1370,10 @@ function createClientEnv({
       0,
       'checkOpenChallengeRateLimit_ and cached doGet handlers must make 0 DocumentLock calls'
     );
-    // Warm get_open_challenge now returns lock-free from CacheService before rate limiting
-    assert.strictEqual(busyDocGas.lockCalls.scriptLock, 3);
-    assert.strictEqual(busyDocGas.lockCalls.scriptRelease, 3);
+    // Warm get_daily_benchmarks, get_open_challenge, and get_daily_leaderboard all return
+    // lock-free from CacheService before rate limiting (only the 1 direct checkOpenChallengeRateLimit_ acquires ScriptLock)
+    assert.strictEqual(busyDocGas.lockCalls.scriptLock, 1);
+    assert.strictEqual(busyDocGas.lockCalls.scriptRelease, 1);
   });
 
   await test('GAS: domain guard and puzzleUrl validation reject non-production, off-host, and template URLs', () => {
