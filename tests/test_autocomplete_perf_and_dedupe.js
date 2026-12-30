@@ -450,27 +450,29 @@ async function runTests() {
   // Wait for background idle indexing of the large shard to finish
   await new Promise((r) => setTimeout(r, 500));
 
-  // Verify warm sharded query stays within budget and performs zero local.concat(remote) allocations
+  // Verify warm sharded query stays within budget (measured before monkey-patching Array.prototype
+  // so V8 prototype deoptimization does not inflate wall-clock latency under parallel CI load).
+  const tShardWarm0 = performance.now();
+  const shardWarmMatch = shardedDropdown.getTopMatch('mar');
+  const shardWarmMs = performance.now() - tShardWarm0;
+  assert(shardWarmMatch, 'Warm sharded query "mar" must return a top match');
+  assert(
+    shardWarmMs < KEYSTROKE_BUDGET_MS,
+    `Warm sharded query "mar" must stay under ${KEYSTROKE_BUDGET_MS} ms (got ${shardWarmMs.toFixed(2)} ms)`
+  );
+
+  // Separately verify warm sharded query performs zero local.concat(remote) allocations.
   const origConcat = Array.prototype.concat;
   let concatCalls = 0;
   Array.prototype.concat = function (...args) {
     concatCalls++;
     return origConcat.apply(this, args);
   };
-  let shardWarmMs;
-  let shardWarmMatch;
   try {
-    const tShardWarm0 = performance.now();
-    shardWarmMatch = shardedDropdown.getTopMatch('mar');
-    shardWarmMs = performance.now() - tShardWarm0;
+    shardedDropdown.getTopMatch('mar');
   } finally {
     Array.prototype.concat = origConcat;
   }
-  assert(shardWarmMatch, 'Warm sharded query "mar" must return a top match');
-  assert(
-    shardWarmMs < KEYSTROKE_BUDGET_MS,
-    `Warm sharded query "mar" must stay under ${KEYSTROKE_BUDGET_MS} ms (got ${shardWarmMs.toFixed(2)} ms)`
-  );
   assert.strictEqual(
     concatCalls,
     0,

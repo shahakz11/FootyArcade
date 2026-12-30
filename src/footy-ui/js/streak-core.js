@@ -3,7 +3,7 @@ import { todayStr } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 import { trackEvent } from './analytics.js';
-import { parseUtcDate, utcDayDiff, shiftUtcDateStr } from './date-utils.js';
+import { parseUtcDate, utcDayDiff, shiftUtcDateStr, isDateProtected } from './date-utils.js';
 
 export {
   parseUtcDate,
@@ -94,10 +94,10 @@ function _collectDates(data, set) {
   }
 }
 
-export function readAllDailyGameRecords() {
+export function readAllDailyGameRecords(withKeys) {
   const { readCached: rc, normalizeMain: nm } = _st();
-  const records = [];
-  if (typeof localStorage === 'undefined' || !rc) return records;
+  const out = [];
+  if (typeof localStorage === 'undefined' || !rc) return out;
   const seen = new Set([
     _ARCADE_KEY,
     ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
@@ -108,7 +108,7 @@ export function readAllDailyGameRecords() {
     const key = `footy_v2_${id}`;
     seen.add(key);
     const e = rc(key, nm);
-    if (e?.d) records.push(e.d);
+    if (e?.d) out.push(withKeys ? [key, e.d] : e.d);
   }
   try {
     for (let i = 0; i < (localStorage.length || 0); i++) {
@@ -123,11 +123,46 @@ export function readAllDailyGameRecords() {
       }
       const d = rc(key, nm)?.d;
       if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
-        records.push(d);
+        out.push(withKeys ? [key, d] : d);
       }
     }
   } catch (_) {}
-  return records;
+  return out;
+}
+
+function _reconcileDailyGameStreaks(entries, today) {
+  const wc = _st().writeCached;
+  if (!wc) return;
+  for (const [key, d] of entries) {
+    if (d.lastPlayedDate !== today) continue;
+    const byDate = {};
+    for (const k of Object.keys(d.history)) {
+      const v = d.history[k];
+      if (!k.startsWith('bit_') && _isUtc(v?.date)) {
+        const r = v.won || v.outcome === 'win' ? 2 : v.outcome === 'partial' ? 1 : 0;
+        if (r > (byDate[v.date] ?? -1)) byDate[v.date] = r;
+      }
+    }
+    let count = 0;
+    let gap = 0;
+    for (let c = today; c; c = shiftUtcDateStr(c, -1)) {
+      const r = byDate[c];
+      if (r > 0) {
+        if (r > 1) count++;
+        gap = 0;
+      } else if (r == null && c !== today && !gap && isDateProtected(c)) {
+        gap = 1;
+      } else {
+        break;
+      }
+    }
+    const streak = Math.max(d.streak, count);
+    const bestStreak = Math.max(d.bestStreak, streak);
+    if (streak > d.streak || bestStreak > d.bestStreak) {
+      const next = { ...d, streak, bestStreak };
+      wc(key, next, next);
+    }
+  }
 }
 
 function _longestRun(playedSet, frozenSet) {
@@ -362,7 +397,8 @@ export function recordYesterdayRepair(referenceDate) {
   if (!yesterday) return null;
 
   const state = getArcadeStreakState();
-  const records = readAllDailyGameRecords();
+  const entries = readAllDailyGameRecords(1);
+  const records = entries.map((e) => e[1]);
   const wasFrozen = state.frozenDates.includes(yesterday);
   const alreadyRepaired = state.repairedDates.includes(yesterday);
 
@@ -408,6 +444,7 @@ export function recordYesterdayRepair(referenceDate) {
   const freezeEarned = !alreadyRepaired && _awardFreeze(state, true);
 
   const saved = saveArcadeStreakState(state);
+  _reconcileDailyGameStreaks(entries, today);
   if (!alreadyRepaired) _trackStreakEvent('streak_repaired', saved, yesterday, 'yesterday_archive');
   if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'yesterday_archive');
   return _emit(saved, {
