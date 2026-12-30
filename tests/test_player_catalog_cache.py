@@ -447,6 +447,7 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 "nationality": "Turkey",
                 "position": "Forward",
                 "market_value": 15000000.0,
+                "peak_market_value": 0.0,
                 "player_id": 1001,
             }
             expected_beta = {
@@ -454,6 +455,7 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 "nationality": "South Korea",
                 "position": "Midfielder",
                 "market_value": 30000000.0,
+                "peak_market_value": 0.0,
                 "player_id": 1002,
             }
             self.assertEqual(ab_players["Alpha Player"], expected_alpha)

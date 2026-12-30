@@ -2852,6 +2852,38 @@
   }
 
   /**
+   * Rolling retention window (in days) for staged games/puzzles/{gameId}/p{N}.json files.
+   * Matches `PUZZLE_ARCHIVE_RETENTION_DAYS` in `scripts/stage_hosting_dist.py`.
+   */
+  const PUZZLE_ARCHIVE_RETENTION_DAYS = 90;
+
+  /**
+   * Returns the minimum retained 1-based puzzle number for a game's rolling archive window.
+   * Matches `_compute_puzzle_retention_min` in `scripts/stage_hosting_dist.py`.
+   */
+  function getMinArchivePuzzleNum(
+    gameOrTodayNum,
+    targetDate,
+    retentionDays = PUZZLE_ARCHIVE_RETENTION_DAYS
+  ) {
+    const todayNum =
+      typeof gameOrTodayNum === 'number'
+        ? Number.isFinite(gameOrTodayNum)
+          ? Math.floor(gameOrTodayNum)
+          : 0
+        : getGamePuzzleNum(gameOrTodayNum, targetDate);
+    if (
+      todayNum < 1 ||
+      typeof retentionDays !== 'number' ||
+      !Number.isFinite(retentionDays) ||
+      retentionDays <= 0
+    ) {
+      return 1;
+    }
+    return Math.max(1, todayNum - Math.floor(retentionDays));
+  }
+
+  /**
    * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
    * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
    */
@@ -6279,6 +6311,7 @@
         ? curNum + activeDay
         : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
     const isDay = todayNum <= 0;
+    const minArchiveNum = isDay ? 1 : getMinArchivePuzzleNum(todayNum);
     const links = isArchive
       ? [
           {
@@ -6299,7 +6332,7 @@
       d++
     ) {
       const pNum = todayNum - d;
-      if (!isDay && pNum < 1) break;
+      if (!isDay && pNum < minArchiveNum) break;
       if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
       links.push({
         label: isDay
@@ -9160,7 +9193,7 @@
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
     csv(
-      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,daily_return_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click'
+      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,daily_return_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click,daily_reminder_push_click,streak_repair_cta_click'
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
@@ -9640,9 +9673,15 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
+        const queuedUrl = sanitizeAnalyticsUrl(params.url || W()?.location?.href || '');
         preConsentQueue.push([
           eventName,
-          { ...params, ...resolveEventMeta(getActiveGameMetadata()) },
+          {
+            ...params,
+            ...resolveEventMeta(getActiveGameMetadata()),
+            ...(queuedUrl && { url: queuedUrl }),
+            locale: getActiveLocale(params),
+          },
           ts,
         ]);
         persistPreConsentQueue();
@@ -9655,12 +9694,11 @@
 
     if (!canDispatchAnalytics(1)) return;
 
-    if (isPageView && !isOff) {
+    const skipStartGuard = replayingPriorPreConsent || isOff;
+    if (isPageView && !skipStartGuard) {
       if (runtimeState.hasTrackedPageView) return;
       runtimeState.hasTrackedPageView = true;
     }
-
-    const skipStartGuard = replayingPriorPreConsent || isOff;
     if (isStart) {
       if (!skipStartGuard) {
         if (runtimeState.hasTrackedGameStart) return;
@@ -9697,10 +9735,15 @@
     const hintText = params.hintText ?? params.hint_text;
 
     let extraDetails = params.extraDetails || '';
-    const path = getPathname();
+    const priorPath =
+      replayingPriorPreConsent && params.url
+        ? safeTry(() => new URL(params.url, 'https://a').pathname, '')
+        : '';
+    const path = priorPath || getPathname();
+    const pathRoute = priorPath ? classifyNonGameRoute(priorPath) : meta.gameId;
     for (const [k, v] of [
-      ['guide', meta.gameId === 'guides' && pathSeg2(path)],
-      ['archive_date', meta.gameId === 'answers' && resolveArchiveDateSlug(path)],
+      ['guide', pathRoute === 'guides' && pathSeg2(path)],
+      ['archive_date', pathRoute === 'answers' && resolveArchiveDateSlug(path)],
       ['source', urlSource],
       ['method', params.method],
       ['hintType', hintType],
@@ -9712,7 +9755,9 @@
       }
     }
 
-    const cleanEventUrl = sanitizeAnalyticsUrl((isOff && params.url) || window.location.href);
+    const cleanEventUrl = sanitizeAnalyticsUrl(
+      (skipStartGuard && params.url) || window.location.href
+    );
 
     const payload = {
       type: 'event',
@@ -20266,6 +20311,7 @@
         trackEvent('daily_reminder_push_click', {
           method: 'web_push',
           entry_source: 'push_notification',
+          useBeacon: true,
         });
       }
 
@@ -31100,6 +31146,7 @@
       theme: opts.theme || '',
       guess: opts.guess,
       context: opts.context || '',
+      lang: getLocale(),
       url: window.location.href,
     };
     const cleanStr = (v) => (v != null ? String(v).trim() : '');
@@ -32141,8 +32188,9 @@
       const todayNum =
         getGamePuzzleNum(activeGameId) ||
         (dayOffset > 0 && validCurNum > 0 ? validCurNum + dayOffset : 0);
+      const minArchiveNum = getMinArchivePuzzleNum(todayNum);
       const maxArchiveNum = todayNum - 1;
-      if (maxArchiveNum < 1) return null;
+      if (maxArchiveNum < minArchiveNum) return null;
 
       const isPlayed = (p) => Boolean(st.getPuzzleResult(p, true) || st.getPuzzleResult(p, false));
       const findFirstUnplayed = (from, to) => {
@@ -32153,9 +32201,11 @@
       };
 
       const nextArchiveNum = isArchivePath
-        ? findFirstUnplayed(validCurNum > 1 ? Math.min(validCurNum - 1, maxArchiveNum) : 0, 1) ||
-          findFirstUnplayed(maxArchiveNum, Math.max(1, validCurNum + 1))
-        : findFirstUnplayed(maxArchiveNum, 1);
+        ? findFirstUnplayed(
+            validCurNum > minArchiveNum ? Math.min(validCurNum - 1, maxArchiveNum) : 0,
+            minArchiveNum
+          ) || findFirstUnplayed(maxArchiveNum, Math.max(minArchiveNum, validCurNum + 1))
+        : findFirstUnplayed(maxArchiveNum, minArchiveNum);
 
       if (!nextArchiveNum) return null;
       return {
@@ -33407,6 +33457,7 @@
               if (!alreadyViewedToday) {
                 trackEvent('streak_risk_banner_view', {
                   surface: 'end_modal',
+                  reason: 'repair_available',
                   arcade_streak: metrics.recoverableStreak,
                   streak_freezes_remaining: freezes,
                   date_key: todayKey,
@@ -33419,6 +33470,8 @@
                 repairCtaEl.addEventListener?.('click', () => {
                   trackEvent('streak_repair_cta_click', {
                     surface: 'end_modal',
+                    reason: 'repair_available',
+                    useBeacon: true,
                     arcade_streak: metrics.recoverableStreak,
                     to_game: repairTarget.gameId || '',
                     locale: lang,
@@ -36190,6 +36243,8 @@
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,
+        PUZZLE_ARCHIVE_RETENTION_DAYS,
+        getMinArchivePuzzleNum,
         prefersReducedMotion,
         scrollToElement,
         FootyConsent,

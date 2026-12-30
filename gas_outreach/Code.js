@@ -2625,11 +2625,11 @@ const SPANISH_LEADS = [
   {
     company: 'LevelUp',
     category: 'Blog y Directorio de Juegos (LatAm)',
-    email: 'santiago.villi@levelup.com',
+    email: 'contacto@levelup.com',
     fallbackChannel: 'Web Contacto',
     fallbackUrl: 'https://www.levelup.com/contacto/',
     subject: 'Recomendación de pasatiempos diarios de fútbol gratuitos para LevelUp',
-    body: 'Hola Santiago,\n\nLevelUp es uno de los medios de videojuegos y entretenimiento digital más leídos en México y Latinoamérica. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Cualquiera Menos en sus artículos, newsletter o redes sin carga técnica — con 40 Hubs de Club, 16 Hubs de Selección, 10 Hubs de Liga, 3 Hubs de Premios, Rareza de Elección en Vivo, Ligas Privadas de Amigos (?league=CODE), Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/anyone_but.html?utm_source=levelup&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_anyone_but\n\nLogos, capturas de juego y ficha editorial listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=levelup&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría incluir o recomendar Playmaker en su directorio de juegos diarios o en una próxima guía?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de LevelUp,\n\nLevelUp es uno de los medios de videojuegos y entretenimiento digital más leídos en México y Latinoamérica. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Cualquiera Menos en sus artículos, newsletter o redes sin carga técnica — con 40 Hubs de Club, 16 Hubs de Selección, 10 Hubs de Liga, 3 Hubs de Premios, Rareza de Elección en Vivo, Ligas Privadas de Amigos (?league=CODE), Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/anyone_but.html?utm_source=levelup&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_anyone_but\n\nLogos, capturas de juego y ficha editorial listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=levelup&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría incluir o recomendar Playmaker en su directorio de juegos diarios o en una próxima guía?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'MuchoDeporte',
@@ -3338,15 +3338,6 @@ const ENGLISH_LEADS = [
     body: 'Hi GOAL Partnerships Team,\n\nGOAL reaches one of the largest global football audiences, and daily trivia is a proven habit builder between matchdays. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data updated through June 2026 that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Top Scorers — backed by 40 Club Hubs, 16 Nation Hubs, 10 League Hubs, 3 Award Hubs, Live Pick Rarity, Private Friend Leagues (?league=CODE), Global Daily & Weekly Leaderboard, Daily Community Benchmarks, and a 7-Day Archive:\nhttps://playmaker.best/games/top_scorers.html?utm_source=goal_footballco&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_top_scorers\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=goal_footballco&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould someone on your editorial or partnerships team be open to a brief chat about featuring a daily challenge link?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
-    company: 'Breaking The Lines',
-    category: 'Digital Football Media (Global)',
-    email: 'hello@breakingthelines.com',
-    fallbackChannel: 'Web Contact',
-    fallbackUrl: 'https://breakingthelines.com/contact/',
-    subject: 'Daily Football Knowledge Puzzles for Breaking The Lines Readers',
-    body: 'Hi Breaking The Lines Team,\n\nBreaking The Lines delivers some of the sharpest tactical and scouting articles for hardcore football readers. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data updated through June 2026 that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Passport FC — backed by 40 Club Hubs, 16 Nation Hubs, 10 League Hubs, 3 Award Hubs, Live Pick Rarity, Private Friend Leagues (?league=CODE), Global Daily & Weekly Leaderboard, Daily Community Benchmarks, and a 7-Day Archive:\nhttps://playmaker.best/games/passport_fc.html?utm_source=breaking_the_lines&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_passport_fc\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=breaking_the_lines&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould someone on your editorial or partnerships team be open to a brief chat about featuring a daily challenge link?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
-  },
-  {
     company: 'Get German Football News',
     category: 'Digital Football Media (Europe)',
     email: 'team@getgermanfootballnews.com',
@@ -3399,16 +3390,6 @@ const ENGLISH_LEADS = [
     fallbackUrl: 'https://thefootballwriter.substack.com/about',
     subject: 'Daily Football Trivia Sign-Off Link for The Football Writer Substack',
     body: 'Hi Team at The Football Writer,\n\nYour Substack essays on football history and the modern game are a great fit for readers who enjoy daily football trivia. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data updated through June 2026 that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Player Chain — with Private Friend Leagues (?league=CODE), Live Pick Rarity, Trophy Shelf badges, Global Daily & Weekly Leaderboard, Daily Community Benchmarks, and a 7-Day Archive:\nhttps://playmaker.best/games/player_chain.html?utm_source=the_football_writer_substack&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_player_chain\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_football_writer_substack&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to featuring a daily challenge link in an upcoming newsletter issue?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
-  },
-  {
-    status: 'NEEDS_FALLBACK',
-    company: 'The Set Pieces',
-    category: 'Newsletter / Culture Creator',
-    email: 'hello@thesetpieces.com',
-    fallbackChannel: 'Web Contact',
-    fallbackUrl: 'https://thesetpieces.com/contact-us/',
-    subject: 'Daily Football Challenge Link for The Set Pieces Readers & Newsletter',
-    body: 'Hi The Set Pieces Team,\n\nThe Set Pieces has always stood out for smart, witty football writing and nostalgic features. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data updated through June 2026 that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Lin\'em Up — with Private Friend Leagues (?league=CODE), Live Pick Rarity, Trophy Shelf badges, Global Daily & Weekly Leaderboard, Daily Community Benchmarks, and a 7-Day Archive:\nhttps://playmaker.best/games/linem_up.html?utm_source=the_set_pieces&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_linem_up\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_set_pieces&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to featuring a daily challenge link in an upcoming newsletter issue?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Front Office Sports',
@@ -8097,10 +8078,11 @@ function batchSendActiveTabOutreach(targetTabName, options) {
 const BOUNCE_EMAIL_TOKEN_REGEX =
   /[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
 const OPTOUT_KEYWORD_REGEX =
-  /\b(?:unsubscribe|opt[\s-]+(?:me|us)[\s-]+out|(?:please|want to|like to)[\s]+opt[\s-]+out|dar(?:me|nos)?[\s]+de[\s]+baja|desuscribir(?:me|nos)?|desinscribir(?:me|nos)?|no[\s,]+gracias|stop[\s]+(?:emailing|contacting|messaging|sending)|do[\s]+not[\s]+(?:contact|email)|don'?t[\s]+(?:contact|email)|remove[\s]+(?:me|us|my[\s]+email|our[\s]+email|this[\s]+address)|remove[\s]+(?:(?:me|us|my[\s]+email|our[\s]+email|this[\s]+email|this[\s]+address)[\s]+)?from[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list|emails?|outreach)|take[\s]+(?:me|us)[\s]+off[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list)|no[\s]+(?:me[\s]+|nos[\s]+)?(?:escriban|escribas|envien|envies|contacten|contactes)|(?:eliminar|quitar|borrar)(?:me|nos)?[\s]+de[\s]+(?:su|tu|la|esta)[\s]+lista)\b/i;
-const OPTOUT_STANDALONE_REGEX = /^[\s"'¡!.,;:-]*(?:baja|stop|opt[\s-]?out)[\s"'!.,;:-]*$/i;
+  /\b(?:unsubscribe|opt[\s-]+(?:me|us)[\s-]+out|(?:please|want to|like to)[\s]+opt[\s-]+out|dar(?:me|nos)?[\s]+de[\s]+baja|desuscribir(?:me|nos)?|desinscribir(?:me|nos)?|no[\s,]+gracias|stop[\s]+(?:emailing|contacting|messaging|sending)|do[\s]+not[\s]+(?:contact|email)|don'?t[\s]+(?:contact|email)|remove[\s]+(?:me|us|my[\s]+email|our[\s]+email|this[\s]+address)|remove[\s]+(?:(?:me|us|my[\s]+email|our[\s]+email|this[\s]+email|this[\s]+address)[\s]+)?from[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list|emails?|outreach)|take[\s]+(?:me|us)[\s]+off[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list)|no[\s]+(?:me[\s]+|nos[\s]+)?(?:escriban|escribas|envien|envies|contacten|contactes)|(?:eliminar|quitar|borrar)(?:me|nos)?[\s]+de[\s]+(?:su|tu|la|esta)[\s]+lista|descadastr(?:ar|o|amento)|cancelar[\s]+(?:a[\s]+)?inscricao|cancelar[\s]+(?:o[\s]+)?recebimento|sair[\s]+da[\s]+lista|nao[\s]+(?:tenho|temos)[\s]+interesse|nao[\s]+(?:quero|queremos)[\s]+(?:mais[\s]+)?receber|nao[\s]+(?:me[\s]+|nos[\s]+)?(?:enviar|envie|enviem)|remov(?:er|a|am)(?:[\s-]+(?:me|nos))?[\s]+(?:(?:(?:o[\s]+)?(?:meu|nosso)|este|esse)[\s]+)?(?:e-?mail|endereco)|remov(?:er|a|am)(?:[\s-]+(?:me|nos))?[\s]+(?:(?:(?:o[\s]+)?(?:meu|nosso)|este|esse)[\s]+(?:e-?mail|endereco)[\s]+)?(?:da|de[\s]+(?:sua|esta|vossa))[\s]+lista)\b/i;
+const OPTOUT_STANDALONE_REGEX =
+  /^[\s"'¡!.,;:-]*(?:baja|stop|opt[\s-]?out|cancelar|descadastrar|remover|parar)[\s"'!.,;:-]*$/i;
 const AUTO_RESPONDER_SUBJECT_REGEX =
-  /\b(?:out of (?:the )?office|ooo|automatic reply|auto[\s-]?reply|auto[\s-]?response|automated (?:reply|response)|vacation reply|away from (?:the )?office|fuera de (?:la )?oficina|respuesta automatica|auto[\s-]?respuesta|ausente de la oficina|mensaje automatico)\b/i;
+  /\b(?:out of (?:the )?office|ooo|automatic reply|auto[\s-]?reply|auto[\s-]?response|automated (?:reply|response)|vacation reply|away from (?:the )?office|fuera de (?:la )?oficina|respuesta automatica|auto[\s-]?respuesta|ausente de la oficina|mensaje automatico|fora do escritorio|resposta automatica|ausencia temporaria|ausente do escritorio|mensagem automatica)\b/i;
 
 /**
  * Paginates GmailApp.search(query, start, pageSize) up to a bounded thread cap
@@ -8292,7 +8274,7 @@ function getMessageHeader(msg, headerName) {
 
 /**
  * Detects RFC 3834 automated responses, out-of-office notices, and mailing-list/bulk
- * auto-responders by inspecting standard headers and EN/ES subject markers.
+ * auto-responders by inspecting standard headers and EN/ES/PT subject markers.
  */
 function isAutoResponderMessage(msg) {
   if (!msg) return false;
@@ -8381,7 +8363,8 @@ function stripQuotedReplyLines(rawBody) {
     if (
       /^On\s+.+wrote:\s*$/i.test(trimmed) ||
       /^El\s+.+escribi[oó]:\s*$/i.test(trimmed) ||
-      /^-{2,}\s*(?:Original Message|Forwarded message|Mensaje original|Mensaje reenviado)\s*-{2,}\s*$/i.test(
+      /^Em\s+.+escreveu:\s*$/i.test(trimmed) ||
+      /^-{2,}\s*(?:Original Message|Forwarded message|Mensaje original|Mensaje reenviado|Mensagem original|Mensagem encaminhada)\s*-{2,}\s*$/i.test(
         trimmed
       ) ||
       /^_{5,}\s*$/.test(trimmed)
@@ -8391,8 +8374,8 @@ function stripQuotedReplyLines(rawBody) {
 
     if (
       i + 1 < lines.length &&
-      /^(?:On|El)\s+/i.test(trimmed) &&
-      /(?:wrote|escribi[oó]):\s*$/i.test(lines[i + 1].trim())
+      /^(?:On|El|Em)\s+/i.test(trimmed) &&
+      /(?:wrote|escribi[oó]|escreveu):\s*$/i.test(lines[i + 1].trim())
     ) {
       break;
     }
@@ -8401,7 +8384,9 @@ function stripQuotedReplyLines(rawBody) {
     if (
       /^(?:From|De):\s*.+$/i.test(trimmed) &&
       i + 1 < lines.length &&
-      /^(?:Sent|Enviado|Date|Fecha|To|Para|Subject|Asunto):\s*/i.test(lines[i + 1].trim())
+      /^(?:Sent|Enviado|Date|Fecha|Data|To|Para|Subject|Asunto|Assunto):\s*/i.test(
+        lines[i + 1].trim()
+      )
     ) {
       break;
     }
@@ -8420,20 +8405,26 @@ function stripQuotedReplyLines(rawBody) {
   const complianceFooters = [
     OUTREACH_OPTOUT_EN,
     OUTREACH_OPTOUT_ES,
+    OUTREACH_OPTOUT_PT,
     OUTREACH_PRIVACY_EN,
     OUTREACH_PRIVACY_ES,
+    OUTREACH_PRIVACY_PT,
   ];
   const configuredAddress = getConfiguredStringProperty(POSTAL_ADDRESS_PROPERTY);
   if (configuredAddress) {
     complianceFooters.push('Mailing address: ' + configuredAddress);
     complianceFooters.push('Dirección postal: ' + configuredAddress);
+    complianceFooters.push('Endereço postal: ' + configuredAddress);
     complianceFooters.push(configuredAddress);
   }
   for (let f = 0; f < complianceFooters.length; f++) {
     const footerRegex = new RegExp(escapeRegex(complianceFooters[f]), 'gi');
     cleaned = cleaned.replace(footerRegex, '');
   }
-  cleaned = cleaned.replace(/^(?:Mailing address|Direcci[oó]n postal):\s*[^\n]*$/gim, '');
+  cleaned = cleaned.replace(
+    /^(?:Mailing address|Direcci[oó]n postal|Endere[cç]o postal):\s*[^\n]*$/gim,
+    ''
+  );
 
   return cleaned.trim();
 }
@@ -8449,8 +8440,8 @@ function normalizeForKeywordMatch(text) {
 }
 
 /**
- * Returns true if the stripped reply text contains an explicit English or Spanish
- * opt-out phrase, or a standalone single-word "baja" / "stop" / "opt-out" reply.
+ * Returns true if the stripped reply text contains an explicit English, Spanish, or
+ * Portuguese opt-out phrase, or a standalone single-word opt-out reply.
  */
 function isOptOutReply(strippedBody) {
   if (!strippedBody) return false;
@@ -8879,10 +8870,10 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
   let totalBouncedFound = 0;
   let totalSoftBounces = 0;
 
-  // Search recent English, Spanish, Exchange, M365, and Proofpoint failure notices (past 14 days)
+  // Search recent English, Spanish, Portuguese, Exchange, M365, and Proofpoint failure notices (past 14 days)
   const query =
     '(from:mailer-daemon OR from:postmaster) ' +
-    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega") ' +
+    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega" OR "Falha na entrega" OR "Não foi possível entregar" OR "Nao foi possivel entregar" OR "Mensagem não entregue" OR "Erro na entrega") ' +
     'newer_than:14d';
   const threads = paginateGmailSearch(query, effectiveStartTimeMs);
 
@@ -11750,7 +11741,7 @@ function collectFallbackLeads(ss, options) {
         tabName: tabName,
         rowIndex: matched.rowIndex,
         status: status,
-        language: isSpanish ? 'ES' : 'EN',
+        language: language.toUpperCase(),
         company: company,
         category: category,
         fallbackChannel: fallbackChannel,

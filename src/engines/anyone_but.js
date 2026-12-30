@@ -1230,12 +1230,17 @@ FootyUI.bootGamePermalink(
       }
 
       // 2. Regex search in VAR reason or explanation
-      const reasonText = [res?.reason || '', res?.explanation || '', res?.stat || '']
+      const reasonText = [
+        res?.reason || '',
+        res?.reason_en || '',
+        res?.explanation || '',
+        res?.stat || '',
+      ]
         .join(' ')
         .toLowerCase();
 
       const explicitTableMatches = [];
-      const tableRegex = /(?:table|tabla)\s*([1-3])/gi;
+      const tableRegex = /(?:table|tabla|tabela)\s*([1-3])/gi;
       let m;
       while ((m = tableRegex.exec(reasonText)) !== null) {
         const idx = parseInt(m[1], 10) - 1;

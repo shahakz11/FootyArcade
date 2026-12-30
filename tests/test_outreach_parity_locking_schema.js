@@ -1103,7 +1103,13 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
 
   // Ensure audited dormant/off-topic/blank leads are removed
   const allCompanies = new Set([...enGas, ...esGas].map((l) => l.company));
-  for (const removed of ['These Football Times', 'Gamedle', 'La Pelotona']) {
+  for (const removed of [
+    'These Football Times',
+    'Gamedle',
+    'La Pelotona',
+    'Breaking The Lines',
+    'The Set Pieces',
+  ]) {
     assert.strictEqual(
       allCompanies.has(removed),
       false,
