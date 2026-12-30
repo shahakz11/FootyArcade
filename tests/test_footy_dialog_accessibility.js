@@ -758,7 +758,88 @@ function createHarness(lang = 'en') {
     console.log(
       `✓ Test 6 passed: All ${templateFiles.length} game templates have static dialog ARIA and #modal-close-btn aria-label`
     );
-    console.log('ALL FOOTY DIALOG ACCESSIBILITY TESTS PASSED!');
-    process.exit(0);
+
+    // ── Test 7: FootyDialogProxy cancels pending lazy open() when close() runs or element detaches/hides before dialog.js loads ──
+    const { pathToFileURL } = require('url');
+    Promise.all([
+      import(
+        pathToFileURL(path.join(__dirname, '..', 'src', 'footy-ui', 'js', 'accessibility.js')).href
+      ),
+      import(pathToFileURL(path.join(__dirname, '..', 'src', 'footy-ui', 'js', 'state.js')).href),
+    ])
+      .then(async ([{ FootyDialogProxy }, { runtimeState }]) => {
+        const prevDialog = runtimeState._footyDialog;
+        const prevLoader = runtimeState._loadDialog;
+        try {
+          let openCalls = [];
+          let resolveLoad;
+          runtimeState._footyDialog = null;
+          runtimeState._loadDialog = () =>
+            new Promise((resolve) => {
+              resolveLoad = () =>
+                resolve({
+                  FootyDialog: {
+                    open: (el, o) => {
+                      openCalls.push({ el, o });
+                      return { el };
+                    },
+                    close: () => true,
+                  },
+                });
+            });
+
+          // Case A: close(el) called before lazy dialog.js resolves -> must NOT call open()
+          const closedBeforeLoad = { id: 'fa-pnp-setup-modal', isConnected: true };
+          const pA = FootyDialogProxy.open(closedBeforeLoad, { initialFocus: '#p1' });
+          assert.strictEqual(FootyDialogProxy.close(closedBeforeLoad), false);
+
+          // Case B: detached element without explicit close() -> must NOT call open()
+          const detachedBeforeLoad = { id: 'fa-detached-modal', isConnected: true };
+          const pB = FootyDialogProxy.open(detachedBeforeLoad, {});
+          detachedBeforeLoad.isConnected = false;
+
+          // Case C: hidden element without explicit close() -> must NOT call open()
+          const hiddenBeforeLoad = {
+            id: 'how-to-play-modal',
+            isConnected: true,
+            classList: { contains: (c) => c === 'hidden' },
+          };
+          const pC = FootyDialogProxy.open(hiddenBeforeLoad, {});
+
+          // Case D: still-connected visible element -> MUST call open()
+          const activeModal = {
+            id: 'fa-active-modal',
+            isConnected: true,
+            classList: { contains: () => false },
+          };
+          const pD = FootyDialogProxy.open(activeModal, { initialFocus: '#ok' });
+
+          resolveLoad();
+          await Promise.all([pA, pB, pC, pD]);
+
+          assert.strictEqual(
+            openCalls.length,
+            1,
+            `Expected only 1 active modal to open after lazy load, got ${openCalls.length}`
+          );
+          assert.strictEqual(
+            openCalls[0].el,
+            activeModal,
+            'Only the still-open visible modal may invoke FootyDialog.open()'
+          );
+          console.log(
+            '✓ Test 7 passed: FootyDialogProxy cancels stale lazy opens on close/detach/hide'
+          );
+          console.log('ALL FOOTY DIALOG ACCESSIBILITY TESTS PASSED!');
+          process.exit(0);
+        } finally {
+          runtimeState._footyDialog = prevDialog;
+          runtimeState._loadDialog = prevLoader;
+        }
+      })
+      .catch((err) => {
+        console.error(err);
+        process.exit(1);
+      });
   }, 50);
 }
