@@ -563,7 +563,7 @@
     'chunk-D5AEM6ST.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
-    'chunk-JB3BI67R.js',
+    'chunk-NGS2GYJF.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OKFSCKTW.js',
     'chunk-OS7GAGEE.js',
@@ -573,11 +573,11 @@
     'chunk-Z7H34UFK.js',
     'chunk-ZF4GXDKD.js',
     'daily-scorecard-share-HSCFVZET.js',
-    'modal-NP2WGKUD.js',
+    'modal-2WTJQGU3.js',
     'onboarding-TUIHUV4Y.js',
-    'settings-6IXZPVU3.js',
+    'settings-HCV4PFSQ.js',
     'share-7Q3ZRTIE.js',
-    'stats-5SCVEI5H.js',
+    'stats-HXXOYVVN.js',
     'var-ZAUV3RZH.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
