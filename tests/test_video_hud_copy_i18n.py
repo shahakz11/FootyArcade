@@ -193,7 +193,7 @@ class TestFifaCodeAndCareerFlight360Days(unittest.TestCase):
             canon = normalize_nationality(country)
             self.assertTrue(
                 country in NATIONALITIES_ES or canon in NATIONALITIES_ES,
-                f"geo_manager country {country!r} missing from data/i18n_es_glossary.json",
+                f"geo_manager country {country!r} missing from data/i18n/es.json",
             )
             es_name = localize_country_name(country, lang="es")
             self.assertTrue(es_name)

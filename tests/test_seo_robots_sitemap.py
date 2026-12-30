@@ -210,7 +210,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/terms.html"))
-        self.assertNotIn("Allow: /pt/ligas/$", self.robots_content)
+        self.assertIn("Allow: /pt/ligas/$", self.robots_content)
         self.assertIn("Allow: /pt/ligas/*/$", self.robots_content)
 
     def test_back_in_time_variants_are_crawlable(self):
@@ -1083,8 +1083,20 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/leagues/copa-libertadores/",
             "https://playmaker.best/es/ligas/copa-libertadores/",
         ]
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN
+
         pt_pilot_urls = [
             "https://playmaker.best/pt/",
+            "https://playmaker.best/pt/ligas/",
+            "https://playmaker.best/pt/guias/",
+            "https://playmaker.best/pt/guias/jogos-wordle-futebol/",
+            "https://playmaker.best/pt/guias/como-jogar/",
+            "https://playmaker.best/pt/guias/verificacao-dados-transferencias/",
+            "https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/",
+            "https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/",
+            "https://playmaker.best/pt/jogar/pasa-e-joga/",
+            "https://playmaker.best/pt/jogar/desafio-online/",
+            "https://playmaker.best/pt/jogar/pratica/",
             "https://playmaker.best/pt/games/top_transfers.html",
             "https://playmaker.best/pt/games/transfer_destination.html",
             "https://playmaker.best/pt/games/top_scorers.html",
@@ -1120,6 +1132,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/privacy.html",
             "https://playmaker.best/pt/terms.html",
             "https://playmaker.best/pt/marketing.html",
+            *(f"https://playmaker.best{pt_p}" for pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.values()),
         ]
         expected_pages = (
             ["https://playmaker.best/"]
@@ -1298,9 +1311,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 458)
+            self.assertEqual(len(core_nodes), 563)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 458 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 563 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1582,7 +1595,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 458 + 2 * len(dated_dirs)
+        expected_canonical_count = 563 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2035,7 +2048,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 458 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 563 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2463,8 +2476,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            417,
-            f"Expected exactly 417 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            522,
+            f"Expected exactly 522 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
@@ -2528,7 +2541,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 472)
+            self.assertEqual(len(future_locs), 577)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2787,7 +2800,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 458 + 2 * len(dated_dirs)
+        expected_canonical_count = 563 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

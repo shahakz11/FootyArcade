@@ -1909,18 +1909,22 @@ GUIDE_ROUTES = {
     "guides_index": {
         "en_path": "/guides/",
         "es_path": "/es/guias/",
+        "pt_path": "/pt/guias/",
     },
     "football_wordle": {
         "en_path": "/guides/football-wordle-games/",
         "es_path": "/es/guias/juegos-wordle-futbol/",
+        "pt_path": "/pt/guias/jogos-wordle-futebol/",
     },
     "how_to_play": {
         "en_path": "/guides/how-to-play/",
         "es_path": "/es/guias/como-jugar/",
+        "pt_path": "/pt/guias/como-jogar/",
     },
     "transfer_fact_check": {
         "en_path": "/guides/transfer-trivia-fact-check/",
         "es_path": "/es/guias/verificacion-datos-fichajes/",
+        "pt_path": "/pt/guias/verificacao-dados-transferencias/",
     },
     "more_or_less_strategy": {
         "en_path": "/guides/more-or-less-strategy/",
@@ -1973,10 +1977,12 @@ GUIDE_ROUTES = {
     "daily_alternatives": {
         "en_path": "/guides/daily-football-trivia-alternatives/",
         "es_path": "/es/guias/alternativas-trivia-futbol-diaria/",
+        "pt_path": "/pt/guias/alternativas-trivia-futebol-diaria/",
     },
     "two_player_trivia": {
         "en_path": "/guides/2-player-football-trivia/",
         "es_path": "/es/guias/trivia-futbol-2-jugadores/",
+        "pt_path": "/pt/guias/trivia-futebol-2-jogadores/",
     },
     "football_trivia_mistakes": {
         "en_path": "/guides/football-trivia-mistakes/",
@@ -2406,7 +2412,10 @@ def _resolve_hub_og_image_url(canonical_path, lang):
         category = "nations"
     else:
         return f"{SITE_URL}/assets/og/default-{lang_code}.png"
-    return f"{SITE_URL}/assets/og/hub-{category}-{lang_code}.png"
+    candidate_rel = os.path.join("assets", "og", f"hub-{category}-{lang_code}.png")
+    if os.path.isfile(os.path.join(_ROOT_DIR, candidate_rel)):
+        return f"{SITE_URL}/assets/og/hub-{category}-{lang_code}.png"
+    return f"{SITE_URL}/assets/og/default-{lang_code}.png"
 
 
 def render_head(
@@ -2425,14 +2434,18 @@ def render_head(
     og_image_alt=None,
     pt_path=None,
 ):
+    from scripts.i18n_locale import get_locale_config, get_locale_dir
+
     canonical_url = f"{SITE_URL}{canonical_path}"
     en_url = f"{SITE_URL}{en_path}"
     es_url = f"{SITE_URL}{es_path}"
     pt_url = f"{SITE_URL}{pt_path}" if pt_path else None
-    is_pt = lang == "pt"
-    is_es = lang == "es"
-    html_lang = "pt-BR" if is_pt else ("es" if is_es else "en")
-    og_locale = "pt_BR" if is_pt else ("es_ES" if is_es else "en_US")
+    locale_cfg = get_locale_config(lang)
+    is_pt = locale_cfg["code"] == "pt"
+    is_es = locale_cfg["code"] == "es"
+    html_lang = locale_cfg["htmlLang"]
+    html_dir = get_locale_dir(lang)
+    og_locale = locale_cfg["ogLocale"]
     og_locale_alts = []
     if is_pt:
         og_locale_alts = ["en_US", "es_ES"]
@@ -2454,11 +2467,8 @@ def render_head(
         jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
         indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
 
-    manifest_href = (
-        f"{asset_prefix}pt/manifest.json"
-        if is_pt
-        else (f"{asset_prefix}es/manifest.json" if is_es else f"{asset_prefix}manifest.json")
-    )
+    manifest_rel = locale_cfg.get("manifestPath", "/manifest.json").lstrip("/")
+    manifest_href = f"{asset_prefix}{manifest_rel}"
     from fetch_daily import get_static_footy_shell_chunks
 
     extra_css_links = "".join(
@@ -2469,7 +2479,7 @@ def render_head(
         for chunk in get_static_footy_shell_chunks(_ROOT_DIR)
     )
     return f"""<!DOCTYPE html>
-<html lang="{html_lang}">
+<html lang="{html_lang}" dir="{html_dir}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -2562,12 +2572,17 @@ def render_header(lang, asset_prefix, en_path, es_path, pt_path=None):
         if is_pt
         else ("Cambiar a Portugués" if is_es else "Switch to Portuguese")
     )
+    from scripts.i18n_locale import get_locale_dir
+
+    en_dir = get_locale_dir("en")
+    es_dir = get_locale_dir("es")
+    pt_dir = get_locale_dir("pt")
     en_label = "EN" if (not is_es and not is_pt) else '<span lang="en">EN</span>'
     es_label = "ES" if is_es else '<span lang="es">ES</span>'
     pt_label = "PT" if is_pt else '<span lang="pt-BR">PT</span>'
     pt_part = (
         f'\n                <span class="text-white/20 text-[10px] select-none">|</span>\n'
-        f'                <a href="{pt_path}" onclick="if(typeof FootyI18n!==\'undefined\')FootyI18n.setLang(\'pt\')" class="{pt_cls}" title="{pt_title}" hreflang="pt-BR">{pt_label}</a>'
+        f'                <a href="{pt_path}" onclick="if(typeof FootyI18n!==\'undefined\')FootyI18n.setLang(\'pt\')" class="{pt_cls}" title="{pt_title}" hreflang="pt-BR" dir="{pt_dir}">{pt_label}</a>'
         if pt_path
         else ""
     )
@@ -2596,9 +2611,9 @@ def render_header(lang, asset_prefix, en_path, es_path, pt_path=None):
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
             <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
-                <a href="{en_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="{en_cls}" title="{en_title}" hreflang="en">{en_label}</a>
+                <a href="{en_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="{en_cls}" title="{en_title}" hreflang="en" dir="{en_dir}">{en_label}</a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="{es_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="{es_cls}" title="{es_title}" hreflang="es">{es_label}</a>{pt_part}
+                <a href="{es_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="{es_cls}" title="{es_title}" hreflang="es" dir="{es_dir}">{es_label}</a>{pt_part}
             </div>
             <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
                 <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="{ig_aria}" title="Instagram">
@@ -4545,6 +4560,7 @@ def render_wordle_guide(games, lang, date_modified=None):
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=GUIDE_ROUTES["football_wordle"].get("pt_path"),
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -4829,6 +4845,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=GUIDE_ROUTES["how_to_play"].get("pt_path"),
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -5750,6 +5767,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=GUIDE_ROUTES["transfer_fact_check"].get("pt_path"),
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -7710,6 +7728,7 @@ def _render_structured_guide_page(
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=GUIDE_ROUTES[route_key].get("pt_path"),
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -8464,6 +8483,7 @@ def render_guides_index(games, lang, date_modified=None):
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=GUIDE_ROUTES["guides_index"].get("pt_path"),
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -8772,6 +8792,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path="/pt/ligas/",
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -9851,7 +9872,45 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
     )
 
     hubs_mod = sys.modules[__name__]
-    from scripts import build_entity_hubs, build_play_modifier_hubs
+    from scripts import build_entity_hubs, build_play_modifier_hubs, pt_br_guides_and_leagues
+
+    written.append(
+        write_manifest_page(
+            root_dir,
+            "/pt/ligas/",
+            lambda dm: pt_br_guides_and_leagues.render_pt_leagues_index(
+                hubs_mod, games, records_by_league, date_modified=dm
+            ),
+            build_date=date_modified,
+        )
+    )
+    written.append(
+        write_manifest_page(
+            root_dir,
+            GUIDE_ROUTES["guides_index"]["pt_path"],
+            lambda dm: pt_br_guides_and_leagues.render_pt_guides_index(
+                hubs_mod, games, date_modified=dm
+            ),
+            build_date=date_modified,
+        )
+    )
+    for pt_guide_key in (
+        "football_wordle",
+        "how_to_play",
+        "transfer_fact_check",
+        "daily_alternatives",
+        "two_player_trivia",
+    ):
+        written.append(
+            write_manifest_page(
+                root_dir,
+                GUIDE_ROUTES[pt_guide_key]["pt_path"],
+                lambda dm, _gk=pt_guide_key: pt_br_guides_and_leagues.render_pt_guide_page(
+                    _gk, hubs_mod, games, date_modified=dm
+                ),
+                build_date=date_modified,
+            )
+        )
 
     written.extend(
         build_entity_hubs.generate_all_entity_hubs(

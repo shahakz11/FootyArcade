@@ -59,6 +59,17 @@ _CURATED_LEAGUE_LABELS: tuple[tuple[str, str, str], ...] = (
     ("ligue-1", "Ligue 1", "ligue-1"),
 )
 
+_CURATED_LEAGUE_PT_SLUGS: dict[str, str] = {
+    "premier-league": "premier-league",
+    "la-liga": "la-liga",
+    "champions-league": "champions-league",
+    "europa-league": "europa-league",
+    "world-cup": "copa-do-mundo",
+    "serie-a": "serie-a",
+    "bundesliga": "bundesliga",
+    "ligue-1": "ligue-1",
+}
+
 _CURATED_MODE_SPECS: tuple[tuple[str, str, str, str, str], ...] = (
     ("club_connect", "Club Connect", "Conexión de Clubes", "club-connect", "conexion-de-clubes"),
     ("top_transfers", "Top Transfers", "Top Fichajes", "top-transfers", "top-fichajes"),
@@ -80,6 +91,21 @@ _CURATED_MODE_SPECS: tuple[tuple[str, str, str, str, str], ...] = (
     ("more_or_less", "More or Less", "Más o Menos", "more-or-less", "mas-o-menos"),
 )
 
+_CURATED_MODE_PT_SLUGS: dict[str, str] = {
+    "club_connect": "conexao-de-clubes",
+    "top_transfers": "top-transferencias",
+    "top_scorers": "artilheiros",
+    "linem_up": "escalacao",
+    "this_and_that": "isso-e-aquilo",
+    "player_chain": "cadeia-de-jogadores",
+    "transfer_destination": "destino-da-transferencia",
+    "played_with": "jogou-com",
+    "teammates": "companheiros",
+    "passport_fc": "passaporte-fc",
+    "anyone_but": "qualquer-um-menos",
+    "more_or_less": "mais-ou-menos",
+}
+
 CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = tuple(
     (
         f"{l_name} {m_en} / {m_es}" + (" del Mundial" if l_slug == "world-cup" else ""),
@@ -91,11 +117,21 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = tuple(
     if not (l_slug == "world-cup" and gid == "club_connect")
 )
 
-# All 360 non-daily canonical routes tracked via content-hash manifest
+CURATED_LEAGUE_MODE_PT_BY_EN: dict[str, str] = {
+    f"/leagues/{l_slug}/{slug_en}/": (
+        f"/pt/ligas/{_CURATED_LEAGUE_PT_SLUGS[l_slug]}/{_CURATED_MODE_PT_SLUGS[gid]}/"
+    )
+    for l_slug, _, _ in _CURATED_LEAGUE_LABELS
+    for gid, _, _, slug_en, _ in _CURATED_MODE_SPECS
+    if not (l_slug == "world-cup" and gid == "club_connect")
+}
+
+# All non-daily canonical routes tracked via content-hash manifest
 NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
-    # 2 Bilingual League Directory Indexes (EN + ES)
+    # 3 Trilingual League Directory Indexes (EN + ES + PT-BR)
     "leagues/index.html",
     "es/ligas/index.html",
+    "pt/ligas/index.html",
     # 6 Bilingual Entity Directory Indexes (EN + ES)
     "clubs/index.html",
     "es/clubes/index.html",
@@ -103,13 +139,16 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/selecciones/index.html",
     "awards/index.html",
     "es/premios/index.html",
-    # 6 Bilingual Playable Modifier Hubs (3 EN + 3 ES)
+    # 9 Trilingual Playable Modifier Hubs (3 EN + 3 ES + 3 PT-BR)
     "play/pass-and-play/index.html",
     "play/online-challenge/index.html",
     "play/practice/index.html",
     "es/jugar/pasa-y-juega/index.html",
     "es/jugar/reto-online/index.html",
     "es/jugar/practica/index.html",
+    "pt/jogar/pasa-e-joga/index.html",
+    "pt/jogar/desafio-online/index.html",
+    "pt/jogar/pratica/index.html",
     # 16 League & Competition Hubs (8 EN + 8 ES)
     "leagues/premier-league/index.html",
     "leagues/la-liga/index.html",
@@ -157,9 +196,10 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/premios/ganadores-champions-league/index.html",
     "awards/world-cup-winners/index.html",
     "es/premios/ganadores-mundial/index.html",
-    # 166 Curated Playable League x Mode Pages (83 EN + 83 ES)
+    # 285 Curated Playable League x Mode Pages (95 EN + 95 ES + 95 PT-BR)
     *(f"{en_path.strip('/')}/index.html" for _, en_path, _ in CURATED_LEAGUE_MODE_ROUTES),
     *(f"{es_path.strip('/')}/index.html" for _, _, es_path in CURATED_LEAGUE_MODE_ROUTES),
+    *(f"{pt_path.strip('/')}/index.html" for pt_path in CURATED_LEAGUE_MODE_PT_BY_EN.values()),
     # 112 Curated Club & Nation Entity Hubs (56 EN + 56 ES)
     "clubs/real-madrid/index.html",
     "clubs/barcelona/index.html",
@@ -312,6 +352,13 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/guias/alternativas-trivia-futbol-diaria/index.html",
     "es/guias/trivia-futbol-2-jugadores/index.html",
     "es/guias/errores-trivia-futbol/index.html",
+    # 6 Graduated PT-BR Guides (index + 5 top guides)
+    "pt/guias/index.html",
+    "pt/guias/jogos-wordle-futebol/index.html",
+    "pt/guias/como-jogar/index.html",
+    "pt/guias/verificacao-dados-transferencias/index.html",
+    "pt/guias/alternativas-trivia-futebol-diaria/index.html",
+    "pt/guias/trivia-futebol-2-jogadores/index.html",
     # 2 Trivia Hubs (EN + ES)
     "trivia/index.html",
     "es/trivia/index.html",

@@ -68,6 +68,52 @@ def get_locale_config(locale: str, path: str = LOCALES_PATH) -> dict:
     raise KeyError(f"Unsupported locale {locale!r} (normalized: {code!r}) in {path}")
 
 
+def get_locale_dir(locale: str, path: str = LOCALES_PATH) -> str:
+    cfg = get_locale_config(locale, path=path)
+    direction = str(cfg.get("dir", "ltr")).strip().lower()
+    return direction if direction in ("ltr", "rtl") else "ltr"
+
+
+def get_locale_route(
+    locale: str,
+    route_key: str,
+    default: str = "",
+    path: str = LOCALES_PATH,
+) -> str:
+    cfg = get_locale_config(locale, path=path)
+    return str(cfg.get("routes", {}).get(route_key, default))
+
+
+def get_game_locale_field(
+    game: dict,
+    field: str,
+    locale: str = "en",
+    default=None,
+):
+    """Resolve a localized field from a games.json entry (nested locales map first, then flat suffix)."""
+    code = normalize_locale_code(locale)
+    locales_map = game.get("locales")
+    if isinstance(locales_map, dict):
+        loc_entry = locales_map.get(code)
+        if (
+            isinstance(loc_entry, dict)
+            and field in loc_entry
+            and loc_entry[field] not in (None, "")
+        ):
+            return loc_entry[field]
+    if code != "en":
+        suffixed = f"{field}_{code}"
+        if suffixed in game and game[suffixed] not in (None, ""):
+            return game[suffixed]
+    if isinstance(locales_map, dict):
+        en_entry = locales_map.get("en")
+        if isinstance(en_entry, dict) and field in en_entry and en_entry[field] not in (None, ""):
+            return en_entry[field]
+    if field in game and game[field] not in (None, ""):
+        return game[field]
+    return "" if default is None else default
+
+
 def get_active_games(locale: str, path: str = LOCALES_PATH) -> tuple[str, ...]:
     cfg = get_locale_config(locale, path=path)
     return tuple(cfg.get("activeGames", ()))
@@ -318,9 +364,11 @@ def render_language_switcher(
             f'<span lang="en">{label}</span>' if (code == "en" and active_code != "en") else label
         )
         lang_attr = "" if is_active or code == "en" else f' lang="{hreflang}"'
+        dir_val = str(entry.get("dir", "ltr")).strip().lower()
+        dir_attr = f' dir="{dir_val}"' if dir_val in ("ltr", "rtl") else ""
         items.append(
             f"<a href=\"{href}\" onclick=\"if(typeof FootyI18n!=='undefined')FootyI18n.setLang('{code}')\" "
-            f'class="{cls}" title="{title}" hreflang="{hreflang}"{lang_attr}>{inner}</a>'
+            f'class="{cls}" title="{title}" hreflang="{hreflang}"{lang_attr}{dir_attr}>{inner}</a>'
         )
 
     sep = '\n            <span class="text-white/20 text-[10px] select-none">|</span>\n            '
