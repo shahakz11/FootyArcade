@@ -130,7 +130,7 @@ def evaluate_rows_for_cleanup(
 
     for idx, row in enumerate(rows, start=2):
         status = str(row.get("Status") or "").strip().upper()
-        company = str(row.get("Company / Entity") or "")
+        company = str(row.get("Company / Entity") or row.get("Target Company") or "")
         email = str(row.get("Recipient Email") or "").strip()
         fallback_channel = str(row.get("Fallback Channel") or "").strip()
         fallback_url = str(row.get("Fallback URL / Handle") or "").strip()
