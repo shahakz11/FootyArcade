@@ -415,9 +415,27 @@ export function initDelegatedAnalyticsTracking() {
     globalThis.navigator?.onLine !== false &&
     safeTry(() => localStorage.getItem('fa_daily_lb_sync_queue_v1'))?.length > 2 &&
     window.FootyUI?.replayPendingDailyLeaderboardSync?.()?.catch?.(() => {});
+  const replayPushPlayed = () => {
+    if (globalThis.navigator?.onLine === false) return;
+    const raw = safeTry(() => localStorage.getItem('footy_v2_reminder_prefs'));
+    if (!raw || !raw.includes('"pushEnabled":true')) return;
+    const prefs = safeTry(() => JSON.parse(raw));
+    const ui = window.FootyUI;
+    const today = ui?.todayStr?.();
+    if (!prefs?.pushEnabled || !today || prefs.lastSyncedPlayedUtcDate === today) return;
+    if (safeTry(() => ui.FootyDailyProgress?.getSnapshot?.({ context: 'hub' })?.completed) > 0) {
+      Promise.resolve(ui.syncPushPlayedToday?.(today)).catch(() => {});
+    }
+  };
   if (typeof window < 'u') {
     window.addEventListener?.('online', replayLb);
+    window.addEventListener?.('online', replayPushPlayed);
+    const doc = D();
+    doc?.addEventListener?.('visibilitychange', () => {
+      if (doc.visibilityState === 'visible') replayPushPlayed();
+    });
     replayLb();
+    replayPushPlayed();
   }
 }
 

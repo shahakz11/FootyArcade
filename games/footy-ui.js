@@ -10153,9 +10153,27 @@
       globalThis.navigator?.onLine !== false &&
       safeTry(() => localStorage.getItem('fa_daily_lb_sync_queue_v1'))?.length > 2 &&
       window.FootyUI?.replayPendingDailyLeaderboardSync?.()?.catch?.(() => {});
+    const replayPushPlayed = () => {
+      if (globalThis.navigator?.onLine === false) return;
+      const raw = safeTry(() => localStorage.getItem('footy_v2_reminder_prefs'));
+      if (!raw || !raw.includes('"pushEnabled":true')) return;
+      const prefs = safeTry(() => JSON.parse(raw));
+      const ui = window.FootyUI;
+      const today = ui?.todayStr?.();
+      if (!prefs?.pushEnabled || !today || prefs.lastSyncedPlayedUtcDate === today) return;
+      if (safeTry(() => ui.FootyDailyProgress?.getSnapshot?.({ context: 'hub' })?.completed) > 0) {
+        Promise.resolve(ui.syncPushPlayedToday?.(today)).catch(() => {});
+      }
+    };
     if (typeof window < 'u') {
       window.addEventListener?.('online', replayLb);
+      window.addEventListener?.('online', replayPushPlayed);
+      const doc = D();
+      doc?.addEventListener?.('visibilitychange', () => {
+        if (doc.visibilityState === 'visible') replayPushPlayed();
+      });
       replayLb();
+      replayPushPlayed();
     }
   }
 
@@ -20050,14 +20068,21 @@
       if (sp.get('next_unplayed') === '1') {
         const pathname = String(global?.location?.pathname || '/');
         const isLobbyPath = /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(pathname);
-        const progressApi =
-          typeof FootyDailyProgress !== 'undefined'
-            ? FootyDailyProgress
-            : global?.FootyUI?.FootyDailyProgress;
-        if (isLobbyPath && progressApi && typeof progressApi.getSnapshot === 'function') {
-          const snapshot = progressApi.getSnapshot({ lang: getLocale(), context: 'hub' });
+        if (isLobbyPath) {
+          const isOffline = global?.navigator?.onLine === false;
+          const progressApi =
+            typeof FootyDailyProgress !== 'undefined'
+              ? FootyDailyProgress
+              : global?.FootyUI?.FootyDailyProgress;
+          const hasProgressApi = Boolean(
+            progressApi && typeof progressApi.getSnapshot === 'function'
+          );
+          const snapshot =
+            !isOffline && hasProgressApi
+              ? progressApi.getSnapshot({ lang: getLocale(), context: 'hub' })
+              : null;
           const nextUrl = !snapshot?.allCompleted && snapshot?.nextGame?.url;
-          if (nextUrl && global?.location) {
+          if (!isOffline && nextUrl && global?.location) {
             const target = new URL(nextUrl, global.location.origin || 'https://playmaker.best');
             for (const utmKey of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
               const val = sp.get(utmKey);
@@ -20071,7 +20096,10 @@
             } else {
               global.location.href = resolved;
             }
-          } else if (typeof global?.history?.replaceState === 'function') {
+          } else if (
+            (isOffline || hasProgressApi) &&
+            typeof global?.history?.replaceState === 'function'
+          ) {
             sp.delete('next_unplayed');
             const cleanQs = sp.toString();
             global.history.replaceState(
