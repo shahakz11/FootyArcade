@@ -999,6 +999,13 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 gameplay_deferred_min_css,
                 f"Shared deferred selector {deferred_selector} must not duplicate into games/footy-gameplay-deferred.min.css",
             )
+        chunks_dir = os.path.join(ROOT_DIR, "games", "chunks")
+        lazy_chunks_text = ""
+        if os.path.isdir(chunks_dir):
+            for fname in sorted(os.listdir(chunks_dir)):
+                if fname.endswith(".js"):
+                    with open(os.path.join(chunks_dir, fname), encoding="utf-8") as cf:
+                        lazy_chunks_text += cf.read()
         for streak_risk_selector in (
             ".fa-streak-risk-banner{",
             ".fa-streak-risk-cta{",
@@ -1018,10 +1025,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 gameplay_deferred_min_css,
                 f"Streak-risk selector {streak_risk_selector} must not leak into games/footy-gameplay-deferred.min.css",
             )
-            self.assertIn(
+            self.assertNotIn(
                 streak_risk_selector,
                 lobby_deferred_min_css,
-                f"Streak-risk selector {streak_risk_selector} missing from games/footy-lobby-deferred.min.css",
+                f"Streak-risk selector {streak_risk_selector} must not remain in games/footy-lobby-deferred.min.css",
+            )
+            self.assertIn(
+                streak_risk_selector,
+                lazy_chunks_text,
+                f"Streak-risk selector {streak_risk_selector} missing from lazy games/chunks/*.js bundle",
             )
         for gameplay_selector in (
             ".fa-dropdown-listbox{",
@@ -3347,9 +3359,9 @@ vm.createContext(sandbox);
             "#skip-step-btn,": (("game",), False),
             "#skip-clue-btn,": (("game",), False),
             ".reveal-matches-btn{": (("game",), False),
-            # Streak-risk banner (rendered on lobby routes and inside lazy stats modal)
-            ".fa-streak-risk-banner{": (("lobby",), False),
-            ".fa-streak-risk-cta{": (("lobby",), False),
+            # Streak-risk banner (lazy-loaded on lobby routes and inside lazy stats modal)
+            ".fa-streak-risk-banner{": (("lobby",), True),
+            ".fa-streak-risk-cta{": (("lobby",), True),
             # Shared & route-specific anchor selectors
             ".fa-lobby-game-card{": (("lobby",), False),
             "#fa-post-game-bar{": (("game",), True),

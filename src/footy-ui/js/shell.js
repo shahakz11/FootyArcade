@@ -46,6 +46,7 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadLeaderboard = _once(() => _withI18n(import('./leaderboard.js')));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
+const ensureStreakRiskBannerCss = _once(() => import('../css/streak-risk-banner.css'));
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
@@ -57,6 +58,7 @@ bootstrapFootyRuntime(
     FootyStorage,
     FootyDailyProgress,
     initDisplaySettings: mountSettingsTrigger,
+    ensureStreakRiskBannerCss,
   },
   [
     [

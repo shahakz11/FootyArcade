@@ -1,55 +1,31 @@
-/* ── Lives heart pulse animation ─────────────────────────── */
+/* ── Lives heart pulse & wrong guess shake animations ────── */
 @keyframes fa-heart-pulse {
-  0% {
-    transform: scale(1);
-  }
   40% {
     transform: scale(1.25);
-  }
-  100% {
-    transform: scale(1);
   }
 }
 .fa-heart-pulse {
   animation: fa-heart-pulse 0.3s ease-out;
 }
-
-/* ── Wrong guess shake animation ─────────────────────────── */
 @keyframes fa-shake {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  15% {
+  20% {
     transform: translate3d(-6px, 0, 0);
   }
-  30% {
+  40% {
     transform: translate3d(5px, 0, 0);
   }
-  45% {
-    transform: translate3d(-4px, 0, 0);
-  }
   60% {
-    transform: translate3d(3px, 0, 0);
+    transform: translate3d(-3px, 0, 0);
   }
-  75% {
-    transform: translate3d(-2px, 0, 0);
-  }
-  90% {
-    transform: translate3d(1px, 0, 0);
+  80% {
+    transform: translate3d(2px, 0, 0);
   }
 }
 .animate-shake {
-  animation: fa-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1 both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .animate-shake {
-    animation: none !important;
-    border-color: var(--fa-error-hex) !important;
-  }
+  animation: fa-shake 0.4s ease-in-out 1 both;
 }
 
-/* ── Wrong guess badge ────────────────────────────────────── */
+/* ── Wrong guess, rarity & outcome badges ────────────────── */
 .fa-wrong-badge {
   display: inline-flex;
   align-items: center;
@@ -63,7 +39,8 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  animation: fa-wrong-in 0.3s ease-out;
+  animation: fa-reveal 0.3s ease-out;
+  --_rs: 0.8;
 }
 .fa-wrong-badge.has-var-action {
   padding-right: 6px;
@@ -77,35 +54,16 @@
   background: rgba(var(--fa-error-rgb), 0.18);
   border: 1px solid rgba(var(--fa-error-rgb), 0.45);
   color: var(--fa-error-text);
-  font-family: var(--fa-font-display);
-  font-size: 0.65rem;
-  font-weight: 700;
+  font: 700 0.65rem var(--fa-font-display);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
-  transition:
-    background 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease;
+  transition: 0.18s;
 }
 .fa-wrong-var-btn:hover {
   background: rgba(var(--fa-correct-rgb), 0.2);
   border-color: rgba(var(--fa-correct-rgb), 0.65);
   color: var(--fa-badge-solved-text);
-}
-.fa-wrong-var-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
-  outline-offset: 2px;
-}
-@keyframes fa-wrong-in {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 /* ── In-game & Breakdown Pick Rarity Badges ──────────────── */
@@ -113,99 +71,85 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--fa-font-mono);
-  font-size: 11px;
-  line-height: 1.2;
-  font-weight: 700;
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  border: 1px solid transparent;
+  font: 700 11px/1.2 var(--fa-font-mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid;
   flex-shrink: 0;
 }
 .fa-pick-rarity-badge--compact {
   font-size: 10px;
 }
 .fa-pick-rarity-badge--pick {
-  background-color: var(--fa-rarity-pick-bg);
+  background: var(--fa-rarity-pick-bg);
   border-color: var(--fa-rarity-pick-border);
   color: var(--fa-rarity-pick-text);
 }
 .fa-pick-rarity-badge--popular {
-  background-color: var(--fa-rarity-popular-bg);
+  background: var(--fa-rarity-popular-bg);
   border-color: var(--fa-rarity-popular-border);
   color: var(--fa-rarity-popular-text);
 }
 .fa-pick-rarity-badge--rarest {
-  background-color: var(--fa-rarity-rarest-bg);
+  background: var(--fa-rarity-rarest-bg);
   border-color: var(--fa-rarity-rarest-border);
   color: var(--fa-rarity-rarest-text);
 }
 
 /* ── Outcome Status Badges (WCAG 2.2 SC 1.4.1 / G14 / G182 / G205) ── */
 .fa-outcome-badge {
+  --_ba: 0.55;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   padding: 3px 10px;
   border-radius: 9999px;
-  border: 1px solid transparent;
-  font-family:
-    'Plus Jakarta Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1.2;
+  border: 1px solid;
+  font: 700 0.65rem/1.2 var(--fa-font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: normal;
   text-align: center;
   vertical-align: middle;
   max-width: 100%;
-  box-sizing: border-box;
 }
-
 .fa-outcome-badge__icon {
-  font-size: 13px !important;
-  line-height: 1 !important;
+  font-size: 1.25em !important;
   flex-shrink: 0;
 }
-
 .fa-outcome-badge__label {
   overflow-wrap: anywhere;
-  word-break: break-word;
   white-space: normal;
   min-width: 0;
 }
-
-.fa-outcome-badge--solved {
-  background: rgba(var(--fa-positive-rgb), 0.16);
-  border-color: rgba(var(--fa-positive-border-rgb), 0.55);
-  color: var(--fa-positive-text);
-}
-
-.fa-outcome-badge--revealed {
-  background: rgba(var(--fa-negative-rgb), 0.15);
-  border-color: rgba(var(--fa-negative-border-rgb), 0.55);
-  color: var(--fa-negative-text);
-}
-
+.fa-outcome-badge--solved,
+.fa-outcome-badge--revealed,
 .fa-outcome-badge--missed {
-  background: rgba(var(--fa-error-rgb), 0.16);
-  border-color: rgba(var(--fa-error-rgb), 0.55);
-  color: var(--fa-error-text);
+  background: rgba(var(--_oc), 0.16);
+  border-color: rgba(var(--_ob, var(--_oc)), var(--_ba));
+  color: var(--_ot);
 }
-
+.fa-outcome-badge--solved {
+  --_oc: var(--fa-positive-rgb);
+  --_ob: var(--fa-positive-border-rgb);
+  --_ot: var(--fa-positive-text);
+}
+.fa-outcome-badge--revealed {
+  --_oc: var(--fa-negative-rgb);
+  --_ob: var(--fa-negative-border-rgb);
+  --_ot: var(--fa-negative-text);
+}
+.fa-outcome-badge--missed {
+  --_oc: var(--fa-error-rgb);
+  --_ot: var(--fa-error-text);
+}
 .fa-outcome-badge--compact {
   padding: 1.5px 5px;
   gap: 2.5px;
   font-size: 0.525rem;
   letter-spacing: 0.03em;
 }
-
-.fa-outcome-badge--compact .fa-outcome-badge__icon {
-  font-size: 10.5px !important;
-}
-
 @media (min-width: 640px) {
   .fa-outcome-badge--compact {
     padding: 2px 7px;
@@ -213,48 +157,32 @@
     font-size: 0.575rem;
     letter-spacing: 0.04em;
   }
-
-  .fa-outcome-badge--compact .fa-outcome-badge__icon {
-    font-size: 11.5px !important;
-  }
 }
-
 @media (forced-colors: active) {
   .fa-outcome-badge {
-    border: 1px solid CanvasText;
     background: Canvas;
     color: CanvasText;
-    forced-color-adjust: auto;
   }
 }
-
-:root[data-contrast='high'] #btn-more {
+[data-contrast='high'] #btn-more {
   border-color: rgb(var(--fa-positive-border-rgb));
 }
-
-:root[data-contrast='high'] #btn-less {
+[data-contrast='high'] #btn-less {
   border-color: rgb(var(--fa-negative-border-rgb));
 }
-
-:root[data-contrast='high'] .fa-outcome-badge--solved {
-  border-color: rgba(var(--fa-positive-border-rgb), 0.85);
-}
-
-:root[data-contrast='high'] .fa-outcome-badge--revealed {
-  border-color: rgba(var(--fa-negative-border-rgb), 0.85);
-}
-
-:root[data-contrast='high'] .fa-outcome-badge--missed {
-  border-color: rgba(var(--fa-error-rgb), 0.85);
+[data-contrast='high'] .fa-outcome-badge {
+  --_ba: 0.85;
 }
 
 /* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
+.fa-wrong-var-btn:focus-visible,
 .fa-leaderboard-table button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
+  outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
+}
+.fa-leaderboard-table button:focus-visible {
   border-radius: 4px;
 }
-
 @media (max-width: 400px) {
   .fa-leaderboard-table .fa-outcome-badge {
     padding: 2px 5px;
@@ -262,11 +190,6 @@
     font-size: 0.55rem;
     letter-spacing: 0.03em;
   }
-
-  .fa-leaderboard-table .fa-outcome-badge__icon {
-    font-size: 11px !important;
-  }
-
   .fa-leaderboard-table .redacted-box {
     width: 100%;
     max-width: 7rem;
@@ -282,87 +205,52 @@
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
-    box-sizing: border-box;
   }
 }
 
 /* ── Editorial Sports Reveal Animations (finite, GPU-composited) ── */
-@keyframes fa-reveal-slot {
+@keyframes fa-reveal {
   0% {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.97);
-  }
-  65% {
-    opacity: 1;
-    transform: translate3d(0, -1px, 0) scale(1.01);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translateY(var(--_ry, 0)) scale(var(--_rs, 1));
   }
 }
-
-@keyframes fa-reveal-hero {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes fa-reveal-stat {
-  0% {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.04);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 @keyframes fa-reveal-glow {
-  0% {
-    box-shadow: 0 0 0 0 rgba(var(--fa-correct-rgb), 0.45);
-  }
   45% {
     box-shadow: 0 0 0 4px rgba(var(--fa-correct-rgb), 0.28);
   }
-  100% {
-    box-shadow: 0 0 0 0 rgba(var(--fa-correct-rgb), 0);
-  }
 }
-
-.fa-reveal-slot {
-  animation: fa-reveal-slot 0.32s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-}
-
-.fa-reveal-hero {
-  animation: fa-reveal-hero 0.36s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-}
-
+.fa-reveal-slot,
+.fa-reveal-hero,
 .fa-reveal-stat {
-  animation: fa-reveal-stat 0.3s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+  animation: fa-reveal var(--_rd, 0.32s) cubic-bezier(0.22, 1, 0.36, 1) 1 both;
 }
-
+.fa-reveal-slot {
+  --_ry: 6px;
+  --_rs: 0.97;
+}
+.fa-reveal-hero {
+  --_rd: 0.36s;
+  --_ry: 10px;
+  --_rs: 0.98;
+}
+.fa-reveal-stat {
+  --_rd: 0.3s;
+  --_rs: 0.88;
+}
 .fa-reveal-glow {
   animation: fa-reveal-glow 0.6s ease-out 1 both;
 }
-
 .fa-reveal-slot.fa-reveal-glow {
   animation:
-    fa-reveal-slot 0.32s cubic-bezier(0.22, 1, 0.36, 1) 1 both,
+    fa-reveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) 1 both,
     fa-reveal-glow 0.6s ease-out 1 both;
 }
-
 @media (prefers-reduced-motion: reduce) {
+  .animate-shake {
+    animation: none !important;
+    border-color: var(--fa-error-hex) !important;
+  }
   .fa-reveal-slot,
   .fa-reveal-hero,
   .fa-reveal-stat,
