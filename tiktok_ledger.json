@@ -616,5 +616,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-30_passport_fc": {
+    "game_id": "passport_fc",
+    "date": "2026-12-30",
+    "lang": "en",
+    "posted_at": "2026-12-30T17:04:01.385129+00:00",
+    "publish_id": "v_inbox_file~v2.7725143805602777094",
+    "target_name": "Stade Reims & Cameroon",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
