@@ -826,9 +826,8 @@ html[data-theme='dark'] .fa-2p-badge {
 }
 @media (max-width: 639px) {
   .fa-matchday-banner {
-    flex-wrap: nowrap;
     padding: 5px 10px;
-    gap: 6px;
+    gap: 4px 8px;
     border-radius: 10px;
     margin-top: 6px !important;
   }
@@ -836,28 +835,23 @@ html[data-theme='dark'] .fa-2p-badge {
     margin-top: 6px !important;
   }
   .fa-matchday-banner-left {
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow: hidden;
+    flex-wrap: wrap;
+    gap: 3px 6px;
   }
   .fa-matchday-banner-hook {
-    display: block;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     line-height: 1.2;
     padding: 2px 7px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
     min-width: 0;
-    flex: 1 1 auto;
   }
   .fa-matchday-banner-clash {
     font-size: 0.72rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    flex-shrink: 0;
-    max-width: 48%;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
   }
   .fa-matchday-banner-comp {
     display: none;
