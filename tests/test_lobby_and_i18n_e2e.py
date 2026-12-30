@@ -118,6 +118,12 @@ def _make_rewrite_handler(rewrites: list[tuple[str, str]]):
                     break
             return super().translate_path(req_path)
 
+        def handle_one_request(self):
+            try:
+                super().handle_one_request()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
         def log_message(self, format, *args):
             pass
 
@@ -171,7 +177,14 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             localStorage.setItem('footy_v2_this_and_that_htp_seen', '1');
             """
         )
-        self.addCleanup(ctx.close)
+
+        def _close_ctx(context=ctx):
+            try:
+                context.close()
+            except Exception:
+                pass
+
+        self.addCleanup(_close_ctx)
         return page, guard
 
     def _wait_for_lobby_cards(self, page, expected_count: int = 12) -> None:
@@ -1001,7 +1014,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         f"#lang-switcher a[data-target-lang='{target_lang}']"
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
-                    with page.expect_navigation(wait_until="load", timeout=30000) as nav_info:
+                    with page.expect_navigation(wait_until="load", timeout=25000) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
                     self.assertIsNotNone(
@@ -1401,9 +1414,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             for status, freezes, frozen_dates, expected_cls, expected_copy in comeback_cases:
                 with self.subTest(case="comeback", lang=lang, status=status):
                     page, guard = self._new_guarded_page()
-                    page.clock.install(time="2026-12-23T12:00:00Z")
-                    page.add_init_script(
-                        f"""
+                    try:
+                        page.clock.install(time="2026-12-23T12:00:00Z")
+                        page.add_init_script(
+                            f"""
                         localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({{
                             version: 1,
                             current: 3,
@@ -1429,44 +1443,46 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                             }}
                         }}));
                         """
-                    )
-                    page.goto(f"{self.base_url}{route}", wait_until="load")
-                    self._wait_for_lobby_cards(page, 12)
+                        )
+                        page.goto(f"{self.base_url}{route}", wait_until="load")
+                        self._wait_for_lobby_cards(page, 12)
 
-                    expected_pill_text, expected_tag_text = expected_copy[lang]
-                    pill = page.locator("#fa-hub-arcade-streak-pill")
-                    pill.wait_for(state="visible", timeout=5000)
-                    self.assertEqual(
-                        pill.get_attribute("data-comeback-status"),
-                        status,
-                        f"{route} ({status}): pill data-comeback-status mismatch",
-                    )
-                    self.assertIn(
-                        expected_cls,
-                        pill.get_attribute("class") or "",
-                        f"{route} ({status}): pill CSS modifier class missing",
-                    )
-                    self.assertEqual(
-                        pill.inner_text().strip(),
-                        expected_pill_text,
-                        f"{route} ({status}): lobby streak pill copy mismatch",
-                    )
+                        expected_pill_text, expected_tag_text = expected_copy[lang]
+                        pill = page.locator("#fa-hub-arcade-streak-pill")
+                        pill.wait_for(state="visible", timeout=5000)
+                        self.assertEqual(
+                            pill.get_attribute("data-comeback-status"),
+                            status,
+                            f"{route} ({status}): pill data-comeback-status mismatch",
+                        )
+                        self.assertIn(
+                            expected_cls,
+                            pill.get_attribute("class") or "",
+                            f"{route} ({status}): pill CSS modifier class missing",
+                        )
+                        self.assertEqual(
+                            pill.inner_text().strip(),
+                            expected_pill_text,
+                            f"{route} ({status}): lobby streak pill copy mismatch",
+                        )
 
-                    page.locator("#lobby-stats-btn").click()
-                    tag = page.locator("#stats-val-comeback-tag")
-                    tag.wait_for(state="visible", timeout=5000)
-                    self.assertEqual(
-                        tag.get_attribute("data-comeback-status"),
-                        status,
-                        f"{route} ({status}): #stats-val-comeback-tag data-comeback-status mismatch",
-                    )
-                    self.assertEqual(
-                        tag.inner_text().strip(),
-                        expected_tag_text,
-                        f"{route} ({status}): #stats-val-comeback-tag copy mismatch",
-                    )
+                        page.locator("#lobby-stats-btn").click()
+                        tag = page.locator("#stats-val-comeback-tag")
+                        tag.wait_for(state="visible", timeout=5000)
+                        self.assertEqual(
+                            tag.get_attribute("data-comeback-status"),
+                            status,
+                            f"{route} ({status}): #stats-val-comeback-tag data-comeback-status mismatch",
+                        )
+                        self.assertEqual(
+                            tag.inner_text().strip(),
+                            expected_tag_text,
+                            f"{route} ({status}): #stats-val-comeback-tag copy mismatch",
+                        )
 
-                    guard.assert_no_errors(f"lobby comeback state {status} {route}")
+                        guard.assert_no_errors(f"lobby comeback state {status} {route}")
+                    finally:
+                        page.context.close()
 
             # Streak-at-risk Play CTAs: lobby banner (#fa-streak-risk-play-btn) and Stats modal (#stats-streak-risk-play-btn)
             risk_seed = """
@@ -1497,50 +1513,56 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             """
             with self.subTest(case="streak_risk_lobby_play_cta", lang=lang):
                 page, guard = self._new_guarded_page()
-                page.clock.install(time="2026-12-23T12:00:00Z")
-                page.add_init_script(risk_seed)
-                page.goto(f"{self.base_url}{route}", wait_until="load")
-                self._wait_for_lobby_cards(page, 12)
+                try:
+                    page.clock.install(time="2026-12-23T12:00:00Z")
+                    page.add_init_script(risk_seed)
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
+                    self._wait_for_lobby_cards(page, 12)
 
-                play_btn = page.locator("#fa-streak-risk-play-btn")
-                play_btn.wait_for(state="visible", timeout=5000)
-                href = play_btn.get_attribute("href") or ""
-                self.assertIn(
-                    "games/",
-                    href,
-                    f"{route}: #fa-streak-risk-play-btn href should target a game, got {href!r}",
-                )
-                with page.expect_navigation(wait_until="load", timeout=30000):
-                    play_btn.click()
-                self.assertTrue(
-                    urlsplit(page.url).path.startswith(expected_game_prefix),
-                    f"{route}: clicking #fa-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
-                )
-                guard.assert_no_errors(f"lobby streak-risk play CTA {route}")
+                    play_btn = page.locator("#fa-streak-risk-play-btn")
+                    play_btn.wait_for(state="visible", timeout=5000)
+                    href = play_btn.get_attribute("href") or ""
+                    self.assertIn(
+                        "games/",
+                        href,
+                        f"{route}: #fa-streak-risk-play-btn href should target a game, got {href!r}",
+                    )
+                    with page.expect_navigation(wait_until="load", timeout=25000):
+                        play_btn.click()
+                    self.assertTrue(
+                        urlsplit(page.url).path.startswith(expected_game_prefix),
+                        f"{route}: clicking #fa-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
+                    )
+                    guard.assert_no_errors(f"lobby streak-risk play CTA {route}")
+                finally:
+                    page.context.close()
 
             with self.subTest(case="streak_risk_stats_play_cta", lang=lang):
                 page, guard = self._new_guarded_page()
-                page.clock.install(time="2026-12-23T12:00:00Z")
-                page.add_init_script(risk_seed)
-                page.goto(f"{self.base_url}{route}", wait_until="load")
-                self._wait_for_lobby_cards(page, 12)
+                try:
+                    page.clock.install(time="2026-12-23T12:00:00Z")
+                    page.add_init_script(risk_seed)
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
+                    self._wait_for_lobby_cards(page, 12)
 
-                page.locator("#lobby-stats-btn").click()
-                stats_play_btn = page.locator("#stats-streak-risk-play-btn")
-                stats_play_btn.wait_for(state="visible", timeout=5000)
-                href = stats_play_btn.get_attribute("href") or ""
-                self.assertIn(
-                    "games/",
-                    href,
-                    f"{route}: #stats-streak-risk-play-btn href should target a game, got {href!r}",
-                )
-                with page.expect_navigation(wait_until="load", timeout=30000):
-                    stats_play_btn.click()
-                self.assertTrue(
-                    urlsplit(page.url).path.startswith(expected_game_prefix),
-                    f"{route}: clicking #stats-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
-                )
-                guard.assert_no_errors(f"stats streak-risk play CTA {route}")
+                    page.locator("#lobby-stats-btn").click()
+                    stats_play_btn = page.locator("#stats-streak-risk-play-btn")
+                    stats_play_btn.wait_for(state="visible", timeout=5000)
+                    href = stats_play_btn.get_attribute("href") or ""
+                    self.assertIn(
+                        "games/",
+                        href,
+                        f"{route}: #stats-streak-risk-play-btn href should target a game, got {href!r}",
+                    )
+                    with page.expect_navigation(wait_until="load", timeout=25000):
+                        stats_play_btn.click()
+                    self.assertTrue(
+                        urlsplit(page.url).path.startswith(expected_game_prefix),
+                        f"{route}: clicking #stats-streak-risk-play-btn should navigate to an unplayed {lang} game, got {page.url!r}",
+                    )
+                    guard.assert_no_errors(f"stats streak-risk play CTA {route}")
+                finally:
+                    page.context.close()
 
     def test_day2_habit_nudge_banner_en_and_es(self):
         """Day-2 players with a 1-day streak see the Day-2 habit banner on Lobby and Stats modal with Play, Remind Me, and synced Dismiss."""
@@ -1623,7 +1645,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 play_btn = page.locator("#fa-streak-risk-play-btn")
                 play_btn.wait_for(state="visible", timeout=5000)
-                with page.expect_navigation(wait_until="networkidle", timeout=30000):
+                with page.expect_navigation(wait_until="networkidle", timeout=25000):
                     play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -1816,7 +1838,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                     # Click #fa-streak-comeback-cta and verify localized *_d1.html navigation without errors
                     cta_btn = page.locator("#fa-streak-comeback-cta")
-                    with page.expect_navigation(wait_until="networkidle", timeout=30000):
+                    with page.expect_navigation(wait_until="networkidle", timeout=25000):
                         cta_btn.click()
                     nav_path = urlsplit(page.url).path
                     self.assertTrue(
@@ -2571,7 +2593,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     44,
                     f"{game_route}: quick-pick chip must meet >= 44px touch target height",
                 )
-                with page.expect_navigation(wait_until="domcontentloaded", timeout=30000):
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=25000):
                     chip2.click()
                 self.assertIn(
                     target_chip2_href.split("?")[0],
@@ -2984,7 +3006,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
                     with page.expect_navigation(
-                        wait_until="networkidle", timeout=30000
+                        wait_until="networkidle", timeout=25000
                     ) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
