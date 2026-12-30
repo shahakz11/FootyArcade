@@ -26,7 +26,7 @@
   flex-shrink: 0;
 }
 .fa-post-game-status {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.06em;
