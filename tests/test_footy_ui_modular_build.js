@@ -1562,6 +1562,53 @@ async function verifyFootyUiApiParity() {
     'mountOpenChallengeTrigger click handlers must pass matching shareSurface and entrySource'
   );
 
+  // 9b-ii. Pre-rendered #fa-oc-lobby-btn hydrates in place (no duplicate insertion) and is removed when showLobbyBtn=false
+  const prerenderedDom = makeTestDom();
+  const controlsRoot = prerenderedDom.byId.get('controls-root');
+  const existingLobbyBtn = prerenderedDom.doc.createElement('button');
+  existingLobbyBtn.id = 'fa-oc-lobby-btn';
+  existingLobbyBtn.className = 'fa-filter-chip fa-oc-lobby-btn';
+  let removedExisting = false;
+  existingLobbyBtn.remove = () => {
+    removedExisting = true;
+    prerenderedDom.byId.delete('fa-oc-lobby-btn');
+    const idx = controlsRoot.children.indexOf(existingLobbyBtn);
+    if (idx >= 0) controlsRoot.children.splice(idx, 1);
+  };
+  controlsRoot.appendChild(existingLobbyBtn);
+  globalThis.document = prerenderedDom.doc;
+  const hydratedPayloads = [];
+  mountOpenChallengeTrigger(true, 'passport_fc', (opts) => hydratedPayloads.push(opts));
+  // Calling a second time must be idempotent (no duplicate click listener)
+  mountOpenChallengeTrigger(true, 'passport_fc', (opts) => hydratedPayloads.push(opts));
+  assert.strictEqual(
+    controlsRoot.children.filter((c) => c.id === 'fa-oc-lobby-btn').length,
+    1,
+    'mountOpenChallengeTrigger must hydrate existing #fa-oc-lobby-btn without inserting a duplicate'
+  );
+  assert.strictEqual(
+    existingLobbyBtn.getAttribute('aria-label'),
+    'Open Challenge',
+    'hydrated #fa-oc-lobby-btn must receive aria-label'
+  );
+  existingLobbyBtn.click();
+  assert.deepStrictEqual(
+    hydratedPayloads.map((p) => [p.triggerEl === existingLobbyBtn, p.shareSurface, p.entrySource]),
+    [[true, 'lobby_btn', 'lobby_btn']],
+    'hydrated #fa-oc-lobby-btn must fire onOpen once with lobby_btn metadata'
+  );
+  mountOpenChallengeTrigger(false, 'passport_fc', (opts) => hydratedPayloads.push(opts));
+  assert.strictEqual(
+    removedExisting,
+    true,
+    'mountOpenChallengeTrigger(false, ...) must remove pre-rendered #fa-oc-lobby-btn on non-daily routes'
+  );
+  assert.strictEqual(
+    prerenderedDom.doc.getElementById('fa-oc-lobby-btn'),
+    null,
+    '#fa-oc-lobby-btn must be absent after mountOpenChallengeTrigger(false, ...)'
+  );
+
   // 9c. End-to-end parity across games/footy-ui.js and games/footy-ui.min.js
   function inspectMountedOpenChallengeCompat() {
     const { doc, byId } = makeTestDom();

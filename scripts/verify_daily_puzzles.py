@@ -12090,11 +12090,21 @@ def _post_sheets_mark_applied(action_type, payload_fields, applied_date=None):
         return False
 
 
-def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
+def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None, *, puzzle_id=None):
     """Calls Google Apps Script mark_review_applied endpoint to write Applied Date (col J)."""
+    payload_fields = {"rowIndex": row_index, "gameId": game_id}
+    pid_str = ""
+    if puzzle_id is not None and str(puzzle_id).strip():
+        pid_str = str(puzzle_id).strip()
+    elif puzzle_num is not None and str(puzzle_num).strip():
+        pid_str = str(puzzle_num).strip()
+    if puzzle_num is not None:
+        payload_fields["puzzleNum"] = puzzle_num
+    if pid_str:
+        payload_fields["puzzleId"] = pid_str
     return _post_sheets_mark_applied(
         "mark_review_applied",
-        {"rowIndex": row_index, "gameId": game_id, "puzzleNum": puzzle_num},
+        payload_fields,
         applied_date,
     )
 
@@ -13703,6 +13713,19 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     return True, f"Updated {csv_path} [{gid} #{pnum}] {field}"
 
 
+def _resolve_review_puzzle_id(item):
+    """Returns canonical string puzzleId from a review item (falling back to puzzleNum)."""
+    raw_pid = item.get("puzzleId")
+    pid_str = str(raw_pid).strip() if raw_pid is not None else ""
+    if pid_str and pid_str != "0":
+        return pid_str
+    raw_pnum = item.get("puzzleNum")
+    pnum_str = str(raw_pnum).strip() if raw_pnum is not None else ""
+    if pnum_str and pnum_str != "0":
+        return pnum_str
+    return ""
+
+
 def extract_applied_reviews_manifest_from_pr_body(pr_body=""):
     """Extracts deduplicated applied-review manifest entries from a PR body comment block."""
     if not pr_body:
@@ -13728,19 +13751,33 @@ def extract_applied_reviews_manifest_from_pr_body(pr_body=""):
             continue
         row_index = raw_entry.get("rowIndex")
         gid = str(raw_entry.get("gameId") or "").strip()
-        pnum = raw_entry.get("puzzleNum")
-        if row_index is None or not gid or pnum is None:
+        if row_index is None or not gid:
             continue
         try:
             row_index_int = int(row_index)
-            pnum_int = int(pnum)
         except (TypeError, ValueError):
             continue
-        if row_index_int <= 0 or pnum_int <= 0:
+        if row_index_int <= 0:
             continue
+
+        raw_pid = str(raw_entry.get("puzzleId") or "").strip()
+        raw_pnum = raw_entry.get("puzzleNum")
+        candidate_pid = raw_pid or (str(raw_pnum).strip() if raw_pnum is not None else "")
+        slug, _raw_id = parse_league_mode_puzzle_id(candidate_pid)
+        if slug is not None:
+            canonical_pid = candidate_pid
+            pnum_int = _parse_positive_int(raw_pnum)
+        else:
+            pnum_int = _parse_positive_int(raw_pnum)
+            if pnum_int is None and raw_pid:
+                pnum_int = _parse_positive_int(raw_pid)
+            if pnum_int is None:
+                continue
+            canonical_pid = str(pnum_int)
+
         field = str(raw_entry.get("field") or "").strip()
         correct = str(raw_entry.get("correct") or "").strip()
-        dedup_key = (row_index_int, gid, pnum_int, field)
+        dedup_key = (row_index_int, gid, canonical_pid, field)
         if dedup_key in seen:
             continue
         seen.add(dedup_key)
@@ -13748,6 +13785,7 @@ def extract_applied_reviews_manifest_from_pr_body(pr_body=""):
             {
                 "rowIndex": row_index_int,
                 "gameId": gid,
+                "puzzleId": canonical_pid,
                 "puzzleNum": pnum_int,
                 "field": field,
                 "correct": correct,
@@ -13891,11 +13929,27 @@ def mark_reviews_applied_from_manifest(manifest_path, require_non_empty=False):
     """Reads a review manifest and stamps Applied Date via mark_review_applied()."""
 
     def _parse(entry):
-        row_index, pnum = entry.get("rowIndex"), entry.get("puzzleNum")
+        row_index = _parse_positive_int(entry.get("rowIndex"))
         gid = str(entry.get("gameId") or "").strip()
-        if row_index is None or not gid or pnum is None:
+        if row_index is None or not gid:
             return None
-        return (int(row_index), gid, int(pnum)), {}, f"Review row {row_index} [{gid} #{pnum}]"
+        raw_pid = str(entry.get("puzzleId") or "").strip()
+        raw_pnum = entry.get("puzzleNum")
+        candidate_pid = raw_pid or (str(raw_pnum).strip() if raw_pnum is not None else "")
+        slug, _raw_id = parse_league_mode_puzzle_id(candidate_pid)
+        if slug is not None:
+            pnum_int = _parse_positive_int(raw_pnum)
+            return (
+                (row_index, gid, pnum_int),
+                {"puzzle_id": candidate_pid},
+                f"Review row {row_index} [{gid} #{candidate_pid}]",
+            )
+        pnum_int = _parse_positive_int(raw_pnum)
+        if pnum_int is None and raw_pid:
+            pnum_int = _parse_positive_int(raw_pid)
+        if pnum_int is None:
+            return None
+        return (row_index, gid, pnum_int), {}, f"Review row {row_index} [{gid} #{pnum_int}]"
 
     return _mark_items_applied_from_manifest(
         manifest_path, "Review", _parse, mark_review_applied, require_non_empty
@@ -13909,18 +13963,58 @@ def sync_approved_reviews(
     *,
     raise_on_error=False,
 ):
-    """Syncs approved Puzzle Review rows from Google Sheets to daily CSVs."""
-    return _sync_approved_sheet_items(
-        "review",
-        apply_approved_review_to_csv,
-        lambda item: {
+    """Syncs approved Puzzle Review rows from Google Sheets to daily CSVs and static league packs."""
+
+    def _apply_daily_or_league(item, games_by_id=None, recompile=True):
+        raw_pid = _resolve_review_puzzle_id(item)
+        slug, _raw_id = parse_league_mode_puzzle_id(raw_pid)
+        if slug is not None:
+            return apply_approved_review_to_league_pack(
+                item, games_by_id=games_by_id, recompile=recompile
+            )
+        if item.get("puzzleNum") is None and raw_pid:
+            parsed_num = _parse_positive_int(raw_pid)
+            if parsed_num is not None:
+                item = {**item, "puzzleNum": parsed_num}
+        return apply_approved_review_to_csv(item, games_by_id=games_by_id, recompile=recompile)
+
+    def _build_entry(item):
+        raw_pid = _resolve_review_puzzle_id(item)
+        slug, _raw_id = parse_league_mode_puzzle_id(raw_pid)
+        if slug is not None:
+            pnum = _parse_positive_int(item.get("puzzleNum"))
+            return {
+                "rowIndex": item.get("rowIndex"),
+                "gameId": str(item.get("gameId") or "").strip(),
+                "puzzleId": raw_pid,
+                "puzzleNum": pnum,
+                "field": str(item.get("field") or "").strip(),
+                "correct": str(item.get("correct") or "").strip(),
+            }
+        pnum = _parse_positive_int(item.get("puzzleNum"))
+        if pnum is None:
+            pnum = _parse_positive_int(raw_pid)
+        return {
             "rowIndex": item.get("rowIndex"),
             "gameId": str(item.get("gameId") or "").strip(),
-            "puzzleNum": int(item.get("puzzleNum")),
+            "puzzleId": raw_pid or (str(pnum) if pnum is not None else ""),
+            "puzzleNum": pnum,
             "field": str(item.get("field") or "").strip(),
             "correct": str(item.get("correct") or "").strip(),
-        },
-        lambda e: mark_review_applied(e["rowIndex"], e["gameId"], e["puzzleNum"]),
+        }
+
+    def _mark_entry(e):
+        pnum = e.get("puzzleNum")
+        pid = str(e.get("puzzleId") or "").strip()
+        if pnum is not None and pid in ("", str(pnum)):
+            return mark_review_applied(e["rowIndex"], e["gameId"], pnum)
+        return mark_review_applied(e["rowIndex"], e["gameId"], pnum, puzzle_id=pid)
+
+    return _sync_approved_sheet_items(
+        "review",
+        _apply_daily_or_league,
+        _build_entry,
+        _mark_entry,
         recompile=recompile,
         mark_applied=mark_applied,
         manifest_path=manifest_path,
@@ -15502,15 +15596,16 @@ def validate_patched_league_pack_entry(
     *,
     league_packs_root,
     name_pools_dir,
-    is_club_override,
-    resolved_override_pid,
+    is_club_override=False,
+    resolved_override_pid=None,
+    skip_override_player_check=False,
 ):
     """Deterministic validation of a patched league pack chunk, manifest, and shared pool(s).
 
     Returns a list of error strings (empty list means valid).
     """
     errors = []
-    if not is_club_override:
+    if not skip_override_player_check and not is_club_override:
         if (
             resolved_override_pid is None
             or _resolve_catalog_player_record(resolved_override_pid) is None
@@ -15726,6 +15821,69 @@ def validate_patched_league_pack_entry(
                         errors.append(
                             f"transfer_destination step {idx + 1} unverified accepted_club '{c}'"
                         )
+
+    elif gid == "played_with":
+        if not str(pdata.get("mystery_player") or "").strip():
+            errors.append("played_with missing mystery_player")
+        steps = pdata.get("steps")
+        if not isinstance(steps, list) or not steps:
+            errors.append("played_with missing steps")
+        else:
+            for idx, st in enumerate(steps):
+                if not isinstance(st, dict) or not str(st.get("teammate_name") or "").strip():
+                    errors.append(f"played_with step {idx + 1} missing teammate_name")
+                apps = st.get("appearances_together") if isinstance(st, dict) else None
+                if apps is not None:
+                    try:
+                        if int(apps) <= 0:
+                            errors.append(
+                                f"played_with step {idx + 1} has non-positive appearances_together"
+                            )
+                    except (TypeError, ValueError):
+                        errors.append(
+                            f"played_with step {idx + 1} has invalid appearances_together"
+                        )
+
+    elif gid == "linem_up":
+        if not str(pdata.get("home_club_name") or "").strip():
+            errors.append("linem_up missing home_club_name")
+        if not str(pdata.get("away_club_name") or "").strip():
+            errors.append("linem_up missing away_club_name")
+        for side_key in ("home_lineup", "away_lineup"):
+            lineup = pdata.get(side_key)
+            if not isinstance(lineup, list) or not lineup:
+                errors.append(f"linem_up missing {side_key}")
+            else:
+                for idx, pl in enumerate(lineup):
+                    if not isinstance(pl, dict) or not str(pl.get("player_name") or "").strip():
+                        errors.append(f"linem_up {side_key}[{idx}] missing player_name")
+
+    elif gid == "teammates":
+        main_p = pdata.get("main_player")
+        if not isinstance(main_p, dict) or not str(main_p.get("name") or "").strip():
+            errors.append("teammates missing main_player.name")
+        tms = pdata.get("teammates")
+        if not isinstance(tms, list) or not tms:
+            errors.append("teammates missing teammates list")
+        else:
+            for idx, tm in enumerate(tms):
+                if not isinstance(tm, dict) or not str(tm.get("name") or "").strip():
+                    errors.append(f"teammates[{idx}] missing name")
+
+    elif gid == "more_or_less":
+        chain = pdata.get("chain")
+        if not isinstance(chain, list) or not chain:
+            errors.append("more_or_less missing chain")
+        else:
+            for idx, node in enumerate(chain):
+                if not isinstance(node, dict) or not str(node.get("name") or "").strip():
+                    errors.append(f"more_or_less chain[{idx}] missing name")
+                    continue
+                if not str(node.get("stat_key") or "").strip():
+                    errors.append(f"more_or_less chain[{idx}] missing stat_key")
+                sv = node.get("stat_value")
+                if isinstance(sv, bool) or not isinstance(sv, (int, float)) or sv < 0:
+                    errors.append(f"more_or_less chain[{idx}] has invalid stat_value '{sv}'")
 
     return errors
 
@@ -16075,6 +16233,1410 @@ def apply_approved_override_to_league_pack(
     return (
         True,
         f"Applied League Mode override '{player_name}' to {found_chunk_path} [{gid} {raw_puzzle_id}]",
+    )
+
+
+_LEAGUE_PACK_REVIEW_EXTRA_FIELDS = {
+    "top_transfers": {"name"},
+    "transfer_destination": {"nationality"},
+    "top_scorers": {"name"},
+    "club_connect": {"club"},
+    "anyone_but": {"label"},
+    "linem_up": {
+        "home_club_score",
+        "away_club_score",
+        "home_club_formation",
+        "away_club_formation",
+        "attendance",
+    },
+    "more_or_less": {"stat_value", "stat_key", "disambiguation"},
+}
+
+
+def _get_league_pack_allowed_review_fields(gid):
+    schema = GAME_CSV_SCHEMAS.get(gid) or {}
+    return set(schema.get("fields") or ()) | _LEAGUE_PACK_REVIEW_EXTRA_FIELDS.get(gid, set())
+
+
+def _coerce_numeric_review_value(raw_val, *, allow_float=False):
+    cleaned = str(raw_val or "").strip().replace(",", "").replace("€", "").strip()
+    if not cleaned:
+        return False, "Empty numeric value"
+    try:
+        if allow_float:
+            fval = float(cleaned)
+            return True, int(fval) if fval.is_integer() and "." not in cleaned else fval
+        return True, int(float(cleaned)) if "." not in cleaned else int(cleaned)
+    except (TypeError, ValueError):
+        return False, f"Invalid numeric value '{raw_val}'"
+
+
+def _review_scalar_matches(existing_val, curr):
+    if not curr:
+        return True
+    if existing_val is None:
+        return False
+    if isinstance(existing_val, (int, float)) and not isinstance(existing_val, bool):
+        cleaned = str(curr).strip().replace(",", "").replace("€", "").strip()
+        try:
+            return float(existing_val) == float(cleaned)
+        except (TypeError, ValueError):
+            pass
+    s_ex = str(existing_val).strip()
+    s_cu = str(curr).strip()
+    return s_ex.lower() == s_cu.lower() or normalize_str(s_ex) == normalize_str(s_cu)
+
+
+def _patch_league_pack_pool_list(existing_list, curr, corr):
+    """Applies a review patch (JSON list, single-name replace, or append) to a string pool list."""
+    if not isinstance(existing_list, list):
+        return False, "Malformed pool list", False
+    if corr.startswith("["):
+        try:
+            parsed_corr = json.loads(corr)
+        except Exception:
+            return False, "Invalid JSON list in 'correct'", False
+        if not isinstance(parsed_corr, list):
+            return False, "Expected JSON list in 'correct'", False
+        new_list = _dedupe_canonical_names(parsed_corr)
+    elif curr:
+        curr_norm = normalize_str(curr)
+        replaced = False
+        new_list = []
+        for entry in existing_list:
+            if normalize_str(str(entry)) == curr_norm and not replaced:
+                new_list.append(corr)
+                replaced = True
+            else:
+                new_list.append(entry)
+        if not replaced:
+            new_list.append(corr)
+        new_list = _dedupe_canonical_names(new_list)
+    else:
+        new_list = _dedupe_canonical_names(existing_list + [corr])
+    return True, new_list, new_list != existing_list
+
+
+def _sync_league_pack_pool_player_ids(existing_names, existing_ids, new_names):
+    """Keeps a parallel *_player_ids list aligned with an updated pool name list."""
+    if not isinstance(existing_ids, list):
+        return None
+    existing_map = {}
+    for idx, name in enumerate(existing_names or []):
+        if idx < len(existing_ids):
+            norm = normalize_str(str(name))
+            if norm and norm not in existing_map:
+                existing_map[norm] = existing_ids[idx]
+    synced = []
+    for name in new_names:
+        norm = normalize_str(str(name))
+        if norm in existing_map:
+            synced.append(existing_map[norm])
+        else:
+            synced.append(_resolve_catalog_player_id(name))
+    return synced
+
+
+def _patch_league_pack_accepted_clubs(existing_clubs, curr, corr, gid, puzzle_id):
+    """Applies a verified club list or single-club review patch to accepted_clubs."""
+    if existing_clubs is None:
+        existing_clubs = []
+    elif not isinstance(existing_clubs, list):
+        return False, f"Malformed accepted_clubs list in [{gid} {puzzle_id}]", False
+
+    if corr.startswith("["):
+        try:
+            parsed_clubs = json.loads(corr)
+        except Exception:
+            return False, "Invalid JSON list in 'correct' for 'accepted_clubs'", False
+        if not isinstance(parsed_clubs, list) or not parsed_clubs:
+            return False, "Expected non-empty JSON list of club names for 'accepted_clubs'", False
+        canonical_clubs = []
+        seen_norms = set()
+        for raw_club in parsed_clubs:
+            canon = _resolve_verified_club_name(str(raw_club or "").strip())
+            if not canon:
+                return (
+                    False,
+                    f"Unknown club '{raw_club}' not found in all_clubs.json for [{gid} {puzzle_id}]",
+                    False,
+                )
+            cnorm = normalize_str(canon)
+            if cnorm not in seen_norms:
+                seen_norms.add(cnorm)
+                canonical_clubs.append(canon)
+        return True, canonical_clubs, canonical_clubs != existing_clubs
+
+    canonical_club = _resolve_verified_club_name(corr)
+    if not canonical_club:
+        return (
+            False,
+            f"Unknown club '{corr}' not found in all_clubs.json for [{gid} {puzzle_id}]",
+            False,
+        )
+    norm_canon = normalize_str(canonical_club)
+    curr_norm = normalize_str(curr) if curr else ""
+    new_clubs = list(existing_clubs)
+    replaced = False
+    if curr_norm:
+        for c_idx, existing_c in enumerate(new_clubs):
+            if normalize_str(str(existing_c)) == curr_norm:
+                new_clubs[c_idx] = canonical_club
+                replaced = True
+                break
+    if not replaced and not any(normalize_str(str(c)) == norm_canon for c in new_clubs):
+        new_clubs.append(canonical_club)
+    deduped = []
+    seen = set()
+    for c in new_clubs:
+        cn = normalize_str(str(c))
+        if cn and cn not in seen:
+            seen.add(cn)
+            deduped.append(c)
+    return True, deduped, deduped != existing_clubs
+
+
+def _build_compact_player_chain_pool_from_names(names_list):
+    """Rebuilds a compact player_chain step-0 pool and lazy name pool from a list of names."""
+    from fetch_daily import normalize_player_name
+
+    catalog_lookup = build_player_catalog_lookup(None)
+    numeric_ids = set()
+    custom_ids = set()
+    no_id_names = []
+    display_names = []
+    seen_display = set()
+
+    for raw_name in names_list:
+        clean = INVISIBLE_UNICODE_RE.sub("", str(raw_name or "")).strip()
+        if not clean:
+            continue
+        rec = catalog_lookup.get(normalize_str(clean))
+        display = (
+            re.sub(r"\s*\(All\)$", "", rec.get("Name", clean)).strip()
+            if isinstance(rec, dict)
+            else clean
+        )
+        norm_disp = normalize_player_name(display) or display.lower()
+        if norm_disp in seen_display:
+            continue
+        seen_display.add(norm_disp)
+        display_names.append(display)
+
+        pid = rec.get("player_id") if isinstance(rec, dict) else _resolve_catalog_player_id(display)
+        norm_pid = normalize_entity_id(pid)
+        if norm_pid is not None:
+            pid_str = str(norm_pid).strip()
+            if pid_str.isdigit():
+                numeric_ids.add(int(pid_str))
+            elif pid_str:
+                custom_ids.add(pid_str)
+        else:
+            no_id_names.append(display)
+
+    sorted_numeric = sorted(numeric_ids)
+    sorted_custom = sorted(custom_ids)
+    sorted_no_id = sorted(no_id_names)
+    display_names.sort()
+
+    valid_id_deltas = []
+    prev_id = 0
+    for num_id in sorted_numeric:
+        valid_id_deltas.append(num_id - prev_id)
+        prev_id = num_id
+
+    name_pool_bytes = _serialize_compact_pack_json(display_names)
+    name_pool_hash = _short_sha256_pack(name_pool_bytes)
+    name_pool_id = f"pc_names_{name_pool_hash}"
+
+    compact_fields = {
+        "valid_id_deltas": valid_id_deltas,
+        "valid_players_count": len(display_names),
+        "valid_names_pool": {"id": name_pool_id, "v": name_pool_hash},
+    }
+    if sorted_custom:
+        compact_fields["valid_custom_ids"] = sorted_custom
+    if sorted_no_id:
+        compact_fields["valid_names_no_id"] = sorted_no_id
+
+    pool_bytes = _serialize_compact_pack_json(compact_fields)
+    pool_hash = _short_sha256_pack(pool_bytes)
+    pool_id = f"pc_{pool_hash}"
+    return pool_id, pool_hash, pool_bytes, name_pool_id, name_pool_hash, name_pool_bytes
+
+
+def _patch_compact_player_chain_pool_for_review(pool_payload, existing_names, curr, corr):
+    """Patches a compact player_chain step-0 pool for an approved review (JSON list, replace, or append)."""
+    if isinstance(existing_names, dict):
+        names_list = list(existing_names.get("names") or [])
+    elif isinstance(existing_names, list):
+        names_list = list(existing_names)
+    else:
+        names_list = []
+
+    if corr.startswith("["):
+        try:
+            parsed = json.loads(corr)
+        except Exception:
+            return False, "Invalid JSON list in 'correct' for 'valid_players'", None
+        if not isinstance(parsed, list):
+            return False, "Expected JSON list in 'correct' for 'valid_players'", None
+        new_names = _dedupe_canonical_names(parsed)
+        res = _build_compact_player_chain_pool_from_names(new_names)
+        old_bytes = _serialize_compact_pack_json(pool_payload)
+        changed = res[2] != old_bytes
+        return True, "", (changed, *res)
+
+    curr_norm = normalize_str(curr) if curr else ""
+    matches_existing = bool(
+        curr_norm and any(normalize_str(str(n)) == curr_norm for n in names_list)
+    )
+    if matches_existing:
+        replaced = False
+        new_names = []
+        for n in names_list:
+            if normalize_str(str(n)) == curr_norm and not replaced:
+                new_names.append(corr)
+                replaced = True
+            else:
+                new_names.append(n)
+        new_names = _dedupe_canonical_names(new_names)
+        res = _build_compact_player_chain_pool_from_names(new_names)
+        old_bytes = _serialize_compact_pack_json(pool_payload)
+        changed = res[2] != old_bytes
+        return True, "", (changed, *res)
+
+    catalog_lookup = build_player_catalog_lookup(None)
+    rec = catalog_lookup.get(normalize_str(corr))
+    canonical_name = (
+        re.sub(r"\s*\(All\)$", "", rec.get("Name", corr)).strip() if isinstance(rec, dict) else corr
+    )
+    resolved_pid = (
+        rec.get("player_id")
+        if isinstance(rec, dict)
+        else _resolve_catalog_player_id(canonical_name)
+    )
+    res = _patch_compact_player_chain_pool(
+        pool_payload, existing_names, canonical_name, resolved_pid
+    )
+    return True, "", res
+
+
+def _apply_review_to_league_puzzle_data(
+    gid,
+    pdata,
+    item,
+    *,
+    field,
+    step_filter,
+    table_filter,
+    curr,
+    corr,
+    puzzle_id,
+):
+    """Applies a validated review field update to a single league-pack puzzle's data dict.
+
+    Returns (ok: bool, changed: bool, msg: str, step0_pool_ops: list).
+    """
+    if not isinstance(pdata, dict):
+        return False, False, f"Malformed puzzle data dict for [{gid} {puzzle_id}]", []
+
+    catalog_lookup = build_player_catalog_lookup(None)
+    step0_pool_ops = []
+
+    def _select_list_items(items_list, key_name, *, allow_step=True):
+        if not isinstance(items_list, list) or not items_list:
+            return None, f"Missing list for [{gid} {puzzle_id}]"
+        if allow_step and step_filter is not None:
+            step_num = _parse_positive_int(step_filter)
+            if step_num is None or step_num > len(items_list):
+                return (
+                    None,
+                    f"Invalid step_number {step_filter} for [{gid} {puzzle_id}] "
+                    f"(only {len(items_list)} entry/entries)",
+                )
+            return [items_list[step_num - 1]], None
+        if curr:
+            matched = [
+                el
+                for el in items_list
+                if isinstance(el, dict) and _review_scalar_matches(el.get(key_name), curr)
+            ]
+            if matched:
+                return matched, None
+            return (
+                None,
+                f"No entry matched field '{field}' with current='{curr}' for [{gid} {puzzle_id}]",
+            )
+        if len(items_list) == 1:
+            return [items_list[0]], None
+        return (
+            None,
+            f"Ambiguous target for '{field}' in [{gid} {puzzle_id}]; provide current or step scope",
+        )
+
+    if gid == "top_transfers":
+        if field in ("name", "selected_club", "selected_nationality", "nationality_name"):
+            existing = pdata.get("name")
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata["name"] = corr
+            return True, True, f"Updated {field}", []
+
+        transfers = pdata.get("transfers")
+        targets, err = _select_list_items(transfers, field)
+        if err:
+            return False, False, err, []
+        new_val = corr
+        if field == "transfer_fee":
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=True)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        changed = False
+        for tr in targets:
+            if tr.get(field) != new_val:
+                tr[field] = new_val
+                if field == "player_name":
+                    rec = catalog_lookup.get(normalize_str(corr))
+                    if isinstance(rec, dict) and rec.get("player_id") is not None:
+                        tr["player_id"] = rec["player_id"]
+                changed = True
+        if changed and field == "transfer_fee" and new_val > 0:
+            transfers.sort(key=lambda t: float(t.get("transfer_fee") or 0), reverse=True)
+        return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+    if gid == "transfer_destination":
+        if field in ("player_name", "nationality", "country_of_citizenship", "position"):
+            target_key = "nationality" if field == "country_of_citizenship" else field
+            existing = pdata.get(target_key)
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata[target_key] = corr
+            return True, True, f"Updated {target_key}", []
+
+        transfers = pdata.get("transfers")
+        if field == "accepted_clubs":
+            if not isinstance(transfers, list) or not transfers:
+                return False, False, f"Missing transfers list for [{gid} {puzzle_id}]", []
+            if step_filter is not None:
+                step_num = _parse_positive_int(step_filter)
+                if step_num is None or step_num > len(transfers):
+                    return (
+                        False,
+                        False,
+                        f"Invalid step_number {step_filter} for [{gid} {puzzle_id}]",
+                        [],
+                    )
+                target_trs = [transfers[step_num - 1]]
+            elif curr:
+                curr_norm = normalize_str(curr)
+                narrowed = [
+                    tr
+                    for tr in transfers
+                    if normalize_str(str(tr.get("to_club_name", ""))) == curr_norm
+                    or normalize_str(str(tr.get("from_club_name", ""))) == curr_norm
+                ]
+                target_trs = narrowed or transfers
+            else:
+                target_trs = transfers
+            changed = False
+            for tr in target_trs:
+                ok_c, res_c, ch_c = _patch_league_pack_accepted_clubs(
+                    tr.get("accepted_clubs"), curr, corr, gid, puzzle_id
+                )
+                if not ok_c:
+                    return False, False, res_c, []
+                if ch_c:
+                    tr["accepted_clubs"] = res_c
+                    changed = True
+            return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+        target_key = "transfer_date" if field == "transfer_date_str" else field
+        targets, err = _select_list_items(transfers, target_key)
+        if err:
+            return False, False, err, []
+        new_val = corr
+        if target_key == "transfer_fee":
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=True)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        changed = False
+        for tr in targets:
+            if tr.get(target_key) != new_val:
+                tr[target_key] = new_val
+                changed = True
+        return True, changed, (f"Updated {target_key}" if changed else "Already present"), []
+
+    if gid == "top_scorers":
+        if field in ("name", "selected_target"):
+            existing = pdata.get("name")
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata["name"] = corr
+            return True, True, f"Updated {field}", []
+
+        scorers = pdata.get("scorers")
+        targets, err = _select_list_items(scorers, field)
+        if err:
+            return False, False, err, []
+        new_val = corr
+        if field in ("goals", "appearances"):
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=False)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        changed = False
+        for sc in targets:
+            if sc.get(field) != new_val:
+                sc[field] = new_val
+                if field == "player_name":
+                    rec = catalog_lookup.get(normalize_str(corr))
+                    if isinstance(rec, dict) and rec.get("player_id") is not None:
+                        sc["player_id"] = rec["player_id"]
+                changed = True
+        if changed and field == "goals" and new_val > 0:
+            scorers.sort(key=lambda s: int(s.get("goals") or 0), reverse=True)
+        return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+    if gid == "club_connect":
+        if field in ("club", "selected_club"):
+            existing = pdata.get("club")
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata["club"] = corr
+            return True, True, "Updated club", []
+        if field == "accepted_clubs":
+            ok_c, res_c, ch_c = _patch_league_pack_accepted_clubs(
+                pdata.get("accepted_clubs"), curr, corr, gid, puzzle_id
+            )
+            if not ok_c:
+                return False, False, res_c, []
+            if ch_c:
+                pdata["accepted_clubs"] = res_c
+            return True, ch_c, ("Updated accepted_clubs" if ch_c else "Already present"), []
+
+        players = pdata.get("players")
+        targets, err = _select_list_items(players, field)
+        if err:
+            return False, False, err, []
+        new_val = corr
+        if field == "transfer_fee":
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=True)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        changed = False
+        for pl in targets:
+            if pl.get(field) != new_val:
+                pl[field] = new_val
+                changed = True
+        return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+    if gid == "player_chain":
+        if field in ("target_player", "target_nationality", "target_position"):
+            existing = pdata.get(field)
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata[field] = corr
+            if field == "target_player":
+                rec = catalog_lookup.get(normalize_str(corr))
+                if isinstance(rec, dict) and rec.get("player_id") is not None:
+                    pdata["target_player_id"] = rec["player_id"]
+            return True, True, f"Updated {field}", []
+
+        steps = pdata.get("steps")
+        if not isinstance(steps, list) or not steps:
+            return False, False, f"Missing steps list for [{gid} {puzzle_id}]", []
+
+        target_steps = steps
+        if step_filter is not None:
+            step_num = _parse_positive_int(step_filter)
+            target_steps = [
+                st for st in steps if _parse_positive_int(st.get("step_number")) == step_num
+            ]
+            if not target_steps:
+                return False, False, f"No step {step_filter} found in [{gid} {puzzle_id}]", []
+
+        if field == "valid_players":
+            if step_filter is None:
+                target_steps = [steps[0]]
+            changed = False
+            for st in target_steps:
+                cur_step_num = _parse_positive_int(st.get("step_number")) or 1
+                if isinstance(st.get("valid_players_pool"), dict):
+                    step0_pool_ops.append(("review", curr, corr))
+                    continue
+                existing_list = st.get("valid_players")
+                if not isinstance(existing_list, list):
+                    return False, False, f"Malformed valid_players in [{gid} {puzzle_id}]", []
+                ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+                if not ok_p:
+                    return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+                if ch_p:
+                    existing_norms = {normalize_str(str(n)) for n in existing_list}
+                    added_players = [
+                        n for n in new_list if normalize_str(str(n)) not in existing_norms
+                    ]
+                    synced_ids = _sync_league_pack_pool_player_ids(
+                        existing_list, st.get("valid_player_ids"), new_list
+                    )
+                    st["valid_players"] = new_list
+                    if synced_ids is not None:
+                        st["valid_player_ids"] = synced_ids
+                    changed = True
+                    # Propagate newly added players to earlier steps
+                    if cur_step_num >= 2 and added_players:
+                        for earlier_st in steps:
+                            earlier_num = _parse_positive_int(earlier_st.get("step_number")) or 0
+                            if earlier_num >= cur_step_num:
+                                continue
+                            if isinstance(earlier_st.get("valid_players_pool"), dict):
+                                for added_p in added_players:
+                                    step0_pool_ops.append(("append", "", added_p))
+                            elif isinstance(earlier_st.get("valid_players"), list):
+                                e_old = earlier_st["valid_players"]
+                                e_new = _dedupe_canonical_names(e_old + added_players)
+                                if e_new != e_old:
+                                    e_ids = _sync_league_pack_pool_player_ids(
+                                        e_old, earlier_st.get("valid_player_ids"), e_new
+                                    )
+                                    earlier_st["valid_players"] = e_new
+                                    if e_ids is not None:
+                                        earlier_st["valid_player_ids"] = e_ids
+            return (
+                True,
+                changed,
+                ("Updated valid_players" if changed else "Already present"),
+                step0_pool_ops,
+            )
+
+        if field in ("active_constraints", "active_clubs"):
+            changed = False
+            for st in target_steps:
+                existing_list = st.get(field)
+                if not isinstance(existing_list, list):
+                    continue
+                ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+                if not ok_p:
+                    return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+                if ch_p:
+                    st[field] = new_list
+                    changed = True
+            return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+        # Scalar step fields: new_constraint, club
+        targets, err = _select_list_items(target_steps, field, allow_step=False)
+        if err:
+            return False, False, err, []
+        changed = False
+        for st in targets:
+            if str(st.get(field) or "").strip() != corr:
+                st[field] = corr
+                changed = True
+        return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+    if gid == "passport_fc":
+        if field == "club":
+            existing = pdata.get("club")
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] club", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] club", []
+            pdata["club"] = corr
+            return True, True, "Updated club", []
+
+        steps = pdata.get("steps")
+        if not isinstance(steps, list) or not steps:
+            return False, False, f"Missing steps list for [{gid} {puzzle_id}]", []
+        target_steps = steps
+        if step_filter is not None:
+            step_num = _parse_positive_int(step_filter)
+            target_steps = [
+                st for st in steps if _parse_positive_int(st.get("step_number")) == step_num
+            ]
+            if not target_steps:
+                return False, False, f"No step {step_filter} found in [{gid} {puzzle_id}]", []
+
+        if field in ("valid_players", "sample_players"):
+            if step_filter is None and not curr:
+                target_steps = [steps[0]]
+            changed = False
+            for st in target_steps:
+                existing_list = st.get(field)
+                if not isinstance(existing_list, list):
+                    return False, False, f"Malformed {field} in [{gid} {puzzle_id}]", []
+                ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+                if not ok_p:
+                    return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+                if ch_p:
+                    if field == "valid_players":
+                        synced_ids = _sync_league_pack_pool_player_ids(
+                            existing_list, st.get("valid_player_ids"), new_list
+                        )
+                        st["valid_players"] = new_list
+                        st["pool_size"] = len(new_list)
+                        if synced_ids is not None:
+                            st["valid_player_ids"] = synced_ids
+                    else:
+                        st[field] = new_list
+                    changed = True
+            return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+        targets, err = _select_list_items(target_steps, field, allow_step=False)
+        if err:
+            return False, False, err, []
+        changed = False
+        for st in targets:
+            if str(st.get(field) or "").strip() != corr:
+                st[field] = corr
+                changed = True
+        return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+    if gid == "anyone_but":
+        if field == "excluded_player":
+            existing = pdata.get("excluded_player")
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata["excluded_player"] = corr
+            rec = catalog_lookup.get(normalize_str(corr))
+            if isinstance(rec, dict) and rec.get("player_id") is not None:
+                pdata["excluded_player_id"] = rec["player_id"]
+            return True, True, "Updated excluded_player", []
+
+        tables = pdata.get("tables")
+        if not isinstance(tables, list) or not tables:
+            return False, False, f"Missing tables list for [{gid} {puzzle_id}]", []
+        target_tables = tables
+        if table_filter is not None:
+            tbl_num = _parse_positive_int(table_filter)
+            target_tables = [
+                tb for tb in tables if _parse_positive_int(tb.get("table_number")) == tbl_num
+            ]
+            if not target_tables:
+                return False, False, f"No table {table_filter} found in [{gid} {puzzle_id}]", []
+
+        if field == "answers":
+            if table_filter is None and not curr:
+                target_tables = [tables[0]]
+            changed = False
+            for tb in target_tables:
+                existing_list = tb.get("answers")
+                if not isinstance(existing_list, list):
+                    return False, False, f"Malformed answers in [{gid} {puzzle_id}]", []
+                ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+                if not ok_p:
+                    return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+                if ch_p:
+                    synced_ids = _sync_league_pack_pool_player_ids(
+                        existing_list, tb.get("answer_player_ids"), new_list
+                    )
+                    tb["answers"] = new_list
+                    tb["answer_count"] = len(new_list)
+                    if synced_ids is not None:
+                        tb["answer_player_ids"] = synced_ids
+                    changed = True
+            return True, changed, ("Updated answers" if changed else "Already present"), []
+
+        # label / table_label
+        targets, err = _select_list_items(target_tables, "label", allow_step=False)
+        if err:
+            return False, False, err, []
+        changed = False
+        for tb in targets:
+            if str(tb.get("label") or "").strip() != corr:
+                tb["label"] = corr
+                changed = True
+        return True, changed, ("Updated label" if changed else "Already present"), []
+
+    if gid == "played_with":
+        if field in ("mystery_player", "mystery_nationality", "mystery_position"):
+            existing = pdata.get(field)
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata[field] = corr
+            return True, True, f"Updated {field}", []
+
+        steps = pdata.get("steps")
+        if not isinstance(steps, list) or not steps:
+            return False, False, f"Missing steps list for [{gid} {puzzle_id}]", []
+        target_steps = steps
+        if step_filter is not None:
+            step_num = _parse_positive_int(step_filter)
+            target_steps = [
+                st for st in steps if _parse_positive_int(st.get("step_number")) == step_num
+            ]
+            if not target_steps:
+                return False, False, f"No step {step_filter} found in [{gid} {puzzle_id}]", []
+
+        if field == "shared_clubs":
+            if step_filter is None and not curr:
+                target_steps = [steps[0]]
+            changed = False
+            for st in target_steps:
+                existing_list = st.get("shared_clubs")
+                if not isinstance(existing_list, list):
+                    return False, False, f"Malformed shared_clubs in [{gid} {puzzle_id}]", []
+                ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+                if not ok_p:
+                    return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+                if ch_p:
+                    st["shared_clubs"] = new_list
+                    changed = True
+            return True, changed, ("Updated shared_clubs" if changed else "Already present"), []
+
+        targets, err = _select_list_items(target_steps, field, allow_step=False)
+        if err:
+            return False, False, err, []
+        new_val = corr
+        if field == "appearances_together":
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=False)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        changed = False
+        for st in targets:
+            if st.get(field) != new_val:
+                st[field] = new_val
+                if field == "teammate_name":
+                    rec = catalog_lookup.get(normalize_str(corr))
+                    if isinstance(rec, dict) and rec.get("player_id") is not None:
+                        st["teammate_id"] = rec["player_id"]
+                changed = True
+        return True, changed, (f"Updated {field}" if changed else "Already present"), []
+
+    if gid == "this_and_that":
+        if field in (
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+        ):
+            existing = pdata.get(field)
+            if curr and not _review_scalar_matches(existing, curr):
+                return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+            if str(existing or "").strip() == corr:
+                return True, False, f"Already present in [{gid} {puzzle_id}] {field}", []
+            pdata[field] = corr
+            return True, True, f"Updated {field}", []
+
+        if field == "answer_names":
+            existing_list = pdata.get("answer_names")
+            if not isinstance(existing_list, list):
+                return False, False, f"Malformed answer_names in [{gid} {puzzle_id}]", []
+            ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+            if not ok_p:
+                return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+            if not ch_p:
+                return True, False, "Already present", []
+            synced_ids = _sync_league_pack_pool_player_ids(
+                existing_list, pdata.get("valid_player_ids"), new_list
+            )
+            pdata["answer_names"] = new_list
+            pdata["total_answers"] = len(new_list)
+            if synced_ids is not None:
+                pdata["valid_player_ids"] = synced_ids
+            if isinstance(pdata.get("answer_details"), list):
+                old_details = {
+                    normalize_str(str(d.get("name") or "")): d
+                    for d in pdata["answer_details"]
+                    if isinstance(d, dict) and d.get("name")
+                }
+                new_details = []
+                for idx, name in enumerate(new_list):
+                    norm = normalize_str(str(name))
+                    if norm in old_details:
+                        new_details.append(old_details[norm])
+                    else:
+                        rec = catalog_lookup.get(norm)
+                        pid_val = (
+                            synced_ids[idx]
+                            if isinstance(synced_ids, list) and idx < len(synced_ids)
+                            else (rec.get("player_id") if isinstance(rec, dict) else None)
+                        )
+                        new_details.append(
+                            {
+                                "name": name,
+                                "nationality": (rec.get("Nationality") or "")
+                                if isinstance(rec, dict)
+                                else "",
+                                "position": (rec.get("Position") or "")
+                                if isinstance(rec, dict)
+                                else "",
+                                "market_value": (rec.get("MarketValue") or 0)
+                                if isinstance(rec, dict)
+                                else 0,
+                                "detail_a": "",
+                                "detail_b": "",
+                                "detail_a_es": "",
+                                "detail_b_es": "",
+                                "player_id": pid_val,
+                            }
+                        )
+                pdata["answer_details"] = new_details
+            return True, True, "Updated answer_names", []
+
+    if gid == "linem_up":
+        if field in ("home_lineup", "away_lineup"):
+            existing_arr = pdata.get(field)
+            ok_s, res_s, ch_s = _apply_structured_array_review_patch(
+                gid, field, existing_arr, curr, corr
+            )
+            if not ok_s:
+                return False, False, f"{res_s} for [{gid} {puzzle_id}]", []
+            if ch_s:
+                pdata[field] = res_s
+            return True, ch_s, (f"Updated {field}" if ch_s else "Already present"), []
+        if field in ("home_hidden_players", "away_hidden_players"):
+            existing_list = pdata.get(field)
+            ok_p, new_list, ch_p = _patch_league_pack_pool_list(existing_list, curr, corr)
+            if not ok_p:
+                return False, False, f"{new_list} for [{gid} {puzzle_id}]", []
+            if ch_p:
+                pdata[field] = new_list
+                pdata["total_missing"] = len(pdata.get("home_hidden_players") or []) + len(
+                    pdata.get("away_hidden_players") or []
+                )
+            return True, ch_p, (f"Updated {field}" if ch_p else "Already present"), []
+
+        existing = pdata.get(field)
+        if curr and not _review_scalar_matches(existing, curr):
+            return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+        new_val = corr
+        if field in ("home_club_score", "away_club_score", "attendance"):
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=False)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        if existing == new_val:
+            return True, False, "Already present", []
+        pdata[field] = new_val
+        return True, True, f"Updated {field}", []
+
+    if gid == "teammates":
+        if field == "teammates":
+            existing_arr = pdata.get("teammates")
+            ok_s, res_s, ch_s = _apply_structured_array_review_patch(
+                gid, "teammates", existing_arr, curr, corr
+            )
+            if not ok_s:
+                return False, False, f"{res_s} for [{gid} {puzzle_id}]", []
+            if ch_s:
+                pdata["teammates"] = res_s
+            return True, ch_s, ("Updated teammates" if ch_s else "Already present"), []
+
+        main_p = pdata.get("main_player")
+        if not isinstance(main_p, dict):
+            return False, False, f"Missing main_player dict for [{gid} {puzzle_id}]", []
+        existing = main_p.get(field)
+        if curr and not _review_scalar_matches(existing, curr):
+            return False, False, f"Current value mismatch for [{gid} {puzzle_id}] {field}", []
+        new_val = corr
+        if field in ("peak_value_eur", "player_id"):
+            ok_num, new_val = _coerce_numeric_review_value(corr, allow_float=False)
+            if not ok_num:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+        if existing == new_val:
+            return True, False, "Already present", []
+        main_p[field] = new_val
+        return True, True, f"Updated main_player.{field}", []
+
+    if gid == "more_or_less":
+        chain = pdata.get("chain")
+        if not isinstance(chain, list) or not chain:
+            return False, False, f"Missing chain list for [{gid} {puzzle_id}]", []
+
+        is_stat_key_field = field == "stat_value" or "." in field or field == "peak_market_value"
+        if is_stat_key_field:
+            candidates = list(chain)
+            if step_filter is not None:
+                step_num = _parse_positive_int(step_filter)
+                if step_num is None or step_num > len(chain):
+                    return (
+                        False,
+                        False,
+                        f"Invalid step_number {step_filter} for [{gid} {puzzle_id}]",
+                        [],
+                    )
+                candidates = [chain[step_num - 1]]
+            elif field != "stat_value":
+                by_key = [
+                    n for n in candidates if isinstance(n, dict) and n.get("stat_key") == field
+                ]
+                if by_key:
+                    candidates = by_key
+
+            explicit_name = str(item.get("playerName") or item.get("player_name") or "").strip()
+            if explicit_name:
+                exp_norm = normalize_str(explicit_name)
+                candidates = [
+                    n for n in candidates if normalize_str(str(n.get("name") or "")) == exp_norm
+                ]
+            if curr:
+                curr_matched = [
+                    n for n in candidates if _more_or_less_values_equal(n.get("stat_value"), curr)
+                ]
+                if curr_matched:
+                    candidates = curr_matched
+                else:
+                    return (
+                        False,
+                        False,
+                        f"No chain node matched '{field}' with current='{curr}' for [{gid} {puzzle_id}]",
+                        [],
+                    )
+            if not candidates:
+                return False, False, f"No matching chain node for [{gid} {puzzle_id}] {field}", []
+            if len(candidates) > 1:
+                return (
+                    False,
+                    False,
+                    f"Ambiguous chain node for [{gid} {puzzle_id}] {field}; provide step or current",
+                    [],
+                )
+            node = candidates[0]
+            stat_field = node.get("stat_key") if field == "stat_value" else field
+            ok_c, new_val = _coerce_more_or_less_value(stat_field, node.get("stat_value"), corr)
+            if not ok_c:
+                return False, False, f"{new_val} for [{gid} {puzzle_id}] {field}", []
+            if node.get("stat_value") == new_val:
+                return True, False, "Already present", []
+            node["stat_value"] = new_val
+            return True, True, f"Updated chain stat_value ({stat_field})", []
+
+        targets, err = _select_list_items(chain, field)
+        if err:
+            return False, False, err, []
+        changed = False
+        for node in targets:
+            if str(node.get(field) or "").strip() != corr:
+                node[field] = corr
+                changed = True
+        return True, changed, (f"Updated chain.{field}" if changed else "Already present"), []
+
+    return False, False, f"Unsupported League Mode review gameId '{gid}'", []
+
+
+DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH = os.path.join(
+    PROJECT_ROOT, "data", "approved_league_review_ledger.json"
+)
+
+
+def load_approved_league_review_ledger(ledger_path=None):
+    """Loads the replayable approved League Mode review ledger."""
+    path = ledger_path or DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH
+    if not path or not os.path.isfile(path):
+        return {"version": 1, "entries": []}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("entries"), list):
+            return {"version": int(data.get("version") or 1), "entries": list(data["entries"])}
+    except Exception:
+        pass
+    return {"version": 1, "entries": []}
+
+
+def record_approved_league_review_ledger_entry(entry, ledger_path=None):
+    """Appends a deduplicated League Mode review entry to the review ledger atomically.
+
+    Returns (changed: bool, original_bytes_or_None).
+    """
+    path = ledger_path or DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH
+    original_bytes = None
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            original_bytes = f.read()
+    ledger = load_approved_league_review_ledger(ledger_path=path)
+    entries = list(ledger.get("entries") or [])
+
+    def _entry_key(e):
+        return (
+            str(e.get("gameId") or "").strip(),
+            str(e.get("puzzleId") or "").strip(),
+            str(e.get("field") or "").strip(),
+            str(e.get("current") or "").strip(),
+            str(e.get("correct") or "").strip(),
+            e.get("stepNumber"),
+            e.get("tableNumber"),
+            str(e.get("playerName") or "").strip(),
+        )
+
+    new_key = _entry_key(entry)
+    if any(_entry_key(existing) == new_key for existing in entries if isinstance(existing, dict)):
+        return False, original_bytes
+
+    entries.append(dict(entry))
+    new_payload = {"version": int(ledger.get("version") or 1), "entries": entries}
+    new_bytes = (json.dumps(new_payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    _atomic_write_bytes(path, new_bytes)
+    return True, original_bytes
+
+
+def apply_approved_review_to_league_pack(
+    item,
+    games_by_id=None,
+    recompile=False,
+    *,
+    league_packs_root=None,
+    name_pools_dir=None,
+    review_ledger_path=None,
+):
+    """Validates an approved League Mode (`league:<slug>:<raw_id>`) Puzzle Review row,
+    patches `games/league-packs/<slug>/<game_id>/c{N}.json` (plus shared pools under
+    `games/league-packs/_pools/` and `games/pools/` for `player_chain` when required),
+    recomputes compact chunk and `index.json` hashes, validates with
+    `validate_patched_league_pack_entry`, and rolls back atomically on any failure.
+
+    Returns (success: bool, message: str).
+    """
+    applied_date = str(item.get("appliedDate") or item.get("applied_date") or "").strip()
+    if applied_date:
+        return False, f"Review already applied on {applied_date}; refusing to replay"
+
+    gid = str(item.get("gameId") or "").strip()
+    if gid not in LEAGUE_PACK_GAME_MODES:
+        return False, f"Unsupported League Mode review gameId '{gid}'"
+
+    raw_puzzle_id = _resolve_review_puzzle_id(item)
+    slug, raw_id = parse_league_mode_puzzle_id(raw_puzzle_id)
+    if slug is None or raw_id is None:
+        return False, f"Invalid League Mode puzzleId '{raw_puzzle_id}'"
+
+    valid_slugs = _get_valid_league_slugs()
+    if slug not in valid_slugs:
+        return False, f"Unknown league slug '{slug}' in puzzleId '{raw_puzzle_id}'"
+
+    raw_field = (item.get("field") or "").strip()
+    field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(raw_field)
+    if (parsed_step is not None and parsed_step <= 0) or (
+        parsed_table is not None and parsed_table <= 0
+    ):
+        return False, f"Invalid scope number in field '{raw_field}' for game '{gid}'"
+    allowed_fields = _get_league_pack_allowed_review_fields(gid)
+    if field not in allowed_fields:
+        return False, f"Unknown field '{raw_field}' for game '{gid}'"
+
+    curr = "" if item.get("current") is None else str(item.get("current")).strip()
+    corr = "" if item.get("correct") is None else str(item.get("correct")).strip()
+    if not corr:
+        return False, f"Empty replacement value for [{gid} {raw_puzzle_id}] {field}"
+
+    step_filter = item.get("stepNumber")
+    if step_filter is None:
+        step_filter = item.get("step_number")
+    if parsed_step is not None:
+        if step_filter is not None and str(step_filter).strip() != str(parsed_step):
+            return (
+                False,
+                f"Conflicting step scope in field '{raw_field}' vs step_number='{step_filter}'",
+            )
+        step_filter = parsed_step
+
+    table_filter = item.get("tableNumber")
+    if table_filter is None:
+        table_filter = item.get("table_number")
+    if parsed_table is not None:
+        if table_filter is not None and str(table_filter).strip() != str(parsed_table):
+            return (
+                False,
+                f"Conflicting table scope in field '{raw_field}' vs table_number='{table_filter}'",
+            )
+        table_filter = parsed_table
+
+    explicit_player_name = str(item.get("playerName") or item.get("player_name") or "").strip()
+    if parsed_player is not None:
+        if explicit_player_name and normalize_str(explicit_player_name) != normalize_str(
+            parsed_player
+        ):
+            return (
+                False,
+                f"Conflicting player scope in field '{raw_field}' vs player_name='{explicit_player_name}'",
+            )
+        explicit_player_name = parsed_player
+
+    effective_item = item
+    if explicit_player_name and not str(item.get("playerName") or "").strip():
+        effective_item = dict(item)
+        effective_item["playerName"] = explicit_player_name
+
+    packs_root = league_packs_root or os.path.join(PROJECT_ROOT, "games", "league-packs")
+    pools_root = name_pools_dir or os.path.join(PROJECT_ROOT, "games", "pools")
+    pack_dir = os.path.join(packs_root, slug, gid)
+    manifest_path = os.path.join(pack_dir, "index.json")
+    if not os.path.isfile(manifest_path):
+        return False, f"League pack manifest '{manifest_path}' does not exist"
+
+    with open(manifest_path, "rb") as mf:
+        original_manifest_bytes = mf.read()
+    manifest = json.loads(original_manifest_bytes.decode("utf-8"))
+    chunk_hashes = list(manifest.get("chunks") or [])
+    if not chunk_hashes:
+        return False, f"League pack manifest '{manifest_path}' has no chunks"
+
+    found_chunk_idx = None
+    found_puzzle_idx = None
+    found_global_idx = None
+    found_chunk_path = None
+    original_chunk_bytes = None
+    chunk_payload = None
+    global_offset = 0
+
+    for c_idx in range(len(chunk_hashes)):
+        c_path = os.path.join(pack_dir, f"c{c_idx}.json")
+        if not os.path.isfile(c_path):
+            return False, f"Missing chunk file '{c_path}'"
+        with open(c_path, "rb") as cf:
+            c_bytes = cf.read()
+        c_obj = json.loads(c_bytes.decode("utf-8"))
+        c_puzzles = c_obj.get("puzzles") or []
+        for p_idx, entry in enumerate(c_puzzles):
+            if not isinstance(entry, dict):
+                continue
+            entry_raw_id = str(entry.get("id") or entry.get("puzzle_num") or "").strip()
+            if entry_raw_id == raw_id:
+                found_chunk_idx = c_idx
+                found_puzzle_idx = p_idx
+                found_global_idx = global_offset + p_idx
+                found_chunk_path = c_path
+                original_chunk_bytes = c_bytes
+                chunk_payload = c_obj
+                break
+        if found_chunk_idx is not None:
+            break
+        global_offset += len(c_puzzles)
+
+    if found_chunk_idx is None:
+        return False, f"Puzzle '{raw_id}' not found in league pack '{slug}/{gid}'"
+
+    entry = chunk_payload["puzzles"][found_puzzle_idx]
+    pdata = entry.get("data")
+
+    ok, data_changed, msg, step0_pool_ops = _apply_review_to_league_puzzle_data(
+        gid,
+        pdata,
+        effective_item,
+        field=field,
+        step_filter=step_filter,
+        table_filter=table_filter,
+        curr=curr,
+        corr=corr,
+        puzzle_id=raw_puzzle_id,
+    )
+    if not ok:
+        return False, msg
+
+    # Handle externalized player_chain step-0 pool patching if required
+    pool_writes = []  # list of (path, new_bytes, orig_bytes_or_None)
+    pool_changed = False
+    replaced_old_pool_id = None
+    replaced_old_pool_path = None
+    if gid == "player_chain" and step0_pool_ops:
+        steps = pdata.get("steps") or []
+        if (
+            steps
+            and isinstance(steps[0], dict)
+            and isinstance(steps[0].get("valid_players_pool"), dict)
+        ):
+            old_pool_ref = steps[0]["valid_players_pool"]
+            old_pool_id = old_pool_ref.get("id")
+            old_pool_path = os.path.join(packs_root, "_pools", f"{old_pool_id}.json")
+            if not os.path.isfile(old_pool_path):
+                return False, f"Missing player_chain pool file '{old_pool_path}'"
+            with open(old_pool_path, encoding="utf-8") as pf:
+                cur_pool_payload = json.load(pf)
+            old_name_ref = cur_pool_payload.get("valid_names_pool") or {}
+            old_name_id = old_name_ref.get("id")
+            old_name_path = os.path.join(pools_root, f"{old_name_id}.json")
+            if not os.path.isfile(old_name_path):
+                return False, f"Missing player_chain lazy name pool '{old_name_path}'"
+            with open(old_name_path, encoding="utf-8") as npf:
+                cur_names = json.load(npf)
+
+            latest_pool_tuple = None
+            for _op_mode, op_curr, op_corr in step0_pool_ops:
+                ok_pool, err_pool, pool_res = _patch_compact_player_chain_pool_for_review(
+                    cur_pool_payload, cur_names, op_curr, op_corr
+                )
+                if not ok_pool:
+                    return False, err_pool
+                if pool_res[0]:
+                    pool_changed = True
+                    latest_pool_tuple = pool_res
+                    cur_pool_payload = json.loads(pool_res[3].decode("utf-8"))
+                    cur_names = json.loads(pool_res[6].decode("utf-8"))
+
+            if pool_changed and latest_pool_tuple is not None:
+                (
+                    _p_ch,
+                    new_pool_id,
+                    new_pool_hash,
+                    new_pool_bytes,
+                    new_name_pool_id,
+                    new_name_pool_hash,
+                    new_name_pool_bytes,
+                ) = latest_pool_tuple
+                if old_pool_id and old_pool_id != new_pool_id:
+                    replaced_old_pool_id = old_pool_id
+                    replaced_old_pool_path = old_pool_path
+                steps[0]["valid_players_pool"] = {"id": new_pool_id, "v": new_pool_hash}
+
+                new_pool_path = os.path.join(packs_root, "_pools", f"{new_pool_id}.json")
+                orig_new_pool = None
+                if os.path.isfile(new_pool_path):
+                    with open(new_pool_path, "rb") as f_existing:
+                        orig_new_pool = f_existing.read()
+                pool_writes.append((new_pool_path, new_pool_bytes, orig_new_pool))
+
+                new_name_path = os.path.join(pools_root, f"{new_name_pool_id}.json")
+                orig_new_name = None
+                if os.path.isfile(new_name_path):
+                    with open(new_name_path, "rb") as f_existing:
+                        orig_new_name = f_existing.read()
+                pool_writes.append((new_name_path, new_name_pool_bytes, orig_new_name))
+
+                puzzle_pools = list(manifest.get("puzzle_pools") or [])
+                if found_global_idx < len(puzzle_pools):
+                    puzzle_pools[found_global_idx] = new_pool_id
+                manifest["puzzle_pools"] = puzzle_pools
+
+                pools_map = dict(manifest.get("pools") or {})
+                pools_map[new_pool_id] = new_pool_hash
+                if old_pool_id and old_pool_id != new_pool_id and old_pool_id not in puzzle_pools:
+                    pools_map.pop(old_pool_id, None)
+                manifest["pools"] = dict(sorted(pools_map.items()))
+
+    if not data_changed and not pool_changed:
+        return (
+            True,
+            f"Already present in {found_chunk_path} [{gid} {raw_puzzle_id}] {field}",
+        )
+
+    # Recompute compact chunk bytes, chunk hash, and manifest version hash
+    new_chunk_bytes = _serialize_compact_pack_json(chunk_payload)
+    new_chunk_hash = _short_sha256_pack(new_chunk_bytes)
+    chunk_hashes[found_chunk_idx] = new_chunk_hash
+    manifest["chunks"] = chunk_hashes
+
+    manifest_core = {k: v for k, v in manifest.items() if k != "version"}
+    new_version = _short_sha256_pack(_serialize_compact_pack_json(manifest_core))
+    new_manifest = {**manifest_core, "version": new_version}
+    new_manifest_bytes = _serialize_compact_pack_json(new_manifest)
+
+    effective_review_ledger_path = review_ledger_path
+    if effective_review_ledger_path is None and league_packs_root is None:
+        effective_review_ledger_path = DEFAULT_APPROVED_LEAGUE_REVIEW_LEDGER_PATH
+
+    review_ledger_entry = None
+    if effective_review_ledger_path:
+        now_iso = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        review_ledger_entry = {
+            "gameId": gid,
+            "puzzleId": raw_puzzle_id,
+            "field": raw_field,
+            "current": curr,
+            "correct": corr,
+            "applied_at": now_iso,
+        }
+        if step_filter is not None:
+            review_ledger_entry["stepNumber"] = step_filter
+        if table_filter is not None:
+            review_ledger_entry["tableNumber"] = table_filter
+        if explicit_player_name:
+            review_ledger_entry["playerName"] = explicit_player_name
+        if item.get("rowIndex") is not None:
+            review_ledger_entry["rowIndex"] = item.get("rowIndex")
+
+    review_ledger_changed = False
+    original_review_ledger_bytes = None
+    written_pool_records = []
+
+    def _rollback_league_review_writes():
+        _atomic_write_bytes(found_chunk_path, original_chunk_bytes)
+        _atomic_write_bytes(manifest_path, original_manifest_bytes)
+        for p_path, orig_bytes in written_pool_records:
+            if orig_bytes is None:
+                if os.path.exists(p_path):
+                    try:
+                        os.unlink(p_path)
+                    except OSError:
+                        pass
+            else:
+                _atomic_write_bytes(p_path, orig_bytes)
+        if review_ledger_changed and effective_review_ledger_path:
+            if original_review_ledger_bytes is None:
+                if os.path.exists(effective_review_ledger_path):
+                    try:
+                        os.unlink(effective_review_ledger_path)
+                    except OSError:
+                        pass
+            else:
+                _atomic_write_bytes(effective_review_ledger_path, original_review_ledger_bytes)
+
+    try:
+        for p_path, p_bytes, orig_bytes in pool_writes:
+            os.makedirs(os.path.dirname(os.path.abspath(p_path)), exist_ok=True)
+            _atomic_write_bytes(p_path, p_bytes)
+            written_pool_records.append((p_path, orig_bytes))
+        _atomic_write_bytes(found_chunk_path, new_chunk_bytes)
+        _atomic_write_bytes(manifest_path, new_manifest_bytes)
+        if effective_review_ledger_path and review_ledger_entry is not None:
+            review_ledger_changed, original_review_ledger_bytes = (
+                record_approved_league_review_ledger_entry(
+                    review_ledger_entry, ledger_path=effective_review_ledger_path
+                )
+            )
+        errors = validate_patched_league_pack_entry(
+            gid,
+            slug,
+            raw_id,
+            found_chunk_path,
+            manifest_path,
+            found_chunk_idx,
+            found_puzzle_idx,
+            found_global_idx,
+            league_packs_root=packs_root,
+            name_pools_dir=pools_root,
+            skip_override_player_check=True,
+        )
+    except Exception as exc:
+        _rollback_league_review_writes()
+        return (
+            False,
+            f"Deterministic re-validation crashed after League Mode review (rolled back): {type(exc).__name__}: {exc}",
+        )
+
+    if errors:
+        _rollback_league_review_writes()
+        return (
+            False,
+            f"Deterministic re-validation failed after League Mode review (rolled back): {errors[0]}",
+        )
+
+    if (
+        replaced_old_pool_id
+        and replaced_old_pool_path
+        and not _is_league_player_chain_pool_referenced(packs_root, replaced_old_pool_id)
+    ):
+        try:
+            os.unlink(replaced_old_pool_path)
+        except FileNotFoundError:
+            pass
+
+    return (
+        True,
+        f"Updated {found_chunk_path} [{gid} {raw_puzzle_id}] {field}",
     )
 
 
