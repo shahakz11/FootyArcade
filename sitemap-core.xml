@@ -4,7 +4,7 @@
   <!-- English Pages -->
   <url>
     <loc>https://playmaker.best/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/"/>
@@ -14,7 +14,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/top_transfers.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/top_transfers.html"/>
@@ -24,7 +24,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/transfer_destination.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/transfer_destination.html"/>
@@ -34,7 +34,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/top_scorers.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/top_scorers.html"/>
@@ -44,7 +44,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/club_connect.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/club_connect.html"/>
@@ -54,7 +54,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/player_chain.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html"/>
@@ -64,7 +64,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/played_with.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/played_with.html"/>
@@ -74,7 +74,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/passport_fc.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/passport_fc.html"/>
@@ -84,7 +84,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/this_and_that.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/this_and_that.html"/>
@@ -94,7 +94,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/anyone_but.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html"/>
@@ -104,7 +104,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/linem_up.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/linem_up.html"/>
@@ -114,7 +114,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/teammates.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html"/>
@@ -124,7 +124,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/games/more_or_less.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/more_or_less.html"/>
@@ -136,7 +136,7 @@
   <!-- English League Hubs & Evergreen Guides -->
   <url>
     <loc>https://playmaker.best/leagues/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/"/>
@@ -145,70 +145,77 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/premier-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/premier-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/premier-league/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/la-liga/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/la-liga/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/la-liga/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/champions-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/champions-league/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/serie-a/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/serie-a/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/serie-a/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/bundesliga/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/bundesliga/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/bundesliga/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/ligue-1/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/ligue-1/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/ligue-1/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/mundial/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-do-mundo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/world-cup/"/>
   </url>
   <url>
     <loc>https://playmaker.best/leagues/brasileirao/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/"/>
@@ -218,7 +225,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/copa-libertadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/"/>
@@ -228,7 +235,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/"/>
@@ -237,7 +244,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/football-wordle-games/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/football-wordle-games/"/>
@@ -246,7 +253,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/how-to-play/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/how-to-play/"/>
@@ -255,7 +262,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/transfer-trivia-fact-check/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
@@ -264,7 +271,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/more-or-less-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/more-or-less-strategy/"/>
@@ -273,7 +280,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/transfer-destination-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-destination-strategy/"/>
@@ -282,7 +289,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/linem-up-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/linem-up-strategy/"/>
@@ -291,7 +298,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/top-transfers-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-transfers-strategy/"/>
@@ -300,7 +307,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/club-connect-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/club-connect-strategy/"/>
@@ -309,7 +316,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/player-chain-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/player-chain-strategy/"/>
@@ -318,7 +325,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/teammates-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/teammates-strategy/"/>
@@ -327,7 +334,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/top-scorers-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-scorers-strategy/"/>
@@ -336,7 +343,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/this-and-that-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/this-and-that-strategy/"/>
@@ -345,7 +352,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/played-with-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/played-with-strategy/"/>
@@ -354,7 +361,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/passport-fc-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/passport-fc-strategy/"/>
@@ -363,7 +370,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/anyone-but-strategy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/anyone-but-strategy/"/>
@@ -372,7 +379,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/daily-football-trivia-alternatives/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/daily-football-trivia-alternatives/"/>
@@ -381,7 +388,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/2-player-football-trivia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/2-player-football-trivia/"/>
@@ -390,7 +397,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/guides/football-trivia-mistakes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/football-trivia-mistakes/"/>
@@ -399,7 +406,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
@@ -408,7 +415,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
@@ -417,7 +424,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/awards/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
@@ -426,7 +433,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/real-madrid/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/real-madrid/"/>
@@ -435,7 +442,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/barcelona/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/barcelona/"/>
@@ -444,7 +451,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/arsenal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/arsenal/"/>
@@ -453,7 +460,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/manchester-united/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-united/"/>
@@ -462,7 +469,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/liverpool/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/liverpool/"/>
@@ -471,7 +478,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/bayern-munich/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayern-munich/"/>
@@ -480,7 +487,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/ac-milan/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ac-milan/"/>
@@ -489,7 +496,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/juventus/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/juventus/"/>
@@ -498,7 +505,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/chelsea/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/chelsea/"/>
@@ -507,7 +514,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/manchester-city/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-city/"/>
@@ -516,7 +523,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/paris-saint-germain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/paris-saint-germain/"/>
@@ -525,7 +532,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/inter-milan/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/inter-milan/"/>
@@ -534,7 +541,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/atletico-madrid/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/atletico-madrid/"/>
@@ -543,7 +550,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/borussia-dortmund/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/borussia-dortmund/"/>
@@ -552,7 +559,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/tottenham-hotspur/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/tottenham-hotspur/"/>
@@ -561,7 +568,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/ajax/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ajax/"/>
@@ -570,7 +577,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/roma/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/roma/"/>
@@ -579,7 +586,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/napoli/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/napoli/"/>
@@ -588,7 +595,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/benfica/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/benfica/"/>
@@ -598,7 +605,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/porto/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/porto/"/>
@@ -608,7 +615,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/sporting-cp/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/sporting-cp/"/>
@@ -618,7 +625,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/as-monaco/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/as-monaco/"/>
@@ -627,7 +634,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/aston-villa/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/aston-villa/"/>
@@ -636,7 +643,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/bayer-leverkusen/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayer-leverkusen/"/>
@@ -645,7 +652,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/galatasaray/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/galatasaray/"/>
@@ -654,7 +661,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/lyon/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/lyon/"/>
@@ -663,7 +670,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/newcastle-united/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/newcastle-united/"/>
@@ -672,7 +679,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/sevilla/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/sevilla/"/>
@@ -681,7 +688,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/celtic/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/celtic/"/>
@@ -690,7 +697,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/west-ham-united/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/west-ham-united/"/>
@@ -699,7 +706,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/valencia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/valencia/"/>
@@ -708,7 +715,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/psv-eindhoven/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/psv-eindhoven/"/>
@@ -717,7 +724,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/marseille/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/marseille/"/>
@@ -726,7 +733,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/villarreal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/villarreal/"/>
@@ -735,7 +742,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/lazio/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/lazio/"/>
@@ -744,7 +751,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/fiorentina/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/fiorentina/"/>
@@ -753,7 +760,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/everton/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/everton/"/>
@@ -762,7 +769,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/palmeiras/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/palmeiras/"/>
@@ -772,7 +779,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/river-plate/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/river-plate/"/>
@@ -781,7 +788,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/clubs/flamengo/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/flamengo/"/>
@@ -791,7 +798,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/brazil/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/brazil/"/>
@@ -801,7 +808,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/france/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/france/"/>
@@ -810,7 +817,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/england/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/england/"/>
@@ -819,7 +826,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/germany/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/germany/"/>
@@ -828,7 +835,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/argentina/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/argentina/"/>
@@ -837,7 +844,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/uruguay/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/uruguay/"/>
@@ -846,7 +853,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/spain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/spain/"/>
@@ -855,7 +862,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/italy/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/italy/"/>
@@ -864,7 +871,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/mexico/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/mexico/"/>
@@ -873,7 +880,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/colombia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/colombia/"/>
@@ -882,7 +889,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/usa/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/usa/"/>
@@ -891,7 +898,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/portugal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/portugal/"/>
@@ -901,7 +908,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/netherlands/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/netherlands/"/>
@@ -910,7 +917,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/croatia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/croatia/"/>
@@ -919,7 +926,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/belgium/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/belgium/"/>
@@ -928,7 +935,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/nations/morocco/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/morocco/"/>
@@ -937,16 +944,17 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/europa-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/"/>
   </url>
   <url>
     <loc>https://playmaker.best/awards/ballon-dor/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
@@ -955,7 +963,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/awards/champions-league-winners/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
@@ -964,7 +972,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/awards/world-cup-winners/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
@@ -973,7 +981,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/play/pass-and-play/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/pass-and-play/"/>
@@ -982,7 +990,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/play/online-challenge/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/online-challenge/"/>
@@ -991,7 +999,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/play/practice/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/practice/"/>
@@ -1000,7 +1008,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/club-connect/"/>
@@ -1009,7 +1017,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/top-transfers/"/>
@@ -1018,7 +1026,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/top-scorers/"/>
@@ -1027,7 +1035,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/linem-up/"/>
@@ -1036,7 +1044,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/this-and-that/"/>
@@ -1045,7 +1053,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/player-chain/"/>
@@ -1054,7 +1062,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/transfer-destination/"/>
@@ -1063,7 +1071,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/played-with/"/>
@@ -1072,7 +1080,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/teammates/"/>
@@ -1081,7 +1089,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/passport-fc/"/>
@@ -1090,7 +1098,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/anyone-but/"/>
@@ -1099,7 +1107,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/premier-league/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/more-or-less/"/>
@@ -1108,7 +1116,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/club-connect/"/>
@@ -1117,7 +1125,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/top-transfers/"/>
@@ -1126,7 +1134,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/top-scorers/"/>
@@ -1135,7 +1143,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/linem-up/"/>
@@ -1144,7 +1152,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/this-and-that/"/>
@@ -1153,7 +1161,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/player-chain/"/>
@@ -1162,7 +1170,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/transfer-destination/"/>
@@ -1171,7 +1179,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/played-with/"/>
@@ -1180,7 +1188,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/teammates/"/>
@@ -1189,7 +1197,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/passport-fc/"/>
@@ -1198,7 +1206,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/anyone-but/"/>
@@ -1207,7 +1215,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/la-liga/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/more-or-less/"/>
@@ -1216,7 +1224,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/club-connect/"/>
@@ -1225,7 +1233,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/top-transfers/"/>
@@ -1234,7 +1242,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/top-scorers/"/>
@@ -1243,7 +1251,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/linem-up/"/>
@@ -1252,7 +1260,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/this-and-that/"/>
@@ -1261,7 +1269,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/player-chain/"/>
@@ -1270,7 +1278,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/transfer-destination/"/>
@@ -1279,7 +1287,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/played-with/"/>
@@ -1288,7 +1296,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/teammates/"/>
@@ -1297,7 +1305,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/passport-fc/"/>
@@ -1306,7 +1314,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/anyone-but/"/>
@@ -1315,7 +1323,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/champions-league/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/more-or-less/"/>
@@ -1324,7 +1332,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/club-connect/"/>
@@ -1333,7 +1341,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/top-transfers/"/>
@@ -1342,7 +1350,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/top-scorers/"/>
@@ -1351,7 +1359,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/linem-up/"/>
@@ -1360,7 +1368,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/this-and-that/"/>
@@ -1369,7 +1377,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/player-chain/"/>
@@ -1378,7 +1386,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/transfer-destination/"/>
@@ -1387,7 +1395,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/played-with/"/>
@@ -1396,7 +1404,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/teammates/"/>
@@ -1405,7 +1413,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/passport-fc/"/>
@@ -1414,7 +1422,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/anyone-but/"/>
@@ -1423,7 +1431,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/europa-league/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/more-or-less/"/>
@@ -1432,7 +1440,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/top-transfers/"/>
@@ -1441,7 +1449,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/top-scorers/"/>
@@ -1450,7 +1458,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/linem-up/"/>
@@ -1459,7 +1467,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/this-and-that/"/>
@@ -1468,7 +1476,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/player-chain/"/>
@@ -1477,7 +1485,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/transfer-destination/"/>
@@ -1486,7 +1494,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/played-with/"/>
@@ -1495,7 +1503,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/teammates/"/>
@@ -1504,7 +1512,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/passport-fc/"/>
@@ -1513,7 +1521,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/anyone-but/"/>
@@ -1522,7 +1530,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/world-cup/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/more-or-less/"/>
@@ -1531,7 +1539,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/club-connect/"/>
@@ -1540,7 +1548,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/top-transfers/"/>
@@ -1549,7 +1557,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/top-scorers/"/>
@@ -1558,7 +1566,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/linem-up/"/>
@@ -1567,7 +1575,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/this-and-that/"/>
@@ -1576,7 +1584,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/player-chain/"/>
@@ -1585,7 +1593,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/transfer-destination/"/>
@@ -1594,7 +1602,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/played-with/"/>
@@ -1603,7 +1611,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/teammates/"/>
@@ -1612,7 +1620,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/passport-fc/"/>
@@ -1621,7 +1629,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/anyone-but/"/>
@@ -1630,7 +1638,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/serie-a/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/more-or-less/"/>
@@ -1639,7 +1647,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/club-connect/"/>
@@ -1648,7 +1656,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/top-transfers/"/>
@@ -1657,7 +1665,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/top-scorers/"/>
@@ -1666,7 +1674,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/linem-up/"/>
@@ -1675,7 +1683,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/this-and-that/"/>
@@ -1684,7 +1692,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/player-chain/"/>
@@ -1693,7 +1701,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/transfer-destination/"/>
@@ -1702,7 +1710,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/played-with/"/>
@@ -1711,7 +1719,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/teammates/"/>
@@ -1720,7 +1728,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/passport-fc/"/>
@@ -1729,7 +1737,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/anyone-but/"/>
@@ -1738,7 +1746,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/bundesliga/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/more-or-less/"/>
@@ -1747,7 +1755,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/club-connect/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/club-connect/"/>
@@ -1756,7 +1764,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/top-transfers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/top-transfers/"/>
@@ -1765,7 +1773,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/top-scorers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/top-scorers/"/>
@@ -1774,7 +1782,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/linem-up/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/linem-up/"/>
@@ -1783,7 +1791,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/this-and-that/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/this-and-that/"/>
@@ -1792,7 +1800,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/player-chain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/player-chain/"/>
@@ -1801,7 +1809,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/transfer-destination/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/transfer-destination/"/>
@@ -1810,7 +1818,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/played-with/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/played-with/"/>
@@ -1819,7 +1827,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/teammates/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/teammates/"/>
@@ -1828,7 +1836,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/passport-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/passport-fc/"/>
@@ -1837,7 +1845,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/anyone-but/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/anyone-but/"/>
@@ -1846,7 +1854,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/leagues/ligue-1/more-or-less/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/more-or-less/"/>
@@ -1855,7 +1863,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/trivia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
@@ -1864,7 +1872,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/answers/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/"/>
@@ -1875,7 +1883,7 @@
   <!-- Spanish Pages -->
   <url>
     <loc>https://playmaker.best/es/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/"/>
@@ -1885,7 +1893,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/top_transfers.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/top_transfers.html"/>
@@ -1895,7 +1903,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/transfer_destination.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/transfer_destination.html"/>
@@ -1905,7 +1913,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/top_scorers.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/top_scorers.html"/>
@@ -1915,7 +1923,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/club_connect.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/club_connect.html"/>
@@ -1925,7 +1933,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/player_chain.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html"/>
@@ -1935,7 +1943,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/played_with.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/played_with.html"/>
@@ -1945,7 +1953,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/passport_fc.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/passport_fc.html"/>
@@ -1955,7 +1963,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/this_and_that.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/this_and_that.html"/>
@@ -1965,7 +1973,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/anyone_but.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html"/>
@@ -1975,7 +1983,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/linem_up.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/linem_up.html"/>
@@ -1985,7 +1993,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/teammates.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html"/>
@@ -1995,7 +2003,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/games/more_or_less.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/more_or_less.html"/>
@@ -2007,7 +2015,7 @@
   <!-- Spanish League Hubs & Evergreen Guides -->
   <url>
     <loc>https://playmaker.best/es/ligas/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/"/>
@@ -2016,70 +2024,77 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/premier-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/premier-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/premier-league/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/la-liga/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/la-liga/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/la-liga/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/champions-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/champions-league/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/serie-a/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/serie-a/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/serie-a/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/bundesliga/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/bundesliga/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/bundesliga/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/ligue-1/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/ligue-1/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/ligue-1/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/mundial/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-do-mundo/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/world-cup/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/brasileirao/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/"/>
@@ -2089,7 +2104,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/copa-libertadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/"/>
@@ -2099,7 +2114,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/"/>
@@ -2108,7 +2123,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/juegos-wordle-futbol/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/football-wordle-games/"/>
@@ -2117,7 +2132,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/como-jugar/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/how-to-play/"/>
@@ -2126,7 +2141,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/verificacion-datos-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
@@ -2135,7 +2150,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/more-or-less-strategy/"/>
@@ -2144,7 +2159,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-destination-strategy/"/>
@@ -2153,7 +2168,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/linem-up-strategy/"/>
@@ -2162,7 +2177,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-transfers-strategy/"/>
@@ -2171,7 +2186,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/club-connect-strategy/"/>
@@ -2180,7 +2195,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/player-chain-strategy/"/>
@@ -2189,7 +2204,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/teammates-strategy/"/>
@@ -2198,7 +2213,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-scorers-strategy/"/>
@@ -2207,7 +2222,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/this-and-that-strategy/"/>
@@ -2216,7 +2231,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/played-with-strategy/"/>
@@ -2225,7 +2240,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/passport-fc-strategy/"/>
@@ -2234,7 +2249,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/estrategia-cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/anyone-but-strategy/"/>
@@ -2243,7 +2258,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/daily-football-trivia-alternatives/"/>
@@ -2252,7 +2267,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/trivia-futbol-2-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/2-player-football-trivia/"/>
@@ -2261,7 +2276,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/errores-trivia-futbol/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/football-trivia-mistakes/"/>
@@ -2270,7 +2285,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
@@ -2279,7 +2294,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
@@ -2288,7 +2303,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/premios/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/"/>
@@ -2297,7 +2312,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/real-madrid/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/real-madrid/"/>
@@ -2306,7 +2321,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/barcelona/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/barcelona/"/>
@@ -2315,7 +2330,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/arsenal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/arsenal/"/>
@@ -2324,7 +2339,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/manchester-united/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-united/"/>
@@ -2333,7 +2348,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/liverpool/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/liverpool/"/>
@@ -2342,7 +2357,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/bayern-munich/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayern-munich/"/>
@@ -2351,7 +2366,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/ac-milan/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ac-milan/"/>
@@ -2360,7 +2375,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/juventus/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/juventus/"/>
@@ -2369,7 +2384,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/chelsea/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/chelsea/"/>
@@ -2378,7 +2393,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/manchester-city/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/manchester-city/"/>
@@ -2387,7 +2402,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/paris-saint-germain/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/paris-saint-germain/"/>
@@ -2396,7 +2411,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/inter-milan/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/inter-milan/"/>
@@ -2405,7 +2420,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/atletico-madrid/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/atletico-madrid/"/>
@@ -2414,7 +2429,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/borussia-dortmund/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/borussia-dortmund/"/>
@@ -2423,7 +2438,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/tottenham-hotspur/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/tottenham-hotspur/"/>
@@ -2432,7 +2447,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/ajax/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/ajax/"/>
@@ -2441,7 +2456,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/roma/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/roma/"/>
@@ -2450,7 +2465,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/napoli/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/napoli/"/>
@@ -2459,7 +2474,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/benfica/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/benfica/"/>
@@ -2469,7 +2484,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/porto/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/porto/"/>
@@ -2479,7 +2494,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/sporting-cp/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/sporting-cp/"/>
@@ -2489,7 +2504,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/as-monaco/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/as-monaco/"/>
@@ -2498,7 +2513,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/aston-villa/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/aston-villa/"/>
@@ -2507,7 +2522,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/bayer-leverkusen/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/bayer-leverkusen/"/>
@@ -2516,7 +2531,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/galatasaray/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/galatasaray/"/>
@@ -2525,7 +2540,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/lyon/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/lyon/"/>
@@ -2534,7 +2549,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/newcastle-united/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/newcastle-united/"/>
@@ -2543,7 +2558,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/sevilla/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/sevilla/"/>
@@ -2552,7 +2567,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/celtic/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/celtic/"/>
@@ -2561,7 +2576,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/west-ham-united/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/west-ham-united/"/>
@@ -2570,7 +2585,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/valencia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/valencia/"/>
@@ -2579,7 +2594,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/psv-eindhoven/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/psv-eindhoven/"/>
@@ -2588,7 +2603,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/marseille/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/marseille/"/>
@@ -2597,7 +2612,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/villarreal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/villarreal/"/>
@@ -2606,7 +2621,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/lazio/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/lazio/"/>
@@ -2615,7 +2630,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/fiorentina/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/fiorentina/"/>
@@ -2624,7 +2639,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/everton/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/everton/"/>
@@ -2633,7 +2648,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/palmeiras/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/palmeiras/"/>
@@ -2643,7 +2658,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/river-plate/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/river-plate/"/>
@@ -2652,7 +2667,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/flamengo/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/flamengo/"/>
@@ -2662,7 +2677,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/brasil/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/brazil/"/>
@@ -2672,7 +2687,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/francia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/france/"/>
@@ -2681,7 +2696,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/inglaterra/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/england/"/>
@@ -2690,7 +2705,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/alemania/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/germany/"/>
@@ -2699,7 +2714,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/argentina/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/argentina/"/>
@@ -2708,7 +2723,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/uruguay/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/uruguay/"/>
@@ -2717,7 +2732,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/espana/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/spain/"/>
@@ -2726,7 +2741,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/italia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/italy/"/>
@@ -2735,7 +2750,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/mexico/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/mexico/"/>
@@ -2744,7 +2759,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/colombia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/colombia/"/>
@@ -2753,7 +2768,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/estados-unidos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/usa/"/>
@@ -2762,7 +2777,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/portugal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/portugal/"/>
@@ -2772,7 +2787,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/paises-bajos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/netherlands/"/>
@@ -2781,7 +2796,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/croacia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/croatia/"/>
@@ -2790,7 +2805,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/belgica/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/belgium/"/>
@@ -2799,7 +2814,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/selecciones/marruecos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/morocco/"/>
@@ -2808,16 +2823,17 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/europa-league/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/premios/balon-de-oro/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/ballon-dor/"/>
@@ -2826,7 +2842,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/premios/ganadores-champions-league/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/champions-league-winners/"/>
@@ -2835,7 +2851,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/premios/ganadores-mundial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/awards/world-cup-winners/"/>
@@ -2844,7 +2860,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/jugar/pasa-y-juega/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/pass-and-play/"/>
@@ -2853,7 +2869,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/jugar/reto-online/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/online-challenge/"/>
@@ -2862,7 +2878,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/jugar/practica/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/play/practice/"/>
@@ -2871,7 +2887,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/club-connect/"/>
@@ -2880,7 +2896,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/top-transfers/"/>
@@ -2889,7 +2905,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/top-scorers/"/>
@@ -2898,7 +2914,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/linem-up/"/>
@@ -2907,7 +2923,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/this-and-that/"/>
@@ -2916,7 +2932,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/player-chain/"/>
@@ -2925,7 +2941,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/transfer-destination/"/>
@@ -2934,7 +2950,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/played-with/"/>
@@ -2943,7 +2959,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/teammates/"/>
@@ -2952,7 +2968,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/passport-fc/"/>
@@ -2961,7 +2977,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/anyone-but/"/>
@@ -2970,7 +2986,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/more-or-less/"/>
@@ -2979,7 +2995,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/club-connect/"/>
@@ -2988,7 +3004,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/top-transfers/"/>
@@ -2997,7 +3013,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/top-scorers/"/>
@@ -3006,7 +3022,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/linem-up/"/>
@@ -3015,7 +3031,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/this-and-that/"/>
@@ -3024,7 +3040,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/player-chain/"/>
@@ -3033,7 +3049,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/transfer-destination/"/>
@@ -3042,7 +3058,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/played-with/"/>
@@ -3051,7 +3067,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/teammates/"/>
@@ -3060,7 +3076,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/passport-fc/"/>
@@ -3069,7 +3085,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/anyone-but/"/>
@@ -3078,7 +3094,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/la-liga/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/more-or-less/"/>
@@ -3087,7 +3103,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/club-connect/"/>
@@ -3096,7 +3112,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/top-transfers/"/>
@@ -3105,7 +3121,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/top-scorers/"/>
@@ -3114,7 +3130,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/linem-up/"/>
@@ -3123,7 +3139,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/this-and-that/"/>
@@ -3132,7 +3148,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/player-chain/"/>
@@ -3141,7 +3157,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/transfer-destination/"/>
@@ -3150,7 +3166,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/played-with/"/>
@@ -3159,7 +3175,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/teammates/"/>
@@ -3168,7 +3184,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/passport-fc/"/>
@@ -3177,7 +3193,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/anyone-but/"/>
@@ -3186,7 +3202,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/champions-league/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/more-or-less/"/>
@@ -3195,7 +3211,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/club-connect/"/>
@@ -3204,7 +3220,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/top-transfers/"/>
@@ -3213,7 +3229,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/top-scorers/"/>
@@ -3222,7 +3238,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/linem-up/"/>
@@ -3231,7 +3247,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/this-and-that/"/>
@@ -3240,7 +3256,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/player-chain/"/>
@@ -3249,7 +3265,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/transfer-destination/"/>
@@ -3258,7 +3274,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/played-with/"/>
@@ -3267,7 +3283,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/teammates/"/>
@@ -3276,7 +3292,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/passport-fc/"/>
@@ -3285,7 +3301,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/anyone-but/"/>
@@ -3294,7 +3310,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/europa-league/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/more-or-less/"/>
@@ -3303,7 +3319,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/top-transfers/"/>
@@ -3312,7 +3328,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/top-scorers/"/>
@@ -3321,7 +3337,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/linem-up/"/>
@@ -3330,7 +3346,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/this-and-that/"/>
@@ -3339,7 +3355,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/player-chain/"/>
@@ -3348,7 +3364,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/transfer-destination/"/>
@@ -3357,7 +3373,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/played-with/"/>
@@ -3366,7 +3382,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/teammates/"/>
@@ -3375,7 +3391,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/passport-fc/"/>
@@ -3384,7 +3400,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/anyone-but/"/>
@@ -3393,7 +3409,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/mundial/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/more-or-less/"/>
@@ -3402,7 +3418,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/club-connect/"/>
@@ -3411,7 +3427,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/top-transfers/"/>
@@ -3420,7 +3436,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/top-scorers/"/>
@@ -3429,7 +3445,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/linem-up/"/>
@@ -3438,7 +3454,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/this-and-that/"/>
@@ -3447,7 +3463,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/player-chain/"/>
@@ -3456,7 +3472,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/transfer-destination/"/>
@@ -3465,7 +3481,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/played-with/"/>
@@ -3474,7 +3490,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/teammates/"/>
@@ -3483,7 +3499,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/passport-fc/"/>
@@ -3492,7 +3508,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/anyone-but/"/>
@@ -3501,7 +3517,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/serie-a/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/more-or-less/"/>
@@ -3510,7 +3526,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/club-connect/"/>
@@ -3519,7 +3535,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/top-transfers/"/>
@@ -3528,7 +3544,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/top-scorers/"/>
@@ -3537,7 +3553,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/linem-up/"/>
@@ -3546,7 +3562,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/this-and-that/"/>
@@ -3555,7 +3571,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/player-chain/"/>
@@ -3564,7 +3580,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/transfer-destination/"/>
@@ -3573,7 +3589,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/played-with/"/>
@@ -3582,7 +3598,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/teammates/"/>
@@ -3591,7 +3607,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/passport-fc/"/>
@@ -3600,7 +3616,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/anyone-but/"/>
@@ -3609,7 +3625,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/bundesliga/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/more-or-less/"/>
@@ -3618,7 +3634,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/conexion-de-clubes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/club-connect/"/>
@@ -3627,7 +3643,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/top-fichajes/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/top-transfers/"/>
@@ -3636,7 +3652,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/maximos-goleadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/top-scorers/"/>
@@ -3645,7 +3661,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/once-inicial/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/linem-up/"/>
@@ -3654,7 +3670,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/esto-y-aquello/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/this-and-that/"/>
@@ -3663,7 +3679,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/cadena-de-jugadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/player-chain/"/>
@@ -3672,7 +3688,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/destino-de-fichaje/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/transfer-destination/"/>
@@ -3681,7 +3697,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/jugo-con/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/played-with/"/>
@@ -3690,7 +3706,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/companeros/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/teammates/"/>
@@ -3699,7 +3715,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/pasaporte-fc/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/passport-fc/"/>
@@ -3708,7 +3724,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/cualquiera-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/anyone-but/"/>
@@ -3717,7 +3733,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/ligas/ligue-1/mas-o-menos/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/more-or-less/"/>
@@ -3726,7 +3742,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/trivia/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
@@ -3735,7 +3751,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/respuestas/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/"/>
@@ -3746,7 +3762,7 @@
   <!-- Portuguese (PT-BR) Core Pilot Pages -->
   <url>
     <loc>https://playmaker.best/pt/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/"/>
@@ -3756,7 +3772,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/top_transfers.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/top_transfers.html"/>
@@ -3766,7 +3782,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/transfer_destination.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/transfer_destination.html"/>
@@ -3776,7 +3792,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/top_scorers.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/top_scorers.html"/>
@@ -3786,7 +3802,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/club_connect.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/club_connect.html"/>
@@ -3796,7 +3812,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/player_chain.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html"/>
@@ -3806,7 +3822,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/played_with.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/played_with.html"/>
@@ -3816,7 +3832,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/passport_fc.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/passport_fc.html"/>
@@ -3826,7 +3842,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/this_and_that.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/this_and_that.html"/>
@@ -3836,7 +3852,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/anyone_but.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html"/>
@@ -3846,7 +3862,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/linem_up.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/linem_up.html"/>
@@ -3856,7 +3872,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/teammates.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html"/>
@@ -3866,7 +3882,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/games/more_or_less.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/more_or_less.html"/>
@@ -3875,8 +3891,78 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/more_or_less.html"/>
   </url>
   <url>
+    <loc>https://playmaker.best/pt/ligas/premier-league/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/premier-league/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/premier-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/premier-league/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/premier-league/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/la-liga/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/la-liga/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/la-liga/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/la-liga/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/la-liga/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/champions-league/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/champions-league/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/champions-league/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/serie-a/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/serie-a/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/serie-a/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/serie-a/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/serie-a/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/bundesliga/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/bundesliga/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/bundesliga/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/bundesliga/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/bundesliga/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/ligue-1/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/ligue-1/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/ligue-1/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/ligue-1/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/ligue-1/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/copa-do-mundo/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/mundial/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/copa-do-mundo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/world-cup/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/pt/ligas/brasileirao/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/brasileirao/"/>
@@ -3886,7 +3972,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/ligas/copa-libertadores/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/copa-libertadores/"/>
@@ -3896,7 +3982,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/clubes/benfica/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/benfica/"/>
@@ -3906,7 +3992,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/clubes/porto/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/porto/"/>
@@ -3916,7 +4002,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/clubes/sporting-cp/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/sporting-cp/"/>
@@ -3926,7 +4012,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/clubes/palmeiras/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/palmeiras/"/>
@@ -3936,7 +4022,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/clubes/flamengo/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/flamengo/"/>
@@ -3946,7 +4032,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/selecoes/brasil/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/brazil/"/>
@@ -3956,7 +4042,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/selecoes/portugal/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/portugal/"/>
@@ -3964,11 +4050,21 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/portugal/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/portugal/"/>
   </url>
+  <url>
+    <loc>https://playmaker.best/pt/ligas/europa-league/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/europa-league/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/europa-league/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/ligas/europa-league/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/europa-league/"/>
+  </url>
 
   <!-- Legal / Trust -->
   <url>
     <loc>https://playmaker.best/about.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/about.html"/>
@@ -3978,7 +4074,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/about.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/about.html"/>
@@ -3988,7 +4084,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/about.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/about.html"/>
@@ -3998,7 +4094,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/contact.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/contact.html"/>
@@ -4008,7 +4104,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/contact.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/contact.html"/>
@@ -4018,7 +4114,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/contact.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/contact.html"/>
@@ -4028,7 +4124,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/report-bug.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/report-bug.html"/>
@@ -4038,7 +4134,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/report-bug.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/report-bug.html"/>
@@ -4048,7 +4144,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/report-bug.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/report-bug.html"/>
@@ -4088,7 +4184,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/privacy.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -4098,7 +4194,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/privacy.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -4108,7 +4204,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/privacy.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -4118,7 +4214,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/terms.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>
@@ -4128,7 +4224,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/terms.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>
@@ -4138,7 +4234,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/pt/terms.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>
