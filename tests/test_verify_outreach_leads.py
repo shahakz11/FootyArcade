@@ -44,10 +44,10 @@ def _make_valid_row(
 ) -> dict[str, str]:
     slug = verifier.normalize_prospect_slug(company)
     if is_spanish:
-        url = f"https://playmaker.best/es/?utm_source={slug}&utm_medium=outreach_email&utm_campaign=partner_outreach_es"
+        url = f"https://playmaker.best/es/?utm_source={slug}&utm_medium=email&utm_campaign=partner_outreach_es"
         body = f"Hola equipo,\n\nPrueba Playmaker en {url}\n\n{verifier.OUTREACH_OPTOUT_ES}"
     else:
-        url = f"https://playmaker.best/?utm_source={slug}&utm_medium=outreach_email&utm_campaign=partner_outreach_en"
+        url = f"https://playmaker.best/?utm_source={slug}&utm_medium=email&utm_campaign=partner_outreach_en"
         body = f"Hi team,\n\nTry Playmaker at {url}\n\n{verifier.OUTREACH_OPTOUT_EN}"
     return {
         "Status": "READY",
@@ -114,7 +114,7 @@ class TestVerifyOutreachLeadsOffline(unittest.TestCase):
         bad = _make_valid_row("Broken Lead", "not-an-email")
         bad["Status"] = "DRAFT"
         bad["Email Body"] = (
-            "Check https://playmaker.best/?utm_source=broken_lead&utm_medium=outreach_email&utm_campaign=partner_outreach_en"
+            "Check https://playmaker.best/?utm_source=broken_lead&utm_medium=email&utm_campaign=partner_outreach_en"
         )
         es = [_make_valid_row("Valid ES", "hola@valides.example", is_spanish=True)]
         report = verifier.validate_offline_rows([bad], es, min_en=1, min_es=1)
@@ -2523,7 +2523,7 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
             "Subject": "Parceria Playmaker",
             "Email Body": (
                 "Confira: https://playmaker.best/leagues/brasileirao/"
-                "?utm_source=portal_br&utm_medium=outreach_email&utm_campaign=partner_outreach_pt\n\n"
+                "?utm_source=portal_br&utm_medium=email&utm_campaign=partner_outreach_pt\n\n"
                 f"{verifier.OUTREACH_OPTOUT_PT}"
             ),
         }
@@ -2532,6 +2532,19 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
         )
         self.assertFalse(report.ok)
         self.assertTrue(any("must target a /pt/ route" in err for err in report.errors))
+
+    def test_rejects_non_standard_utm_medium_on_new_leads(self):
+        legacy = _make_valid_row("Legacy Media", "editor@legacymedia.example")
+        legacy["Email Body"] = legacy["Email Body"].replace(
+            "utm_medium=email", "utm_medium=outreach_email"
+        )
+        es = [_make_valid_row("Valid ES", "hola@valides.example", is_spanish=True)]
+        report = verifier.validate_offline_rows([legacy], es, min_en=1, min_es=1)
+        self.assertFalse(report.ok)
+        self.assertTrue(
+            any("utm_medium='outreach_email', expected 'email'" in err for err in report.errors),
+            f"Expected utm_medium='email' validation error, got: {report.errors}",
+        )
 
 
 if __name__ == "__main__":

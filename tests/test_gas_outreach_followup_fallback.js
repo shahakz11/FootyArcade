@@ -932,13 +932,13 @@ function runTests() {
       assert.strictEqual(enFollowUp.opts.replyTo, 'alex@playmaker.best');
       assert.ok(
         enFollowUp.body.includes(
-          'https://playmaker.best/?utm_source=due_en_partner&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=followup_7d'
+          'https://playmaker.best/?utm_source=due_en_partner&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=followup_7d'
         ),
         'EN follow-up must contain full UTM-tagged Playmaker URL'
       );
       assert.ok(
         enFollowUp.body.includes(
-          'https://playmaker.best/marketing.html?utm_source=due_en_partner&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=followup_7d_press_kit'
+          'https://playmaker.best/marketing.html?utm_source=due_en_partner&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=followup_7d_press_kit'
         ),
         'EN follow-up must contain UTM-tagged English press kit URL'
       );
@@ -965,13 +965,13 @@ function runTests() {
       assert.strictEqual(esFollowUp.opts.replyTo, 'alex@playmaker.best');
       assert.ok(
         esFollowUp.body.includes(
-          'https://playmaker.best/es/?utm_source=socio_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
+          'https://playmaker.best/es/?utm_source=socio_es&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
         ),
         'ES follow-up must contain full UTM-tagged Playmaker /es/ URL'
       );
       assert.ok(
         esFollowUp.body.includes(
-          'https://playmaker.best/es/marketing.html?utm_source=socio_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d_press_kit'
+          'https://playmaker.best/es/marketing.html?utm_source=socio_es&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=followup_7d_press_kit'
         ),
         'ES follow-up must contain UTM-tagged Spanish press kit URL'
       );
@@ -1039,7 +1039,7 @@ function runTests() {
         'Twitter DM',
         'https://x.com/footycreator',
         'Collab',
-        'Try Playmaker here: https://playmaker.best/?utm_source=footy_creator&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero',
+        'Try Playmaker here: https://playmaker.best/?utm_source=footy_creator&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=hero',
         '',
         'Hard bounce',
         '',
@@ -1087,7 +1087,7 @@ function runTests() {
         'Web Contact',
         'https://diariogol.es/contacto',
         'Asunto',
-        'Prueba Playmaker: https://playmaker.best/es/?utm_source=diario_gol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=cta',
+        'Prueba Playmaker: https://playmaker.best/es/?utm_source=diario_gol&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=cta',
         '',
         'Bounce 550',
         '',
@@ -1120,13 +1120,13 @@ function runTests() {
     assert.strictEqual(dmEntry.channelType, 'social_dm');
     assert.ok(dmEntry.copyText.includes('utm_source=footy_creator'));
     assert.ok(
-      dmEntry.playmakerUrl.includes('utm_medium=outreach_social_dm'),
-      'Social DM fallback must rewrite utm_medium to outreach_social_dm'
+      dmEntry.playmakerUrl.includes('utm_medium=organic_social'),
+      'Social DM fallback must rewrite utm_medium to organic_social'
     );
     assert.strictEqual(
-      dmEntry.playmakerUrl.includes('utm_medium=outreach_email'),
+      dmEntry.playmakerUrl.includes('utm_medium=email'),
       false,
-      'Social DM fallback must not retain utm_medium=outreach_email'
+      'Social DM fallback must not retain utm_medium=email'
     );
     assert.strictEqual(dmEntry.subject, '');
 
@@ -1135,8 +1135,8 @@ function runTests() {
     assert.ok(webEnEntry.copyText.startsWith('Subject: '));
     assert.ok(webEnEntry.playmakerUrl.includes('utm_source=matchday_blog'));
     assert.ok(
-      webEnEntry.playmakerUrl.includes('utm_medium=outreach_web_form'),
-      'Synthesized web form fallback must emit utm_medium=outreach_web_form'
+      webEnEntry.playmakerUrl.includes('utm_medium=referral'),
+      'Synthesized web form fallback must emit utm_medium=referral'
     );
 
     const webEsEntry = summaryRes.items.find((i) => i.company === 'Diario Gol');
@@ -1145,8 +1145,8 @@ function runTests() {
     assert.ok(webEsEntry.copyText.startsWith('Asunto: '));
     assert.ok(webEsEntry.copyText.includes('utm_source=diario_gol'));
     assert.ok(
-      webEsEntry.playmakerUrl.includes('utm_medium=outreach_web_form'),
-      'Spanish web form fallback must rewrite utm_medium to outreach_web_form'
+      webEsEntry.playmakerUrl.includes('utm_medium=referral'),
+      'Spanish web form fallback must rewrite utm_medium to referral'
     );
 
     // 4a-ii: Spanish social DM & web form fallback copy must use neutral ustedes (zero Castilian vosotros)
@@ -1157,11 +1157,11 @@ function runTests() {
       fallbackChannel: 'Instagram DM',
       fallbackUrl: 'https://instagram.com/futboltotallatam',
       emailBody:
-        'Prueba: https://playmaker.best/es/?utm_source=futbol_total_latam&utm_medium=outreach_email&utm_campaign=partner_outreach_es',
+        'Prueba: https://playmaker.best/es/?utm_source=futbol_total_latam&utm_medium=email&utm_campaign=partner_outreach_es',
       isSpanish: true,
     });
     assert.strictEqual(dmEsCopy.channelType, 'social_dm');
-    assert.ok(dmEsCopy.playmakerUrl.includes('utm_medium=outreach_social_dm'));
+    assert.ok(dmEsCopy.playmakerUrl.includes('utm_medium=organic_social'));
     assert.strictEqual(
       vosotrosRe.test(dmEsCopy.copyText),
       false,
@@ -1202,7 +1202,7 @@ function runTests() {
       fallbackChannel: 'X DM',
       fallbackUrl: 'https://x.com/footycreator',
       emailBody:
-        'Try: https://playmaker.best/?utm_source=footy_creator&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+        'Try: https://playmaker.best/?utm_source=footy_creator&utm_medium=email&utm_campaign=partner_outreach_en',
       isSpanish: false,
     });
     assert.ok(dmEnCopy.copyText.includes(`${enLeagueHubCount} League Hubs`));
@@ -1215,7 +1215,7 @@ function runTests() {
       fallbackChannel: 'Web Contact',
       fallbackUrl: 'https://matchdayblog.com/contact',
       emailBody:
-        'Try: https://playmaker.best/?utm_source=matchday_blog&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+        'Try: https://playmaker.best/?utm_source=matchday_blog&utm_medium=email&utm_campaign=partner_outreach_en',
       isSpanish: false,
     });
     assert.ok(webEnCopy.copyText.includes(`${enLeagueHubCount} League Hubs`));
@@ -1238,11 +1238,11 @@ function runTests() {
       fallbackChannel: 'Instagram DM',
       fallbackUrl: 'https://instagram.com/trivela',
       emailBody:
-        'Confira: https://playmaker.best/pt/ligas/brasileirao/?utm_source=trivela&utm_medium=outreach_email&utm_campaign=partner_outreach_pt',
+        'Confira: https://playmaker.best/pt/ligas/brasileirao/?utm_source=trivela&utm_medium=email&utm_campaign=partner_outreach_pt',
       language: 'pt',
     });
     assert.strictEqual(dmPtCopy.channelType, 'social_dm');
-    assert.ok(dmPtCopy.playmakerUrl.includes('utm_medium=outreach_social_dm'));
+    assert.ok(dmPtCopy.playmakerUrl.includes('utm_medium=organic_social'));
     assert.ok(dmPtCopy.playmakerUrl.includes('/pt/'));
     assert.ok(dmPtCopy.copyText.includes(`${enLeagueHubCount} Hubs de Liga`));
     assert.ok(dmPtCopy.copyText.includes(`${enAwardHubCount} Hubs de Premiações`));
@@ -1257,14 +1257,14 @@ function runTests() {
     assert.ok(followUpPt.includes('partner_outreach_pt'));
     assert.ok(followUpPt.includes('LGPD'));
 
-    // Default email UTM builder must remain outreach_email
+    // Default email UTM builder must remain email
     const defaultEmailUrl = sandbox.buildPlaymakerUtmUrl(
       '/',
       'The Athletic',
       'partner_outreach_en',
       'hero'
     );
-    assert.ok(defaultEmailUrl.includes('utm_medium=outreach_email'));
+    assert.ok(defaultEmailUrl.includes('utm_medium=email'));
 
     // 4b: sendWeeklyFallbackDigest emails active user grouped EN & ES digest
     const digestRes = sandbox.sendWeeklyFallbackDigest();
@@ -1685,7 +1685,7 @@ function runTests() {
       );
       assert.ok(
         enMail.body.includes(
-          'https://playmaker.best/?utm_source=editor_footyblog_com&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=followup_7d'
+          'https://playmaker.best/?utm_source=editor_footyblog_com&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=followup_7d'
         ),
         'EN empty-company follow-up must derive utm_source from recipient'
       );
@@ -1704,7 +1704,7 @@ function runTests() {
       );
       assert.ok(
         esMail.body.includes(
-          'https://playmaker.best/es/?utm_source=redaccion_diariogol_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
+          'https://playmaker.best/es/?utm_source=redaccion_diariogol_es&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
         ),
         'ES empty-company follow-up must derive utm_source from recipient'
       );
@@ -3836,7 +3836,7 @@ function runTests() {
           'Medio Deportivo',
           '',
           'Propuesta Playmaker para Fútbol Al Día',
-          'Hola equipo, prueba: https://playmaker.best/es/?utm_source=futbol_al_dia&utm_medium=outreach_email&utm_campaign=partner_outreach_es',
+          'Hola equipo, prueba: https://playmaker.best/es/?utm_source=futbol_al_dia&utm_medium=email&utm_campaign=partner_outreach_es',
           '2026-12-20T10:00:00.000Z',
           'Sin correo público verificado',
         ],
@@ -3849,7 +3849,7 @@ function runTests() {
           'Pitchside Pod',
           'BOUNCED',
           'X DM',
-          'Try Playmaker: https://playmaker.best/?utm_source=pitchside_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+          'Try Playmaker: https://playmaker.best/?utm_source=pitchside_pod&utm_medium=email&utm_campaign=partner_outreach_en',
         ],
       ]);
       const { sandbox } = loadSandbox({
@@ -3873,8 +3873,8 @@ function runTests() {
       assert.strictEqual(esItem.notes, 'Sin correo público verificado');
       assert.ok(
         esItem.playmakerUrl.includes('utm_source=futbol_al_dia') &&
-          esItem.playmakerUrl.includes('utm_medium=outreach_web_form'),
-        'Spanish Email Body in col F must still supply UTM URL rewritten to outreach_web_form'
+          esItem.playmakerUrl.includes('utm_medium=referral'),
+        'Spanish Email Body in col F must still supply UTM URL rewritten to referral'
       );
 
       const enItem = collected.items.find((i) => i.company === 'Pitchside Pod');
@@ -3891,7 +3891,7 @@ function runTests() {
       assert.strictEqual(enItem.channelType, 'social_dm');
       assert.ok(
         enItem.playmakerUrl.includes('utm_source=pitchside_pod') &&
-          enItem.playmakerUrl.includes('utm_medium=outreach_social_dm')
+          enItem.playmakerUrl.includes('utm_medium=organic_social')
       );
     }
 
@@ -3907,7 +3907,7 @@ function runTests() {
           'Web Contact',
           'https://canonical.example/contact',
           'Subject',
-          'Play: https://playmaker.best/?utm_source=canonical_fc&utm_medium=outreach_email',
+          'Play: https://playmaker.best/?utm_source=canonical_fc&utm_medium=email',
           '2026-12-21T09:00:00.000Z',
           '550 user unknown',
         ],
@@ -3942,7 +3942,7 @@ function runTests() {
           'Web Form',
           'https://cornerflag.example/contact',
           'Pitch',
-          'Try https://playmaker.best/?utm_source=corner_flag&utm_medium=outreach_email',
+          'Try https://playmaker.best/?utm_source=corner_flag&utm_medium=email',
           '',
           'No public email',
           '',
