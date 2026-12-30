@@ -114,6 +114,8 @@ def format_reconciliation_summary(response: dict[str, Any]) -> str:
         if isinstance(steps.get("dirtyProspectCleanup"), dict)
         else {}
     )
+    en = steps.get("englishSetup") if isinstance(steps.get("englishSetup"), dict) else {}
+    es = steps.get("spanishSetup") if isinstance(steps.get("spanishSetup"), dict) else {}
     pt = steps.get("portugueseSetup") if isinstance(steps.get("portugueseSetup"), dict) else {}
     fallback = (
         steps.get("fallbackQueueRefresh")
@@ -135,7 +137,31 @@ def format_reconciliation_summary(response: dict[str, Any]) -> str:
             f"totalMutations=`{int(spanish.get('totalMutations', 0))}` |"
         ),
         (
-            "| 2. Dirty Prospect Cleanup | "
+            "| 2. English Tab Setup (`Outreach - English`) | "
+            f"tabCreated=`{bool(en.get('tabCreated'))}`, "
+            f"added=`{int(en.get('added', 0))}`, "
+            f"updated=`{int(en.get('updated', 0))}`, "
+            f"preserved=`{int(en.get('preserved', 0))}`, "
+            f"totalLeads=`{int(en.get('totalLeads', 0))}` |"
+        ),
+        (
+            "| 3. Spanish Tab Setup (`Outreach - Spanish`) | "
+            f"tabCreated=`{bool(es.get('tabCreated'))}`, "
+            f"added=`{int(es.get('added', 0))}`, "
+            f"updated=`{int(es.get('updated', 0))}`, "
+            f"preserved=`{int(es.get('preserved', 0))}`, "
+            f"totalLeads=`{int(es.get('totalLeads', 0))}` |"
+        ),
+        (
+            "| 4. Portuguese Tab Setup (`Outreach - Portuguese`) | "
+            f"tabCreated=`{bool(pt.get('tabCreated'))}`, "
+            f"added=`{int(pt.get('added', 0))}`, "
+            f"updated=`{int(pt.get('updated', 0))}`, "
+            f"preserved=`{int(pt.get('preserved', 0))}`, "
+            f"totalLeads=`{int(pt.get('totalLeads', 0))}` |"
+        ),
+        (
+            "| 5. Dirty Prospect Cleanup | "
             f"scanned=`{int(cleanup.get('scannedRows', 0))}`, "
             f"protectedSkipped=`{int(cleanup.get('protectedSkipped', 0))}`, "
             f"repaired=`{int(cleanup.get('repaired', 0))}`, "
@@ -144,15 +170,7 @@ def format_reconciliation_summary(response: dict[str, Any]) -> str:
             f"unchanged=`{int(cleanup.get('unchanged', 0))}` |"
         ),
         (
-            "| 3. Portuguese Tab Setup (`Outreach - Portuguese`) | "
-            f"tabCreated=`{bool(pt.get('tabCreated'))}`, "
-            f"added=`{int(pt.get('added', 0))}`, "
-            f"updated=`{int(pt.get('updated', 0))}`, "
-            f"preserved=`{int(pt.get('preserved', 0))}`, "
-            f"totalLeads=`{int(pt.get('totalLeads', 0))}` |"
-        ),
-        (
-            "| 4. Fallback Queue Refresh (`Fallback Queue`) | "
+            "| 6. Fallback Queue Refresh (`Fallback Queue`) | "
             f"written=`{bool(fallback.get('written'))}`, "
             f"total=`{int(fallback.get('total', 0))}`, "
             f"bounced=`{int(fallback.get('bouncedCount', 0))}`, "
