@@ -454,6 +454,7 @@ jobs:
           fi
           if [ "$UPLOAD_VISUAL_ARTIFACTS" = "true" ]; then
             export VISUAL_RUBRIC_ARTIFACT_DIR="$VISUAL_RUBRIC_TEMP_DIR"
+            export PY_TEST_JOBS="${PY_TEST_JOBS:-2}"
           fi
           python3 scripts/run_unittest.py --fail-on-skip --shard-tests "${target_list[@]}"
 

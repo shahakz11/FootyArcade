@@ -208,6 +208,16 @@ COMPETITION_CANONICAL_ALIASES = {
     "coppa italia": ["coppa-italia", "italian cup"],
     "coupe de france": ["coupe-de-france", "french cup"],
     "nations league": ["uefa nations league", "international"],
+    "afc asian cup": ["asian cup", "afc-asian-cup"],
+    "concacaf gold cup": ["gold cup", "concacaf-gold-cup"],
+    "afcon": ["africa cup of nations", "caf afcon", "copa africana de naciones"],
+    "brasileirao": ["brasileirão", "campeonato brasileiro", "serie a brazil", "brazilian serie a"],
+    "copa libertadores": ["conmebol libertadores", "libertadores"],
+    "argentine primera division": [
+        "argentine primera división",
+        "liga profesional",
+        "primera division argentina",
+    ],
 }
 
 # Domestic cups do not have dedicated competition-level entries in daily_scorers_games.csv;
@@ -224,6 +234,9 @@ DOMESTIC_CUP_FALLBACK_LEAGUE = {
 INTERNATIONAL_COMPETITIONS = {
     "international",
     "nations league",
+    "afc asian cup",
+    "concacaf gold cup",
+    "afcon",
 }
 
 # Deterministic competition-to-clubs fallback mapping (canonical names from all_clubs.json)
@@ -414,6 +427,25 @@ COMPETITION_FALLBACK_CLUBS = {
         "Lille",
         "Nice",
     ),
+    "copa libertadores": (
+        "Flamengo",
+        "Palmeiras",
+        "River Plate",
+        "Boca Juniors",
+        "São Paulo",
+        "Corinthians",
+        "Atlético-MG",
+        "Grêmio",
+        "Internacional",
+        "Santos",
+        "Botafogo",
+        "Fluminense",
+        "Cruzeiro",
+        "Vasco Da Gama",
+        "Racing Club",
+        "Independiente",
+        "San Lorenzo",
+    ),
 }
 
 try:
@@ -444,18 +476,18 @@ except ImportError:
 
 try:
     from scripts.sync_fixtures_calendar import (
+        EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
         HOOK_PT_MAP as HOOK_PT_MAP,
-        TOP_TEAMS as _SYNC_TOP_TEAMS,
         generate_hook_es,
         generate_hook_pt,
         normalize_club_name as _canonical_club_display,
     )
 except ImportError:
     from sync_fixtures_calendar import (
+        EUROPEAN_TOP_TEAMS as _SYNC_EUROPEAN_TOP_TEAMS,
         HOOK_ES_MAP as HOOK_ES_MAP,
         HOOK_PT_MAP as HOOK_PT_MAP,
-        TOP_TEAMS as _SYNC_TOP_TEAMS,
         generate_hook_es,
         generate_hook_pt,
         normalize_club_name as _canonical_club_display,
@@ -2897,9 +2929,14 @@ def build_schedule_ledger(
         if day_fixtures:
             prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
             if len(prepared_fixtures) > 1:
+                latam_comps = {"brasileirao", "copa libertadores", "argentine primera division"}
+                preserve_non_latam_lead = prepared_fixtures[0]["canon_comp"] not in latam_comps
                 prepared_fixtures = sorted(
                     prepared_fixtures,
-                    key=_fixture_alignment_score,
+                    key=lambda prep: (
+                        0 if (preserve_non_latam_lead and prep["canon_comp"] in latam_comps) else 1,
+                        _fixture_alignment_score(prep),
+                    ),
                     reverse=True,
                 )
             active_prep = prepared_fixtures[0]
@@ -2917,11 +2954,22 @@ def build_schedule_ledger(
             canon_chosen = active_prep["canon_chosen"]
             canon_alt = active_prep["canon_alt"]
 
+            # Competition-affiliated fallback clubs for milestone dates (empty home/away clubs)
+            is_milestone = bool(
+                not is_international and not canon_chosen and not canon_alt and canon_comp
+            )
+            latam_comps = {"brasileirao", "copa libertadores", "argentine primera division"}
             # Build ordered secondary colliding-fixture clubs and derby pairs from remaining fixtures
             seen_sec_clubs = {c for c in (canon_chosen, canon_alt) if c}
             seen_sec_derbies = {derby_key} if derby_key else set()
             for sec_prep in prepared_fixtures[1:]:
                 if sec_prep["is_international"]:
+                    continue
+                if (
+                    is_milestone
+                    and canon_comp not in latam_comps
+                    and sec_prep["canon_comp"] in latam_comps
+                ):
                     continue
                 sec_dk = sec_prep["derby_key"]
                 if sec_dk and sec_dk not in seen_sec_derbies:
@@ -2935,10 +2983,6 @@ def build_schedule_ledger(
                         seen_sec_clubs.add(sec_canon)
                         secondary_matchday_clubs.append((sec_raw, sec_canon))
 
-            # Competition-affiliated fallback clubs for milestone dates (empty home/away clubs)
-            is_milestone = bool(
-                not is_international and not canon_chosen and not canon_alt and canon_comp
-            )
             if is_milestone:
                 seen_ms_clubs = set()
                 for raw_ms_club in COMPETITION_FALLBACK_CLUBS.get(canon_comp, ()):
@@ -3395,7 +3439,14 @@ def build_schedule_ledger(
         def select_first_valid(game_id, candidates, target_club=None, is_matchday=True):
             best_key = None
             best_p = None
+            g_cycle = game_meta_map.get(game_id, {}).get("cycle_days", 0)
             for orig_idx, p in enumerate(candidates):
+                if (
+                    g_cycle > 0
+                    and _puzzle_cycle_window_uses(game_id, p, day_idx, g_cycle)
+                    >= MAX_SINGLE_PUZZLE_REPEATS_PER_CYCLE
+                ):
+                    continue
                 if not is_puzzle_valid(
                     game_id,
                     p,
@@ -4391,7 +4442,7 @@ def audit_cross_csv_aliases_and_coverage(base_dir=None, fixtures_map=None, metad
 
     top_team_keys = {
         canonicalize_club_name(_canonical_club_display(c) if _canonical_club_display else c)
-        for c in _SYNC_TOP_TEAMS
+        for c in _SYNC_EUROPEAN_TOP_TEAMS
     }
     tat_clubs = meta.get("this_and_that_club_puzzles", {})
     if tat_clubs:
