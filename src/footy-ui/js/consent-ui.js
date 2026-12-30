@@ -24,12 +24,53 @@ function _syncBannerMetrics(ctx, banner) {
   _setMetrics(heightPx, true);
 }
 
+function _isDialogOpen() {
+  return Boolean(runtimeState._footyDialog?.isOpen?.());
+}
+
 function _clearBannerMetrics(ctx) {
   _setMetrics(0, false);
   if (ctx._resizeHandler && typeof window !== 'undefined') {
     window.removeEventListener?.('resize', ctx._resizeHandler);
     ctx._resizeHandler = null;
   }
+  if (ctx._dialogChangeHandler && typeof window !== 'undefined') {
+    window.removeEventListener?.('footy:dialog-change', ctx._dialogChangeHandler);
+    ctx._dialogChangeHandler = null;
+  }
+  ctx._explicitBannerOpen = false;
+}
+
+function _syncDialogVisibility(ctx, banner) {
+  if (!banner || ctx._hideTimer) return;
+  if (_isDialogOpen()) {
+    if (!ctx._explicitBannerOpen && !banner.classList?.contains?.('hidden')) {
+      banner.classList?.add?.('hidden');
+      banner.setAttribute?.('data-fa-dialog-hidden', '1');
+      _setMetrics(0, false);
+    }
+    return;
+  }
+  ctx._explicitBannerOpen = false;
+  if (banner.getAttribute?.('data-fa-dialog-hidden') === '1') {
+    banner.removeAttribute?.('data-fa-dialog-hidden');
+    if (ctx.getConsent?.() === null) {
+      banner.classList?.remove?.('hidden');
+      _syncBannerMetrics(ctx, banner);
+    }
+  }
+}
+
+function _bindDialogSync(ctx) {
+  if (typeof window === 'undefined' || !window.addEventListener) return;
+  if (ctx._dialogChangeHandler) {
+    window.removeEventListener?.('footy:dialog-change', ctx._dialogChangeHandler);
+  }
+  ctx._dialogChangeHandler = () => {
+    const liveBanner = $id(BANNER_ID);
+    if (liveBanner) _syncDialogVisibility(ctx, liveBanner);
+  };
+  window.addEventListener('footy:dialog-change', ctx._dialogChangeHandler);
 }
 
 function _focusNoScroll(el) {
@@ -50,14 +91,25 @@ function _focusAndScrollBanner(banner, opts) {
 
 export function showConsentBanner(ctx, options = {}) {
   const opts = options || {};
+  const isExplicit = Boolean(opts.focus);
   const existing = $id(BANNER_ID);
   if (existing) {
     if (ctx._hideTimer) {
       clearTimeout(ctx._hideTimer);
       ctx._hideTimer = null;
     }
+    if (isExplicit) {
+      ctx._explicitBannerOpen = true;
+      existing.removeAttribute?.('data-fa-dialog-hidden');
+      existing.classList?.remove?.('hidden');
+    }
     existing.style.opacity = '';
     existing.style.transform = '';
+    _bindDialogSync(ctx);
+    if (!isExplicit && _isDialogOpen()) {
+      _syncDialogVisibility(ctx, existing);
+      return;
+    }
     _syncBannerMetrics(ctx, existing);
     _focusAndScrollBanner(existing, opts);
     return;
@@ -84,17 +136,26 @@ export function showConsentBanner(ctx, options = {}) {
     `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="${btnCls} bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
     `<button id="fa-consent-accept" type="button" class="${btnCls} bg-accent text-black hover:brightness-110 active:scale-95 shadow-lg shadow-accent/20">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
+  if (isExplicit) ctx._explicitBannerOpen = true;
   document.body?.appendChild?.(banner);
+  _bindDialogSync(ctx);
 
-  _syncBannerMetrics(ctx, banner);
+  const deferForDialog = !isExplicit && _isDialogOpen();
+  if (deferForDialog) {
+    _syncDialogVisibility(ctx, banner);
+  } else {
+    _syncBannerMetrics(ctx, banner);
+  }
   const syncLive = () => {
     const liveBanner = $id(BANNER_ID);
-    if (liveBanner) _syncBannerMetrics(ctx, liveBanner);
+    if (liveBanner && !liveBanner.classList?.contains?.('hidden')) {
+      _syncBannerMetrics(ctx, liveBanner);
+    }
   };
   banner.addEventListener?.(
     'animationend',
     () => {
-      if (!ctx._hideTimer && $id(BANNER_ID) === banner) {
+      if (!ctx._hideTimer && $id(BANNER_ID) === banner && !banner.classList?.contains?.('hidden')) {
         _syncBannerMetrics(ctx, banner);
       }
     },
@@ -110,7 +171,7 @@ export function showConsentBanner(ctx, options = {}) {
   $id('fa-consent-accept')?.addEventListener('click', () => ctx.setConsent('granted'));
   $id('fa-consent-decline')?.addEventListener('click', () => ctx.setConsent('denied'));
 
-  _focusAndScrollBanner(banner, opts);
+  if (!deferForDialog) _focusAndScrollBanner(banner, opts);
 }
 
 export function hideConsentBanner(ctx) {

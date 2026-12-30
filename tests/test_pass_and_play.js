@@ -1836,6 +1836,16 @@ async function runTests() {
           if (ch?.id) byId.set(ch.id, ch);
           return origAppend(ch);
         };
+        const origInsertBefore = el.insertBefore?.bind(el);
+        el.insertBefore = (ch, ref) => {
+          if (ch?.id) byId.set(ch.id, ch);
+          if (origInsertBefore) return origInsertBefore(ch, ref);
+          ch.parentNode = el;
+          const idx = el.children.indexOf(ref);
+          if (idx >= 0) el.children.splice(idx, 0, ch);
+          else el.children.push(ch);
+          return ch;
+        };
         if (id) byId.set(id, el);
         return el;
       }
@@ -1843,8 +1853,10 @@ async function runTests() {
       htpModal.classList.add('hidden');
       const htpBtn = mkEl('button', 'how-to-play-btn');
       htpBtn.closest = (sel) => (sel === '#how-to-play-btn' ? htpBtn : null);
+      const guessPanel = mkEl('div', 'fa-guess-panel');
       const body = mkEl('body');
       body.appendChild(htpBtn);
+      body.appendChild(guessPanel);
       body.appendChild(htpModal);
       const rafQueue = [];
       const docClickListeners = [];
@@ -1923,6 +1935,7 @@ async function runTests() {
       return {
         winMock,
         htpModal,
+        getInlineStrip: () => docMock.getElementById('fa-inline-rule-strip'),
         clickHtpBtn: () => {
           docClickListeners.forEach((fn) => fn({ target: htpBtn }));
           htpBtn.click();
@@ -1930,20 +1943,29 @@ async function runTests() {
       };
     }
 
-    // Fresh solo visit auto-opens #how-to-play-modal
+    // Fresh solo visit keeps #how-to-play-modal closed and mounts non-blocking #fa-inline-rule-strip
     const soloBoot = bootFootyUiForOnboardingTest({ search: '' });
     assert.strictEqual(
       soloBoot.htpModal.classList.contains('hidden'),
-      false,
-      'Solo first visit without ?mode=pass-and-play must still auto-open #how-to-play-modal'
+      true,
+      'Solo first visit must NOT auto-open blocking #how-to-play-modal'
+    );
+    assert(
+      soloBoot.getInlineStrip(),
+      'Solo first visit without ?mode=pass-and-play must mount #fa-inline-rule-strip'
     );
 
-    // Pass & Play visit suppresses auto-open, while manual #how-to-play-btn click still works
+    // Pass & Play visit suppresses the inline rule strip, while manual #how-to-play-btn click still works
     const pnpBoot = bootFootyUiForOnboardingTest({ search: '?mode=pass-and-play' });
     assert.strictEqual(
       pnpBoot.htpModal.classList.contains('hidden'),
       true,
-      '?mode=pass-and-play must suppress auto-opening #how-to-play-modal'
+      '?mode=pass-and-play must keep #how-to-play-modal closed'
+    );
+    assert.strictEqual(
+      pnpBoot.getInlineStrip(),
+      null,
+      '?mode=pass-and-play must suppress auto-mounting #fa-inline-rule-strip'
     );
     pnpBoot.clickHtpBtn();
     assert.strictEqual(
@@ -1952,12 +1974,17 @@ async function runTests() {
       'Manual #how-to-play-btn click must still open #how-to-play-modal during Pass & Play'
     );
 
-    // Open FootyDialog suppresses auto-open even without ?mode=pass-and-play
+    // Open FootyDialog suppresses the inline rule strip even without ?mode=pass-and-play
     const dialogOpenBoot = bootFootyUiForOnboardingTest({ search: '', preOpenDialog: true });
     assert.strictEqual(
       dialogOpenBoot.htpModal.classList.contains('hidden'),
       true,
-      'canAuto() must skip auto-opening #how-to-play-modal when another FootyDialog is already open'
+      'canAuto() must keep #how-to-play-modal closed when another FootyDialog is already open'
+    );
+    assert.strictEqual(
+      dialogOpenBoot.getInlineStrip(),
+      null,
+      'canAuto() must skip mounting #fa-inline-rule-strip when another FootyDialog is already open'
     );
   }
 

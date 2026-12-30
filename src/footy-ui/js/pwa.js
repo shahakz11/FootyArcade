@@ -210,7 +210,12 @@ function handleDialogChange() {
   pendingSettleTimer = setTimeout(() => {
     pendingSettleTimer = null;
     if (!pendingBannerDisplay) return;
-    if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+    if (
+      isAppInstalled() ||
+      isPWADismissedRecently() ||
+      !_isAutoEligible() ||
+      $id('fa-pwa-banner-wrap')
+    ) {
       pendingBannerDisplay = false;
       return;
     }

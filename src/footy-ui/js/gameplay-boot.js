@@ -10,9 +10,10 @@ import { D, isInteractiveControlDisabled, isPassAndPlayActive, trackEvent } from
 
 function detectGameStart(e) {
   if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
-  if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
   const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
   if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
+  runtimeState._dismissInlineRuleStrip?.('game_start');
+  if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
   const c = FootyConsent.getConsent();
   if (c === 'denied' || (c === null && runtimeState._qgs)) return;
   trackEvent('game_start');
