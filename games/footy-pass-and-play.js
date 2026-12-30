@@ -2164,6 +2164,7 @@
     );
     hideEl(document.getElementById('fa-league-mode-bar'));
     hideEl(document.getElementById('fa-oc-lobby-btn'));
+    hideEl(document.getElementById('fa-game-matchday-pill'));
     hideEl(document.getElementById('give-up-btn'));
     hideEl(document.getElementById('pnp-trigger-btn'));
     setTriggerActive(true);
