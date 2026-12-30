@@ -32,7 +32,7 @@ const PRECACHE_ASSETS = [
   './games/chunks/chunk-PEZZML72.js',
   './games/chunks/chunk-TGEPGGV4.js',
   './games/chunks/chunk-W6CXWXHT.js',
-  './games/chunks/delegated-analytics-7ESALL44.js',
+  './games/chunks/delegated-analytics-UR3WKJBY.js',
   './games/chunks/header-overflow-IHT6U3B6.js',
   './games/footy-lobby.min.js?v=181',
   './games/footy-sfx.min.js?v=181',
