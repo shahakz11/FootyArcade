@@ -1809,7 +1809,7 @@ Object.defineProperty(navigator, 'clipboard', {
 
         nick = page.locator("#fa-lb-deeplink-nick")
         nick.wait_for(state="visible", timeout=10000)
-        self.assertNotIn("league=", page.url)
+        self.assertIn("league=K7P9M2", page.url)
 
         # Type into #fa-lb-deeplink-nick while metadata + global daily GETs are still in flight
         nick.focus()
@@ -1830,6 +1830,7 @@ Object.defineProperty(navigator, 'clipboard', {
             }""",
             timeout=5000,
         )
+        self.assertNotIn("league=", page.url)
         self.assertEqual(nick.input_value(), "Striker99")
         self.assertEqual(page.evaluate("() => document.activeElement?.id"), "fa-lb-deeplink-nick")
         self.assertIn(
