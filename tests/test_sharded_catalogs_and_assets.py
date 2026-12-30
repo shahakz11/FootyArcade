@@ -976,6 +976,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             ".fa-consent-banner{",
             ".fa-footer-links{",
             ".fa-faq-item[open]{",
+            ".fa-rollover-banner{",
+            ".fa-support-status--ok{",
         ):
             self.assertNotIn(
                 deferred_selector,
@@ -1025,6 +1027,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             ".fa-dropdown-listbox{",
             ".fa-dropdown-row{",
             ".fa-wrong-badge{",
+            ".fa-outcome-badge{",
             ".fa-leaderboard-table button:focus-visible{",
             "#hint-pos-btn,",
         ):
@@ -1099,6 +1102,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             ".fa-daily-strip{",
             ".fa-daily-strip-main{",
             ".fa-lobby-game-card{",
+            ".fa-offline-pill{",
         ):
             self.assertIn(
                 critical_strip_selector,
