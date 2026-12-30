@@ -2944,6 +2944,101 @@ async function runTests() {
         `Expected ${tiedLang === 'es' ? 'TÚ' : 'YOU'} badge on pinned tied player row`
       );
     }
+
+    // 7. Unified 90px rank pill width for 4-character ranks (#100+) across Open Challenge & Global Leaderboard
+    const createPosFactory = () => {
+      return (w, h) => {
+        const textPositions = [];
+        const ctx = {
+          fillStyle: '',
+          strokeStyle: '',
+          lineWidth: 1,
+          font: '',
+          textAlign: 'left',
+          textBaseline: 'alphabetic',
+          save: () => {},
+          restore: () => {},
+          beginPath: () => {},
+          closePath: () => {},
+          moveTo: () => {},
+          lineTo: () => {},
+          quadraticCurveTo: () => {},
+          arc: () => {},
+          fill: () => {},
+          stroke: () => {},
+          fillRect: () => {},
+          strokeRect: () => {},
+          fillText: (text, x, y) => {
+            textPositions.push({ text: String(text), x, y });
+          },
+          measureText: (text) => ({ width: String(text).length * 14 }),
+          createLinearGradient: () => ({ addColorStop: () => {} }),
+          createRadialGradient: () => ({ addColorStop: () => {} }),
+        };
+        return {
+          width: w || 0,
+          height: h || 0,
+          getContext: (type) => (type === '2d' ? ctx : null),
+          _textPositions: textPositions,
+        };
+      };
+    };
+
+    const ocRank105 = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 142,
+        challengeId: 'OC7X9K',
+        totalPlayers: 128,
+        entries: [
+          { rank: 1, playerName: 'Diego', scoreText: '10/10', outcome: 'win', solveTimeSec: 42 },
+        ],
+        currentPlayerRow: {
+          rank: 105,
+          playerName: 'Rank105Player',
+          scoreText: '6/10',
+          outcome: 'loss',
+          solveTimeSec: 119,
+          isCurrentPlayer: true,
+        },
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      createPosFactory()
+    );
+    const glRank105 = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'daily',
+        lang: 'en',
+        totalPlayers: 128,
+        maxGames: 12,
+        entries: baseEntries,
+        me: { rank: 105, nickname: 'Rank105Player', gamesCompleted: 8, totalPoints: 740 },
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      createPosFactory()
+    );
+
+    for (const [label, canvasObj] of [
+      ['Open Challenge', ocRank105],
+      ['Global Leaderboard', glRank105],
+    ]) {
+      const rankCall = canvasObj._textPositions.find((p) => p.text === '#105' && p.x < 200);
+      const nameCall = canvasObj._textPositions.find((p) => p.text === 'Rank105Player');
+      assert.ok(rankCall, `${label} must render #105 rank pill`);
+      assert.strictEqual(
+        rankCall.x,
+        155,
+        `${label} #105 rank pill center X must be 96 + 14 + 90/2 = 155 (90px pill)`
+      );
+      assert.ok(nameCall, `${label} must render pinned Rank105Player name`);
+      assert.strictEqual(
+        nameCall.x,
+        212,
+        `${label} player name X after 90px #105 pill must be 96 + 26 + 90 = 212`
+      );
+    }
   }
 
   // 20. Mode-accurate Solo PNG scorecards: teammates (no LIVES) & club_connect (CLUES / MISSED) in EN & ES
