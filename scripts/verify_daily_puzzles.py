@@ -1748,10 +1748,12 @@ def _get_anyone_but_pid_clubs(pid_key, ref_data):
 
 
 def _get_anyone_but_pid_peak_mv(pid_key, ref_data):
-    """Return verified peak market value in EUR for a specific player_id."""
-    cat_mv = float(ref_data.get("by_id", {}).get(pid_key, {}).get("market_value", 0.0) or 0.0)
+    """Return verified peak market value in EUR for a specific player_id (never catalog fame weights)."""
     stats_mv = float(ref_data.get("stats_mv_by_pid", {}).get(pid_key, 0.0) or 0.0)
-    return max(cat_mv, stats_mv)
+    if stats_mv > 0.0:
+        return stats_mv
+    cat_pmv = float(ref_data.get("by_id", {}).get(pid_key, {}).get("peak_market_value") or 0.0)
+    return cat_pmv
 
 
 def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
@@ -2525,6 +2527,8 @@ class PuzzleVerifier:
         custom_entries = []
         collect_ap_name_by_id = len(self.all_players) >= 1000
         ap_name_by_id = {}
+        verified_peak_mv_map = self._load_peak_market_values()
+        unprofiled_synthetic_threshold = 80_000_000
 
         for idx, p in enumerate(self.all_players):
             if not isinstance(p, dict):
@@ -2633,6 +2637,49 @@ class PuzzleVerifier:
                     "player",
                     name,
                 )
+
+            # Tier 1 verified peak_market_value integrity check (must never contradict
+            # data/player_career_stats_summary.json or carry an unprofiled synthetic fame floor)
+            raw_pmv = p.get("peak_market_value")
+            if raw_pmv is not None:
+                pid_str_pmv = str(pid).strip() if pid is not None else ""
+                try:
+                    pmv_val = float(raw_pmv)
+                except (TypeError, ValueError):
+                    pmv_val = None
+                if pmv_val is None or pmv_val <= 0:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json[{idx}] ({pid}): invalid non-positive peak_market_value={raw_pmv!r}",
+                        "player",
+                        name,
+                    )
+                else:
+                    verified_pmv = verified_peak_mv_map.get(pid_str_pmv)
+                    if verified_pmv is not None:
+                        if pmv_val > verified_pmv:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"all_players.json[{idx}] ({pid}, '{name}'): peak_market_value={int(pmv_val)} "
+                                f"contradicts verified Transfermarkt peak_market_value={int(verified_pmv)} "
+                                f"in data/player_career_stats_summary.json",
+                                "player",
+                                name,
+                            )
+                    elif pmv_val >= unprofiled_synthetic_threshold:
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_players.json[{idx}] ({pid}, '{name}'): unprofiled synthetic legend-tier "
+                            f"peak_market_value={int(pmv_val)} (>= {unprofiled_synthetic_threshold})",
+                            "player",
+                            name,
+                        )
 
             # Canonical player_id validation & duplicate check
             is_numeric_pid = is_numeric_entity_id(pid)
@@ -6099,13 +6146,24 @@ class PuzzleVerifier:
                                 excluded_player,
                             )
                         ex_peak_mv = _get_anyone_but_pid_peak_mv(norm_ex_pid_key, ref_data)
-                        if ex_peak_mv < thresh_eur_ex:
+                        if ex_peak_mv <= 0:
                             self.log_issue(
                                 "anyone_but",
                                 puzzle_num,
                                 "ERROR",
                                 f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
-                                f"(player_id={excluded_player_id}) peak market value "
+                                f"(player_id={excluded_player_id}) lacks a verified peak market value "
+                                f"(unprofiled; required >= €{thresh_eur_ex // 1_000_000}M)",
+                                "player",
+                                excluded_player,
+                            )
+                        elif ex_peak_mv < thresh_eur_ex:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) verified peak market value "
                                 f"€{ex_peak_mv / 1_000_000:.1f}M is below €{thresh_eur_ex // 1_000_000}M threshold",
                                 "player",
                                 excluded_player,
@@ -6272,12 +6330,22 @@ class PuzzleVerifier:
                                 a,
                             )
                         peak_mv = _get_anyone_but_pid_peak_mv(pid_key, ref_data)
-                        if peak_mv < thresh_eur:
+                        if peak_mv <= 0:
                             self.log_issue(
                                 "anyone_but",
                                 puzzle_num,
                                 "ERROR",
-                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) peak market value "
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) lacks a verified "
+                                f"peak market value (unprofiled; required >= €{thresh_eur // 1_000_000}M)",
+                                "player",
+                                a,
+                            )
+                        elif peak_mv < thresh_eur:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) verified peak market value "
                                 f"€{peak_mv / 1_000_000:.1f}M is below €{thresh_eur // 1_000_000}M threshold",
                                 "player",
                                 a,
