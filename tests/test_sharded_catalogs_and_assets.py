@@ -490,6 +490,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "onboarding",
             "settings",
             "share",
+            "shell-i18n-loader",
             "stats",
             "var",
         )

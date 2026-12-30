@@ -2415,6 +2415,7 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "onboarding",
     "settings",
     "share",
+    "shell-i18n-loader",
     "stats",
     "var",
 )
@@ -2515,8 +2516,14 @@ def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
 
 def get_daily_pack_lazy_chunks(root_dir=ROOT_DIR):
     """Extracts sorted core offline lazy ESM chunks (and non-precached transitive deps) for daily pack caching."""
-    all_offline_chunks = get_static_footy_ui_chunks(
-        root_dir=root_dir, include_offline_essential=True
+    all_offline_chunks = set(
+        get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=True)
+    ) | set(
+        get_static_entry_chunks(
+            entry_rel_path="games/footy-shell.min.js",
+            root_dir=root_dir,
+            include_offline_essential=True,
+        )
     )
     precache_set = set(get_precache_footy_ui_chunks(root_dir=root_dir))
     return sorted(chunk for chunk in all_offline_chunks if chunk not in precache_set)

@@ -578,6 +578,7 @@
     'onboarding-6DGSQDMY.js',
     'settings-LXLWUWJA.js',
     'share-FBUUDWMY.js',
+    'shell-i18n-loader-C5R2VIFK.js',
     'stats-HVUMDEOE.js',
     'var-JT2L5JYJ.js',
   ];

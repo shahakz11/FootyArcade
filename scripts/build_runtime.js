@@ -2768,6 +2768,7 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'onboarding',
   'settings',
   'share',
+  'shell-i18n-loader',
   'stats',
   'var',
 ];
@@ -2872,11 +2873,18 @@ function extractPrecacheFootyUiChunks(outputsOrRoot = ROOT) {
 }
 
 function extractDailyPackLazyChunks(outputsOrRoot = ROOT) {
-  const allOfflineChunks = extractStaticFootyUiChunks(outputsOrRoot, {
-    includeOfflineEssential: true,
-  });
+  const allOfflineChunks = new Set([
+    ...extractStaticFootyUiChunks(outputsOrRoot, {
+      includeOfflineEssential: true,
+    }),
+    ...extractStaticFootyShellChunks(outputsOrRoot, {
+      includeOfflineEssential: true,
+    }),
+  ]);
   const precacheSet = new Set(extractPrecacheFootyUiChunks(outputsOrRoot));
-  return allOfflineChunks.filter((chunk) => !precacheSet.has(chunk)).sort();
+  return Array.from(allOfflineChunks)
+    .filter((chunk) => !precacheSet.has(chunk))
+    .sort();
 }
 
 async function syncDailyPackLazyChunksInLobbySource(rawSource, lazyChunks) {
