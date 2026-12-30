@@ -18,6 +18,7 @@ import json
 import os
 
 from scripts.i18n_es import translate_nationality_es
+from scripts.i18n_pt import translate_nationality_pt
 from scripts.jsonld_graph import SITE_URL
 
 
@@ -64,9 +65,18 @@ def build_competition_quiz_questions(
 ) -> list[dict]:
     """Deterministically builds exactly 15 Transfermarkt-verified MCQs for a competition hub."""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     slug = cfg["slug"]
-    league_name = cfg["name_es"] if is_es else cfg["name_en"]
-    award_name = cfg["award_es"] if is_es else cfg["award_en"]
+    league_name = (
+        cfg.get("name_pt", cfg["name_en"])
+        if is_pt
+        else (cfg["name_es"] if is_es else cfg["name_en"])
+    )
+    award_name = (
+        cfg.get("award_pt", cfg["award_en"])
+        if is_pt
+        else (cfg["award_es"] if is_es else cfg["award_en"])
+    )
     questions: list[dict] = []
 
     if records.get("is_international"):
@@ -96,12 +106,19 @@ def build_competition_quiz_questions(
 
         # Q1-Q8: Record transfer player for each of the 8 World Cup champion nations
         for i, row in enumerate(champ_rows[:8]):
-            nat_lbl = translate_nationality_es(row["nation"]) if is_es else row["nation"]
+            nat_lbl = (
+                translate_nationality_pt(row["nation"])
+                if is_pt
+                else (translate_nationality_es(row["nation"]) if is_es else row["nation"])
+            )
             correct = row["player_name"]
             opts, cidx = _deterministic_options(
                 correct, [p for p in all_players if p != correct], f"wc-nat-player-{i}-{slug}"
             )
-            if is_es:
+            if is_pt:
+                prompt = f"Qual jogador de {nat_lbl} detém a transferência mais cara ({row['fee_str']}) no Transfermarkt?"
+                expl = f"{correct} lidera as transferências de {nat_lbl} com {row['fee_str']} para o {row['to_club']} ({row['year']})."
+            elif is_es:
                 prompt = f"¿Qué futbolista de {nat_lbl} ostenta el traspaso más caro ({row['fee_str']}) en Transfermarkt?"
                 expl = f"{correct} lidera los fichajes de {nat_lbl} con {row['fee_str']} rumbo a {row['to_club']} ({row['year']})."
             else:
@@ -124,7 +141,10 @@ def build_competition_quiz_questions(
             opts, cidx = _deterministic_options(
                 correct, [c for c in all_clubs if c != correct], f"wc-nat-club-{i}-{slug}"
             )
-            if is_es:
+            if is_pt:
+                prompt = f"Qual clube contratou {row['player_name']} por {row['fee_str']} em {row['year']}?"
+                expl = f"{row['player_name']} assinou com {correct} vindo do {row['from_club']} por {row['fee_str']} ({row['year']})."
+            elif is_es:
                 prompt = (
                     f"¿A qué club fichó {row['player_name']} por {row['fee_str']} en {row['year']}?"
                 )
@@ -151,7 +171,9 @@ def build_competition_quiz_questions(
         for i, m in enumerate(wc_matches[:3]):
             home_n = m.get("home_club_name", "")
             away_n = m.get("away_club_name", "")
-            if is_es and home_n and away_n:
+            if is_pt and home_n and away_n:
+                clash = f"{translate_nationality_pt(home_n)} x {translate_nationality_pt(away_n)}"
+            elif is_es and home_n and away_n:
                 clash = f"{translate_nationality_es(home_n)} vs {translate_nationality_es(away_n)}"
             else:
                 clash = m.get("clash_name") or f"{home_n} vs {away_n}"
@@ -159,7 +181,10 @@ def build_competition_quiz_questions(
             opts, cidx = _deterministic_options(
                 score_str, [s for s in scores_pool if s != score_str], f"wc-match-{i}-{slug}"
             )
-            if is_es:
+            if is_pt:
+                prompt = f"Qual foi o placar oficial no clássico da Copa do Mundo {clash} ({m.get('season', '')})?"
+                expl = f"{clash} terminou {score_str} em {m.get('stadium', 'Copa do Mundo')} ({m.get('date', '')})."
+            elif is_es:
                 prompt = f"¿Cuál fue el marcador oficial en el clásico del Mundial {clash} ({m.get('season', '')})?"
                 expl = f"{clash} terminó {score_str} en {m.get('stadium', 'la Copa del Mundo')} ({m.get('date', '')})."
             else:
@@ -180,11 +205,18 @@ def build_competition_quiz_questions(
         for i, pr in enumerate(passport_rows):
             if len(questions) >= 15:
                 break
-            nat_lbl = translate_nationality_es(pr["nation"]) if is_es else pr["nation"]
+            nat_lbl = (
+                translate_nationality_pt(pr["nation"])
+                if is_pt
+                else (translate_nationality_es(pr["nation"]) if is_es else pr["nation"])
+            )
             correct = str(pr["stamps"])
             distractors = [str(pr["stamps"] + d) for d in (4, -3, 9, 12) if pr["stamps"] + d > 0]
             opts, cidx = _deterministic_options(correct, distractors, f"wc-pass-{i}-{slug}")
-            if is_es:
+            if is_pt:
+                prompt = f"Quantos selos verificados {nat_lbl} possui na base do Passaporte FC?"
+                expl = f"{nat_lbl} soma {correct} selos verificados distribuídos em {pr['club_count']} clubes."
+            elif is_es:
                 prompt = f"¿Cuántos sellos verificados tiene {nat_lbl} en la base de Pasaporte FC?"
                 expl = f"{nat_lbl} cuenta con {correct} sellos verificados repartidos en {pr['club_count']} clubes."
             else:
@@ -240,7 +272,10 @@ def build_competition_quiz_questions(
         opts, cidx = _deterministic_options(
             correct, [s for s in scorer_pool if s != correct], f"scorer-{slug}-{i}"
         )
-        if is_es:
+        if is_pt:
+            prompt = f"Quem venceu o prêmio {award_name} ({league_name}) na temporada {row['season']} com {row['goals']} gols?"
+            expl = f"{correct} ({row['clubs']}) liderou a {league_name} {row['season']} com {row['goals']} gols."
+        elif is_es:
             prompt = f"¿Quién ganó el {award_name} de {league_name} en la temporada {row['season']} con {row['goals']} goles?"
             expl = f"{correct} ({row['clubs']}) lideró {league_name} {row['season']} con {row['goals']} goles."
         else:
@@ -265,7 +300,10 @@ def build_competition_quiz_questions(
         opts, cidx = _deterministic_options(
             correct, [p for p in transfer_player_pool if p != correct], f"tr-player-{slug}-{i}"
         )
-        if is_es:
+        if is_pt:
+            prompt = f"Qual jogador detém a contratação recorde do {tr['to_club']} ({tr['fee_str']}) no Transfermarkt?"
+            expl = f"{correct} chegou ao {tr['to_club']} vindo do {tr['from_club']} por {tr['fee_str']} ({tr['year']})."
+        elif is_es:
             prompt = f"¿Qué futbolista ostenta el fichaje récord del {tr['to_club']} ({tr['fee_str']}) en Transfermarkt?"
             expl = f"{correct} llegó al {tr['to_club']} desde {tr['from_club']} por {tr['fee_str']} ({tr['year']})."
         else:
@@ -288,7 +326,10 @@ def build_competition_quiz_questions(
         opts, cidx = _deterministic_options(
             correct, [c for c in from_club_pool if c != correct], f"tr-from-{slug}-{i}"
         )
-        if is_es:
+        if is_pt:
+            prompt = f"De qual clube o {tr['to_club']} contratou {tr['player_name']} por {tr['fee_str']} ({tr['year']})?"
+            expl = f"{tr['player_name']} foi transferido do {correct} para o {tr['to_club']} por {tr['fee_str']}."
+        elif is_es:
             prompt = f"¿Desde qué club fichó {tr['player_name']} por el {tr['to_club']} ({tr['fee_str']}, {tr['year']})?"
             expl = f"{tr['player_name']} fue traspasado desde {correct} al {tr['to_club']} por {tr['fee_str']}."
         else:
@@ -315,7 +356,10 @@ def build_competition_quiz_questions(
             [s for s in ("2-1", "3-1", "1-0", "2-2", "3-2", "4-1") if s != score_str],
             f"linem-{slug}-0",
         )
-        if is_es:
+        if is_pt:
+            prompt = f"Qual foi o placar oficial no clássico de {league_name} {clash} ({m.get('date', '')})?"
+            expl = f"{clash} terminou {score_str} em {m.get('stadium', league_name)}."
+        elif is_es:
             prompt = f"¿Cuál fue el resultado oficial en el clásico de {league_name} {clash} ({m.get('date', '')})?"
             expl = f"{clash} finalizó {score_str} en {m.get('stadium', league_name)}."
         else:
@@ -339,7 +383,10 @@ def build_competition_quiz_questions(
         correct = str(row["goals"])
         distractors = [str(row["goals"] + d) for d in (2, -2, 4, -3, 5) if row["goals"] + d > 0]
         opts, cidx = _deterministic_options(correct, distractors, f"goals-{slug}-{extra_idx}")
-        if is_es:
+        if is_pt:
+            prompt = f"Quantos gols {row['scorers']} marcou para conquistar o prêmio {award_name} ({league_name} {row['season']})?"
+            expl = f"{row['scorers']} anotou {correct} gols na {league_name} {row['season']}."
+        elif is_es:
             prompt = f"¿Cuántos goles marcó {row['scorers']} para ganar el {award_name} de {league_name} {row['season']}?"
             expl = f"{row['scorers']} anotó {correct} goles en {league_name} {row['season']}."
         else:
@@ -368,10 +415,15 @@ def build_quiz_jsonld_node(
 ) -> dict:
     """Builds a valid Schema.org Quiz JSON-LD node with all 15 Question parts."""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     quiz_name = (
-        f"Quiz de 15 Preguntas de {league_name} (Transfermarkt)"
-        if is_es
-        else f"15-Question {league_name} Trivia Quiz (Transfermarkt Verified)"
+        f"Quiz de 15 Perguntas — {league_name} (Transfermarkt)"
+        if is_pt
+        else (
+            f"Quiz de 15 Preguntas de {league_name} (Transfermarkt)"
+            if is_es
+            else f"15-Question {league_name} Trivia Quiz (Transfermarkt Verified)"
+        )
     )
     parts = []
     for pos, q in enumerate(questions, start=1):
@@ -399,12 +451,18 @@ def build_quiz_jsonld_node(
         "@id": f"{canonical_url}#quiz",
         "name": quiz_name,
         "about": {"@type": "SportsOrganization", "name": league_name},
-        "inLanguage": lang,
+        "inLanguage": "pt-BR" if is_pt else lang,
         "educationalAlignment": {
             "@type": "AlignmentObject",
             "alignmentType": "educationalSubject",
             "targetName": (
-                f"Trivia de Fútbol de {league_name}" if is_es else f"{league_name} Football Trivia"
+                f"Trivia de Futebol — {league_name}"
+                if is_pt
+                else (
+                    f"Trivia de Fútbol de {league_name}"
+                    if is_es
+                    else f"{league_name} Football Trivia"
+                )
             ),
         },
         "numberOfQuestions": len(parts),
@@ -419,28 +477,52 @@ def render_league_quiz_section(league_name: str, questions: list[dict], lang: st
     if not questions:
         return ""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     heading = (
-        f"QUIZ INTERACTIVO DE 15 PREGUNTAS: {league_name.upper()}"
-        if is_es
-        else f"15-QUESTION INTERACTIVE {league_name.upper()} QUIZ"
+        f"QUIZ INTERATIVO DE 15 PERGUNTAS: {league_name.upper()}"
+        if is_pt
+        else (
+            f"QUIZ INTERACTIVO DE 15 PREGUNTAS: {league_name.upper()}"
+            if is_es
+            else f"15-QUESTION INTERACTIVE {league_name.upper()} QUIZ"
+        )
     )
     pill = (
-        "VERIFICADO EN TRANSFERMARKT · 15 PREGUNTAS"
-        if is_es
-        else "TRANSFERMARKT VERIFIED · 15 QUESTIONS"
+        "VERIFICADO NO TRANSFERMARKT · 15 PERGUNTAS"
+        if is_pt
+        else (
+            "VERIFICADO EN TRANSFERMARKT · 15 PREGUNTAS"
+            if is_es
+            else "TRANSFERMARKT VERIFIED · 15 QUESTIONS"
+        )
     )
     summary_toggle = (
-        f"Ver índice estático de las {len(questions)} preguntas y respuestas verificadas"
-        if is_es
-        else f"Browse all {len(questions)} verified quiz questions & answers"
+        f"Ver índice estático das {len(questions)} perguntas e respostas verificadas"
+        if is_pt
+        else (
+            f"Ver índice estático de las {len(questions)} preguntas y respuestas verificadas"
+            if is_es
+            else f"Browse all {len(questions)} verified quiz questions & answers"
+        )
     )
-    replay_lbl = "Jugar de Nuevo" if is_es else "Play Again"
-    finished_title = "¡Quiz Completado!" if is_es else "Quiz Complete!"
+    replay_lbl = "Jogar Novamente" if is_pt else ("Jugar de Nuevo" if is_es else "Play Again")
+    finished_title = (
+        "Quiz Concluído!" if is_pt else ("¡Quiz Completado!" if is_es else "Quiz Complete!")
+    )
     finished_sub = (
-        "Todas las respuestas están verificadas con Transfermarkt y Wikidata."
-        if is_es
-        else "Every answer is grounded in verified Transfermarkt and Wikidata records."
+        "Todas as respostas são verificadas nos registros oficiais do Transfermarkt e Wikidata."
+        if is_pt
+        else (
+            "Todas las respuestas están verificadas con Transfermarkt y Wikidata."
+            if is_es
+            else "Every answer is grounded in verified Transfermarkt and Wikidata records."
+        )
     )
+    status_init = (
+        "Pergunta 1 de 15" if is_pt else ("Pregunta 1 de 15" if is_es else "Question 1 of 15")
+    )
+    score_init = "Pontuação: 0/15" if is_pt else ("Puntuación: 0/15" if is_es else "Score: 0/15")
+    next_lbl = "Próxima Pergunta" if is_pt else ("Siguiente Pregunta" if is_es else "Next Question")
 
     payload_json = json.dumps(
         {"lang": lang, "league": league_name, "questions": questions},
@@ -464,14 +546,14 @@ def render_league_quiz_section(league_name: str, questions: list[dict], lang: st
 
             <div data-quiz-stage class="space-y-4">
                 <div class="flex items-center justify-between font-mono text-xs text-on-surface-variant">
-                    <span data-quiz-status>{"Pregunta 1 de 15" if is_es else "Question 1 of 15"}</span>
-                    <span data-quiz-score class="text-accent font-bold">{"Puntuación: 0/15" if is_es else "Score: 0/15"}</span>
+                    <span data-quiz-status>{status_init}</span>
+                    <span data-quiz-score class="text-accent font-bold">{score_init}</span>
                 </div>
                 <h3 data-quiz-prompt tabindex="-1" class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{_esc(questions[0]["prompt"])}</h3>
                 <div data-quiz-options class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
                 <div data-quiz-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
                 <div class="flex justify-end">
-                    <button type="button" data-quiz-next class="hidden px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">{"Siguiente Pregunta" if is_es else "Next Question"}</button>
+                    <button type="button" data-quiz-next class="hidden px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">{next_lbl}</button>
                 </div>
             </div>
 

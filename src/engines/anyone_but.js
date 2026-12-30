@@ -1100,6 +1100,7 @@ FootyUI.bootGamePermalink(
       } else {
         // Incorrect guess
         wrongGuessesCtrl.add(matchCandidate);
+        FootyUI.shakeElement?.('fa-guess-panel');
         if (pnpActive) {
           const pnpRes = FootyEngineKit.onGuessResult({
             isCorrect: false,

@@ -12,6 +12,11 @@
     );
   const DOMESTIC_LEAGUES =
     'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1'.split(',');
+  const LATAM_LEAGUES = ['brasileirao', 'copa-libertadores'];
+  const LATAM_LEAGUE_MODES =
+    'top_transfers,transfer_destination,teammates,more_or_less,club_connect,player_chain,anyone_but'.split(
+      ','
+    );
   // Club Connect is structurally club-only and excluded from the international World Cup hub
   const WORLD_CUP_EXCLUDED = ['club_connect'];
 
@@ -41,15 +46,18 @@
     } catch (_) {
       return false;
     }
-    if (slug === 'mundial') slug = 'world-cup';
+    if (slug === 'mundial' || slug === 'copa-do-mundo') slug = 'world-cup';
     const isWc = slug === 'world-cup';
-    if (!isWc && !DOMESTIC_LEAGUES.includes(slug)) return false;
+    const isLatam = LATAM_LEAGUES.includes(slug);
+    if (!isWc && !isLatam && !DOMESTIC_LEAGUES.includes(slug)) return false;
 
     const m = path.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+)\.html$/i);
     const gid = gameId || (m ? m[1] : '');
     return !(
       gid &&
-      (!DOMESTIC_LEAGUE_MODES.includes(gid) || (isWc && WORLD_CUP_EXCLUDED.includes(gid)))
+      (!DOMESTIC_LEAGUE_MODES.includes(gid) ||
+        (isWc && WORLD_CUP_EXCLUDED.includes(gid)) ||
+        (isLatam && !LATAM_LEAGUE_MODES.includes(gid)))
     );
   }
 
