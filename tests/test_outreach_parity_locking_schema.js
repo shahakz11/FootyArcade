@@ -4217,11 +4217,24 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
       'dirtyProspectCleanup',
       'fallbackQueueRefresh',
     ]);
-    // Exactly one ScriptLock acquisition & release across all 6 steps
+    // Outer OUTREACH_SEND_LEASE acquire (1) + single outer ScriptLock across all 6 steps (1) + owner-verified lease release (1)
     const acquires = env.lockEvents.filter((e) => e.action === 'tryLock');
     const releases = env.lockEvents.filter((e) => e.action === 'releaseLock');
-    assert.strictEqual(acquires.length, 1, 'Expected single outer ScriptLock acquisition');
-    assert.strictEqual(releases.length, 1, 'Expected single outer ScriptLock release');
+    assert.strictEqual(
+      acquires.length,
+      3,
+      'Expected lease acquire, single outer write lock, and lease release'
+    );
+    assert.strictEqual(
+      releases.length,
+      3,
+      'Expected matching ScriptLock releases for lease acquire, write lock, and lease release'
+    );
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'reconcileLiveOutreachSheets must release OUTREACH_SEND_LEASE after completion'
+    );
 
     assert.strictEqual(first.steps.spanishRepair.headerMigrated, true);
     assert.strictEqual(first.steps.spanishRepair.shiftedRows, 4);
@@ -4369,8 +4382,196 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(env.sheets['Fallback Queue']._rows.length, 1 + applied.result.total);
   }
 
+  // 6. Active OUTREACH_SEND_LEASE blocks live reconcile & cleanup (zero mutations, zero row shifts)
+  //    while allowing dry-run reads and protecting SENDING rows
+  {
+    const activeLeaseJson = JSON.stringify({
+      ownerId: 'batchSendActiveTabOutreach-live-1',
+      runner: 'batchSendActiveTabOutreach',
+      acquiredAtMs: Date.now() - 5000,
+      expiresAtMs: Date.now() + 180000,
+    });
+
+    const env = makeReconcileSandbox({
+      scriptProps: {
+        OUTREACH_SEND_LEASE: activeLeaseJson,
+      },
+    });
+    // Row layout reproducing mid-batch send contention:
+    // Row 2 (index 1): blocked domain that cleanup would normally delete
+    // Row 3 (index 2): in-flight SENDING row with dirty company name & blocked domain
+    env.sheets['Outreach - English'] = createMockSheet('Outreach - English', [
+      CANONICAL_HEADER,
+      [
+        'READY',
+        'FIFA Institutional',
+        'Media',
+        'press@fifa.com',
+        '',
+        'https://fifa.com',
+        'Old Subject',
+        'Old Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'SENDING',
+        'In-Flight Partner — Breaking News | Live',
+        'Media',
+        'editor@inflight-partner.example',
+        '',
+        'https://inflight-partner.example',
+        'Playmaker partnership',
+        'Hi team.',
+        '',
+        'Sending now',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Next Partner',
+        'Media',
+        'next@partner.example',
+        '',
+        'https://partner.example',
+        'Playmaker partnership',
+        'Hi next team.',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const beforeEnRows = JSON.stringify(env.sheets['Outreach - English']._rows);
+    const beforeEsRows = JSON.stringify(env.sheets['Outreach - Spanish']._rows);
+
+    // 6a. Direct reconcileLiveOutreachSheets({ dryRun: false }) throws retryable locked error
+    let directReconcileErr = null;
+    try {
+      env.sandbox.reconcileLiveOutreachSheets({ dryRun: false });
+    } catch (err) {
+      directReconcileErr = err;
+    }
+    assert.ok(directReconcileErr, 'Expected live reconcileLiveOutreachSheets to throw when leased');
+    assert.strictEqual(directReconcileErr.code, 'locked');
+    assert.strictEqual(directReconcileErr.retryable, true);
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - English']._rows), beforeEnRows);
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - Spanish']._rows), beforeEsRows);
+    assert.strictEqual(env.sheets['Outreach - Portuguese'], undefined);
+    assert.strictEqual(env.sheets['Fallback Queue'], undefined);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    // 6b. doPost reconcile_live_outreach_sheets returns retryable locked JSON error
+    const reconcilePostRes = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(reconcilePostRes.status, 'error');
+    assert.strictEqual(reconcilePostRes.code, 'locked');
+    assert.strictEqual(reconcilePostRes.retryable, true);
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - English']._rows), beforeEnRows);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    // 6c. Direct cleanupDirtyProspectRows({ dryRun: false }) throws retryable locked error with zero row shifts
+    let directCleanupErr = null;
+    try {
+      env.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    } catch (err) {
+      directCleanupErr = err;
+    }
+    assert.ok(directCleanupErr, 'Expected live cleanupDirtyProspectRows to throw when leased');
+    assert.strictEqual(directCleanupErr.code, 'locked');
+    assert.strictEqual(directCleanupErr.retryable, true);
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - English']._rows), beforeEnRows);
+    // Cached rowIndex 3 (array index 2) must still point to the exact same SENDING partner
+    assert.strictEqual(
+      env.sheets['Outreach - English']._rows[2][3],
+      'editor@inflight-partner.example'
+    );
+    assert.strictEqual(env.sheets['Outreach - English']._rows[2][0], 'SENDING');
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    // 6d. doPost cleanup_dirty_prospects returns retryable locked JSON error
+    const cleanupPostRes = callDoPost(env, {
+      action: 'cleanup_dirty_prospects',
+      token: 'reconcile-secret-token',
+      dryRun: false,
+    });
+    assert.strictEqual(cleanupPostRes.status, 'error');
+    assert.strictEqual(cleanupPostRes.code, 'locked');
+    assert.strictEqual(cleanupPostRes.retryable, true);
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - English']._rows), beforeEnRows);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    // 6e. Dry-run calls proceed without requiring OUTREACH_SEND_LEASE, skip SENDING, and write nothing
+    const dryCleanup = env.sandbox.cleanupDirtyProspectRows({
+      dryRun: true,
+      tabNames: ['Outreach - English'],
+    });
+    assert.strictEqual(dryCleanup.dryRun, true);
+    assert.strictEqual(dryCleanup.protectedSkipped, 1); // 1 SENDING on EN
+    assert.strictEqual(dryCleanup.removed.length, 1); // only row 2 (fifa.com) planned for removal
+    assert.strictEqual(dryCleanup.repaired.length, 0); // SENDING row not planned for repair
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - English']._rows), beforeEnRows);
+
+    const dryReconcile = callDoPost(env, {
+      action: 'reconcile_live_outreach_sheets',
+      token: 'reconcile-secret-token',
+      dryRun: true,
+    });
+    assert.strictEqual(dryReconcile.status, 'ok');
+    assert.strictEqual(dryReconcile.dryRun, true);
+    assert.strictEqual(JSON.stringify(env.sheets['Outreach - English']._rows), beforeEnRows);
+    assert.strictEqual(env.scriptProps.OUTREACH_SEND_LEASE, activeLeaseJson);
+
+    // 6f. Once send lease is cleared, live cleanup protects SENDING row (even with blocked domain/dirty brand),
+    //     increments protectedSkipped, and releases its own OUTREACH_SEND_LEASE on completion
+    delete env.scriptProps.OUTREACH_SEND_LEASE;
+    env.sheets['Outreach - English']._rows.push([
+      'SENDING',
+      'UEFA In-Flight — Live',
+      'Media',
+      'media@uefa.com',
+      '',
+      'https://uefa.com',
+      'Playmaker partnership',
+      'Hi UEFA.',
+      '',
+      'Sending now',
+      '',
+      '',
+      '',
+    ]);
+    const liveCleanup = env.sandbox.cleanupDirtyProspectRows({
+      dryRun: false,
+      tabNames: ['Outreach - English'],
+    });
+    assert.strictEqual(liveCleanup.dryRun, false);
+    assert.strictEqual(liveCleanup.protectedSkipped, 2, 'Both SENDING rows must be skipped');
+    assert.strictEqual(liveCleanup.removed.length, 1, 'Only READY fifa.com row should be removed');
+    assert.strictEqual(liveCleanup.repaired.length, 0, 'SENDING rows must never be repaired');
+    assert.strictEqual(
+      env.scriptProps.OUTREACH_SEND_LEASE,
+      undefined,
+      'cleanupDirtyProspectRows must release OUTREACH_SEND_LEASE on completion'
+    );
+    const remainingSending = env.sheets['Outreach - English']._rows.filter(
+      (r) => r[0] === 'SENDING'
+    );
+    assert.strictEqual(remainingSending.length, 2);
+    assert.strictEqual(remainingSending[0][1], 'In-Flight Partner — Breaking News | Live');
+    assert.strictEqual(remainingSending[1][3], 'media@uefa.com');
+  }
+
   console.log(
-    '  ✓ Post-deploy reconcile_live_outreach_sheets (dryRun, single-lock ordering, idempotency, lock contention) and refresh_fallback_queue verified'
+    '  ✓ Post-deploy reconcile_live_outreach_sheets (dryRun, single-lock ordering, idempotency, lock/lease contention, SENDING protection) and refresh_fallback_queue verified'
   );
 }
 
