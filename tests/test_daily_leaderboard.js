@@ -4096,6 +4096,317 @@ async function run() {
     assert.ok(preScopeBar.innerHTML.includes('+ Crear / Unirse'));
   });
 
+  await test('Client Private Leagues: transient deep-link preview errors preserve join form, URL, nickname, Retry recovery, direct join, terminal league_not_found, and Cancel cleanup', async () => {
+    const setupDeepLinkEnv = (code, lang = 'en') => {
+      const env = createMiniDom(lang);
+      const { ctx, document } = env;
+      const replaceCalls = [];
+      ctx.URL = URL;
+      ctx.location.href = `https://playmaker.best/?league=${code}`;
+      ctx.location.search = `?league=${code}`;
+      ctx.history = {
+        replaceState: (_stateObj, _title, nextUrl) => {
+          replaceCalls.push(String(nextUrl));
+          const resolved = new URL(nextUrl, 'https://playmaker.best');
+          ctx.location.href = resolved.href;
+          ctx.location.search = resolved.search;
+        },
+      };
+      ctx.FootyUI._resetDailyLeaderboardStateForTest();
+      const attachModalBody = () => {
+        const modal = document.getElementById('fa-daily-leaderboard-modal');
+        assert.ok(modal, 'Expected modal to be created by initLobbyLeaderboard');
+        let body = document.getElementById('fa-lb-modal-body');
+        if (!body) {
+          body = document.createElement('div');
+          body.id = 'fa-lb-modal-body';
+          modal.appendChild(body);
+        }
+        return { modal, body };
+      };
+      return {
+        ...env,
+        replaceCalls,
+        attachModalBody,
+      };
+    };
+
+    const dispatchModalAction = async (modal, document, action) => {
+      const btn = document.createElement('button');
+      btn.setAttribute('data-lb-action', action);
+      btn.closest = () => btn;
+      const clickListeners = modal.listeners.get('click') || [];
+      assert.ok(clickListeners.length > 0, 'Expected modal click listener to be bound');
+      for (const fn of clickListeners) {
+        await fn({ target: btn, preventDefault: () => {} });
+      }
+    };
+
+    // 1. Transient errors (network_error, rate_limited, HTTP 500) keep join form mounted, show badge + inline error + Retry, and keep ?league=CODE
+    const transientCases = [
+      {
+        name: 'network_error',
+        fetchImpl: async () => {
+          throw new Error('offline');
+        },
+      },
+      {
+        name: 'rate_limited',
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({ status: 'rate_limited', retryAfterSec: 45 }),
+        }),
+      },
+      {
+        name: 'http_500',
+        fetchImpl: async () => ({
+          ok: false,
+          status: 500,
+          json: async () => ({ status: 'error', message: 'HTTP 500' }),
+        }),
+      },
+    ];
+
+    for (const tc of transientCases) {
+      const { ctx, attachModalBody, replaceCalls } = setupDeepLinkEnv('K7P9M2', 'en');
+      const initPromise = ctx.FootyUI.initLobbyLeaderboard({
+        lang: 'en',
+        search: '?league=K7P9M2',
+        fetchImpl: tc.fetchImpl,
+      });
+      const { body } = attachModalBody();
+      await initPromise;
+      assert.ok(
+        body.innerHTML.includes('id="fa-lb-deeplink-join-form"'),
+        `${tc.name}: join form must stay mounted`
+      );
+      assert.ok(
+        body.innerHTML.includes('fa-lb-deeplink-badge') && body.innerHTML.includes('K7P9M2'),
+        `${tc.name}: invite badge must show code`
+      );
+      assert.ok(
+        body.innerHTML.includes('fa-lb-status-text--error'),
+        `${tc.name}: inline error must render`
+      );
+      assert.ok(
+        body.innerHTML.includes('data-lb-action="retry-deeplink-preview"'),
+        `${tc.name}: Retry button must render`
+      );
+      assert.strictEqual(
+        replaceCalls.length,
+        0,
+        `${tc.name}: ?league=CODE must not be stripped on transient error`
+      );
+      assert.ok(
+        ctx.location.search.includes('league=K7P9M2'),
+        `${tc.name}: location.search must preserve league param`
+      );
+    }
+
+    // 2. Retry recovery + concurrent retry guard + nickname preservation via in-place patching
+    {
+      const { ctx, document, attachModalBody, replaceCalls } = setupDeepLinkEnv('RTRY01', 'en');
+      let previewCalls = 0;
+      let resolveRetryFetch;
+      const fetchImpl = async () => {
+        previewCalls += 1;
+        if (previewCalls === 1) {
+          return {
+            ok: true,
+            json: async () => ({ status: 'rate_limited', retryAfterSec: 30 }),
+          };
+        }
+        return new Promise((resolve) => {
+          resolveRetryFetch = () =>
+            resolve({
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                period: 'daily',
+                league: { code: 'RTRY01', name: 'Retry United', memberCount: 9 },
+                entries: [],
+                me: null,
+              }),
+            });
+        });
+      };
+
+      // Mount real form nodes inside body before preview resolves to verify in-place patching preserves nickname
+      const initPromise = ctx.FootyUI.initLobbyLeaderboard({
+        lang: 'en',
+        search: '?league=RTRY01',
+        fetchImpl,
+      });
+      const { modal, body } = attachModalBody();
+      const formEl = document.createElement('form');
+      formEl.id = 'fa-lb-deeplink-join-form';
+      const codeInput = document.createElement('input');
+      codeInput.id = 'fa-lb-deeplink-code';
+      codeInput.value = 'RTRY01';
+      const titleEl = document.createElement('h3');
+      titleEl.className = 'fa-lb-manage-title';
+      const descEl = document.createElement('p');
+      descEl.className = 'fa-lb-manage-desc';
+      const errSlot = document.createElement('div');
+      errSlot.id = 'fa-lb-deeplink-preview-error';
+      errSlot.className = 'hidden';
+      const nickInput = document.createElement('input');
+      nickInput.id = 'fa-lb-deeplink-nick';
+      nickInput.value = 'MyTypedNick';
+      formEl.appendChild(codeInput);
+      formEl.appendChild(titleEl);
+      formEl.appendChild(descEl);
+      formEl.appendChild(errSlot);
+      formEl.appendChild(nickInput);
+      body.appendChild(formEl);
+
+      await initPromise;
+      assert.strictEqual(previewCalls, 1);
+      assert.strictEqual(
+        nickInput.value,
+        'MyTypedNick',
+        'Nickname must be preserved on transient error'
+      );
+      assert.strictEqual(errSlot.classList.contains('hidden'), false);
+      assert.ok(errSlot.innerHTML.includes('data-lb-action="retry-deeplink-preview"'));
+      assert.strictEqual(replaceCalls.length, 0);
+
+      // Click Retry twice concurrently — second click must be ignored while in-flight
+      await dispatchModalAction(modal, document, 'retry-deeplink-preview');
+      await dispatchModalAction(modal, document, 'retry-deeplink-preview');
+      assert.strictEqual(previewCalls, 2, 'Concurrent retry clicks must not duplicate fetch');
+      assert.strictEqual(
+        errSlot.classList.contains('hidden'),
+        true,
+        'Error slot clears while retry is loading'
+      );
+
+      resolveRetryFetch();
+      await new Promise((r) => setTimeout(r, 15));
+      assert.ok(titleEl.textContent.includes('Retry United'));
+      assert.ok(descEl.textContent.includes('9'));
+      assert.strictEqual(nickInput.value, 'MyTypedNick', 'Nickname must stay intact after retry');
+      assert.strictEqual(errSlot.classList.contains('hidden'), true);
+      assert.strictEqual(replaceCalls.length, 1, 'Retry success must strip ?league=CODE');
+      assert.strictEqual(ctx.location.search, '');
+    }
+
+    // 3. Direct form join succeeds during transient preview failure and strips ?league=CODE
+    {
+      const { ctx, document, attachModalBody, replaceCalls } = setupDeepLinkEnv('JOIN99', 'en');
+      const fetchImpl = async (_url, init) => {
+        if (init?.method === 'POST') {
+          const payload = JSON.parse(init.body);
+          assert.strictEqual(payload.type, 'join_private_league');
+          assert.strictEqual(payload.leagueCode, 'JOIN99');
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              nickname: payload.nickname,
+              league: { code: 'JOIN99', name: 'Direct Join FC', memberCount: 3 },
+              snapshot: {
+                status: 'success',
+                period: 'daily',
+                league: { code: 'JOIN99', name: 'Direct Join FC', memberCount: 3 },
+                entries: [],
+                me: null,
+              },
+            }),
+          };
+        }
+        throw new Error('network down');
+      };
+
+      const initPromise = ctx.FootyUI.initLobbyLeaderboard({
+        lang: 'en',
+        search: '?league=JOIN99',
+        fetchImpl,
+      });
+      const { modal } = attachModalBody();
+      await initPromise;
+      assert.strictEqual(replaceCalls.length, 0);
+
+      const form = document.createElement('form');
+      form.id = 'fa-lb-deeplink-join-form';
+      const nick = document.createElement('input');
+      nick.id = 'fa-lb-deeplink-nick';
+      nick.value = 'DirectJoiner';
+      form.appendChild(nick);
+      modal.appendChild(form);
+      const submitListeners = modal.listeners.get('submit') || [];
+      await submitListeners[submitListeners.length - 1]({
+        type: 'submit',
+        target: form,
+        preventDefault: () => {},
+      });
+      assert.strictEqual(ctx.FootyUI.getSelectedLeaderboardScope(), 'JOIN99');
+      assert.strictEqual(replaceCalls.length, 1, 'Successful join must strip ?league=CODE');
+      assert.strictEqual(ctx.location.search, '');
+    }
+
+    // 4. Terminal league_not_found hides join form, keeps invite badge, and strips ?league=CODE
+    {
+      const { ctx, attachModalBody, replaceCalls } = setupDeepLinkEnv('NOPE42', 'en');
+      const initPromise = ctx.FootyUI.initLobbyLeaderboard({
+        lang: 'en',
+        search: '?league=NOPE42',
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({ status: 'error', code: 'league_not_found' }),
+        }),
+      });
+      const { body } = attachModalBody();
+      await initPromise;
+      assert.strictEqual(
+        body.innerHTML.includes('id="fa-lb-deeplink-join-form"'),
+        false,
+        'Terminal league_not_found must hide join form'
+      );
+      assert.ok(
+        body.innerHTML.includes('fa-lb-deeplink-badge') && body.innerHTML.includes('NOPE42'),
+        'Terminal league_not_found must still display invite badge'
+      );
+      assert.ok(body.innerHTML.includes('data-lb-action="back-to-standings"'));
+      assert.strictEqual(
+        body.innerHTML.includes('retry-deeplink-preview'),
+        false,
+        'Terminal league_not_found must not render Retry button'
+      );
+      assert.strictEqual(replaceCalls.length, 1, 'Terminal error must strip ?league=CODE');
+      assert.strictEqual(ctx.location.search, '');
+    }
+
+    // 5. Explicit Cancel (back-to-standings) strips ?league=CODE and guards against stale preview resolution
+    {
+      const { ctx, document, attachModalBody, replaceCalls } = setupDeepLinkEnv('CNCL77', 'en');
+      let resolveSlowFail;
+      const slowInit = ctx.FootyUI.initLobbyLeaderboard({
+        lang: 'en',
+        search: '?league=CNCL77',
+        fetchImpl: async () =>
+          new Promise((resolve) => {
+            resolveSlowFail = () =>
+              resolve({
+                ok: false,
+                status: 500,
+                json: async () => ({ status: 'error', message: 'HTTP 500' }),
+              });
+          }),
+      });
+      const { modal, body } = attachModalBody();
+      assert.strictEqual(replaceCalls.length, 0);
+      await dispatchModalAction(modal, document, 'back-to-standings');
+      assert.strictEqual(replaceCalls.length, 1, 'back-to-standings must strip ?league=CODE');
+      assert.strictEqual(ctx.location.search, '');
+
+      // Resolve stale preview after cancel — must not re-render deep-link error
+      resolveSlowFail();
+      await slowInit;
+      assert.strictEqual(body.innerHTML.includes('fa-lb-deeplink-join-form'), false);
+    }
+  });
+
   await test('Client: offline leaderboard sync queue, pending UI (EN/ES), failed POST retry, online/boot replay, in-flight lock, and 7-day TTL', async () => {
     const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
     const today = new Date().toISOString().slice(0, 10);
