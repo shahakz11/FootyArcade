@@ -4263,6 +4263,133 @@ class TestContextualScheduler(unittest.TestCase):
             f"Expected Top Transfers Parity Violation, got: {viols_par}",
         )
 
+    def test_fixtures_calendar_and_ledger_have_hook_pt_and_context_matched_games(self):
+        """All fixtures_calendar entries have hook_pt and all ledger matchdays have hook_pt + context_matched_games."""
+        self.assertGreaterEqual(len(self.fixtures), 400)
+        missing_fixture_hook_pt = [
+            (fx.get("date"), fx.get("clash_name"))
+            for fx in self.fixtures
+            if not str(fx.get("hook_pt") or "").strip()
+        ]
+        self.assertEqual(
+            missing_fixture_hook_pt,
+            [],
+            f"Every fixtures_calendar.json entry must have non-empty hook_pt: {missing_fixture_hook_pt[:5]}",
+        )
+
+        active_game_ids = {
+            g["id"] for g in self.active_games if isinstance(g, dict) and g.get("id")
+        }
+        matchdays = [
+            (d_str, entry["matchday_context"])
+            for d_str, entry in sorted(self.ledger.items())
+            if isinstance(entry.get("matchday_context"), dict)
+        ]
+        self.assertGreaterEqual(len(matchdays), 100)
+
+        missing_ledger_hook_pt = []
+        invalid_matched_games = []
+        empty_club_matchdays = []
+        for d_str, ctx in matchdays:
+            if not str(ctx.get("hook_pt") or "").strip():
+                missing_ledger_hook_pt.append(d_str)
+            cmg = ctx.get("context_matched_games")
+            if not isinstance(cmg, list) or any(gid not in active_game_ids for gid in cmg):
+                invalid_matched_games.append((d_str, cmg))
+            if (
+                ctx.get("home_club") or ctx.get("away_club") or ctx.get("featured_club")
+            ) and not cmg:
+                empty_club_matchdays.append((d_str, ctx.get("clash_name")))
+
+        self.assertEqual(
+            missing_ledger_hook_pt,
+            [],
+            f"All ledger matchdays must include non-empty hook_pt: {missing_ledger_hook_pt[:5]}",
+        )
+        self.assertEqual(
+            invalid_matched_games,
+            [],
+            f"All ledger matchdays must have valid context_matched_games lists: {invalid_matched_games[:5]}",
+        )
+        self.assertEqual(
+            empty_club_matchdays,
+            [],
+            f"Club/nation matchdays must populate context_matched_games: {empty_club_matchdays[:5]}",
+        )
+
+    def test_youtube_context_matcher_top_scorers_clubs_and_secondary_modes(self):
+        """is_puzzle_context_matched matches top_scorers by clash clubs or competition and resolves all 9 secondary modes via context_matched_games."""
+        el_clasico_ctx = {
+            "clash_name": "El Clásico",
+            "competition": "La Liga",
+            "home_club": "Real Madrid",
+            "away_club": "FC Barcelona",
+            "featured_club": "Real Madrid",
+            "hook": "⚔️ EL CLASICO SPECIAL!",
+            "hook_es": "⚔️ ¡ESPECIAL EL CLÁSICO!",
+            "hook_pt": "⚔️ ESPECIAL EL CLÁSICO!",
+            "context_matched_games": [
+                "top_scorers",
+                "transfer_destination",
+                "career_flight",
+                "player_chain",
+                "played_with",
+                "teammates",
+                "this_and_that",
+                "anyone_but",
+                "linem_up",
+                "more_or_less",
+            ],
+        }
+
+        # top_scorers matches featured/home/away clubs even with era/season suffixes
+        self.assertTrue(
+            is_puzzle_context_matched(
+                "top_scorers",
+                "Real Madrid (2012–2026)",
+                el_clasico_ctx,
+            )
+        )
+        self.assertTrue(
+            is_puzzle_context_matched(
+                "top_scorers",
+                "FC Barcelona 2012/13–2025/26",
+                el_clasico_ctx,
+            )
+        )
+        self.assertTrue(
+            is_puzzle_context_matched(
+                "top_scorers",
+                "La Liga 2024/25",
+                el_clasico_ctx,
+            )
+        )
+        self.assertFalse(
+            is_puzzle_context_matched(
+                "top_scorers",
+                "Bayern Munich (2012–2026)",
+                el_clasico_ctx,
+            )
+        )
+
+        # All 9 secondary modes resolve via context_matched_games
+        secondary_modes = (
+            "transfer_destination",
+            "career_flight",
+            "player_chain",
+            "played_with",
+            "teammates",
+            "this_and_that",
+            "anyone_but",
+            "linem_up",
+            "more_or_less",
+        )
+        for mode in secondary_modes:
+            with self.subTest(mode=mode):
+                self.assertTrue(is_puzzle_context_matched(mode, "", el_clasico_ctx))
+                ctx_without = dict(el_clasico_ctx, context_matched_games=[])
+                self.assertFalse(is_puzzle_context_matched(mode, "", ctx_without))
+
     def test_uefa_super_cup_alias_and_competition_fallback_clubs_canonical(self):
         """UEFA Super Cup aliases canonicalize cleanly and COMPETITION_FALLBACK_CLUBS uses canonical club names."""
         from scripts import contextual_puzzle_scheduler as cps
