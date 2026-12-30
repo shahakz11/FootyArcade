@@ -1156,47 +1156,90 @@ def parse_anyone_but_numeric_cutoffs(criteria_text):
     return {"min_market_value": min_val, "min_career_goals": min_goals}
 
 
-def load_career_stats_profiles_lookup(stats_path=None):
+def load_career_stats_profiles_lookup(stats_path=None, historical_goals_path=None):
     """
-    Loads data/player_career_stats_summary.json into {'by_id': {...}, 'by_name': {...}}
-    for fast Anyone But career-goal cutoff enforcement.
+    Loads data/player_career_stats_summary.json and data/historical_career_goals.json
+    into {'by_id': {...}, 'by_name': {...}} for fast Anyone But career-goal cutoff enforcement.
     """
     path = stats_path or os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
-    if not os.path.exists(path):
-        return {"by_id": {}, "by_name": {}}
-    try:
+    hist_path = (
+        historical_goals_path
+        if historical_goals_path is not None
+        else (
+            os.path.join(PROJECT_ROOT, "data", "historical_career_goals.json")
+            if stats_path is None
+            else None
+        )
+    )
+
+    def _load_json(file_path):
+        if not file_path or not os.path.exists(file_path):
+            return None
         try:
-            from scripts.player_catalog_cache import load_json_cached
+            try:
+                from scripts.player_catalog_cache import load_json_cached
 
-            payload = load_json_cached(path)
-        except ImportError:
-            with open(path, encoding="utf-8") as f:
-                payload = json.load(f)
-    except Exception:
-        return {"by_id": {}, "by_name": {}}
+                return load_json_cached(file_path)
+            except ImportError:
+                with open(file_path, encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:
+            return None
 
-    profiles = payload.get("profiles") if isinstance(payload, dict) else None
-    if not isinstance(profiles, dict):
-        return {"by_id": {}, "by_name": {}}
+    def _profile_goals(prof):
+        if not isinstance(prof, dict):
+            return 0
+        overall_g = int((prof.get("overall") or {}).get("total_goals") or 0)
+        club_g = int((prof.get("club") or {}).get("goals") or 0)
+        return max(overall_g, club_g)
 
     by_id = {}
     by_name = {}
-    for pid_key, prof in profiles.items():
-        if not isinstance(prof, dict):
-            continue
-        pid_str = str(prof.get("player_id", pid_key)).strip()
-        if pid_str:
-            by_id[pid_str] = prof
-        norm_name = _normalize_pool_key(prof.get("name", ""))
-        if norm_name:
-            prev = by_name.get(norm_name)
-            if prev is None:
-                by_name[norm_name] = prof
-            else:
-                prev_goals = int((prev.get("overall") or {}).get("total_goals") or 0)
-                curr_goals = int((prof.get("overall") or {}).get("total_goals") or 0)
-                if curr_goals > prev_goals:
+
+    payload = _load_json(path)
+    profiles = payload.get("profiles") if isinstance(payload, dict) else None
+    if isinstance(profiles, dict):
+        for pid_key, prof in profiles.items():
+            if not isinstance(prof, dict):
+                continue
+            pid_str = str(prof.get("player_id", pid_key)).strip()
+            if pid_str:
+                by_id[pid_str] = prof
+            norm_name = _normalize_pool_key(prof.get("name", ""))
+            if norm_name:
+                prev = by_name.get(norm_name)
+                if prev is None or _profile_goals(prof) > _profile_goals(prev):
                     by_name[norm_name] = prof
+
+    hist_payload = _load_json(hist_path)
+    hist_players = hist_payload.get("players") if isinstance(hist_payload, dict) else None
+    if isinstance(hist_players, dict):
+        for pid_key, rec in hist_players.items():
+            if not isinstance(rec, dict):
+                continue
+            pid_str = str(rec.get("player_id", pid_key)).strip()
+            hist_goals = rec.get("career_goals")
+            if hist_goals is None:
+                continue
+            try:
+                hist_goals_int = int(hist_goals)
+            except (TypeError, ValueError):
+                continue
+            hist_prof = {
+                "player_id": rec.get("player_id", pid_key),
+                "name": rec.get("name", ""),
+                "nationality": rec.get("nationality", ""),
+                "overall": {"total_goals": hist_goals_int},
+            }
+            if pid_str:
+                prev_id = by_id.get(pid_str)
+                if prev_id is None or hist_goals_int > _profile_goals(prev_id):
+                    by_id[pid_str] = hist_prof
+            norm_name = _normalize_pool_key(rec.get("name", ""))
+            if norm_name:
+                prev_name = by_name.get(norm_name)
+                if prev_name is None or hist_goals_int > _profile_goals(prev_name):
+                    by_name[norm_name] = hist_prof
 
     return {"by_id": by_id, "by_name": by_name}
 
