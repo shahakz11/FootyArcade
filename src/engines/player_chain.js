@@ -1055,11 +1055,12 @@ FootyUI.bootGamePermalink(
       return persistence.checkPlayed();
     }
 
-    function revealMysteryPlayerCard() {
+    function revealMysteryPlayerCard({ isNew = false, won = false } = {}) {
       const nameEl = document.getElementById('player-name-display');
       nameEl.textContent = activeGameData.target_player;
-      nameEl.className =
-        'font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide py-1 neon-text-glow';
+      nameEl.className = `font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide py-1 neon-text-glow${
+        isNew && won ? ' fa-reveal-hero' : ''
+      }`;
 
       // Reveal hint badges
       document.getElementById('hint-nat-btn')?.classList.add('hidden');
@@ -1984,7 +1985,7 @@ FootyUI.bootGamePermalink(
       if (addLifeBtn) addLifeBtn.classList.add('hidden');
 
       // Reveal player identity & all hints
-      revealMysteryPlayerCard();
+      revealMysteryPlayerCard({ isNew: won || instantWin, won: won || instantWin });
 
       // Update chain nodes UI
       renderChainUI();

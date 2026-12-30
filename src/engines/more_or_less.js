@@ -442,7 +442,7 @@ FootyUI.bootGamePermalink(
         if (res) {
           cls += res.isCorrect ? 'bg-positive-border' : 'bg-negative';
         } else if (i === currentRoundIdx && !gameOver) {
-          cls += 'bg-accent animate-pulse';
+          cls += 'bg-accent ring-2 ring-accent/50';
         } else {
           cls += 'bg-white/10';
         }
@@ -508,7 +508,11 @@ FootyUI.bootGamePermalink(
 
       const anchorCard = document.getElementById('anchor-card');
       const challengerCard = document.getElementById('challenger-card');
-      challengerCard.classList.remove('border-positive-border', 'border-negative');
+      challengerCard.classList.remove(
+        'border-positive-border',
+        'border-negative',
+        'fa-reveal-glow'
+      );
       challengerCard.classList.add('border-accent/35');
 
       if (animateSlide && !prefersReducedMotion()) {
@@ -639,8 +643,8 @@ FootyUI.bootGamePermalink(
 
       if (isCorrect) {
         valEl.className =
-          'font-headline text-4xl sm:text-5xl text-positive-border tracking-wide tabular-nums';
-        challengerCard.classList.add('border-positive-border');
+          'font-headline text-4xl sm:text-5xl text-positive-border tracking-wide tabular-nums fa-reveal-stat';
+        challengerCard.classList.add('border-positive-border', 'fa-reveal-glow');
         const msg = tr(
           'mol_correct_toast',
           `Correct! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} ✅`,
