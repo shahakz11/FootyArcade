@@ -784,6 +784,144 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertIsInstance(seen_limiters[0], ProviderRateLimiter)
         self.assertIs(seen_limiters[0], seen_limiters[1])
 
+    def test_tier1_non_circular_gate_catches_dropped_legend_even_if_load_career_goals_blind(self):
+        """audit_anyone_but detects a missing qualifying legend independently of load_career_goals."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier, _get_anyone_but_ref_data
+
+        real_ref = _get_anyone_but_ref_data(reload_cache=True)
+        # Simulate a blind load_career_goals that omits Ferenc Puskás completely
+        blind_ref = dict(real_ref)
+        blind_ref["id_goals"] = {
+            k: v
+            for k, v in real_ref["id_goals"].items()
+            if k != "custom:player:ferenc-puskas-hungary-attack"
+        }
+        blind_ref["goals_by_nat"] = {
+            nat: [(n, g) for n, g in items if n != "Ferenc Puskás"]
+            for nat, items in real_ref["goals_by_nat"].items()
+        }
+
+        fake_game = {
+            "excluded_player": "Dominik Szoboszlai",
+            "excluded_player_id": 451276,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Hungarian with 30+ career goals",
+                    "answers": ["Flórián Albert", "Willi Orbán", "Roland Sallai"],
+                    "answer_player_ids": [
+                        "custom:player:florian-albert-hungary-attack",
+                        93740,
+                        332798,
+                    ],
+                },
+                {
+                    "table_number": 2,
+                    "label": "Played for BOTH Liverpool & RB Leipzig",
+                    "answers": ["Naby Keïta", "Ibrahima Konaté", "Fábio Carvalho"],
+                    "answer_player_ids": [302215, 357119, 559263],
+                },
+                {
+                    "table_number": 3,
+                    "label": "Played for RB Leipzig (peak market value ≥ €50M)",
+                    "answers": ["Josko Gvardiol", "Christopher Nkunku", "Dani Olmo"],
+                    "answer_player_ids": [475959, 344381, 293385],
+                },
+            ],
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        with (
+            patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, {})),
+            patch("scripts.verify_daily_puzzles._get_anyone_but_ref_data", return_value=blind_ref),
+        ):
+            verifier.audit_anyone_but(996)
+
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("missing qualifying" in msg and "Ferenc Puskás" in msg for msg in errors),
+            f"Expected non-circular missing legend error for Ferenc Puskás, got: {errors}",
+        )
+
+    def test_tier1_non_circular_gate_catches_unprofiled_legend_missing_from_registries(self):
+        """audit_anyone_but fails with ERROR if a catalogued Attack/Midfield or Ballon d'Or legend lacks a career-goal record."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier, _get_anyone_but_ref_data
+
+        real_ref = _get_anyone_but_ref_data(reload_cache=True)
+        unprofiled_ref = dict(real_ref)
+        unprofiled_ref["historical_career_goals_by_pid"] = {
+            k: v for k, v in real_ref["historical_career_goals_by_pid"].items() if k != "3140"
+        }
+        unprofiled_ref["stats_goals_by_pid"] = {
+            k: v for k, v in real_ref["stats_goals_by_pid"].items() if k != "3140"
+        }
+
+        fake_game = {
+            "excluded_player": "Neymar",
+            "excluded_player_id": 68290,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Brazilian with 200+ career goals",
+                    "answers": ["Pelé", "Romário", "Rivaldo"],
+                    "answer_player_ids": ["custom:player:pele-brazil-attack", 7942, 3372],
+                },
+                {
+                    "table_number": 2,
+                    "label": "Played for BOTH Barcelona & Paris Saint-Germain",
+                    "answers": ["Lionel Messi", "Ronaldinho", "Dani Alves"],
+                    "answer_player_ids": [28003, 3373, 15951],
+                },
+                {
+                    "table_number": 3,
+                    "label": "Played for Barcelona (peak market value ≥ €100M)",
+                    "answers": ["Lionel Messi", "Luis Suárez", "Pedri"],
+                    "answer_player_ids": [28003, 44352, 683840],
+                },
+            ],
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        with (
+            patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, {})),
+            patch(
+                "scripts.verify_daily_puzzles._get_anyone_but_ref_data",
+                return_value=unprofiled_ref,
+            ),
+        ):
+            verifier.audit_anyone_but(997)
+
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("unprofiled" in msg and "Ronaldo" in msg and "3140" in msg for msg in errors),
+            f"Expected unprofiled legend error for Ronaldo (3140), got: {errors}",
+        )
+
+    def test_downstream_loaders_include_historical_career_goals_parity(self):
+        """llm_verify_utils and player_id_backfill both read data/historical_career_goals.json."""
+        from scripts.llm_verify_utils import (
+            evaluate_anyone_but_numeric_cutoffs,
+            load_career_stats_profiles_lookup,
+        )
+        from scripts.player_id_backfill import PlayerIdResolver
+
+        lookup = load_career_stats_profiles_lookup()
+        self.assertIn("3140", lookup["by_id"])
+        self.assertIn("custom:player:diego-maradona-argentina-attack", lookup["by_id"])
+        decision, reason = evaluate_anyone_but_numeric_cutoffs(
+            "Brazilian with 200+ career goals",
+            {"player_id": 3140, "Name": "Ronaldo"},
+            canonical_name="Ronaldo",
+            career_stats_lookup=lookup,
+        )
+        self.assertEqual(decision, "pass", f"Expected Ronaldo to pass 200+ cutoff: {reason}")
+
+        root_dir = os.path.dirname(os.path.dirname(__file__))
+        backfiller = PlayerIdResolver(root_dir=root_dir)
+        self.assertGreaterEqual(backfiller.career_goals_by_pid.get("3140", 0), 300)
+        self.assertGreaterEqual(
+            backfiller.career_goals_by_pid.get("custom:player:diego-maradona-argentina-attack", 0),
+            300,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
