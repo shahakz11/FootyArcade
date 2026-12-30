@@ -2372,8 +2372,9 @@ vm.createContext(sandbox);
         # the synchronous VAR unload-flush, provisional pendingLoss storage persistence,
         # and lazy-modal game_end beacon pre-tracking added to lives.js, storage.js, index.js,
         # analytics.js, and state.js in PR #1063, syncing all catalog club aliases from
-        # all_clubs.json into CLUB_ALIASES in normalization.js, and a small gz6 entropy margin
-        # for content-hashed lazy chunk filenames (stats/modal/share) when lazy chunks change.
+        # all_clubs.json into CLUB_ALIASES in normalization.js, and the push-reminder
+        # offline/replay updates in PR #1272 (plus +/-10 B gzip variance across dynamic
+        # lazy-chunk filename hashes).
         # Measuring the full initial graph (rather than entry alone) keeps the guard
         # accurate now that footy-shell.min.js shares the core chunks and gameplay-only
         # helpers live in footy-ui.min.js instead of the shared core chunks.
