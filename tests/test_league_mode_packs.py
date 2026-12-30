@@ -140,8 +140,10 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 self.assertEqual(manifest.get("game_id"), mode)
                 self.assertEqual(manifest.get("name_en"), cfg["name_en"])
                 self.assertEqual(manifest.get("name_es"), cfg["name_es"])
+                self.assertEqual(manifest.get("name_pt"), cfg["name_pt"])
                 self.assertEqual(manifest.get("hub_en"), cfg["en_path"])
                 self.assertEqual(manifest.get("hub_es"), cfg["es_path"])
+                self.assertEqual(manifest.get("hub_pt"), cfg["pt_path"])
                 self.assertTrue(manifest.get("version"), f"Missing version hash in {slug}/{mode}")
 
                 self.assertGreater(len(puzzles), 0, f"Empty league pack: {slug}/{mode}")
