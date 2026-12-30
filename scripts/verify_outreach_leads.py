@@ -209,6 +209,118 @@ PUBLIC_WEBMAIL_DOMAINS = frozenset(
     }
 )
 
+ROLE_OR_EDITORIAL_EMAIL_PREFIXES = frozenset(
+    {
+        "partners",
+        "partner",
+        "partnerships",
+        "parcerias",
+        "editorial",
+        "editor",
+        "editors",
+        "redaccion",
+        "redacao",
+        "contact",
+        "contacto",
+        "contato",
+        "press",
+        "prensa",
+        "imprensa",
+        "media",
+        "collab",
+        "colaboraciones",
+        "publicidad",
+        "publicidade",
+        "advertise",
+        "advertising",
+        "sales",
+        "commercial",
+        "comercial",
+        "business",
+        "hello",
+        "hola",
+        "ola",
+        "info",
+        "team",
+        "equipo",
+        "equipe",
+        "news",
+        "newsroom",
+        "newsdesk",
+        "noticias",
+        "sport",
+        "sports",
+        "deportes",
+        "esportes",
+        "football",
+        "futbol",
+        "futebol",
+        "soccer",
+        "podcast",
+        "podcasts",
+        "show",
+        "radio",
+        "video",
+        "studio",
+        "digital",
+        "content",
+        "contenido",
+        "marketing",
+        "growth",
+        "community",
+        "comunidad",
+        "comunidade",
+        "letters",
+        "cartas",
+        "tips",
+        "pitches",
+        "submissions",
+        "mail",
+        "office",
+        "desk",
+        "general",
+        "enquiries",
+        "inquiries",
+        "consultas",
+        "feedback",
+        "pr",
+        "ads",
+        "sponsorship",
+        "sponsorships",
+        "patrocinios",
+        "web",
+        "online",
+        "social",
+        "newsletter",
+        "newsletters",
+        "trivia",
+        "games",
+        "juegos",
+        "jogos",
+    }
+)
+
+PERSONAL_STAFF_LOCAL_PART_REGEX = re.compile(r"^[a-z]+[._][a-z]{2,}(?:[._][a-z]{2,})?$")
+
+
+def is_likely_personal_staff_email(email: str) -> bool:
+    """Return True when an email looks like a personal staff address on a non-webmail domain.
+
+    Flags ``first.last@domain`` or ``first_last@domain`` local parts whose segments do not
+    match known role, editorial, or department prefixes.
+    """
+    normalized = (email or "").strip().lower()
+    if "@" not in normalized:
+        return False
+    local_part, domain = normalized.rsplit("@", 1)
+    if domain in PUBLIC_WEBMAIL_DOMAINS:
+        return False
+    if not PERSONAL_STAFF_LOCAL_PART_REGEX.match(local_part):
+        return False
+    parts = re.split(r"[._]+", local_part)
+    return not any(part in ROLE_OR_EDITORIAL_EMAIL_PREFIXES for part in parts)
+
+
 CONTACT_PATH_SEGMENTS = frozenset(
     {
         "contact",
@@ -783,6 +895,12 @@ def validate_offline_rows(
                         report.errors.append(
                             f"{row_label}: known hard-bounced email {email!r} cannot be READY "
                             "(demote to NEEDS_FALLBACK or replace email)"
+                        )
+                    if status == "READY" and is_likely_personal_staff_email(email_lower):
+                        report.warnings.append(
+                            f"{row_label}: Recipient Email {email!r} looks like a personal staff "
+                            f"address on non-webmail domain {domain!r}; prefer a public "
+                            "role/editorial inbox"
                         )
 
             fallback_val = (row.get("Fallback URL / Handle") or "").strip()
