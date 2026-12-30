@@ -12414,6 +12414,95 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 46: Retention click events in NAVIGATION_EVENTS & structured reason forwarding ──
+  {
+    const beaconCalls = [];
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+      rawBatch: true,
+      sendBeacon: (beaconUrl, bodyStr) => {
+        beaconCalls.push({ url: beaconUrl, body: JSON.parse(bodyStr) });
+        return true;
+      },
+    });
+    // Flush initial page_view batch first so beaconCalls captures only our retention clicks
+    env.advanceTimers(5000);
+    beaconCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    // 46a. daily_reminder_push_click without explicit useBeacon must immediately flush via beacon
+    env.FootyUI.trackEvent('daily_reminder_push_click', {
+      method: 'web_push',
+      entry_source: 'push_notification',
+    });
+    assert.strictEqual(
+      beaconCalls.length,
+      1,
+      'daily_reminder_push_click must immediately flush via navigator.sendBeacon via NAVIGATION_EVENTS'
+    );
+    const pushBeaconPayload =
+      beaconCalls[0].body.type === 'analytics_batch'
+        ? beaconCalls[0].body.events[0]
+        : beaconCalls[0].body;
+    assert.strictEqual(pushBeaconPayload.eventName, 'daily_reminder_push_click');
+    assert.strictEqual(pushBeaconPayload.method, 'web_push');
+    assert.strictEqual(pushBeaconPayload.entry_source, 'push_notification');
+
+    const gtagPush = env.gtagCalls.find(
+      (a) => a[0] === 'event' && a[1] === 'daily_reminder_push_click'
+    );
+    assert.ok(gtagPush, 'GA4 gtag must receive daily_reminder_push_click');
+    assert.strictEqual(
+      gtagPush[2].transport_type,
+      'beacon',
+      'daily_reminder_push_click must set GA4 transport_type=beacon'
+    );
+
+    // 46b. streak_repair_cta_click without explicit useBeacon must immediately flush via beacon and forward structured reason
+    beaconCalls.length = 0;
+    env.gtagCalls.length = 0;
+    env.FootyUI.trackEvent('streak_repair_cta_click', {
+      surface: 'end_modal',
+      reason: 'repair_available',
+      arcade_streak: 4,
+      to_game: 'top_transfers',
+      extraDetails: 'comeback_status: repair_available',
+    });
+    assert.strictEqual(
+      beaconCalls.length,
+      1,
+      'streak_repair_cta_click must immediately flush via navigator.sendBeacon via NAVIGATION_EVENTS'
+    );
+    const repairBeaconPayload =
+      beaconCalls[0].body.type === 'analytics_batch'
+        ? beaconCalls[0].body.events[0]
+        : beaconCalls[0].body;
+    assert.strictEqual(repairBeaconPayload.eventName, 'streak_repair_cta_click');
+    assert.strictEqual(repairBeaconPayload.surface, 'end_modal');
+    assert.strictEqual(repairBeaconPayload.reason, 'repair_available');
+    assert.strictEqual(repairBeaconPayload.extraDetails, 'comeback_status: repair_available');
+
+    const gtagRepair = env.gtagCalls.find(
+      (a) => a[0] === 'event' && a[1] === 'streak_repair_cta_click'
+    );
+    assert.ok(gtagRepair, 'GA4 gtag must receive streak_repair_cta_click');
+    assert.strictEqual(
+      gtagRepair[2].transport_type,
+      'beacon',
+      'streak_repair_cta_click must set GA4 transport_type=beacon'
+    );
+    assert.strictEqual(
+      gtagRepair[2].reason,
+      'repair_available',
+      'streak_repair_cta_click must forward structured reason to GA4'
+    );
+
+    console.log(
+      '  ✓ Test 46 Passed: daily_reminder_push_click and streak_repair_cta_click immediately flush via beacon with GA4 transport_type=beacon and structured reason forwarding'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
