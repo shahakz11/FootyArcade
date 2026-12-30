@@ -651,6 +651,100 @@ async function flushAsync(turns = 10) {
   console.log(
     'PASS: Played With in-progress and already-played restoration verified (Daily + League)'
   );
+
+  // 5. Anyone But trilingual table label lookup (ES, PT, and EN/daily fallback)
+  const anyoneButCode = fs.readFileSync(path.join(ENGINES_DIR, 'anyone_but.js'), 'utf8');
+  const trilingualAbPuzzle = {
+    excluded_player: 'Andy Cole',
+    excluded_player_id: 3207,
+    total_tables: 2,
+    tables: [
+      {
+        table_number: 1,
+        label: 'Played for BOTH Arsenal & Manchester City',
+        label_es: 'Jugó tanto en Arsenal como en Manchester City',
+        label_pt: 'Jogou tanto por Arsenal quanto por Manchester City',
+        answer_count: 1,
+        answers: ['Kevin De Bruyne'],
+        answer_player_ids: [88755],
+      },
+      {
+        table_number: 2,
+        label: 'Brazilian who played for Chelsea',
+        label_es: 'Brasileño que jugó en Chelsea',
+        label_pt: 'Brasileiro que jogou por Chelsea',
+        answer_count: 1,
+        answers: ['Phil Foden'],
+        answer_player_ids: [406635],
+      },
+    ],
+  };
+
+  function collectTextByTag(node, tagName, out = []) {
+    if (!node) return out;
+    if (node.tagName === tagName) out.push(node);
+    for (const child of node.children || []) {
+      collectTextByTag(child, tagName, out);
+    }
+    return out;
+  }
+
+  for (const tc of [
+    {
+      name: 'ES League Mode',
+      pathname: '/es/games/anyone_but.html',
+      expected: ['Jugó tanto en Arsenal como en Manchester City', 'Brasileño que jugó en Chelsea'],
+      puzzle: trilingualAbPuzzle,
+    },
+    {
+      name: 'PT League Mode',
+      pathname: '/pt/games/anyone_but.html',
+      expected: [
+        'Jogou tanto por Arsenal quanto por Manchester City',
+        'Brasileiro que jogou por Chelsea',
+      ],
+      puzzle: trilingualAbPuzzle,
+    },
+    {
+      name: 'Daily HTML fallback (no label_es/label_pt)',
+      pathname: '/pt/games/anyone_but.html',
+      expected: ['Jogou tanto por Arsenal quanto por Chelsea'],
+      puzzle: {
+        excluded_player: 'Andy Cole',
+        excluded_player_id: 3207,
+        total_tables: 1,
+        tables: [
+          {
+            table_number: 1,
+            label: 'Jogou tanto por Arsenal quanto por Chelsea',
+            answer_count: 1,
+            answers: ['Kevin De Bruyne'],
+            answer_player_ids: [88755],
+          },
+        ],
+      },
+    },
+  ]) {
+    const { sandbox, doc } = createEngineSandbox({
+      pathname: tc.pathname,
+      search: '',
+      readyState: 'complete',
+      globals: { DAILY_ANYONEBUT_GAME: JSON.parse(JSON.stringify(tc.puzzle)) },
+    });
+    vm.runInContext(anyoneButCode, sandbox, { filename: 'src/engines/anyone_but.js' });
+    const container = doc.getElementById('tables-container');
+    const headings = collectTextByTag(container, 'H3').map((el) => el.textContent);
+    assert.deepStrictEqual(headings, tc.expected, `${tc.name}: expected localized headings`);
+    const hintButtons = collectTextByTag(container, 'BUTTON').filter(
+      (btn) => btn.getAttribute('data-pnp-hint-btn') === 'true'
+    );
+    assert.ok(hintButtons.length > 0, `${tc.name}: expected hint buttons`);
+    assert.ok(
+      hintButtons[0].getAttribute('aria-label').includes(tc.expected[0]),
+      `${tc.name}: expected hint ARIA label to include localized heading (${hintButtons[0].getAttribute('aria-label')})`
+    );
+  }
+  console.log('PASS: Anyone But trilingual label lookup (ES, PT, and daily fallback) verified');
 })().catch((err) => {
   console.error(err);
   process.exit(1);
