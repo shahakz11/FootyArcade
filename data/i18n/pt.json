@@ -1676,6 +1676,8 @@
     "streak_comeback_repair_title": "Sua sequência de {count} dias pode ser recuperada!",
     "streak_comeback_repair_title_one": "Sua sequência de {count} dia pode ser recuperada!",
     "streak_day1_nudge_desc": "Você começou uma sequência de 1 dia ontem. Complete 1 jogo antes de {resetTime} para chegar ao dia 2.",
+    "streak_day1_nudge_short_desc": "1 jogo hoje · {resetTime}",
+    "streak_day1_nudge_short_title": "Chegue a 2 dias hoje!",
     "streak_day1_nudge_title": "Chegue a 2 dias seguidos hoje!",
     "streak_freeze_earned": "+1 Proteção ganha",
     "streak_freeze_used": "Proteção aplicada",
