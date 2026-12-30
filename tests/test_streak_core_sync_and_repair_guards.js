@@ -69,9 +69,13 @@ async function run() {
     getArcadeStreakState,
     recordArcadeDailyPlay,
     recordYesterdayRepair,
+    isYesterdayArchivePlay,
     computeArcadeStreakMetrics,
     readAllDailyGameRecords,
   } = await import(pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'streak-core.js')).href);
+  const { getGamePuzzleNum } = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'registry.js')).href
+  );
 
   // Ensure modal/milestones are unloaded and lazy loader is never invoked
   let lazyLoadCount = 0;
@@ -1100,6 +1104,119 @@ async function run() {
       1,
       '_league_ persistent pack records must not be modified by yesterday repair'
     );
+  });
+
+  test('isYesterdayArchivePlay falls through on stale today window.PUZZLE_DATE and _p{yesterday}.html triggers recordYesterdayRepair', () => {
+    const liveNum = getGamePuzzleNum('top_transfers', today);
+    const yestNum = liveNum - 1;
+    const prevDate = globalThis.PUZZLE_DATE;
+    const prevNum = globalThis.PUZZLE_NUMBER;
+    try {
+      // Stale shell date equal to today on _p{yesterday}.html must fall through to puzzleNum === liveNum - 1
+      const d4 = shiftUtc(today, -4);
+      const d5 = shiftUtc(today, -5);
+      resetEnv(`/games/top_transfers_p${yestNum}.html`, {
+        footy_v2_top_transfers: {
+          played: 4,
+          won: 4,
+          streak: 4,
+          bestStreak: 4,
+          lastPlayedDate: d2,
+          lastPuzzleNum: liveNum - 2,
+          history: {
+            [liveNum - 5]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d5 },
+            [liveNum - 4]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+            [liveNum - 3]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+            [liveNum - 2]: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          },
+        },
+        footy_v2_arcade_streak: {
+          version: 1,
+          current: 4,
+          best: 4,
+          freezes: 0,
+          lastPlayedDate: d2,
+          lastEarnedAtStreak: 0,
+          frozenDates: [],
+          repairedDates: [],
+        },
+      });
+      globalThis.PUZZLE_DATE = today;
+      globalThis.PUZZLE_NUMBER = yestNum;
+
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', yestNum, today),
+        true,
+        'Stale window.PUZZLE_DATE === today must fall through and match yestNum === liveNum - 1'
+      );
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', liveNum - 2, today),
+        false,
+        'Historical _p{today-2}.html with stale today date must still return false'
+      );
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', liveNum, today),
+        false,
+        'Same-day _p{today}.html with stale today date must return false'
+      );
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', yestNum, today, { puzzleDate: today }),
+        false,
+        'Explicit extra.puzzleDate === today keeps top priority and returns false'
+      );
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', yestNum, today, { puzzleDate: d1 }),
+        true,
+        'Explicit extra.puzzleDate === yesterday keeps top priority and returns true'
+      );
+
+      // Stale 2-day-old _d1.html tab after UTC rollover must still return false
+      globalThis.location.pathname = '/games/top_transfers_d1.html';
+      globalThis.PUZZLE_DATE = d2;
+      assert.strictEqual(
+        isYesterdayArchivePlay('top_transfers', yestNum, today),
+        false,
+        'utcDayDiff(window.PUZZLE_DATE, today) > 1 must keep returning false'
+      );
+
+      // Completing _p{yesterday}.html triggers recordYesterdayRepair() and restores the streak
+      globalThis.location.pathname = `/games/top_transfers_p${yestNum}.html`;
+      globalThis.PUZZLE_DATE = today;
+      const beforeMetrics = computeArcadeStreakMetrics(
+        readAllDailyGameRecords(),
+        today,
+        getArcadeStreakState()
+      );
+      assert.strictEqual(beforeMetrics.currentArcadeStreak, 0);
+      assert.strictEqual(beforeMetrics.comebackStatus, 'repair_available');
+
+      const st = new FootyStorage('top_transfers');
+      const res = st.recordResult(yestNum, true, 5, 5, true, 'win');
+      assert.ok(res.arcadeStreakUpdate, 'arcadeStreakUpdate must be returned synchronously');
+      assert.strictEqual(res.arcadeStreakUpdate.repaired, true);
+      assert.ok(
+        res.arcadeStreakUpdate.repairedDates.includes(d1),
+        'repairedDates must include yesterday'
+      );
+      assert.strictEqual(res.arcadeStreakUpdate.lastPlayedDate, d1);
+      assert.strictEqual(
+        res.arcadeStreakUpdate.current,
+        5,
+        'Yesterday permalink repair must restore and extend the 4-day streak through yesterday to 5'
+      );
+      const afterMetrics = computeArcadeStreakMetrics(
+        readAllDailyGameRecords(),
+        today,
+        getArcadeStreakState()
+      );
+      assert.strictEqual(afterMetrics.currentArcadeStreak, 5);
+      assert.strictEqual(afterMetrics.comebackStatus, 'none');
+    } finally {
+      if (prevDate === undefined) delete globalThis.PUZZLE_DATE;
+      else globalThis.PUZZLE_DATE = prevDate;
+      if (prevNum === undefined) delete globalThis.PUZZLE_NUMBER;
+      else globalThis.PUZZLE_NUMBER = prevNum;
+    }
   });
 
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');
