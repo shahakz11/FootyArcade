@@ -400,6 +400,7 @@ function runTests() {
       'status',
       'accepted',
       'reason',
+      'reason_en',
       'stat',
       'fee_amount',
       'year',

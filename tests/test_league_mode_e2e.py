@@ -870,10 +870,17 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                 )
                 guard.assert_no_errors(f"lazy-boot gating {label}")
 
-        # _p1 permalink route (intercepted locally because LocalStaticServer does not run firebase.json rewrites)
+        # Retained _p{N} permalink route (intercepted locally because LocalStaticServer does not run firebase.json rewrites)
+        base_html = (REPO_ROOT / "games" / "top_transfers.html").read_text(encoding="utf-8")
+        puzzle_num_match = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", base_html)
+        self.assertIsNotNone(
+            puzzle_num_match, "Could not find PUZZLE_NUMBER in games/top_transfers.html"
+        )
+        retained_puzzle_num = max(1, int(puzzle_num_match.group(1)) - 10)
+        permalink_route = f"/games/top_transfers_p{retained_puzzle_num}.html?league={LEAGUE_SLUG}"
         with self.subTest(
-            case="en_p1_with_league_param",
-            route="/games/top_transfers_p1.html?league=premier-league",
+            case="en_permalink_with_league_param",
+            route=permalink_route,
         ):
             p1_page, p1_guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
             p1_league_requests: list[str] = []
@@ -885,12 +892,14 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                     else None
                 ),
             )
-            base_html = (REPO_ROOT / "games" / "top_transfers.html").read_text(encoding="utf-8")
             p1_payload = json.dumps(
-                {"puzzleId": 1, "data": _load_league_puzzle(LEAGUE_SLUG, "top_transfers", index=0)}
+                {
+                    "puzzleId": retained_puzzle_num,
+                    "data": _load_league_puzzle(LEAGUE_SLUG, "top_transfers", index=0),
+                }
             )
             p1_page.route(
-                "**/games/top_transfers_p1.html*",
+                f"**/games/top_transfers_p{retained_puzzle_num}.html*",
                 lambda route: route.fulfill(
                     status=200,
                     content_type="text/html; charset=utf-8",
@@ -898,7 +907,7 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                 ),
             )
             p1_page.route(
-                "**/games/puzzles/top_transfers/p1.json*",
+                f"**/games/puzzles/top_transfers/p{retained_puzzle_num}.json*",
                 lambda route: route.fulfill(
                     status=200,
                     content_type="application/json; charset=utf-8",
@@ -906,23 +915,23 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                 ),
             )
             p1_page.goto(
-                f"{self.base_url}/games/top_transfers_p1.html?league={LEAGUE_SLUG}",
+                f"{self.base_url}{permalink_route}",
                 wait_until="load",
             )
             p1_page.wait_for_function(
-                "() => Boolean(window.FootyUI && window.PUZZLE_NUMBER === 1 && document.getElementById('guess-input'))",
+                f"() => Boolean(window.FootyUI && window.PUZZLE_NUMBER === {retained_puzzle_num} && document.getElementById('guess-input'))",
                 timeout=10000,
             )
             self.assertEqual(
                 p1_league_requests,
                 [],
-                f"Expected zero footy-league-mode.min.js requests on _p1 route, got: {p1_league_requests}",
+                f"Expected zero footy-league-mode.min.js requests on _p{retained_puzzle_num} route, got: {p1_league_requests}",
             )
             self.assertFalse(
                 p1_page.evaluate("() => Boolean(window.FootyLeagueMode)"),
-                "window.FootyLeagueMode must not load on _p1 route",
+                f"window.FootyLeagueMode must not load on _p{retained_puzzle_num} route",
             )
-            p1_guard.assert_no_errors("lazy-boot gating en_p1")
+            p1_guard.assert_no_errors(f"lazy-boot gating en_p{retained_puzzle_num}")
 
     def test_challenge_boot_signals_load_chunk_and_suppress_htp_modal(self):
         """Positive challenge URL/sessionStorage signals on League Mode routes load /games/chunks/challenge- (HTTP 200) and suppress #how-to-play-modal."""
