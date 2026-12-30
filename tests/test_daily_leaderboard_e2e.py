@@ -665,6 +665,9 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
             {"score": score, "maxScore": max_score, "isRestore": is_restore},
         )
         page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+        secondary_drawer = page.locator("#fa-modal-secondary-drawer")
+        if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+            page.locator("#fa-modal-secondary-summary").click()
 
     @staticmethod
     def _hide_result_modal(page: Page) -> None:
@@ -2673,6 +2676,9 @@ Object.defineProperty(navigator, 'clipboard', {
                         });
                     }"""
                 )
+                secondary_drawer = page.locator("#fa-modal-secondary-drawer")
+                if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+                    page.locator("#fa-modal-secondary-summary").click()
                 lb_card = page.locator("#fa-modal-daily-lb")
                 lb_card.wait_for(state="visible", timeout=5000)
                 self.assertIn("is-pending", lb_card.get_attribute("class") or "")
@@ -2758,6 +2764,8 @@ Object.defineProperty(navigator, 'clipboard', {
                     timeout=10000,
                 )
                 backend.post_status = 200
+                if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+                    page.locator("#fa-modal-secondary-summary").click()
                 lb_card.locator(".fa-modal-lb-retry-btn").click()
                 page.wait_for_function(
                     """() => {

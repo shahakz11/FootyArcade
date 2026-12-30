@@ -28,7 +28,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .fa-modal-action-zone > .fa-modal-daily-progress,
@@ -818,25 +818,25 @@
 
 .fa-modal-share-actions {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: stretch;
-  gap: 0.5rem !important;
+  gap: 0.45rem !important;
   padding-top: 0 !important;
-  margin-top: 0.25rem !important;
+  margin-top: 0 !important;
   width: 100%;
 }
 
 .fa-modal-share-actions > button {
   min-height: 44px;
-  height: 44px;
-  padding: 0 0.75rem !important;
+  height: auto;
+  padding: 0.35rem 0.5rem !important;
   font-size: 0.75rem !important;
   line-height: 1.1;
-  border-radius: 0.75rem !important;
+  border-radius: 0.625rem !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem !important;
+  gap: 0.3rem !important;
   white-space: nowrap;
   min-width: 0;
   width: 100%;
@@ -850,27 +850,48 @@
 .fa-modal-share-actions > #modal-share-btn,
 .fa-modal-share-actions > #modal-whatsapp-btn {
   border: 1px solid transparent !important;
-  color: #000 !important;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .fa-modal-share-actions > #modal-share-btn:hover,
 .fa-modal-share-actions > #modal-whatsapp-btn:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
 }
 
 .fa-modal-share-actions > #modal-share-btn {
-  background: rgb(var(--fa-accent-rgb, 0, 229, 255)) !important;
-  color: var(--fa-accent-btn-text) !important;
+  grid-column: 1 / span 3;
+  grid-row: 1;
+  background: #059669 !important;
+  color: #ffffff !important;
   font-size: 0.875rem !important;
-  box-shadow: 0 4px 16px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.22) !important;
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.22) !important;
+}
+
+html[data-theme='dark'] .fa-modal-share-actions > #modal-share-btn {
+  background: #10b981 !important;
+  color: #022c22 !important;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.24) !important;
+}
+
+html[data-contrast='high'] .fa-modal-share-actions > #modal-share-btn {
+  background: #047857 !important;
+  color: #ffffff !important;
+  border: 2px solid #0f172a !important;
+}
+
+html[data-theme='dark'][data-contrast='high'] .fa-modal-share-actions > #modal-share-btn {
+  background: #34d399 !important;
+  color: #020617 !important;
+  border: 2px solid #ffffff !important;
 }
 
 .fa-modal-share-actions > #modal-image-btn {
-  grid-column: 1 / -1;
+  grid-column: 4 / span 3;
+  grid-row: 1;
   background: var(--fa-stats-bar-bg) !important;
-  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.55) !important;
+  border: 1px solid var(--fa-border-default) !important;
   color: var(--fa-text-strong) !important;
+  font-size: 0.8125rem !important;
   font-weight: 800;
   letter-spacing: 0.04em;
   box-shadow: none !important;
@@ -878,7 +899,7 @@
 
 .fa-modal-share-actions > #modal-image-btn:hover {
   background: var(--fa-surface-subtle-hover-bg) !important;
-  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87)) !important;
+  border-color: rgb(var(--fa-accent-rgb, 5, 150, 105)) !important;
 }
 
 .fa-modal-share-actions > #modal-image-btn:disabled {
@@ -886,12 +907,22 @@
   cursor: wait;
 }
 
+.fa-modal-share-actions > #modal-copy-btn,
+.fa-modal-share-actions > #modal-whatsapp-btn,
+.fa-modal-share-actions > #modal-x-btn {
+  grid-row: 2;
+  padding: 0.35rem 0.35rem !important;
+  font-size: 0.6875rem !important;
+  gap: 0.25rem !important;
+}
+
 .fa-modal-share-actions > #modal-copy-btn {
+  grid-column: 1 / span 2;
   background: var(--fa-stats-bar-bg) !important;
   border: 1px solid var(--fa-border-default) !important;
   color: var(--fa-text-strong) !important;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   box-shadow: none !important;
 }
 
@@ -930,18 +961,45 @@ html[data-theme='dark'][data-contrast='high'] #fa-modal-share-scorecard-btn.is-c
 }
 
 .fa-modal-share-actions > #modal-whatsapp-btn {
-  background: var(--fa-whatsapp-bg, #1ce876) !important;
-  color: var(--fa-whatsapp-text, #000) !important;
-  box-shadow: 0 4px 14px rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.2) !important;
+  grid-column: 3 / span 2;
+  background: var(--fa-whatsapp-bg, #15803d) !important;
+  color: var(--fa-whatsapp-text, #ffffff) !important;
+  box-shadow: 0 4px 14px rgba(var(--fa-whatsapp-rgb, 21, 128, 61), 0.18) !important;
 }
 
 .fa-modal-share-actions > #modal-x-btn {
+  grid-column: 5 / span 2;
   background: #0f172a !important;
   border: 1px solid #0f172a !important;
   color: #ffffff !important;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   box-shadow: none !important;
+}
+
+@media (max-width: 359px) {
+  .fa-modal-share-actions {
+    gap: 0.35rem !important;
+  }
+
+  .fa-modal-share-actions > #modal-copy-btn,
+  .fa-modal-share-actions > #modal-whatsapp-btn,
+  .fa-modal-share-actions > #modal-x-btn {
+    padding: 0.25rem 0.2rem !important;
+    font-size: 0.625rem !important;
+    gap: 0.2rem !important;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.05;
+  }
+
+  .fa-modal-share-actions > #modal-copy-btn svg,
+  .fa-modal-share-actions > #modal-whatsapp-btn svg,
+  .fa-modal-share-actions > #modal-x-btn svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
 }
 
 .fa-modal-share-actions > #modal-x-btn:hover {
@@ -1160,15 +1218,132 @@ html[data-contrast='high'] .fa-png-preview-btn {
 
   .fa-png-ready-badge:active,
   .fa-png-preview-btn:active,
-  .fa-modal-share-actions > button:active {
+  .fa-modal-share-actions > button:active,
+  .fa-modal-secondary-chevron {
     transform: none !important;
     transition: none !important;
+  }
+
+  .fa-modal-secondary-drawer[open] .fa-modal-secondary-chevron {
+    transform: rotate(180deg) !important;
+  }
+}
+
+/* ── Collapsible Secondary Widgets Drawer (#fa-modal-secondary-drawer) ── */
+.fa-modal-secondary-drawer {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--fa-border-default, #cbd5e1);
+  background: var(--fa-surface-subtle-bg, #f8fafc);
+  overflow: hidden;
+  text-align: left;
+}
+
+.fa-modal-secondary-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  background: var(--fa-card-bg, #ffffff);
+  color: var(--fa-text-strong, #0f172a);
+  font-family: var(--fa-font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.fa-modal-secondary-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fa-modal-secondary-summary:hover {
+  background: var(--fa-surface-subtle-bg, #f8fafc);
+}
+
+.fa-modal-secondary-summary:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 5, 150, 105));
+  outline-offset: -2px;
+}
+
+.fa-modal-secondary-summary-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fa-modal-secondary-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--fa-text-secondary, #475569);
+  transition: transform 0.2s ease;
+}
+
+.fa-modal-secondary-drawer[open] .fa-modal-secondary-chevron {
+  transform: rotate(180deg);
+}
+
+.fa-modal-secondary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--fa-border-subtle, #e2e8f0);
+  background: var(--fa-surface-subtle-bg, #f8fafc);
+}
+
+.fa-modal-quick-picks-drawer-wrap.hidden {
+  display: none !important;
+}
+
+.fa-modal-secondary-body .fa-modal-quick-picks {
+  margin-top: 0;
+}
+
+.fa-modal-secondary-body #bit-wrapper {
+  margin-top: 0 !important;
+  padding-top: 0.25rem;
+}
+
+html[data-theme='dark'] .fa-modal-secondary-drawer {
+  background: var(--fa-surface-subtle-bg);
+  border-color: var(--fa-border-default);
+}
+
+html[data-theme='dark'] .fa-modal-secondary-summary {
+  background: var(--fa-card-bg);
+  color: var(--fa-text-strong);
+}
+
+html[data-theme='dark'] .fa-modal-secondary-summary:hover {
+  background: var(--fa-surface-subtle-hover-bg);
+}
+
+html[data-contrast='high'] .fa-modal-secondary-drawer {
+  border-width: 2px;
+  border-color: var(--fa-border-strong);
+}
+
+@media (forced-colors: active) {
+  .fa-modal-secondary-drawer {
+    border: 1px solid CanvasText;
+  }
+
+  .fa-modal-secondary-summary:focus-visible {
+    outline: 2px solid Highlight;
   }
 }
 
 .fa-modal-close-row {
   width: 100%;
-  margin-top: 0.5rem;
+  margin-top: 0.35rem;
 }
 
 .fa-modal-close-row > #modal-close-btn2 {
