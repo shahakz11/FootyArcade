@@ -5780,7 +5780,8 @@ updates:
             [],
         )
         status_rule = ruleset_spec["rules"][0]["parameters"]
-        self.assertTrue(status_rule["strict_required_status_checks_policy"])
+        self.assertIsInstance(status_rule["strict_required_status_checks_policy"], bool)
+        self.assertFalse(status_rule["strict_required_status_checks_policy"])
         self.assertEqual(
             [c["context"] for c in status_rule["required_status_checks"]],
             expected_aggregator_names,
