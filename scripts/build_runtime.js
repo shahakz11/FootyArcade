@@ -2404,6 +2404,8 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   for (const lobbyOnlyKey of [
     'streak_day1_nudge_title',
     'streak_day1_nudge_desc',
+    'streak_day1_nudge_short_title',
+    'streak_day1_nudge_short_desc',
     'streak_risk_play_cta_short',
     'streak_risk_short_desc',
     'streak_risk_short_title',
