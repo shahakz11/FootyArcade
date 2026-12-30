@@ -5958,6 +5958,59 @@ async function runTests() {
       updateRes.prefs.pushEndpoint,
       'https://fcm.googleapis.com/fcm/send/fresh-update-sub'
     );
+
+    // 3. Existing subscription without exposed options.applicationServerKey is NOT unsubscribed on schedule update
+    let unexposedUnsubscribed = 0;
+    let unexposedSubscribeCalls = 0;
+    const unexposedSub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/unexposed-key-sub',
+      toJSON() {
+        return {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/unexposed-key-sub',
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+        };
+      },
+      async unsubscribe() {
+        unexposedUnsubscribed += 1;
+        return true;
+      },
+    };
+    const h3 = createClientHarness('/', {
+      permission: 'granted',
+      vapidPublicKey: activeKey,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/unexposed-key-sub',
+        timeZone: 'UTC',
+      },
+    });
+    h3.window.navigator.serviceWorker.getRegistration = async () => ({
+      pushManager: {
+        async getSubscription() {
+          return unexposedSub;
+        },
+        async subscribe() {
+          unexposedSubscribeCalls += 1;
+          return unexposedSub;
+        },
+      },
+    });
+    const unexposedUpdateRes = await h3.remindersApi.updatePushReminderSchedule({
+      time: '12:45',
+      vapidPublicKey: activeKey,
+    });
+    assert.strictEqual(unexposedUpdateRes.ok, true);
+    assert.strictEqual(
+      unexposedUnsubscribed,
+      0,
+      'Must not unsubscribe existing subscription when options.applicationServerKey is not exposed'
+    );
+    assert.strictEqual(
+      unexposedSubscribeCalls,
+      0,
+      'Must reuse existing subscription when options.applicationServerKey is not exposed'
+    );
   });
 
   await test('POST /api/push/played returns found:false without caching on missing row, and syncPushPlayedToday recovers once or disables on denied permission', async () => {

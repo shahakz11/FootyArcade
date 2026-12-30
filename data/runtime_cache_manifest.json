@@ -6,7 +6,6 @@
     "chunk-D5AEM6ST.js",
     "chunk-FKSTRET6.js",
     "chunk-FYQNKMTW.js",
-    "chunk-H5QVCAB2.js",
     "chunk-IRD4DWI6.js",
     "chunk-J344KZ37.js",
     "chunk-JZTSGSAZ.js",
@@ -15,6 +14,7 @@
     "chunk-SWN5PEQM.js",
     "chunk-TPGYBJEM.js",
     "chunk-UPQK7V7Q.js",
+    "chunk-VRLEWEPA.js",
     "chunk-W6CXWXHT.js",
     "chunk-X3C26BLW.js",
     "chunk-XR7SKRZN.js",
@@ -28,20 +28,20 @@
     "gas-client-SAOPW2WM.js",
     "header-overflow-VWCFUYD4.js",
     "leaderboard-LT6TUCTZ.js",
-    "modal-Q3JEVWWJ.js",
+    "modal-HCE5KJTH.js",
     "onboarding-KVGOONDU.js",
     "pwa-K4RJIFBN.js",
     "scorecard-image-36GMRDYB.js",
-    "settings-EK2OBBND.js",
+    "settings-QQPFD3ZK.js",
     "share-2WF3AYEA.js",
     "shell-i18n-O2WM5BE5.js",
-    "stats-22SHHLMG.js",
+    "stats-ECL6PXG5.js",
     "streak-core-MMPEVUJ6.js",
     "var-5RHYBSGV.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "430a4d0227cdc4e0",
-    "games/footy-shell.min.js": "19f695013ccd9767",
+    "games/footy-ui.min.js": "948ba743a15664fe",
+    "games/footy-shell.min.js": "92bb7c00fa220b30",
     "games/footy-ui.min.css": "1e76d947837b6aac",
     "games/footy-lobby-critical.min.css": "a6dff7e8e7ca011b",
     "games/footy-ui-deferred.min.css": "394224cb4a3d0ceb",
@@ -53,7 +53,7 @@
     "games/footy-i18n-shell.en.min.js": "2a4fa2a2d502dac7",
     "games/footy-i18n-shell.es.min.js": "9fcbe068b3b514c1",
     "games/footy-i18n-shell.pt.min.js": "df0357fb87410839",
-    "games/footy-lobby.min.js": "49d6115baabb81c6",
+    "games/footy-lobby.min.js": "124c1627c51910c2",
     "games/footy-permalink.min.js": "965df55cf080b2b3",
     "games/footy-league-mode.min.js": "a02cb8c2948799b2",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -63,5 +63,5 @@
     "games/footy-pass-and-play.min.js": "8f6c922344b7203e",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "806c4b1ec927d345"
+  "runtimeFingerprint": "ba282fe16c89d824"
 }

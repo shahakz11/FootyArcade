@@ -15584,6 +15584,21 @@
     return true;
   }
 
+  function _hasMismatchedVapidKey(subscription, vapidPublicKey) {
+    if (!subscription || typeof vapidPublicKey !== 'string' || !vapidPublicKey.trim()) {
+      return false;
+    }
+    const hasOptionsKey =
+      subscription.options != null &&
+      typeof subscription.options === 'object' &&
+      'applicationServerKey' in subscription.options;
+    const hasDirectKey = 'applicationServerKey' in subscription;
+    if (!hasOptionsKey && !hasDirectKey) {
+      return false;
+    }
+    return !doesSubscriptionMatchVapidKey(subscription, vapidPublicKey);
+  }
+
   function handlePushSubscriptionRotated(data) {
     if (!data || data.type !== 'PUSH_SUBSCRIPTION_ROTATED') {
       return { ok: false, reason: 'ignored' };
@@ -15711,7 +15726,7 @@
         }
 
         sub = await reg.pushManager.getSubscription();
-        if (sub && !doesSubscriptionMatchVapidKey(sub, vapidKey)) {
+        if (sub && _hasMismatchedVapidKey(sub, vapidKey)) {
           if (typeof sub.unsubscribe === 'function') {
             try {
               await sub.unsubscribe();
@@ -15855,7 +15870,7 @@
       try {
         reg = await _getPushRegistration();
         let sub = await reg?.pushManager?.getSubscription?.();
-        if (sub && vapidKey && !doesSubscriptionMatchVapidKey(sub, vapidKey)) {
+        if (sub && vapidKey && _hasMismatchedVapidKey(sub, vapidKey)) {
           if (typeof sub.unsubscribe === 'function') {
             try {
               await sub.unsubscribe();
@@ -16126,7 +16141,7 @@
             }
 
             let sub = await reg.pushManager.getSubscription?.();
-            if (sub && !doesSubscriptionMatchVapidKey(sub, vapidKey)) {
+            if (sub && _hasMismatchedVapidKey(sub, vapidKey)) {
               if (typeof sub.unsubscribe === 'function') {
                 try {
                   await sub.unsubscribe();
