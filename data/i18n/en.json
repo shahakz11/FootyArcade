@@ -1203,6 +1203,8 @@
     "streak_comeback_repair_title": "Your {count}-day Played Streak can be repaired!",
     "streak_comeback_repair_title_one": "Your {count}-day Played Streak can be repaired!",
     "streak_day1_nudge_desc": "You started a 1-day streak yesterday. Complete 1 game before {resetTime} to reach Day 2.",
+    "streak_day1_nudge_short_desc": "1 game today · {resetTime}",
+    "streak_day1_nudge_short_title": "Make it a 2-day streak!",
     "streak_day1_nudge_title": "Make it a 2-day streak today!",
     "streak_freeze_earned": "+1 Freeze earned",
     "streak_freeze_used": "Freeze applied",

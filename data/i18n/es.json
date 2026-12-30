@@ -1678,6 +1678,8 @@
     "streak_comeback_repair_title": "¡Tu Racha Jugada de {count} días se puede reparar!",
     "streak_comeback_repair_title_one": "¡Tu Racha Jugada de {count} día se puede reparar!",
     "streak_day1_nudge_desc": "Ayer empezaste una racha de 1 día. Completa 1 juego antes de {resetTime} para llegar al día 2.",
+    "streak_day1_nudge_short_desc": "1 juego hoy · {resetTime}",
+    "streak_day1_nudge_short_title": "¡Racha de 2 días hoy!",
     "streak_day1_nudge_title": "¡Consigue hoy una racha de 2 días!",
     "streak_freeze_earned": "+1 Escudo ganado",
     "streak_freeze_used": "Escudo aplicado",
