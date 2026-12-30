@@ -1006,6 +1006,118 @@ class TestPermalinksE2E(unittest.TestCase):
         self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
         guard.assert_no_errors(f"503 online auto-reload {route}")
 
+    def test_yesterday_permalink_syncs_puzzle_date_and_repairs_streak(self):
+        """Completing a rewritten yesterday _p{today-1}.html route syncs window.PUZZLE_DATE and restores the arcade streak."""
+        today_num = _get_embedded_puzzle_num("games/played_with.html")
+        self.assertGreater(today_num, 1, "Expected live played_with puzzle number > 1")
+        yesterday_num = today_num - 1
+        today_date = _get_puzzle_utc_date("played_with", today_num)
+        yesterday_date = _get_puzzle_utc_date("played_with", yesterday_num)
+        two_days_ago = (date.fromisoformat(today_date) - timedelta(days=2)).isoformat()
+
+        game_data, _ = fetch_daily.GAME_LOADERS["played_with"](yesterday_num)
+        self.assertIsNotNone(game_data, f"Expected puzzle data for played_with #{yesterday_num}")
+        mystery_player = game_data["mystery_player"]
+
+        page, guard = self._new_page()
+        page.clock.install(time=f"{today_date}T12:00:00Z")
+        page.add_init_script(
+            f"""
+            localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+            localStorage.setItem('footy_rules_seen_played_with', '1');
+            localStorage.setItem(
+              'footy_v2_top_transfers',
+              JSON.stringify({{
+                played: 4,
+                won: 4,
+                streak: 4,
+                bestStreak: 4,
+                lastPlayedDate: {json.dumps(two_days_ago)},
+                lastPuzzleNum: 10,
+                history: {{
+                  10: {{
+                    won: true,
+                    outcome: 'win',
+                    score: 5,
+                    maxScore: 5,
+                    date: {json.dumps(two_days_ago)},
+                  }},
+                }},
+              }})
+            );
+            localStorage.setItem(
+              'footy_v2_arcade_streak',
+              JSON.stringify({{
+                version: 1,
+                current: 4,
+                best: 4,
+                freezes: 0,
+                lastPlayedDate: {json.dumps(two_days_ago)},
+                lastEarnedAtStreak: 0,
+                frozenDates: [],
+                repairedDates: [],
+              }})
+            );
+            """
+        )
+
+        route = f"/games/played_with_p{yesterday_num}.html"
+        page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+        page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+        page.wait_for_function(
+            f"() => window.PUZZLE_NUMBER === {yesterday_num} && window.PUZZLE_DATE === {json.dumps(yesterday_date)}",
+            timeout=5000,
+        )
+
+        boot_state = page.evaluate(
+            """() => ({
+              puzzleNum: window.PUZZLE_NUMBER,
+              puzzleDate: window.PUZZLE_DATE,
+              isBackInTime: window.IS_BACK_IN_TIME,
+              dayOffset: window.DAY_OFFSET,
+            })"""
+        )
+        self.assertEqual(boot_state["puzzleNum"], yesterday_num)
+        self.assertEqual(boot_state["puzzleDate"], yesterday_date)
+        self.assertTrue(boot_state["isBackInTime"])
+        self.assertEqual(boot_state["dayOffset"], 1)
+
+        # Solve yesterday's puzzle via the live UI
+        guess_input = page.locator("#guess-input")
+        guess_input.focus()
+        guess_input.fill(mystery_player)
+        guess_input.press("Enter")
+
+        page.wait_for_function(
+            f"""() => {{
+              const raw = localStorage.getItem('footy_v2_arcade_streak');
+              if (!raw) return false;
+              const s = JSON.parse(raw);
+              return Array.isArray(s.repairedDates) && s.repairedDates.includes({json.dumps(yesterday_date)});
+            }}""",
+            timeout=5000,
+        )
+
+        arcade_streak = page.evaluate(
+            "() => JSON.parse(localStorage.getItem('footy_v2_arcade_streak') || '{}')"
+        )
+        self.assertIn(
+            yesterday_date,
+            arcade_streak.get("repairedDates", []),
+            f"Expected {yesterday_date} in repairedDates, got {arcade_streak}",
+        )
+        self.assertEqual(
+            arcade_streak.get("lastPlayedDate"),
+            yesterday_date,
+            f"Expected lastPlayedDate to advance to {yesterday_date}, got {arcade_streak}",
+        )
+        self.assertEqual(
+            arcade_streak.get("current"),
+            4,
+            f"Expected yesterday permalink completion to restore 4-day streak, got {arcade_streak}",
+        )
+        guard.assert_no_errors(f"yesterday permalink streak repair {route}")
+
     def test_pruned_archive_permalink_recovers_without_404_and_oldest_retained_disables_prev(self):
         """Pruned permalinks (< today - 90) fail fast with localized 90-day recovery without 404 fetches, and oldest retained disables Prev."""
         today_num = _get_embedded_puzzle_num("games/top_transfers.html")
