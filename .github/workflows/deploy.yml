@@ -391,7 +391,7 @@ jobs:
                 );
                 fs.writeFileSync('dist/sw.js', swUpdated, 'utf8');
               }
-            NODE
+          NODE
             node scripts/verify_push_config.js --firebase-config /tmp/firebase.json --require-origin-in-csp
           fi
           tar -czf /tmp/compiled-site.tar.gz -C dist .
