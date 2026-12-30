@@ -40,6 +40,11 @@ from scripts.i18n_es import (
     translate_nationality_es,
     translate_position_es,
 )
+from scripts.i18n_locale import (
+    get_locale_config,
+    get_locale_dir,
+    get_locale_route,
+)
 from scripts.jsonld_graph import (
     DATE_PUBLISHED,
     ORG_ID,
@@ -49,6 +54,16 @@ from scripts.jsonld_graph import (
     build_website_node,
     get_website_id,
     resolve_date_modified,
+)
+from scripts.league_mode_pt_content import (
+    PT_LEAGUE_META,
+    build_editorial_intro_pt,
+    build_factoids_pt,
+    build_faqs_pt,
+    build_howto_pt,
+    build_tactics_pt,
+    build_title_and_desc_pt,
+    localize_table_headers_pt,
 )
 from scripts.league_mode_expansion_data import (
     EXPANSION_MODES,
@@ -163,97 +178,135 @@ PROMOTED_MODES = (
         "game_id": "club_connect",
         "slug_en": "club-connect",
         "slug_es": "conexion-de-clubes",
+        "slug_pt": "conexao-de-clubes",
         "name_en": "Club Connect",
         "name_es": "Conexión de Clubes",
+        "name_pt": "Conexão de Clubes",
         "short_en": "Club Connect",
         "short_es": "Conexión de Clubes",
+        "short_pt": "Conexão de Clubes",
         "guide_en": "/guides/club-connect-strategy/",
         "guide_es": "/es/guias/estrategia-conexion-de-clubes/",
+        "guide_pt": "/pt/guias/como-jogar/",
         "unit_en": "club puzzles",
         "unit_es": "retos de clubes",
+        "unit_pt": "desafios de clubes",
     },
     {
         "game_id": "top_transfers",
         "slug_en": "top-transfers",
         "slug_es": "top-fichajes",
+        "slug_pt": "top-transferencias",
         "name_en": "Top Transfers",
         "name_es": "Top Fichajes",
+        "name_pt": "Top Transferências",
         "short_en": "Top Transfers",
         "short_es": "Top Fichajes",
+        "short_pt": "Top Transferências",
         "guide_en": "/guides/top-transfers-strategy/",
         "guide_es": "/es/guias/estrategia-top-fichajes/",
+        "guide_pt": "/pt/guias/como-jogar/",
         "unit_en": "club transfer boards",
         "unit_es": "tableros de traspasos",
+        "unit_pt": "rankings de transferências",
     },
     {
         "game_id": "top_scorers",
         "slug_en": "top-scorers",
         "slug_es": "maximos-goleadores",
+        "slug_pt": "artilheiros",
         "name_en": "Top Scorers",
         "name_es": "Máximos Goleadores",
+        "name_pt": "Artilheiros",
         "short_en": "Top Scorers",
         "short_es": "Máximos Goleadores",
+        "short_pt": "Artilheiros",
         "guide_en": "/guides/top-scorers-strategy/",
         "guide_es": "/es/guias/estrategia-maximos-goleadores/",
+        "guide_pt": "/pt/guias/como-jogar/",
         "unit_en": "seasons",
         "unit_es": "temporadas verificadas",
+        "unit_pt": "temporadas verificadas",
     },
     {
         "game_id": "linem_up",
         "slug_en": "linem-up",
         "slug_es": "once-inicial",
+        "slug_pt": "escalacao",
         "name_en": "Lin'em Up",
         "name_es": "Once Inicial",
+        "name_pt": "Escalação",
         "short_en": "Lin'em Up",
         "short_es": "Once Inicial",
+        "short_pt": "Escalação",
         "guide_en": "/guides/linem-up-strategy/",
         "guide_es": "/es/guias/estrategia-once-inicial/",
+        "guide_pt": "/pt/guias/como-jogar/",
         "unit_en": "historic match lineups",
         "unit_es": "partidos históricos",
+        "unit_pt": "jogos históricos",
     },
     {
         "game_id": "this_and_that",
         "slug_en": "this-and-that",
         "slug_es": "esto-y-aquello",
+        "slug_pt": "isso-e-aquilo",
         "name_en": "This & That",
         "name_es": "Esto y Aquello",
+        "name_pt": "Isso e Aquilo",
         "short_en": "This & That",
         "short_es": "Esto y Aquello",
+        "short_pt": "Isso e Aquilo",
         "guide_en": "/guides/this-and-that-strategy/",
         "guide_es": "/es/guias/estrategia-esto-y-aquello/",
+        "guide_pt": "/pt/guias/como-jogar/",
         "unit_en": "football grid puzzles",
         "unit_es": "retos de cuadrícula",
+        "unit_pt": "desafios de grade",
     },
     {
         "game_id": "player_chain",
         "slug_en": "player-chain",
         "slug_es": "cadena-de-jugadores",
+        "slug_pt": "cadeia-de-jogadores",
         "name_en": "Player Chain",
         "name_es": "Cadena de Jugadores",
+        "name_pt": "Cadeia de Jogadores",
         "short_en": "Player Chain",
         "short_es": "Cadena de Jugadores",
+        "short_pt": "Cadeia de Jogadores",
         "guide_en": "/guides/player-chain-strategy/",
         "guide_es": "/es/guias/estrategia-cadena-de-jugadores/",
+        "guide_pt": "/pt/guias/como-jogar/",
         "unit_en": "career path chains",
         "unit_es": "cadenas de trayectoria",
+        "unit_pt": "cadeias de carreira",
     },
     *EXPANSION_PROMOTED_MODES,
 )
 
 PROMOTED_MODES_BY_ID = {m["game_id"]: m for m in PROMOTED_MODES}
 
-# Deterministic ordered list of all 83 curated EN/ES route pairs (166 canonical URLs).
-# Spanish World Cup child routes align with hub_es at /es/ligas/mundial/<slug_es>/.
+_LEAGUES_PREFIX_EN = get_locale_route("en", "leagues", "/leagues")
+_LEAGUES_PREFIX_ES = get_locale_route("es", "leagues", "/es/ligas")
+_LEAGUES_PREFIX_PT = get_locale_route("pt", "leagues", "/pt/ligas")
+
+# Deterministic ordered list of all 95 curated EN/ES/PT-BR route triples (285 canonical URLs).
 PROMOTED_LEAGUE_MODE_PAIRS = [
     {
         "league_slug": league_slug,
         "game_id": game_id,
         "slug_en": PROMOTED_MODES_BY_ID[game_id]["slug_en"],
         "slug_es": PROMOTED_MODES_BY_ID[game_id]["slug_es"],
-        "en_path": f"/leagues/{league_slug}/{PROMOTED_MODES_BY_ID[game_id]['slug_en']}/",
+        "slug_pt": PROMOTED_MODES_BY_ID[game_id]["slug_pt"],
+        "en_path": f"{_LEAGUES_PREFIX_EN}/{league_slug}/{PROMOTED_MODES_BY_ID[game_id]['slug_en']}/",
         "es_path": (
-            f"/es/ligas/{'mundial' if league_slug == 'world-cup' else league_slug}/"
+            f"{_LEAGUES_PREFIX_ES}/{'mundial' if league_slug == 'world-cup' else league_slug}/"
             f"{PROMOTED_MODES_BY_ID[game_id]['slug_es']}/"
+        ),
+        "pt_path": (
+            f"{_LEAGUES_PREFIX_PT}/{'copa-do-mundo' if league_slug == 'world-cup' else league_slug}/"
+            f"{PROMOTED_MODES_BY_ID[game_id]['slug_pt']}/"
         ),
     }
     for league_slug in FLAGSHIP_LEAGUES
@@ -1044,18 +1097,23 @@ LEAGUE_META = {
     },
 }
 
-# Merge Wave 1 & Wave 2 localized tactics copy into LEAGUE_META
+# Merge Wave 1 & Wave 2 localized tactics copy + PT-BR metadata into LEAGUE_META
 for _lslug, _lcfg in LEAGUE_META.items():
     _lcfg["tactics_en"].update(EXPANSION_TACTICS_EN.get(_lslug, {}))
     _lcfg["tactics_es"].update(EXPANSION_TACTICS_ES.get(_lslug, {}))
+    _lcfg.update(PT_LEAGUE_META.get(_lslug, {}))
 
 
-def get_promoted_league_mode_href(league_slug, game_id, is_es=False):
+def get_promoted_league_mode_href(league_slug, game_id, is_es=False, lang=None):
     """Return canonical static path if (league_slug, game_id) is promoted, else None."""
     entry = PROMOTED_ROUTE_MAP.get((league_slug, game_id))
     if not entry:
         return None
-    return entry["es_path"] if is_es else entry["en_path"]
+    if lang == "pt":
+        return entry["pt_path"]
+    if lang == "es" or (lang is None and is_es):
+        return entry["es_path"]
+    return entry["en_path"]
 
 
 def _format_fee_eur(fee):
@@ -4937,16 +4995,24 @@ def _render_jsonld(
     lang,
     date_modified,
 ):
-    is_es = lang == "es"
+    locale_cfg = get_locale_config(lang)
+    code = locale_cfg["code"]
+    is_es = code == "es"
+    is_pt = code == "pt"
     lmeta = LEAGUE_META[entry["league_slug"]]
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
-    mname = mode["name_es"] if is_es else mode["name_en"]
-    canonical_path = entry["es_path"] if is_es else entry["en_path"]
+    lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
+    mname = mode["name_pt"] if is_pt else (mode["name_es"] if is_es else mode["name_en"])
+    canonical_path = (
+        entry["pt_path"] if is_pt else (entry["es_path"] if is_es else entry["en_path"])
+    )
     canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
-    leagues_url = f"{SITE_URL}/es/ligas/" if is_es else f"{SITE_URL}/leagues/"
-    hub_url = f"{SITE_URL}{lmeta['hub_es'] if is_es else lmeta['hub_en']}"
-    leaf_label = mname if is_es else f"{lname} {mname}"
+    url_prefix = locale_cfg.get("urlPrefix", "")
+    home_url = f"{SITE_URL}{url_prefix}/" if url_prefix else f"{SITE_URL}/"
+    leagues_url = f"{SITE_URL}{get_locale_route(code, 'leagues', f'{url_prefix}/leagues')}/"
+    hub_url = (
+        f"{SITE_URL}{lmeta['hub_pt'] if is_pt else (lmeta['hub_es'] if is_es else lmeta['hub_en'])}"
+    )
+    leaf_label = mname if (is_es or is_pt) else f"{lname} {mname}"
 
     supports_pnp = bool(game_meta.get("supportsPassAndPlay", False))
     play_mode = ["SinglePlayer", "MultiPlayer"] if supports_pnp else "SinglePlayer"
@@ -4955,20 +5021,45 @@ def _render_jsonld(
         "minValue": 1,
         "maxValue": 2 if supports_pnp else 1,
     }
+    in_language = locale_cfg["htmlLang"]
+    genre = (
+        ["Trivia de Futebol", "Quiz Esportivo", "Jogo de Navegador"]
+        if is_pt
+        else (
+            ["Trivia", "Deportes"]
+            if is_es
+            else ["Football Trivia", "Soccer Quiz", "Browser Puzzle Game"]
+        )
+    )
+    home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
+    leagues_crumb = "Ligas" if (is_es or is_pt) else "Leagues"
+    breadcrumb_nodes = (
+        [
+            (home_crumb, home_url),
+            (leagues_crumb, leagues_url),
+            (f"{lname} · {mname}", canonical_url),
+        ]
+        if is_pt
+        else [
+            (home_crumb, home_url),
+            (leagues_crumb, leagues_url),
+            (lname, hub_url),
+            (leaf_label, canonical_url),
+        ]
+    )
+    og_img_lang = "es" if is_es else "en"
 
     graph = [
-        build_organization_node(games=games, lang=lang),
-        build_website_node(lang=lang),
+        build_organization_node(games=games, lang=code),
+        build_website_node(lang=code),
         {
             "@type": "VideoGame",
             "@id": f"{canonical_url}#game",
             "name": f"{lname} {mname} — Playmaker",
             "url": canonical_url,
             "description": desc,
-            "inLanguage": "es" if is_es else "en",
-            "genre": ["Trivia", "Deportes"]
-            if is_es
-            else ["Football Trivia", "Soccer Quiz", "Browser Puzzle Game"],
+            "inLanguage": in_language,
+            "genre": genre,
             "gamePlatform": "Web Browser",
             "applicationCategory": "Game",
             "operatingSystem": "Any",
@@ -4982,19 +5073,12 @@ def _render_jsonld(
                 "availability": "https://schema.org/InStock",
             },
             "publisher": {"@id": ORG_ID},
-            "isPartOf": {"@id": get_website_id(lang)},
-            "image": f"{SITE_URL}/assets/og/game-{mode['game_id']}-{'es' if is_es else 'en'}.png",
+            "isPartOf": {"@id": get_website_id(code)},
+            "image": f"{SITE_URL}/assets/og/game-{mode['game_id']}-{og_img_lang}.png",
             "datePublished": DATE_PUBLISHED,
             "dateModified": date_modified,
         },
-        build_breadcrumb_node(
-            [
-                ("Inicio" if is_es else "Home", home_url),
-                ("Ligas" if is_es else "Leagues", leagues_url),
-                (lname, hub_url),
-                (leaf_label, canonical_url),
-            ],
-        ),
+        build_breadcrumb_node(breadcrumb_nodes),
         {
             "@type": "HowTo",
             "@id": f"{canonical_url}#howto",
@@ -5838,18 +5922,30 @@ def _render_editorial_article(
     is_es,
     factoids_heading="",
     factoids=None,
+    lang=None,
 ):
+    code = lang or ("es" if is_es else "en")
+    is_pt = code == "pt"
+    is_es = code == "es"
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
-    mname = mode["name_es"] if is_es else mode["name_en"]
+    lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
+    mname = mode["name_pt"] if is_pt else (mode["name_es"] if is_es else mode["name_en"])
     gid = mode["game_id"]
     prep_es = lmeta["prep_es"]
-    unit = _mode_unit(league_slug, mode, is_es=is_es)
-    hub_href = lmeta["hub_es"] if is_es else lmeta["hub_en"]
-    guide_href = mode["guide_es"] if is_es else mode["guide_en"]
-    base_game_href = f"/es/games/{gid}.html" if is_es else f"/games/{gid}.html"
-    tactics = lmeta["tactics_es"][gid] if is_es else lmeta["tactics_en"][gid]
+    unit = mode["unit_pt"] if is_pt else _mode_unit(league_slug, mode, is_es=is_es)
+    hub_href = lmeta["hub_pt"] if is_pt else (lmeta["hub_es"] if is_es else lmeta["hub_en"])
+    guide_href = mode["guide_pt"] if is_pt else (mode["guide_es"] if is_es else mode["guide_en"])
+    base_game_href = (
+        f"/pt/games/{gid}.html"
+        if is_pt
+        else (f"/es/games/{gid}.html" if is_es else f"/games/{gid}.html")
+    )
+    tactics = (
+        build_tactics_pt(league_slug, lmeta, mode, pack_total)
+        if is_pt
+        else (lmeta["tactics_es"][gid] if is_es else lmeta["tactics_en"][gid])
+    )
 
     peak = records.get("peak_es", records["peak"]) if is_es else records["peak"]
     latest = records.get("latest_es", records["latest"]) if is_es else records["latest"]
@@ -5862,7 +5958,25 @@ def _render_editorial_article(
     )
 
     # League-specific editorial intro frames to avoid boilerplate 5-gram overlap
-    if is_es:
+    if is_pt:
+        heading = f"{lname} {mname}: Arquivo e Estratégia"
+        stats_p = build_editorial_intro_pt(lmeta, mode, records, pack_total)
+        tactics_heading = f"Estratégia · {mname} ({lname})"
+        cov_label = "Cobertura Verificada:"
+        cov_text = f"{pack_total} {unit} verificados no Transfermarkt (junho de 2026)."
+        links_html = (
+            f'<a href="{hub_href}" class="text-accent hover:underline font-bold">Todas as Ligas PT-BR</a>'
+            ' <span aria-hidden="true">·</span> '
+            f'<a href="{base_game_href}" class="text-accent hover:underline font-bold">{html_lib.escape(mname)} Diário</a>'
+            ' <span aria-hidden="true">·</span> '
+            f'<a href="{guide_href}" class="text-accent hover:underline font-bold">Como Jogar</a>'
+        )
+        sibling_label = f"Mais Modos ({lname}):"
+        breadcrumb_aria = "Navegação"
+        home_href, home_label = "/pt/", "Início"
+        leagues_href, leagues_label = "/pt/ligas/", "Ligas"
+        leaf_label = mname
+    elif is_es:
         heading = f"{lname} {mname}: Archivo y Estrategia"
         intro_frames_es = {
             "premier-league": (
@@ -6109,8 +6223,14 @@ def _render_editorial_article(
         other_entry = PROMOTED_ROUTE_MAP.get((league_slug, other["game_id"]))
         if not other_entry:
             continue
-        other_href = other_entry["es_path"] if is_es else other_entry["en_path"]
-        other_name = other["name_es"] if is_es else other["name_en"]
+        other_href = (
+            other_entry["pt_path"]
+            if is_pt
+            else (other_entry["es_path"] if is_es else other_entry["en_path"])
+        )
+        other_name = (
+            other["name_pt"] if is_pt else (other["name_es"] if is_es else other["name_en"])
+        )
         sibling_links.append(
             f'<a href="{other_href}" class="inline-flex items-center min-h-[44px] text-accent hover:underline font-bold">{html_lib.escape(other_name)}</a>'
         )
@@ -6188,15 +6308,27 @@ def _render_scrollable_table_wrapper(
     )
 
 
-def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
+def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es, lang=None):
+    code = lang or ("es" if is_es else "en")
+    is_pt = code == "pt"
+    is_es = code == "es"
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
-    mname = mode["name_es"] if is_es else mode["name_en"]
-    unit = _mode_unit(league_slug, mode, is_es=is_es)
-    era = lmeta["era_es"] if is_es else lmeta["era_en"]
+    lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
+    mname = mode["name_pt"] if is_pt else (mode["name_es"] if is_es else mode["name_en"])
+    unit = mode["unit_pt"] if is_pt else _mode_unit(league_slug, mode, is_es=is_es)
+    era = lmeta["era_pt"] if is_pt else (lmeta["era_es"] if is_es else lmeta["era_en"])
 
-    if is_es:
+    if is_pt:
+        qf_heading = f"Dados Rápidos · {lname} {mname}"
+        faq_heading = f"Perguntas Frequentes · {lname} {mname}"
+        rows = [
+            ("Competição", f"{lname} ({era})"),
+            ("Pacote Jogável", f"{pack_total} {unit}"),
+            ("Vidas", lives_label),
+            ("Fonte", "Transfermarkt (junho de 2026)"),
+        ]
+    elif is_es:
         qf_heading = f"Datos Rápidos · {lname} {mname}"
         faq_heading = f"Preguntas Frecuentes · {lname} {mname}"
         rows = [
@@ -6284,22 +6416,23 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
 <!-- GEO:HOWTO_FAQ_END -->"""
 
 
-def _rewrite_relative_paths(html_text, is_es):
+def _rewrite_relative_paths(html_text, is_es, lang=None):
     """Rewrite base template relative paths for nested League x Mode directories."""
-    if is_es:
-        # es/games/{mode}.html (depth 2) -> es/ligas/{league}/{mode}/index.html (depth 4)
+    code = lang or ("es" if is_es else "en")
+    if code in ("es", "pt"):
+        # {code}/games/{mode}.html (depth 2) -> {code}/ligas/{league}/{mode}/index.html (depth 4)
         # First protect ../../ -> ../../../../, then ../ -> ../../../
         html_text = html_text.replace('href="../../', 'href="__ROOT_PREFIX__')
         html_text = html_text.replace('src="../../', 'src="__ROOT_PREFIX__')
         html_text = html_text.replace('href="../', 'href="../../../')
         html_text = html_text.replace('src="../', 'src="../../../')
         html_text = html_text.replace("__ROOT_PREFIX__", "../../../../")
-        game_prefix = "/es/games/"
+        game_prefix = f"{get_locale_route(code, 'games', f'/{code}/games')}/"
     else:
         # games/{mode}.html (depth 1) -> leagues/{league}/{mode}/index.html (depth 3)
         html_text = html_text.replace('href="../', 'href="../../../')
         html_text = html_text.replace('src="../', 'src="../../../')
-        game_prefix = "/games/"
+        game_prefix = f"{get_locale_route('en', 'games', '/games')}/"
 
     # Strip daily archive href from #nav-back-btn on league-mode pages to match #nav-front-btn
     def _disable_nav_back_btn(match):
@@ -6540,7 +6673,10 @@ def render_league_mode_page(
     lang,
     date_modified=None,
 ):
-    is_es = lang == "es"
+    locale_cfg = get_locale_config(lang)
+    code = locale_cfg["code"]
+    is_es = code == "es"
+    is_pt = code == "pt"
     league_slug = entry["league_slug"]
     game_id = entry["game_id"]
     mode = PROMOTED_MODES_BY_ID[game_id]
@@ -6552,7 +6688,7 @@ def render_league_mode_page(
 
     games_by_id = {g["id"]: g for g in games}
     game_meta = games_by_id.get(game_id, {})
-    lives_label = format_lives_label(game_meta, lang=lang)
+    lives_label = format_lives_label(game_meta, lang=code)
     pack_meta = _read_pack_manifest_meta(root_dir, league_slug, game_id)
     pack_total = pack_meta["total"]
     if pack_total <= 0:
@@ -6561,8 +6697,8 @@ def render_league_mode_page(
         )
 
     template_path = (
-        os.path.join(root_dir, "es", "games", f"{game_id}.html")
-        if is_es
+        os.path.join(root_dir, code, "games", f"{game_id}.html")
+        if code != "en"
         else os.path.join(root_dir, "games", f"{game_id}.html")
     )
     with open(template_path, encoding="utf-8") as f:
@@ -6570,60 +6706,83 @@ def render_league_mode_page(
 
     en_path = entry["en_path"]
     es_path = entry["es_path"]
+    pt_path = entry["pt_path"]
     en_url = f"{SITE_URL}{en_path}"
     es_url = f"{SITE_URL}{es_path}"
-    canonical_url = es_url if is_es else en_url
-    asset_prefix = "../../../../" if is_es else "../../../"
+    pt_url = f"{SITE_URL}{pt_path}"
+    canonical_path = pt_path if is_pt else (es_path if is_es else en_path)
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    asset_prefix = "../" * (int(locale_cfg.get("assetDepth", 1)) + 2)
 
-    title, desc = _build_title_and_desc(league_slug, mode, pack_total, is_es=is_es)
-    table_title, table_headers, table_rows = _build_mode_record_table(
-        root_dir=root_dir,
-        league_slug=league_slug,
-        game_id=game_id,
-        records=records,
-        is_es=is_es,
-    )
-    faqs = _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label, is_es=is_es)
-    faqs_other = _build_faqs(
-        league_slug,
-        mode,
-        records,
-        table_rows,
-        pack_total,
-        format_lives_label(game_meta, lang="en" if is_es else "es"),
-        is_es=not is_es,
-    )
-    gate_errors = validate_league_mode_quality_gate(
-        league_slug=league_slug,
-        game_id=game_id,
-        pack_total=pack_total,
-        table_rows=table_rows,
-        tactics_en=lmeta["tactics_en"].get(game_id, ""),
-        tactics_es=lmeta["tactics_es"].get(game_id, ""),
-        faqs_en=faqs_other if is_es else faqs,
-        faqs_es=faqs if is_es else faqs_other,
-    )
-    if gate_errors:
-        raise ValueError(
-            f"League x Mode quality gate failed for {league_slug}/{game_id}: "
-            + "; ".join(gate_errors)
+    if is_pt:
+        title, desc = build_title_and_desc_pt(league_slug, lmeta, mode, pack_total)
+        table_title_raw, table_headers_en, table_rows = _build_mode_record_table(
+            root_dir=root_dir,
+            league_slug=league_slug,
+            game_id=game_id,
+            records=records,
+            is_es=False,
         )
-    seo_metadata = load_seo_metadata(root_dir=root_dir)
-    howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
+        table_title = f"Registros Verificados · {lmeta['name_pt']} {mode['name_pt']}"
+        table_headers = localize_table_headers_pt(table_headers_en)
+        faqs = build_faqs_pt(league_slug, lmeta, mode, records, pack_total, lives_label)
+        howto = build_howto_pt(lmeta, mode, pack_total, lives_label)
+    else:
+        title, desc = _build_title_and_desc(league_slug, mode, pack_total, is_es=is_es)
+        table_title, table_headers, table_rows = _build_mode_record_table(
+            root_dir=root_dir,
+            league_slug=league_slug,
+            game_id=game_id,
+            records=records,
+            is_es=is_es,
+        )
+        faqs = _build_faqs(
+            league_slug, mode, records, table_rows, pack_total, lives_label, is_es=is_es
+        )
+        faqs_other = _build_faqs(
+            league_slug,
+            mode,
+            records,
+            table_rows,
+            pack_total,
+            format_lives_label(game_meta, lang="en" if is_es else "es"),
+            is_es=not is_es,
+        )
+        gate_errors = validate_league_mode_quality_gate(
+            league_slug=league_slug,
+            game_id=game_id,
+            pack_total=pack_total,
+            table_rows=table_rows,
+            tactics_en=lmeta["tactics_en"].get(game_id, ""),
+            tactics_es=lmeta["tactics_es"].get(game_id, ""),
+            faqs_en=faqs_other if is_es else faqs,
+            faqs_es=faqs if is_es else faqs_other,
+        )
+        if gate_errors:
+            raise ValueError(
+                f"League x Mode quality gate failed for {league_slug}/{game_id}: "
+                + "; ".join(gate_errors)
+            )
+        seo_metadata = load_seo_metadata(root_dir=root_dir)
+        howto = _build_howto(entry, mode, pack_total, lives_label, code, seo_metadata)
 
     # 1. Rewrite relative asset & sibling links, strip self-link in .fa-suggestions-leagues, replace route prefetcher, strip daily data and day-nav anchors
-    html_text = _rewrite_relative_paths(html_text, is_es=is_es)
-    html_text = _strip_self_league_suggestion_link(
-        html_text, current_path=es_path if is_es else en_path
+    html_text = _rewrite_relative_paths(html_text, is_es=is_es, lang=code)
+    html_text = _strip_self_league_suggestion_link(html_text, current_path=canonical_path)
+    league_display = html_lib.escape(
+        lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
     )
-    league_display = html_lib.escape(lmeta["name_es"] if is_es else lmeta["name_en"])
     league_label = (
-        f"{league_display} fútbol"
-        if is_es and len(league_display.split()) == 1
+        f"{league_display} futebol"
+        if is_pt and len(league_display.split()) == 1
         else (
-            f"{league_display} football"
-            if not is_es and len(league_display.split()) == 1
-            else league_display
+            f"{league_display} fútbol"
+            if is_es and len(league_display.split()) == 1
+            else (
+                f"{league_display} football"
+                if not is_es and not is_pt and len(league_display.split()) == 1
+                else league_display
+            )
         )
     )
 
@@ -6632,7 +6791,9 @@ def render_league_mode_page(
         title_m = re.search(r'<span class="fa-suggestion-title[^"]*">(.*?)</span>', card_html)
         card_title = title_m.group(1) if title_m else ""
         sugg_tagline = (
-            f"{card_title} · {league_label}." if is_es else f"{league_label} · {card_title} daily."
+            f"{card_title} · {league_label}."
+            if (is_es or is_pt)
+            else f"{league_label} · {card_title} daily."
         )
         return re.sub(
             r'<p class="fa-suggestion-tagline">.*?</p>',
@@ -6671,7 +6832,23 @@ def render_league_mode_page(
             count=1,
         )
 
-    # 2. Update <title>, meta description, canonical, hreflang, OG/Twitter tags
+    # 1c. Ensure <html lang="..." dir="..."> reflects data/locales.json
+    html_lang = locale_cfg["htmlLang"]
+    locale_dir = get_locale_dir(code)
+
+    def _replace_html_root(match):
+        attrs = re.sub(r'\s+dir="[^"]*"', "", match.group(1) + match.group(2))
+        attrs = re.sub(r'\s+lang="[^"]*"', "", attrs)
+        return f'<html lang="{html_lang}" dir="{locale_dir}"{attrs}>'
+
+    html_text = re.sub(
+        r'<html\b([^>]*?)\blang="[^"]*"([^>]*?)>',
+        _replace_html_root,
+        html_text,
+        count=1,
+    )
+
+    # 2. Update <title>, meta description, canonical, reciprocal EN/ES/PT-BR hreflang, OG/Twitter tags
     esc_title = html_lib.escape(title, quote=True)
     esc_desc = html_lib.escape(desc, quote=True)
     html_text = re.sub(
@@ -6705,11 +6882,20 @@ def render_league_mode_page(
         html_text,
         count=1,
     )
-    html_text = re.sub(
-        r'<link\s+rel="alternate"\s+hreflang="pt-BR"\s+href="[^"]*"\s*/?>',
-        "",
-        html_text,
-    )
+    if re.search(r'<link\s+rel="alternate"\s+hreflang="pt-BR"\s+href="[^"]*"\s*/?>', html_text):
+        html_text = re.sub(
+            r'<link\s+rel="alternate"\s+hreflang="pt-BR"\s+href="[^"]*"\s*/?>',
+            f'<link rel="alternate" hreflang="pt-BR" href="{pt_url}" />',
+            html_text,
+            count=1,
+        )
+    else:
+        html_text = re.sub(
+            r'(<link\s+rel="alternate"\s+hreflang="es"\s+href="[^"]*"\s*/?>)',
+            rf'\1\n    <link rel="alternate" hreflang="pt-BR" href="{pt_url}" />',
+            html_text,
+            count=1,
+        )
     html_text = re.sub(
         r'<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*/?>',
         f'<link rel="alternate" hreflang="x-default" href="{en_url}" />',
@@ -6733,11 +6919,6 @@ def render_league_mode_page(
         f'<meta property="og:url" content="{canonical_url}"/>',
         html_text,
         count=1,
-    )
-    html_text = re.sub(
-        r'<meta\s+property="og:locale:alternate"\s+content="pt_BR"\s*/?>',
-        "",
-        html_text,
     )
     html_text = re.sub(
         r'<meta\s+property="og:image:alt"\s+content="[^"]*"\s*/?>',
@@ -6764,21 +6945,10 @@ def render_league_mode_page(
         count=1,
     )
 
-    # 3. Update language switcher links in header and strip inherited PT-BR link + divider
+    # 3. Update trilingual language switcher links in header (EN / ES / PT-BR)
     html_text = html_text.replace(f'href="/games/{game_id}.html"', f'href="{en_path}"', 1)
     html_text = html_text.replace(f'href="/es/games/{game_id}.html"', f'href="{es_path}"', 1)
-    html_text = re.sub(
-        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
-        lambda m: re.sub(
-            r'(?:<span[^>]*>\s*\|\s*</span>\s*)?<a\b[^>]*\bhref="/pt/[^"]*"[^>]*>.*?</a>',
-            "",
-            m.group(0),
-            flags=re.DOTALL,
-        ),
-        html_text,
-        count=1,
-        flags=re.DOTALL,
-    )
+    html_text = html_text.replace(f'href="/pt/games/{game_id}.html"', f'href="{pt_path}"', 1)
 
     # 4. Bind static league context on <body>
     html_text = re.sub(
@@ -6792,8 +6962,8 @@ def render_league_mode_page(
     )
 
     # 5. Update <h1> to reflect {League} · {Mode} without changing above-the-fold height
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
-    mname = mode["name_es"] if is_es else mode["name_en"]
+    lname = lmeta["name_pt"] if is_pt else (lmeta["name_es"] if is_es else lmeta["name_en"])
+    mname = mode["name_pt"] if is_pt else (mode["name_es"] if is_es else mode["name_en"])
     h1_inner = (
         f"<span>{html_lib.escape(lname.upper())}</span> "
         f'<span class="fa-h1-mod">· {html_lib.escape(mname)}</span>'
@@ -6816,7 +6986,7 @@ def render_league_mode_page(
         faqs=faqs,
         howto=howto,
         games=games,
-        lang=lang,
+        lang=code,
         date_modified=resolved_date,
     )
     html_text = re.sub(
@@ -6827,13 +6997,16 @@ def render_league_mode_page(
         flags=re.DOTALL,
     )
 
-    factoids_heading, factoids = _build_verified_factoids(
-        root_dir=root_dir,
-        league_slug=league_slug,
-        game_id=game_id,
-        records=records,
-        is_es=is_es,
-    )
+    if is_pt:
+        factoids_heading, factoids = build_factoids_pt(lmeta, mode, records, pack_total)
+    else:
+        factoids_heading, factoids = _build_verified_factoids(
+            root_dir=root_dir,
+            league_slug=league_slug,
+            game_id=game_id,
+            records=records,
+            is_es=is_es,
+        )
     article_block = _render_editorial_article(
         entry=entry,
         mode=mode,
@@ -6846,6 +7019,7 @@ def render_league_mode_page(
         is_es=is_es,
         factoids_heading=factoids_heading,
         factoids=factoids,
+        lang=code,
     )
     faq_block = _render_howto_faq(
         entry=entry,
@@ -6855,6 +7029,7 @@ def render_league_mode_page(
         faqs=faqs,
         howto=howto,
         is_es=is_es,
+        lang=code,
     )
 
     main_close_idx = html_text.find("</main>")
@@ -6908,59 +7083,38 @@ def generate_all_league_mode_pages(
     write_manifest_page_fn=None,
     date_modified=None,
 ):
-    """Generate all 82 curated playable League x Mode static pages (41 EN + 41 ES)."""
+    """Generate all curated playable League x Mode static pages across EN, ES, and PT-BR."""
     written = []
     for entry in PROMOTED_LEAGUE_MODE_PAIRS:
         league_slug = entry["league_slug"]
         records = records_by_league[league_slug]
-        if write_manifest_page_fn is not None:
-            written.append(
-                write_manifest_page_fn(
-                    root_dir,
-                    entry["en_path"],
-                    lambda dm, _entry=entry, _rec=records: render_league_mode_page(
-                        root_dir=root_dir,
-                        entry=_entry,
-                        records=_rec,
-                        games=games,
-                        lang="en",
-                        date_modified=dm,
-                    ),
-                    build_date=date_modified,
+        for lang_code, path_key in (("en", "en_path"), ("es", "es_path"), ("pt", "pt_path")):
+            if write_manifest_page_fn is not None:
+                written.append(
+                    write_manifest_page_fn(
+                        root_dir,
+                        entry[path_key],
+                        lambda dm, _entry=entry, _rec=records, _l=lang_code: (
+                            render_league_mode_page(
+                                root_dir=root_dir,
+                                entry=_entry,
+                                records=_rec,
+                                games=games,
+                                lang=_l,
+                                date_modified=dm,
+                            )
+                        ),
+                        build_date=date_modified,
+                    )
                 )
-            )
-            written.append(
-                write_manifest_page_fn(
-                    root_dir,
-                    entry["es_path"],
-                    lambda dm, _entry=entry, _rec=records: render_league_mode_page(
-                        root_dir=root_dir,
-                        entry=_entry,
-                        records=_rec,
-                        games=games,
-                        lang="es",
-                        date_modified=dm,
-                    ),
-                    build_date=date_modified,
+            else:
+                rendered_html = render_league_mode_page(
+                    root_dir=root_dir,
+                    entry=entry,
+                    records=records,
+                    games=games,
+                    lang=lang_code,
+                    date_modified=date_modified,
                 )
-            )
-        else:
-            en_html = render_league_mode_page(
-                root_dir=root_dir,
-                entry=entry,
-                records=records,
-                games=games,
-                lang="en",
-                date_modified=date_modified,
-            )
-            es_html = render_league_mode_page(
-                root_dir=root_dir,
-                entry=entry,
-                records=records,
-                games=games,
-                lang="es",
-                date_modified=date_modified,
-            )
-            written.append(write_page_fn(root_dir, entry["en_path"], en_html))
-            written.append(write_page_fn(root_dir, entry["es_path"], es_html))
+                written.append(write_page_fn(root_dir, entry[path_key], rendered_html))
     return written

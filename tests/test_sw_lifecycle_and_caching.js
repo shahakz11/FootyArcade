@@ -1271,13 +1271,17 @@ async function runTests() {
         `${relPath}: EN daily pack must include /games/chunks/daily-scorecard-share-*.js`
       );
       assert.ok(
+        enPack.some((u) => /^\/games\/chunks\/shell-i18n-[^/]+\.js$/.test(u)),
+        `${relPath}: EN daily pack must include /games/chunks/shell-i18n-*.js`
+      );
+      assert.ok(
         enPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
         `${relPath}: EN daily pack must include /games/chunks/pwa-*.js`
       );
       assert.strictEqual(
         enPack.length,
-        67,
-        `${relPath}: EN daily pack must contain 67 URLs, got ${enPack.length}`
+        68,
+        `${relPath}: EN daily pack must contain 68 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1311,13 +1315,17 @@ async function runTests() {
         `${relPath}: ES daily pack must include /games/chunks/daily-scorecard-share-*.js`
       );
       assert.ok(
+        esPack.some((u) => /^\/games\/chunks\/shell-i18n-[^/]+\.js$/.test(u)),
+        `${relPath}: ES daily pack must include /games/chunks/shell-i18n-*.js`
+      );
+      assert.ok(
         esPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
         `${relPath}: ES daily pack must include /games/chunks/pwa-*.js`
       );
       assert.strictEqual(
         esPack.length,
-        67,
-        `${relPath}: ES daily pack must contain 67 URLs, got ${esPack.length}`
+        68,
+        `${relPath}: ES daily pack must contain 68 URLs, got ${esPack.length}`
       );
       assert.ok(ptPack.includes('/pt/'), `${relPath}: PT daily pack must include '/pt/'`);
       assert.ok(!ptPack.includes('/'), `${relPath}: PT daily pack must not include '/'`);
@@ -1359,13 +1367,17 @@ async function runTests() {
         );
       }
       assert.ok(
+        ptPack.some((u) => /^\/games\/chunks\/shell-i18n-[^/]+\.js$/.test(u)),
+        `${relPath}: PT daily pack must include /games/chunks/shell-i18n-*.js`
+      );
+      assert.ok(
         ptPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
         `${relPath}: PT daily pack must include /games/chunks/pwa-*.js`
       );
       assert.strictEqual(
         ptPack.length,
-        67,
-        `${relPath}: PT daily pack must contain 67 URLs, got ${ptPack.length}`
+        68,
+        `${relPath}: PT daily pack must contain 68 URLs, got ${ptPack.length}`
       );
       const ptToastGeneric = lobbySandbox.FootyLobby.getOfflinePackErrorToast('pt', 'network');
       const ptToastQuota = lobbySandbox.FootyLobby.getOfflinePackErrorToast(

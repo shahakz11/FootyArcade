@@ -22,6 +22,11 @@ from scripts.build_geo_surfaces import (
     get_live_games,
     get_pass_and_play_mode_lists,
 )
+from scripts.i18n_locale import (
+    get_game_locale_field,
+    get_locale_config,
+    get_locale_route,
+)
 from scripts.jsonld_graph import (
     SITE_URL,
     build_collection_page_graph,
@@ -36,14 +41,22 @@ def _esc(val):
 PLAY_MODIFIER_CONFIGS = [
     {
         "slug": "pass-and-play",
-        "en_path": "/play/pass-and-play/",
-        "es_path": "/es/jugar/pasa-y-juega/",
+        "slug_by_locale": {
+            "en": "pass-and-play",
+            "es": "pasa-y-juega",
+            "pt": "pasa-e-joga",
+        },
+        "en_path": f"{get_locale_route('en', 'play', '/play')}/pass-and-play/",
+        "es_path": f"{get_locale_route('es', 'play', '/es/jugar')}/pasa-y-juega/",
+        "pt_path": f"{get_locale_route('pt', 'play', '/pt/jogar')}/pasa-e-joga/",
         "accent": "#10b981",
         "icon": "group",
         "name_en": "Pass & Play (2-Player)",
         "name_es": "Pasa y Juega (2 Jugadores)",
+        "name_pt": "Passa e Joga (2 Jogadores)",
         "title_en": "2-Player Football Trivia: Pass & Play Mode | Playmaker",
         "title_es": "Trivia de Fútbol 2 Jugadores: Pasa y Juega | Playmaker",
+        "title_pt": "Trivia de Futebol 2 Jogadores: Passa e Joga | Playmaker",
         "desc_en": (
             "Play free 2-player football trivia on one phone or laptop with Pass & Play. "
             "Turn-based lives, optional shot clock, {pnp_count} Pass & Play modes, and zero sign-up."
@@ -52,10 +65,16 @@ PLAY_MODIFIER_CONFIGS = [
             "Juega trivia de fútbol para 2 jugadores en un mismo móvil o portátil con Pasa y "
             "Juega. Turnos alternos, vidas, {pnp_count} modos de pasar y jugar y cero registro."
         ),
+        "desc_pt": (
+            "Jogue trivia de futebol para 2 jogadores no mesmo celular ou notebook com Passa e "
+            "Joga. Turnos alternados, vidas, {pnp_count} modos de duelo local e sem cadastro."
+        ),
         "badge_en": "2-PLAYER LOCAL DUEL · ONE DEVICE · ZERO SIGN-UP",
         "badge_es": "DUELO LOCAL 2 JUGADORES · UN DISPOSITIVO · SIN REGISTRO",
+        "badge_pt": "DUELO LOCAL 2 JOGADORES · UM DISPOSITIVO · SEM CADASTRO",
         "h1_en": 'PASS &amp; PLAY <span class="text-primary-container neon-text-glow">2-PLAYER TRIVIA</span>',
         "h1_es": 'PASA Y JUEGA <span class="text-primary-container neon-text-glow">TRIVIA 2 JUGADORES</span>',
+        "h1_pt": 'PASSA E JOGA <span class="text-primary-container neon-text-glow">TRIVIA 2 JOGADORES</span>',
         "subtitle_en": (
             "Pick any of the {pnp_count} Pass & Play turn-based football trivia boards below to launch a local "
             "1v1 match immediately—complete with shared board ownership, lives, and series tracking."
@@ -63,6 +82,10 @@ PLAY_MODIFIER_CONFIGS = [
         "subtitle_es": (
             "Elige cualquiera de los {pnp_count} modos de pasar y jugar por turnos para lanzar un duelo 1v1 al "
             "instante en el mismo dispositivo, con vidas, marcador de serie y cero registro."
+        ),
+        "subtitle_pt": (
+            "Escolha qualquer um dos {pnp_count} modos de Passa e Joga por turnos abaixo para iniciar um duelo "
+            "1v1 na hora no mesmo aparelho, com vidas, placar da série e sem cadastro."
         ),
         "steps_en": [
             (
@@ -90,6 +113,20 @@ PLAY_MODIFIER_CONFIGS = [
             (
                 "3. Alterna Turnos y Revancha",
                 "Turnaos sobre el mismo tablero verificado de Transfermarkt y lanzad la revancha inmediata con un nuevo reto.",
+            ),
+        ],
+        "steps_pt": [
+            (
+                "1. Escolha um Tabuleiro",
+                "Selecione qualquer um dos {pnp_count} modos de Passa e Joga: {pnp_modes_pt}.",
+            ),
+            (
+                "2. Defina Nomes e Relógio",
+                "Informe os nomes do Jogador 1 e do Jogador 2 e ative, se quiser, um cronômetro por turno de 15s, 30s ou 45s.",
+            ),
+            (
+                "3. Alterne Turnos e Revanche",
+                "Cada jogador alterna palpites no mesmo tabuleiro verificado do Transfermarkt, com revanche imediata em um novo desafio.",
             ),
         ],
         "faqs_en": [
@@ -128,17 +165,43 @@ PLAY_MODIFIER_CONFIGS = [
                 "En caso de empate a puntos, Playmaker desempata primero por vidas restantes y luego por menor número de pistas usadas.",
             ),
         ],
+        "faqs_pt": [
+            (
+                "Quais jogos do Playmaker aceitam Passa e Joga para 2 jogadores?",
+                "Todos os {pnp_count} modos de Passa e Joga aceitam duelos por turnos em um só aparelho: {pnp_modes_pt}.",
+            ),
+            (
+                "É preciso criar conta ou baixar aplicativo?",
+                "Não. O Passa e Joga funciona 100% grátis direto no navegador do celular ou computador, sem cadastro e com revanche instantânea.",
+            ),
+            (
+                "Podemos jogar com pacotes da Premier League, Champions League ou Copa do Mundo?",
+                "Sim. Na tela de configuração ou revanche você pode alternar entre o desafio diário e qualquer pacote de competição.",
+            ),
+            (
+                "Como são decididos os empates no Passa e Joga?",
+                "Em caso de empate na pontuação, o Playmaker desempata primeiro pelas vidas restantes e depois pelo menor número de dicas usadas.",
+            ),
+        ],
     },
     {
         "slug": "online-challenge",
-        "en_path": "/play/online-challenge/",
-        "es_path": "/es/jugar/reto-online/",
+        "slug_by_locale": {
+            "en": "online-challenge",
+            "es": "reto-online",
+            "pt": "desafio-online",
+        },
+        "en_path": f"{get_locale_route('en', 'play', '/play')}/online-challenge/",
+        "es_path": f"{get_locale_route('es', 'play', '/es/jugar')}/reto-online/",
+        "pt_path": f"{get_locale_route('pt', 'play', '/pt/jogar')}/desafio-online/",
         "accent": "#0ea5e9",
         "icon": "swords",
         "name_en": "Online Challenge",
         "name_es": "Reto Online",
+        "name_pt": "Desafio Online",
         "title_en": "Online Football Trivia Challenge With Friends | Playmaker",
         "title_es": "Reto Online de Trivia de Fútbol con Amigos | Playmaker",
+        "title_pt": "Desafio Online de Trivia de Futebol com Amigos | Playmaker",
         "desc_en": (
             "Challenge friends online on the exact same football trivia puzzle seed. "
             "Pick any of 12 free modes, send a 1-tap link, and compare scores."
@@ -147,10 +210,16 @@ PLAY_MODIFIER_CONFIGS = [
             "Reta a tus amigos online en el mismo tablero exacto de trivia de fútbol. "
             "Elige entre 12 modos gratis, comparte un enlace y compara puntuaciones."
         ),
+        "desc_pt": (
+            "Desafie seus amigos online no mesmo tabuleiro exato de trivia de futebol. "
+            "Escolha entre 12 modos grátis, envie um link e compare pontuações."
+        ),
         "badge_en": "ASYNC ONLINE 1V1 · IDENTICAL PUZZLE SEED · ZERO SIGN-UP",
         "badge_es": "DUELO ONLINE ASÍNCRONO · MISMO TABLERO · SIN REGISTRO",
+        "badge_pt": "DUELO ONLINE ASSÍNCRONO · MESMO TABULEIRO · SEM CADASTRO",
         "h1_en": 'ONLINE <span class="text-primary-container neon-text-glow">FOOTBALL CHALLENGE</span>',
         "h1_es": 'RETO ONLINE <span class="text-primary-container neon-text-glow">DE FÚTBOL</span>',
+        "h1_pt": 'DESAFIO ONLINE <span class="text-primary-container neon-text-glow">DE FUTEBOL</span>',
         "subtitle_en": (
             "Launch any of Playmaker's 12 verified modes in Online Challenge view to lock an "
             "identical puzzle seed, play your run, and send the link to friends on WhatsApp or X."
@@ -158,6 +227,10 @@ PLAY_MODIFIER_CONFIGS = [
         "subtitle_es": (
             "Abre cualquiera de los 12 modos verificados de Playmaker en vista de Reto Online "
             "para fijar el mismo tablero exacto, jugar tu partida y enviar el enlace a tus amigos."
+        ),
+        "subtitle_pt": (
+            "Abra qualquer um dos 12 modos verificados do Playmaker no Desafio Online para travar "
+            "a mesma semente de desafio, jogar sua partida e enviar o link no WhatsApp."
         ),
         "steps_en": [
             (
@@ -185,6 +258,20 @@ PLAY_MODIFIER_CONFIGS = [
             (
                 "3. Comparte el Enlace",
                 "Envía el enlace por WhatsApp o cópialo para que tus amigos jueguen exactamente el mismo reto y comparen su puntuación.",
+            ),
+        ],
+        "steps_pt": [
+            (
+                "1. Escolha entre os 12 Modos",
+                "Toque em qualquer cartão abaixo para abrir o jogo direto no Desafio Online com um tabuleiro fixo.",
+            ),
+            (
+                "2. Complete sua Partida",
+                "Resolva o tabuleiro com respostas verificadas em registros do Transfermarkt e Wikidata.",
+            ),
+            (
+                "3. Compartilhe o Link",
+                "Envie o link pelo WhatsApp ou copie a URL para seus amigos jogarem o mesmo desafio e compararem a pontuação.",
             ),
         ],
         "faqs_en": [
@@ -231,17 +318,47 @@ PLAY_MODIFIER_CONFIGS = [
                 "Sí. Además de enlaces 1v1, Playmaker ofrece Ligas Privadas de Amigos sin registro con códigos de 6 caracteres, enlaces ?league=CODE y clasificaciones diarias o semanales, Rareza de Elección en vivo por casilla con porcentajes y niveles de rareza frente a la comunidad, y una Vitrina de Trofeos guardada en el navegador con 18 insignias de hitos en 5 categorías (Racha del Arcade, Victorias Totales, Pleno Diario, Maestro de Precisión y Explorador de Modos).",
             ),
         ],
+        "faqs_pt": [
+            (
+                "Como funciona o Desafio Online do Playmaker sem cadastro?",
+                "O Playmaker codifica a semente exata do tabuleiro e sua pontuação de referência em um link compartilhável para seus amigos abrirem o mesmo desafio com um toque.",
+            ),
+            (
+                "Todos os 12 jogos de futebol estão disponíveis no Desafio Online?",
+                "Sim. Todos os modos diários — de Top Transferências e Escalação até Cadeia de Jogadores, Companheiros e Mais ou Menos — aceitam Desafio Online.",
+            ),
+            (
+                "Os dois amigos precisam estar online ao mesmo tempo?",
+                "Não. O Desafio Online é assíncrono: você joga primeiro, envia o link e seu amigo responde quando puder.",
+            ),
+            (
+                "Posso compartilhar o Desafio Online no WhatsApp?",
+                "Sim. Todo Desafio Online inclui compartilhamento em um toque no WhatsApp, cópia rápida de link e resumo sem spoilers.",
+            ),
+            (
+                "Também é possível competir em Ligas Privadas de Amigos?",
+                "Sim. Além dos links 1v1, o Playmaker inclui Ligas Privadas sem cadastro com código de 6 caracteres, classificação diária ou semanal, raridade de escolhas ao vivo e galeria de 18 troféus salva no navegador.",
+            ),
+        ],
     },
     {
         "slug": "practice",
-        "en_path": "/play/practice/",
-        "es_path": "/es/jugar/practica/",
+        "slug_by_locale": {
+            "en": "practice",
+            "es": "practica",
+            "pt": "pratica",
+        },
+        "en_path": f"{get_locale_route('en', 'play', '/play')}/practice/",
+        "es_path": f"{get_locale_route('es', 'play', '/es/jugar')}/practica/",
+        "pt_path": f"{get_locale_route('pt', 'play', '/pt/jogar')}/pratica/",
         "accent": "#f59e0b",
         "icon": "fitness_center",
         "name_en": "Unlimited Practice",
         "name_es": "Práctica Ilimitada",
+        "name_pt": "Prática Ilimitada",
         "title_en": "Unlimited Football Trivia Practice & Packs | Playmaker",
         "title_es": "Práctica Ilimitada de Trivia de Fútbol y Packs | Playmaker",
+        "title_pt": "Prática Ilimitada de Trivia de Futebol e Pacotes | Playmaker",
         "desc_en": (
             "Practice unlimited football trivia across {league_count} competitions and {total_packs} league "
             "packs—World Cup, Premier League, Champions League, Europa League & more."
@@ -250,10 +367,16 @@ PLAY_MODIFIER_CONFIGS = [
             "Practica trivia de fútbol gratis en {league_count} competiciones y {total_packs} packs: "
             "Mundial, Premier League, Champions, Europa League, LaLiga, Serie A y más."
         ),
+        "desc_pt": (
+            "Pratique trivia de futebol grátis em {league_count} competições e {total_packs} pacotes: "
+            "Copa do Mundo, Premier League, Champions League, Europa League, LaLiga, Serie A e mais."
+        ),
         "badge_en": "{total_packs} VERIFIED PACKS · 5,500+ PUZZLES · UNLIMITED REPLAYS",
         "badge_es": "{total_packs} PACKS VERIFICADOS · +5.500 RETOS · PARTIDAS ILIMITADAS",
+        "badge_pt": "{total_packs} PACOTES VERIFICADOS · +5.500 DESAFIOS · PARTIDAS ILIMITADAS",
         "h1_en": 'UNLIMITED <span class="text-primary-container neon-text-glow">TRIVIA PRACTICE</span>',
         "h1_es": 'PRÁCTICA ILIMITADA <span class="text-primary-container neon-text-glow">DE TRIVIA</span>',
+        "h1_pt": 'PRÁTICA ILIMITADA <span class="text-primary-container neon-text-glow">DE TRIVIA</span>',
         "subtitle_en": (
             "Finished today's daily boards? Drill any of our {league_count} competitions across {total_packs} verified "
             "league-mode packs—instantly playable with zero wait and zero sign-up."
@@ -261,6 +384,10 @@ PLAY_MODIFIER_CONFIGS = [
         "subtitle_es": (
             "¿Ya completaste los tableros diarios? Entrena en cualquiera de nuestras {league_count} "
             "competiciones y {total_packs} packs verificados de modo-liga sin esperas ni registro."
+        ),
+        "subtitle_pt": (
+            "Já concluiu os desafios diários de hoje? Treine em qualquer uma das nossas {league_count} "
+            "competições e {total_packs} pacotes verificados sem esperar a virada do dia e sem cadastro."
         ),
         "steps_en": [
             (
@@ -288,6 +415,20 @@ PLAY_MODIFIER_CONFIGS = [
             (
                 "3. Repite Sin Esperar",
                 "Recorre decenas de retos verificados de Transfermarkt por pack sin esperar al reinicio diario UTC.",
+            ),
+        ],
+        "steps_pt": [
+            (
+                "1. Escolha sua Competição",
+                "Selecione Copa do Mundo, Premier League, Champions League, Europa League, LaLiga, Serie A, Bundesliga ou Ligue 1.",
+            ),
+            (
+                "2. Abra Qualquer Pacote",
+                "Entre direto em Top Transferências, Destino da Transferência, Escalação, Companheiros, Passaporte FC, Qualquer Um Menos e Mais ou Menos.",
+            ),
+            (
+                "3. Jogue Sem Esperar",
+                "Explore dezenas de tabuleiros verificados do Transfermarkt por pacote sem precisar esperar o reinício diário às 00:00 UTC.",
             ),
         ],
         "faqs_en": [
@@ -326,16 +467,66 @@ PLAY_MODIFIER_CONFIGS = [
                 "Sí. Todos los packs son 100% gratuitos, sin muros de pago ni registro, en móvil y escritorio.",
             ),
         ],
+        "faqs_pt": [
+            (
+                "Quantos desafios de prática ilimitada o Playmaker oferece?",
+                "O Playmaker reúne {total_packs} pacotes verificados em {league_count} grandes competições e 12 modos de jogo, com milhares de tabuleiros baseados no Transfermarkt.",
+            ),
+            (
+                "O modo Prática afeta minha sequência diária?",
+                "Não. Os pacotes de prática por liga são totalmente separados da sua sequência diária para você treinar sem risco.",
+            ),
+            (
+                "Posso treinar especificamente trivia da Copa do Mundo 2026?",
+                "Sim. Os pacotes da Copa do Mundo reúnem 11 modos dedicados com Top Transferências, Artilheiros, Escalação, Isso e Aquilo, Cadeia de Jogadores e Companheiros.",
+            ),
+            (
+                "O modo Prática é grátis no celular e no computador?",
+                "Sim. Todos os pacotes são 100% gratuitos, sem cadastro e funcionam direto no navegador.",
+            ),
+        ],
     },
 ]
 
 PLAY_MODIFIER_ROUTES = [(c["en_path"], c["es_path"]) for c in PLAY_MODIFIER_CONFIGS]
+PLAY_MODIFIER_TRILINGUAL_ROUTES = [
+    (c["en_path"], c["es_path"], c["pt_path"]) for c in PLAY_MODIFIER_CONFIGS
+]
 
 
 def _render_comparison_table(
-    is_es: bool, pnp_count: int, total_modes: int, league_count: int, total_packs: int
+    lang: str, pnp_count: int, total_modes: int, league_count: int, total_packs: int
 ) -> str:
-    if is_es:
+    if lang == "pt":
+        headers = ("Recurso", "Passa e Joga", "Desafio Online", "Prática Ilimitada")
+        rows = [
+            (
+                "Jogadores",
+                "2 jogadores (1v1 local)",
+                "2+ amigos (assíncrono)",
+                "1 jogador (treino)",
+            ),
+            (
+                "Dispositivo",
+                "Mesmo celular ou notebook",
+                "Cada um no seu aparelho",
+                "Qualquer navegador",
+            ),
+            (
+                "Modos Disponíveis",
+                f"{pnp_count} modos por turnos",
+                f"Todos os {total_modes} modos diários",
+                f"{total_packs} pacotes em {league_count} ligas",
+            ),
+            (
+                "Mesmo Tabuleiro",
+                "Sim (tabuleiro compartilhado)",
+                "Sim (link com semente fixa)",
+                "Pacotes temáticos por liga",
+            ),
+            ("Cadastro / Conta", "Não (100% grátis)", "Não (100% grátis)", "Não (100% grátis)"),
+        ]
+    elif lang == "es":
         headers = ("Característica", "Pasa y Juega", "Reto Online", "Práctica Ilimitada")
         rows = [
             (
@@ -409,19 +600,25 @@ def _render_comparison_table(
 
 def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
     resolved_date_modified = resolve_date_modified(date_modified)
-    is_es = lang == "es"
-    asset_prefix = "../../../" if is_es else "../../"
+    locale_cfg = get_locale_config(lang)
+    code = locale_cfg["code"]
+    is_es = code == "es"
+    is_pt = code == "pt"
+    asset_prefix = "../" * (int(locale_cfg.get("assetDepth", 1)) + 1)
     en_path = cfg["en_path"]
     es_path = cfg["es_path"]
-    canonical_path = es_path if is_es else en_path
+    pt_path = cfg["pt_path"]
+    canonical_path = pt_path if is_pt else (es_path if is_es else en_path)
     canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
-    home_href = "/es/" if is_es else "/"
-    game_prefix = "/es/games/" if is_es else "/games/"
+    url_prefix = locale_cfg.get("urlPrefix", "")
+    home_href = f"{url_prefix}/" if url_prefix else "/"
+    home_url = f"{SITE_URL}{home_href}"
+    game_prefix = f"{get_locale_route(code, 'games', f'{url_prefix}/games')}/"
 
     live_games = get_live_games(games)
     pnp_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
     pnp_es, _ = get_pass_and_play_mode_lists(live_games, lang="es")
+    pnp_pt, _ = get_pass_and_play_mode_lists(live_games, lang="pt")
     pnp_count = len(pnp_en)
     total_modes = len(live_games)
     league_count, total_packs, packs_by_slug = hubs_mod.get_league_pack_summary()
@@ -432,23 +629,21 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         "total_packs": total_packs,
         "pnp_modes_en": format_localized_list(pnp_en, lang="en"),
         "pnp_modes_es": format_localized_list(pnp_es, lang="es"),
+        "pnp_modes_pt": format_localized_list(pnp_pt, lang="pt"),
     }
 
-    title = cfg["title_es"] if is_es else cfg["title_en"]
-    description = (cfg["desc_es"] if is_es else cfg["desc_en"]).format(**fmt_vars)
-    h1_html = cfg["h1_es"] if is_es else cfg["h1_en"]
-    subtitle = (cfg["subtitle_es"] if is_es else cfg["subtitle_en"]).format(**fmt_vars)
-    badge = (cfg["badge_es"] if is_es else cfg["badge_en"]).format(**fmt_vars)
-    name = cfg["name_es"] if is_es else cfg["name_en"]
+    title = cfg[f"title_{code}"]
+    description = cfg[f"desc_{code}"].format(**fmt_vars)
+    h1_html = cfg[f"h1_{code}"]
+    subtitle = cfg[f"subtitle_{code}"].format(**fmt_vars)
+    badge = cfg[f"badge_{code}"].format(**fmt_vars)
+    name = cfg[f"name_{code}"]
     accent_hue = accent_hue_from_hex(cfg["accent"])
     steps = [
         (st_title.format(**fmt_vars), st_body.format(**fmt_vars))
-        for st_title, st_body in (cfg["steps_es"] if is_es else cfg["steps_en"])
+        for st_title, st_body in cfg[f"steps_{code}"]
     ]
-    faqs = [
-        (q.format(**fmt_vars), a.format(**fmt_vars))
-        for q, a in (cfg["faqs_es"] if is_es else cfg["faqs_en"])
-    ]
+    faqs = [(q.format(**fmt_vars), a.format(**fmt_vars)) for q, a in cfg[f"faqs_{code}"]]
 
     # Build primary above-the-fold playable launcher cards
     launcher_items = []
@@ -457,12 +652,8 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             g for g in games if g.get("supportsPassAndPlay") or g.get("supports_pass_and_play")
         ]
         for g in pnp_games:
-            gname = g.get("name_es") or g["name"] if is_es else g["name"]
-            gdesc = (
-                g.get("description_es") or g.get("description", "")
-                if is_es
-                else g.get("description", "")
-            )
+            gname = get_game_locale_field(g, "name", code)
+            gdesc = get_game_locale_field(g, "description", code)
             href = f"{game_prefix}{g['id']}.html?mode=pass-and-play"
             launcher_items.append(
                 (
@@ -470,23 +661,23 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     gdesc,
                     href,
                     g.get("accentHex", "#10b981"),
-                    "2P LOCAL",
+                    "2J LOCAL" if is_pt else "2P LOCAL",
                     g.get("icon", "sports_soccer"),
                 )
             )
         launcher_heading = (
-            f"LANZA UN DUELO PASA Y JUEGA AL INSTANTE ({len(pnp_games)} MODOS)"
-            if is_es
-            else f"LAUNCH A PASS & PLAY 2-PLAYER MATCH INSTANTLY ({len(pnp_games)} MODES)"
+            f"INICIE UM DUELO PASSA E JOGA NA HORA ({len(pnp_games)} MODOS)"
+            if is_pt
+            else (
+                f"LANZA UN DUELO PASA Y JUEGA AL INSTANTE ({len(pnp_games)} MODOS)"
+                if is_es
+                else f"LAUNCH A PASS & PLAY 2-PLAYER MATCH INSTANTLY ({len(pnp_games)} MODES)"
+            )
         )
     elif cfg["slug"] == "online-challenge":
         for g in games:
-            gname = g.get("name_es") or g["name"] if is_es else g["name"]
-            gdesc = (
-                g.get("description_es") or g.get("description", "")
-                if is_es
-                else g.get("description", "")
-            )
+            gname = get_game_locale_field(g, "name", code)
+            gdesc = get_game_locale_field(g, "description", code)
             href = f"{game_prefix}{g['id']}.html?mode=open-challenge"
             launcher_items.append(
                 (
@@ -494,17 +685,21 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                     gdesc,
                     href,
                     g.get("accentHex", "#0ea5e9"),
-                    "RETO 1V1" if is_es else "1V1 SEED",
+                    "DESAFIO 1V1" if is_pt else ("RETO 1V1" if is_es else "1V1 SEED"),
                     g.get("icon", "sports_soccer"),
                 )
             )
         launcher_heading = (
-            f"LANZA UN RETO ONLINE CON ENLACE COMPARTIBLE ({len(games)} MODOS)"
-            if is_es
-            else f"LAUNCH AN ONLINE CHALLENGE LINK INSTANTLY ({len(games)} MODES)"
+            f"CRIE UM DESAFIO ONLINE COM LINK COMPARTILHÁVEL ({len(games)} MODOS)"
+            if is_pt
+            else (
+                f"LANZA UN RETO ONLINE CON ENLACE COMPARTIBLE ({len(games)} MODOS)"
+                if is_es
+                else f"LAUNCH AN ONLINE CHALLENGE LINK INSTANTLY ({len(games)} MODES)"
+            )
         )
     else:
-        # Practice hub: direct 1-click launch into all competition hubs + flagship practice packs
+        # Practice hub: direct 1-click launch into competition hubs + flagship practice packs
         wc_packs = packs_by_slug.get("world-cup", 11)
         pl_packs = packs_by_slug.get("premier-league", 12)
         ucl_packs = packs_by_slug.get("champions-league", 12)
@@ -513,107 +708,186 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         sa_packs = packs_by_slug.get("serie-a", 12)
         bl_packs = packs_by_slug.get("bundesliga", 12)
         l1_packs = packs_by_slug.get("ligue-1", 12)
-        league_cards = [
-            (
-                f"Mundial 2026 ({wc_packs} Packs)"
-                if is_es
-                else f"World Cup 2026 ({wc_packs} Packs)",
-                "Top Fichajes, Goleadores, Once Inicial, Destino, Compañeros y más."
-                if is_es
-                else "Top Transfers, Top Scorers, Lin'em Up, Transfer Destination, Teammates & more.",
-                "/es/ligas/mundial/" if is_es else "/leagues/world-cup/",
-                "#f59e0b",
-                f"{wc_packs} PACKS",
-            ),
-            (
-                f"Premier League ({pl_packs} Packs)",
-                f"Los {pl_packs} modos completos con datos verificados de Transfermarkt."
-                if is_es
-                else f"All {pl_packs} modes with verified Transfermarkt Premier League records.",
-                "/es/ligas/premier-league/" if is_es else "/leagues/premier-league/",
-                "#10b981",
-                f"{pl_packs} PACKS",
-            ),
-            (
-                f"Champions League ({ucl_packs} Packs)",
-                "Noches europeas, récords de traspasos, cadenas y onces históricos."
-                if is_es
-                else "European nights, record fees, player chains & iconic starting XIs.",
-                "/es/ligas/champions-league/" if is_es else "/leagues/champions-league/",
-                "#0ea5e9",
-                f"{ucl_packs} PACKS",
-            ),
-            (
-                f"UEFA Europa League ({uel_packs} Packs)",
-                "Sevilla, Villarreal, Roma, Frankfurt y 14 temporadas verificadas de UEL."
-                if is_es
-                else "Sevilla, Villarreal, Roma, Frankfurt & 14 verified UEL seasons.",
-                "/es/ligas/europa-league/" if is_es else "/leagues/europa-league/",
-                "#f97316",
-                f"{uel_packs} PACKS",
-            ),
-            (
-                f"LaLiga ({ll_packs} Packs)" if is_es else f"La Liga ({ll_packs} Packs)",
-                "Real Madrid, Barcelona, Atlético y estrellas históricas de España."
-                if is_es
-                else "Real Madrid, Barcelona, Atletico & Spanish football icons.",
-                "/es/ligas/la-liga/" if is_es else "/leagues/la-liga/",
-                "#fb7185",
-                f"{ll_packs} PACKS",
-            ),
-            (
-                f"Serie A ({sa_packs} Packs)",
-                "AC Milan, Inter, Juventus y leyendas del Calcio."
-                if is_es
-                else f"AC Milan, Inter, Juventus & Calcio legends across all {sa_packs} modes.",
-                "/es/ligas/serie-a/" if is_es else "/leagues/serie-a/",
-                "#a855f7",
-                f"{sa_packs} PACKS",
-            ),
-            (
-                f"Bundesliga ({bl_packs} Packs)",
-                "Bayern Munich, Borussia Dortmund y goleadores alemanes."
-                if is_es
-                else "Bayern Munich, Borussia Dortmund & German top-flight records.",
-                "/es/ligas/bundesliga/" if is_es else "/leagues/bundesliga/",
-                "#fb7185",
-                f"{bl_packs} PACKS",
-            ),
-            (
-                f"Ligue 1 ({l1_packs} Packs)",
-                "PSG, Lyon, Marsella y las estrellas de Francia."
-                if is_es
-                else "PSG, Lyon, Marseille & French top-flight trivia packs.",
-                "/es/ligas/ligue-1/" if is_es else "/leagues/ligue-1/",
-                "#06b6d4",
-                f"{l1_packs} PACKS",
-            ),
-            (
-                "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
-                "Entrena por club con fichajes récord y sellos de Pasaporte FC."
-                if is_es
-                else "Drill by club with Transfermarkt record fees and Passport FC stamps.",
-                "/es/clubes/" if is_es else "/clubs/",
-                "#10b981",
-                "16 HUBS",
-            ),
-            (
-                "Directorio de 16 Selecciones" if is_es else "16 National Team Hubs",
-                "Las 8 campeonas y 8 contendientes rumbo al Mundial 2026."
-                if is_es
-                else "All 8 World Cup champions plus 8 World Cup 2026 contenders.",
-                "/es/selecciones/" if is_es else "/nations/",
-                "#0ea5e9",
-                "16 HUBS",
-            ),
-        ]
+        if is_pt:
+            league_cards = [
+                (
+                    f"Copa do Mundo 2026 ({wc_packs} Pacotes)",
+                    "Top Transferências, Artilheiros, Escalação, Destino, Companheiros e mais.",
+                    "/pt/ligas/copa-do-mundo/top-transferencias/",
+                    "#f59e0b",
+                    f"{wc_packs} PACOTES",
+                ),
+                (
+                    f"Premier League ({pl_packs} Pacotes)",
+                    f"Todos os {pl_packs} modos completos com registros verificados do Transfermarkt.",
+                    "/pt/ligas/premier-league/top-transferencias/",
+                    "#10b981",
+                    f"{pl_packs} PACOTES",
+                ),
+                (
+                    f"Champions League ({ucl_packs} Pacotes)",
+                    "Noites europeias, contratações recordes, cadeias e escalações históricas.",
+                    "/pt/ligas/champions-league/top-transferencias/",
+                    "#0ea5e9",
+                    f"{ucl_packs} PACOTES",
+                ),
+                (
+                    f"UEFA Europa League ({uel_packs} Pacotes)",
+                    "Sevilla, Villarreal, Roma, Frankfurt e 14 temporadas verificadas da UEL.",
+                    "/pt/ligas/europa-league/top-transferencias/",
+                    "#f97316",
+                    f"{uel_packs} PACOTES",
+                ),
+                (
+                    f"LaLiga ({ll_packs} Pacotes)",
+                    "Real Madrid, Barcelona, Atlético e estrelas históricas da Espanha.",
+                    "/pt/ligas/la-liga/top-transferencias/",
+                    "#fb7185",
+                    f"{ll_packs} PACOTES",
+                ),
+                (
+                    f"Serie A ({sa_packs} Pacotes)",
+                    "AC Milan, Inter, Juventus e lendas do futebol italiano.",
+                    "/pt/ligas/serie-a/top-transferencias/",
+                    "#a855f7",
+                    f"{sa_packs} PACOTES",
+                ),
+                (
+                    f"Bundesliga ({bl_packs} Pacotes)",
+                    "Bayern de Munique, Borussia Dortmund e goleadores da Alemanha.",
+                    "/pt/ligas/bundesliga/top-transferencias/",
+                    "#fb7185",
+                    f"{bl_packs} PACOTES",
+                ),
+                (
+                    f"Ligue 1 ({l1_packs} Pacotes)",
+                    "PSG, Lyon, Marselha e os craques do futebol francês.",
+                    "/pt/ligas/ligue-1/top-transferencias/",
+                    "#06b6d4",
+                    f"{l1_packs} PACOTES",
+                ),
+                (
+                    "Brasileirão Série A",
+                    "Clubes brasileiros, artilheiros e transferências verificadas do Brasil.",
+                    "/pt/ligas/brasileirao/",
+                    "#10b981",
+                    "HUB BRASIL",
+                ),
+                (
+                    "Copa Libertadores",
+                    "Flamengo, Palmeiras, River, Boca e gigantes da América do Sul.",
+                    "/pt/ligas/copa-libertadores/",
+                    "#0ea5e9",
+                    "HUB LATAM",
+                ),
+            ]
+        else:
+            league_cards = [
+                (
+                    f"Mundial 2026 ({wc_packs} Packs)"
+                    if is_es
+                    else f"World Cup 2026 ({wc_packs} Packs)",
+                    "Top Fichajes, Goleadores, Once Inicial, Destino, Compañeros y más."
+                    if is_es
+                    else "Top Transfers, Top Scorers, Lin'em Up, Transfer Destination, Teammates & more.",
+                    "/es/ligas/mundial/" if is_es else "/leagues/world-cup/",
+                    "#f59e0b",
+                    f"{wc_packs} PACKS",
+                ),
+                (
+                    f"Premier League ({pl_packs} Packs)",
+                    f"Los {pl_packs} modos completos con datos verificados de Transfermarkt."
+                    if is_es
+                    else f"All {pl_packs} modes with verified Transfermarkt Premier League records.",
+                    "/es/ligas/premier-league/" if is_es else "/leagues/premier-league/",
+                    "#10b981",
+                    f"{pl_packs} PACKS",
+                ),
+                (
+                    f"Champions League ({ucl_packs} Packs)",
+                    "Noches europeas, récords de traspasos, cadenas y onces históricos."
+                    if is_es
+                    else "European nights, record fees, player chains & iconic starting XIs.",
+                    "/es/ligas/champions-league/" if is_es else "/leagues/champions-league/",
+                    "#0ea5e9",
+                    f"{ucl_packs} PACKS",
+                ),
+                (
+                    f"UEFA Europa League ({uel_packs} Packs)",
+                    "Sevilla, Villarreal, Roma, Frankfurt y 14 temporadas verificadas de UEL."
+                    if is_es
+                    else "Sevilla, Villarreal, Roma, Frankfurt & 14 verified UEL seasons.",
+                    "/es/ligas/europa-league/" if is_es else "/leagues/europa-league/",
+                    "#f97316",
+                    f"{uel_packs} PACKS",
+                ),
+                (
+                    f"LaLiga ({ll_packs} Packs)" if is_es else f"La Liga ({ll_packs} Packs)",
+                    "Real Madrid, Barcelona, Atlético y estrellas históricas de España."
+                    if is_es
+                    else "Real Madrid, Barcelona, Atletico & Spanish football icons.",
+                    "/es/ligas/la-liga/" if is_es else "/leagues/la-liga/",
+                    "#fb7185",
+                    f"{ll_packs} PACKS",
+                ),
+                (
+                    f"Serie A ({sa_packs} Packs)",
+                    "AC Milan, Inter, Juventus y leyendas del Calcio."
+                    if is_es
+                    else f"AC Milan, Inter, Juventus & Calcio legends across all {sa_packs} modes.",
+                    "/es/ligas/serie-a/" if is_es else "/leagues/serie-a/",
+                    "#a855f7",
+                    f"{sa_packs} PACKS",
+                ),
+                (
+                    f"Bundesliga ({bl_packs} Packs)",
+                    "Bayern Munich, Borussia Dortmund y goleadores alemanes."
+                    if is_es
+                    else "Bayern Munich, Borussia Dortmund & German top-flight records.",
+                    "/es/ligas/bundesliga/" if is_es else "/leagues/bundesliga/",
+                    "#fb7185",
+                    f"{bl_packs} PACKS",
+                ),
+                (
+                    f"Ligue 1 ({l1_packs} Packs)",
+                    "PSG, Lyon, Marsella y las estrellas de Francia."
+                    if is_es
+                    else "PSG, Lyon, Marseille & French top-flight trivia packs.",
+                    "/es/ligas/ligue-1/" if is_es else "/leagues/ligue-1/",
+                    "#06b6d4",
+                    f"{l1_packs} PACKS",
+                ),
+                (
+                    "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
+                    "Entrena por club con fichajes récord y sellos de Pasaporte FC."
+                    if is_es
+                    else "Drill by club with Transfermarkt record fees and Passport FC stamps.",
+                    "/es/clubes/" if is_es else "/clubs/",
+                    "#10b981",
+                    "16 HUBS",
+                ),
+                (
+                    "Directorio de 16 Selecciones" if is_es else "16 National Team Hubs",
+                    "Las 8 campeonas y 8 contendientes rumbo al Mundial 2026."
+                    if is_es
+                    else "All 8 World Cup champions plus 8 World Cup 2026 contenders.",
+                    "/es/selecciones/" if is_es else "/nations/",
+                    "#0ea5e9",
+                    "16 HUBS",
+                ),
+            ]
         launcher_items.extend(league_cards)
         launcher_heading = (
-            f"ELIGE UNA COMPETICIÓN PARA PRACTICAR SIN LÍMITES ({total_packs} PACKS)"
-            if is_es
-            else f"PICK A COMPETITION FOR UNLIMITED PRACTICE ({total_packs} PACKS)"
+            f"ESCOLHA UMA COMPETIÇÃO PARA PRATICAR SEM LIMITES ({total_packs} PACOTES)"
+            if is_pt
+            else (
+                f"ELIGE UNA COMPETICIÓN PARA PRACTICAR SIN LÍMITES ({total_packs} PACKS)"
+                if is_es
+                else f"PICK A COMPETITION FOR UNLIMITED PRACTICE ({total_packs} PACKS)"
+            )
         )
 
+    play_now_label = "JOGAR AGORA" if is_pt else ("JUGAR AHORA" if is_es else "PLAY NOW")
     cards_html = "\n".join(
         f"""                <a href="{href}"{' rel="nofollow"' if "?" in href else ""} class="glass-card rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-accent/50 transition-all flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
@@ -625,7 +899,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                         <p class="text-xs text-on-surface-variant leading-relaxed line-clamp-2">{_esc(gdesc)}</p>
                     </div>
                     <div class="pt-2 border-t border-white/10 flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-accent">
-                        <span>{"JUGAR AHORA" if is_es else "PLAY NOW"}</span>
+                        <span>{play_now_label}</span>
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>"""
@@ -657,41 +931,67 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
             continue
         cross_links.append(
             (
-                other["es_path"] if is_es else other["en_path"],
-                other["name_es"] if is_es else other["name_en"],
+                other[f"{code}_path"],
+                other[f"name_{code}"],
                 other["accent"],
             )
         )
-    cross_links.extend(
-        [
-            (
-                "/es/guias/trivia-futbol-2-jugadores/"
-                if is_es
-                else "/guides/2-player-football-trivia/",
-                "Guía Completa de Trivia 2 Jugadores"
-                if is_es
-                else "2-Player Football Trivia Guide",
-                "#a855f7",
-            ),
-            (
-                "/es/ligas/" if is_es else "/leagues/",
-                f"{league_count} Competiciones y {total_packs} Packs"
-                if is_es
-                else f"{league_count} Competitions & {total_packs} Packs",
-                "#10b981",
-            ),
-            (
-                "/es/clubes/" if is_es else "/clubs/",
-                "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
-                "#0ea5e9",
-            ),
-            (
-                "/es/selecciones/" if is_es else "/nations/",
-                "Directorio de 16 Selecciones" if is_es else "16 National Team Hubs",
-                "#f59e0b",
-            ),
-        ]
-    )
+    if is_pt:
+        cross_links.extend(
+            [
+                (
+                    "/pt/guias/trivia-futebol-2-jogadores/",
+                    "Guia Completo de Trivia 2 Jogadores",
+                    "#a855f7",
+                ),
+                (
+                    "/pt/ligas/",
+                    f"{league_count} Competições e {total_packs} Pacotes",
+                    "#10b981",
+                ),
+                (
+                    "/pt/ligas/brasileirao/",
+                    "Brasileirão Série A",
+                    "#0ea5e9",
+                ),
+                (
+                    "/pt/ligas/copa-libertadores/",
+                    "Copa Libertadores",
+                    "#f59e0b",
+                ),
+            ]
+        )
+    else:
+        cross_links.extend(
+            [
+                (
+                    "/es/guias/trivia-futbol-2-jugadores/"
+                    if is_es
+                    else "/guides/2-player-football-trivia/",
+                    "Guía Completa de Trivia 2 Jugadores"
+                    if is_es
+                    else "2-Player Football Trivia Guide",
+                    "#a855f7",
+                ),
+                (
+                    "/es/ligas/" if is_es else "/leagues/",
+                    f"{league_count} Competiciones y {total_packs} Packs"
+                    if is_es
+                    else f"{league_count} Competitions & {total_packs} Packs",
+                    "#10b981",
+                ),
+                (
+                    "/es/clubes/" if is_es else "/clubs/",
+                    "Directorio de 16 Clubes" if is_es else "16 Global Club Hubs",
+                    "#0ea5e9",
+                ),
+                (
+                    "/es/selecciones/" if is_es else "/nations/",
+                    "Directorio de 16 Selecciones" if is_es else "16 National Team Hubs",
+                    "#f59e0b",
+                ),
+            ]
+        )
 
     cross_html = "\n".join(
         f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
@@ -701,16 +1001,48 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         for href, lbl, col in cross_links
     )
 
+    home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
+    nav_aria = "Navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
+    steps_heading = (
+        "COMO FUNCIONA EM 3 PASSOS"
+        if is_pt
+        else ("CÓMO FUNCIONA EN 3 PASOS" if is_es else "HOW IT WORKS IN 3 STEPS")
+    )
+    compare_heading = (
+        "COMPARATIVO DE MODOS DE JOGO"
+        if is_pt
+        else ("COMPARATIVA DE MODOS DE JUEGO" if is_es else "PLAY MODES COMPARISON")
+    )
+    free_badge = (
+        "100% GRÁTIS · SEM CADASTRO"
+        if is_pt
+        else ("100% GRATIS · SIN REGISTRO" if is_es else "100% FREE · ZERO SIGN-UP")
+    )
+    faq_heading = (
+        "PERGUNTAS FREQUENTES"
+        if is_pt
+        else ("PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS")
+    )
+    more_heading = (
+        "MAIS MODOS E DIRETÓRIOS DO PLAYMAKER"
+        if is_pt
+        else (
+            "MÁS MODOS Y DIRECTORIOS DE PLAYMAKER"
+            if is_es
+            else "MORE PLAYMAKER MODES & DIRECTORIES"
+        )
+    )
+
     jsonld_obj = build_collection_page_graph(
         canonical_url=canonical_url,
         name=title.replace(" | Playmaker", ""),
         description=description,
-        lang=lang,
+        lang=code,
         date_modified=resolved_date_modified,
         itemlist_name=title.replace(" | Playmaker", ""),
         itemlist_items=[(item[0], f"{SITE_URL}{item[2]}") for item in launcher_items],
         breadcrumb_items=[
-            ("Inicio" if is_es else "Home", home_url),
+            (home_crumb, home_url),
             (name, canonical_url),
         ],
         faqs=faqs,
@@ -719,8 +1051,8 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
     )
 
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-3">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{_esc(name)}</span>
             </nav>
@@ -740,7 +1072,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"CÓMO FUNCIONA EN 3 PASOS" if is_es else "HOW IT WORKS IN 3 STEPS"}</h2>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{steps_heading}</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 {steps_html}
             </div>
@@ -748,33 +1080,34 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 id="modifier-compare-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{"COMPARATIVA DE MODOS DE JUEGO" if is_es else "PLAY MODES COMPARISON"}</h2>
-                <span class="font-mono text-xs fa-accent-lime uppercase tracking-wider">{"100% GRATIS · SIN REGISTRO" if is_es else "100% FREE · ZERO SIGN-UP"}</span>
+                <h2 id="modifier-compare-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{compare_heading}</h2>
+                <span class="font-mono text-xs fa-accent-lime uppercase tracking-wider">{free_badge}</span>
             </div>
-{hubs_mod.render_scrollable_table_wrapper(_render_comparison_table(is_es, pnp_count, total_modes, league_count, total_packs), "modifier-compare-heading")}
+{hubs_mod.render_scrollable_table_wrapper(_render_comparison_table(code, pnp_count, total_modes, league_count, total_packs), "modifier-compare-heading")}
         </section>
 
         <section class="space-y-6">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{faq_heading}</h2>
             <div class="space-y-4">
 {faq_html}
             </div>
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"MÁS MODOS Y DIRECTORIOS DE PLAYMAKER" if is_es else "MORE PLAYMAKER MODES & DIRECTORIES"}</h2>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{more_heading}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 {cross_html}
             </div>
         </section>"""
 
     return hubs_mod.render_hub_page_shell(
-        lang=lang,
+        lang=code,
         title=title,
         description=description,
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -784,28 +1117,19 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
 
 
 def generate_all_play_modifier_hubs(hubs_mod, root_dir, games, date_modified=None):
-    """Generates all 6 bilingual playable modifier hubs (3 EN + 3 ES)."""
+    """Generates all 9 trilingual playable modifier hubs (3 EN + 3 ES + 3 PT-BR)."""
     resolved_date = resolve_date_modified(date_modified)
     written = []
     for cfg in PLAY_MODIFIER_CONFIGS:
-        written.append(
-            hubs_mod.write_manifest_page(
-                root_dir,
-                cfg["en_path"],
-                lambda dm, _c=cfg: render_play_modifier_hub(
-                    hubs_mod, _c, games, "en", date_modified=dm
-                ),
-                build_date=resolved_date,
+        for lang_code, path_key in (("en", "en_path"), ("es", "es_path"), ("pt", "pt_path")):
+            written.append(
+                hubs_mod.write_manifest_page(
+                    root_dir,
+                    cfg[path_key],
+                    lambda dm, _c=cfg, _l=lang_code: render_play_modifier_hub(
+                        hubs_mod, _c, games, _l, date_modified=dm
+                    ),
+                    build_date=resolved_date,
+                )
             )
-        )
-        written.append(
-            hubs_mod.write_manifest_page(
-                root_dir,
-                cfg["es_path"],
-                lambda dm, _c=cfg: render_play_modifier_hub(
-                    hubs_mod, _c, games, "es", date_modified=dm
-                ),
-                build_date=resolved_date,
-            )
-        )
     return written

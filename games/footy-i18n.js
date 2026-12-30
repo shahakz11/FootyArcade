@@ -2926,9 +2926,30 @@
 
   const SUPPORTED_LOCALES = ['en', 'es', 'pt'];
   const LOCALE_META = {
-    en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
-    es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
-    pt: { code: 'pt', prefix: '/pt', domain: 'playmaker.best/pt', intlLocale: 'pt-BR' },
+    en: {
+      code: 'en',
+      prefix: '',
+      domain: 'playmaker.best',
+      intlLocale: 'en-US',
+      hreflang: 'en',
+      dir: 'ltr',
+    },
+    es: {
+      code: 'es',
+      prefix: '/es',
+      domain: 'playmaker.best/es',
+      intlLocale: 'es-ES',
+      hreflang: 'es',
+      dir: 'ltr',
+    },
+    pt: {
+      code: 'pt',
+      prefix: '/pt',
+      domain: 'playmaker.best/pt',
+      intlLocale: 'pt-BR',
+      hreflang: 'pt-BR',
+      dir: 'ltr',
+    },
   };
 
   let currentLang = _isPt(_path()) ? 'pt' : _isEs(_path()) ? 'es' : 'en';
@@ -2968,6 +2989,9 @@
 
   function setLang(lang) {
     currentLang = /^pt/i.test(lang) ? 'pt' : lang === 'es' ? 'es' : 'en';
+    if (_doc?.documentElement) {
+      _doc.documentElement.dir = getLocaleMeta(currentLang).dir || 'ltr';
+    }
     try {
       localStorage.setItem('playmaker_lang', currentLang);
     } catch {}
@@ -3019,8 +3043,12 @@
   const _each = (s, fn) => s.split('\n').forEach((r, i) => fn(...r.split(';'), i));
   _each(
     '/;/es/;/pt/\n' +
-      '/leagues/world-cup/;/es/ligas/mundial/\n' +
-      '/guides/;/es/guias/\n' +
+      '/leagues/;/es/ligas/;/pt/ligas/\n' +
+      '/leagues/world-cup/;/es/ligas/mundial/;/pt/ligas/copa-do-mundo/\n' +
+      '/guides/;/es/guias/;/pt/guias/\n' +
+      '/play/pass-and-play/;/es/jugar/pasa-y-juega/;/pt/jogar/pasa-e-joga/\n' +
+      '/play/online-challenge/;/es/jugar/reto-online/;/pt/jogar/desafio-online/\n' +
+      '/play/practice/;/es/jugar/practica/;/pt/jogar/pratica/\n' +
       '/clubs/;/es/clubes/\n' +
       '/nations/;/es/selecciones/\n' +
       '/trivia/;/es/trivia/\n' +
@@ -3028,20 +3056,20 @@
     addRoute
   );
   _each(
-    'leagues/;ligas/;brasileirao,copa-libertadores;/\n' +
+    'leagues/;ligas/;premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,brasileirao,copa-libertadores;/\n' +
       'clubs/;clubes/;flamengo,palmeiras,benfica,porto,sporting-cp;/\n' +
       ';;about,contact,privacy,terms,report-bug;.html',
     (e, p, l, x) =>
       l.split(',').forEach((k) => addRoute(`/${e}${k}${x}`, `/es/${p}${k}${x}`, `/pt/${p}${k}${x}`))
   );
   _each(
-    'football-wordle-games;juegos-wordle-futbol\n' +
-      'how-to-play;como-jugar\n' +
-      'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
-      'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria\n' +
-      '2-player-football-trivia;trivia-futbol-2-jugadores\n' +
+    'football-wordle-games;juegos-wordle-futbol;jogos-wordle-futebol\n' +
+      'how-to-play;como-jugar;como-jogar\n' +
+      'transfer-trivia-fact-check;verificacion-datos-fichajes;verificacao-dados-transferencias\n' +
+      'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria;alternativas-trivia-futebol-diaria\n' +
+      '2-player-football-trivia;trivia-futbol-2-jugadores;trivia-futebol-2-jogadores\n' +
       'football-trivia-mistakes;errores-trivia-futbol',
-    (e, s) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`)
+    (e, s, p) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`, p ? `/pt/guias/${p}/` : 0)
   );
   _each(
     'argentina;\n' +
@@ -3061,30 +3089,31 @@
       )
   );
   _each(
-    'linem-up;once-inicial\n' +
-      'top-transfers;top-fichajes\n' +
-      'club-connect;conexion-de-clubes\n' +
-      'top-scorers;maximos-goleadores\n' +
-      'player-chain;cadena-de-jugadores\n' +
-      'this-and-that;esto-y-aquello\n' +
-      'more-or-less;mas-o-menos\n' +
-      'transfer-destination;destino-de-fichaje\n' +
-      'teammates;companeros\n' +
-      'played-with;jugo-con\n' +
-      'passport-fc;pasaporte-fc\n' +
-      'anyone-but;cualquiera-menos',
-    (e, s) => {
+    'linem-up;once-inicial;escalacao\n' +
+      'top-transfers;top-fichajes;top-transferencias\n' +
+      'club-connect;conexion-de-clubes;conexao-de-clubes\n' +
+      'top-scorers;maximos-goleadores;artilheiros\n' +
+      'player-chain;cadena-de-jugadores;cadeia-de-jogadores\n' +
+      'this-and-that;esto-y-aquello;isso-e-aquilo\n' +
+      'more-or-less;mas-o-menos;mais-ou-menos\n' +
+      'transfer-destination;destino-de-fichaje;destino-da-transferencia\n' +
+      'teammates;companeros;companheiros\n' +
+      'played-with;jugo-con;jogou-com\n' +
+      'passport-fc;pasaporte-fc;passaporte-fc\n' +
+      'anyone-but;cualquiera-menos;qualquer-um-menos',
+    (e, s, p) => {
       const g = e.replaceAll('-', '_') + '.html';
       addRoute(`/games/${g}`, `/es/games/${g}`, `/pt/games/${g}`);
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
       'premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,world-cup'
         .split(',')
         .forEach((l) => {
-          if (
-            (l !== 'world-cup' || e !== 'club-connect') &&
-            (l !== 'europa-league' || e !== 'linem-up')
-          )
-            addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l === 'world-cup' ? 'mundial' : l}/${s}/`);
+          if (l !== 'world-cup' || e !== 'club-connect')
+            addRoute(
+              `/leagues/${l}/${e}/`,
+              `/es/ligas/${l === 'world-cup' ? 'mundial' : l}/${s}/`,
+              `/pt/ligas/${l === 'world-cup' ? 'copa-do-mundo' : l}/${p}/`
+            );
         });
     }
   );
@@ -3202,124 +3231,238 @@
   const NATIONALITIES_ES = {};
   const DEMONYMS_ES = {};
   _each(
-    'Albania;;albanés\n' +
+    'Afghanistan;Afganistán;afgano\n' +
+      'Albania;;albanés\n' +
       'Algeria;Argelia;argelino\n' +
+      'American Samoa;Samoa Americana;samoano americano\n' +
+      'American Virgin Islands;Islas Vírgenes de los Estados Unidos;virgenense estadounidense\n' +
+      'Andorra;;andorrano\n' +
+      'Angola;;angoleño\n' +
+      'Anguilla;Anguila;anguilense\n' +
+      'Antigua and Barbuda;Antigua y Barbuda;antiguano\n' +
       'Argentina;;argentino\n' +
       'Armenia;;armenio\n' +
+      'Aruba;;arubeño\n' +
       'Australia;;australiano\n' +
       'Austria;;austriaco\n' +
-      'Azerbaijan;Azerbaiyán;\n' +
-      'Belarus;Bielorrusia;\n' +
+      'Azerbaijan;Azerbaiyán;azerbaiyano\n' +
+      'Bahamas;;bahameño\n' +
+      'Bahrain;Baréin;bareiní\n' +
+      'Bangladesh;Bangladés;bangladesí\n' +
+      'Barbados;;barbadense\n' +
+      'Belarus;Bielorrusia;bielorruso\n' +
       'Belgium;Bélgica;belga\n' +
-      'Benin;Benín;\n' +
+      'Belize;Belice;beliceño\n' +
+      'Benin;Benín;beninés\n' +
+      'Bermuda;Bermudas;bermudeño\n' +
+      'Bhutan;Bután;butanés\n' +
       'Bolivia;;boliviano\n' +
+      'Bonaire;;bonairense\n' +
       'Bosnia-Herzegovina|Bosnia and Herzegovina|Bosnia & Herzegovina;Bosnia y Herzegovina;bosnio\n' +
+      'Botswana;Botsuana;botsuano\n' +
       'Brazil;Brasil;brasileño\n' +
+      'British Virgin Islands;Islas Vírgenes Británicas;virgenense británico\n' +
+      'Brunei Darussalam;Brunéi;bruneano\n' +
       'Bulgaria;;búlgaro\n' +
+      'Burkina Faso;;burkinés\n' +
+      'Burundi;;burundés\n' +
+      'Cambodia;Camboya;camboyano\n' +
       'Cameroon;Camerún;camerunés\n' +
       'Canada;Canadá;canadiense\n' +
-      'Cape Verde;Cabo Verde;\n' +
-      'Central African Republic;República Centroafricana;\n' +
+      'Cape Verde;Cabo Verde;caboverdiano\n' +
+      'Cayman Islands;Islas Caimán;caimanés\n' +
+      'Central African Republic;República Centroafricana;centroafricano\n' +
+      'Chad;;chadiano\n' +
       'Chile;;chileno\n' +
-      'China|Togo;;\n' +
+      'China;;chino\n' +
+      'Chinese Taipei;China Taipéi;taiwanés\n' +
       'Colombia;;colombiano\n' +
-      'Comoros;Comoras;\n' +
+      'Comoros;Comoras;comorense\n' +
+      'Congo;;congoleño\n' +
+      'Cook Islands;Islas Cook;cookiano\n' +
       'Costa Rica;;costarricense\n' +
       'Croatia;Croacia;croata\n' +
-      'Curacao;Curazao;\n' +
-      'Cyprus;Chipre;\n' +
+      'Cuba;;cubano\n' +
+      'Curacao;Curazao;curazoleño\n' +
+      'Cyprus;Chipre;chipriota\n' +
       'Czech Republic|Czechia;República Checa;checo\n' +
       'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
       'Denmark;Dinamarca;danés\n' +
-      'Dominican Republic;República Dominicana;\n' +
+      'Djibouti;Yibuti;yibutiano\n' +
+      'Dominica;;dominiqués\n' +
+      'Dominican Republic;República Dominicana;dominicano\n' +
       'Ecuador;;ecuatoriano\n' +
       'Egypt;Egipto;egipcio\n' +
+      'El Salvador;;salvadoreño\n' +
       'England;Inglaterra;inglés\n' +
-      'Equatorial Guinea;Guinea Ecuatorial;\n' +
+      'Equatorial Guinea;Guinea Ecuatorial;ecuatoguineano\n' +
+      'Eritrea;;eritreo\n' +
+      'Estonia;;estonio\n' +
+      'Eswatini;Esuatini;suazi\n' +
+      'Ethiopia;Etiopía;etíope\n' +
       'Europe;Europa;\n' +
-      'Faroe Islands;Islas Feroe;\n' +
+      'Falkland Islands;Islas Malvinas;malvinense\n' +
+      'Faroe Islands;Islas Feroe;feroés\n' +
+      'Fiji;Fiyi;fiyiano\n' +
       'Finland;Finlandia;finlandés\n' +
       'France;Francia;francés\n' +
-      'French Guiana;Guayana Francesa;\n' +
+      'French Guiana;Guayana Francesa;guayanés francés\n' +
       'Gabon;Gabón;gabonés\n' +
       'Georgia;;georgiano\n' +
       'Germany;Alemania;alemán\n' +
       'Ghana;;ghanés\n' +
+      'Gibraltar;;gibraltareño\n' +
       'Greece;Grecia;griego\n' +
-      'Grenada;Granada;\n' +
-      'Guadeloupe;Guadalupe;\n' +
+      'Grenada;Granada;granadino\n' +
+      'Guadeloupe;Guadalupe;guadalupeño\n' +
+      'Guam;;guameño\n' +
+      'Guatemala;;guatemalteco\n' +
       'Guinea-Bissau;Guinea-Bisáu;bisauguineano\n' +
       'Guinea;;guineano\n' +
-      'Haiti;Haití;\n' +
+      'Guyana;;guyanés\n' +
+      'Haiti;Haití;haitiano\n' +
       'Honduras;;hondureño\n' +
+      'Hong Kong;;hongkonés\n' +
       'Hungary;Hungría;húngaro\n' +
       'Iceland;Islandia;islandés\n' +
+      'India;;indio\n' +
+      'Indonesia;;indonesio\n' +
       'Iran;Irán;iraní\n' +
+      'Iraq;Irak;iraquí\n' +
+      'Isle of Man;Isla de Man;manés\n' +
       'Israel;;israelí\n' +
       'Italy;Italia;italiano\n' +
       "Ivory Coast|Côte d'Ivoire;Costa de Marfil;marfileño\n" +
       'Jamaica;;jamaicano\n' +
       'Japan;Japón;japonés\n' +
-      'Jordan;Jordania;\n' +
-      'Kenya;Kenia;\n' +
+      'Jersey;;jersiano\n' +
+      'Jordan;Jordania;jordano\n' +
+      'Kazakhstan;Kazajistán;kazajo\n' +
+      'Kenya;Kenia;keniano\n' +
+      'Kiribati;;kiribatiano\n' +
       'Kosovo;;kosovar\n' +
-      'Latvia;Letonia;\n' +
-      'Libya;Libia;\n' +
-      'Lithuania;Lituania;\n' +
-      'Luxembourg;Luxemburgo;\n' +
-      'Malaysia;Malasia;\n' +
+      'Kuwait;;kuwaití\n' +
+      'Kyrgyzstan;Kirguistán;kirguís\n' +
+      'Laos;;laosiano\n' +
+      'Latvia;Letonia;letón\n' +
+      'Lebanon;Líbano;libanés\n' +
+      'Lesotho;Lesoto;lesotense\n' +
+      'Liberia;;liberiano\n' +
+      'Libya;Libia;libio\n' +
+      'Liechtenstein;;liechtensteiniano\n' +
+      'Lithuania;Lituania;lituano\n' +
+      'Luxembourg;Luxemburgo;luxemburgués\n' +
+      'Macao;;macaense\n' +
+      'Madagascar;;malgache\n' +
+      'Malawi;Malaui;malauí\n' +
+      'Malaysia;Malasia;malasio\n' +
+      'Maldives;Maldivas;maldivo\n' +
       'Mali;Malí;maliense\n' +
-      'Mauritius;Mauricio;\n' +
+      'Malta;;maltés\n' +
+      'Marshall Islands;Islas Marshall;marshalés\n' +
+      'Martinique;Martinica;martiniqueño\n' +
+      'Mauritania;;mauritano\n' +
+      'Mauritius;Mauricio;mauriciano\n' +
       'Mexico;México;mexicano\n' +
-      'Monaco;Mónaco;\n' +
+      'Micronesia;;micronesio\n' +
+      'Moldova;Moldavia;moldavo\n' +
+      'Monaco;Mónaco;monegasco\n' +
+      'Mongolia;;mongol\n' +
       'Montenegro;;montenegrino\n' +
+      'Montserrat;;montserratense\n' +
       'Morocco;Marruecos;marroquí\n' +
+      'Mozambique;;mozambiqueño\n' +
+      'Myanmar;Birmania;birmano\n' +
+      'Namibia;;namibio\n' +
+      'Nauru;;nauruano\n' +
+      'Nepal;;nepalí\n' +
       'Netherlands;Países Bajos;holandés\n' +
-      'New Caledonia;Nueva Caledonia;\n' +
+      'New Caledonia;Nueva Caledonia;neocaledonio\n' +
       'New Zealand;Nueva Zelanda;neozelandés\n' +
+      'Nicaragua;;nicaragüense\n' +
+      'Niger;Níger;nigerino\n' +
       'Nigeria;;nigeriano\n' +
+      'North Korea;Corea del Norte;norcoreano\n' +
       'North Macedonia;Macedonia del Norte;macedonio\n' +
       'Northern Ireland;Irlanda del Norte;norirlandés\n' +
       'Norway;Noruega;noruego\n' +
+      'Oman;Omán;omaní\n' +
+      'Pakistan;Pakistán;pakistaní\n' +
+      'Palau;Palaos;palauano\n' +
+      'Palestine;Palestina;palestino\n' +
       'Panama;Panamá;panameño\n' +
+      'Papua New Guinea;Papúa Nueva Guinea;papú\n' +
       'Paraguay;;paraguayo\n' +
       'Peru;Perú;peruano\n' +
-      'Philippines;Filipinas;\n' +
+      'Philippines;Filipinas;filipino\n' +
       'Poland;Polonia;polaco\n' +
       'Portugal;;portugués\n' +
+      'Puerto Rico;;puertorriqueño\n' +
       'Qatar;Catar;catarí\n' +
       'Republic of Ireland|Ireland;Irlanda;irlandés\n' +
       'Romania;Rumanía;rumano\n' +
-      'Russia;Rusia;\n' +
-      'Sao Tome and Principe;Santo Tomé y Príncipe;\n' +
+      'Russia;Rusia;ruso\n' +
+      'Rwanda;Ruanda;ruandés\n' +
+      'Réunion;Reunión;reunionés\n' +
+      'Saint-Martin;San Martín;sanmartinense\n' +
+      'Samoa;;samoano\n' +
+      'San Marino;;sanmarinense\n' +
+      'Sao Tome and Principe;Santo Tomé y Príncipe;santotomense\n' +
       'Saudi Arabia;Arabia Saudí;saudí\n' +
       'Scotland;Escocia;escocés\n' +
       'Senegal;;senegalés\n' +
       'Serbia;;serbio\n' +
-      'Sierra Leone;Sierra Leona;\n' +
+      'Seychelles;;seychellense\n' +
+      'Sierra Leone;Sierra Leona;sierraleonés\n' +
+      'Singapore;Singapur;singapurense\n' +
+      'Sint Maarten;;sanmartinense\n' +
       'Slovakia;Eslovaquia;eslovaco\n' +
       'Slovenia;Eslovenia;esloveno\n' +
+      'Solomon Islands;Islas Salomón;salomonense\n' +
+      'Somalia;;somalí\n' +
       'South Africa;Sudáfrica;sudafricano\n' +
       'South Korea|Korea, South;Corea del Sur;surcoreano\n' +
+      'South Sudan;Sudán del Sur;sursudanés\n' +
       'Spain;España;español\n' +
-      'Suriname;Surinam;\n' +
+      'Sri Lanka;;esrilanqués\n' +
+      'St. Kitts & Nevis;San Cristóbal y Nieves;sancristobaleño\n' +
+      'St. Lucia;Santa Lucía;santalucense\n' +
+      'St. Vincent & the Grenadines;San Vicente y las Granadinas;sanvicentino\n' +
+      'Sudan;Sudán;sudanés\n' +
+      'Suriname;Surinam;surinamés\n' +
       'Sweden;Suecia;sueco\n' +
       'Switzerland;Suiza;suizo\n' +
-      'Syria;Siria;\n' +
-      'The Gambia;Gambia;\n' +
+      'Syria;Siria;sirio\n' +
+      'Tahiti;Tahití;tahitiano\n' +
+      'Tajikistan;Tayikistán;tayiko\n' +
+      'Tanzania;;tanzano\n' +
+      'Thailand;Tailandia;tailandés\n' +
+      'The Gambia;Gambia;gambiano\n' +
+      'Timor-Leste;Timor Oriental;timorense\n' +
+      'Togo;;togolés\n' +
+      'Tonga;;tongano\n' +
       'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
       'Tunisia;Túnez;tunecino\n' +
       'Turkey;Turquía;turco\n' +
+      'Turkmenistan;Turkmenistán;turcomano\n' +
+      'Turks and Caicos Islands;Islas Turcas y Caicos;turcocaiqueño\n' +
+      'Tuvalu;;tuvaluano\n' +
       'Türkiye;-;turco\n' +
       'USA|United States;Estados Unidos;estadounidense\n' +
+      'Uganda;;ugandés\n' +
       'Ukraine;Ucrania;ucraniano\n' +
-      'United Arab Emirates;Emiratos Árabes Unidos;\n' +
-      'United Kingdom;Reino Unido;\n' +
+      'United Arab Emirates;Emiratos Árabes Unidos;emiratí\n' +
+      'United Kingdom;Reino Unido;británico\n' +
       'Uruguay;;uruguayo\n' +
-      'Uzbekistan;Uzbekistán;\n' +
+      'Uzbekistan;Uzbekistán;uzbeko\n' +
+      'Vanuatu;;vanuatuense\n' +
+      'Vatican City;Ciudad del Vaticano;vaticano\n' +
       'Venezuela;;venezolano\n' +
+      'Vietnam;;vietnamita\n' +
       'Wales;Gales;galés\n' +
-      'Zimbabwe;Zimbabue;',
+      'Yemen;;yemení\n' +
+      'Zambia;;zambiano\n' +
+      'Zimbabwe;Zimbabue;zimbabuense',
     (keys, nat, dem) => {
       keys.split('|').forEach((k) => {
         if (nat !== '-') NATIONALITIES_ES[k] = nat || k;
@@ -3380,122 +3523,238 @@
   const NATIONALITIES_PT = {};
   const DEMONYMS_PT = {};
   _each(
-    'Albania;Albânia;albanês\n' +
+    'Afghanistan;Afeganistão;afegão\n' +
+      'Albania;Albânia;albanês\n' +
       'Algeria;Argélia;argelino\n' +
+      'American Samoa;Samoa Americana;samoano-americano\n' +
+      'American Virgin Islands;Ilhas Virgens Americanas;virginense americano\n' +
+      'Andorra;;andorrano\n' +
+      'Angola;;angolano\n' +
+      'Anguilla;Anguila;anguilano\n' +
+      'Antigua and Barbuda;Antígua e Barbuda;antiguano\n' +
       'Argentina;;argentino\n' +
       'Armenia;Armênia;armênio\n' +
+      'Aruba;;arubano\n' +
       'Australia;Austrália;australiano\n' +
       'Austria;Áustria;austríaco\n' +
-      'Azerbaijan;Azerbaijão;\n' +
-      'Belarus;Bielorrússia;\n' +
+      'Azerbaijan;Azerbaijão;azerbaijano\n' +
+      'Bahamas;;baamiano\n' +
+      'Bahrain;Bahrein;bareinita\n' +
+      'Bangladesh;;bengali\n' +
+      'Barbados;;barbadiano\n' +
+      'Belarus;Bielorrússia;bielorrusso\n' +
       'Belgium;Bélgica;belga\n' +
-      'Benin;Benim;\n' +
+      'Belize;;belizenho\n' +
+      'Benin;Benim;beninense\n' +
+      'Bermuda;Bermudas;bermudense\n' +
+      'Bhutan;Butão;butanês\n' +
       'Bolivia;Bolívia;boliviano\n' +
+      'Bonaire;;bonairense\n' +
       'Bosnia-Herzegovina|Bosnia and Herzegovina|Bosnia & Herzegovina;Bósnia e Herzegovina;bósnio\n' +
+      'Botswana;Botsuana;botsuanense\n' +
       'Brazil;Brasil;brasileiro\n' +
+      'British Virgin Islands;Ilhas Virgens Britânicas;virginense britânico\n' +
+      'Brunei Darussalam;Brunei;bruneano\n' +
       'Bulgaria;Bulgária;búlgaro\n' +
+      'Burkina Faso;;burquinense\n' +
+      'Burundi;;burundinês\n' +
+      'Cambodia;Camboja;cambojano\n' +
       'Cameroon;Camarões;camaronês\n' +
       'Canada;Canadá;canadense\n' +
-      'Cape Verde;Cabo Verde;\n' +
-      'Central African Republic;República Centro-Africana;\n' +
+      'Cape Verde;Cabo Verde;cabo-verdiano\n' +
+      'Cayman Islands;Ilhas Cayman;caimanês\n' +
+      'Central African Republic;República Centro-Africana;centro-africano\n' +
+      'Chad;Chade;chadiano\n' +
       'Chile;;chileno\n' +
-      'China|Haiti|Suriname|Togo;;\n' +
+      'China;;chinês\n' +
+      'Chinese Taipei;Taipé Chinesa;taiwanês\n' +
       'Colombia;Colômbia;colombiano\n' +
-      'Comoros;Comores;\n' +
+      'Comoros;Comores;comorense\n' +
+      'Congo;;congolês\n' +
+      'Cook Islands;Ilhas Cook;cookiano\n' +
       'Costa Rica;;costarriquenho\n' +
       'Croatia;Croácia;croata\n' +
-      'Curacao;Curaçao;\n' +
-      'Cyprus;Chipre;\n' +
+      'Cuba;;cubano\n' +
+      'Curacao;Curaçao;curaçauense\n' +
+      'Cyprus;Chipre;cipriota\n' +
       'Czech Republic|Czechia;República Tcheca;tcheco\n' +
       'DR Congo|Democratic Republic of the Congo;RD Congo;congolês\n' +
       'Denmark;Dinamarca;dinamarquês\n' +
-      'Dominican Republic;República Dominicana;\n' +
+      'Djibouti;Djibuti;djibutiano\n' +
+      'Dominica;;dominiquense\n' +
+      'Dominican Republic;República Dominicana;dominicano\n' +
       'Ecuador;Equador;equatoriano\n' +
       'Egypt;Egito;egípcio\n' +
+      'El Salvador;;salvadorenho\n' +
       'England;Inglaterra;inglês\n' +
-      'Equatorial Guinea;Guiné Equatorial;\n' +
+      'Equatorial Guinea;Guiné Equatorial;guinéu-equatoriano\n' +
+      'Eritrea;Eritreia;eritreu\n' +
+      'Estonia;Estônia;estoniano\n' +
+      'Eswatini;Essuatíni;suazi\n' +
+      'Ethiopia;Etiópia;etíope\n' +
       'Europe;Europa;\n' +
-      'Faroe Islands;Ilhas Faroé;\n' +
+      'Falkland Islands;Ilhas Malvinas;malvinense\n' +
+      'Faroe Islands;Ilhas Faroé;feroês\n' +
+      'Fiji;;fijiano\n' +
       'Finland;Finlândia;finlandês\n' +
       'France;França;francês\n' +
-      'French Guiana;Guiana Francesa;\n' +
+      'French Guiana;Guiana Francesa;guianense francês\n' +
       'Gabon;Gabão;gabonês\n' +
       'Georgia;Geórgia;georgiano\n' +
       'Germany;Alemanha;alemão\n' +
       'Ghana;Gana;ganês\n' +
+      'Gibraltar;;gibraltino\n' +
       'Greece;Grécia;grego\n' +
-      'Grenada;Granada;\n' +
-      'Guadeloupe;Guadalupe;\n' +
+      'Grenada;Granada;granadino\n' +
+      'Guadeloupe;Guadalupe;guadalupense\n' +
+      'Guam;;guamês\n' +
+      'Guatemala;;guatemalteco\n' +
       'Guinea-Bissau;Guiné-Bissau;guineense\n' +
       'Guinea;Guiné;guineense\n' +
+      'Guyana;Guiana;guianense\n' +
+      'Haiti;;haitiano\n' +
       'Honduras;;hondurenho\n' +
+      'Hong Kong;;honconguês\n' +
       'Hungary;Hungria;húngaro\n' +
       'Iceland;Islândia;islandês\n' +
+      'India;Índia;indiano\n' +
+      'Indonesia;Indonésia;indonésio\n' +
       'Iran;Irã;iraniano\n' +
+      'Iraq;Iraque;iraquiano\n' +
+      'Isle of Man;Ilha de Man;manês\n' +
       'Israel;;israelense\n' +
       'Italy;Itália;italiano\n' +
       "Ivory Coast|Côte d'Ivoire;Costa do Marfim;marfinense\n" +
       'Jamaica;;jamaicano\n' +
       'Japan;Japão;japonês\n' +
-      'Jordan;Jordânia;\n' +
-      'Kenya;Quênia;\n' +
+      'Jersey;;jersiano\n' +
+      'Jordan;Jordânia;jordaniano\n' +
+      'Kazakhstan;Cazaquistão;cazaque\n' +
+      'Kenya;Quênia;queniano\n' +
+      'Kiribati;;kiribatiano\n' +
       'Kosovo;;kosovar\n' +
-      'Latvia;Letônia;\n' +
-      'Libya;Líbia;\n' +
-      'Lithuania;Lituânia;\n' +
-      'Luxembourg;Luxemburgo;\n' +
-      'Malaysia;Malásia;\n' +
+      'Kuwait;;kuwaitiano\n' +
+      'Kyrgyzstan;Quirguistão;quirguiz\n' +
+      'Laos;;laosiano\n' +
+      'Latvia;Letônia;letão\n' +
+      'Lebanon;Líbano;libanês\n' +
+      'Lesotho;Lesoto;lesotiano\n' +
+      'Liberia;Libéria;liberiano\n' +
+      'Libya;Líbia;líbio\n' +
+      'Liechtenstein;;liechtensteinense\n' +
+      'Lithuania;Lituânia;lituano\n' +
+      'Luxembourg;Luxemburgo;luxemburguês\n' +
+      'Macao;Macau;macaense\n' +
+      'Madagascar;;malgaxe\n' +
+      'Malawi;;malawiano\n' +
+      'Malaysia;Malásia;malaio\n' +
+      'Maldives;Maldivas;maldivo\n' +
       'Mali;;malinês\n' +
-      'Mauritius;Maurício;\n' +
+      'Malta;;maltês\n' +
+      'Marshall Islands;Ilhas Marshall;marshalino\n' +
+      'Martinique;Martinica;martinicano\n' +
+      'Mauritania;Mauritânia;mauritano\n' +
+      'Mauritius;Maurício;mauriciano\n' +
       'Mexico;México;mexicano\n' +
-      'Monaco;Mônaco;\n' +
+      'Micronesia;Micronésia;micronésio\n' +
+      'Moldova;Moldávia;moldavo\n' +
+      'Monaco;Mônaco;monegasco\n' +
+      'Mongolia;Mongólia;mongol\n' +
       'Montenegro;;montenegrino\n' +
+      'Montserrat;;montserratense\n' +
       'Morocco;Marrocos;marroquino\n' +
+      'Mozambique;Moçambique;moçambicano\n' +
+      'Myanmar;Mianmar;birmanês\n' +
+      'Namibia;Namíbia;namibiano\n' +
+      'Nauru;;nauruano\n' +
+      'Nepal;;nepalês\n' +
       'Netherlands;Países Baixos;holandês\n' +
-      'New Caledonia;Nova Caledônia;\n' +
+      'New Caledonia;Nova Caledônia;neocaledônio\n' +
       'New Zealand;Nova Zelândia;neozelandês\n' +
+      'Nicaragua;Nicarágua;nicaraguense\n' +
+      'Niger;Níger;nigerino\n' +
       'Nigeria;Nigéria;nigeriano\n' +
+      'North Korea;Coreia do Norte;norte-coreano\n' +
       'North Macedonia;Macedônia do Norte;macedônio\n' +
       'Northern Ireland;Irlanda do Norte;norte-irlandês\n' +
       'Norway;Noruega;norueguês\n' +
+      'Oman;Omã;omanense\n' +
+      'Pakistan;Paquistão;paquistanês\n' +
+      'Palau;;palauense\n' +
+      'Palestine;Palestina;palestino\n' +
       'Panama;Panamá;panamenho\n' +
+      'Papua New Guinea;Papua-Nova Guiné;papua\n' +
       'Paraguay;Paraguai;paraguaio\n' +
       'Peru;;peruano\n' +
-      'Philippines;Filipinas;\n' +
+      'Philippines;Filipinas;filipino\n' +
       'Poland;Polônia;polonês\n' +
       'Portugal;;português\n' +
+      'Puerto Rico;Porto Rico;porto-riquenho\n' +
       'Qatar;Catar;catariano\n' +
       'Republic of Ireland|Ireland;Irlanda;irlandês\n' +
       'Romania;Romênia;romeno\n' +
-      'Russia;Rússia;\n' +
-      'Sao Tome and Principe;São Tomé e Príncipe;\n' +
+      'Russia;Rússia;russo\n' +
+      'Rwanda;Ruanda;ruandês\n' +
+      'Réunion;Reunião;reunionense\n' +
+      'Saint-Martin;São Martinho;são-martinhense\n' +
+      'Samoa;;samoano\n' +
+      'San Marino;;são-marinhense\n' +
+      'Sao Tome and Principe;São Tomé e Príncipe;são-tomense\n' +
       'Saudi Arabia;Arábia Saudita;saudita\n' +
       'Scotland;Escócia;escocês\n' +
       'Senegal;;senegalês\n' +
       'Serbia;Sérvia;sérvio\n' +
-      'Sierra Leone;Serra Leoa;\n' +
+      'Seychelles;;seichelense\n' +
+      'Sierra Leone;Serra Leoa;serra-leonês\n' +
+      'Singapore;Singapura;singapuriano\n' +
+      'Sint Maarten;;são-martinhense\n' +
       'Slovakia;Eslováquia;eslovaco\n' +
       'Slovenia;Eslovênia;esloveno\n' +
+      'Solomon Islands;Ilhas Salomão;salomônico\n' +
+      'Somalia;Somália;somali\n' +
       'South Africa;África do Sul;sul-africano\n' +
       'South Korea|Korea, South;Coreia do Sul;sul-coreano\n' +
+      'South Sudan;Sudão do Sul;sul-sudanês\n' +
       'Spain;Espanha;espanhol\n' +
+      'Sri Lanka;;cingalês\n' +
+      'St. Kitts & Nevis;São Cristóvão e Névis;são-cristovense\n' +
+      'St. Lucia;Santa Lúcia;santa-lucense\n' +
+      'St. Vincent & the Grenadines;São Vicente e Granadinas;são-vicentino\n' +
+      'Sudan;Sudão;sudanês\n' +
+      'Suriname;;surinamês\n' +
       'Sweden;Suécia;sueco\n' +
       'Switzerland;Suíça;suíço\n' +
-      'Syria;Síria;\n' +
-      'The Gambia;Gâmbia;\n' +
+      'Syria;Síria;sírio\n' +
+      'Tahiti;Taiti;taitiano\n' +
+      'Tajikistan;Tajiquistão;tajique\n' +
+      'Tanzania;Tanzânia;tanzaniano\n' +
+      'Thailand;Tailândia;tailandês\n' +
+      'The Gambia;Gâmbia;gambiano\n' +
+      'Timor-Leste;;timorense\n' +
+      'Togo;;togolês\n' +
+      'Tonga;;tonganês\n' +
       'Trinidad and Tobago;Trinidad e Tobago;trinitário\n' +
       'Tunisia;Tunísia;tunisiano\n' +
       'Turkey;Turquia;turco\n' +
+      'Turkmenistan;Turcomenistão;turcomeno\n' +
+      'Turks and Caicos Islands;Ilhas Turcas e Caicos;turco-caicense\n' +
+      'Tuvalu;;tuvaluano\n' +
       'Türkiye;-;turco\n' +
       'USA|United States;Estados Unidos;norte-americano\n' +
+      'Uganda;;ugandense\n' +
       'Ukraine;Ucrânia;ucraniano\n' +
-      'United Arab Emirates;Emirados Árabes Unidos;\n' +
-      'United Kingdom;Reino Unido;\n' +
+      'United Arab Emirates;Emirados Árabes Unidos;emiradense\n' +
+      'United Kingdom;Reino Unido;britânico\n' +
       'Uruguay;Uruguai;uruguaio\n' +
-      'Uzbekistan;Uzbequistão;\n' +
+      'Uzbekistan;Uzbequistão;uzbeque\n' +
+      'Vanuatu;;vanuatuense\n' +
+      'Vatican City;Vaticano;vaticano\n' +
       'Venezuela;;venezuelano\n' +
+      'Vietnam;Vietnã;vietnamita\n' +
       'Wales;País de Gales;galês\n' +
-      'Zimbabwe;Zimbábue;',
+      'Yemen;Iêmen;iemenita\n' +
+      'Zambia;Zâmbia;zambiano\n' +
+      'Zimbabwe;Zimbábue;zimbabuano',
     (keys, nat, dem) => {
       keys.split('|').forEach((k) => {
         if (nat !== '-') NATIONALITIES_PT[k] = nat || k;
@@ -3579,8 +3838,9 @@
   function renderLanguageSwitcher() {
     const mk = (c) => {
       const a = currentLang === c,
-        u = c.toUpperCase();
-      return `<a href="${getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" class="px-2 py-0.5 rounded transition-all ${a ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + c + '_title')}" hreflang="${c === 'pt' ? 'pt-BR' : c}">${a ? u : `<span lang="${c}">${u}</span>`}</a>`;
+        u = c.toUpperCase(),
+        meta = LOCALE_META[c] || LOCALE_META.en;
+      return `<a href="${getCounterpartUrl(c)}" onclick="FootyI18n.setLang('${c}')" class="px-2 py-0.5 rounded transition-all ${a ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + c + '_title')}" hreflang="${meta.hreflang || c}" dir="${meta.dir || 'ltr'}">${a ? u : `<span lang="${c}">${u}</span>`}</a>`;
     };
     const sep = '<span class="text-white/20 text-[10px]">|</span>';
     return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en')}${sep}${mk('es')}${hasPortugueseCounterpart() ? sep + mk('pt') : ''}</div>`;
@@ -3588,6 +3848,9 @@
 
   function applyTranslations(root) {
     const scope = root || _doc;
+    if (_doc?.documentElement && !_doc.documentElement.dir) {
+      _doc.documentElement.dir = getLocaleMeta(getLang()).dir || 'ltr';
+    }
     if (!scope?.querySelectorAll) return;
     const dict = TRANSLATIONS[getLang()] || TRANSLATIONS.en;
     scope.querySelectorAll('[data-i18n]').forEach((el) => {
