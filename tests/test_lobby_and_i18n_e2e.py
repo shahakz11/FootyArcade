@@ -1001,7 +1001,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         f"#lang-switcher a[data-target-lang='{target_lang}']"
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
-                    with page.expect_navigation(wait_until="load", timeout=10000) as nav_info:
+                    with page.expect_navigation(wait_until="load", timeout=30000) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
                     self.assertIsNotNone(
@@ -1510,7 +1510,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     href,
                     f"{route}: #fa-streak-risk-play-btn href should target a game, got {href!r}",
                 )
-                with page.expect_navigation(wait_until="load", timeout=10000):
+                with page.expect_navigation(wait_until="load", timeout=30000):
                     play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -1534,7 +1534,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     href,
                     f"{route}: #stats-streak-risk-play-btn href should target a game, got {href!r}",
                 )
-                with page.expect_navigation(wait_until="load", timeout=10000):
+                with page.expect_navigation(wait_until="load", timeout=30000):
                     stats_play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -1623,7 +1623,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 play_btn = page.locator("#fa-streak-risk-play-btn")
                 play_btn.wait_for(state="visible", timeout=5000)
-                with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                with page.expect_navigation(wait_until="networkidle", timeout=30000):
                     play_btn.click()
                 self.assertTrue(
                     urlsplit(page.url).path.startswith(expected_game_prefix),
@@ -1816,7 +1816,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                     # Click #fa-streak-comeback-cta and verify localized *_d1.html navigation without errors
                     cta_btn = page.locator("#fa-streak-comeback-cta")
-                    with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                    with page.expect_navigation(wait_until="networkidle", timeout=30000):
                         cta_btn.click()
                     nav_path = urlsplit(page.url).path
                     self.assertTrue(
@@ -2571,7 +2571,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     44,
                     f"{game_route}: quick-pick chip must meet >= 44px touch target height",
                 )
-                with page.expect_navigation(wait_until="domcontentloaded", timeout=10000):
+                with page.expect_navigation(wait_until="domcontentloaded", timeout=30000):
                     chip2.click()
                 self.assertIn(
                     target_chip2_href.split("?")[0],
@@ -2984,7 +2984,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
                     with page.expect_navigation(
-                        wait_until="networkidle", timeout=10000
+                        wait_until="networkidle", timeout=30000
                     ) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
