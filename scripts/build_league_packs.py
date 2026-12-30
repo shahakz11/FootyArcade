@@ -2762,11 +2762,22 @@ def _replay_league_mode_reviews_for_pack(
             full_pid = f"league:{slug}:{raw_id}"
             for r_entry in matching:
                 raw_field = str(r_entry.get("field") or "").strip()
-                field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+                field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(
+                    raw_field
+                )
                 step_filter = parsed_step if parsed_step is not None else r_entry.get("stepNumber")
                 table_filter = (
                     parsed_table if parsed_table is not None else r_entry.get("tableNumber")
                 )
+                effective_entry = r_entry
+                if (
+                    parsed_player
+                    and not str(
+                        r_entry.get("playerName") or r_entry.get("player_name") or ""
+                    ).strip()
+                ):
+                    effective_entry = dict(r_entry)
+                    effective_entry["playerName"] = parsed_player
                 curr = "" if r_entry.get("current") is None else str(r_entry.get("current")).strip()
                 corr = "" if r_entry.get("correct") is None else str(r_entry.get("correct")).strip()
                 if not corr:
@@ -2774,7 +2785,7 @@ def _replay_league_mode_reviews_for_pack(
                 _apply_review_to_league_puzzle_data(
                     game_id,
                     pdata,
-                    r_entry,
+                    effective_entry,
                     field=field,
                     step_filter=step_filter,
                     table_filter=table_filter,
