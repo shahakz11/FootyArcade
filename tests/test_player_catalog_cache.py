@@ -1689,6 +1689,132 @@ class TestPlayerCatalogCache(unittest.TestCase):
             player_catalog_cache.evict_json_cache_path(hist_path)
             self.assertEqual(len(player_catalog_cache._CAREER_SNAPSHOT_CACHE), 0)
 
+    def test_cold_pids_by_norm_name_lightweight_projection_parity_and_invalidation(self):
+        from types import MappingProxyType
+
+        players_v1 = [
+            "plain string row",
+            12345,
+            {"Name": "Danilo", "player_id": 145707, "Nationality": "Brazil"},
+            {"Name": "Danilo", "player_id": " 725912 ", "Nationality": "Portugal"},
+            {"Name": "Hakan Çalhanoğlu", "player_id": 126414, "Nationality": "Turkey"},
+            {"Name": "  Ángel   Di\tMaría\n", "player_id": 45320, "Nationality": "Argentina"},
+            {"Name": "  Extra   Spaces\tName\n", "player_id": 90001, "Nationality": "England"},
+            {"name": "Lowercase Fallback", "player_id": 90002, "Nationality": "Spain"},
+            {"Name": "", "name": "Empty Name Fallback", "player_id": 90003, "Nationality": "Italy"},
+            {"Name": "Bool True Pid", "player_id": True, "Nationality": "France"},
+            {"Name": "Bool False Pid", "player_id": False, "Nationality": "France"},
+            {"Name": "None Pid", "player_id": None, "Nationality": "France"},
+            {"Name": "Blank Pid", "player_id": "   ", "Nationality": "France"},
+            {"Name": "   ", "player_id": 90004, "Nationality": "France"},
+        ]
+        players_v2 = players_v1 + [
+            {"Name": "Bukayo Saka", "player_id": 433177, "Nationality": "England"},
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            _write_json(ap_path, players_v1)
+
+            with (
+                mock.patch(
+                    "scripts.player_catalog_cache._build_unified_player_catalog_snapshot",
+                    wraps=player_catalog_cache._build_unified_player_catalog_snapshot,
+                ) as mock_build_snap,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_player_pids_by_norm_name",
+                    wraps=player_catalog_cache._build_player_pids_by_norm_name,
+                ) as mock_build_light,
+            ):
+                cold_pids = player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
+                self.assertEqual(mock_build_snap.call_count, 0)
+                self.assertEqual(mock_build_light.call_count, 1)
+                self.assertIsInstance(cold_pids, MappingProxyType)
+                for pids in cold_pids.values():
+                    self.assertIsInstance(pids, frozenset)
+                with self.assertRaises(TypeError):
+                    cold_pids["mutated"] = frozenset({"1"})
+
+                # Second cold-path call hits _DERIVED_STAT_CACHE without rebuilding
+                cold_pids_cached = player_catalog_cache.load_cached_player_pids_by_norm_name(
+                    ap_path
+                )
+                self.assertIs(cold_pids_cached, cold_pids)
+                self.assertEqual(mock_build_light.call_count, 1)
+                self.assertEqual(mock_build_snap.call_count, 0)
+
+                # Verify exact parity with the unified snapshot's pids_by_norm_name
+                snap = player_catalog_cache.load_unified_player_catalog_snapshot(
+                    ap_path, root_dir=tmp_dir
+                )
+                self.assertEqual(dict(cold_pids), dict(snap["pids_by_norm_name"]))
+                self.assertEqual(cold_pids["danilo"], frozenset({"145707", "725912"}))
+                self.assertEqual(cold_pids["hakan calhanoglu"], frozenset({"126414"}))
+                self.assertEqual(cold_pids["angel di maria"], frozenset({"45320"}))
+                self.assertEqual(cold_pids["extra spaces name"], frozenset({"90001"}))
+                self.assertEqual(cold_pids["lowercase fallback"], frozenset({"90002"}))
+                self.assertEqual(cold_pids["empty name fallback"], frozenset({"90003"}))
+                self.assertNotIn("bool true pid", cold_pids)
+                self.assertNotIn("bool false pid", cold_pids)
+                self.assertNotIn("none pid", cold_pids)
+                self.assertNotIn("blank pid", cold_pids)
+
+            # Invalidation on file modification
+            player_catalog_cache.clear_player_catalog_cache()
+            pids_v1 = player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
+            self.assertNotIn("bukayo saka", pids_v1)
+
+            _write_json(ap_path, players_v2)
+            st = os.stat(ap_path)
+            os.utime(ap_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            pids_v2 = player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
+            self.assertEqual(pids_v2["bukayo saka"], frozenset({"433177"}))
+
+            # Invalidation via evict_json_cache_path
+            self.assertTrue(player_catalog_cache._DERIVED_STAT_CACHE.get("pids_by_norm_name"))
+            player_catalog_cache.evict_json_cache_path(ap_path)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE.get("pids_by_norm_name", {})), 0
+            )
+
+            # Invalidation via clear_player_catalog_cache
+            player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE.get("pids_by_norm_name", {})), 1
+            )
+            player_catalog_cache.clear_player_catalog_cache()
+            self.assertEqual(len(player_catalog_cache._DERIVED_STAT_CACHE), 0)
+
+    def test_warm_unified_snapshot_reused_by_pids_by_norm_name_without_raw_reload(self):
+        players = [
+            {"Name": "Danilo", "player_id": 145707, "Nationality": "Brazil"},
+            {"Name": "Danilo", "player_id": 725912, "Nationality": "Portugal"},
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            _write_json(ap_path, players)
+
+            snap = player_catalog_cache.load_unified_player_catalog_snapshot(
+                ap_path, root_dir=tmp_dir
+            )
+
+            with (
+                mock.patch(
+                    "scripts.player_catalog_cache.load_raw_all_players",
+                    wraps=player_catalog_cache.load_raw_all_players,
+                ) as mock_raw,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_player_pids_by_norm_name",
+                    wraps=player_catalog_cache._build_player_pids_by_norm_name,
+                ) as mock_build_light,
+            ):
+                mol_pids = player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
+                self.assertEqual(mock_raw.call_count, 0)
+                self.assertEqual(mock_build_light.call_count, 0)
+                self.assertIs(mol_pids, snap["pids_by_norm_name"])
+                self.assertEqual(mol_pids["danilo"], frozenset({"145707", "725912"}))
+
 
 if __name__ == "__main__":
     unittest.main()
