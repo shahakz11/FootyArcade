@@ -63,24 +63,39 @@ class TestAnyoneButVerifier(unittest.TestCase):
 
     @patch("scripts.verify_anyone_but_llm.call_gemini")
     def test_verify_puzzle_table_enforces_peak_value_cutoff(self, mock_gemini):
-        # Test that candidate below threshold is filtered out by programmatic guard
+        # Test that candidates below verified peak_market_value (including synthetic MarketValue floors) are rejected
         mock_gemini.return_value = {
-            "qualifying_players": ["Axel Witsel", "Angel Di Maria"],
+            "qualifying_players": ["Axel Witsel", "Angel Di Maria", "Ruben Dias"],
             "model_used": "gemini-2.5-flash",
         }
         existing = []
         mock_catalog = {
-            "axel witsel": {"Name": "Axel Witsel", "MarketValue": 40_000_000},
-            "angel di maria": {"Name": "Ángel Di María", "MarketValue": 80_000_000},
+            "axel witsel": {
+                "Name": "Axel Witsel",
+                "MarketValue": 40_000_000,
+                "peak_market_value": 40_000_000,
+            },
+            "angel di maria": {
+                "Name": "Ángel Di María",
+                "MarketValue": 80_000_000,
+                "peak_market_value": 65_000_000,
+            },
+            "ruben dias": {
+                "Name": "Rúben Dias",
+                "MarketValue": 80_000_000,
+                "peak_market_value": 80_000_000,
+            },
         }
         status, missing, model = verify_puzzle_table(
             "Bernardo Silva",
             "Played for Benfica (peak market value ≥ €80M)",
             existing,
             catalog=mock_catalog,
+            career_stats_lookup={"by_id": {}, "by_name": {}},
         )
         self.assertEqual(status, "ok")
-        self.assertIn("Ángel Di María", missing)
+        self.assertIn("Rúben Dias", missing)
+        self.assertNotIn("Ángel Di María", missing)
         self.assertNotIn("Axel Witsel", missing)
 
     def test_load_all_players_catalog_includes_aliases(self):
@@ -569,11 +584,69 @@ class TestAnyoneButVerifier(unittest.TestCase):
             {"min_market_value": 0, "min_career_goals": 200},
         )
 
+        empty_stats_lookup = {"by_id": {}, "by_name": {}}
         dec_mv, _ = evaluate_anyone_but_numeric_cutoffs(
             "Played for Benfica (peak market value ≥ €80M)",
-            {"Name": "Low MV", "MarketValue": 975_000},
+            {"Name": "Low MV", "MarketValue": 975_000, "peak_market_value": 975_000},
+            career_stats_lookup=empty_stats_lookup,
         )
         self.assertEqual(dec_mv, "reject")
+
+        # Synthetic €80M MarketValue floor on a €12M player must be rejected
+        dec_synthetic_low, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Benfica (peak market value ≥ €80M)",
+            {
+                "Name": "Jonas",
+                "player_id": 50143,
+                "MarketValue": 80_000_000,
+                "autocomplete_weight": 80_000_000,
+                "peak_market_value": 12_000_000,
+            },
+            career_stats_lookup={
+                "by_id": {
+                    "50143": {"player_id": 50143, "name": "Jonas", "peak_market_value": 12_000_000}
+                },
+                "by_name": {},
+            },
+        )
+        self.assertEqual(dec_synthetic_low, "reject")
+
+        # Unprofiled pre-Transfermarkt legend with €180M MarketValue and peak_market_value=None must route to review
+        dec_unprofiled, reason_unprofiled = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Santos (peak market value ≥ €80M)",
+            {
+                "Name": "Pelé",
+                "player_id": "custom:player:pele-brazil-attack",
+                "MarketValue": 180_000_000,
+                "autocomplete_weight": 180_000_000,
+                "peak_market_value": None,
+            },
+            career_stats_lookup=empty_stats_lookup,
+        )
+        self.assertEqual(dec_unprofiled, "review")
+        self.assertIn("peak_market_value", reason_unprofiled)
+
+        # Verified peak_market_value meeting cutoff passes
+        dec_verified_pass, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Benfica (peak market value ≥ €80M)",
+            {
+                "Name": "Rúben Dias",
+                "player_id": 258004,
+                "MarketValue": 80_000_000,
+                "peak_market_value": 80_000_000,
+            },
+            career_stats_lookup={
+                "by_id": {
+                    "258004": {
+                        "player_id": 258004,
+                        "name": "Rúben Dias",
+                        "peak_market_value": 80_000_000,
+                    }
+                },
+                "by_name": {},
+            },
+        )
+        self.assertEqual(dec_verified_pass, "pass")
 
         stats_lookup = {
             "by_id": {
@@ -783,6 +856,144 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertIs(seen_trackers[0], seen_trackers[1])
         self.assertIsInstance(seen_limiters[0], ProviderRateLimiter)
         self.assertIs(seen_limiters[0], seen_limiters[1])
+
+    def test_tier1_non_circular_gate_catches_dropped_legend_even_if_load_career_goals_blind(self):
+        """audit_anyone_but detects a missing qualifying legend independently of load_career_goals."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier, _get_anyone_but_ref_data
+
+        real_ref = _get_anyone_but_ref_data(reload_cache=True)
+        # Simulate a blind load_career_goals that omits Ferenc Puskás completely
+        blind_ref = dict(real_ref)
+        blind_ref["id_goals"] = {
+            k: v
+            for k, v in real_ref["id_goals"].items()
+            if k != "custom:player:ferenc-puskas-hungary-attack"
+        }
+        blind_ref["goals_by_nat"] = {
+            nat: [(n, g) for n, g in items if n != "Ferenc Puskás"]
+            for nat, items in real_ref["goals_by_nat"].items()
+        }
+
+        fake_game = {
+            "excluded_player": "Dominik Szoboszlai",
+            "excluded_player_id": 451276,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Hungarian with 30+ career goals",
+                    "answers": ["Flórián Albert", "Willi Orbán", "Roland Sallai"],
+                    "answer_player_ids": [
+                        "custom:player:florian-albert-hungary-attack",
+                        93740,
+                        332798,
+                    ],
+                },
+                {
+                    "table_number": 2,
+                    "label": "Played for BOTH Liverpool & RB Leipzig",
+                    "answers": ["Naby Keïta", "Ibrahima Konaté", "Fábio Carvalho"],
+                    "answer_player_ids": [302215, 357119, 559263],
+                },
+                {
+                    "table_number": 3,
+                    "label": "Played for RB Leipzig (peak market value ≥ €50M)",
+                    "answers": ["Josko Gvardiol", "Christopher Nkunku", "Dani Olmo"],
+                    "answer_player_ids": [475959, 344381, 293385],
+                },
+            ],
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        with (
+            patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, {})),
+            patch("scripts.verify_daily_puzzles._get_anyone_but_ref_data", return_value=blind_ref),
+        ):
+            verifier.audit_anyone_but(996)
+
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("missing qualifying" in msg and "Ferenc Puskás" in msg for msg in errors),
+            f"Expected non-circular missing legend error for Ferenc Puskás, got: {errors}",
+        )
+
+    def test_tier1_non_circular_gate_catches_unprofiled_legend_missing_from_registries(self):
+        """audit_anyone_but fails with ERROR if a catalogued Attack/Midfield or Ballon d'Or legend lacks a career-goal record."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier, _get_anyone_but_ref_data
+
+        real_ref = _get_anyone_but_ref_data(reload_cache=True)
+        unprofiled_ref = dict(real_ref)
+        unprofiled_ref["historical_career_goals_by_pid"] = {
+            k: v for k, v in real_ref["historical_career_goals_by_pid"].items() if k != "3140"
+        }
+        unprofiled_ref["stats_goals_by_pid"] = {
+            k: v for k, v in real_ref["stats_goals_by_pid"].items() if k != "3140"
+        }
+
+        fake_game = {
+            "excluded_player": "Neymar",
+            "excluded_player_id": 68290,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Brazilian with 200+ career goals",
+                    "answers": ["Pelé", "Romário", "Rivaldo"],
+                    "answer_player_ids": ["custom:player:pele-brazil-attack", 7942, 3372],
+                },
+                {
+                    "table_number": 2,
+                    "label": "Played for BOTH Barcelona & Paris Saint-Germain",
+                    "answers": ["Lionel Messi", "Ronaldinho", "Dani Alves"],
+                    "answer_player_ids": [28003, 3373, 15951],
+                },
+                {
+                    "table_number": 3,
+                    "label": "Played for Barcelona (peak market value ≥ €100M)",
+                    "answers": ["Lionel Messi", "Luis Suárez", "Pedri"],
+                    "answer_player_ids": [28003, 44352, 683840],
+                },
+            ],
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        with (
+            patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, {})),
+            patch(
+                "scripts.verify_daily_puzzles._get_anyone_but_ref_data",
+                return_value=unprofiled_ref,
+            ),
+        ):
+            verifier.audit_anyone_but(997)
+
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("unprofiled" in msg and "Ronaldo" in msg and "3140" in msg for msg in errors),
+            f"Expected unprofiled legend error for Ronaldo (3140), got: {errors}",
+        )
+
+    def test_downstream_loaders_include_historical_career_goals_parity(self):
+        """llm_verify_utils and player_id_backfill both read data/historical_career_goals.json."""
+        from scripts.llm_verify_utils import (
+            evaluate_anyone_but_numeric_cutoffs,
+            load_career_stats_profiles_lookup,
+        )
+        from scripts.player_id_backfill import PlayerIdResolver
+
+        lookup = load_career_stats_profiles_lookup()
+        self.assertIn("3140", lookup["by_id"])
+        self.assertIn("custom:player:diego-maradona-argentina-attack", lookup["by_id"])
+        decision, reason = evaluate_anyone_but_numeric_cutoffs(
+            "Brazilian with 200+ career goals",
+            {"player_id": 3140, "Name": "Ronaldo"},
+            canonical_name="Ronaldo",
+            career_stats_lookup=lookup,
+        )
+        self.assertEqual(decision, "pass", f"Expected Ronaldo to pass 200+ cutoff: {reason}")
+
+        root_dir = os.path.dirname(os.path.dirname(__file__))
+        backfiller = PlayerIdResolver(root_dir=root_dir)
+        self.assertGreaterEqual(backfiller.career_goals_by_pid.get("3140", 0), 300)
+        self.assertGreaterEqual(
+            backfiller.career_goals_by_pid.get("custom:player:diego-maradona-argentina-attack", 0),
+            300,
+        )
 
 
 if __name__ == "__main__":

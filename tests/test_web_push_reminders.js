@@ -437,7 +437,12 @@ class FakeElement {
 function createClientHarness(pathname = '/index.html', opts = {}) {
   const storageMap = new Map();
   const sessionMap = new Map();
-  if (opts.grantConsent !== false) storageMap.set('footy_consent', 'granted');
+  if (opts.grantConsent !== false) {
+    storageMap.set('footy_consent', 'granted');
+    if (opts.preGrantCookieConsent) {
+      storageMap.set('playmaker_cookie_consent', 'granted');
+    }
+  }
   if (opts.initialPrefs) {
     storageMap.set('footy_v2_reminder_prefs', JSON.stringify(opts.initialPrefs));
   }
@@ -449,6 +454,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
 
   const gtagCalls = [];
   const fetchCalls = [];
+  const beaconCalls = [];
   const docListeners = new Map();
   const winListeners = new Map();
   const historyReplaceCalls = [];
@@ -533,10 +539,29 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   };
 
   const swReg = { pushManager };
+  const locationReplaceCalls = [];
   const navigatorObj = {
     userAgent: opts.userAgent || 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0.0.0 Mobile',
     maxTouchPoints: opts.maxTouchPoints || 0,
     onLine: opts.onLine !== undefined ? opts.onLine : true,
+    ...(opts.captureSendBeacon
+      ? {
+          sendBeacon(url, data) {
+            let body = null;
+            try {
+              body = typeof data === 'string' ? JSON.parse(data) : null;
+            } catch (_) {
+              // leave body as null on non-JSON payloads
+            }
+            beaconCalls.push({
+              url,
+              body,
+              beforeRedirect: locationReplaceCalls.length === 0,
+            });
+            return true;
+          },
+        }
+      : {}),
     ...(opts.noServiceWorker
       ? {}
       : {
@@ -591,7 +616,6 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     };
   };
 
-  const locationReplaceCalls = [];
   const windowObj = {
     location: {
       origin: 'https://playmaker.best',
@@ -715,6 +739,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     remindersApi,
     gtagCalls,
     fetchCalls,
+    beaconCalls,
     locationReplaceCalls,
     historyReplaceCalls,
     NotificationMock,
@@ -1028,10 +1053,14 @@ async function runTests() {
     const clickEvents = h.gtagCalls.filter((c) => c.eventName === 'daily_reminder_push_click');
     assert.strictEqual(clickEvents.length, 1);
     assert.strictEqual(clickEvents[0].params.method, 'web_push');
+    assert.strictEqual(clickEvents[0].params.transport_type, 'beacon');
     assert.strictEqual(h.locationReplaceCalls.length, 0);
 
     // PT lobby with next_unplayed=1 routes to next unplayed game preserving UTM params
+    // and flushes daily_reminder_push_click synchronously via navigator.sendBeacon before location.replace
     const hPt = createClientHarness('/pt/', {
+      preGrantCookieConsent: true,
+      captureSendBeacon: true,
       search:
         '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push&next_unplayed=1',
       dailyProgressSnapshot: {
@@ -1040,6 +1069,28 @@ async function runTests() {
         nextUnplayed: { id: 'top_transfers', url: 'games/top_transfers.html' },
       },
     });
+    const ptClickGtag = hPt.gtagCalls.filter((c) => c.eventName === 'daily_reminder_push_click');
+    assert.strictEqual(ptClickGtag.length, 1);
+    assert.strictEqual(ptClickGtag[0].params.transport_type, 'beacon');
+    const ptPushBeacons = hPt.beaconCalls.filter((b) => {
+      const evs =
+        b.body && b.body.type === 'analytics_batch' && Array.isArray(b.body.events)
+          ? b.body.events
+          : b.body
+            ? [b.body]
+            : [];
+      return evs.some((e) => e.eventName === 'daily_reminder_push_click');
+    });
+    assert.strictEqual(
+      ptPushBeacons.length,
+      1,
+      'daily_reminder_push_click must flush immediately via navigator.sendBeacon'
+    );
+    assert.strictEqual(
+      ptPushBeacons[0].beforeRedirect,
+      true,
+      'daily_reminder_push_click beacon must fire before location.replace unloads the page'
+    );
     assert.strictEqual(hPt.locationReplaceCalls.length, 1);
     assert.strictEqual(
       hPt.locationReplaceCalls[0],
@@ -1429,6 +1480,112 @@ async function runTests() {
         true,
         `--require-vapid-key must pass with valid injected key: ${validRequiredCheck.errors.join('; ')}`
       );
+
+      // Degraded mode (requireVapidKey: false) still validates non-empty env keys and bundle parity
+      const degradedValidMatch = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        degradedValidMatch.ok,
+        true,
+        `Degraded mode must pass when non-empty env key is valid and matches bundles: ${degradedValidMatch.errors.join('; ')}`
+      );
+
+      const degradedInvalidEnv = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: 'too-short' },
+      });
+      assert.strictEqual(
+        degradedInvalidEnv.ok,
+        false,
+        'Degraded mode must reject invalid non-empty PLAYMAKER_VAPID_PUBLIC_KEY'
+      );
+      assert.ok(
+        degradedInvalidEnv.errors.some((e) => e.includes('valid base64url VAPID public key')),
+        'Error must explain invalid base64url VAPID public key in degraded mode'
+      );
+
+      const degradedPlaceholderEnv = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: 'REPLACE_WITH_VAPID_PUBLIC_KEY' },
+      });
+      assert.strictEqual(
+        degradedPlaceholderEnv.ok,
+        false,
+        'Degraded mode must reject placeholder PLAYMAKER_VAPID_PUBLIC_KEY'
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        `const PUSH_VAPID_PUBLIC_KEY = '${TEST_VALID_VAPID_KEY}';\n`,
+        'utf8'
+      );
+      const degradedMismatch = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        degradedMismatch.ok,
+        false,
+        'Degraded mode must reject mismatched bundle key when PLAYMAKER_VAPID_PUBLIC_KEY is non-empty'
+      );
+      assert.ok(
+        degradedMismatch.errors.some((e) => e.includes('footy-shell.js')),
+        'Mismatch error in degraded mode must name footy-shell.js'
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-ui.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = '';\n",
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = '';\n",
+        'utf8'
+      );
+      const degradedEmptyWithValidEnv = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        degradedEmptyWithValidEnv.ok,
+        false,
+        'Degraded mode must fail when PLAYMAKER_VAPID_PUBLIC_KEY is set but bundles have empty keys'
+      );
+
+      const degradedEmptyBoth = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: {},
+      });
+      assert.strictEqual(
+        degradedEmptyBoth.ok,
+        true,
+        `Degraded mode must pass when both env and bundle VAPID keys are empty: ${degradedEmptyBoth.errors.join('; ')}`
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-ui.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = 'bad-key';\n",
+        'utf8'
+      );
+      const degradedInvalidBundle = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: {},
+      });
+      assert.strictEqual(
+        degradedInvalidBundle.ok,
+        false,
+        'Degraded mode must reject invalid non-empty PUSH_VAPID_PUBLIC_KEY in bundles'
+      );
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
@@ -1673,10 +1830,28 @@ async function runTests() {
       'CLOUDFLARE_D1_DATABASE_ID',
       'VAPID_PUBLIC_KEY',
       'VAPID_PRIVATE_KEY',
+      'verify_only',
+      'verify_push_config.js --require-worker-provisioned',
       'd1 migrations apply',
       'wrangler@4 deploy',
+      'https://push.playmaker.best/api/push/health',
+      'https://push.playmaker.best/api/push/config',
     ]) {
       assert.ok(workflowYaml.includes(token), `Workflow must include ${token}`);
+    }
+
+    const deployWorkflowYaml = fs.readFileSync(
+      path.join(REPO_ROOT, '.github', 'workflows', 'deploy.yml'),
+      'utf8'
+    );
+    for (const token of [
+      'WEB_PUSH_ENABLED: ${{ vars.WEB_PUSH_ENABLED }}',
+      'node scripts/verify_push_config.js --require-vapid-key',
+      'node scripts/verify_push_config.js',
+      '::warning::',
+      'GITHUB_STEP_SUMMARY',
+    ]) {
+      assert.ok(deployWorkflowYaml.includes(token), `deploy.yml must include ${token}`);
     }
   });
 

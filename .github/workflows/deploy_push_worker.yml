@@ -8,6 +8,12 @@ on:
       - 'workers/push-reminders/**'
       - '.github/workflows/deploy_push_worker.yml'
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: 'Validate all five secrets and wrangler.toml bindings without running D1 migrations or deploying'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,6 +58,18 @@ jobs:
               exit 1
             fi
           done
+          node - <<'NODE'
+            const { isValidVapidPublicKey, DUMMY_CODELAB_VAPID_KEY } = require('./scripts/verify_push_config.js');
+            const key = (process.env.VAPID_PUBLIC_KEY || '').trim();
+            if (key === DUMMY_CODELAB_VAPID_KEY) {
+              console.error('::error::VAPID_PUBLIC_KEY must not be the public Web Push Codelab dummy key.');
+              process.exit(1);
+            }
+            if (!isValidVapidPublicKey(key)) {
+              console.error('::error::VAPID_PUBLIC_KEY must be a valid base64url VAPID public key.');
+              process.exit(1);
+            }
+          NODE
 
       - name: Configure D1 database_id for deployment
         working-directory: workers/push-reminders
@@ -75,7 +93,26 @@ jobs:
             }
           NODE
 
+      - name: Validate wrangler.toml bindings and push config guardrails
+        run: |
+          set -euo pipefail
+          node scripts/verify_push_config.js --require-worker-provisioned
+
+      - name: Record verify-only readiness summary
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          echo "Verification-only mode succeeded: all five repository secrets and wrangler.toml bindings are valid. Skipping D1 migrations and worker deployment."
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          ### Push Reminders Worker: Verify-Only Passed
+
+          All five repository secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and `workers/push-reminders/wrangler.toml` bindings passed validation. D1 migrations, secret sync, and worker deployment were skipped because `verify_only=true`.
+          EOF
+          fi
+
       - name: Apply Cloudflare D1 migrations
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         working-directory: workers/push-reminders
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -85,6 +122,7 @@ jobs:
           npx --yes wrangler@4 d1 migrations apply playmaker-push-reminders --remote
 
       - name: Sync production VAPID secrets to Cloudflare Worker
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         working-directory: workers/push-reminders
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -97,6 +135,7 @@ jobs:
           printf '%s' "$VAPID_PRIVATE_KEY" | npx --yes wrangler@4 secret put VAPID_PRIVATE_KEY
 
       - name: Deploy Push Reminders Worker
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         working-directory: workers/push-reminders
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -104,3 +143,94 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler@4 deploy
+
+      - name: Verify live Push Reminders Worker endpoints
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+            const { isValidVapidPublicKey } = require('./scripts/verify_push_config.js');
+            const expectedKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+            const healthUrl = 'https://push.playmaker.best/api/push/health';
+            const configUrl = 'https://push.playmaker.best/api/push/config';
+            const maxAttempts = 5;
+            const retryDelayMs = 3000;
+
+            async function fetchJsonWithTimeout(url) {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 15000);
+              try {
+                const res = await fetch(url, {
+                  method: 'GET',
+                  headers: { Accept: 'application/json' },
+                  signal: controller.signal,
+                });
+                const text = await res.text();
+                let json = null;
+                try {
+                  json = JSON.parse(text);
+                } catch {
+                  json = null;
+                }
+                return { status: res.status, json, text };
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+
+            async function verifyOnce() {
+              const health = await fetchJsonWithTimeout(healthUrl);
+              if (health.status !== 200 || !health.json || health.json.ok !== true) {
+                throw new Error(
+                  `GET ${healthUrl} failed (status=${health.status}, body=${health.text.slice(0, 200)})`
+                );
+              }
+
+              const config = await fetchJsonWithTimeout(configUrl);
+              if (config.status !== 200 || !config.json || config.json.ok !== true) {
+                throw new Error(
+                  `GET ${configUrl} failed (status=${config.status}, body=${config.text.slice(0, 200)})`
+                );
+              }
+
+              const returnedKey =
+                typeof config.json.vapidPublicKey === 'string'
+                  ? config.json.vapidPublicKey.trim()
+                  : '';
+              if (!returnedKey || !isValidVapidPublicKey(returnedKey)) {
+                throw new Error(
+                  `GET ${configUrl} returned an empty or invalid vapidPublicKey.`
+                );
+              }
+              if (expectedKey && returnedKey !== expectedKey) {
+                throw new Error(
+                  `GET ${configUrl} returned a vapidPublicKey that does not match secrets.VAPID_PUBLIC_KEY.`
+                );
+              }
+            }
+
+            (async () => {
+              let lastErr = null;
+              for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+                try {
+                  await verifyOnce();
+                  console.log(
+                    `Live push worker smoke test passed on attempt ${attempt}/${maxAttempts} (${healthUrl}, ${configUrl}).`
+                  );
+                  return;
+                } catch (err) {
+                  lastErr = err;
+                  console.warn(
+                    `Smoke test attempt ${attempt}/${maxAttempts} failed: ${err.message}`
+                  );
+                  if (attempt < maxAttempts) {
+                    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+                  }
+                }
+              }
+              console.error(`::error::Post-deploy push worker smoke test failed: ${lastErr.message}`);
+              process.exit(1);
+            })();
+          NODE

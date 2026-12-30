@@ -184,6 +184,187 @@ CONTINENTAL_TOURNAMENT_COMPETITIONS = frozenset({"AFC Asian Cup", "CONCACAF Gold
 INTERNATIONAL_COMPETITIONS = (
     FIFA_WINDOW_INTERNATIONAL_COMPETITIONS | CONTINENTAL_TOURNAMENT_COMPETITIONS
 )
+NAMED_DERBY_KEYWORDS = (
+    "clásico",
+    "clasico",
+    "clássico",
+    "classique",
+    "madonnina",
+    "klassiker",
+    "north london",
+    "london derby",
+    "manchester derby",
+    "north west",
+    "derby d",
+    "madrid derby",
+    "capitale",
+    "seville derby",
+    "basque derby",
+    "valencian",
+    "lisboa",
+    "merseyside derby",
+    "derbi barcelon",
+    "derby della mole",
+    "west london derby",
+    "derby del sole",
+    "olympico",
+    "superclásico",
+    "superclasico",
+    "fla-flu",
+    "derby paulista",
+    "gre-nal",
+    "clássico dos milhões",
+    "majestoso",
+    "choque-rei",
+    "avellaneda",
+    "clássico mineiro",
+)
+_PRESTIGE_LATAM_LEAGUES = frozenset(
+    {
+        "brasileirão",
+        "brasileirao",
+        "argentine primera división",
+        "argentine primera division",
+    }
+)
+_PRESTIGE_EURO_CL_COMPS = frozenset(
+    {
+        "champions league",
+        "uefa champions league",
+        "uefa super cup",
+    }
+)
+_PRESTIGE_EURO_SECONDARY_COMPS = frozenset(
+    {
+        "europa league",
+        "uefa europa league",
+        "conference league",
+        "uefa conference league",
+    }
+)
+_PRESTIGE_DOMESTIC_CUPS = frozenset(
+    {
+        "fa cup",
+        "copa del rey",
+        "dfb-pokal",
+        "dfb pokal",
+        "coppa italia",
+        "coupe de france",
+    }
+)
+_PRESTIGE_EURO_LEAGUES = frozenset(
+    {
+        "premier league",
+        "la liga",
+        "serie a",
+        "bundesliga",
+        "ligue 1",
+    }
+)
+_PRESTIGE_FIFA_INTL_COMPS = frozenset(
+    {
+        "uefa nations league",
+        "nations league",
+        "international",
+    }
+)
+_PRESTIGE_CONTINENTAL_INTL_COMPS = frozenset(
+    {
+        "afc asian cup",
+        "concacaf gold cup",
+        "afcon",
+    }
+)
+
+
+def _is_top_team(club_name):
+    """Return True if club_name (or its canonical normalized form) belongs to TOP_TEAMS."""
+    if not club_name:
+        return False
+    clean = str(club_name).strip()
+    if not clean:
+        return False
+    if clean in TOP_TEAMS:
+        return True
+    try:
+        return normalize_club_name(clean) in TOP_TEAMS
+    except Exception:
+        return False
+
+
+def fixture_prestige_tier(fixture):
+    """
+    Shared deterministic fixture prestige tier (lower integer = higher prestige)
+    used by both sync_fixtures_calendar.py and contextual_puzzle_scheduler.py.
+
+    Tier order:
+      1: Cup/tournament final milestones, UEFA Super Cup, and non-LatAm named derbies
+      2: Two-giant Champions League clashes and non-final Champions League knockout milestones
+      3: Two-giant European top-flight league, Europa/Conference League, or domestic cup clashes;
+         FIFA-window international fixtures; non-final Europa/Conference milestones
+      4: Single-giant Champions League ties
+      5: Single-giant Europa/Conference League, domestic cup, and European league ties
+      6: Non-final continental international tournament matches (AFC Asian Cup, Gold Cup, AFCON)
+         and non-final Copa Libertadores matches
+      7: LatAm domestic league named derbies (Brasileirão, Argentine Primera División)
+      8: LatAm domestic league regular clashes and other fixtures
+    """
+    if not isinstance(fixture, dict):
+        return 8
+
+    clash_lower = str(fixture.get("clash_name") or "").strip().lower()
+    comp_lower = str(fixture.get("competition") or "").strip().lower()
+    is_milestone = bool(fixture.get("milestone"))
+    is_final = (
+        "final" in clash_lower
+        and "semi-final" not in clash_lower
+        and "semifinal" not in clash_lower
+        and "quarter-final" not in clash_lower
+        and "quarterfinal" not in clash_lower
+    )
+    is_derby = any(kw in clash_lower for kw in NAMED_DERBY_KEYWORDS)
+    giant_count = int(_is_top_team(fixture.get("home_club"))) + int(
+        _is_top_team(fixture.get("away_club"))
+    )
+
+    # LatAm domestic leagues sit below European and international competitions
+    if comp_lower in _PRESTIGE_LATAM_LEAGUES:
+        return 7 if is_derby else 8
+
+    # Tier 1: Cup/tournament finals (milestones or UEFA Super Cup) and named European derbies
+    if (is_milestone and (is_final or comp_lower == "uefa super cup")) or is_derby:
+        return 1
+
+    # Tier 2: Two-giant Champions League clashes and UEFA Champions League knockout milestones
+    if comp_lower in _PRESTIGE_EURO_CL_COMPS and (giant_count >= 2 or is_milestone):
+        return 2
+
+    # Tier 3: Two-giant European league / Europa / Conference / domestic cup clashes,
+    #         FIFA-window internationals, and non-final Europa/Conference milestones
+    if comp_lower in _PRESTIGE_FIFA_INTL_COMPS:
+        return 3
+    if comp_lower in _PRESTIGE_EURO_SECONDARY_COMPS and (giant_count >= 2 or is_milestone):
+        return 3
+    if comp_lower in (_PRESTIGE_EURO_LEAGUES | _PRESTIGE_DOMESTIC_CUPS) and giant_count >= 2:
+        return 3
+
+    # Tier 4: Single-giant Champions League ties
+    if comp_lower in _PRESTIGE_EURO_CL_COMPS:
+        return 4
+
+    # Tier 5: Single-giant Europa/Conference League, domestic cup, and European league ties
+    if comp_lower in (
+        _PRESTIGE_EURO_SECONDARY_COMPS | _PRESTIGE_DOMESTIC_CUPS | _PRESTIGE_EURO_LEAGUES
+    ):
+        return 5
+
+    # Tier 6: Non-final continental tournaments and Copa Libertadores
+    if comp_lower in _PRESTIGE_CONTINENTAL_INTL_COMPS or comp_lower == "copa libertadores":
+        return 6
+
+    return 8
+
+
 DEDUP_WINDOW_DAYS = 2
 DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
 API_MAX_RETRIES = 3
@@ -2863,69 +3044,7 @@ def sync_football_data_api(
     )
 
     def match_priority(e):
-        c = e["clash_name"].lower()
-        is_derby = any(
-            k in c
-            for k in [
-                "clásico",
-                "clasico",
-                "clássico",
-                "classique",
-                "madonnina",
-                "klassiker",
-                "north london",
-                "manchester derby",
-                "north west",
-                "derby d",
-                "madrid derby",
-                "capitale",
-                "seville derby",
-                "basque derby",
-                "valencian",
-                "lisboa",
-                "merseyside derby",
-                "derbi barcelon",
-                "derby della mole",
-                "west london derby",
-                "derby del sole",
-                "olympico",
-                "superclásico",
-                "superclasico",
-                "fla-flu",
-                "derby paulista",
-                "gre-nal",
-                "clássico dos milhões",
-                "majestoso",
-                "choque-rei",
-                "avellaneda",
-                "clássico mineiro",
-            ]
-        )
-        if e["competition"] in ["Brasileirão", "Argentine Primera División"]:
-            return 5 if is_derby else 6
-        if is_derby:
-            return 1
-        if e["competition"] in ["Champions League", "UEFA Super Cup", "Copa Libertadores"]:
-            return 2
-        if e["competition"] in [
-            "UEFA Europa League",
-            "Europa League",
-            "UEFA Conference League",
-            "Conference League",
-            "UEFA Nations League",
-            "Nations League",
-            "International",
-            "AFC Asian Cup",
-            "CONCACAF Gold Cup",
-            "AFCON",
-            "FA Cup",
-            "Copa del Rey",
-            "DFB-Pokal",
-            "Coppa Italia",
-            "Coupe de France",
-        ]:
-            return 3
-        return 4
+        return fixture_prestige_tier(e)
 
     # Retain all distinct colliding marquee clashes per date in deterministic priority order
     events_by_date = {}
