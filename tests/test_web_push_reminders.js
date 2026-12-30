@@ -1825,6 +1825,20 @@ async function runTests() {
       'utf8'
     );
     for (const token of [
+      'pull_request:',
+      'scripts/verify_push_config.js',
+      'scripts/lint_push_migrations.js',
+      'tests/test_web_push_reminders.js',
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+      'validate:',
+      'deploy:',
+      'needs: validate',
+      './.github/actions/setup-node-cached',
+      'workers/push-reminders/package-lock.json',
+      'node tests/test_web_push_reminders.js',
+      'node scripts/lint_push_migrations.js',
+      'd1 migrations apply playmaker-push-reminders --local',
+      'wrangler deploy --dry-run',
       'CLOUDFLARE_API_TOKEN',
       'CLOUDFLARE_ACCOUNT_ID',
       'CLOUDFLARE_D1_DATABASE_ID',
@@ -1832,13 +1846,43 @@ async function runTests() {
       'VAPID_PRIVATE_KEY',
       'verify_only',
       'verify_push_config.js --require-worker-provisioned',
-      'd1 migrations apply',
-      'wrangler@4 deploy',
+      'd1 migrations apply playmaker-push-reminders --remote',
+      './node_modules/.bin/wrangler deploy',
+      './node_modules/.bin/wrangler secret bulk',
       'https://push.playmaker.best/api/push/health',
       'https://push.playmaker.best/api/push/config',
     ]) {
       assert.ok(workflowYaml.includes(token), `Workflow must include ${token}`);
     }
+    assert.ok(
+      !workflowYaml.includes('npx --yes wrangler@4') && !workflowYaml.includes('wrangler@4'),
+      'Workflow must not invoke floating wrangler@4'
+    );
+    assert.ok(
+      !workflowYaml.includes('wrangler secret put'),
+      'Workflow must use atomic wrangler secret bulk instead of sequential secret put'
+    );
+    const deployCmdIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler deploy\n');
+    const secretBulkIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler secret bulk');
+    assert.ok(
+      deployCmdIdx !== -1 && secretBulkIdx !== -1 && deployCmdIdx < secretBulkIdx,
+      'Workflow must run wrangler deploy before syncing secrets via wrangler secret bulk'
+    );
+
+    const workerPkg = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, 'workers', 'push-reminders', 'package.json'), 'utf8')
+    );
+    assert.match(
+      workerPkg.devDependencies && workerPkg.devDependencies.wrangler
+        ? workerPkg.devDependencies.wrangler
+        : '',
+      /^\d+\.\d+\.\d+$/,
+      'workers/push-reminders/package.json must pin an exact wrangler version'
+    );
+    assert.ok(
+      fs.existsSync(path.join(REPO_ROOT, 'workers', 'push-reminders', 'package-lock.json')),
+      'workers/push-reminders/package-lock.json must be committed'
+    );
 
     const deployWorkflowYaml = fs.readFileSync(
       path.join(REPO_ROOT, '.github', 'workflows', 'deploy.yml'),
@@ -1852,6 +1896,75 @@ async function runTests() {
       'GITHUB_STEP_SUMMARY',
     ]) {
       assert.ok(deployWorkflowYaml.includes(token), `deploy.yml must include ${token}`);
+    }
+  });
+
+  await test('lint_push_migrations enforces expand-and-contract guardrail for destructive DDL', async () => {
+    const os = require('node:os');
+    const { lintPushMigrations } = require(
+      path.join(REPO_ROOT, 'scripts', 'lint_push_migrations.js')
+    );
+
+    // Production migrations directory passes (0003 is in the legacy allowlist)
+    const prodResult = lintPushMigrations();
+    assert.strictEqual(
+      prodResult.ok,
+      true,
+      `Existing migrations must pass lint: ${prodResult.errors.join('; ')}`
+    );
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-migration-lint-'));
+    try {
+      // Safe additive migration and comment mentioning DROP TABLE pass
+      fs.writeFileSync(
+        path.join(tmpDir, '0004_safe_expand.sql'),
+        '-- Note: do not DROP TABLE or DROP INDEX in expand phase\n' +
+          '/* Future cleanup may DROP COLUMN old_col */\n' +
+          'ALTER TABLE push_subscriptions ADD COLUMN new_col TEXT;\n',
+        'utf8'
+      );
+      const safeResult = lintPushMigrations({ migrationsDir: tmpDir });
+      assert.strictEqual(
+        safeResult.ok,
+        true,
+        `Additive migration with comments should pass: ${safeResult.errors.join('; ')}`
+      );
+
+      // Unannotated destructive DDL fails
+      for (const [idx, stmt] of [
+        ['0005_drop_table.sql', 'DROP TABLE IF EXISTS legacy_subs;\n'],
+        ['0006_drop_col.sql', 'ALTER TABLE push_subscriptions DROP COLUMN old_col;\n'],
+        ['0007_drop_idx.sql', 'DROP INDEX IF EXISTS idx_old;\n'],
+      ]) {
+        const badDir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-migration-bad-'));
+        try {
+          fs.writeFileSync(path.join(badDir, idx), stmt, 'utf8');
+          const badResult = lintPushMigrations({ migrationsDir: badDir });
+          assert.strictEqual(badResult.ok, false, `Unannotated ${idx} must fail migration lint`);
+          assert.ok(
+            badResult.errors[0].includes('allow-destructive-migration: post-deploy-cleanup'),
+            `Error for ${idx} must explain required annotation`
+          );
+        } finally {
+          fs.rmSync(badDir, { recursive: true, force: true });
+        }
+      }
+
+      // Annotated post-deploy cleanup migration passes
+      fs.writeFileSync(
+        path.join(tmpDir, '0008_cleanup.sql'),
+        '-- allow-destructive-migration: post-deploy-cleanup\n' +
+          'DROP INDEX IF EXISTS idx_legacy;\n',
+        'utf8'
+      );
+      const annotatedResult = lintPushMigrations({ migrationsDir: tmpDir });
+      assert.strictEqual(
+        annotatedResult.ok,
+        true,
+        `Annotated post-deploy cleanup migration should pass: ${annotatedResult.errors.join('; ')}`
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 

@@ -74,26 +74,69 @@ Follow these steps in order to provision Cloudflare D1, deploy `push.playmaker.b
 
 ## Deployment
 
-Automated deployment runs via `.github/workflows/deploy_push_worker.yml` using the five repository secrets listed above (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and supports a `verify_only` `workflow_dispatch` input for dry-run readiness checks.
+Automated validation and deployment run via `.github/workflows/deploy_push_worker.yml`:
+
+- **Pre-deploy validation (`validate` job)**: Runs on every `pull_request` and `push` to `main` touching `workers/push-reminders/**`, `scripts/verify_push_config.js`, `scripts/lint_push_migrations.js`, `tests/test_web_push_reminders.js`, or the workflow file itself (and before every `workflow_dispatch` deploy). It installs the pinned Wrangler dependency once via `npm ci`, runs `node tests/test_web_push_reminders.js`, runs `node scripts/verify_push_config.js --require-worker-provisioned`, lints D1 SQL migrations (`node scripts/lint_push_migrations.js`), applies migrations locally (`wrangler d1 migrations apply playmaker-push-reminders --local`), and verifies Worker bundling with `wrangler deploy --dry-run` without making any remote Cloudflare API calls.
+- **Production deployment (`deploy` job)**: Requires `validate` to pass and runs only on `push` to `main` or `workflow_dispatch` (supporting `verify_only: true` for secret and binding readiness checks). It uses the five repository secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`), applies remote D1 migrations, runs `wrangler deploy` **before** updating secrets, syncs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` atomically via `wrangler secret bulk` over stdin JSON (never writing secrets to disk or logs), and probes `GET https://push.playmaker.best/api/push/health` and `GET https://push.playmaker.best/api/push/config` with bounded retries.
+
+### Pinned Wrangler Setup
+
+Wrangler is pinned to an exact version in `workers/push-reminders/package.json` with a committed `workers/push-reminders/package-lock.json` (no floating `npx wrangler@4` invocations). Install and run local checks from `workers/push-reminders/`:
+
+```bash
+cd workers/push-reminders
+npm ci
+npm run check:deploy
+npm run lint:migrations
+npm run migrate:local
+npm run dry-run
+```
+
+### Atomic VAPID Secret Sync
+
+To avoid split-brain key windows during VAPID key rotation, update both `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` together in a single atomic `wrangler secret bulk` call **after** `wrangler deploy`, streaming JSON from environment variables via stdin so secrets never touch disk:
+
+```bash
+node -e 'process.stdout.write(JSON.stringify({ VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY.trim(), VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY.trim() }))' \
+  | ./node_modules/.bin/wrangler secret bulk
+```
+
+### D1 Migrations (Expand-and-Contract Rule)
+
+Remote D1 migrations apply **before** the new Worker code deploys. To keep the previously deployed Worker healthy during rollout, follow the expand-and-contract pattern:
+
+1. **Expand**: Add new tables, columns, or indexes in a backwards-compatible migration and deploy Worker code that writes and reads the new schema.
+2. **Contract (follow-up release)**: Only after the new Worker code is live and no longer references legacy tables, columns, or indexes, open a separate cleanup migration to drop them.
+
+`scripts/lint_push_migrations.js` runs in the `validate` job and rejects unannotated destructive SQL (`DROP TABLE`, `DROP COLUMN`, `DROP INDEX`) in new migration files. For intentional post-deploy cleanup migrations, include the explicit opt-in comment at the top of the `.sql` file:
+
+```sql
+-- allow-destructive-migration: post-deploy-cleanup
+```
 
 ### Manual Provisioning
 
-1. Create the D1 database once:
+1. Install the pinned Wrangler CLI:
    ```bash
-   npx wrangler d1 create playmaker-push-reminders
+   cd workers/push-reminders
+   npm ci
    ```
-2. Apply migrations:
+2. Create the D1 database once:
    ```bash
-   npx wrangler d1 migrations apply playmaker-push-reminders --remote
+   ./node_modules/.bin/wrangler d1 create playmaker-push-reminders
    ```
-3. Configure secrets (never commit private keys or API tokens):
+3. Apply migrations:
    ```bash
-   npx wrangler secret put VAPID_PUBLIC_KEY
-   npx wrangler secret put VAPID_PRIVATE_KEY
+   ./node_modules/.bin/wrangler d1 migrations apply playmaker-push-reminders --remote
    ```
 4. Validate config and deploy with custom domain `push.playmaker.best` (allowlisted in `firebase.json` CSP `connect-src`):
    ```bash
    npm run deploy
    ```
    `npm run check:deploy` fails fast if `wrangler.toml` contains an unprovisioned placeholder or if production client bundles ship the dummy codelab VAPID key.
-5. Inject the production public VAPID key into the client build via `PLAYMAKER_VAPID_PUBLIC_KEY` (when running `npm run build:runtime`) or at runtime via `window.__FA_VAPID_PUBLIC_KEY__`. Unconfigured builds automatically hide the push toggle and fall back to `.ics` and Google Calendar controls.
+5. Sync VAPID secrets atomically (never commit private keys or API tokens):
+   ```bash
+   node -e 'process.stdout.write(JSON.stringify({ VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY.trim(), VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY.trim() }))' \
+     | ./node_modules/.bin/wrangler secret bulk
+   ```
+6. Inject the production public VAPID key into the client build via `PLAYMAKER_VAPID_PUBLIC_KEY` (when running `npm run build:runtime`) or at runtime via `window.__FA_VAPID_PUBLIC_KEY__`. Unconfigured builds automatically hide the push toggle and fall back to `.ics` and Google Calendar controls.

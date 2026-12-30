@@ -9,6 +9,8 @@ export default [
       'dist/**',
       'video_engine/node_modules/**',
       'mcp_servers/*/node_modules/**',
+      'workers/*/node_modules/**',
+      'workers/*/.wrangler/**',
       'video_engine/out/**',
       'video_engine/build/**',
       'games/*.min.js',
