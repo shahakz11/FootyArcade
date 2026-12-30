@@ -44,19 +44,20 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=181"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=181"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=181"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=181"/>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=181"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=181"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=182"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=182"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=182"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=182"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=182"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=182"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-3TSES7K2.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-GK5UHJ6X.js"/>
     <link rel="modulepreload" href="../../../games/chunks/chunk-Q4QMYTXS.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=181" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=182" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=181"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=182"/>
     </noscript>
+    <link rel="stylesheet" href="../../../games/footy-league-hub.min.css?v=182"/>
     <style>
         :root {
             --fa-accent-rgb: 16,185,129;
@@ -172,31 +173,49 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/es/ligas/copa-libertadores/#games",
           "name": "Copa Libertadores Trivia Games",
-          "numberOfItems": 4,
+          "numberOfItems": 7,
           "itemListElement": [
             {
               "@type": "ListItem",
               "position": 1,
-              "name": "Top Fichajes",
-              "url": "https://playmaker.best/es/games/top_transfers.html"
+              "name": "TOP FICHAJES",
+              "url": "https://playmaker.best/es/games/top_transfers.html?league=copa-libertadores"
             },
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Destino de Fichaje",
-              "url": "https://playmaker.best/es/games/transfer_destination.html"
+              "name": "DESTINO DE FICHAJE",
+              "url": "https://playmaker.best/es/games/transfer_destination.html?league=copa-libertadores"
             },
             {
               "@type": "ListItem",
               "position": 3,
-              "name": "Pasaporte FC",
-              "url": "https://playmaker.best/es/games/passport_fc.html"
+              "name": "COMPAÑEROS",
+              "url": "https://playmaker.best/es/games/teammates.html?league=copa-libertadores"
             },
             {
               "@type": "ListItem",
               "position": 4,
-              "name": "Más o Menos",
-              "url": "https://playmaker.best/es/games/more_or_less.html"
+              "name": "MÁS O MENOS",
+              "url": "https://playmaker.best/es/games/more_or_less.html?league=copa-libertadores"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
+              "name": "CONEXIÓN DE CLUBES",
+              "url": "https://playmaker.best/es/games/club_connect.html?league=copa-libertadores"
+            },
+            {
+              "@type": "ListItem",
+              "position": 6,
+              "name": "CADENA DE JUGADORES",
+              "url": "https://playmaker.best/es/games/player_chain.html?league=copa-libertadores"
+            },
+            {
+              "@type": "ListItem",
+              "position": 7,
+              "name": "CUALQUIERA MENOS",
+              "url": "https://playmaker.best/es/games/anyone_but.html?league=copa-libertadores"
             }
           ]
         },
@@ -308,62 +327,160 @@
             <a href="/es/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIARIO</a>
         </div>
     </header>
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10" data-league-hub="true" data-league-slug="copa-libertadores" data-league-name="Copa Libertadores">
-        <section class="space-y-4">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">HUB DE COMPETICIÓN VERIFICADO · TRANSFERMARKT JUNIO 2026</div>
-            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-on-background">Copa Libertadores</h1>
-            <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">Pon a prueba tu memoria del fútbol sudamericano con fichajes verificados de la Copa Libertadores en Transfermarkt, perfiles históricos y trivia diaria sin registro.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">Clubes Verificados</div>
-                    <div class="font-headline text-3xl font-extrabold text-accent mt-1">32</div>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 space-y-4 sm:space-y-10" data-league-hub="true" data-league-slug="copa-libertadores" data-league-name="Copa Libertadores">
+        <section class="space-y-1.5 sm:space-y-4">
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[10px] sm:text-[11px] text-accent tracking-wider uppercase">HUB DE COMPETICIÓN VERIFICADO · TRANSFERMARKT JUNIO 2026</div>
+            <h1 class="font-headline text-[32px] leading-[1.05] sm:text-5xl sm:leading-tight font-extrabold uppercase italic tracking-tight text-on-background">Copa Libertadores</h1>
+            <p class="text-xs leading-snug sm:text-lg sm:leading-relaxed text-on-surface-variant max-w-3xl">Pon a prueba tu memoria del fútbol sudamericano con fichajes verificados de la Copa Libertadores en Transfermarkt, perfiles históricos y trivia diaria sin registro.</p>
+        </section>
+
+        <section id="fa-league-hub-progress" data-league-slug="copa-libertadores" data-league-name="Copa Libertadores" class="min-h-[136px] sm:min-h-[76px]" aria-label="Progreso de Liga"></section>
+
+        <section class="space-y-3 sm:space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-white/10 pb-2 sm:pb-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">Juega Trivia de Copa Libertadores Ahora</h2>
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">7 MODOS INSTANTÁNEOS</span>
                 </div>
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">Jugadores Catalogados</div>
-                    <div class="font-headline text-3xl font-extrabold text-on-background mt-1">405</div>
+                <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="Modo de juego">
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="solo" aria-pressed="true">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Solo</span>
+                    </button>
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="pass-and-play" aria-pressed="false">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <span>2P Pasa y Juega</span>
+                    </button>
                 </div>
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">Fichaje Récord</div>
-                    <div class="font-headline text-xl font-extrabold text-on-background mt-1">Lucas Paquetá <span class="text-accent">€42M</span></div>
-                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <a href="/es/games/top_transfers.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="top_transfers" data-pack-total="4" data-accent-color="#0ea5e9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-cyan">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-cyan">4 CLUBES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-cyan">TOP FICHAJES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Nombra los fichajes récord de los clubes de Copa Libertadores con datos de Transfermarkt.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-cyan">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/transfer_destination.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="transfer_destination" data-pack-total="47" data-accent-color="#059669" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-green">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">alt_route</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-green">47 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-green">DESTINO DE FICHAJE</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Recorre paso a paso la trayectoria de estrellas de Copa Libertadores club por club.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-green">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/teammates.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="teammates" data-pack-total="4" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-teal">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">diversity_3</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-teal">4 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-teal">COMPAÑEROS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identifica a 10 compañeros de carrera de estrellas de Copa Libertadores por sus fotos.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-teal">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/more_or_less.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="more_or_less" data-pack-total="30" data-accent-color="#fb7185" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-rose">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-rose">30 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-rose">MÁS O MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Predice estadísticas de carrera mayores o menores con estrellas de Copa Libertadores.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-rose">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/club_connect.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="club_connect" data-pack-total="4" data-accent-color="#e879f9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-fuchsia">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">hub</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-fuchsia">4 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-fuchsia">CONEXIÓN DE CLUBES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Descubre qué club de Copa Libertadores fichó a los 5 jugadores revelados.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-fuchsia">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/player_chain.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="player_chain" data-pack-total="43" data-accent-color="#38bdf8" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-sky">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">link</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-sky">43 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-sky">CADENA DE JUGADORES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Deduce al jugador misterioso de Copa Libertadores conectando su cadena de clubes.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-sky">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/anyone_but.html?league=copa-libertadores" rel="nofollow" data-league-slug="copa-libertadores" data-game-id="anyone_but" data-pack-total="45" data-accent-color="#ff94b8" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-pink">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_off</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-pink">45 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-pink">CUALQUIERA MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Completa 3 tablas de trivia de Copa Libertadores evitando a la estrella excluida.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-pink">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
             </div>
         </section>
 
-        <section class="space-y-4">
-            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-on-background">Juega Trivia de Copa Libertadores Ahora</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <a href="/es/games/top_transfers.html" data-game-id="top_transfers" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#0ea5e9">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Top Fichajes</h3>
-                        <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Adivina los 10 fichajes récord de clubes como Flamengo, Palmeiras y River Plate.</p>
-                    </div>
-                    <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
-                </a>
-                <a href="/es/games/transfer_destination.html" data-game-id="transfer_destination" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#059669">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Destino de Fichaje</h3>
-                        <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Recorre paso a paso la trayectoria de figuras sudamericanas y europeas.</p>
-                    </div>
-                    <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
-                </a>
-                <a href="/es/games/passport_fc.html" data-game-id="passport_fc" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#10b981">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Pasaporte FC</h3>
-                        <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Desbloquea 4 sellos progresivos de nacionalidad por club, hasta unicornios únicos.</p>
-                    </div>
-                    <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
-                </a>
-                <a href="/es/games/more_or_less.html" data-game-id="more_or_less" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:#f59e0b">RETO DIARIO</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">Más o Menos</h3>
-                        <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">Compara goles, partidos, valores de mercado y fichajes verificados.</p>
-                    </div>
-                    <span class="font-mono text-xs font-bold text-accent">Jugar Ahora →</span>
-                </a>
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">Clubes Verificados</div>
+                <div class="font-headline text-3xl font-extrabold text-accent mt-1">32</div>
+            </div>
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">Jugadores Catalogados</div>
+                <div class="font-headline text-3xl font-extrabold text-on-background mt-1">405</div>
+            </div>
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">Fichaje Récord</div>
+                <div class="font-headline text-xl font-extrabold text-on-background mt-1">Lucas Paquetá <span class="text-accent">€42M</span></div>
             </div>
         </section>
 
@@ -593,7 +710,8 @@
         <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/europa-league/">Europa League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/ligas/brasileirao/">Brasileirão</a> <span aria-hidden="true">·</span> <a href="/es/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/errores-trivia-futbol/">Errores y Trampas VAR</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=181"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=181"></script>
+    <script defer src="../../../games/footy-i18n-shell.es.min.js?v=182"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=182"></script>
+    <script defer src="../../../games/footy-league-hub.min.js?v=182"></script>
 </body>
 </html>

@@ -9,13 +9,8 @@
   "above_the_fold": {
     "fold_height_px": 844,
     "lobby_max_grid_top_px": 500,
-    "max_below_fold_routes": 4,
-    "allowed_below_fold_routes": {
-      "/leagues/brasileirao/": 956.0,
-      "/leagues/copa-libertadores/": 956.0,
-      "/pt/ligas/brasileirao/": 988.0,
-      "/pt/ligas/copa-libertadores/": 956.0
-    },
+    "max_below_fold_routes": 0,
+    "allowed_below_fold_routes": {},
     "allowed_missing_grid_routes": []
   },
   "touch_targets": {
