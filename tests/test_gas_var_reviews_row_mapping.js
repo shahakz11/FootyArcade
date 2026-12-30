@@ -321,6 +321,128 @@ function runTests() {
     );
   }
 
+  // 5. handleGetApprovedReviews preserves string league puzzleId and sets puzzleNum only for strictly positive integers
+  {
+    const reviewHeaders = [
+      'Timestamp',
+      'Target Date',
+      'Game ID',
+      'Puzzle #',
+      'Field / Player',
+      'Current Value',
+      'Suggested / Correct',
+      'Reason / Note',
+      'Status (Action)',
+      'Applied Date',
+    ];
+    const reviewSheet = createMockSheet([
+      reviewHeaders,
+      [
+        '2026-12-30T01:00:00Z',
+        '2026-12-30',
+        'top_scorers',
+        'league:premier-league:arsenal-2025-26',
+        'goals',
+        '18',
+        '19',
+        'Confirmed league-pack correction',
+        'Approved',
+        '',
+      ],
+      [
+        '2026-12-30T01:05:00Z',
+        '2026-12-30',
+        'top_transfers',
+        42,
+        'transfer_fee',
+        '50000000',
+        '55000000',
+        'Confirmed daily correction',
+        'Approved',
+        '',
+      ],
+      [
+        '2026-12-30T01:10:00Z',
+        '2026-12-30',
+        'top_transfers',
+        '42-suffix',
+        'transfer_fee',
+        '10',
+        '12',
+        'Non-strict numeric string',
+        'Approved',
+        '',
+      ],
+    ]);
+    const { sandbox } = loadGasSandbox({ sheets: { 'Puzzle Review': reviewSheet } });
+
+    const approvedRes = JSON.parse(sandbox.handleGetApprovedReviews().getContent());
+    assert.strictEqual(approvedRes.status, 'success');
+    assert.strictEqual(approvedRes.approved.length, 3);
+
+    const leagueRow = approvedRes.approved[0];
+    assert.strictEqual(leagueRow.rowIndex, 2);
+    assert.strictEqual(leagueRow.gameId, 'top_scorers');
+    assert.strictEqual(leagueRow.puzzleId, 'league:premier-league:arsenal-2025-26');
+    assert.strictEqual(leagueRow.puzzleNum, null);
+
+    const dailyRow = approvedRes.approved[1];
+    assert.strictEqual(dailyRow.rowIndex, 3);
+    assert.strictEqual(dailyRow.puzzleId, '42');
+    assert.strictEqual(dailyRow.puzzleNum, 42);
+
+    const mixedRow = approvedRes.approved[2];
+    assert.strictEqual(mixedRow.puzzleId, '42-suffix');
+    assert.strictEqual(mixedRow.puzzleNum, null);
+
+    // 6. handleMarkReviewApplied stamps Applied Date on string league puzzleId without mismatch error
+    const markLeagueRes = JSON.parse(
+      sandbox
+        .handleMarkReviewApplied({
+          rowIndex: 2,
+          gameId: 'top_scorers',
+          puzzleId: 'league:premier-league:arsenal-2025-26',
+          puzzleNum: null,
+          appliedDate: '2026-12-30T02:00:00Z',
+        })
+        .getContent()
+    );
+    assert.strictEqual(markLeagueRes.status, 'success');
+    assert.strictEqual(reviewSheet._rows[1][9], '2026-12-30T02:00:00Z');
+
+    // Mismatched puzzleId is rejected without stamping Applied Date
+    const mismatchRes = JSON.parse(
+      sandbox
+        .handleMarkReviewApplied({
+          rowIndex: 3,
+          gameId: 'top_transfers',
+          puzzleId: 'league:premier-league:wrong-id',
+          appliedDate: '2026-12-30T02:01:00Z',
+        })
+        .getContent()
+    );
+    assert.strictEqual(mismatchRes.status, 'error');
+    assert.strictEqual(reviewSheet._rows[2][9], '');
+
+    // Legacy caller passing only numeric puzzleNum continues to succeed
+    const markDailyRes = JSON.parse(
+      sandbox
+        .handleMarkReviewApplied({
+          rowIndex: 3,
+          gameId: 'top_transfers',
+          puzzleNum: 42,
+          appliedDate: '2026-12-30T02:02:00Z',
+        })
+        .getContent()
+    );
+    assert.strictEqual(markDailyRes.status, 'success');
+    assert.strictEqual(reviewSheet._rows[2][9], '2026-12-30T02:02:00Z');
+
+    console.log(
+      '  ✓ handleGetApprovedReviews & handleMarkReviewApplied support string league puzzleId and numeric puzzleNum'
+    );
+  }
+
   console.log('\n✅ All GAS VAR Reviews header matching & row mapping tests passed!');
 }
 

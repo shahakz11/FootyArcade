@@ -262,6 +262,7 @@ Notes:
      tests/test_passport_fc_initial_load.py \
      tests/test_permalinks_e2e.py \
      tests/test_league_mode_e2e.py \
+     tests/test_league_quiz_e2e.py \
      tests/test_entity_micro_trivia_e2e.py \
      tests/test_utc_rollover_e2e.py \
      tests/test_visual_rubric_and_density.py \
