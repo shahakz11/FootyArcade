@@ -9,7 +9,7 @@
   try {
     const loc = window.location;
     const pathname = loc.pathname || '';
-    const m = pathname.match(/\/(?:[a-z]{2}\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);
+    const m = pathname.match(/\/(?:[a-z]{2}\/)?games\/([\w-]+?)(?:_(p|d)(\d+))?\.html$/i);
     if (!m) return;
     const gameId = m[1];
     const mode = m[2] ? m[2].toLowerCase() : '';
@@ -44,23 +44,28 @@
     if (mode === 'd' || !search) return;
 
     const params = new URLSearchParams(search);
-    const rawSlug = (params.get('league') || '').trim().toLowerCase();
-    const slug = rawSlug === 'mundial' || rawSlug === 'copa-do-mundo' ? 'world-cup' : rawSlug;
+    const get = (k) => params.get(k) || '';
+    const slug = get('league')
+      .trim()
+      .toLowerCase()
+      .replace(/^(?:mundial|copa-do-mundo)$/, 'world-cup');
+    const isLatamMode =
+      /^(?:t(?:op_transfers|ransfer_destination|eammates)|more_or_less|club_connect|player_chain|anyone_but)$/.test(
+        gameId
+      );
     if (
       !slug ||
-      !/^(?:top_(?:scorers|transfers)|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|playe(?:r_chain|d_with)|anyone_but)$/.test(
-        gameId
-      ) ||
-      (!/^(?:premier|champions|europa)-league$|^(?:la-liga|serie-a|bundesliga|ligue-1)$/.test(
-        slug
-      ) &&
+      (!isLatamMode &&
+        !/^(?:top_scorers|linem_up|passport_fc|this_and_that|played_with)$/.test(gameId)) ||
+      (!/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1)$/.test(slug) &&
+        !(isLatamMode && /^(?:brasileirao|copa-libertadores)$/.test(slug)) &&
         (slug !== 'world-cup' || gameId === 'club_connect'))
     ) {
       return;
     }
 
-    const matchParam = (params.get('match') || '').trim();
-    const page = Math.max(1, parseInt(params.get('p') || params.get('idx'), 10) || 1);
+    const matchParam = get('match').trim();
+    const page = Math.max(1, parseInt(get('p') || get('idx'), 10) || 1);
 
     const base = `${prefix}league-packs`;
     const packDir = `${base}/${slug}/${gameId}`;
