@@ -2030,13 +2030,20 @@ async function runTests() {
   // 13. Offline modal i18n caches.match hit/miss paths & localized EN/ES/PT fallbacks
   {
     const shellCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.js'), 'utf8');
+    const waitForCondition = async (predicate, timeoutMs = 500) => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        if (predicate()) return;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    };
     const locales = [
       {
         lang: 'en',
         htmlLang: 'en',
         pathname: '/',
-        shellSrcAttr: 'games/footy-i18n-shell.en.min.js?v=179',
-        expectedModalUrl: 'games/footy-i18n-modals.en.min.js?v=179',
+        shellSrcAttr: 'games/footy-i18n-shell.en.min.js?v=180',
+        expectedModalUrl: 'games/footy-i18n-modals.en.min.js?v=180',
         expectedIosTitle: 'Install Playmaker',
         expectedIosDesc: 'Install this app on your iPhone or iPad',
         expectedIosStep1Pre: 'Tap the',
@@ -2048,8 +2055,8 @@ async function runTests() {
         lang: 'es',
         htmlLang: 'es',
         pathname: '/es/',
-        shellSrcAttr: '../games/footy-i18n-shell.es.min.js?v=179',
-        expectedModalUrl: '../games/footy-i18n-modals.es.min.js?v=179',
+        shellSrcAttr: '../games/footy-i18n-shell.es.min.js?v=180',
+        expectedModalUrl: '../games/footy-i18n-modals.es.min.js?v=180',
         expectedIosTitle: 'Instalar Playmaker',
         expectedIosDesc: 'Instala esta app en tu iPhone o iPad',
         expectedIosStep1Pre: 'Pulsa el botón',
@@ -2062,8 +2069,8 @@ async function runTests() {
         lang: 'pt',
         htmlLang: 'pt-BR',
         pathname: '/pt/',
-        shellSrcAttr: '../games/footy-i18n-shell.pt.min.js?v=179',
-        expectedModalUrl: '../games/footy-i18n-modals.pt.min.js?v=179',
+        shellSrcAttr: '../games/footy-i18n-shell.pt.min.js?v=180',
+        expectedModalUrl: '../games/footy-i18n-modals.pt.min.js?v=180',
         expectedIosTitle: 'Instalar Playmaker',
         expectedIosDesc: 'Instale este app no seu iPhone ou iPad',
         expectedIosStep1Pre: 'Toque no botão',
@@ -2136,7 +2143,7 @@ async function runTests() {
       // 13a. Offline caches.match HIT -> loads cached modal bundle and renders full localized sheet
       const hitRun = runOfflinePwaLocaleScenario({ locale, cacheHit: true });
       hitRun.ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
-      await new Promise((r) => setTimeout(r, 25));
+      await waitForCondition(() => Boolean(hitRun.ctx.doc.getElementById('fa-pwa-ios-modal')));
       assert.ok(
         hitRun.cacheQueries.includes(locale.expectedModalUrl),
         `[${locale.lang}] offline caches.match must query ${locale.expectedModalUrl}, got ${JSON.stringify(hitRun.cacheQueries)}`
@@ -2163,7 +2170,7 @@ async function runTests() {
       // 13b. Offline caches.match MISS -> appends 0 scripts and renders localized fallbacks for sheet & banner
       const missRun = runOfflinePwaLocaleScenario({ locale, cacheHit: false });
       missRun.ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
-      await new Promise((r) => setTimeout(r, 25));
+      await waitForCondition(() => Boolean(missRun.ctx.doc.getElementById('fa-pwa-ios-modal')));
       assert.ok(
         missRun.cacheQueries.includes(locale.expectedModalUrl),
         `[${locale.lang}] offline cache miss must query caches.match(${locale.expectedModalUrl})`
@@ -2194,7 +2201,7 @@ async function runTests() {
       // Close sheet and verify mountPWABanner renders localized fallback offline too
       missRun.ctx.doc.getElementById('fa-pwa-ios-done')?.click();
       missRun.ctx.sandbox.FootyUI.renderPWABanner();
-      await new Promise((r) => setTimeout(r, 25));
+      await waitForCondition(() => Boolean(missRun.ctx.doc.getElementById('fa-pwa-banner-wrap')));
       assert.strictEqual(
         missRun.appendedScripts.length,
         0,
@@ -2214,7 +2221,7 @@ async function runTests() {
       // 13c. Offline caches.match rejection -> degrades gracefully to localized fallbacks without throwing
       const errRun = runOfflinePwaLocaleScenario({ locale, cacheError: true });
       errRun.ctx.sandbox.FootyUI.showIOSInstallSheet({ fromManual: true });
-      await new Promise((r) => setTimeout(r, 25));
+      await waitForCondition(() => Boolean(errRun.ctx.doc.getElementById('fa-pwa-ios-modal')));
       assert.strictEqual(
         errRun.appendedScripts.length,
         0,
