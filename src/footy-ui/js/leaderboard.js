@@ -8,12 +8,20 @@ import {
   getLocale,
   getLocalePrefix,
   pickLocale,
-  formatLocaleNumber,
   escapeStatsHtml,
   todayStr,
   getDisplayPrefs,
   FEEDBACK_WEBHOOK_URL,
 } from './core.js';
+
+const formatLocaleNumber = (val, l) => {
+  const n = +val || 0;
+  try {
+    return n.toLocaleString({ en: 'en-US', es: 'es-ES', pt: 'pt-BR' }[getLocale(l)] || 'en-US');
+  } catch {
+    return `${n}`;
+  }
+};
 import { FootyDialog, setFieldInvalid } from './dialog.js';
 import { toast } from './notifications.js';
 import { GAMES_REGISTRY } from './registry.js';

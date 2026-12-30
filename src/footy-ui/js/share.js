@@ -8,9 +8,7 @@ import {
   _tKey,
   getDisplayPrefs,
   remapEmojiGrid,
-  buildEmojiGrid,
   formatSolveTime,
-  playSfx,
 } from './core.js';
 
 function extractRarityEventFields(o) {
@@ -56,7 +54,12 @@ const _shareCtx = (raw) => {
 const _emojiGrid = (o, outcome) =>
   o.customEmojiGrid
     ? remapEmojiGrid(o.customEmojiGrid)
-    : buildEmojiGrid(o.score ?? 0, o.maxScore ?? 10, !!o.won, outcome === 'partial');
+    : (_w()?.FootyUI?.buildEmojiGrid?.(
+        o.score ?? 0,
+        o.maxScore ?? 10,
+        !!o.won,
+        outcome === 'partial'
+      ) ?? '');
 const _rarityTier = (o) => o.rarityTier || (o.rarityTierKey ? _tKey(o.rarityTierKey, '') : '');
 const _w = () => (typeof window < 'u' ? window : null);
 const _low = (v) =>
@@ -639,7 +642,7 @@ function _triggerCopyBtnConfirmation() {
 function _finishClipboardShare(copied, text, shareSource, shareUrl, resolvedGameId, opts) {
   if (copied) {
     _triggerCopyBtnConfirmation();
-    playSfx('shareCopy');
+    _w()?.FootyUI?.playSfx?.('shareCopy');
     toast(_tKey('copied_toast', 'Copied result to clipboard!'), 'success');
   } else {
     toast(

@@ -3,16 +3,18 @@ import { todayStr } from './core.js';
 import { runtimeState, getBootBit } from './state.js';
 import { getGamePuzzleDate, getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 import {
-  getArcadeStreakState,
-  recordArcadeDailyPlay,
-  isYesterdayArchivePlay,
-  recordYesterdayRepair,
   parseUtcDate,
   utcDayDiff,
   shiftUtcDateStr,
   isDateProtected,
   getActiveStreak,
-} from './streak-core.js';
+} from './date-utils.js';
+
+const loadStreakCore = () =>
+  (runtimeState._st._ls ||= import('./streak-core.js').catch(() => {
+    runtimeState._st._ls = null;
+    return null;
+  }));
 
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
@@ -488,17 +490,20 @@ export function FootyStorage(gameId, opts) {
     ) {
       return withActiveStreak(d);
     }
-    const resolvedOutcome = outcome || (won ? 'win' : 'loss'),
+    const streakHooks = runtimeState._st?.h,
+      resolvedOutcome = outcome || (won ? 'win' : 'loss'),
       isDaily = !isPersistentPack && !archiveMode,
       isRepair =
-        !isPersistentPack && archiveMode && isYesterdayArchivePlay(gameId, puzzleNum, today, extra),
+        !isPersistentPack &&
+        archiveMode &&
+        Boolean(streakHooks?.y?.(gameId, puzzleNum, today, extra)),
       preSaveMilestoneOpts =
         isDaily || isRepair
           ? {
               preSaveRecord: {
                 gameId: scopedGameId,
                 record: cloneMain(d),
-                arcadeStreak: getArcadeStreakState(),
+                arcadeStreak: streakHooks?.g?.() || null,
               },
               repairedYesterday: isRepair,
             }
@@ -507,7 +512,10 @@ export function FootyStorage(gameId, opts) {
     let arcadeStreakUpdate = null;
 
     if (!archiveMode) {
-      if (isDaily) arcadeStreakUpdate = recordArcadeDailyPlay(recordDate);
+      if (isDaily) {
+        if (streakHooks?.p) arcadeStreakUpdate = streakHooks.p(recordDate);
+        else loadStreakCore().then((m) => m?.recordArcadeDailyPlay?.(recordDate));
+      }
       const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate),
         isConsecutiveDay =
           dayDiff === 1 ||
@@ -546,7 +554,14 @@ export function FootyStorage(gameId, opts) {
       : null;
     d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
     save(d);
-    if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
+    if (isRepair) arcadeStreakUpdate = streakHooks?.r?.(today) || null;
+    else if (!isPersistentPack && archiveMode && !streakHooks?.y) {
+      loadStreakCore().then(
+        (m) =>
+          m?.isYesterdayArchivePlay?.(gameId, puzzleNum, today, extra) &&
+          m.recordYesterdayRepair?.(today)
+      );
+    }
     const result = withActiveStreak(arcadeStreakUpdate?.repaired ? load() : d);
     if (
       isDaily ||

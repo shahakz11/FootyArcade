@@ -11,6 +11,7 @@ import {
   stripQH,
   safeTry,
   D,
+  W,
   trimLow,
   dataAttr,
   ROUTE_PREFIXES,
@@ -26,8 +27,33 @@ import {
   getActiveLocale,
   isInteractiveControlDisabled,
   trackEvent,
-  trackHeaderArchiveNavClick,
 } from './analytics.js';
+
+const DAY_RE = /_d(\d+)\.html$/i;
+
+function resolveHeaderArchiveDaysAgo(direction, href) {
+  const h = stripQH(href);
+  const m = h.match(DAY_RE);
+  if (m) return +m[1];
+  if (direction === 'next' && /(?:^|\/)[\w-]+\.html$/i.test(h) && !/_(?:d|p)\d+\.html$/i.test(h)) {
+    return 0;
+  }
+  const d = getPathname().match(DAY_RE);
+  const o = +W()?.DAY_OFFSET;
+  const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
+  return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
+}
+
+function trackHeaderArchiveNavClick(navControl, gId, href) {
+  const dir = /back|prev/.test(navControl.id) ? 'prev' : 'next';
+  const daysAgo = resolveHeaderArchiveDaysAgo(dir, href);
+  if (daysAgo <= 0) return;
+  trackEvent('archive_replay_click', {
+    game_id: gId,
+    days_ago: daysAgo,
+    extraDetails: `surface: header_nav | direction: ${dir}`,
+  });
+}
 
 const ES_MODE_SLUGS = csv(
   'top-fichajes,destino-de-fichaje,maximos-goleadores,conexion-de-clubes,cadena-de-jugadores,jugo-con,pasaporte-fc,esto-y-aquello,cualquiera-menos,once-inicial,companeros,mas-o-menos'

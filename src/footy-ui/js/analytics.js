@@ -740,7 +740,7 @@ export function replayOfflineTelemetryQueue() {
 
 export function clearPreConsentEvents() {
   preConsentQueue.length = 0;
-  hasQueuedPageView = hasQueuedGameStart = false;
+  hasQueuedPageView = hasQueuedGameStart = runtimeState._qgs = false;
   preConsentHydrated = true;
   persistPreConsentQueue();
 }
@@ -768,13 +768,6 @@ export const isInteractiveControlDisabled = (el) =>
   el.disabled === true ||
   !!el.hasAttribute?.('disabled') ||
   attr(el, 'aria-disabled') === 'true';
-
-const toggleStartListeners = (method) => {
-  const doc = D();
-  doc?.[method]?.('click', detectGameStart, true);
-  doc?.[method]?.('keydown', detectGameStart, true);
-};
-export const detachGameStartListeners = () => toggleStartListeners('removeEventListener');
 
 export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const isOff = !!activeReplayItemMeta;
@@ -821,6 +814,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       persistPreConsentQueue();
       hasQueuedPageView ||= isPageView;
       hasQueuedGameStart ||= isStart;
+      runtimeState._qgs = hasQueuedGameStart;
     }
     return;
   }
@@ -837,7 +831,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     if (!skipStartGuard) {
       if (runtimeState.hasTrackedGameStart) return;
       runtimeState.hasTrackedGameStart = true;
-      detachGameStartListeners();
+      runtimeState._detachStart?.();
     }
   } else if (
     !skipStartGuard &&
@@ -975,45 +969,6 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   }
 
   if (canDispatchAnalytics()) enqueueAnalyticsEvent(payload, useBeacon, isEnd || useBeacon);
-}
-
-// Auto game start detection
-function detectGameStart(e) {
-  if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
-  if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
-  const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
-  if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
-  const c = getConsent();
-  if (c === 'denied' || (c === null && hasQueuedGameStart)) return;
-  trackEvent('game_start');
-}
-
-export const bindGameStartListeners = () => toggleStartListeners('addEventListener');
-
-const DAY_RE = /_d(\d+)\.html$/i;
-
-function resolveHeaderArchiveDaysAgo(direction, href) {
-  const h = stripQH(href);
-  const m = h.match(DAY_RE);
-  if (m) return +m[1];
-  if (direction === 'next' && /(?:^|\/)[\w-]+\.html$/i.test(h) && !/_(?:d|p)\d+\.html$/i.test(h)) {
-    return 0;
-  }
-  const d = getPathname().match(DAY_RE);
-  const o = +W()?.DAY_OFFSET;
-  const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
-  return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
-}
-
-export function trackHeaderArchiveNavClick(navControl, gId, href) {
-  const dir = /back|prev/.test(navControl.id) ? 'prev' : 'next';
-  const daysAgo = resolveHeaderArchiveDaysAgo(dir, href);
-  if (daysAgo <= 0) return;
-  trackEvent('archive_replay_click', {
-    game_id: gId,
-    days_ago: daysAgo,
-    extraDetails: `surface: header_nav | direction: ${dir}`,
-  });
 }
 
 // ── Language Switcher ────────────────────────────────────

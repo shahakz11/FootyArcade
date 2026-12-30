@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "187"
+ASSET_VERSION = "188"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -2741,7 +2741,7 @@ def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chun
 
 
 def inject_asset_version(html_text, version=ASSET_VERSION):
-    """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
+    """Normalizes the ?v=<version> query string on shared UI, engine, lobby, font, and CSS assets."""
     locale_alt = get_locale_regex_alternation()
     pattern = re.compile(
         rf'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-lobby-critical\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-gameplay-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n(?:-shell|-modals)?\.(?:{locale_alt})\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/[a-z0-9_-]+\.woff2))(?:\?v=[^"\']*)?(["\'])'

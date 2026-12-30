@@ -15,10 +15,8 @@ import {
   escapeStatsHtml,
   faIconSvg,
   ICON_EMOJI_EVENTS,
-  buildEmojiGrid,
   remapEmojiGrid,
   formatSolveTime,
-  playSfx,
   prefersReducedMotion,
   scrollToElement,
   todayStr,
@@ -538,8 +536,8 @@ import {
   shareMilestoneCard,
 } from './milestones.js';
 import { FootyConsent } from './consent.js';
-import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
-import { FootyDailyProgress, initGameSuggestions } from './daily-progress.js';
+import { getActiveGameMetadata, trackEvent } from './analytics.js';
+import { FootyDailyProgress } from './daily-progress.js';
 import { shareDailyScorecard, shareDailyScorecardImage } from './daily-scorecard-share.js';
 
 // ────────────────────────────────────────────────────────
@@ -1350,7 +1348,7 @@ export function FootyModal(cfg, facade) {
     if (isRestore) {
       hasTrackedGameEnd = true;
       runtimeState.hasRestoredCompletedPuzzle = true;
-      detachGameStartListeners();
+      runtimeState._detachStart?.();
     }
     const meta = getActiveGameMetadata();
     const activeGameId = opts.gameId || meta.gameId || '';
@@ -1512,17 +1510,18 @@ export function FootyModal(cfg, facade) {
             try {
               localStorage?.setItem(sweepKey, '1');
             } catch (_) {}
-            playSfx('dailySweep');
+            (typeof window < 'u' ? window : globalThis)?.FootyUI?.playSfx?.('dailySweep');
             playedDailySweep = true;
           }
         }
         if (!playedDailySweep) {
+          const ui = (typeof window < 'u' ? window : globalThis)?.FootyUI;
           if (isWin && STREAK_MILESTONE_TIERS.includes(resolvedStreak)) {
-            playSfx('milestone');
+            ui?.playSfx?.('milestone');
           } else if (isWin && resolvedStreak >= 2) {
-            playSfx('streak');
+            ui?.playSfx?.('streak');
           } else {
-            playSfx(outcome);
+            ui?.playSfx?.(outcome);
           }
         }
       }
@@ -2332,7 +2331,12 @@ export function FootyModal(cfg, facade) {
     let emojiPreviewEl = $id('modal-emoji-preview');
     const emojiGrid = opts.customEmojiGrid
       ? remapEmojiGrid(opts.customEmojiGrid)
-      : buildEmojiGrid(opts.score, opts.maxScore, opts.won, isPartial);
+      : ((typeof window < 'u' ? window : globalThis)?.FootyUI?.buildEmojiGrid?.(
+          opts.score,
+          opts.maxScore,
+          opts.won,
+          isPartial
+        ) ?? '');
     const bitWrapper = $id('bit-wrapper');
 
     // Reset any prior manual copy box when opening modal fresh
@@ -4569,7 +4573,7 @@ export function FootyModal(cfg, facade) {
       getActiveLobbyState,
     });
     try {
-      initGameSuggestions({
+      (typeof window < 'u' ? window : globalThis)?.FootyUI?.initGameSuggestions?.({
         currentGame: rolledOver && !isArchivePath && !activeLeague ? null : activeGameId,
         excludeCurrentGame: !(rolledOver && !isArchivePath && !activeLeague),
         snapshot: dailySnapshot,

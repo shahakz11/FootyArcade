@@ -4,6 +4,30 @@
 // runtime-bootstrap.js so games/footy-shell.min.js adds 0 bytes.
 
 import { $id, _tKey, createHeaderIconBtn, ICON_EMOJI_EVENTS } from './core.js';
+import { runtimeState } from './state.js';
+import { FootyConsent } from './consent.js';
+import { D, isInteractiveControlDisabled, isPassAndPlayActive, trackEvent } from './analytics.js';
+
+function detectGameStart(e) {
+  if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
+  if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
+  const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
+  if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
+  const c = FootyConsent.getConsent();
+  if (c === 'denied' || (c === null && runtimeState._qgs)) return;
+  trackEvent('game_start');
+}
+
+const toggleStartListeners = (method) => {
+  const doc = D();
+  doc?.[method]?.('click', detectGameStart, true);
+  doc?.[method]?.('keydown', detectGameStart, true);
+};
+export const detachGameStartListeners = () => toggleStartListeners('removeEventListener');
+export const bindGameStartListeners = () => {
+  runtimeState._detachStart = detachGameStartListeners;
+  toggleStartListeners('addEventListener');
+};
 
 export function hasSignal(searchRe, hashRe, prefixRe, globalObj = window, fallback) {
   try {
