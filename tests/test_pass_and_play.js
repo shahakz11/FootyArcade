@@ -4922,6 +4922,283 @@ async function runTests() {
     assert.strictEqual(getLsWrites(), 0, 'Rematch pack reset must never write to localStorage');
   }
 
+  // ── Rematch with Current Puzzle ("") on a League Mode route restores active league metadata ──
+  {
+    const locales = [
+      {
+        lang: 'en',
+        pathname: '/leagues/premier-league/top-scorers/',
+        expectedR2: 'Premier League Pack · Puzzle #1',
+        expectedR3: 'Premier League Pack · Puzzle #2',
+      },
+      {
+        lang: 'es',
+        pathname: '/es/ligas/premier-league/maximos-goleadores/',
+        expectedR2: 'Pack Premier League · Reto #1',
+        expectedR3: 'Pack Premier League · Reto #2',
+      },
+      {
+        lang: 'pt',
+        pathname: '/pt/ligas/premier-league/artilheiros/',
+        expectedR2: 'Pack Premier League · Desafio #1',
+        expectedR3: 'Pack Premier League · Desafio #2',
+      },
+    ];
+
+    for (const { lang, pathname, expectedR2, expectedR3 } of locales) {
+      const leagueData1 = {
+        name: 'Premier League 2022/23',
+        scorers: [{ player_name: 'Erling Haaland', goals: 36 }],
+      };
+      const leagueData2 = {
+        name: 'Premier League 2021/22',
+        scorers: [{ player_name: 'Mohamed Salah', goals: 23 }],
+      };
+      const { pnp, document, sessionStorage, getLsWrites } = createTestEnv({
+        lang,
+        pathname,
+        assetPrefix: '../../../',
+        leagueModeActive: {
+          slug: 'premier-league',
+          gameId: 'top_scorers',
+          leagueName: 'Premier League',
+          index: 0,
+          total: 14,
+          puzzleNum: 1,
+          puzzleId: 'pl-ts-1',
+        },
+        fetch: async (url) => {
+          if (url.includes('league-packs/premier-league/top_scorers/index.json')) {
+            return { ok: true, json: async () => ({ count: 14, chunk_size: 10 }) };
+          }
+          if (url.includes('league-packs/premier-league/top_scorers/c0.json')) {
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  { id: 'pl-ts-1', puzzle_num: 1, data: leagueData1 },
+                  { id: 'pl-ts-2', puzzle_num: 2, data: leagueData2 },
+                ],
+              }),
+            };
+          }
+          return { ok: false, status: 404 };
+        },
+      });
+
+      const resetCalls = [];
+      const adapter = {
+        gameId: 'top_scorers',
+        initialLives: 5,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch(newData, meta) {
+          resetCalls.push({ newData, meta });
+        },
+        exitToSolo() {},
+        revealAllRemaining() {},
+      };
+
+      pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 });
+      pnp.onMatchEnd({ reason: 'manual_end' });
+
+      // Round 2: select Current Puzzle ("") -> must restore active league metadata
+      await pnp.rematch(null, { packSlug: '' });
+      const st2 = pnp.getState();
+      assert.strictEqual(
+        st2.packSlug,
+        'premier-league',
+        `[${lang}] Current Puzzle rematch on League Hub must preserve packSlug`
+      );
+      assert.strictEqual(st2.packIndex, 0, `[${lang}] packIndex must match activeLeague.index`);
+      assert.strictEqual(st2.packCount, 14, `[${lang}] packCount must match activeLeague.total`);
+      assert.strictEqual(st2.puzzleNum, 1, `[${lang}] puzzleNum must match activeLeague.puzzleNum`);
+      assert.strictEqual(
+        st2.puzzleLabel,
+        expectedR2,
+        `[${lang}] puzzleLabel must stay localized to active league`
+      );
+      const hud = document.getElementById('fa-pnp-hud');
+      assert.ok(
+        hud.innerHTML.includes(expectedR2),
+        `[${lang}] HUD must render restored league label`
+      );
+      assert.ok(
+        !hud.innerHTML.includes('Daily Puzzle'),
+        `[${lang}] HUD must not render Daily Puzzle in League Mode`
+      );
+      const r2Reset = resetCalls[resetCalls.length - 1];
+      assert.strictEqual(r2Reset.newData, null, `[${lang}] restoreInitial passes null data`);
+      assert.strictEqual(
+        r2Reset.meta.restoreInitial,
+        true,
+        `[${lang}] restoreInitial must be true`
+      );
+      assert.strictEqual(
+        r2Reset.meta.puzzleId,
+        'pl-ts-1',
+        `[${lang}] puzzleId must preserve activeLeague.puzzleId`
+      );
+      const savedPrefs = JSON.parse(sessionStorage.getItem('fa_pnp_session_prefs_v1') || '{}');
+      assert.strictEqual(
+        savedPrefs.packSlug,
+        'premier-league',
+        `[${lang}] sessionStorage prefs must keep active league packSlug`
+      );
+
+      // End Round 2 and verify result modal pack selector pre-selects premier-league
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      const resModal = document.getElementById('fa-pnp-result-modal');
+      assert.ok(
+        resModal && resModal.innerHTML.includes('<option value="premier-league" selected>'),
+        `[${lang}] Result modal must keep premier-league selected after Current Puzzle rematch`
+      );
+
+      // Round 3: rematch advances cleanly to index 1 in premier-league pack
+      await pnp.rematch();
+      const st3 = pnp.getState();
+      assert.strictEqual(
+        st3.packSlug,
+        'premier-league',
+        `[${lang}] Round 3 stays in premier-league`
+      );
+      assert.strictEqual(st3.packIndex, 1, `[${lang}] Round 3 advances cleanly to packIndex 1`);
+      assert.strictEqual(st3.puzzleNum, 2, `[${lang}] Round 3 advances to puzzleNum 2`);
+      assert.strictEqual(
+        st3.puzzleLabel,
+        expectedR3,
+        `[${lang}] Round 3 label advances cleanly to #2`
+      );
+      const r3Reset = resetCalls[resetCalls.length - 1];
+      assert.strictEqual(
+        JSON.stringify(r3Reset.newData),
+        JSON.stringify(leagueData2),
+        `[${lang}] Round 3 loads unwrapped league puzzle index 1`
+      );
+      assert.strictEqual(
+        getLsWrites(),
+        0,
+        `[${lang}] League Mode Current Puzzle rematch must never write to localStorage`
+      );
+    }
+
+    // Switching from a secondary pack (champions-league) back to Current Puzzle on a League Hub route
+    {
+      const { pnp, sessionStorage, getLsWrites } = createTestEnv({
+        lang: 'en',
+        pathname: '/leagues/premier-league/top-scorers/',
+        assetPrefix: '../../../',
+        leagueModeActive: {
+          slug: 'premier-league',
+          gameId: 'top_scorers',
+          leagueName: 'Premier League',
+          index: 2,
+          total: 14,
+          puzzleNum: 3,
+          puzzleId: 'pl-ts-3',
+        },
+      });
+      const resetCalls = [];
+      const adapter = {
+        gameId: 'top_scorers',
+        initialLives: 5,
+        getPuzzleNum: () => 3,
+        resetBoardForMatch(newData, meta) {
+          resetCalls.push({ newData, meta });
+        },
+        exitToSolo() {},
+        revealAllRemaining() {},
+      };
+
+      pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: 'champions-league',
+        loadedPuzzle: {
+          puzzleData: { id: 'cl-0' },
+          meta: {
+            puzzleNum: 1,
+            puzzleId: 'cl-1',
+            packSlug: 'champions-league',
+            packIndex: 0,
+            packCount: 10,
+            label: 'Champions League Pack · Puzzle #1',
+          },
+        },
+      });
+      assert.strictEqual(pnp.getState().packSlug, 'champions-league');
+
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      await pnp.rematch(null, { packSlug: '' });
+
+      const st = pnp.getState();
+      assert.strictEqual(
+        st.packSlug,
+        'premier-league',
+        'Switching back to Current Puzzle from secondary pack must restore hub league packSlug'
+      );
+      assert.strictEqual(st.packIndex, 2);
+      assert.strictEqual(st.packCount, 14);
+      assert.strictEqual(st.puzzleNum, 3);
+      assert.strictEqual(st.puzzleLabel, 'Premier League Pack · Puzzle #3');
+      const lastReset = resetCalls[resetCalls.length - 1];
+      assert.strictEqual(lastReset.newData, null);
+      assert.strictEqual(lastReset.meta.restoreInitial, true);
+      assert.strictEqual(lastReset.meta.puzzleId, 'pl-ts-3');
+      const savedPrefs = JSON.parse(sessionStorage.getItem('fa_pnp_session_prefs_v1') || '{}');
+      assert.strictEqual(savedPrefs.packSlug, 'premier-league');
+      assert.strictEqual(getLsWrites(), 0);
+    }
+
+    // Edge case: non-numeric activeLeague.index/total and league slug missing from LEAGUE_PACKS
+    {
+      const { pnp, getLsWrites } = createTestEnv({
+        lang: 'en',
+        pathname: '/leagues/custom-cup/top-scorers/',
+        assetPrefix: '../../../',
+        leagueModeActive: {
+          slug: 'custom-cup',
+          gameId: 'top_scorers',
+          leagueName: 'Custom Cup',
+          index: 'not-a-number',
+          total: undefined,
+          puzzleNum: 5,
+          puzzleId: 'cc-5',
+        },
+      });
+      const resetCalls = [];
+      const adapter = {
+        gameId: 'top_scorers',
+        initialLives: 5,
+        getPuzzleNum: () => 5,
+        resetBoardForMatch(newData, meta) {
+          resetCalls.push({ newData, meta });
+        },
+        exitToSolo() {},
+        revealAllRemaining() {},
+      };
+
+      pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 });
+      pnp.onMatchEnd({ reason: 'manual_end' });
+      await pnp.rematch(null, { packSlug: '' });
+
+      const st = pnp.getState();
+      assert.strictEqual(st.packSlug, 'custom-cup');
+      assert.strictEqual(st.packIndex, 0, 'Non-numeric activeLeague.index must fall back to 0');
+      assert.strictEqual(st.packCount, 0, 'Non-numeric activeLeague.total must fall back to 0');
+      assert.strictEqual(st.puzzleNum, 5);
+      assert.strictEqual(
+        st.puzzleLabel,
+        'Custom Cup · Puzzle #1',
+        'Missing slug in LEAGUE_PACKS must fall back to activeLeague.leagueName'
+      );
+      const lastReset = resetCalls[resetCalls.length - 1];
+      assert.strictEqual(lastReset.meta.restoreInitial, true);
+      assert.strictEqual(lastReset.meta.puzzleId, 'cc-5');
+      assert.strictEqual(getLsWrites(), 0);
+    }
+  }
+
   // ── Engine end-state, timer, scoring, and offline prefetch contracts ──
   {
     const playerChainSrc = fs.readFileSync(
