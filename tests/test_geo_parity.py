@@ -1056,35 +1056,55 @@ class TestGeoParity(unittest.TestCase):
 
         checked_pages = 0
 
-        # 1. Both EN and ES homepages: non-brand-first titles, <=60 chars, 135-155 desc, full parity
+        # 1. Both EN and ES homepages: <=60 chars, 135-155 desc, full social parity.
+        # EN keeps non-brand-first title; ES uses brand-first disambiguation ("Playmaker: Juego de Fútbol...").
         homepage_expectations = [
             (
                 "index.html",
                 "en",
                 "Play Free Daily Football Games | Playmaker",
                 None,
+                False,
             ),
             (
                 "es/index.html",
                 "es",
-                "Trivia de Fútbol Diaria Gratis sin Registro | Playmaker",
-                "Arcade gratis de trivia de fútbol en navegador sin registro: 12 juegos diarios de fichajes, trayectorias, goleadores y alineaciones. Juega ya.",
+                "Playmaker: Juego de Fútbol y Trivia Diaria Gratis",
+                "Playmaker es un juego de fútbol y trivia diaria gratis en navegador sin registro: 12 modos de fichajes, alineaciones y goleadores. Juega ya.",
+                True,
             ),
         ]
-        for rel_path, lang, expected_title, expected_desc in homepage_expectations:
+        for (
+            rel_path,
+            lang,
+            expected_title,
+            expected_desc,
+            brand_first,
+        ) in homepage_expectations:
             with open(os.path.join(ROOT_DIR, *rel_path.split("/")), encoding="utf-8") as f:
                 home_html = f.read()
 
             home_title = _get_title(home_html, rel_path)
             self.assertEqual(home_title, expected_title, f"{rel_path} unexpected <title>")
-            self.assertFalse(
-                home_title.lower().startswith("playmaker"),
-                f"{rel_path} <title> must not be brand-first: {home_title}",
-            )
-            self.assertTrue(
-                home_title.endswith("| Playmaker"),
-                f"{rel_path} <title> must end with '| Playmaker': {home_title}",
-            )
+            if brand_first:
+                self.assertTrue(
+                    home_title.startswith("Playmaker"),
+                    f"{rel_path} <title> must front-load Playmaker: {home_title}",
+                )
+                self.assertIn(
+                    "Juego de Fútbol",
+                    home_title,
+                    f"{rel_path} <title> must include 'Juego de Fútbol': {home_title}",
+                )
+            else:
+                self.assertFalse(
+                    home_title.lower().startswith("playmaker"),
+                    f"{rel_path} <title> must not be brand-first: {home_title}",
+                )
+                self.assertTrue(
+                    home_title.endswith("| Playmaker"),
+                    f"{rel_path} <title> must end with '| Playmaker': {home_title}",
+                )
             self.assertLessEqual(
                 len(home_title), 60, f"{rel_path} <title> exceeds 60 chars ({len(home_title)})"
             )

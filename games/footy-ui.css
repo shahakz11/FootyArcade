@@ -46,54 +46,54 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700.woff2?v=195) format("woff2");
+  src: url(./fonts/barlow-condensed-700.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700-italic.woff2?v=195) format("woff2");
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800.woff2?v=195) format("woff2");
+  src: url(./fonts/barlow-condensed-800.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800-italic.woff2?v=195) format("woff2");
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-400.woff2?v=195) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-600.woff2?v=195) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-700.woff2?v=195) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=196) format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=195) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=196) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -211,6 +211,11 @@
   --fa-text-muted: #475569;
   --fa-text-placeholder: #475569;
   --fa-font-mono:
+    "Plus Jakarta Sans",
+    "Plus Jakarta Sans Fallback",
+    system-ui,
+    sans-serif;
+  --fa-font-code:
     ui-monospace,
     SFMono-Regular,
     Menlo,
@@ -1174,7 +1179,8 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   box-shadow: 0 0 0 1px rgba(var(--fa-in-progress-rgb), 0.55);
 }
 #puzzle-badge {
-  font-family: monospace;
+  font-family: var(--fa-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.625rem;
   font-weight: 700;
   background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);

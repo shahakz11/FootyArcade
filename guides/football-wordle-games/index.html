@@ -44,17 +44,17 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700-italic.woff2?v=195"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700.woff2?v=195"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-400.woff2?v=195"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-700.woff2?v=195"/>
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=195"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=195"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700-italic.woff2?v=196"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/barlow-condensed-700.woff2?v=196"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-400.woff2?v=196"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../games/fonts/plus-jakarta-sans-700.woff2?v=196"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=196"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=196"/>
     <link rel="modulepreload" href="../../games/chunks/chunk-SWN5PEQM.js"/>
     <link rel="modulepreload" href="../../games/chunks/chunk-UPQK7V7Q.js"/>
-    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=195" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=196" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=195"/>
+        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=196"/>
     </noscript>
     <style>
         :root {
@@ -247,7 +247,8 @@
         </div>
     </header>
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
+        <div class="space-y-5">
+        <section class="text-center max-w-3xl mx-auto space-y-2">
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Home</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -255,9 +256,93 @@
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">Football Wordle Games</span>
             </nav>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">BEST DAILY <span class="text-primary-container neon-text-glow">FOOTBALL WORDLE</span> GAMES</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Objective side-by-side comparison of six daily football Wordle formats plus all 12 free Transfermarkt-backed Playmaker challenges—no sign-up required.</p>
+            <h1 class="font-headline text-3xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">BEST DAILY <span class="text-primary-container neon-text-glow">FOOTBALL WORDLE</span> GAMES</h1>
+            <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">Objective side-by-side comparison of six daily football Wordle formats plus all 12 free Transfermarkt-backed Playmaker challenges—no sign-up required.</p>
         </section>
+
+        <section id="fa-entity-micro-trivia" class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 border border-accent/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-1">
+                    <span class="font-mono text-[11px] uppercase tracking-widest text-accent font-bold">INSTANT MICRO-TRIVIA · 35 VERIFIED PLAYERS</span>
+                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background leading-tight">Daily Mini-Puzzle: Name 5 verified record football signings</h2>
+                </div>
+                <span data-mt-progress-label class="font-mono text-xs uppercase tracking-wider text-accent font-bold shrink-0">0 / 5 named</span>
+            </div>
+
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true">
+                <div data-mt-progress-fill class="h-full bg-accent transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="relative flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <label for="fa-mt-input" class="sr-only">Name a verified player</label>
+                    <input id="fa-mt-input" data-mt-input type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fa-mt-list" placeholder="Type a player name (typos &amp; accents supported)..." class="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-background placeholder:text-on-surface-variant text-sm focus:outline-none focus:border-accent" />
+                    <div id="fa-mt-list" data-mt-list role="listbox" class="hidden static sm:absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border border-white/15 bg-surface-container shadow-xl max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" data-mt-submit class="min-h-[44px] px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all cursor-pointer">Guess</button>
+                    <button type="button" data-mt-reveal class="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-white/15 bg-surface-container text-on-surface-variant hover:text-on-background hover:border-white/30 font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Reveal answers</button>
+                    <button type="button" data-mt-reset class="hidden min-h-[44px] px-3.5 py-2.5 rounded-xl border border-accent/40 bg-accent/10 text-accent font-mono text-xs uppercase tracking-wider transition-colors cursor-pointer">Play again</button>
+                </div>
+            </div>
+
+            <div data-mt-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+
+            <div data-mt-slots class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#1</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#2</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#3</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#4</div>
+                    <div class="rounded-xl px-3 py-2 border border-dashed border-white/15 bg-surface-container/60 flex items-center justify-center min-h-[44px] font-mono text-xs text-on-surface-variant">#5</div>
+            </div>
+
+            <div data-mt-completion class="hidden rounded-xl p-4 border border-accent/35 bg-accent/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div data-mt-completion-title class="font-headline text-2xl italic uppercase text-accent"></div>
+                    <p data-mt-completion-sub class="text-xs sm:text-sm text-on-surface-variant mt-0.5"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="/games/top_transfers.html" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-accent text-black font-headline text-base italic uppercase tracking-wide hover:brightness-110 transition-all">Play Full Top Transfers</a>
+                    <a href="/" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-white/15 bg-surface-container text-on-background hover:border-accent/50 font-mono text-xs uppercase tracking-wider transition-colors">Explore All 12 Daily Modes</a>
+                </div>
+            </div>
+
+            <noscript data-mt-crawlable="true">
+                <div class="rounded-xl border border-white/10 bg-surface-container/70 px-3.5 py-2.5">
+                    <p class="font-mono text-xs uppercase tracking-wider text-on-surface-variant mb-2">Browse 10 verified sample answers</p>
+                    <ul class="text-xs">
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Neymar</span><span class="font-mono text-[11px] text-on-surface-variant">€222M · Paris Saint-Germain · 2017</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Kylian Mbappé</span><span class="font-mono text-[11px] text-on-surface-variant">€180M · Paris Saint-Germain · 2018</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Ousmane Dembélé</span><span class="font-mono text-[11px] text-on-surface-variant">€148M · Barcelona · 2017</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Alexander Isak</span><span class="font-mono text-[11px] text-on-surface-variant">€145M · Liverpool · 2025</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Philippe Coutinho</span><span class="font-mono text-[11px] text-on-surface-variant">€135M · Barcelona · 2018</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">João Félix</span><span class="font-mono text-[11px] text-on-surface-variant">€127.2M · Atletico Madrid · 2019</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Jude Bellingham</span><span class="font-mono text-[11px] text-on-surface-variant">€127M · Real Madrid · 2023</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Florian Wirtz</span><span class="font-mono text-[11px] text-on-surface-variant">€125M · Liverpool · 2025</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Enzo Fernández</span><span class="font-mono text-[11px] text-on-surface-variant">€121M · Chelsea · 2023</span></li>
+                        <li class="py-1.5 flex items-center justify-between gap-2 border-b border-white/5 last:border-b-0"><span class="font-semibold text-on-background">Eden Hazard</span><span class="font-mono text-[11px] text-on-surface-variant">€120.8M · Real Madrid · 2019</span></li>
+                    </ul>
+                </div>
+            </noscript>
+
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"en","entityType":"guide","entitySlug":"football-wordle-games","entityName":"Football Wordle Games","prompt":"Daily Mini-Puzzle: Name 5 verified record football signings","targetCount":5,"totalPool":35,"ctaHref":"/games/top_transfers.html","ctaLabel":"Play Full Top Transfers","secondaryCtaHref":"/","secondaryCtaLabel":"Explore All 12 Daily Modes","answers":[{"n":"Neymar","h":"€222M · Paris Saint-Germain · 2017"},{"n":"Kylian Mbappé","h":"€180M · Paris Saint-Germain · 2018"},{"n":"Ousmane Dembélé","h":"€148M · Barcelona · 2017"},{"n":"Alexander Isak","h":"€145M · Liverpool · 2025"},{"n":"Philippe Coutinho","h":"€135M · Barcelona · 2018"},{"n":"João Félix","h":"€127.2M · Atletico Madrid · 2019"},{"n":"Jude Bellingham","h":"€127M · Real Madrid · 2023"},{"n":"Florian Wirtz","h":"€125M · Liverpool · 2025"},{"n":"Enzo Fernández","h":"€121M · Chelsea · 2023"},{"n":"Eden Hazard","h":"€120.8M · Real Madrid · 2019"},{"n":"Antoine Griezmann","h":"€120M · Barcelona · 2019"},{"n":"Jack Grealish","h":"€117.5M · Manchester City · 2021"},{"n":"Cristiano Ronaldo","h":"€117M · Juventus · 2018"},{"n":"Declan Rice","h":"€116.6M · Arsenal · 2023"},{"n":"Moisés Caicedo","h":"€116M · Chelsea · 2023"},{"n":"Romelu Lukaku","h":"€113M · Chelsea · 2021"},{"n":"Paul Pogba","h":"€105M · Manchester United · 2016"},{"n":"Gareth Bale","h":"€101M · Real Madrid · 2013"},{"n":"Kai Havertz","h":"€100M · Chelsea · 2020"},{"n":"Antony","h":"€95M · Manchester United · 2022"},{"n":"Harry Kane","h":"€95M · Bayern Munich · 2023"},{"n":"Hugo Ekitiké","h":"€95M · Liverpool · 2025"},{"n":"Randal Kolo Muani","h":"€95M · Paris Saint-Germain · 2023"},{"n":"Gonzalo Higuaín","h":"€90M · Juventus · 2016"},{"n":"Josko Gvardiol","h":"€90M · Manchester City · 2023"},{"n":"Harry Maguire","h":"€87M · Manchester United · 2019"},{"n":"Frenkie de Jong","h":"€86M · Barcelona · 2019"},{"n":"Matthijs de Ligt","h":"€85.5M · Juventus · 2019"},{"n":"Dušan Vlahović","h":"€85.4M · Juventus · 2022"},{"n":"Darwin Núñez","h":"€85M · Liverpool · 2022"},{"n":"Jadon Sancho","h":"€85M · Manchester United · 2021"},{"n":"Virgil van Dijk","h":"€84.7M · Liverpool · 2018"},{"n":"Luis Suárez","h":"€81.7M · Barcelona · 2014"},{"n":"Arthur Melo","h":"€80.6M · Juventus · 2020"},{"n":"Wesley Fofana","h":"€80.4M · Chelsea · 2022"}]}</script>
+        </section>
+
+        <section data-wordle-format-switcher="true" aria-label="INSTANT-PLAY 6-FORMAT WORDLE SWITCHER" class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-background">INSTANT-PLAY 6-FORMAT WORDLE SWITCHER</h2>
+                <span class="font-mono text-[11px] text-accent uppercase tracking-wider">6 FORMATS · ZERO SIGN-UP</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <a href="/games/transfer_destination.html" data-wordle-format="transfer_destination" class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 border border-white/10 hover:border-accent/50 transition-colors group"><span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Career Path</span><span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-green leading-tight"><span>Transfer Destination</span><span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span></span></a>
+                <a href="/games/linem_up.html" data-wordle-format="linem_up" class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 border border-white/10 hover:border-accent/50 transition-colors group"><span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Missing XI</span><span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-lime leading-tight"><span>Lin'em Up</span><span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span></span></a>
+                <a href="/games/played_with.html" data-wordle-format="played_with" class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 border border-white/10 hover:border-accent/50 transition-colors group"><span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Teammates</span><span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-orange leading-tight"><span>Played With</span><span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span></span></a>
+                <a href="/games/top_transfers.html" data-wordle-format="top_transfers" class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 border border-white/10 hover:border-accent/50 transition-colors group"><span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Transfer Fees</span><span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-cyan leading-tight"><span>Top Transfers</span><span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span></span></a>
+                <a href="/games/this_and_that.html" data-wordle-format="this_and_that" class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 border border-white/10 hover:border-accent/50 transition-colors group"><span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Dual-Criteria Grid</span><span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-purple leading-tight"><span>This &amp; That</span><span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span></span></a>
+                <a href="/games/anyone_but.html" data-wordle-format="anyone_but" class="glass-card rounded-xl px-3 py-2.5 min-h-[44px] flex flex-col justify-between gap-0.5 border border-white/10 hover:border-accent/50 transition-colors group"><span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Inverse Trivia</span><span class="flex items-center justify-between gap-1 font-headline text-base italic uppercase fa-accent-pink leading-tight"><span>Anyone But</span><span class="material-symbols-outlined text-[15px] shrink-0 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span></span></a>
+            </div>
+        </section>
+        </div>
 
         <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
             <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">DIRECT ANSWER</div>
@@ -496,7 +581,8 @@
         <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/europa-league/">Europa League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/brasileirao/">Brasileirão Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/copa-libertadores/">Copa Libertadores Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script defer src="../../games/footy-i18n-shell.en.min.js?v=195"></script>
-    <script type="module" src="../../games/footy-shell.min.js?v=195"></script>
+    <script defer src="../../games/footy-i18n-shell.en.min.js?v=196"></script>
+    <script type="module" src="../../games/footy-shell.min.js?v=196"></script>
+    <script defer src="../../games/entity-micro-trivia.js?v=196"></script>
 </body>
 </html>
