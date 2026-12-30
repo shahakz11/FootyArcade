@@ -147,6 +147,7 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
         self.assertTrue(
             {
                 "'self'",
+                "https://playmaker-push-reminders.playmaker-best.workers.dev",
                 "https://push.playmaker.best",
                 "https://script.google.com",
                 "https://script.googleusercontent.com",

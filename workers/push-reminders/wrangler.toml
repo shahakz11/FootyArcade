@@ -1,10 +1,7 @@
 name = "playmaker-push-reminders"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
-
-routes = [
-  { pattern = "push.playmaker.best", custom_domain = true }
-]
+workers_dev = true
 
 [triggers]
 crons = ["*/15 * * * *"]

@@ -853,7 +853,12 @@ async function runTests() {
     const bar = h.document.getElementById('fa-push-status-bar');
     assert.ok(bar.classList.contains('is-active'));
     assert.ok(bar.innerHTML.includes('09:00 AM'));
-    assert.ok(h.fetchCalls.some((c) => c.url === 'https://push.playmaker.best/api/push/subscribe'));
+    assert.ok(
+      h.fetchCalls.some(
+        (c) =>
+          c.url === 'https://playmaker-push-reminders.playmaker-best.workers.dev/api/push/subscribe'
+      )
+    );
     assert.ok(
       h.gtagCalls.some(
         (c) => c.eventName === 'daily_reminder_push_enabled' && c.params.value === '09:00'
@@ -1018,7 +1023,10 @@ async function runTests() {
       assert.strictEqual(res.reason, 'unconfigured');
       assert.strictEqual(h.getRequestPermissionCalls(), 0, 'Must not prompt permission');
       const pushFetchCalls = h.fetchCalls.filter(
-        (c) => String(c.url).includes('/api/push/') || String(c.url).includes('push.playmaker.best')
+        (c) =>
+          String(c.url).includes('/api/push/') ||
+          String(c.url).includes('playmaker-push-reminders.playmaker-best.workers.dev') ||
+          String(c.url).includes('push.playmaker.best')
       );
       assert.strictEqual(pushFetchCalls.length, 0, 'Must not make failed push API requests');
 
@@ -1612,7 +1620,10 @@ async function runTests() {
       1,
       'enablePushReminders must call GET /api/push/config when local VAPID key is absent'
     );
-    assert.strictEqual(enableConfigCalls[0].url, 'https://push.playmaker.best/api/push/config');
+    assert.strictEqual(
+      enableConfigCalls[0].url,
+      'https://playmaker-push-reminders.playmaker-best.workers.dev/api/push/config'
+    );
     assert.ok(
       hEnable.fetchCalls.some((c) => String(c.url).endsWith('/api/push/subscribe')),
       'enablePushReminders must subscribe after hydrating key from /api/push/config'

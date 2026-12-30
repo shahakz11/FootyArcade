@@ -7,7 +7,7 @@ import { runtimeState } from './state.js';
 
 export const REMINDER_PREFS_STORAGE_KEY = 'footy_v2_reminder_prefs';
 export const DEFAULT_REMINDER_TIME = '09:00';
-export const PUSH_API_ORIGIN = 'https://push.playmaker.best';
+export const PUSH_API_ORIGIN = 'https://playmaker-push-reminders.playmaker-best.workers.dev';
 export const PUSH_FETCH_TIMEOUT_MS = 8000;
 // Public VAPID applicationServerKey (base64url-encoded 65-byte uncompressed P-256 point).
 // Must be injected at build time (PLAYMAKER_VAPID_PUBLIC_KEY), runtime (window.__FA_VAPID_PUBLIC_KEY__),

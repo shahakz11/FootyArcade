@@ -130,9 +130,12 @@ function checkPushConfig({
   const firebaseJsonPath = path.join(repoRoot, 'firebase.json');
   if (fs.existsSync(firebaseJsonPath)) {
     const firebaseRaw = fs.readFileSync(firebaseJsonPath, 'utf8');
-    if (!firebaseRaw.includes('https://push.playmaker.best')) {
+    if (
+      !firebaseRaw.includes('https://playmaker-push-reminders.playmaker-best.workers.dev') &&
+      !firebaseRaw.includes('https://push.playmaker.best')
+    ) {
       errors.push(
-        'firebase.json must keep https://push.playmaker.best in the connect-src CSP directive.'
+        'firebase.json must keep https://playmaker-push-reminders.playmaker-best.workers.dev in the connect-src CSP directive.'
       );
     }
   }
@@ -158,9 +161,9 @@ function checkPushConfig({
           'workers/push-reminders/wrangler.toml must declare [[d1_databases]] with binding = "PUSH_DB".'
         );
       }
-      if (!toml.includes('push.playmaker.best')) {
+      if (!/^\s*workers_dev\s*=\s*true\b/m.test(toml) && !toml.includes('push.playmaker.best')) {
         errors.push(
-          'workers/push-reminders/wrangler.toml must bind the push.playmaker.best custom domain.'
+          'workers/push-reminders/wrangler.toml must enable workers_dev = true or bind the push.playmaker.best custom domain.'
         );
       }
     }
