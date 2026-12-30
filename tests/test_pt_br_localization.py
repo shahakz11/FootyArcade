@@ -48,6 +48,14 @@ PT_SUPPORT_PAGES = (
 )
 
 PT_HUB_PAGES = (
+    "pt/ligas/premier-league/index.html",
+    "pt/ligas/la-liga/index.html",
+    "pt/ligas/champions-league/index.html",
+    "pt/ligas/serie-a/index.html",
+    "pt/ligas/bundesliga/index.html",
+    "pt/ligas/ligue-1/index.html",
+    "pt/ligas/copa-do-mundo/index.html",
+    "pt/ligas/europa-league/index.html",
     "pt/ligas/brasileirao/index.html",
     "pt/ligas/copa-libertadores/index.html",
     "pt/selecoes/brasil/index.html",
@@ -490,6 +498,51 @@ class TestPtBrLocalization(unittest.TestCase):
         pc_html = (REPO_ROOT / "pt" / "games" / "player_chain.html").read_text(encoding="utf-8")
         self.assertNotIn("Type player name", pc_html)
         self.assertNotIn("Search player", pc_html)
+
+    def test_inline_route_prefetch_synced_across_templates_and_game_pages(self) -> None:
+        """All 12 templates and all EN/ES/PT game HTML pages must embed the current footy-route-prefetch.min.js without stale regex drift."""
+        expected_min = (
+            (REPO_ROOT / "games" / "footy-route-prefetch.min.js")
+            .read_text(encoding="utf-8")
+            .strip()
+        )
+        self.assertIn("copa-do-mundo", expected_min)
+        self.assertNotIn("(?:es\\/)?games", expected_min)
+
+        prefetch_tag_re = re.compile(
+            r"<script\s+data-footy-route-prefetch>([\s\S]*?)</script>", re.I
+        )
+        templates = sorted((REPO_ROOT / "templates").glob("*_template.html"))
+        self.assertEqual(len(templates), 12)
+
+        target_files = list(templates)
+        for game_dir in (
+            REPO_ROOT / "games",
+            REPO_ROOT / "es" / "games",
+            REPO_ROOT / "pt" / "games",
+        ):
+            target_files.extend(sorted(game_dir.glob("*.html")))
+
+        self.assertGreater(len(target_files), 100)
+        drifted: list[str] = []
+        missing: list[str] = []
+        for html_file in target_files:
+            content = html_file.read_text(encoding="utf-8")
+            m = prefetch_tag_re.search(content)
+            rel = html_file.relative_to(REPO_ROOT).as_posix()
+            if not m:
+                missing.append(rel)
+                continue
+            embedded = m.group(1).strip()
+            if embedded != expected_min or "(?:es\\/)?games" in embedded:
+                drifted.append(rel)
+
+        self.assertEqual(missing, [], f"Missing data-footy-route-prefetch in: {missing[:10]}")
+        self.assertEqual(
+            drifted,
+            [],
+            f"Stale data-footy-route-prefetch inline script detected in {len(drifted)} files: {drifted[:10]}",
+        )
 
 
 if __name__ == "__main__":

@@ -54,10 +54,9 @@ function queryContainerFocusables(container, itemSelector) {
   }
 }
 
-export function moveFocusSafely(target, fallbackSelectors) {
+export function moveFocusSafely(target, fallbackSelectors = ['#guess-input']) {
   const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-  const fallbacks = fallbackSelectors === undefined ? ['#guess-input'] : toArr(fallbackSelectors);
-  for (const cand of [...toArr(target), ...fallbacks]) {
+  for (const cand of [...toArr(target), ...toArr(fallbackSelectors)]) {
     const el = resolveFocusElement(cand);
     if (el && isElementFocusableTarget(el) && focusSafely(el)) return el;
   }
@@ -71,36 +70,34 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   const resolvedTrigger = resolveFocusElement(triggerEl);
   const resolvedContainer = resolveFocusElement(opts.container);
   const activeBefore = doc?.activeElement || null;
-  const tryFocus = (el) => !!(el && moveFocusSafely(el, []));
-  const isNonRoot = (el) => !!(el && el !== doc.body && el !== doc.documentElement);
+  const tryFocus = (el) => el && moveFocusSafely(el, []);
+  const isNonRoot = (el) => el && el !== doc.body && el !== doc.documentElement;
 
-  const triggerHeldFocus = !!(
-    resolvedTrigger &&
-    activeBefore &&
-    (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
-  );
-  const containerHeldFocus = !!(
-    resolvedContainer &&
-    isNonRoot(activeBefore) &&
-    resolvedContainer.contains?.(activeBefore)
-  );
-  if (!opts.force && !triggerHeldFocus && !containerHeldFocus) return mutationFn();
+  if (
+    !opts.force &&
+    !(
+      resolvedTrigger &&
+      activeBefore &&
+      (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
+    ) &&
+    !(resolvedContainer && isNonRoot(activeBefore) && resolvedContainer.contains?.(activeBefore))
+  )
+    return mutationFn();
 
   let prevIndex = -1;
-  let nextSiblingEl = null;
-  let prevSiblingEl = null;
+  let nextSiblingEl;
+  let prevSiblingEl;
 
   if (resolvedContainer) {
     const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
     const needle = resolvedTrigger || activeBefore;
     prevIndex = preList.indexOf(needle);
-    if (prevIndex === -1 && activeBefore && activeBefore !== needle)
+    if (prevIndex < 0 && activeBefore && activeBefore !== needle)
       prevIndex = preList.indexOf(activeBefore);
-    if (prevIndex === -1 && needle)
-      prevIndex = preList.findIndex((item) => item.contains?.(needle));
+    if (prevIndex < 0 && needle) prevIndex = preList.findIndex((item) => item.contains?.(needle));
     if (prevIndex >= 0) {
-      nextSiblingEl = preList[prevIndex + 1] || null;
-      prevSiblingEl = preList[prevIndex - 1] || null;
+      nextSiblingEl = preList[prevIndex + 1];
+      prevSiblingEl = preList[prevIndex - 1];
     }
   }
 
@@ -117,11 +114,8 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   )
     return result;
 
-  if (opts.preferredTarget) {
-    const preferred =
-      typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
-    if (tryFocus(preferred)) return result;
-  }
+  const pref = opts.preferredTarget;
+  if (pref && tryFocus(typeof pref === 'function' ? pref() : pref)) return result;
 
   const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
   if (postContainer) {
