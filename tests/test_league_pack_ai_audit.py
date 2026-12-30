@@ -56,18 +56,26 @@ class TestLeaguePackAiAuditSampling(unittest.TestCase):
     def test_high_dispute_league_packs_receive_priority_weight(self):
         high_set = set(vdp.HIGH_DISPUTE_LEAGUE_PACKS)
         std_set = set(vdp.STANDARD_LEAGUE_PACKS)
+        expected_high = len(high_set) * vdp.HIGH_DISPUTE_LEAGUE_WEIGHT
+        expected_std = len(std_set) * vdp.STANDARD_LEAGUE_WEIGHT
+        cycle_size = expected_high + expected_std
 
-        # Over a 12-item batch (exact 1 cycle: 4*2 high + 4*1 standard)
+        # Over 1 exact cycle (4*2 high + 6*1 standard = 14)
+        sample_cycle, _ = vdp.select_league_pack_sample(cycle_size, seed_key="2026-12-29")
+        high_count_cycle = sum(1 for r in sample_cycle if r["league_slug"] in high_set)
+        std_count_cycle = sum(1 for r in sample_cycle if r["league_slug"] in std_set)
+        self.assertEqual(high_count_cycle, expected_high)
+        self.assertEqual(std_count_cycle, expected_std)
+
+        # Over the default 12-item batch, high-dispute packs receive a strict majority (>= 7 of 12)
         sample_12, _ = vdp.select_league_pack_sample(12, seed_key="2026-12-29")
         high_count_12 = sum(1 for r in sample_12 if r["league_slug"] in high_set)
-        std_count_12 = sum(1 for r in sample_12 if r["league_slug"] in std_set)
-        self.assertEqual(high_count_12, 8)
-        self.assertEqual(std_count_12, 4)
+        self.assertGreaterEqual(high_count_12, 7)
 
-        # Over a 10-item batch, high-dispute packs still get majority (>= 6 of 10)
+        # Over a 10-item batch, high-dispute packs still get at least half (>= 5 of 10)
         sample_10, _ = vdp.select_league_pack_sample(10, seed_key="2026-12-29")
         high_count_10 = sum(1 for r in sample_10 if r["league_slug"] in high_set)
-        self.assertGreaterEqual(high_count_10, 6)
+        self.assertGreaterEqual(high_count_10, 5)
         # Mode diversity: proportional interleaving spans multiple game modes
         distinct_modes = {r["game_id"] for r in sample_10}
         self.assertGreaterEqual(len(distinct_modes), 5)
