@@ -105,6 +105,17 @@ FootyUI.bootGamePermalink(
     // FootyUI Controller Instances
     let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
 
+    function getLocalizedTableLabel(tbl) {
+      if (!tbl) return '';
+      const activeLang =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function'
+          ? FootyI18n.getLang()
+          : 'en';
+      if (activeLang === 'pt' && tbl.label_pt) return tbl.label_pt;
+      if (activeLang === 'es' && tbl.label_es) return tbl.label_es;
+      return tbl.label || '';
+    }
+
     const persistence = FootyEngineKit.createPersistenceLifecycle({
       storage: () => storage,
       gameId: GAME_ID,
@@ -127,7 +138,7 @@ FootyUI.bootGamePermalink(
           wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getAll() : [],
           tables: (activeGameData.tables || []).map((t) => {
             const entry = {
-              label: t.label,
+              label: getLocalizedTableLabel(t),
               answers: t.answers,
             };
             if (Array.isArray(t.answer_player_ids)) {
@@ -418,11 +429,12 @@ FootyUI.bootGamePermalink(
         const header = document.createElement('div');
         header.className = 'flex items-start justify-between gap-2 border-b border-white/5 pb-3';
 
+        const localizedLabel = getLocalizedTableLabel(tbl);
         const titleWrap = document.createElement('div');
         titleWrap.className = 'pr-2';
         const heading = document.createElement('h3');
         heading.className = 'font-title text-sm sm:text-base font-bold text-white leading-tight';
-        heading.textContent = tbl.label || '';
+        heading.textContent = localizedLabel;
         titleWrap.appendChild(heading);
 
         const counter = document.createElement('span');
@@ -565,8 +577,8 @@ FootyUI.bootGamePermalink(
 
             const slotHintAria =
               typeof FootyI18n !== 'undefined'
-                ? FootyI18n.t('slot_hint_aria', { label: tbl.label || '', num: sIdx + 1 })
-                : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
+                ? FootyI18n.t('slot_hint_aria', { label: localizedLabel, num: sIdx + 1 })
+                : `Reveal hint for ${localizedLabel} slot #${sIdx + 1}`;
             const hintBtn = document.createElement('button');
             hintBtn.type = 'button';
             hintBtn.className =
@@ -1535,7 +1547,7 @@ FootyUI.bootGamePermalink(
               slotKey: String(idx),
               name,
               weight: w,
-              label: tbl.label || '',
+              label: getLocalizedTableLabel(tbl),
               candidates: answers,
               weightStr: tbl.rarity_weights,
               buckets,
@@ -1614,7 +1626,7 @@ FootyUI.bootGamePermalink(
         wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getAll() : [],
         tables: (activeGameData.tables || []).map((t) => {
           const entry = {
-            label: t.label,
+            label: getLocalizedTableLabel(t),
             answers: t.answers,
           };
           if (Array.isArray(t.answer_player_ids)) {

@@ -454,7 +454,10 @@
         </section>
 
         <section id="explora-ligas" aria-labelledby="pt-latam-heading" class="space-y-4">
-            <h2 id="pt-latam-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">COMPETIÇÕES DA AMÉRICA DO SUL</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 id="pt-latam-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">COMPETIÇÕES DA AMÉRICA DO SUL E DO MUNDO</h2>
+                <a href="/pt/ligas/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Todas as ligas →</a>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <a href="/pt/ligas/brasileirao/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/40 transition-colors flex flex-col justify-between gap-3 group">
                     <div class="space-y-1.5">
@@ -473,10 +476,34 @@
                     <span class="font-mono text-xs uppercase tracking-wider text-accent font-bold">Explorar hub →</span>
                 </a>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <a href="/pt/ligas/copa-do-mundo/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Copa do Mundo</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Liga dos Campeões</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Premier League</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">La Liga</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+            </div>
         </section>
 
         <section id="explora-entidades" aria-labelledby="pt-lusophone-heading" class="space-y-4">
-            <h2 id="pt-lusophone-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">SELEÇÕES E CLUBES LUSÓFONOS</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 id="pt-lusophone-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">SELEÇÕES E CLUBES LUSÓFONOS</h2>
+                <div class="flex flex-wrap items-center gap-4">
+                    <a href="/pt/clubes/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Todos os clubes →</a>
+                    <a href="/pt/selecoes/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Todas as seleções →</a>
+                </div>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <a href="/pt/selecoes/brasil/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
                     <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Seleção Brasileira (5★)</span>
@@ -504,6 +531,30 @@
                 </a>
                 <a href="/pt/clubes/sporting-cp/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
                     <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Sporting CP</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+            </div>
+        </section>
+
+        <section id="explora-guias" aria-labelledby="pt-guides-heading" class="glass-card rounded-2xl p-6 border border-white/10 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 id="pt-guides-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">GUIAS E WORDLE DE FUTEBOL EM PORTUGUÊS</h2>
+                <a href="/pt/guias/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Todos os guias →</a>
+            </div>
+            <p class="font-body text-sm text-on-surface-variant leading-relaxed">
+                O Playmaker reúne 12 jogos diários estilo Wordle de futebol em português do Brasil — de transferências recordes em euros (€) e artilheiros até grades de clubes, escalações históricas e duelos de 2 jogadores — 100% grátis no navegador e verificados no Transfermarkt até junho de 2026.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <a href="/pt/guias/jogos-wordle-futebol/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Jogos Wordle de Futebol</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/guias/como-jogar/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Como Jogar Playmaker</span>
+                    <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
+                </a>
+                <a href="/pt/guias/alternativas-trivia-futebol-diaria/" class="glass-card rounded-xl px-4 py-3.5 border border-white/10 hover:border-accent/40 transition-colors flex items-center justify-between gap-2 group">
+                    <span class="font-title text-sm font-bold text-on-background group-hover:text-accent transition-colors">Alternativas ao Futebol 11</span>
                     <span class="font-mono text-xs text-accent" aria-hidden="true">→</span>
                 </a>
             </div>

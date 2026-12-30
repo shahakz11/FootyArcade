@@ -2127,8 +2127,13 @@ def _verify_pt_pilot_and_latam_hubs(
 
     for required_pt_ptr in (
         f"{SITE_URL}/pt/",
+        f"{SITE_URL}/pt/ligas/",
+        f"{SITE_URL}/pt/clubes/",
+        f"{SITE_URL}/pt/selecoes/",
+        f"{SITE_URL}/pt/guias/",
         f"{SITE_URL}/pt/ligas/brasileirao/",
         f"{SITE_URL}/pt/ligas/copa-libertadores/",
+        f"{SITE_URL}/pt/ligas/copa-do-mundo/",
     ):
         if llms_text and required_pt_ptr not in llms_text:
             errors.append(f"dist/llms.txt missing PT-BR pilot pointer: {required_pt_ptr}")
@@ -2197,6 +2202,58 @@ def _verify_pt_pilot_and_latam_hubs(
                             errors.append(
                                 f"PT-BR pilot og:image exceeds 150 KB ({og_file.stat().st_size} bytes): {og_rel}"
                             )
+
+    # Verify LatAm hubs (brasileirao, copa-libertadores across EN/ES/PT) emit >=600 article words,
+    # 5 FAQs, 15-question Quiz schema, and localized ItemList.name.
+    for cfg in LATAM_LEAGUE_CONFIGS:
+        for lang_code, rel_path in (
+            ("en", cfg["en_path"]),
+            ("es", cfg["es_path"]),
+            ("pt", cfg["pt_path"]),
+        ):
+            page_file = _dist_file_for_route(rel_path)
+            if not page_file.is_file():
+                continue
+            html_text = page_file.read_text(encoding="utf-8", errors="ignore")
+            if '<script type="application/ld+json">' not in html_text:
+                continue
+            arts = re.findall(r"<article\b[^>]*>(.*?)</article>", html_text, flags=re.DOTALL)
+            art_words = len(re.findall(r"\S+", re.sub(r"<[^>]+>", " ", " ".join(arts))))
+            if art_words < 600:
+                errors.append(f"LatAm hub below 600 article words ({art_words}): {rel_path}")
+            faq_count = 0
+            quiz_count = 0
+            itemlist_name = ""
+            for block in re.findall(
+                r'<script type="application/ld\+json">(.*?)</script>',
+                html_text,
+                flags=re.DOTALL,
+            ):
+                try:
+                    data = json.loads(block)
+                except ValueError:
+                    continue
+                nodes = data.get("@graph", [data]) if isinstance(data, dict) else data
+                for node in nodes:
+                    if not isinstance(node, dict):
+                        continue
+                    ntype = node.get("@type")
+                    if ntype == "FAQPage":
+                        faq_count = len(node.get("mainEntity", []))
+                    elif ntype == "Quiz":
+                        quiz_count = len(node.get("hasPart", []))
+                    elif ntype == "ItemList":
+                        itemlist_name = str(node.get("name", ""))
+            if faq_count < 5:
+                errors.append(f"LatAm hub missing 5 FAQPage entries ({faq_count}): {rel_path}")
+            if quiz_count < 15:
+                errors.append(
+                    f"LatAm hub missing 15-question Quiz schema ({quiz_count}): {rel_path}"
+                )
+            if lang_code in ("es", "pt") and "Trivia Games" in itemlist_name:
+                errors.append(
+                    f"LatAm hub leaks English ItemList.name '{itemlist_name}': {rel_path}"
+                )
 
     # Validate all PT-BR today pages and 7-day archive pages (_d1 through _d7) for existence,
     # lang="pt-BR", and zero English UI chrome leaks.

@@ -154,9 +154,9 @@ def validate_ruleset_spec(
         errors.append("'required_status_checks' rule must define a 'parameters' object.")
         return errors
 
-    if params.get("strict_required_status_checks_policy") is not True:
+    if not isinstance(params.get("strict_required_status_checks_policy"), bool):
         errors.append(
-            "'required_status_checks.parameters.strict_required_status_checks_policy' must be true."
+            "'required_status_checks.parameters.strict_required_status_checks_policy' must be a boolean."
         )
 
     checks = params.get("required_status_checks")

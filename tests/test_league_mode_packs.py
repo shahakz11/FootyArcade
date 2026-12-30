@@ -342,6 +342,23 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         self.assertTrue(data.get("excluded_player"))
                         tables = data.get("tables", [])
                         self.assertGreater(len(tables), 0)
+                        for t_idx, tbl in enumerate(tables, start=1):
+                            en_label = str(tbl.get("label", "")).strip()
+                            self.assertTrue(
+                                en_label,
+                                f"{slug}/anyone_but puzzle {entry.get('puzzle_num')} table {t_idx} missing label",
+                            )
+                            for loc_field in ("label_es", "label_pt"):
+                                loc_val = str(tbl.get(loc_field, "")).strip()
+                                self.assertTrue(
+                                    loc_val,
+                                    f"{slug}/anyone_but puzzle {entry.get('puzzle_num')} table {t_idx} missing non-empty {loc_field}",
+                                )
+                                self.assertNotEqual(
+                                    loc_val,
+                                    en_label,
+                                    f"{slug}/anyone_but puzzle {entry.get('puzzle_num')} table {t_idx} {loc_field} was not localized from label: {en_label!r}",
+                                )
                         if is_intl:
                             ab_hits = sum(
                                 1
@@ -2294,6 +2311,193 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             data = packs["premier-league"][0]["data"]
             self.assertEqual(data["statement_a_pt"], "Atuou pelo Arsenal (override)")
             self.assertEqual(data["statement_b_pt"], "Jogou pelo Chelsea")
+
+    def test_anyone_but_pack_loader_emits_localized_labels_and_prefers_csv_overrides(self):
+        import csv
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "daily_anyone_but_games.csv"
+            fieldnames = [
+                "game_day",
+                "excluded_player",
+                "excluded_player_id",
+                "total_tables",
+                "table_number",
+                "table_label",
+                "table_label_es",
+                "table_label_pt",
+                "answers",
+                "answer_player_ids",
+            ]
+            with csv_path.open("w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": "1",
+                        "excluded_player": "Thierry Henry",
+                        "excluded_player_id": "3207",
+                        "total_tables": "2",
+                        "table_number": "1",
+                        "table_label": "Played for BOTH Arsenal & Chelsea",
+                        "table_label_es": "Override ES Arsenal & Chelsea",
+                        "table_label_pt": "",
+                        "answers": json.dumps(["Ashley Cole"]),
+                        "answer_player_ids": json.dumps([3182]),
+                    }
+                )
+                writer.writerow(
+                    {
+                        "game_day": "1",
+                        "excluded_player": "Thierry Henry",
+                        "excluded_player_id": "3207",
+                        "total_tables": "2",
+                        "table_number": "2",
+                        "table_label": "French who played for Arsenal",
+                        "table_label_es": "",
+                        "table_label_pt": "",
+                        "answers": json.dumps(["Robert Pires"]),
+                        "answer_player_ids": json.dumps([3185]),
+                    }
+                )
+            cfg = [
+                {
+                    "slug": "premier-league",
+                    "hub_type": "domestic",
+                    "transfer_clubs": ["Arsenal", "Chelsea"],
+                }
+            ]
+            alias_map: dict[str, str] = {}
+            matcher = build_league_packs._build_club_matcher(["Arsenal", "Chelsea"], alias_map)
+            packs = build_league_packs._load_anyone_but_packs(
+                tmpdir,
+                cfg,
+                alias_map,
+                {"premier-league": matcher},
+                max_per_league=10,
+            )
+            self.assertEqual(len(packs["premier-league"]), 1)
+            tables = packs["premier-league"][0]["data"]["tables"]
+            self.assertEqual(len(tables), 2)
+            self.assertEqual(tables[0]["label"], "Played for BOTH Arsenal & Chelsea")
+            self.assertEqual(tables[0]["label_es"], "Override ES Arsenal & Chelsea")
+            self.assertEqual(tables[0]["label_pt"], "Jogou tanto por Arsenal quanto por Chelsea")
+            self.assertEqual(tables[1]["label_es"], "Francés que jugó en Arsenal")
+            self.assertEqual(tables[1]["label_pt"], "Francês que jogou por Arsenal")
+
+    def test_build_league_mode_pages_supports_pt_statements(self):
+        from scripts import build_league_mode_pages
+
+        _, _, rows_pt = build_league_mode_pages._build_mode_record_table(
+            str(REPO_ROOT),
+            "premier-league",
+            "this_and_that",
+            {},
+            is_es=False,
+            lang="pt",
+        )
+        self.assertGreater(len(rows_pt), 0)
+        first_a, first_b, _, _ = rows_pt[0]
+        self.assertFalse(
+            first_a.startswith("Played for "), f"Expected PT statement_a, got {first_a!r}"
+        )
+        self.assertFalse(
+            first_b.startswith("Played for "), f"Expected PT statement_b, got {first_b!r}"
+        )
+
+        _, factoids_pt = build_league_mode_pages._build_verified_factoids(
+            str(REPO_ROOT),
+            "premier-league",
+            "this_and_that",
+            {},
+            is_es=False,
+            lang="pt",
+        )
+        self.assertGreater(len(factoids_pt), 0)
+        self.assertTrue(
+            any("Jogou pelo " in f or "Representou " in f or "Venceu " in f for f in factoids_pt),
+            f"Expected PT statement criteria in factoids: {factoids_pt}",
+        )
+
+    def test_migrate_canonical_clubs_refreshes_es_and_pt_pack_fields(self):
+        import tempfile
+
+        from scripts import migrate_canonical_clubs
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ab_dir = Path(tmpdir) / "games" / "league-packs" / "premier-league" / "anyone_but"
+            tt_dir = Path(tmpdir) / "games" / "league-packs" / "premier-league" / "this_and_that"
+            ab_dir.mkdir(parents=True)
+            tt_dir.mkdir(parents=True)
+
+            ab_file = ab_dir / "c0.json"
+            ab_file.write_text(
+                json.dumps(
+                    {
+                        "puzzles": [
+                            {
+                                "id": "ab-1",
+                                "puzzle_num": 1,
+                                "data": {
+                                    "tables": [
+                                        {
+                                            "label": "Played for BOTH Man Utd & Arsenal",
+                                            "label_es": "Jugó tanto en Man Utd como en Arsenal",
+                                            "label_pt": "Jogou tanto por Man Utd quanto por Arsenal",
+                                            "answers": ["Robin van Persie"],
+                                        }
+                                    ]
+                                },
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            tt_file = tt_dir / "c0.json"
+            tt_file.write_text(
+                json.dumps(
+                    {
+                        "puzzles": [
+                            {
+                                "id": "tt-1",
+                                "puzzle_num": 1,
+                                "data": {
+                                    "statement_a": "Played for Man Utd",
+                                    "statement_b": "Played for Arsenal",
+                                    "statement_a_es": "Jugó en el Man Utd",
+                                    "statement_b_es": "Jugó en el Arsenal",
+                                    "statement_a_pt": "Jogou pelo Man Utd",
+                                    "statement_b_pt": "Jogou pelo Arsenal",
+                                },
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            alias_map = {"Man Utd": "Manchester United"}
+            norm_alias_map = {"man utd": "Manchester United"}
+            replaced: dict[str, set[str]] = {}
+            migrate_canonical_clubs.migrate_league_packs(
+                tmpdir, set(), alias_map, norm_alias_map, replaced, dry_run=False
+            )
+
+            ab_after = json.loads(ab_file.read_text(encoding="utf-8"))
+            tbl = ab_after["puzzles"][0]["data"]["tables"][0]
+            self.assertEqual(tbl["label"], "Played for BOTH Manchester United & Arsenal")
+            self.assertEqual(tbl["label_es"], "Jugó tanto en Manchester United como en Arsenal")
+            self.assertEqual(
+                tbl["label_pt"], "Jogou tanto por Manchester United quanto por Arsenal"
+            )
+
+            tt_after = json.loads(tt_file.read_text(encoding="utf-8"))
+            tdata = tt_after["puzzles"][0]["data"]
+            self.assertEqual(tdata["statement_a"], "Played for Manchester United")
+            self.assertEqual(tdata["statement_a_es"], "Jugó en el Manchester United")
+            self.assertEqual(tdata["statement_a_pt"], "Jogou pelo Manchester United")
 
 
 if __name__ == "__main__":
