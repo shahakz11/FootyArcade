@@ -458,7 +458,7 @@ FootyUI.bootGamePermalink(
       for (let i = 0; i < totalPlayers; i++) {
         revealCard(i);
       }
-      markAnswerCards(didPnpSolve ? 'won' : 'lost');
+      markAnswerCards(didPnpSolve ? 'won' : 'lost', { isNew: didPnpSolve });
       renderPnpAnswerBanner();
     }
 
@@ -642,7 +642,7 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function markAnswerCards(outcome) {
+    function markAnswerCards(outcome, { isNew = false } = {}) {
       for (let i = 0; i < totalPlayers; i++) {
         const revealedEl = document.getElementById(`card-revealed-${i}`);
         if (!revealedEl) continue;
@@ -651,6 +651,9 @@ FootyUI.bootGamePermalink(
 
         if (outcome === 'won') {
           revealedEl.classList.add('answer-revealed');
+          if (isNew) {
+            revealedEl.classList.add('fa-reveal-hero');
+          }
         } else {
           revealedEl.classList.add('answer-missed');
         }
@@ -945,7 +948,7 @@ FootyUI.bootGamePermalink(
 
       // Reveal all remaining cards
       for (let i = revealedCount; i < totalPlayers; i++) revealCard(i);
-      setTimeout(() => markAnswerCards(won ? 'won' : 'lost'), 600);
+      setTimeout(() => markAnswerCards(won ? 'won' : 'lost', { isNew: won }), 600);
 
       document.getElementById('fa-guess-panel').style.display = 'none';
 
