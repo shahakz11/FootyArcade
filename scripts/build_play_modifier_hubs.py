@@ -44,11 +44,11 @@ PLAY_MODIFIER_CONFIGS = [
         "slug_by_locale": {
             "en": "pass-and-play",
             "es": "pasa-y-juega",
-            "pt": "pasa-e-joga",
+            "pt": "passa-e-joga",
         },
         "en_path": f"{get_locale_route('en', 'play', '/play')}/pass-and-play/",
         "es_path": f"{get_locale_route('es', 'play', '/es/jugar')}/pasa-y-juega/",
-        "pt_path": f"{get_locale_route('pt', 'play', '/pt/jogar')}/pasa-e-joga/",
+        "pt_path": f"{get_locale_route('pt', 'play', '/pt/jogar')}/passa-e-joga/",
         "accent": "#10b981",
         "icon": "group",
         "name_en": "Pass & Play (2-Player)",

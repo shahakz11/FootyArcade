@@ -783,6 +783,26 @@
         "type": 301
       },
       {
+        "source": "/pt/jogar",
+        "destination": "/pt/jogar/passa-e-joga/",
+        "type": 301
+      },
+      {
+        "source": "/pt/jogar/",
+        "destination": "/pt/jogar/passa-e-joga/",
+        "type": 301
+      },
+      {
+        "source": "/pt/jogar/pasa-e-joga",
+        "destination": "/pt/jogar/passa-e-joga/",
+        "type": 301
+      },
+      {
+        "source": "/pt/jogar/pasa-e-joga/",
+        "destination": "/pt/jogar/passa-e-joga/",
+        "type": 301
+      },
+      {
         "source": "/games/top_transfers",
         "destination": "/games/top_transfers.html",
         "type": 301
@@ -970,6 +990,116 @@
       {
         "source": "/pt/ligas/world-cup/",
         "destination": "/pt/ligas/copa-do-mundo/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/artilheiros",
+        "destination": "/pt/ligas/copa-do-mundo/artilheiros/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/artilheiros/",
+        "destination": "/pt/ligas/copa-do-mundo/artilheiros/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/cadeia-de-jogadores",
+        "destination": "/pt/ligas/copa-do-mundo/cadeia-de-jogadores/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/cadeia-de-jogadores/",
+        "destination": "/pt/ligas/copa-do-mundo/cadeia-de-jogadores/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/companheiros",
+        "destination": "/pt/ligas/copa-do-mundo/companheiros/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/companheiros/",
+        "destination": "/pt/ligas/copa-do-mundo/companheiros/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/destino-da-transferencia",
+        "destination": "/pt/ligas/copa-do-mundo/destino-da-transferencia/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/destino-da-transferencia/",
+        "destination": "/pt/ligas/copa-do-mundo/destino-da-transferencia/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/escalacao",
+        "destination": "/pt/ligas/copa-do-mundo/escalacao/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/escalacao/",
+        "destination": "/pt/ligas/copa-do-mundo/escalacao/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/isso-e-aquilo",
+        "destination": "/pt/ligas/copa-do-mundo/isso-e-aquilo/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/isso-e-aquilo/",
+        "destination": "/pt/ligas/copa-do-mundo/isso-e-aquilo/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/jogou-com",
+        "destination": "/pt/ligas/copa-do-mundo/jogou-com/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/jogou-com/",
+        "destination": "/pt/ligas/copa-do-mundo/jogou-com/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/mais-ou-menos",
+        "destination": "/pt/ligas/copa-do-mundo/mais-ou-menos/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/mais-ou-menos/",
+        "destination": "/pt/ligas/copa-do-mundo/mais-ou-menos/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/passaporte-fc",
+        "destination": "/pt/ligas/copa-do-mundo/passaporte-fc/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/passaporte-fc/",
+        "destination": "/pt/ligas/copa-do-mundo/passaporte-fc/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/qualquer-um-menos",
+        "destination": "/pt/ligas/copa-do-mundo/qualquer-um-menos/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/qualquer-um-menos/",
+        "destination": "/pt/ligas/copa-do-mundo/qualquer-um-menos/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/top-transferencias",
+        "destination": "/pt/ligas/copa-do-mundo/top-transferencias/",
+        "type": 301
+      },
+      {
+        "source": "/pt/ligas/world-cup/top-transferencias/",
+        "destination": "/pt/ligas/copa-do-mundo/top-transferencias/",
         "type": 301
       },
       {
