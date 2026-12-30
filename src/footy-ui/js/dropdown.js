@@ -485,17 +485,15 @@ export function FootyDropdown(cfg) {
 
     if (obj) {
       const rawNat = getNat(item);
-      Object.assign(item, {
-        _fi: true,
-        _rl: rawLabel,
-        _nc: normCleanLabel,
-        _nl: normLabel,
-        _w: words,
-        _a: aliasObjs,
-        _v: value,
-        _ck: rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '',
-        _r: typeof rank === 'number' ? rank : 0,
-      });
+      item._fi = true;
+      item._rl = rawLabel;
+      item._nc = normCleanLabel;
+      item._nl = normLabel;
+      item._w = words;
+      item._a = aliasObjs;
+      item._v = value;
+      item._ck = rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '';
+      item._r = typeof rank === 'number' ? rank : 0;
     }
     return item;
   }
@@ -715,20 +713,17 @@ export function FootyDropdown(cfg) {
       if (!matches) return;
 
       const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(
-        mkEntry(it, obj, rawLabel, normCleanLabel, itemRank, matchedAlias)
-      );
+      const entry = {
+        item: it,
+        v: obj ? it._v : 0,
+        n: normCleanLabel.length,
+        r: itemRank,
+        nl: normCleanLabel,
+        l: rawLabel,
+        ma: matchedAlias,
+      };
+      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
     }
-    const mkEntry = (item, obj, l, nl, r, ma, ed) => ({
-      item,
-      v: obj ? item._v : 0,
-      n: nl.length,
-      r,
-      nl,
-      l,
-      ma,
-      ed,
-    });
 
     const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
     let tColdStart = 0;
@@ -876,7 +871,16 @@ export function FootyDropdown(cfg) {
 
         if (bestDist <= maxDist) {
           matchedItemsSet.add(it);
-          tier4.push(mkEntry(it, obj, rawLabel, normCleanLabel, itemRank, matchedAlias, bestDist));
+          tier4.push({
+            item: it,
+            ed: bestDist,
+            v: obj ? it._v : 0,
+            n: normCleanLabel.length,
+            r: itemRank,
+            nl: normCleanLabel,
+            l: rawLabel,
+            ma: matchedAlias,
+          });
         }
       };
 
