@@ -285,15 +285,16 @@ export function getActiveGameMetadata() {
     leagueId = bodySlug || normalizeLeagueId(stripQH(path).match(LEAGUE_PATH_RE)?.[1]);
   }
 
-  let puzzleNum = +(
-    ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/)?.[1] ||
-    path.match(/_p(\d+)\.html$/)?.[1] ||
-    0
-  );
+  const permNum = +(path.match(/_p(\d+)\.html$/)?.[1] || 0);
+  let puzzleNum = +(($id('puzzle-badge')?.textContent || '').match(/#(\d+)/)?.[1] || permNum || 0);
   let puzzleId = 0;
   if (win) {
     puzzleNum = win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER < 'u' ? PUZZLE_NUMBER : puzzleNum);
     puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID < 'u' ? PUZZLE_ID : puzzleId);
+  }
+  if (permNum > 0 && +puzzleNum !== permNum) {
+    puzzleNum = permNum;
+    puzzleId = permNum;
   }
   puzzleId ||= puzzleNum;
   const al = win?.FootyLeagueMode?.active;
