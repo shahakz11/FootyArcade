@@ -8020,10 +8020,11 @@ function batchSendActiveTabOutreach(targetTabName, options) {
 const BOUNCE_EMAIL_TOKEN_REGEX =
   /[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
 const OPTOUT_KEYWORD_REGEX =
-  /\b(?:unsubscribe|opt[\s-]+(?:me|us)[\s-]+out|(?:please|want to|like to)[\s]+opt[\s-]+out|dar(?:me|nos)?[\s]+de[\s]+baja|desuscribir(?:me|nos)?|desinscribir(?:me|nos)?|no[\s,]+gracias|stop[\s]+(?:emailing|contacting|messaging|sending)|do[\s]+not[\s]+(?:contact|email)|don'?t[\s]+(?:contact|email)|remove[\s]+(?:me|us|my[\s]+email|our[\s]+email|this[\s]+address)|remove[\s]+(?:(?:me|us|my[\s]+email|our[\s]+email|this[\s]+email|this[\s]+address)[\s]+)?from[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list|emails?|outreach)|take[\s]+(?:me|us)[\s]+off[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list)|no[\s]+(?:me[\s]+|nos[\s]+)?(?:escriban|escribas|envien|envies|contacten|contactes)|(?:eliminar|quitar|borrar)(?:me|nos)?[\s]+de[\s]+(?:su|tu|la|esta)[\s]+lista)\b/i;
-const OPTOUT_STANDALONE_REGEX = /^[\s"'¡!.,;:-]*(?:baja|stop|opt[\s-]?out)[\s"'!.,;:-]*$/i;
+  /\b(?:unsubscribe|opt[\s-]+(?:me|us)[\s-]+out|(?:please|want to|like to)[\s]+opt[\s-]+out|dar(?:me|nos)?[\s]+de[\s]+baja|desuscribir(?:me|nos)?|desinscribir(?:me|nos)?|no[\s,]+gracias|stop[\s]+(?:emailing|contacting|messaging|sending)|do[\s]+not[\s]+(?:contact|email)|don'?t[\s]+(?:contact|email)|remove[\s]+(?:me|us|my[\s]+email|our[\s]+email|this[\s]+address)|remove[\s]+(?:(?:me|us|my[\s]+email|our[\s]+email|this[\s]+email|this[\s]+address)[\s]+)?from[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list|emails?|outreach)|take[\s]+(?:me|us)[\s]+off[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list)|no[\s]+(?:me[\s]+|nos[\s]+)?(?:escriban|escribas|envien|envies|contacten|contactes)|(?:eliminar|quitar|borrar)(?:me|nos)?[\s]+de[\s]+(?:su|tu|la|esta)[\s]+lista|descadastr(?:ar|o|amento)|cancelar[\s]+(?:a[\s]+)?inscricao|cancelar[\s]+(?:o[\s]+)?recebimento|sair[\s]+da[\s]+lista|nao[\s]+(?:tenho|temos)[\s]+interesse|nao[\s]+(?:quero|queremos)[\s]+(?:mais[\s]+)?receber|nao[\s]+(?:me[\s]+|nos[\s]+)?(?:enviar|envie|enviem)|remov(?:er|a|am)(?:[\s-]+(?:me|nos))?[\s]+(?:(?:(?:o[\s]+)?(?:meu|nosso)|este|esse)[\s]+)?(?:e-?mail|endereco)|remov(?:er|a|am)(?:[\s-]+(?:me|nos))?[\s]+(?:(?:(?:o[\s]+)?(?:meu|nosso)|este|esse)[\s]+(?:e-?mail|endereco)[\s]+)?(?:da|de[\s]+(?:sua|esta|vossa))[\s]+lista)\b/i;
+const OPTOUT_STANDALONE_REGEX =
+  /^[\s"'¡!.,;:-]*(?:baja|stop|opt[\s-]?out|cancelar|descadastrar|remover|parar)[\s"'!.,;:-]*$/i;
 const AUTO_RESPONDER_SUBJECT_REGEX =
-  /\b(?:out of (?:the )?office|ooo|automatic reply|auto[\s-]?reply|auto[\s-]?response|automated (?:reply|response)|vacation reply|away from (?:the )?office|fuera de (?:la )?oficina|respuesta automatica|auto[\s-]?respuesta|ausente de la oficina|mensaje automatico)\b/i;
+  /\b(?:out of (?:the )?office|ooo|automatic reply|auto[\s-]?reply|auto[\s-]?response|automated (?:reply|response)|vacation reply|away from (?:the )?office|fuera de (?:la )?oficina|respuesta automatica|auto[\s-]?respuesta|ausente de la oficina|mensaje automatico|fora do escritorio|resposta automatica|ausencia temporaria|ausente do escritorio|mensagem automatica)\b/i;
 
 /**
  * Paginates GmailApp.search(query, start, pageSize) up to a bounded thread cap
@@ -8215,7 +8216,7 @@ function getMessageHeader(msg, headerName) {
 
 /**
  * Detects RFC 3834 automated responses, out-of-office notices, and mailing-list/bulk
- * auto-responders by inspecting standard headers and EN/ES subject markers.
+ * auto-responders by inspecting standard headers and EN/ES/PT subject markers.
  */
 function isAutoResponderMessage(msg) {
   if (!msg) return false;
@@ -8304,7 +8305,8 @@ function stripQuotedReplyLines(rawBody) {
     if (
       /^On\s+.+wrote:\s*$/i.test(trimmed) ||
       /^El\s+.+escribi[oó]:\s*$/i.test(trimmed) ||
-      /^-{2,}\s*(?:Original Message|Forwarded message|Mensaje original|Mensaje reenviado)\s*-{2,}\s*$/i.test(
+      /^Em\s+.+escreveu:\s*$/i.test(trimmed) ||
+      /^-{2,}\s*(?:Original Message|Forwarded message|Mensaje original|Mensaje reenviado|Mensagem original|Mensagem encaminhada)\s*-{2,}\s*$/i.test(
         trimmed
       ) ||
       /^_{5,}\s*$/.test(trimmed)
@@ -8314,8 +8316,8 @@ function stripQuotedReplyLines(rawBody) {
 
     if (
       i + 1 < lines.length &&
-      /^(?:On|El)\s+/i.test(trimmed) &&
-      /(?:wrote|escribi[oó]):\s*$/i.test(lines[i + 1].trim())
+      /^(?:On|El|Em)\s+/i.test(trimmed) &&
+      /(?:wrote|escribi[oó]|escreveu):\s*$/i.test(lines[i + 1].trim())
     ) {
       break;
     }
@@ -8324,7 +8326,9 @@ function stripQuotedReplyLines(rawBody) {
     if (
       /^(?:From|De):\s*.+$/i.test(trimmed) &&
       i + 1 < lines.length &&
-      /^(?:Sent|Enviado|Date|Fecha|To|Para|Subject|Asunto):\s*/i.test(lines[i + 1].trim())
+      /^(?:Sent|Enviado|Date|Fecha|Data|To|Para|Subject|Asunto|Assunto):\s*/i.test(
+        lines[i + 1].trim()
+      )
     ) {
       break;
     }
@@ -8343,20 +8347,26 @@ function stripQuotedReplyLines(rawBody) {
   const complianceFooters = [
     OUTREACH_OPTOUT_EN,
     OUTREACH_OPTOUT_ES,
+    OUTREACH_OPTOUT_PT,
     OUTREACH_PRIVACY_EN,
     OUTREACH_PRIVACY_ES,
+    OUTREACH_PRIVACY_PT,
   ];
   const configuredAddress = getConfiguredStringProperty(POSTAL_ADDRESS_PROPERTY);
   if (configuredAddress) {
     complianceFooters.push('Mailing address: ' + configuredAddress);
     complianceFooters.push('Dirección postal: ' + configuredAddress);
+    complianceFooters.push('Endereço postal: ' + configuredAddress);
     complianceFooters.push(configuredAddress);
   }
   for (let f = 0; f < complianceFooters.length; f++) {
     const footerRegex = new RegExp(escapeRegex(complianceFooters[f]), 'gi');
     cleaned = cleaned.replace(footerRegex, '');
   }
-  cleaned = cleaned.replace(/^(?:Mailing address|Direcci[oó]n postal):\s*[^\n]*$/gim, '');
+  cleaned = cleaned.replace(
+    /^(?:Mailing address|Direcci[oó]n postal|Endere[cç]o postal):\s*[^\n]*$/gim,
+    ''
+  );
 
   return cleaned.trim();
 }
@@ -8372,8 +8382,8 @@ function normalizeForKeywordMatch(text) {
 }
 
 /**
- * Returns true if the stripped reply text contains an explicit English or Spanish
- * opt-out phrase, or a standalone single-word "baja" / "stop" / "opt-out" reply.
+ * Returns true if the stripped reply text contains an explicit English, Spanish, or
+ * Portuguese opt-out phrase, or a standalone single-word opt-out reply.
  */
 function isOptOutReply(strippedBody) {
   if (!strippedBody) return false;
@@ -8802,10 +8812,10 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
   let totalBouncedFound = 0;
   let totalSoftBounces = 0;
 
-  // Search recent English, Spanish, Exchange, M365, and Proofpoint failure notices (past 14 days)
+  // Search recent English, Spanish, Portuguese, Exchange, M365, and Proofpoint failure notices (past 14 days)
   const query =
     '(from:mailer-daemon OR from:postmaster) ' +
-    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega") ' +
+    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega" OR "Falha na entrega" OR "Não foi possível entregar" OR "Nao foi possivel entregar" OR "Mensagem não entregue" OR "Erro na entrega") ' +
     'newer_than:14d';
   const threads = paginateGmailSearch(query, effectiveStartTimeMs);
 
@@ -11673,7 +11683,7 @@ function collectFallbackLeads(ss, options) {
         tabName: tabName,
         rowIndex: matched.rowIndex,
         status: status,
-        language: isSpanish ? 'ES' : 'EN',
+        language: language.toUpperCase(),
         company: company,
         category: category,
         fallbackChannel: fallbackChannel,
