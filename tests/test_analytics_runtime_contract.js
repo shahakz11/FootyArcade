@@ -9045,8 +9045,10 @@ async function runSupportFormTests() {
     // 33c. Pre-consent events queued on Game 1 survive navigation to Game 2 via sessionStorage and flush on consent grant
     const navLS = {};
     const navSS = {};
+    const preGame1Url = 'https://playmaker.best/games/more_or_less.html';
+    const preGame2Url = 'https://playmaker.best/games/linem_up.html';
     const preGame1 = createRuntimeEnv({
-      url: 'https://playmaker.best/games/more_or_less.html',
+      url: preGame1Url,
       consent: null,
       sharedLocalStorage: navLS,
       sharedSessionStorage: navSS,
@@ -9067,7 +9069,7 @@ async function runSupportFormTests() {
     assert.ok(navSS.fa_pre_consent_queue, 'Pre-consent queue must persist in sessionStorage');
 
     const preGame2 = createRuntimeEnv({
-      url: 'https://playmaker.best/games/linem_up.html',
+      url: preGame2Url,
       consent: null,
       sharedLocalStorage: navLS,
       sharedSessionStorage: navSS,
@@ -9075,6 +9077,10 @@ async function runSupportFormTests() {
     preGame2.doc.dispatchDocumentEvent('keydown', mkGuessKeydown());
     preGame2.FootyUI.FootyConsent.setConsent('granted');
     const flushedNames = preGame2.fetchCalls.map((c) => `${c.body.gameId}:${c.body.eventName}`);
+    assert.ok(
+      flushedNames.includes('more_or_less:page_view'),
+      `Game 1 page_view must survive navigation and flush, got: ${JSON.stringify(flushedNames)}`
+    );
     assert.ok(
       flushedNames.includes('more_or_less:game_start'),
       `Game 1 game_start must survive navigation and flush, got: ${JSON.stringify(flushedNames)}`
@@ -9084,14 +9090,136 @@ async function runSupportFormTests() {
       `Game 1 game_end must survive navigation and flush, got: ${JSON.stringify(flushedNames)}`
     );
     assert.ok(
+      flushedNames.includes('linem_up:page_view'),
+      `Game 2 destination page_view must flush after Game 1 replay, got: ${JSON.stringify(flushedNames)}`
+    );
+    assert.ok(
       flushedNames.includes('linem_up:game_start'),
       `Game 2 game_start must also flush, got: ${JSON.stringify(flushedNames)}`
+    );
+    const flushedGame1Pv = preGame2.fetchCalls.find(
+      (c) => c.body.gameId === 'more_or_less' && c.body.eventName === 'page_view'
+    );
+    const flushedGame1End = preGame2.fetchCalls.find(
+      (c) => c.body.gameId === 'more_or_less' && c.body.eventName === 'game_end'
+    );
+    const flushedGame2Pv = preGame2.fetchCalls.find(
+      (c) => c.body.gameId === 'linem_up' && c.body.eventName === 'page_view'
+    );
+    assert.strictEqual(flushedGame1Pv.body.url, preGame1Url);
+    assert.strictEqual(flushedGame1End.body.url, preGame1Url);
+    assert.strictEqual(flushedGame2Pv.body.url, preGame2Url);
+    const gtagGame1End = preGame2.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'game_end' && c[2]?.game_id === 'more_or_less'
+    );
+    assert.ok(gtagGame1End, 'Replayed Game 1 game_end must forward to GA4');
+    assert.strictEqual(
+      gtagGame1End[2].page_location,
+      preGame1Url,
+      'Replayed Game 1 GA4 page_location must preserve originating URL'
     );
     assert.strictEqual(
       navSS.fa_pre_consent_queue,
       undefined,
       'sessionStorage pre-consent queue must clear immediately after consent grant flush'
     );
+
+    // 33c-2. Cross-page localized navigation preserves sanitized prior URL, locale, guide/archive_date metadata, and destination page_view
+    const esNavLS = {};
+    const esNavSS = {};
+    const esHubRawUrl =
+      'https://playmaker.best/es/jugar/pasa-y-juega/?gclid=test_click_id&c=secret_payload&league=abc123&mode=hub';
+    const esHubCleanUrl = 'https://playmaker.best/es/jugar/pasa-y-juega/?mode=hub';
+    const esDestUrl = 'https://playmaker.best/games/club_connect.html?mode=pass-and-play';
+    const esHubEnv = createRuntimeEnv({
+      url: esHubRawUrl,
+      consent: null,
+      sharedLocalStorage: esNavLS,
+      sharedSessionStorage: esNavSS,
+    });
+    esHubEnv.FootyUI.trackEvent('content_cta_click', {
+      to_game: 'club_connect',
+      cta_slot: 'hub_card',
+    });
+    assert.ok(
+      esNavSS.fa_pre_consent_queue && !esNavSS.fa_pre_consent_queue.includes('gclid'),
+      'Pre-consent queue must sanitize click IDs before persisting to sessionStorage'
+    );
+    assert.ok(
+      !esNavSS.fa_pre_consent_queue.includes('secret_payload') &&
+        !esNavSS.fa_pre_consent_queue.includes('abc123'),
+      'Pre-consent queue must scrub challenge payloads and private league codes before persisting'
+    );
+    const esDestEnv = createRuntimeEnv({
+      url: esDestUrl,
+      consent: null,
+      sharedLocalStorage: esNavLS,
+      sharedSessionStorage: esNavSS,
+    });
+    esDestEnv.FootyUI.FootyConsent.setConsent('granted');
+    const esHubPv = esDestEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'page_view' && c.body.gameId === 'play'
+    );
+    const esHubCta = esDestEnv.fetchCalls.find((c) => c.body.eventName === 'content_cta_click');
+    const esDestPv = esDestEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'page_view' && c.body.gameId === 'club_connect'
+    );
+    assert.ok(esHubPv, 'Prior localized hub page_view must replay on consent grant');
+    assert.strictEqual(esHubPv.body.url, esHubCleanUrl);
+    assert.strictEqual(esHubPv.body.locale, 'es');
+    assert.ok(esHubCta, 'Prior localized hub content_cta_click must replay on consent grant');
+    assert.strictEqual(esHubCta.body.url, esHubCleanUrl);
+    assert.strictEqual(esHubCta.body.locale, 'es');
+    assert.ok(esDestPv, 'Destination club_connect page_view must emit after prior replay');
+    assert.strictEqual(esDestPv.body.url, esDestUrl);
+    assert.strictEqual(esDestPv.body.locale, 'en');
+
+    // 33c-3. Prior-page guide and archive_date extraDetails derive from replayed URL pathname, and legacy queue entries without url/locale still hydrate safely
+    const metaSS = {};
+    const guideEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/es/guias/como-jugar/',
+      consent: null,
+      sharedSessionStorage: metaSS,
+    });
+    guideEnv.FootyUI.trackEvent('content_cta_click', { to_game: 'top_transfers' });
+    const ansEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/es/respuestas/2026-12-20/',
+      consent: null,
+      sharedSessionStorage: metaSS,
+    });
+    ansEnv.FootyUI.trackEvent('archive_replay_click', { gameId: 'top_transfers' });
+    // Inject a legacy queue entry lacking url and locale to verify backward-compatible hydration
+    const legacyArr = JSON.parse(metaSS.fa_pre_consent_queue);
+    legacyArr.push(['how_to_play_open', { gameId: 'top_transfers' }, '2026-12-20T12:00:00.000Z']);
+    metaSS.fa_pre_consent_queue = JSON.stringify(legacyArr);
+
+    const destMetaEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: null,
+      sharedSessionStorage: metaSS,
+    });
+    destMetaEnv.FootyUI.FootyConsent.setConsent('granted');
+    const replayedGuideCta = destMetaEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'content_cta_click'
+    );
+    const replayedArchiveClick = destMetaEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'archive_replay_click'
+    );
+    const replayedLegacy = destMetaEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'how_to_play_open'
+    );
+    assert.ok(
+      replayedGuideCta && replayedGuideCta.body.extraDetails.includes('guide: como-jugar'),
+      `Replayed guide event must derive guide slug from prior URL, got: ${replayedGuideCta?.body?.extraDetails}`
+    );
+    assert.ok(
+      replayedArchiveClick &&
+        replayedArchiveClick.body.extraDetails.includes('archive_date: 2026-12-20'),
+      `Replayed archive event must derive archive_date from prior URL, got: ${replayedArchiveClick?.body?.extraDetails}`
+    );
+    assert.ok(replayedLegacy, 'Legacy pre-consent queue entry without url/locale must still flush');
+    assert.strictEqual(replayedLegacy.body.url, 'https://playmaker.best/games/top_transfers.html');
+    assert.strictEqual(replayedLegacy.body.locale, 'en');
 
     // 33d. Consent denial immediately clears persisted sessionStorage pre-consent queue
     const denySS = {};
