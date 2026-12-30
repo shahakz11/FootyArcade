@@ -1429,6 +1429,112 @@ async function runTests() {
         true,
         `--require-vapid-key must pass with valid injected key: ${validRequiredCheck.errors.join('; ')}`
       );
+
+      // Degraded mode (requireVapidKey: false) still validates non-empty env keys and bundle parity
+      const degradedValidMatch = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        degradedValidMatch.ok,
+        true,
+        `Degraded mode must pass when non-empty env key is valid and matches bundles: ${degradedValidMatch.errors.join('; ')}`
+      );
+
+      const degradedInvalidEnv = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: 'too-short' },
+      });
+      assert.strictEqual(
+        degradedInvalidEnv.ok,
+        false,
+        'Degraded mode must reject invalid non-empty PLAYMAKER_VAPID_PUBLIC_KEY'
+      );
+      assert.ok(
+        degradedInvalidEnv.errors.some((e) => e.includes('valid base64url VAPID public key')),
+        'Error must explain invalid base64url VAPID public key in degraded mode'
+      );
+
+      const degradedPlaceholderEnv = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: 'REPLACE_WITH_VAPID_PUBLIC_KEY' },
+      });
+      assert.strictEqual(
+        degradedPlaceholderEnv.ok,
+        false,
+        'Degraded mode must reject placeholder PLAYMAKER_VAPID_PUBLIC_KEY'
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        `const PUSH_VAPID_PUBLIC_KEY = '${TEST_VALID_VAPID_KEY}';\n`,
+        'utf8'
+      );
+      const degradedMismatch = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        degradedMismatch.ok,
+        false,
+        'Degraded mode must reject mismatched bundle key when PLAYMAKER_VAPID_PUBLIC_KEY is non-empty'
+      );
+      assert.ok(
+        degradedMismatch.errors.some((e) => e.includes('footy-shell.js')),
+        'Mismatch error in degraded mode must name footy-shell.js'
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-ui.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = '';\n",
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-shell.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = '';\n",
+        'utf8'
+      );
+      const degradedEmptyWithValidEnv = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: { PLAYMAKER_VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY },
+      });
+      assert.strictEqual(
+        degradedEmptyWithValidEnv.ok,
+        false,
+        'Degraded mode must fail when PLAYMAKER_VAPID_PUBLIC_KEY is set but bundles have empty keys'
+      );
+
+      const degradedEmptyBoth = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: {},
+      });
+      assert.strictEqual(
+        degradedEmptyBoth.ok,
+        true,
+        `Degraded mode must pass when both env and bundle VAPID keys are empty: ${degradedEmptyBoth.errors.join('; ')}`
+      );
+
+      fs.writeFileSync(
+        path.join(gamesDir, 'footy-ui.js'),
+        "const PUSH_VAPID_PUBLIC_KEY = 'bad-key';\n",
+        'utf8'
+      );
+      const degradedInvalidBundle = checkPushConfig({
+        repoRoot: tmpRoot,
+        requireVapidKey: false,
+        env: {},
+      });
+      assert.strictEqual(
+        degradedInvalidBundle.ok,
+        false,
+        'Degraded mode must reject invalid non-empty PUSH_VAPID_PUBLIC_KEY in bundles'
+      );
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
@@ -1673,10 +1779,28 @@ async function runTests() {
       'CLOUDFLARE_D1_DATABASE_ID',
       'VAPID_PUBLIC_KEY',
       'VAPID_PRIVATE_KEY',
+      'verify_only',
+      'verify_push_config.js --require-worker-provisioned',
       'd1 migrations apply',
       'wrangler@4 deploy',
+      'https://push.playmaker.best/api/push/health',
+      'https://push.playmaker.best/api/push/config',
     ]) {
       assert.ok(workflowYaml.includes(token), `Workflow must include ${token}`);
+    }
+
+    const deployWorkflowYaml = fs.readFileSync(
+      path.join(REPO_ROOT, '.github', 'workflows', 'deploy.yml'),
+      'utf8'
+    );
+    for (const token of [
+      'WEB_PUSH_ENABLED: ${{ vars.WEB_PUSH_ENABLED }}',
+      'node scripts/verify_push_config.js --require-vapid-key',
+      'node scripts/verify_push_config.js',
+      '::warning::',
+      'GITHUB_STEP_SUMMARY',
+    ]) {
+      assert.ok(deployWorkflowYaml.includes(token), `deploy.yml must include ${token}`);
     }
   });
 
