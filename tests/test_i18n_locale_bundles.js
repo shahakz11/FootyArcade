@@ -995,6 +995,143 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
         `Non-PT string "${s}" leaked into PT modal bundle`
       );
     }
+
+    // 13. Bare switchLanguage() deterministically cycles en -> es -> pt -> en and persists playmaker_lang
+    for (const [label, code, startPath, expectedSeq] of [
+      ['source (from en)', SRC_CODE, '/', ['es', 'pt', 'en']],
+      ['source (from es)', SRC_CODE, '/es/', ['pt', 'en', 'es']],
+      ['source (from pt)', SRC_CODE, '/pt/', ['en', 'es', 'pt']],
+      ['en.min.js', EN_CODE, '/', ['es', 'pt', 'en']],
+      ['es.min.js', ES_CODE, '/es/', ['pt', 'en', 'es']],
+      ['pt.min.js', PT_CODE, '/pt/', ['en', 'es', 'pt']],
+    ]) {
+      const env = loadI18n(code, startPath);
+      for (const expectedLang of expectedSeq) {
+        env.i18n.switchLanguage();
+        assert.strictEqual(
+          env.i18n.getLang(),
+          expectedLang,
+          `${label}: bare switchLanguage() should cycle to ${expectedLang}`
+        );
+        assert.strictEqual(
+          env.storage.playmaker_lang,
+          expectedLang,
+          `${label}: bare switchLanguage() should persist playmaker_lang=${expectedLang}`
+        );
+      }
+    }
+
+    // 14. FootyUI.getLocale() reads playmaker_lang first and falls back to legacy footy_lang
+    const SHELL_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.js'), 'utf8');
+    for (const [bundleLabel, bundleCode] of [
+      ['games/footy-ui.js', UI_CODE],
+      ['games/footy-shell.js', SHELL_CODE],
+    ]) {
+      const makeLocaleSandbox = (initialStorage) => {
+        const store = Object.assign({}, initialStorage);
+        const sb = {
+          URL,
+          URLSearchParams,
+          Date,
+          Math,
+          JSON,
+          console,
+          setTimeout,
+          clearTimeout,
+          localStorage: {
+            getItem: (k) => (k in store ? store[k] : null),
+            setItem: (k, v) => {
+              store[k] = String(v);
+            },
+            removeItem: (k) => {
+              delete store[k];
+            },
+          },
+          sessionStorage: {
+            getItem: () => null,
+            setItem: () => {},
+            removeItem: () => {},
+          },
+          location: {
+            pathname: '/',
+            search: '',
+            hash: '',
+            hostname: 'playmaker.best',
+            origin: 'https://playmaker.best',
+            href: 'https://playmaker.best/',
+            replace: () => {},
+          },
+          navigator: { userAgent: 'node-test', language: 'en-US' },
+          document: {
+            readyState: 'loading',
+            documentElement: {
+              lang: '',
+              getAttribute: () => null,
+              setAttribute: () => {},
+              classList: { add: () => {}, remove: () => {}, contains: () => false },
+            },
+            head: { appendChild: () => {} },
+            body: { appendChild: () => {} },
+            addEventListener: () => {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            getElementById: () => null,
+            createElement: () => ({
+              setAttribute: () => {},
+              getAttribute: () => null,
+              appendChild: () => {},
+              remove: () => {},
+              querySelector: () => null,
+              querySelectorAll: () => [],
+              addEventListener: () => {},
+              style: {},
+              classList: { add: () => {}, remove: () => {}, contains: () => false },
+            }),
+          },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => {},
+          matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+        };
+        sb.window = sb;
+        sb.self = sb;
+        sb.globalThis = sb;
+        vm.createContext(sb);
+        vm.runInContext(bundleCode, sb);
+        return sb.window.FootyUI;
+      };
+
+      assert.strictEqual(
+        makeLocaleSandbox({ playmaker_lang: 'pt' }).getLocale(),
+        'pt',
+        `${bundleLabel}: getLocale() must return pt from playmaker_lang`
+      );
+      assert.strictEqual(
+        makeLocaleSandbox({ playmaker_lang: 'pt-BR' }).getLocale(),
+        'pt',
+        `${bundleLabel}: getLocale() must normalize pt-BR from playmaker_lang to pt`
+      );
+      assert.strictEqual(
+        makeLocaleSandbox({ playmaker_lang: 'en', footy_lang: 'es' }).getLocale(),
+        'en',
+        `${bundleLabel}: getLocale() must prefer playmaker_lang over legacy footy_lang`
+      );
+      assert.strictEqual(
+        makeLocaleSandbox({ footy_lang: 'pt' }).getLocale(),
+        'pt',
+        `${bundleLabel}: getLocale() must fall back to legacy footy_lang when playmaker_lang is absent`
+      );
+      assert.strictEqual(
+        makeLocaleSandbox({ footy_lang: 'es' }).getLocale(),
+        'es',
+        `${bundleLabel}: getLocale() must fall back to legacy footy_lang=es when playmaker_lang is absent`
+      );
+      assert.strictEqual(
+        makeLocaleSandbox({}).getLocale(),
+        'en',
+        `${bundleLabel}: getLocale() must default to en when storage is empty`
+      );
+    }
   }
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9), PT: ${ptRaw} B raw (${ptGz9} B gz9)`
