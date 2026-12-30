@@ -1479,12 +1479,19 @@
       banner.setAttribute('data-risk-tier', effectiveRiskTier);
 
       if (isDay1Nudge) {
-        titleHtml = `<span aria-hidden="true">✨</span> ${tr(
+        const fullTitleText = tr(
           'streak_day1_nudge_title',
           'Make it a 2-day streak today!',
           null,
           l
-        )}`;
+        );
+        const shortTitleText = tr(
+          'streak_day1_nudge_short_title',
+          'Make it a 2-day streak!',
+          null,
+          l
+        );
+        titleHtml = `<span aria-hidden="true">✨</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
       } else {
         const fullTitleText = tr(
           'streak_risk_title',
@@ -1522,17 +1529,20 @@
               l
             )}`
           : '';
-      if (isDay1Nudge) {
-        descHtml = `${descText}${freezeText}`;
-      } else {
-        const shortDescText = tr(
-          'streak_risk_short_desc',
-          `1 game today · ${shortResetLabel}`,
-          { resetTime: shortResetLabel },
-          l
-        );
-        descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
-      }
+      const shortDescText = isDay1Nudge
+        ? tr(
+            'streak_day1_nudge_short_desc',
+            `1 game today · ${shortResetLabel}`,
+            { resetTime: shortResetLabel },
+            l
+          )
+        : tr(
+            'streak_risk_short_desc',
+            `1 game today · ${shortResetLabel}`,
+            { resetTime: shortResetLabel },
+            l
+          );
+      descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
       riskNextGame = explicitNextGame || snapshot?.nextGame || null;
       const escAttr = (val) =>
         String(val ?? '').replace(
@@ -1545,9 +1555,7 @@
       const shortPlayLabel = tr('streak_risk_play_cta_short', 'Play', null, l);
       const playBtnHtml =
         riskNextGame && riskNextGame.url
-          ? isDay1Nudge
-            ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta">${escAttr(playLabel)} <span aria-hidden="true">→</span></a>`
-            : `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" aria-label="${escAttr(playLabel)}"><span class="fa-streak-risk-cta-full">${escAttr(playLabel)} <span aria-hidden="true">→</span></span><span class="fa-streak-risk-cta-short" aria-hidden="true">${escAttr(shortPlayLabel)}</span></a>`
+          ? `<a id="fa-streak-risk-play-btn" href="${escAttr(riskNextGame.url)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" aria-label="${escAttr(playLabel)}"><span class="fa-streak-risk-cta-full">${escAttr(playLabel)} <span aria-hidden="true">→</span></span><span class="fa-streak-risk-cta-short" aria-hidden="true">${escAttr(shortPlayLabel)}</span></a>`
           : '';
       actionsHtml = `${playBtnHtml}${remindBtnHtml}`;
     }
