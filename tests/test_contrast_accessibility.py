@@ -4721,6 +4721,264 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 ctx.close()
 
+    def test_light_theme_hover_overrides_contrast(self):
+        """WCAG 2.2 SC 1.4.3: verify hovered secondary/dismiss controls keep dark high-contrast text in Light/Light+HC and white text in Dark/Dark+HC with zero axe-core color-contrast violations."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        def set_theme_and_dismiss_htp(page, theme, contrast):
+            page.evaluate(
+                f"""() => {{
+                    document.documentElement.setAttribute('data-theme', '{theme}');
+                    if ('{contrast}' === 'high') {{
+                        document.documentElement.setAttribute('data-contrast', 'high');
+                    }} else {{
+                        document.documentElement.removeAttribute('data-contrast');
+                    }}
+                    const htp = document.getElementById('how-to-play-modal');
+                    if (htp) htp.classList.add('hidden');
+                    document.querySelectorAll('[inert]').forEach((el) => {{ el.inert = false; }});
+                }}"""
+            )
+
+        def hover_and_verify(page, selector, theme, contrast, label, expected_light_bg=None):
+            loc = page.locator(selector).first
+            loc.wait_for(state="visible", timeout=10000)
+            loc.scroll_into_view_if_needed()
+            loc.hover()
+            expected_color = "rgb(15, 23, 42)" if theme == "light" else "rgb(255, 255, 255)"
+            page.wait_for_function(
+                """([sel, expected]) => {
+                    const el = document.querySelector(sel);
+                    return el && getComputedStyle(el).color === expected;
+                }""",
+                arg=[selector, expected_color],
+                timeout=3000,
+            )
+            styles = page.evaluate(
+                """(sel) => {
+                    const el = document.querySelector(sel);
+                    const cs = getComputedStyle(el);
+                    let bgEl = el;
+                    let bg = cs.backgroundColor;
+                    while (bgEl && (bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent')) {
+                        bgEl = bgEl.parentElement;
+                        if (bgEl) bg = getComputedStyle(bgEl).backgroundColor;
+                    }
+                    return {
+                        color: cs.color,
+                        ownBg: cs.backgroundColor,
+                        effectiveBg: bg,
+                    };
+                }""",
+                selector,
+            )
+            self.assertEqual(
+                styles["color"],
+                expected_color,
+                f"[{theme}+{contrast}] {label} ({selector}) hover color {styles['color']} != {expected_color}",
+            )
+            if theme == "light" and expected_light_bg is not None:
+                self.assertEqual(
+                    styles["ownBg"],
+                    expected_light_bg,
+                    f"[{theme}+{contrast}] {label} ({selector}) hover bg {styles['ownBg']} != {expected_light_bg}",
+                )
+
+            fg_rgb = _parse_css_rgba(styles["color"])[:3]
+            bg_rgba = _parse_css_rgba(styles["effectiveBg"])
+            base_surface = (255, 255, 255) if theme == "light" else (15, 23, 42)
+            composited_bg = (
+                _composite_rgba_over_rgb(bg_rgba, base_surface) if bg_rgba[3] < 1.0 else bg_rgba[:3]
+            )
+            ratio = contrast_ratio(fg_rgb, composited_bg)
+            self.assertGreaterEqual(
+                ratio,
+                4.5,
+                f"[{theme}+{contrast}] {label} ({selector}) hover contrast {ratio:.2f}:1 < 4.5:1 "
+                f"(fg={styles['color']}, bg={styles['effectiveBg']})",
+            )
+
+            if not page.evaluate("() => typeof window.axe !== 'undefined'"):
+                page.add_script_tag(path=axe_path)
+            violations = page.evaluate(
+                """async (sel) => {
+                    const el = document.querySelector(sel);
+                    const res = await axe.run(el, {
+                        runOnly: { type: 'rule', values: ['color-contrast'] }
+                    });
+                    return res.violations;
+                }""",
+                selector,
+            )
+            self.assertEqual(
+                violations,
+                [],
+                f"[{theme}+{contrast}] {label} ({selector}) axe-core color-contrast violations: "
+                f"{json.dumps(violations, indent=2)}",
+            )
+
+        for theme, contrast in (
+            ("light", "standard"),
+            ("light", "high"),
+            ("dark", "standard"),
+            ("dark", "high"),
+        ):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+
+                # 1. /games/teammates.html: #give-up-btn, #modal-close-btn, #fa-feedback-close
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/teammates.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                set_theme_and_dismiss_htp(page, theme, contrast)
+                hover_and_verify(
+                    page,
+                    "#give-up-btn",
+                    theme,
+                    contrast,
+                    "/games/teammates.html #give-up-btn",
+                    expected_light_bg="rgba(15, 23, 42, 0.08)",
+                )
+
+                # Verify solid .bg-accent and .bg-error hover:text-white buttons remain light
+                if theme == "light":
+                    solid_colors = page.evaluate(
+                        """() => {
+                            const results = {};
+                            for (const cls of ['bg-accent', 'bg-error']) {
+                                const btn = document.createElement('button');
+                                btn.className = `${cls} text-white hover:text-white`;
+                                btn.textContent = 'Solid';
+                                document.body.appendChild(btn);
+                                results[cls] = getComputedStyle(btn).color;
+                                btn.remove();
+                            }
+                            return results;
+                        }"""
+                    )
+                    for cls, col in solid_colors.items():
+                        self.assertEqual(
+                            col,
+                            "rgb(255, 255, 255)",
+                            f"[{theme}+{contrast}] .{cls}.text-white should retain white text, got {col}",
+                        )
+
+                # Open feedback modal and hover #fa-feedback-close
+                fb_trigger = page.locator("#fa-feedback-trigger, .fa-feedback-trigger").first
+                fb_trigger.click()
+                page.locator("#fa-feedback-close").wait_for(state="visible", timeout=10000)
+                hover_and_verify(
+                    page,
+                    "#fa-feedback-close",
+                    theme,
+                    contrast,
+                    "/games/teammates.html #fa-feedback-close",
+                )
+                page.click("#fa-feedback-close")
+                page.wait_for_timeout(120)
+                page.evaluate(
+                    "document.querySelectorAll('[inert]').forEach((el) => { el.inert = false; })"
+                )
+
+                # Open result modal via #give-up-btn and hover #modal-close-btn
+                page.click("#give-up-btn")
+                confirm_btn = page.locator(
+                    "#fa-confirm-ok, #fa-confirm-yes, #confirm-modal-ok"
+                ).first
+                confirm_btn.wait_for(state="visible", timeout=5000)
+                confirm_btn.click()
+                page.locator("#modal-close-btn").wait_for(state="visible", timeout=10000)
+                hover_and_verify(
+                    page,
+                    "#modal-close-btn",
+                    theme,
+                    contrast,
+                    "/games/teammates.html #modal-close-btn",
+                    expected_light_bg="rgba(15, 23, 42, 0.12)",
+                )
+                guard.assert_no_errors(f"/games/teammates.html ({theme}+{contrast})")
+                guard.clear()
+
+                # 2. /games/more_or_less.html: #give-up-btn
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/more_or_less.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                set_theme_and_dismiss_htp(page, theme, contrast)
+                hover_and_verify(
+                    page,
+                    "#give-up-btn",
+                    theme,
+                    contrast,
+                    "/games/more_or_less.html #give-up-btn",
+                    expected_light_bg="rgba(15, 23, 42, 0.08)",
+                )
+                guard.assert_no_errors(f"/games/more_or_less.html ({theme}+{contrast})")
+                guard.clear()
+
+                # 3. /games/player_chain.html: #skip-step-btn
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/player_chain.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                set_theme_and_dismiss_htp(page, theme, contrast)
+                hover_and_verify(
+                    page,
+                    "#skip-step-btn",
+                    theme,
+                    contrast,
+                    "/games/player_chain.html #skip-step-btn",
+                    expected_light_bg="rgba(15, 23, 42, 0.08)",
+                )
+                guard.assert_no_errors(f"/games/player_chain.html ({theme}+{contrast})")
+                guard.clear()
+            finally:
+                ctx.close()
+
+            # 4. /index.html (fresh context without cookie consent): #fa-consent-decline
+            consent_ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                consent_ctx.add_init_script(
+                    f"""
+                    localStorage.removeItem('playmaker_cookie_consent');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    """
+                )
+                cpage, cguard = self._open_guarded_page(consent_ctx)
+                cpage.goto(f"http://127.0.0.1:{port}/index.html", wait_until="domcontentloaded")
+                cpage.wait_for_load_state("networkidle")
+                set_theme_and_dismiss_htp(cpage, theme, contrast)
+                hover_and_verify(
+                    cpage,
+                    "#fa-consent-decline",
+                    theme,
+                    contrast,
+                    "/index.html #fa-consent-decline",
+                )
+                cguard.assert_no_errors(f"/index.html consent ({theme}+{contrast})")
+            finally:
+                consent_ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
