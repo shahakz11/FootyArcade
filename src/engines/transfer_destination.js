@@ -846,6 +846,7 @@ FootyUI.bootGamePermalink(
         const destClub = activeTransfer.to_club_name || '';
 
         wrongGuesses.add(guessedName);
+        FootyUI.shakeElement?.('fa-guess-panel');
         if (pnpActive) {
           const pnpRes = FootyEngineKit.onGuessResult({
             isCorrect: false,
