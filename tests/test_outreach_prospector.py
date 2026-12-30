@@ -3102,6 +3102,40 @@ class TestProspectHygieneProspector(unittest.TestCase):
         self.assertEqual(report["reclassified"][0]["domain"], "goodform.example")
         self.assertEqual(report["reclassified"][0]["newStatus"], "PENDING_REVIEW")
 
+    def test_evaluate_rows_for_cleanup_supports_target_company_csv_header(self):
+        import cleanup_dirty_prospects
+
+        csv_style_rows = [
+            {
+                "Status": "READY",
+                "Target Company": "FourFourTwo",
+                "Recipient Email": "editor@fourfourtwo.com",
+                "Fallback Channel": "Web Contact",
+                "Fallback URL / Handle": "https://fourfourtwo.com/contact",
+                "Subject": "Daily football trivia challenge for FourFourTwo",
+            },
+            {
+                "Status": "READY",
+                "Target Company": "The Athletic — Premier League News & Scores | Live",
+                "Recipient Email": "tips@theathletic.example",
+                "Fallback Channel": "Web Contact",
+                "Fallback URL / Handle": "https://theathletic.example/contact",
+                "Subject": "Daily football trivia",
+            },
+        ]
+
+        report = cleanup_dirty_prospects.evaluate_rows_for_cleanup(
+            csv_style_rows, tab_name="Outreach - English"
+        )
+        self.assertEqual(report["scannedRows"], 2)
+        self.assertEqual(report["unchanged"], 1)
+        self.assertEqual(len(report["repaired"]), 1)
+        self.assertEqual(
+            report["repaired"][0]["oldCompany"],
+            "The Athletic — Premier League News & Scores | Live",
+        )
+        self.assertEqual(report["repaired"][0]["newCompany"], "The Athletic")
+
     def test_run_discovery_pipeline_keeps_pt_br_and_pt_domains_and_blocks_de_and_parked(self):
         candidates = [
             {

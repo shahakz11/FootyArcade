@@ -268,7 +268,10 @@ const COMPANY_GENERIC_EXACT_TITLES = [
   'not found',
   'access denied',
   'just a moment',
+  'live radio',
 ];
+const STALE_OUTREACH_HUB_COPY_REGEX =
+  /\b(?:8\s+league\s+hubs|8\s+hubs(?:\s+de\s+(?:liga|ligas|competici[oó]n))?|1\s+award\s+hub|1\s+hub\s+de\s+premios)\b/i;
 const COMPANY_PRIMARY_SEP_REGEX = /\s*(?:[—–|•:]|\s+-\s+|\s+-\s*$)/;
 const COMPANY_TAGLINE_COMMA_REGEX =
   /,\s+(?:the|a|an|your|home\s+of|official|breaking|latest|live|daily|football|soccer|sports|news|podcast|podcasts|fantasy|scores|results|fixtures|transfers|opinion|fútbol|futbol|noticias|el|la|los|las|tu|su|en\s+vivo|resultados)\b/i;
@@ -295,21 +298,16 @@ function isBlockedProspectDomain(domain) {
   return false;
 }
 
-/**
- * Formats a domain name into a clean, human-readable brand label <= maxLength characters.
- */
-function formatDomainAsCompanyName(domain, maxLength) {
-  const cap = typeof maxLength === 'number' && maxLength > 0 ? maxLength : MAX_COMPANY_NAME_LENGTH;
-  const clean = String(domain || '')
+function stripDomainTld_(domain) {
+  let base = String(domain || '')
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//i, '')
     .split(/[/?#\s]/)[0]
     .replace(/^www\./i, '')
     .replace(/\.+$/, '');
-  if (!clean) return 'Partner';
+  if (!base) return '';
 
-  let base = clean;
   let strippedMulti = false;
   for (let i = 0; i < MULTI_PART_TLDS.length; i++) {
     const suffix = MULTI_PART_TLDS[i];
@@ -322,6 +320,52 @@ function formatDomainAsCompanyName(domain, maxLength) {
   if (!strippedMulti && base.indexOf('.') !== -1) {
     base = base.slice(0, base.lastIndexOf('.'));
   }
+  return base;
+}
+
+/**
+ * Returns true when `text` is a consumer freemail provider domain or bare provider label
+ * (e.g. "Gmail", "gmail.com", "Hotmail", "Outlook", "Yahoo").
+ */
+function isFreemailBrandLabel_(text) {
+  const cleaned = String(text || '')
+    .replace(/^'/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  if (!cleaned) return false;
+  if (isFreemailDomain_(cleaned)) return true;
+  for (let i = 0; i < FREEMAIL_DOMAINS.length; i++) {
+    const base = stripDomainTld_(FREEMAIL_DOMAINS[i]);
+    if (base && cleaned === base) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasStaleOutreachHubCopy_(subject, body) {
+  return (
+    STALE_OUTREACH_HUB_COPY_REGEX.test(String(subject || '')) ||
+    STALE_OUTREACH_HUB_COPY_REGEX.test(String(body || ''))
+  );
+}
+
+/**
+ * Formats a domain name into a clean, human-readable brand label <= maxLength characters.
+ */
+function formatDomainAsCompanyName(domain, maxLength) {
+  const cap = typeof maxLength === 'number' && maxLength > 0 ? maxLength : MAX_COMPANY_NAME_LENGTH;
+  const clean = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//i, '')
+    .split(/[/?#\s]/)[0]
+    .replace(/^www\./i, '')
+    .replace(/\.+$/, '');
+  if (!clean || isFreemailDomain_(clean)) return 'Partner';
+
+  const base = stripDomainTld_(clean);
 
   const parts = base.split(/[._-]+/).filter(Boolean);
   let label =
@@ -387,7 +431,9 @@ function sanitizeProspectCompanyName(rawCompany, domain, maxLength) {
     }
 
     if (
-      (candidate.length > cap || looksLikeMarketingTagline_(candidate)) &&
+      (candidate.length > cap ||
+        looksLikeMarketingTagline_(candidate) ||
+        isFreemailBrandLabel_(candidate)) &&
       candidate.indexOf('-') !== -1
     ) {
       const leftHyphen = candidate.split('-')[0].trim();
@@ -399,7 +445,12 @@ function sanitizeProspectCompanyName(rawCompany, domain, maxLength) {
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (candidate && candidate.length <= cap && !looksLikeMarketingTagline_(candidate)) {
+    if (
+      candidate &&
+      candidate.length <= cap &&
+      !looksLikeMarketingTagline_(candidate) &&
+      !isFreemailBrandLabel_(candidate)
+    ) {
       return candidate;
     }
   }
@@ -3925,6 +3976,9 @@ function setupSheetTab(tabName, leads, options) {
     const shouldDowngradeStatus =
       normalizedLeadStatus === 'NEEDS_FALLBACK' && currentStatus !== 'NEEDS_FALLBACK';
 
+    const currentCompany = String(existing.row[companyCol - 1] || '');
+    const nextCompany = sanitizeCellValue(lead.company || '');
+    const shouldRefreshCompany = shouldRefreshSetupCompany_(currentCompany, nextCompany);
     const nextCategory = sanitizeCellValue(lead.category || '');
     const nextFallbackChannel = sanitizeCellValue(lead.fallbackChannel || '');
     const nextFallbackUrl = sanitizeCellValue(lead.fallbackUrl || '');
@@ -3933,6 +3987,7 @@ function setupSheetTab(tabName, leads, options) {
 
     const hasChanges =
       shouldDowngradeStatus ||
+      shouldRefreshCompany ||
       String(existing.row[categoryCol - 1] || '') !== String(nextCategory) ||
       String(existing.row[fallbackChannelCol - 1] || '') !== String(nextFallbackChannel) ||
       String(existing.row[fallbackUrlCol - 1] || '') !== String(nextFallbackUrl) ||
@@ -3944,6 +3999,10 @@ function setupSheetTab(tabName, leads, options) {
         if (shouldDowngradeStatus) {
           sheet.getRange(existing.rowIndex, statusCol).setValue('NEEDS_FALLBACK');
           existing.row[statusCol - 1] = 'NEEDS_FALLBACK';
+        }
+        if (shouldRefreshCompany) {
+          sheet.getRange(existing.rowIndex, companyCol).setValue(nextCompany);
+          existing.row[companyCol - 1] = nextCompany;
         }
         sheet.getRange(existing.rowIndex, categoryCol).setValue(nextCategory);
         if (
@@ -4061,6 +4120,24 @@ function setupSheetTab(tabName, leads, options) {
     updated: updated,
     preserved: preserved,
   };
+}
+
+/**
+ * Returns true when an existing unsent row's company label should be refreshed from the curated
+ * catalog during setupSheetTab (empty, placeholder "Partner", freemail provider, or generic title).
+ */
+function shouldRefreshSetupCompany_(currentCompany, nextCompany) {
+  const next = String(nextCompany || '').trim();
+  if (!next) return false;
+  const current = String(currentCompany || '')
+    .replace(/^'/, '')
+    .trim();
+  if (current === next) return false;
+  if (!current) return true;
+  if (current.toLowerCase() === 'partner') return true;
+  if (isFreemailBrandLabel_(current)) return true;
+  if (looksLikeMarketingTagline_(current)) return true;
+  return false;
 }
 
 function formatSetupTabAlertBody_(result) {
@@ -12528,15 +12605,26 @@ function summarizeFallbackQueueResult_(collected, written) {
  * Idempotently reconciles live Footy Feedback outreach sheets in deterministic order under
  * a single ScriptLock (or read-only with zero writes when dryRun is true):
  *   1. repairLegacySpanishOutreachSchema({ dryRun, suppressAlert: true, skipLock: true })
- *   2. cleanupDirtyProspectRows({ dryRun, skipLock: true })
- *   3. setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, dryRun })
- *   4. refreshFallbackQueueTab_(ss, { skipLock: true }) (or collectFallbackLeads(ss) on dryRun)
+ *   2. setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true, dryRun, skipFlush: true })
+ *   3. setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true, dryRun, skipFlush: true })
+ *   4. setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, dryRun, skipFlush: true })
+ *   5. cleanupDirtyProspectRows({ dryRun, skipLock: true })
+ *   6. refreshFallbackQueueTab_(ss, { skipLock: true }) (or collectFallbackLeads(ss) on dryRun)
  *
  * @param {Object=} options { dryRun: boolean (default false) }
  */
 function reconcileLiveOutreachSheets(options) {
   const opts = options && typeof options === 'object' ? options : {};
   const dryRun = Boolean(opts.dryRun);
+
+  const summarizeSetupStep = (raw) => ({
+    tabName: raw.tabName,
+    tabCreated: Boolean(raw.tabCreated),
+    totalLeads: Number(raw.totalLeads || 0),
+    added: Number(raw.added || 0),
+    updated: Number(raw.updated || 0),
+    preserved: Number(raw.preserved || 0),
+  });
 
   const runSteps = () => {
     const stepOrder = [];
@@ -12548,10 +12636,18 @@ function reconcileLiveOutreachSheets(options) {
       skipLock: true,
     });
 
-    stepOrder.push('dirtyProspectCleanup');
-    const cleanupRaw = cleanupDirtyProspectRows({
+    stepOrder.push('englishSetup');
+    const englishRaw = setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, {
+      suppressAlert: true,
       dryRun: dryRun,
-      skipLock: true,
+      skipFlush: true,
+    });
+
+    stepOrder.push('spanishSetup');
+    const spanishSetupRaw = setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, {
+      suppressAlert: true,
+      dryRun: dryRun,
+      skipFlush: true,
     });
 
     stepOrder.push('portugueseSetup');
@@ -12559,6 +12655,12 @@ function reconcileLiveOutreachSheets(options) {
       suppressAlert: true,
       dryRun: dryRun,
       skipFlush: true,
+    });
+
+    stepOrder.push('dirtyProspectCleanup');
+    const cleanupRaw = cleanupDirtyProspectRows({
+      dryRun: dryRun,
+      skipLock: true,
     });
 
     stepOrder.push('fallbackQueueRefresh');
@@ -12581,6 +12683,9 @@ function reconcileLiveOutreachSheets(options) {
           : 0,
         totalMutations: Number(spanishRaw.totalMutations || 0),
       },
+      englishSetup: summarizeSetupStep(englishRaw),
+      spanishSetup: summarizeSetupStep(spanishSetupRaw),
+      portugueseSetup: summarizeSetupStep(portugueseRaw),
       dirtyProspectCleanup: {
         scannedRows: Number(cleanupRaw.scannedRows || 0),
         protectedSkipped: Number(cleanupRaw.protectedSkipped || 0),
@@ -12588,14 +12693,6 @@ function reconcileLiveOutreachSheets(options) {
         reclassified: Array.isArray(cleanupRaw.reclassified) ? cleanupRaw.reclassified.length : 0,
         removed: Array.isArray(cleanupRaw.removed) ? cleanupRaw.removed.length : 0,
         unchanged: Number(cleanupRaw.unchanged || 0),
-      },
-      portugueseSetup: {
-        tabName: portugueseRaw.tabName,
-        tabCreated: Boolean(portugueseRaw.tabCreated),
-        totalLeads: Number(portugueseRaw.totalLeads || 0),
-        added: Number(portugueseRaw.added || 0),
-        updated: Number(portugueseRaw.updated || 0),
-        preserved: Number(portugueseRaw.preserved || 0),
       },
       fallbackQueueRefresh: summarizeFallbackQueueResult_(fallbackRaw, !dryRun),
     };
@@ -13087,14 +13184,37 @@ function fallbackUrlHasDedicatedContactOrSocial_(fallbackUrl, fallbackChannel) {
   return hasDedicatedContactFormUrl(primaryUrl);
 }
 
+function extractNonFreemailBrandDomain_(email, fallbackUrl) {
+  const emailDomain = extractEmailDomain_(email);
+  if (emailDomain && !isFreemailDomain_(emailDomain)) {
+    return emailDomain;
+  }
+  const primaryFallback = String(fallbackUrl || '')
+    .split(/\s+\(/)[0]
+    .trim();
+  const fallbackDomain = extractDomainForAttributionSlug_('', primaryFallback);
+  if (
+    fallbackDomain &&
+    !isFreemailDomain_(fallbackDomain) &&
+    !isSharedFallbackPlatformDomain_(fallbackDomain)
+  ) {
+    return fallbackDomain;
+  }
+  return '';
+}
+
 function companyNeedsHygieneRepair_(company, domain, subject) {
   const rawCompany = String(company || '');
   const rawSubject = String(subject || '');
   if (/[\r\n\t]/.test(rawCompany) || /[\r\n\t]/.test(rawSubject)) return true;
   if (rawCompany.length > MAX_COMPANY_NAME_LENGTH) return true;
   if (/[—–|•]/.test(rawCompany)) return true;
+  const trimmed = rawCompany.trim();
+  if (!trimmed) return true;
+  if (isFreemailBrandLabel_(trimmed)) return true;
+  if (looksLikeMarketingTagline_(trimmed)) return true;
   const sanitized = sanitizeProspectCompanyName(rawCompany, domain);
-  return sanitized !== rawCompany.trim();
+  return sanitized !== trimmed;
 }
 
 /**
@@ -13135,6 +13255,13 @@ function cleanupDirtyProspectRows(options) {
       }
 
       const tabLang = getOutreachLanguageForTab_(tabName);
+      const curatedLeads =
+        tabLang === 'es' ? SPANISH_LEADS : tabLang === 'pt' ? PORTUGUESE_LEADS : ENGLISH_LEADS;
+      const curatedCompanySet = new Set();
+      for (let c = 0; c < curatedLeads.length; c++) {
+        const curatedName = String((curatedLeads[c] && curatedLeads[c].company) || '').trim();
+        if (curatedName) curatedCompanySet.add(curatedName);
+      }
       const headerToCol = readSheetHeaderIndexMap_(sheet);
       const colStatus = headerToCol['status'] || 1;
       const colCompany = headerToCol['company / entity'] || 2;
@@ -13164,6 +13291,7 @@ function cleanupDirtyProspectRows(options) {
         const fallbackChannel = String(row[colFallbackChannel - 1] || '').trim();
         const fallbackUrl = String(row[colFallbackUrl - 1] || '').trim();
         const subject = String(row[colSubject - 1] || '');
+        const body = String(row[colBody - 1] || '');
         const notes = String(row[colNotes - 1] || '');
 
         if (!status && !company && !email && !fallbackUrl) continue;
@@ -13176,6 +13304,7 @@ function cleanupDirtyProspectRows(options) {
         }
 
         const domain = extractDomainForAttributionSlug_(email, fallbackUrl);
+        const brandDomain = extractNonFreemailBrandDomain_(email, fallbackUrl);
         if (
           domain &&
           (isBlockedProspectDomain(domain) ||
@@ -13212,16 +13341,16 @@ function cleanupDirtyProspectRows(options) {
             continue;
           }
 
-          const cleanCompany = sanitizeProspectCompanyName(company, domain);
+          const cleanCompany = sanitizeProspectCompanyName(company, brandDomain);
           const category = resolveCategoryFromKey(
             '',
-            domain,
+            brandDomain || domain,
             cleanCompany || categoryLabel,
             tabLang
           );
           const pitch = buildDynamicOutreachPitch({
             company: cleanCompany,
-            domain: domain || cleanCompany,
+            domain: brandDomain || domain || cleanCompany,
             categoryKey: category.key,
             language: tabLang,
           });
@@ -13250,20 +13379,52 @@ function cleanupDirtyProspectRows(options) {
           continue;
         }
 
-        if (companyNeedsHygieneRepair_(company, domain, subject)) {
-          const cleanCompany = sanitizeProspectCompanyName(company, domain);
+        const isCuratedCleanCompany =
+          curatedCompanySet.has(company.trim()) &&
+          !/[\r\n\t]/.test(company) &&
+          !/[\r\n\t]/.test(subject);
+
+        if (!isCuratedCleanCompany && companyNeedsHygieneRepair_(company, brandDomain, subject)) {
+          const cleanCompany = sanitizeProspectCompanyName(company, brandDomain);
           const category = resolveCategoryFromKey(
             '',
-            domain,
+            brandDomain || domain,
             cleanCompany || categoryLabel,
             tabLang
           );
           const pitch = buildDynamicOutreachPitch({
             company: cleanCompany,
-            domain: domain || cleanCompany,
+            domain: brandDomain || domain || cleanCompany,
             categoryKey: category.key,
             language: tabLang,
           });
+
+          if (cleanCompany === 'Partner' && status !== 'PENDING_REVIEW') {
+            const updatedNotes = notes
+              ? notes + ' | Reclassified to PENDING_REVIEW (unusable brand name)'
+              : 'Reclassified to PENDING_REVIEW (unusable brand name)';
+
+            report.reclassified.push({
+              tab: tabName,
+              rowIndex: rowIndex,
+              domain: domain,
+              oldStatus: status,
+              newStatus: 'PENDING_REVIEW',
+              oldCompany: company,
+              newCompany: cleanCompany,
+            });
+
+            if (!dryRun) {
+              sheet.getRange(rowIndex, colStatus).setValue('PENDING_REVIEW');
+              sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
+              sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
+              sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
+              sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
+              sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+            }
+            continue;
+          }
+
           const updatedNotes = notes
             ? notes + ' | Repaired brand name & pitch (hygiene cleanup)'
             : 'Repaired brand name & pitch (hygiene cleanup)';
@@ -13272,7 +13433,7 @@ function cleanupDirtyProspectRows(options) {
             tab: tabName,
             rowIndex: rowIndex,
             status: status,
-            domain: domain,
+            domain: brandDomain || domain,
             oldCompany: company,
             newCompany: cleanCompany,
             newSubject: pitch.subject,
@@ -13281,6 +13442,43 @@ function cleanupDirtyProspectRows(options) {
           if (!dryRun) {
             sheet.getRange(rowIndex, colCompany).setValue(sanitizeCellValue(cleanCompany));
             sheet.getRange(rowIndex, colCategory).setValue(sanitizeCellValue(category.label));
+            sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
+            sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
+            sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));
+          }
+          continue;
+        }
+
+        if (status === 'READY' && hasStaleOutreachHubCopy_(subject, body)) {
+          const cleanCompany = company.trim();
+          const category = resolveCategoryFromKey(
+            '',
+            brandDomain || domain,
+            cleanCompany || categoryLabel,
+            tabLang
+          );
+          const pitch = buildDynamicOutreachPitch({
+            company: cleanCompany,
+            domain: brandDomain || domain || cleanCompany,
+            categoryKey: category.key,
+            language: tabLang,
+          });
+          const updatedNotes = notes
+            ? notes + ' | Refreshed stale hub copy (hygiene cleanup)'
+            : 'Refreshed stale hub copy (hygiene cleanup)';
+
+          report.repaired.push({
+            tab: tabName,
+            rowIndex: rowIndex,
+            status: status,
+            domain: brandDomain || domain,
+            oldCompany: company,
+            newCompany: cleanCompany,
+            newSubject: pitch.subject,
+            reason: 'stale_hub_copy',
+          });
+
+          if (!dryRun) {
             sheet.getRange(rowIndex, colSubject).setValue(sanitizeCellValue(pitch.subject));
             sheet.getRange(rowIndex, colBody).setValue(sanitizeCellValue(pitch.body));
             sheet.getRange(rowIndex, colNotes).setValue(sanitizeCellValue(updatedNotes));

@@ -167,6 +167,7 @@ function loadGasSandbox(llmPayload) {
 
   vm.createContext(sandbox);
   vm.runInContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
+  sandbox.VAR_MAX_CONTEXT_LENGTH = vm.runInContext('VAR_MAX_CONTEXT_LENGTH', sandbox);
   return { sandbox, sheets, cacheStore };
 }
 
@@ -3334,18 +3335,31 @@ function testTopScorersModeAwareCriteriaAndClubGuard() {
     )
   );
 
-  // 5. Client buildVarContext in src/engines/top_scorers.js aligns with mode
+  // 5. Client buildVarContext in src/engines/top_scorers.js aligns with mode and stays within VAR_MAX_CONTEXT_LENGTH
   const tsConfig = extractTop10Config('src/engines/top_scorers.js');
   const clubCtx = tsConfig.buildVarContext('Jarrod Bowen', {
     name: 'West Ham United (2012–2026)',
     scorers: [{ player_name: 'Cut', goals: 35 }],
   });
   assert(
-    clubCtx.includes('10th-place cutoff is 35 goals') &&
-      clubCtx.includes('specifically for West Ham United during 2012–2026') &&
-      clubCtx.includes('club MUST match West Ham United') &&
+    clubCtx.includes('Top goalscorers for West Ham United (2012–2026)') &&
+      clubCtx.includes('10th-place cutoff is 35 goals') &&
+      clubCtx.includes('Jarrod Bowen') &&
+      clubCtx.includes('domestic top-flight leagues and UEFA main tournaments') &&
+      clubCtx.includes('exclude second-tier leagues, domestic cups, and pre-2012 totals') &&
+      clubCtx.length < 350 &&
       !/never domestic league or all-competition totals/i.test(clubCtx),
-    'client buildVarContext must emit club multi-season wording for en-dash club themes'
+    'client buildVarContext must emit concise club multi-season wording under 350 chars for en-dash club themes'
+  );
+  assert.strictEqual(
+    sandbox.validateVarPayload({
+      gameId: 'top_scorers',
+      theme: 'West Ham United (2012–2026)',
+      guess: 'Jarrod Bowen',
+      context: clubCtx,
+    }),
+    null,
+    'client buildVarContext for en-dash club theme must pass validateVarPayload'
   );
 
   const asciiClubCtx = tsConfig.buildVarContext('Romain Hamouma', {
@@ -3353,9 +3367,21 @@ function testTopScorersModeAwareCriteriaAndClubGuard() {
     scorers: [{ player_name: 'Cut', goals: 25 }],
   });
   assert(
-    asciiClubCtx.includes('specifically for Saint-Étienne during 2012–2026') &&
-      asciiClubCtx.includes('club MUST match Saint-Étienne'),
-    'client buildVarContext must also detect ASCII hyphen club multi-season themes'
+    asciiClubCtx.includes('Top goalscorers for Saint-Étienne (2012–2026)') &&
+      asciiClubCtx.includes('Romain Hamouma') &&
+      asciiClubCtx.includes('pre-2012 totals') &&
+      asciiClubCtx.length < 350,
+    'client buildVarContext must also detect ASCII hyphen club multi-season themes under 350 chars'
+  );
+  assert.strictEqual(
+    sandbox.validateVarPayload({
+      gameId: 'top_scorers',
+      theme: 'Saint-Étienne (2012-2026)',
+      guess: 'Romain Hamouma',
+      context: asciiClubCtx,
+    }),
+    null,
+    'client buildVarContext for ASCII hyphen club theme must pass validateVarPayload'
   );
 
   const leagueCtx = tsConfig.buildVarContext('Cole Palmer', {
@@ -4824,10 +4850,11 @@ function testHardenedTransferAndClubSpanVarGuards() {
     scorers: [{ player_name: 'Cut', goals: 57 }],
   });
   assert(
-    clientCtx.includes('subtract all pre-2012 seasons') &&
-      clientCtx.includes('never use full club career totals') &&
-      clientCtx.includes('return accepted=false if exact per-season splits cannot be verified'),
-    'src/engines/top_scorers.js buildVarContext must include pre-startYear subtraction and fail-closed split rules'
+    clientCtx.includes('Manchester City (2012–2026)') &&
+      clientCtx.includes('10th-place cutoff is 57 goals') &&
+      clientCtx.includes('pre-2012 totals') &&
+      clientCtx.length < 350,
+    'src/engines/top_scorers.js buildVarContext must concisely exclude pre-startYear totals under 350 chars'
   );
 
   console.log(
@@ -5255,21 +5282,24 @@ function testClubSpanBig5UefaScopeAndUngroundedGuards() {
     );
   }
 
-  // 5. Prompt parity: both buildVarContext and getVarGameCriteria_ specify Big-5 + UEFA scope
+  // 5. Prompt parity: both buildVarContext and getVarGameCriteria_ specify domestic top-flight + UEFA scope
   const gasClubCriteria = sandbox.getVarGameCriteria_(
     'top_scorers',
     'Leeds United (2012–2026)',
     'Chris Wood'
   );
   assert(
-    gasClubCriteria.includes('Big-5 top-flight leagues') &&
+    gasClubCriteria.includes('domestic top-flight league') &&
+      gasClubCriteria.includes('Big-5 top-flight leagues') &&
+      gasClubCriteria.includes('Belgian Pro League') &&
       gasClubCriteria.includes('UEFA Champions League') &&
       gasClubCriteria.includes('UEFA Europa League') &&
+      gasClubCriteria.includes('UEFA Conference League') &&
       gasClubCriteria.includes('Championship') &&
       gasClubCriteria.includes('2. Bundesliga') &&
       gasClubCriteria.includes('domestic cups') &&
       gasClubCriteria.includes('list the qualifying competitions counted'),
-    'getVarGameCriteria_ must specify Big-5 top-flight + UEFA scope and exclude second-tier/domestic cups'
+    'getVarGameCriteria_ must specify domestic top-flight + UEFA (UCL/UEL/UECL) scope and exclude second-tier/domestic cups'
   );
 
   const tsConfig = extractTop10Config('src/engines/top_scorers.js');
@@ -5278,17 +5308,202 @@ function testClubSpanBig5UefaScopeAndUngroundedGuards() {
     scorers: [{ player_name: 'Cut', goals: 5 }],
   });
   assert(
-    clientClubCtx.includes('Big-5 top-flight leagues') &&
-      clientClubCtx.includes('UEFA Champions League') &&
-      clientClubCtx.includes('UEFA Europa League') &&
-      clientClubCtx.includes('Championship') &&
-      clientClubCtx.includes('2. Bundesliga') &&
-      clientClubCtx.includes('domestic cups'),
-    'src/engines/top_scorers.js buildVarContext must specify Big-5 top-flight + UEFA scope and exclude second-tier/domestic cups'
+    clientClubCtx.includes('domestic top-flight leagues and UEFA main tournaments') &&
+      clientClubCtx.includes('second-tier leagues') &&
+      clientClubCtx.includes('domestic cups') &&
+      clientClubCtx.includes('pre-2012 totals') &&
+      clientClubCtx.length < 350,
+    'src/engines/top_scorers.js buildVarContext must concisely specify domestic top-flight + UEFA scope and exclude second-tier/domestic cups/pre-start-year totals'
   );
 
+  // 6. Non-Big-5 domestic top-flight (KAA Gent / Belgian Pro League, Conference League, etc.) pass
+  //    while second-tier and pre-2012 career-total appeals still fail closed
+  {
+    const groundedGent = sandbox.validateClubSpanYearWindow_(
+      '2018-2023',
+      'Laurent Depoitre scored 46 Belgian Pro League goals for KAA Gent from 2018-2023.',
+      '2012',
+      '2026',
+      { isUngrounded: false, stat: '46 Belgian Pro League Goals' }
+    );
+    assert.strictEqual(
+      groundedGent.valid,
+      true,
+      'Grounded KAA Gent Belgian Pro League appeal must pass validateClubSpanYearWindow_'
+    );
+
+    const ungroundedGent = sandbox.validateClubSpanYearWindow_(
+      '2018-2023',
+      'Laurent Depoitre scored 46 Belgian Pro League goals for KAA Gent in 2019/20, 2020/21, and 2021/22.',
+      '2012',
+      '2026',
+      { isUngrounded: true, stat: '46 Belgian Pro League Goals' }
+    );
+    assert.strictEqual(
+      ungroundedGent.valid,
+      true,
+      'Ungrounded KAA Gent Belgian Pro League appeal must pass validateClubSpanYearWindow_'
+    );
+
+    const { response: groundedGentResp } = invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 150,
+        theme: 'KAA Gent (2012-2026)',
+        guess: 'Jonathan David',
+        context: tsConfig.buildVarContext('Jonathan David', {
+          name: 'KAA Gent (2012-2026)',
+          scorers: [{ player_name: 'Cut', goals: 25 }],
+        }),
+      },
+      {
+        accepted: true,
+        reason:
+          'Jonathan David scored 30 Jupiler Pro League and UEFA Europa League goals for KAA Gent across 2018/19 and 2019/20.',
+        stat: '30 Goals',
+        goals: 30,
+        year: '2018-2020',
+        club: 'KAA Gent',
+      }
+    );
+    assert.strictEqual(
+      groundedGentResp.accepted,
+      true,
+      'Grounded KAA Gent Jupiler Pro League appeal must pass full VAR validation'
+    );
+
+    const { response: ungroundedGentResp } = invokeVarCheckUngrounded(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 151,
+        theme: 'KAA Gent (2012-2026)',
+        guess: 'Gift Orban',
+        context: tsConfig.buildVarContext('Gift Orban', {
+          name: 'KAA Gent (2012-2026)',
+          scorers: [{ player_name: 'Cut', goals: 25 }],
+        }),
+      },
+      {
+        accepted: true,
+        reason:
+          'Gift Orban scored 27 Belgian Pro League and UEFA Conference League goals for KAA Gent in 2022/23 and 2023/24.',
+        stat: '27 Goals',
+        goals: 27,
+        year: '2022-2024',
+        club: 'KAA Gent',
+      }
+    );
+    assert.strictEqual(
+      ungroundedGentResp.accepted,
+      true,
+      'Ungrounded KAA Gent Belgian Pro League + UEFA Conference League appeal must pass full VAR validation'
+    );
+
+    const otherTopFlights = [
+      ['Eredivisie', 'Scored 55 Eredivisie goals in 2018-2022.'],
+      ['Primeira Liga', 'Scored 40 Primeira Liga goals in 2019-2023.'],
+      ['Liga Portugal', 'Scored 38 Liga Portugal goals in 2020-2023.'],
+      ['Scottish Premiership', 'Scored 60 Scottish Premiership goals in 2017-2021.'],
+      ['Süper Lig', 'Scored 45 Süper Lig goals in 2018-2022.'],
+      ['First Division', 'Scored 34 First Division goals in 2019-2022.'],
+      ['UECL', 'Scored 18 UECL and Belgian Pro League goals in 2021-2023.'],
+    ];
+    for (const [label, reason] of otherTopFlights) {
+      const check = sandbox.validateClubSpanYearWindow_('2018-2023', reason, '2012', '2026', {
+        isUngrounded: true,
+        stat: '30 Goals',
+      });
+      assert.strictEqual(
+        check.valid,
+        true,
+        `Ungrounded ${label} top-flight appeal must pass validateClubSpanYearWindow_`
+      );
+    }
+
+    const gentPre2012 = sandbox.validateClubSpanYearWindow_(
+      '2012-2015',
+      'Scored 60 career goals for KAA Gent in the Belgian Pro League.',
+      '2012',
+      '2026',
+      { isUngrounded: true, stat: '60 Belgian Pro League Goals' }
+    );
+    assert.strictEqual(
+      gentPre2012.valid,
+      false,
+      'KAA Gent full-career total without post-2012 subtraction must still fail closed'
+    );
+  }
+
+  // 7. Cross-boundary contract test: every live games/top_scorers*.html puzzle and worst-case
+  //    60-char club + 60-char player names must pass validateVarPayload (<= VAR_MAX_CONTEXT_LENGTH)
+  {
+    const gamesDir = path.join(REPO_ROOT, 'games');
+    const liveFiles = fs
+      .readdirSync(gamesDir)
+      .filter((f) => /^top_scorers(?:_d\d+)?\.html$/.test(f))
+      .sort();
+    assert(
+      liveFiles.length >= 8,
+      `Expected at least 8 live games/top_scorers*.html files, found ${liveFiles.length}`
+    );
+
+    for (const file of liveFiles) {
+      const html = fs.readFileSync(path.join(gamesDir, file), 'utf8');
+      const match = html.match(/const\s+DAILY_SCORERS_GAME\s*=\s*(\{[\s\S]*?\});/);
+      assert(match, `Could not extract DAILY_SCORERS_GAME from games/${file}`);
+      const gameData = JSON.parse(match[1]);
+      const samplePlayer =
+        (gameData.scorers && gameData.scorers[0] && gameData.scorers[0].player_name) ||
+        'Test Player';
+      const ctx = tsConfig.buildVarContext(samplePlayer, gameData);
+      const err = sandbox.validateVarPayload({
+        gameId: 'top_scorers',
+        theme: gameData.name,
+        guess: samplePlayer,
+        context: ctx,
+      });
+      assert.strictEqual(
+        err,
+        null,
+        `Live puzzle games/${file} (${gameData.name}) failed validateVarPayload (${ctx.length} chars): ${err}`
+      );
+      assert(
+        ctx.length <= sandbox.VAR_MAX_CONTEXT_LENGTH,
+        `Live puzzle games/${file} (${gameData.name}) exceeded VAR_MAX_CONTEXT_LENGTH (${ctx.length} > ${sandbox.VAR_MAX_CONTEXT_LENGTH})`
+      );
+      if (/\(\s*\d{4}\s*[-–—]\s*\d{4}\s*\)$/.test(gameData.name.trim())) {
+        assert(
+          ctx.length < 350,
+          `Live club_span puzzle games/${file} (${gameData.name}) expected <350 chars, got ${ctx.length}`
+        );
+      }
+    }
+
+    const longClub = 'A'.repeat(60);
+    const longPlayer = 'B'.repeat(60);
+    const worstCaseTheme = `${longClub} (2012-2026)`;
+    const worstCaseCtx = tsConfig.buildVarContext(longPlayer, {
+      name: worstCaseTheme,
+      scorers: [{ player_name: 'Cut', goals: 123 }],
+    });
+    assert(
+      worstCaseCtx.length <= sandbox.VAR_MAX_CONTEXT_LENGTH,
+      `Worst-case 60-char club + 60-char player context must stay <= ${sandbox.VAR_MAX_CONTEXT_LENGTH} chars, got ${worstCaseCtx.length}`
+    );
+    assert.strictEqual(
+      sandbox.validateVarPayload({
+        gameId: 'top_scorers',
+        theme: worstCaseTheme,
+        guess: longPlayer,
+        context: worstCaseCtx,
+      }),
+      null,
+      'Worst-case 60-char club + 60-char player club_span payload must pass validateVarPayload'
+    );
+  }
+
   console.log(
-    '  ✓ Club-span Big-5/UEFA competition-scope guard, ungrounded career-total rejection, and prompt parity pass'
+    '  ✓ Club-span domestic top-flight/UEFA scope, KAA Gent/non-Big-5 guards, and live buildVarContext->validateVarPayload contracts pass'
   );
 }
 
