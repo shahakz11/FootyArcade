@@ -8900,6 +8900,40 @@
     return { method: copied ? 'clipboard' : 'failed', copied, text: clipText, url: clipUrl };
   }
 
+  const _copyBtnTimers = new WeakMap();
+  const _copyBtnDefaultHtml = new WeakMap();
+
+  function triggerCopyButtonConfirmation(btn, opts) {
+    if (!btn) return;
+    const cfg = opts || {};
+    const label = cfg.label || (cfg.lang === 'es' || cfg.lang === 'pt' ? 'COPIADO ✓' : 'COPIED ✓');
+    const durationMs = Number(cfg.durationMs) > 0 ? Number(cfg.durationMs) : 2000;
+    const cl = btn.classList;
+    if (!cl?.contains?.('is-copied')) {
+      _copyBtnDefaultHtml.set(btn, btn.innerHTML);
+    }
+    cl?.add?.('is-copied');
+    btn.setAttribute?.('data-copied', 'true');
+    btn.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+      ` <span>${label}</span>`;
+    const prevTimer = _copyBtnTimers.get(btn);
+    if (prevTimer) clearTimeout(prevTimer);
+    const timerId = setTimeout(() => {
+      _copyBtnTimers.delete(btn);
+      const target = typeof cfg.resolveBtn === 'function' ? cfg.resolveBtn() : btn;
+      if (!target) return;
+      target.classList?.remove?.('is-copied');
+      target.removeAttribute?.('data-copied');
+      const defaultHtml = _copyBtnDefaultHtml.get(btn);
+      if (typeof defaultHtml === 'string') {
+        target.innerHTML = defaultHtml;
+      }
+      _copyBtnDefaultHtml.delete(btn);
+    }, durationMs);
+    _copyBtnTimers.set(btn, timerId);
+  }
+
   // ── Module: src/footy-ui/js/daily-scorecard-share.js ──
   // Shared 12-game Daily Scorecard text + lazy PNG sharing module
 
@@ -9073,6 +9107,19 @@
         return { method: 'cancelled' };
       }
       if (res.copied) {
+        if (cfg.triggerEl) {
+          const copiedBtnLabel = _scTr(
+            'copied_btn',
+            lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓',
+            null,
+            lang
+          );
+          triggerCopyButtonConfirmation(cfg.triggerEl, {
+            label: copiedBtnLabel,
+            lang,
+          });
+        }
+        (_ui()?.playSfx || playSfx)?.('shareCopy');
         (_ui()?.toast || toast)?.(copiedMsg, 'success');
         trackShare('clipboard', 'clipboard', res.url);
         return { method: 'clipboard', copied: true, text: res.text };

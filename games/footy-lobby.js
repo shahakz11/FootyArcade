@@ -559,8 +559,9 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-ASMGEH6L.js',
     'chunk-D5AEM6ST.js',
-    'chunk-FLX3WAVX.js',
+    'chunk-FYQNKMTW.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
     'chunk-KUN54MMM.js',
@@ -569,16 +570,15 @@
     'chunk-OKFSCKTW.js',
     'chunk-OS7GAGEE.js',
     'chunk-TPGYBJEM.js',
-    'chunk-Z7H34UFK.js',
+    'chunk-VCZQN6H7.js',
     'chunk-ZF4GXDKD.js',
-    'chunk-ZJZ3DKA2.js',
-    'daily-scorecard-share-TXWHEVVA.js',
-    'modal-3MOHWGCZ.js',
+    'daily-scorecard-share-2RGYNQLE.js',
+    'modal-UVVSCD7X.js',
     'onboarding-TUIHUV4Y.js',
     'pwa-OX65ENDW.js',
     'settings-HMX7LORF.js',
-    'share-JEM6VWPG.js',
-    'stats-KGRQGDEM.js',
+    'share-HLEYEVT6.js',
+    'stats-5YGREQNB.js',
     'var-UWTK4DKZ.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1981,7 +1981,7 @@
     const shareImageBtnEl = findEl('fa-hub-share-image-btn');
     if (snapshot.completed > 0) {
       shareBtnEl?.addEventListener?.('click', () => {
-        shareDailyScorecard({ snapshot, arcadeStreak, lang });
+        shareDailyScorecard({ snapshot, arcadeStreak, lang, triggerEl: shareBtnEl });
       });
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;
