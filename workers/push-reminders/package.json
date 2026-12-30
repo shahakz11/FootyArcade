@@ -4,6 +4,12 @@
   "type": "module",
   "scripts": {
     "check:deploy": "node ../../scripts/verify_push_config.js --require-worker-provisioned",
+    "lint:migrations": "node ../../scripts/lint_push_migrations.js",
+    "migrate:local": "wrangler d1 migrations apply playmaker-push-reminders --local",
+    "dry-run": "wrangler deploy --dry-run",
     "deploy": "npm run check:deploy && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
   }
 }
