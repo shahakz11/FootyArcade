@@ -740,6 +740,11 @@
         "type": 301
       },
       {
+        "source": "/pt/marketing",
+        "destination": "/pt/marketing.html",
+        "type": 301
+      },
+      {
         "source": "/play",
         "destination": "/play/pass-and-play/",
         "type": 301
