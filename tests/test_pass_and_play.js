@@ -6516,6 +6516,465 @@ async function runTests() {
     );
   }
 
+  // 29. This & That board exhaustion after manual reveal (Pass & Play, Solo, and VAR approval)
+  {
+    const TAT_SRC = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'this_and_that.js'), 'utf8');
+
+    function createTatHarness({ answers, validPlayerIds, extraPlayers = [], search = '' }) {
+      const env = createTestEnv({
+        pathname: '/games/this_and_that.html',
+        search,
+      });
+      const { window: win, document: doc, pnp, kit } = env;
+
+      const requiredIds = [
+        'fa-guess-panel',
+        'guess-input',
+        'submit-btn',
+        'answers-grid',
+        'found-count',
+        'total-count',
+        'board-status-text',
+        'endgame-summary-section',
+        'add-life-btn',
+        'give-up-btn',
+        'give-up-trigger-btn',
+        'statement-a-display',
+        'statement-b-display',
+        'lives-container',
+        'wrong-guesses-container',
+        'autocomplete-dropdown',
+        'reopen-modal-btn',
+        'puzzle-badge',
+        'modal-best',
+      ];
+      for (const id of requiredIds) {
+        if (!doc.getElementById(id)) {
+          const el = createFakeElement(id === 'guess-input' ? 'input' : 'div');
+          el.id = id;
+          doc.body.appendChild(el);
+        }
+      }
+
+      const storageCalls = { recordResult: [], saveInProgress: [], clearInProgress: [] };
+      const fakeStorage = {
+        getResult: () => null,
+        getPuzzleResult: () => null,
+        getCompletedState: () => null,
+        getArchiveState: () => null,
+        getInProgress: () => null,
+        loadInProgress: () => null,
+        getPendingLoss: () => null,
+        savePendingLoss: () => {},
+        clearPendingLoss: () => {},
+        recordResult: (...args) => {
+          storageCalls.recordResult.push(args);
+          return { played: 1, won: 0, currentStreak: 0, maxStreak: 0 };
+        },
+        saveInProgress: (...args) => storageCalls.saveInProgress.push(args),
+        clearInProgress: (...args) => storageCalls.clearInProgress.push(args),
+        getStats: () => ({ played: 0, won: 0, currentStreak: 0, maxStreak: 0 }),
+      };
+
+      let lastConfirmOpts = null;
+      let lastFeedbackOpts = null;
+      let lastModalOpts = null;
+      const wrongList = [];
+
+      const livesStub = (() => {
+        let lives = 5;
+        return {
+          get: () => lives,
+          lose: () => {
+            lives = Math.max(0, lives - 1);
+          },
+          add: (n = 1) => {
+            lives += n;
+          },
+          reset: (n = 5) => {
+            lives = n;
+          },
+          set: (n) => {
+            lives = n;
+          },
+          isDead: () => lives <= 0,
+          setDisabled: () => {},
+        };
+      })();
+
+      const wrongGuessesStub = {
+        add: (p) => wrongList.push(p),
+        has: (p) =>
+          wrongList.some(
+            (w) =>
+              (w && w.Name ? w.Name : String(w)).toLowerCase() ===
+              (p && p.Name ? p.Name : String(p)).toLowerCase()
+          ),
+        delete: (p) => {
+          const idx = wrongList.indexOf(p);
+          if (idx !== -1) wrongList.splice(idx, 1);
+        },
+        clear: () => {
+          wrongList.length = 0;
+        },
+        getGuesses: () => wrongList.slice(),
+        refreshVarButtons: () => {},
+      };
+
+      Object.assign(win.FootyI18n, {
+        t: (_k, fb) => fb,
+        getLang: () => 'en',
+      });
+
+      Object.assign(win.FootyUI, {
+        normalizeStr: (s) =>
+          String(s || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim(),
+        escapeHtml: (s) => String(s || ''),
+        bootGamePermalink: (cfg, cb) =>
+          cb({
+            gameData: cfg.embeddedData,
+            puzzleNum: cfg.embeddedPuzzleNum,
+            puzzleId: cfg.embeddedPuzzleId,
+            isBackInTime: false,
+            dayOffset: 0,
+          }),
+        FootyStorage: function FootyStorageStub() {
+          return fakeStorage;
+        },
+        FootyLives: function FootyLivesStub() {
+          return livesStub;
+        },
+        FootyWrongGuesses: function FootyWrongGuessesStub() {
+          return wrongGuessesStub;
+        },
+        FootyDropdown: function FootyDropdownStub() {
+          return {
+            getSelected: () => null,
+            clearSelection: () => {},
+            getTopMatch: () => null,
+            resolveMatch: async () => null,
+          };
+        },
+        FootyModal: function FootyModalStub() {
+          return {
+            show: (opts) => {
+              lastModalOpts = opts;
+            },
+            hide: () => {},
+            open: (opts) => {
+              lastModalOpts = opts;
+            },
+          };
+        },
+        confirm: (opts) => {
+          lastConfirmOpts = opts;
+          if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+        },
+        showFeedback: (opts) => {
+          lastFeedbackOpts = opts;
+        },
+        announceReveal: () => {},
+        shakeElement: () => {},
+        playSfx: () => {},
+        initHeader: () => {},
+        initHowToPlay: () => {},
+        initAccentColor: () => {},
+        initDayNavigation: () => {},
+        buildBackInTimeLinks: () => [],
+        isPlayerMatch: () => false,
+        resolveBoardAwarePlayer: async ({ rawGuess }) =>
+          allPlayers.find(
+            (p) => win.FootyUI.normalizeStr(p.Name) === win.FootyUI.normalizeStr(rawGuess)
+          ) || null,
+      });
+
+      const allPlayers = [
+        ...answers.map((Name, idx) => ({
+          Name,
+          player_id: validPlayerIds ? validPlayerIds[idx] : `pid_${idx}`,
+        })),
+        ...extraPlayers,
+      ];
+
+      const puzzleData = {
+        category: 'club_club',
+        statement_a: 'Played for Barcelona',
+        statement_b: 'Played for Real Madrid',
+        total_answers: answers.length,
+        answer_names: answers.slice(),
+        ...(validPlayerIds ? { valid_player_ids: validPlayerIds.slice() } : {}),
+        answer_details: answers.map((name) => ({
+          name,
+          nationality: 'Brazil',
+          position: 'Attack',
+        })),
+      };
+
+      const ctx = vm.createContext({
+        window: win,
+        document: doc,
+        localStorage: win.localStorage,
+        sessionStorage: win.sessionStorage,
+        FootyUI: win.FootyUI,
+        FootyI18n: win.FootyI18n,
+        FootyEngineKit: kit,
+        FootyPassAndPlay: pnp,
+        FootyStorage: fakeStorage,
+        DAILY_THISANDTHAT_GAME: puzzleData,
+        ALL_PLAYERS: allPlayers,
+        PUZZLE_NUMBER: 42,
+        PUZZLE_ID: 42,
+        IS_BACK_IN_TIME: false,
+        DAY_OFFSET: 0,
+        MAX_BACK_DAYS: 7,
+        URL,
+        URLSearchParams,
+        console,
+        setTimeout,
+        clearTimeout,
+        setInterval: env.intervals ? (fn, ms) => setInterval(fn, ms) : setInterval,
+        clearInterval,
+      });
+
+      // Mirror createAnswerCard children into doc.getElementById lookup via createElement
+      const origCreateElement = doc.createElement.bind(doc);
+      doc.createElement = (tag) => {
+        const el = origCreateElement(tag);
+        let htmlVal = '';
+        Object.defineProperty(el, 'innerHTML', {
+          get: () => htmlVal,
+          set: (val) => {
+            htmlVal = String(val || '');
+            // Parse id="..." attributes so revealPlayerCard can find card-name-i, card-status-i, etc.
+            const re = /id="([^"]+)"/g;
+            let m;
+            while ((m = re.exec(htmlVal)) !== null) {
+              if (!findById(el, m[1])) {
+                const child = createFakeElement('span');
+                child.id = m[1];
+                el.appendChild(child);
+              }
+            }
+          },
+          configurable: true,
+        });
+        return el;
+      };
+
+      vm.runInContext(TAT_SRC, ctx);
+
+      return {
+        env,
+        win,
+        doc,
+        pnp,
+        kit,
+        storageCalls,
+        getLastConfirmOpts: () => lastConfirmOpts,
+        getLastFeedbackOpts: () => lastFeedbackOpts,
+        getLastModalOpts: () => lastModalOpts,
+        async submit(name) {
+          const inp = doc.getElementById('guess-input');
+          inp.value = name;
+          doc.getElementById('submit-btn').click();
+          await new Promise((r) => setTimeout(r, 0));
+        },
+      };
+    }
+
+    // 29a. Pass & Play: manual reveal + final remaining guess ends match with zero persistence
+    {
+      const h = createTatHarness({
+        answers: ['Ronaldo', 'Luis Figo', 'Michael Laudrup'],
+        validPlayerIds: ['p1', 'p2', 'p3'],
+        search: '?mode=pass-and-play',
+      });
+      const baseLsWrites = h.env.getLsWrites();
+
+      // Start Pass & Play match using the engine's auto-bound adapter
+      await new Promise((r) => setTimeout(r, 20));
+      const started = h.pnp.startMatch({ p1Name: 'Alex', p2Name: 'Sam', packSlug: '' });
+      assert.ok(started, 'Pass & Play match must start on This & That');
+      assert.strictEqual(h.kit.isPassAndPlayActive(), true);
+
+      // Manually reveal slot 0 (Ronaldo)
+      h.win.revealPlayerCardManual(0);
+      assert.strictEqual(
+        h.pnp.getState().ended,
+        false,
+        'match must stay active after 1/3 revealed'
+      );
+
+      // Guess slot 1 (Luis Figo)
+      await h.submit('Luis Figo');
+      assert.strictEqual(h.pnp.getState().ended, false, 'match must stay active after 2/3 covered');
+
+      // Guess final remaining slot 2 (Michael Laudrup) -> board is now exhausted (2 guessed + 1 revealed = 3)
+      await h.submit('Michael Laudrup');
+      assert.strictEqual(
+        h.pnp.getState().ended,
+        true,
+        'Pass & Play match must end immediately when final unrevealed card is guessed after a manual reveal'
+      );
+      assert.ok(
+        h.doc.getElementById('fa-pnp-result-modal'),
+        'Pass & Play result modal must be rendered on board exhaustion'
+      );
+      assert.strictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        'none',
+        'guess panel must hide once Pass & Play match ends'
+      );
+      const finalCardStatus = h.doc.getElementById('card-status-2');
+      assert.ok(
+        finalCardStatus && !String(finalCardStatus.innerHTML || '').includes('MISSED'),
+        'final guessed card must not be overwritten as missed during match end'
+      );
+      assert.strictEqual(
+        h.storageCalls.recordResult.length,
+        0,
+        'Pass & Play must make zero FootyStorage.recordResult writes'
+      );
+      assert.strictEqual(
+        h.storageCalls.saveInProgress.length,
+        0,
+        'Pass & Play must make zero FootyStorage.saveInProgress writes'
+      );
+      assert.strictEqual(
+        h.env.getLsWrites(),
+        baseLsWrites,
+        'Pass & Play must make zero localStorage writes'
+      );
+    }
+
+    // 29b. Solo: manual reveal + final remaining guess ends game without "All players found!"
+    {
+      const h = createTatHarness({
+        answers: ['Ronaldo', 'Luis Figo', 'Michael Laudrup'],
+        validPlayerIds: ['p1', 'p2', 'p3'],
+      });
+
+      h.win.revealPlayerCardManual(0);
+      await h.submit('Luis Figo');
+      assert.strictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        undefined,
+        'Solo game must remain active while 1 card is still hidden'
+      );
+
+      await h.submit('Michael Laudrup');
+      assert.strictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        'none',
+        'Solo game must end immediately when final unrevealed card is guessed after a manual reveal'
+      );
+      assert.strictEqual(
+        h.doc.getElementById('board-status-text').textContent,
+        '2 / 3 players found',
+        'Solo board status must show 2 / 3 players found instead of All players found!'
+      );
+      assert.strictEqual(h.storageCalls.recordResult.length, 1, 'Solo completion must record once');
+      assert.strictEqual(
+        h.storageCalls.recordResult[0][1],
+        false,
+        'Solo completion with manual reveal must not be marked as a full win'
+      );
+    }
+
+    // 29c. Solo: VAR approval after manual reveal ends game when board is exhausted
+    {
+      const h = createTatHarness({
+        answers: ['Ronaldo', 'Luis Figo'],
+        validPlayerIds: ['p1', 'p2'],
+        extraPlayers: [{ Name: 'Figo Alias', player_id: null }],
+      });
+
+      // Wrong guess captures VAR callback
+      await h.submit('Figo Alias');
+      const fb = h.getLastFeedbackOpts();
+      assert.ok(
+        fb && typeof fb.onVarAccepted === 'function',
+        'wrong guess must expose onVarAccepted'
+      );
+
+      // Manually reveal slot 0 (Ronaldo)
+      h.win.revealPlayerCardManual(0);
+      assert.notStrictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        'none',
+        'game must stay active with 1 hidden slot remaining'
+      );
+
+      // VAR approves slot 1 (p2 -> Luis Figo)
+      const approved = fb.onVarAccepted({
+        accepted: true,
+        player_id: 'p2',
+        reason: 'Verified both Barcelona and Real Madrid senior appearances.',
+        statement_a_evidence: 'Played for Barcelona 1995-2000',
+        statement_b_evidence: 'Played for Real Madrid 2000-2005',
+      });
+      assert.strictEqual(approved, true, 'VAR approval must succeed');
+      assert.strictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        'none',
+        'game must end immediately when VAR approval exhausts the board after a manual reveal'
+      );
+      assert.strictEqual(
+        h.doc.getElementById('board-status-text').textContent,
+        '1 / 2 players found',
+        'VAR exhaustion after manual reveal must not display All players found!'
+      );
+    }
+
+    // 29d. Solo: VAR approval for a slot that was already manually revealed must not double-count or end early
+    {
+      const h = createTatHarness({
+        answers: ['Ronaldo', 'Luis Figo'],
+        validPlayerIds: ['p1', 'p2'],
+        extraPlayers: [{ Name: 'R9 Alias', player_id: null }],
+      });
+
+      await h.submit('R9 Alias');
+      const fb = h.getLastFeedbackOpts();
+      assert.ok(fb && typeof fb.onVarAccepted === 'function');
+
+      // User manually reveals slot 0 (Ronaldo) while VAR is pending
+      h.win.revealPlayerCardManual(0);
+
+      // Pending VAR appeal resolves for slot 0 (p1 -> Ronaldo)
+      const approved = fb.onVarAccepted({
+        accepted: true,
+        player_id: 'p1',
+        reason: 'Verified both Barcelona and Real Madrid senior appearances.',
+        statement_a_evidence: 'Played for Barcelona 1996-1997',
+        statement_b_evidence: 'Played for Real Madrid 2002-2007',
+      });
+      assert.strictEqual(approved, true);
+      assert.notStrictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        'none',
+        'VAR approval for an already manually revealed slot must not double-count and end the board early'
+      );
+
+      // Guessing slot 1 (Luis Figo) now completes all 2 slots as a full win
+      await h.submit('Luis Figo');
+      assert.strictEqual(
+        h.doc.getElementById('fa-guess-panel').style.display,
+        'none',
+        'game must end once remaining slot is guessed'
+      );
+      assert.strictEqual(
+        h.doc.getElementById('board-status-text').textContent,
+        'All players found!',
+        'all 2 slots solved after VAR overrode manual reveal must count as full win'
+      );
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
