@@ -4797,7 +4797,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         search: '?league=world-cup',
         gameId: 'top_scorers',
         expectedLeague: 'world-cup',
-        expectedHubHref: '/leagues/world-cup/',
+        expectedHubHref: '/pt/ligas/copa-do-mundo/',
       },
       {
         lang: 'pt',
@@ -4805,7 +4805,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         search: '?league=premier-league',
         gameId: 'this_and_that',
         expectedLeague: 'premier-league',
-        expectedHubHref: '/leagues/premier-league/',
+        expectedHubHref: '/pt/ligas/premier-league/',
       },
     ]) {
       const tracked = [];
@@ -4862,8 +4862,8 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       );
       if (tc.lang === 'pt') {
         assert.ok(
-          !banner.innerHTML.includes('/pt/ligas/'),
-          `${tc.lang}/${tc.expectedLeague}: #fa-lm-error-hub must not point to a missing /pt/ligas/ route`
+          banner.innerHTML.includes('/pt/ligas/'),
+          `${tc.lang}/${tc.expectedLeague}: #fa-lm-error-hub must point to a live /pt/ligas/ hub`
         );
       }
       assert.ok(btnListeners.has('#fa-lm-retry-btn'));
@@ -5918,11 +5918,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         } else if (lang === 'es') {
           assert.strictEqual(hubUrl, `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/`);
         } else if (lang === 'pt') {
-          const expectedPt =
-            slug === 'brasileirao' || slug === 'copa-libertadores'
-              ? `/pt/ligas/${slug}/`
-              : `/leagues/${slug}/`;
-          assert.strictEqual(hubUrl, expectedPt);
+          assert.strictEqual(hubUrl, `/pt/ligas/${slug === 'world-cup' ? 'copa-do-mundo' : slug}/`);
         }
       }
 
@@ -6040,6 +6036,93 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         );
       }
     }
+  }
+
+  // 58. copa-do-mundo alias resolves to world-cup in FootyLeagueMode & footy-route-prefetch and renders PT-BR name_pt / hub_pt
+  {
+    const mockPack = {
+      league: 'world-cup',
+      name_en: 'World Cup',
+      name_es: 'Mundial',
+      name_pt: 'Copa do Mundo',
+      hub_en: '/leagues/world-cup/',
+      hub_es: '/es/ligas/mundial/',
+      hub_pt: '/pt/ligas/copa-do-mundo/',
+      game_id: 'top_scorers',
+      count: 2,
+      chunk_size: 25,
+      chunks: ['c0.json'],
+      version: 'pt-test-v1',
+    };
+    const mockChunk = {
+      puzzles: [
+        { id: 'wc-1', data: { name: 'World Cup 2022', players: [] } },
+        { id: 'wc-2', data: { name: 'World Cup 2018', players: [] } },
+      ],
+    };
+    const { sandbox, main } = createSandbox({
+      pathname: '/pt/games/top_scorers.html',
+      search: '?league=copa-do-mundo',
+      lang: 'pt',
+      fetchImpl: async (url) => {
+        if (String(url).includes('/world-cup/top_scorers/index.json')) {
+          return { ok: true, json: async () => mockPack };
+        }
+        if (String(url).includes('/world-cup/top_scorers/c0.json')) {
+          return { ok: true, json: async () => mockChunk };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_scorers', embeddedData: { dailyFallback: true }, embeddedPuzzleNum: 1 },
+      () => {}
+    );
+    const active = sandbox.FootyLeagueMode.active;
+    assert.ok(active && active.slug === 'world-cup', 'copa-do-mundo must resolve to world-cup');
+    const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+    assert.ok(bar, 'PT-BR context bar must render for ?league=copa-do-mundo');
+    assert.ok(
+      bar.innerHTML.includes('Copa do Mundo'),
+      `PT-BR context bar must display name_pt "Copa do Mundo", got: ${bar.innerHTML}`
+    );
+    assert.ok(
+      bar.innerHTML.includes('href="/pt/ligas/copa-do-mundo/"'),
+      `PT-BR context bar must link to hub_pt "/pt/ligas/copa-do-mundo/", got: ${bar.innerHTML}`
+    );
+
+    // Also verify footy-route-prefetch.min.js prefetches world-cup pack for /pt/games/top_scorers.html?league=copa-do-mundo
+    const prefetchCode = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.min.js'),
+      'utf8'
+    );
+    const prefetchedUrls = [];
+    const pfSandbox = {
+      window: {
+        location: {
+          pathname: '/pt/games/top_scorers.html',
+          search: '?league=copa-do-mundo',
+          hash: '',
+          href: 'https://playmaker.best/pt/games/top_scorers.html?league=copa-do-mundo',
+        },
+        navigator: {},
+      },
+      fetch: (url) => {
+        prefetchedUrls.push(String(url));
+        return Promise.resolve({ ok: true, json: async () => mockPack });
+      },
+      URLSearchParams,
+      Promise,
+    };
+    pfSandbox.window.fetch = pfSandbox.fetch;
+    pfSandbox.globalThis = pfSandbox.window;
+    vm.runInNewContext(prefetchCode, pfSandbox);
+    assert.ok(
+      prefetchedUrls.some((u) =>
+        u.includes('/games/league-packs/world-cup/top_scorers/index.json')
+      ),
+      `footy-route-prefetch must prefetch world-cup pack for PT-BR ?league=copa-do-mundo, got: ${JSON.stringify(prefetchedUrls)}`
+    );
   }
 
   console.log('✓ All league mode runtime tests passed');

@@ -1767,6 +1767,7 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
         sys.path.insert(0, str(REPO_ROOT))
     from scripts.build_content_hubs import (
         LATAM_LEAGUE_CONFIGS,
+        LEAGUE_CONFIGS,
         compute_latam_competition_records,
         evaluate_latam_hub_gate,
         load_datasets,
@@ -1960,6 +1961,9 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
         trilingual_groups.append(
             (f"/games/{gid}.html", f"/es/games/{gid}.html", f"/pt/games/{gid}.html")
         )
+    for cfg in LEAGUE_CONFIGS:
+        if cfg.get("pt_path"):
+            trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
     for cfg in LATAM_LEAGUE_CONFIGS:
         trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
     for en_path, es_path, pt_path in PT_PILOT_ENTITY_ROUTES:

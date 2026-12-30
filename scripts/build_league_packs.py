@@ -2620,17 +2620,15 @@ def build_all_league_pack_files(
                 "league": slug,
                 "name_en": cfg["name_en"],
                 "name_es": cfg["name_es"],
+                "name_pt": cfg["name_pt"],
                 "hub_en": cfg["en_path"],
                 "hub_es": cfg["es_path"],
+                "hub_pt": cfg["pt_path"],
                 "game_id": game_id,
                 "count": len(puzzles),
                 "chunk_size": LEAGUE_PACK_CHUNK_SIZE,
                 "chunks": chunk_hashes,
             }
-            if cfg.get("name_pt"):
-                manifest_core["name_pt"] = cfg["name_pt"]
-            if cfg.get("pt_path"):
-                manifest_core["hub_pt"] = cfg["pt_path"]
             if game_id == "linem_up":
                 manifest_core["match_ids"] = [
                     str(entry.get("match_id") or entry.get("data", {}).get("game_id") or "")

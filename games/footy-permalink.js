@@ -46,7 +46,7 @@
     } catch (_) {
       return false;
     }
-    if (slug === 'mundial') slug = 'world-cup';
+    if (slug === 'mundial' || slug === 'copa-do-mundo') slug = 'world-cup';
     const isWc = slug === 'world-cup';
     const isLatam = LATAM_LEAGUES.includes(slug);
     if (!isWc && !isLatam && !DOMESTIC_LEAGUES.includes(slug)) return false;
