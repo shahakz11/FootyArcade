@@ -2592,8 +2592,8 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
         hub_url = f"{SITE_URL}/es/"
         website_name = "Playmaker"
         website_desc = (
-            f"Arcade gratis de trivia de fútbol en navegador sin registro: {mode_count} juegos diarios "
-            "de fichajes, trayectorias, goleadores y alineaciones. Juega ya."
+            f"Playmaker es un juego de fútbol y trivia diaria gratis en navegador sin registro: "
+            f"{mode_count} modos de fichajes, alineaciones y goleadores. Juega ya."
         )
         list_name = "Modos de Juego Diarios de Playmaker"
     else:
@@ -3727,6 +3727,15 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             f'        <a href="/pt/ligas/copa-libertadores/" class="{target_link_classes}">Copa Libertadores</a>'
         )
     else:
+        wordle_href, wordle_label = (
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol Diarios")
+            if is_es
+            else ("/guides/football-wordle-games/", "Play Daily Football Wordle Hub")
+        )
+        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append(
+            f'        <a href="{wordle_href}" class="{target_link_classes}">{_escape_text(wordle_label)}</a>'
+        )
         alt_href, alt_label = (
             ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria")
             if is_es
