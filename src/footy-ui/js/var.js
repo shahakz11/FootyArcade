@@ -3,7 +3,7 @@ import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/var.css';
-import { $el, FEEDBACK_WEBHOOK_URL, uiT, _tKey, faIconSvg } from './core.js';
+import { $el, FEEDBACK_WEBHOOK_URL, getLocale, uiT, _tKey, faIconSvg } from './core.js';
 import { fetchGasJson } from './gas-client.js';
 import { fetchGiphyGif, ICON_ROTATE_RIGHT } from './lazy-utils.js';
 
@@ -418,6 +418,7 @@ export function startVarReview(opts) {
     theme: opts.theme || '',
     guess: opts.guess,
     context: opts.context || '',
+    lang: getLocale(),
     url: window.location.href,
   };
   const cleanStr = (v) => (v != null ? String(v).trim() : '');
