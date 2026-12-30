@@ -571,5 +571,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-30_career_flight": {
+    "game_id": "career_flight",
+    "date": "2026-12-30",
+    "lang": "en",
+    "posted_at": "2026-12-30T07:04:03.220919+00:00",
+    "publish_id": "v_inbox_file~v2.7724989086771054613",
+    "target_name": "Adam Webster",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
