@@ -4,13 +4,33 @@ import { FootyConsent } from './consent.js';
 import { getActiveLocale } from './analytics.js';
 
 const OUTREACH_UTM_MEDIUMS = new Set([
+  'email',
+  'organic_social',
+  'organic_video',
+  'referral',
+  'social',
   'outreach_email',
   'outreach_social_dm',
   'outreach_web_form',
   'shorts',
   'reels',
-  'social',
+  'comment_reply',
 ]);
+const GENERIC_OUTREACH_UTM_MEDIUMS = new Set([
+  'email',
+  'organic_social',
+  'organic_video',
+  'referral',
+]);
+const OUTREACH_SCOPED_CAMPAIGN_RE = /^(?:partner_outreach_[a-z0-9_]+|[a-z0-9_]+_(?:daily|reply))$/;
+
+function isSupportedOutreachAttribution(utmMedium, utmCampaign) {
+  if (!OUTREACH_UTM_MEDIUMS.has(utmMedium)) return false;
+  if (GENERIC_OUTREACH_UTM_MEDIUMS.has(utmMedium)) {
+    return OUTREACH_SCOPED_CAMPAIGN_RE.test(String(utmCampaign || ''));
+  }
+  return true;
+}
 const OUTREACH_PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 const OUTREACH_DWELL_MS = 1500;
 const OUTREACH_INTERACTION_EVENTS = ['pointerdown', 'keydown', 'scroll'];
@@ -94,12 +114,12 @@ export function trackOutreachReferralLanding() {
   const utmMedium = String(params.get('utm_medium') || '')
     .trim()
     .toLowerCase();
-  if (!OUTREACH_UTM_MEDIUMS.has(utmMedium)) return false;
+  const utmCampaign = normalizeOutreachSlug(params.get('utm_campaign'));
+  if (!isSupportedOutreachAttribution(utmMedium, utmCampaign)) return false;
 
   const utmSource = normalizeOutreachSlug(params.get('utm_source'));
   if (!utmSource) return false;
 
-  const utmCampaign = normalizeOutreachSlug(params.get('utm_campaign'));
   const utmContent = normalizeOutreachSlug(params.get('utm_content'));
   const routePath = normalizeOutreachRoutePath(rawPath);
   const locale = getActiveLocale();

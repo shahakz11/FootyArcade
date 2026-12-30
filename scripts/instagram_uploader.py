@@ -163,7 +163,7 @@ def build_instagram_caption(
     mode_count = get_active_mode_count()
     play_url = format_platform_cta_url(
         platform="instagram",
-        medium="reels",
+        medium="organic_video",
         campaign=f"{game_id}_daily",
         game_id=game_id,
         lang=norm_lang,

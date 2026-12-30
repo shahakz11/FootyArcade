@@ -116,19 +116,47 @@ const OUTREACH_SCANNER_BURST_WINDOW_MS = 10 * 1000; // 10-second multi-content c
 const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 60 * 1000; // 60-second post-send scanner proximity window
 const OUTREACH_PROSPECT_TAB_NAMES = ['Outreach - English', 'Outreach - Spanish'];
 const OUTREACH_UTM_MEDIUMS = {
+  email: true,
+  organic_social: true,
+  organic_video: true,
+  referral: true,
+  social: true,
   outreach_email: true,
   outreach_social_dm: true,
   outreach_web_form: true,
   shorts: true,
   reels: true,
-  social: true,
+  comment_reply: true,
 };
+const GENERIC_OUTREACH_UTM_MEDIUMS = {
+  email: true,
+  organic_social: true,
+  organic_video: true,
+  referral: true,
+};
+const OUTREACH_SCOPED_CAMPAIGN_RE = /^(?:partner_outreach_[a-z0-9_]+|[a-z0-9_]+_(?:daily|reply))$/;
+const OUTREACH_VISITOR_ATTRIBUTION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 7-day last-touch window
+const OUTREACH_VISITOR_TOUCHPOINTS_MAX_BYTES = 7000; // Stay safely under Apps Script 9 KB property limit
 
 function isSupportedOutreachMedium_(medium) {
   const normalized = String(medium || '')
     .trim()
     .toLowerCase();
   return Object.prototype.hasOwnProperty.call(OUTREACH_UTM_MEDIUMS, normalized);
+}
+
+function isSupportedOutreachAttribution_(medium, campaign) {
+  const normalizedMedium = String(medium || '')
+    .trim()
+    .toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(OUTREACH_UTM_MEDIUMS, normalizedMedium)) {
+    return false;
+  }
+  if (Object.prototype.hasOwnProperty.call(GENERIC_OUTREACH_UTM_MEDIUMS, normalizedMedium)) {
+    const normalizedCampaign = normalizeOutreachSlug_(campaign);
+    return OUTREACH_SCOPED_CAMPAIGN_RE.test(normalizedCampaign);
+  }
+  return true;
 }
 const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
@@ -322,7 +350,7 @@ const DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY = 'DAILY_BENCHMARK_ROLLUP_WATERMA
 const DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION = 1;
 const OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'OUTREACH_ROLLUP_EVENTS_WATERMARK';
 const OUTREACH_ROLLUP_WATERMARK_META_PROP_KEY = 'OUTREACH_ROLLUP_WATERMARK_V1';
-const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 1;
+const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 2;
 const WORKBOOK_CELL_BUDGET_WARN_THRESHOLD = 7000000; // 70% of Google Sheets 10,000,000-cell cap
 const EVENTS_RETENTION_TTL_DAYS = 30;
 const VAR_REVIEWS_RETENTION_TTL_DAYS = 90;
@@ -10275,7 +10303,8 @@ function handleOutreachReferral(payload) {
   const utmMedium = String(payload.utm_medium || payload.utmMedium || '')
     .trim()
     .toLowerCase();
-  if (!isSupportedOutreachMedium_(utmMedium)) {
+  const utmCampaign = normalizeOutreachSlug_(payload.utm_campaign || payload.utmCampaign);
+  if (!isSupportedOutreachAttribution_(utmMedium, utmCampaign)) {
     return jsonResponse_({ status: 'ignored', reason: 'Unsupported utm_medium' });
   }
 
@@ -10288,7 +10317,6 @@ function handleOutreachReferral(payload) {
   const nowIso = now.toISOString();
   const rawDate = String(payload.date || '').trim();
   const utcDate = ISO_UTC_DATE_RE.test(rawDate) ? rawDate : nowIso.slice(0, 10);
-  const utmCampaign = normalizeOutreachSlug_(payload.utm_campaign || payload.utmCampaign);
   const utmContent = normalizeOutreachSlug_(payload.utm_content || payload.utmContent);
   const locale = normalizeSupportedLocale_(payload.locale);
   const routePath = normalizeOutreachPath_(payload.path);
@@ -10627,6 +10655,85 @@ function loadOutreachRollupBaseline_(
 }
 
 /**
+ * Normalizes and optionally prunes an active visitor-touchpoint map to the 7-day attribution window.
+ * Accepts both object entries ({ ms, source, campaign, content }) and compact persisted tuples
+ * ([ms, source, campaign, content]).
+ */
+function normalizeOutreachVisitorTouchpoints_(rawMap, refMs) {
+  const normalized = {};
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) {
+    return normalized;
+  }
+  const hasRef = typeof refMs === 'number' && Number.isFinite(refMs);
+  const keys = Object.keys(rawMap);
+  for (let i = 0; i < keys.length; i++) {
+    const visitorId = String(keys[i] || '').trim();
+    if (!visitorId) continue;
+    const entry = rawMap[keys[i]];
+    let ms = NaN;
+    let source = '';
+    let campaign = '';
+    let content = '';
+    if (Array.isArray(entry)) {
+      ms = Number(entry[0]);
+      source = normalizeOutreachSlug_(entry[1]);
+      campaign = normalizeOutreachSlug_(entry[2]);
+      content = normalizeOutreachSlug_(entry[3]);
+    } else if (entry && typeof entry === 'object') {
+      ms = Number(entry.ms);
+      source = normalizeOutreachSlug_(entry.source);
+      campaign = normalizeOutreachSlug_(entry.campaign);
+      content = normalizeOutreachSlug_(entry.content);
+    }
+    if (!Number.isFinite(ms) || !source) continue;
+    if (hasRef && refMs - ms > OUTREACH_VISITOR_ATTRIBUTION_WINDOW_MS) {
+      continue;
+    }
+    normalized[visitorId] = {
+      ms: ms,
+      source: source,
+      campaign: campaign,
+      content: content,
+    };
+  }
+  return normalized;
+}
+
+/**
+ * Serializes active visitor touchpoints into a compact tuple map pruned to 7 days
+ * and capped in byte size to stay well below Apps Script's 9 KB ScriptProperties limit.
+ */
+function serializeOutreachVisitorTouchpoints_(touchpoints, refMs) {
+  const pruned = normalizeOutreachVisitorTouchpoints_(touchpoints, refMs);
+  const entries = Object.keys(pruned)
+    .map((visitorId) => ({
+      visitorId: visitorId,
+      ms: pruned[visitorId].ms,
+      tuple: [
+        pruned[visitorId].ms,
+        pruned[visitorId].source,
+        pruned[visitorId].campaign,
+        pruned[visitorId].content,
+      ],
+    }))
+    .sort((a, b) => b.ms - a.ms);
+
+  const compact = {};
+  let approxBytes = 2; // '{}'
+  for (let i = 0; i < entries.length; i++) {
+    const item = entries[i];
+    const encodedPair = JSON.stringify(item.visitorId) + ':' + JSON.stringify(item.tuple);
+    const addedBytes = encodedPair.length + (approxBytes > 2 ? 1 : 0);
+    if (approxBytes + addedBytes > OUTREACH_VISITOR_TOUCHPOINTS_MAX_BYTES) {
+      break;
+    }
+    compact[item.visitorId] = item.tuple;
+    approxBytes += addedBytes;
+  }
+  return compact;
+}
+
+/**
  * Reads the persisted schema-versioned outreach rollup watermark object from Script Properties.
  * Returns null when unset, malformed, or schemaVersion mismatches.
  */
@@ -10657,6 +10764,7 @@ function readOutreachWatermarkMeta_() {
       boundaryEventName: normalizeBenchmarkBoundaryCell_(parsed.boundaryEventName).toLowerCase(),
       schemaVersion: OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION,
       updatedAt: parsed.updatedAt ? String(parsed.updatedAt) : '',
+      visitorTouchpoints: normalizeOutreachVisitorTouchpoints_(parsed.vt),
     };
   } catch (_) {
     return null;
@@ -10665,11 +10773,13 @@ function readOutreachWatermarkMeta_() {
 
 /**
  * Persists both the schema-versioned outreach watermark metadata object (with boundary row
- * fingerprint) and the numeric row watermark key (used by Events TTL retention compaction).
+ * fingerprint and compact pruned 7-day visitor touchpoints) and the numeric row watermark key
+ * (used by Events TTL retention compaction).
  */
-function writeOutreachWatermark_(rowIndex, fingerprint, updatedAt) {
+function writeOutreachWatermark_(rowIndex, fingerprint, updatedAt, visitorTouchpoints, refMs) {
   const normalizedRow = Math.max(1, Math.floor(Number(rowIndex) || 1));
   const fp = fingerprint && typeof fingerprint === 'object' ? fingerprint : {};
+  const compactTouchpoints = serializeOutreachVisitorTouchpoints_(visitorTouchpoints, refMs);
   const payload = {
     lastProcessedRow: normalizedRow,
     boundaryTimestamp: normalizedRow >= 2 ? normalizeBenchmarkBoundaryCell_(fp.timestamp) : '',
@@ -10677,6 +10787,7 @@ function writeOutreachWatermark_(rowIndex, fingerprint, updatedAt) {
       normalizedRow >= 2 ? normalizeBenchmarkBoundaryCell_(fp.eventName).toLowerCase() : '',
     schemaVersion: OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION,
     updatedAt: updatedAt ? String(updatedAt) : '',
+    vt: compactTouchpoints,
   };
   const props = getScriptPropertiesSafe_();
   if (props && typeof props.setProperty === 'function') {
@@ -10740,7 +10851,10 @@ function shiftOutreachWatermarkAfterPrune_(eventsSheet, spreadsheetId, newWaterm
               : 1;
     fp = readEventsBoundaryFingerprint_(eventsSheet, spreadsheetId, normalizedRow, tsCol, eventCol);
   }
-  return writeOutreachWatermark_(normalizedRow, fp, new Date().toISOString());
+  const existingMeta = readOutreachWatermarkMeta_();
+  const preservedTouchpoints =
+    existingMeta && existingMeta.visitorTouchpoints ? existingMeta.visitorTouchpoints : {};
+  return writeOutreachWatermark_(normalizedRow, fp, new Date().toISOString(), preservedTouchpoints);
 }
 
 /**
@@ -10841,7 +10955,10 @@ function markOutreachScannerRows_(entries, sentTimestampsByPartner) {
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
-    if (entry.medium !== 'outreach_email' || !Number.isFinite(entry.eventMs)) {
+    if (
+      (entry.medium !== 'outreach_email' && entry.medium !== 'email') ||
+      !Number.isFinite(entry.eventMs)
+    ) {
       continue;
     }
 
@@ -11134,12 +11251,12 @@ function computeOutreachAttributionRollup(doc, options) {
         const medium = String(mediumCol[i] || '')
           .trim()
           .toLowerCase();
-        if (medium && !isSupportedOutreachMedium_(medium)) continue;
+        const campaign = normalizeOutreachSlug_(campaignCol[i]);
+        if (medium && !isSupportedOutreachAttribution_(medium, campaign)) continue;
 
         const source = normalizeOutreachSlug_(sourceCol[i]);
         if (!source) continue;
 
-        const campaign = normalizeOutreachSlug_(campaignCol[i]);
         const content = normalizeOutreachSlug_(contentCol[i]);
         const landings = parseInt(landingsCol[i], 10) || 0;
         if (landings <= 0) continue;
@@ -11190,7 +11307,20 @@ function computeOutreachAttributionRollup(doc, options) {
     }
   }
 
-  // 2. Aggregate consented Events rows where UTM Medium is a supported outreach medium
+  // 2. Aggregate consented Events rows (direct outreach UTMs + 7-day Visitor ID last-touch join)
+  const visitorTouchpoints =
+    useIncremental && watermarkMeta && watermarkMeta.visitorTouchpoints
+      ? normalizeOutreachVisitorTouchpoints_(watermarkMeta.visitorTouchpoints)
+      : {};
+  let latestEventMs = NaN;
+  const existingTpKeys = Object.keys(visitorTouchpoints);
+  for (let i = 0; i < existingTpKeys.length; i++) {
+    const tpMs = visitorTouchpoints[existingTpKeys[i]].ms;
+    if (Number.isFinite(tpMs) && (!Number.isFinite(latestEventMs) || tpMs > latestEventMs)) {
+      latestEventMs = tpMs;
+    }
+  }
+
   if (!partial && eventsSheet && eventsLastRow >= eventsStartRow) {
     if (timer && timer.isExpired()) {
       partial = true;
@@ -11226,13 +11356,19 @@ function computeOutreachAttributionRollup(doc, options) {
           : evHeaders['utm_content'] !== undefined
             ? evHeaders['utm_content']
             : -1;
+      const visitorIdIdx =
+        evHeaders['visitor id'] !== undefined
+          ? evHeaders['visitor id']
+          : evHeaders['visitor_id'] !== undefined
+            ? evHeaders['visitor_id']
+            : -1;
 
       if (mediumIdx >= 0 && sourceIdx >= 0) {
         const projected = readProjectedEventsColumns_(
           eventsSheet,
           spreadsheetId,
           eventsLastRow,
-          [tsIdx, eventNameIdx, sourceIdx, mediumIdx, campaignIdx, contentIdx],
+          [tsIdx, eventNameIdx, sourceIdx, mediumIdx, campaignIdx, contentIdx, visitorIdIdx],
           eventsStartRow
         );
         const cols = projected.columnsByIndex;
@@ -11242,6 +11378,7 @@ function computeOutreachAttributionRollup(doc, options) {
         const mediumCol = cols[mediumIdx] || [];
         const campaignCol = campaignIdx >= 0 ? cols[campaignIdx] || [] : null;
         const contentCol = contentIdx >= 0 ? cols[contentIdx] || [] : null;
+        const visitorIdCol = visitorIdIdx >= 0 ? cols[visitorIdIdx] || [] : null;
 
         for (let i = 0; i < projected.rowCount; i++) {
           if (timer && timer.isExpired()) {
@@ -11253,34 +11390,85 @@ function computeOutreachAttributionRollup(doc, options) {
           const medium = String(mediumCol[i] || '')
             .trim()
             .toLowerCase();
-          if (!isSupportedOutreachMedium_(medium)) continue;
-
+          const campaign = campaignCol ? normalizeOutreachSlug_(campaignCol[i]) : '';
+          const source = normalizeOutreachSlug_(sourceCol[i]);
+          const content = contentCol ? normalizeOutreachSlug_(contentCol[i]) : '';
           const eventName = String(eventNameCol[i] || '')
             .trim()
             .toLowerCase();
-          const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
-          if (!metricField) continue;
-
-          const source = normalizeOutreachSlug_(sourceCol[i]);
-          if (!source) continue;
-
-          const campaign = campaignCol ? normalizeOutreachSlug_(campaignCol[i]) : '';
-          const content = contentCol ? normalizeOutreachSlug_(contentCol[i]) : '';
-          const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
-
-          const partner = ensurePartner(source);
-          partner[metricField] += 1;
-          partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
-          if (campaign) {
-            partner.campaigns[campaign] = true;
-            activeCampaignSet[campaign] = true;
+          const visitorId = visitorIdCol ? String(visitorIdCol[i] || '').trim() : '';
+          const eventMs = parsePreciseTimestampMs_(tsCol[i], sheetTz);
+          if (
+            Number.isFinite(eventMs) &&
+            (!Number.isFinite(latestEventMs) || eventMs > latestEventMs)
+          ) {
+            latestEventMs = eventMs;
           }
-          if (content) partner.contents[content] = true;
 
-          const seg = ensureSegment(source, campaign, content);
-          seg[metricField] += 1;
-          seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
-          latestOverall = maxTimestamp(latestOverall, ts);
+          const isDirectOutreach =
+            isSupportedOutreachAttribution_(medium, campaign) && Boolean(source);
+          if (isDirectOutreach) {
+            if (visitorId && Number.isFinite(eventMs)) {
+              const existingTp = Object.prototype.hasOwnProperty.call(visitorTouchpoints, visitorId)
+                ? visitorTouchpoints[visitorId]
+                : null;
+              if (!existingTp || eventMs >= existingTp.ms) {
+                visitorTouchpoints[visitorId] = {
+                  ms: eventMs,
+                  source: source,
+                  campaign: campaign,
+                  content: content,
+                };
+              }
+            }
+
+            const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
+            if (!metricField) continue;
+
+            const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
+            const partner = ensurePartner(source);
+            partner[metricField] += 1;
+            partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
+            if (campaign) {
+              partner.campaigns[campaign] = true;
+              activeCampaignSet[campaign] = true;
+            }
+            if (content) partner.contents[content] = true;
+
+            const seg = ensureSegment(source, campaign, content);
+            seg[metricField] += 1;
+            seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
+            latestOverall = maxTimestamp(latestOverall, ts);
+          } else if (eventName === 'game_start' || eventName === 'press_kit_download') {
+            if (
+              !visitorId ||
+              !Number.isFinite(eventMs) ||
+              !Object.prototype.hasOwnProperty.call(visitorTouchpoints, visitorId)
+            ) {
+              continue;
+            }
+            const tp = visitorTouchpoints[visitorId];
+            const deltaMs = eventMs - tp.ms;
+            if (deltaMs < 0 || deltaMs > OUTREACH_VISITOR_ATTRIBUTION_WINDOW_MS) {
+              continue;
+            }
+
+            const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
+            const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
+            const partner = ensurePartner(tp.source);
+            partner[metricField] += 1;
+            partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
+            if (tp.campaign) {
+              partner.campaigns[tp.campaign] = true;
+              activeCampaignSet[tp.campaign] = true;
+            }
+            if (tp.content) partner.contents[tp.content] = true;
+
+            const seg = ensureSegment(tp.source, tp.campaign, tp.content);
+            seg[metricField] += 1;
+            seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
+            latestOverall = maxTimestamp(latestOverall, ts);
+          }
         }
 
         if (!partial) {
@@ -11362,6 +11550,12 @@ function computeOutreachAttributionRollup(doc, options) {
     .sort()
     .map((k) => segmentMap[k]);
 
+  const visitorTouchpointsRefMs = Number.isFinite(latestEventMs) ? latestEventMs : Date.now();
+  const prunedVisitorTouchpoints = normalizeOutreachVisitorTouchpoints_(
+    visitorTouchpoints,
+    visitorTouchpointsRefMs
+  );
+
   return {
     generatedAt: generatedAt,
     totals: totals,
@@ -11376,6 +11570,8 @@ function computeOutreachAttributionRollup(doc, options) {
     boundaryFingerprint: boundaryFingerprint,
     eventsStartRow: eventsStartRow,
     eventsRowsProcessed: eventsRowsProcessed,
+    visitorTouchpoints: prunedVisitorTouchpoints,
+    visitorTouchpointsRefMs: visitorTouchpointsRefMs,
   };
 }
 
@@ -11849,7 +12045,9 @@ function runOutreachAttributionRollup() {
       writeOutreachWatermark_(
         rollup.lastProcessedRow,
         rollup.boundaryFingerprint,
-        rollup.generatedAt
+        rollup.generatedAt,
+        rollup.visitorTouchpoints,
+        rollup.visitorTouchpointsRefMs
       );
     }
   } finally {

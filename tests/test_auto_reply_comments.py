@@ -1698,7 +1698,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
         )
         reply = build_reply_message(starter, platform="youtube", game_id="linem_up", lang="en")
         self.assertIn("/games/linem_up.html", reply)
-        self.assertIn("utm_medium=comment_reply", reply)
+        self.assertIn("utm_medium=organic_social", reply)
 
     def test_career_flight_caption_extraction_strict_club_matching_and_routing(self):
         from scripts.auto_reply_comments import build_reply_message
@@ -1759,7 +1759,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             "Manchester United", platform="youtube", game_id="career_flight", lang="en"
         )
         self.assertIn("/games/transfer_destination.html", reply)
-        self.assertIn("utm_medium=comment_reply", reply)
+        self.assertIn("utm_medium=organic_social", reply)
 
     def test_youtube_dry_run_does_not_create_or_modify_ledger_on_already_replied_comment(self):
         import json

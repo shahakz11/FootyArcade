@@ -342,7 +342,7 @@ def build_default_metadata(
 
     play_url = build_utm_url(
         source="youtube",
-        medium="shorts",
+        medium="organic_video",
         campaign=f"{game_id}_daily",
         game_id=game_id,
         lang=norm_lang,

@@ -199,11 +199,7 @@ function auditPitch(label, subject, body, langOrIsSpanish, games) {
       utmSource && /^[a-z0-9_]+$/.test(utmSource),
       `${label}: invalid utm_source in ${rawUrl}`
     );
-    assert.strictEqual(
-      utmMedium,
-      'outreach_email',
-      `${label}: utm_medium must be "outreach_email" in ${rawUrl}`
-    );
+    assert.strictEqual(utmMedium, 'email', `${label}: utm_medium must be "email" in ${rawUrl}`);
     assert.ok(
       utmCampaign && /^[a-z0-9_]+$/.test(utmCampaign),
       `${label}: invalid utm_campaign in ${rawUrl}`
@@ -781,7 +777,7 @@ function run() {
       auditPitch(
         'SYNTHETIC:EN:played_with_pass_and_play',
         'Test Pass & Play Pitch',
-        'Go head-to-head with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
+        'Go head-to-head with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_pod&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
         false,
         syntheticSoloGames
       ),
@@ -793,7 +789,7 @@ function run() {
       auditPitch(
         'SYNTHETIC:ES:played_with_pasar_y_jugar',
         'Prueba Pasar y Jugar',
-        'Compite en directo con Pasar y Jugar en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with',
+        'Compite en directo con Pasar y Jugar en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=test_pod&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=game_played_with',
         true,
         syntheticSoloGames
       ),
@@ -805,7 +801,7 @@ function run() {
       auditPitch(
         'SYNTHETIC:EN:club_connect_pass_and_play',
         'Test Club Connect Pass & Play',
-        'Try Pass & Play on Club Connect:\nhttps://playmaker.best/games/club_connect.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_club_connect',
+        'Try Pass & Play on Club Connect:\nhttps://playmaker.best/games/club_connect.html?utm_source=test_pod&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=game_club_connect',
         false,
         syntheticSoloGames
       ),
@@ -815,7 +811,7 @@ function run() {
   auditPitch(
     'SYNTHETIC:EN:played_with_no_pass_and_play',
     'Daily Trivia Link',
-    'Share a direct daily link to Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_site&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
+    'Share a direct daily link to Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_site&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
     false,
     games
   );

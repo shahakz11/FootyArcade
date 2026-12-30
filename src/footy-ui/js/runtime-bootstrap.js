@@ -127,9 +127,13 @@ export function bootstrapFootyRuntime(
     const q = global.location?.search || '';
     if (
       !FootyConsent.getConsent() &&
-      /(?:^|[?&])utm_medium=(?:outreach_(?:email|social_dm|web_form)|shorts|reels|social)(?:&|$)/i.test(
+      (/(?:^|[?&])utm_medium=(?:outreach_(?:email|social_dm|web_form)|shorts|reels|comment_reply|social)(?:&|$)/i.test(
         q
-      )
+      ) ||
+        (/(?:^|[?&])utm_medium=(?:email|organic_social|organic_video|referral)(?:&|$)/i.test(q) &&
+          /(?:^|[?&])utm_campaign=(?:partner_outreach_[a-z0-9_]+|[a-z0-9_]+_(?:daily|reply))(?:&|$)/i.test(
+            q
+          )))
     ) {
       onOutreach?.();
     }

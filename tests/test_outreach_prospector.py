@@ -2806,7 +2806,7 @@ class TestOutreachCsvCompliance(unittest.TestCase):
                 )
                 self.assertEqual(
                     params.get("utm_medium"),
-                    ["outreach_email"],
+                    ["email"],
                     f"{csv_filename} ({company}) URL {clean_url} has wrong utm_medium",
                 )
                 self.assertEqual(

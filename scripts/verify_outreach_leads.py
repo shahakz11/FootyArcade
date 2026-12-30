@@ -819,10 +819,10 @@ def validate_offline_rows(
                             f"{row_label}: URL {clean_url} has utm_source={utm_source!r}, "
                             f"expected {expected_slug!r}"
                         )
-                    if utm_medium != "outreach_email":
+                    if utm_medium != "email":
                         report.errors.append(
                             f"{row_label}: URL {clean_url} has utm_medium={utm_medium!r}, "
-                            "expected 'outreach_email'"
+                            "expected 'email'"
                         )
                     if utm_campaign != expected_campaign:
                         report.errors.append(
