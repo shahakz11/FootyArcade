@@ -880,7 +880,7 @@
         const itemKey = getItemKey(item, idx);
         if (!guessedPlayers.has(itemKey)) {
           guessedPlayers.add(itemKey);
-          revealRow(idx, item.player_name, false);
+          revealRow(idx, item.player_name, false, true);
           score++;
           newlySolvedIndices.push(idx);
           found = true;
@@ -1053,11 +1053,10 @@
         // Re-render the table with the new lineup
         renderTable();
 
-        // Scroll & pulse glow on the inserted row
+        // Scroll & reveal newly inserted row
         const newRow = $(`row-${insertedIndex}`);
         if (newRow) {
-          newRow.classList.add('correct-glow');
-          setTimeout(() => newRow.classList.remove('correct-glow'), 2500);
+          flashReveal(newRow, 2500);
           FootyUI.scrollToElement(newRow, { block: 'center' });
         }
 
@@ -1111,7 +1110,12 @@
       return applyApproval();
     }
 
-    function revealRow(index, name, isManual) {
+    function flashReveal(el, ms) {
+      el.classList.add('fa-reveal-slot', 'fa-reveal-glow');
+      setTimeout(() => el.classList.remove('fa-reveal-slot', 'fa-reveal-glow'), ms);
+    }
+
+    function revealRow(index, name, isManual, isNew) {
       const row = $(`row-${index}`);
       if (!row) return;
       const textEl = row.querySelector('.player-name');
@@ -1145,8 +1149,8 @@
         textEl.classList.add('text-error/80');
         row.classList.add('bg-error/5');
       } else {
-        row.classList.add('correct-glow', 'bg-correct/10');
-        setTimeout(() => row.classList.remove('correct-glow'), 2000);
+        row.classList.add('bg-correct/10');
+        if (isNew) flashReveal(row, 2000);
       }
     }
 

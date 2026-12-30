@@ -340,7 +340,7 @@ FootyUI.bootGamePermalink(
       gameOver = true;
       revealedClues = [0, 1, 2, 3, 4];
       renderClueCards();
-      revealMysteryPlayerAndModalSummary(null);
+      revealMysteryPlayerAndModalSummary(null, { isNew: isWon, won: isWon });
     }
 
     const pnpAdapter = {
@@ -1008,7 +1008,7 @@ FootyUI.bootGamePermalink(
       storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { guessHistory });
       const stats = storage.getStats();
 
-      const pName = revealMysteryPlayerAndModalSummary(stats);
+      const pName = revealMysteryPlayerAndModalSummary(stats, { isNew: won, won });
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
@@ -1042,7 +1042,7 @@ FootyUI.bootGamePermalink(
       });
     }
 
-    function revealMysteryPlayerAndModalSummary(stats) {
+    function revealMysteryPlayerAndModalSummary(stats, { isNew = false, won = false } = {}) {
       const pName = activeGameData ? activeGameData.mystery_player : 'Mystery Player';
       const pNat = activeGameData ? activeGameData.mystery_nationality : '';
       const pPos = activeGameData ? activeGameData.mystery_position : '';
@@ -1052,6 +1052,9 @@ FootyUI.bootGamePermalink(
       if (heroDisplay) {
         heroDisplay.textContent = pName;
         heroDisplay.classList.add('text-accent');
+        if (isNew && won) {
+          heroDisplay.classList.add('fa-reveal-hero');
+        }
       }
       const natVal =
         typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'

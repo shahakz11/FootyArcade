@@ -87,6 +87,7 @@ FootyUI.bootGamePermalink(
     // solvedAnswers: { tableIndex: Set(slotIndex) }
     let solvedAnswers = {};
     let slotOwners = {};
+    let newlySolvedKeys = new Set();
     let guessedPlayers = new Set();
     let revealedHints = new Set();
     let gameOver = false;
@@ -478,8 +479,10 @@ FootyUI.bootGamePermalink(
 
           if (isSolved) {
             const owner = slotOwners[slotKey] || slotOwners[legacyKey] || null;
-            slotEl.className =
-              'slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2 font-bold animate-fadeIn';
+            const isNewlySolved = newlySolvedKeys.has(slotKey);
+            slotEl.className = `slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2 font-bold${
+              isNewlySolved ? ' fa-reveal-slot fa-reveal-glow' : ''
+            }`;
             if (owner) {
               FootyEngineKit.applySlotOwnerClass?.(slotEl, owner);
             }
@@ -597,6 +600,7 @@ FootyUI.bootGamePermalink(
         }
         container.appendChild(col);
       });
+      newlySolvedKeys.clear();
     }
 
     function getScoreTotals() {
@@ -1073,6 +1077,7 @@ FootyUI.bootGamePermalink(
             maxScore: totals.maxScore,
           });
         }
+        newlySolvedKeys = new Set(claimedKeys);
         renderTables();
         updateScoreBar();
         saveCurrentProgress();
@@ -1406,6 +1411,7 @@ FootyUI.bootGamePermalink(
           wrongGuessesCtrl.delete(matched);
         }
 
+        const varClaimedKeys = [];
         assignedTableIndices.forEach((tIdx) => {
           const targetTable = activeGameData.tables[tIdx];
           if (!targetTable) return;
@@ -1423,6 +1429,7 @@ FootyUI.bootGamePermalink(
             }
             if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
             solvedAnswers[tIdx].add(existingIdx);
+            varClaimedKeys.push(`${tIdx}_${existingIdx}`);
           } else {
             // Append new approved player to table answers rather than replacing
             if (!ansIds && matchedPid) {
@@ -1435,8 +1442,10 @@ FootyUI.bootGamePermalink(
             targetTable.answer_count = targetTable.answers.length;
             if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
             solvedAnswers[tIdx].add(newIdx);
+            varClaimedKeys.push(`${tIdx}_${newIdx}`);
           }
         });
+        newlySolvedKeys = new Set(varClaimedKeys);
 
         const guessKey =
           typeof getPlayerKey === 'function'

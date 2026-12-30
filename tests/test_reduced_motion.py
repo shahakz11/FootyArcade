@@ -97,6 +97,49 @@ class TestReducedMotion(unittest.TestCase):
         self.assertIn("animation: none !important", reduced_block)
         self.assertIn("border-color: var(--fa-error-hex)", reduced_block)
 
+    def test_gameplay_deferred_css_reveal_animations_and_reduced_motion_rules(self):
+        import re
+
+        gameplay_css_path = os.path.join(self.root_dir, "games", "footy-gameplay-deferred.css")
+        with open(gameplay_css_path, encoding="utf-8") as f:
+            css = f.read()
+
+        reveal_classes = [
+            ".fa-reveal-slot",
+            ".fa-reveal-hero",
+            ".fa-reveal-stat",
+            ".fa-reveal-glow",
+        ]
+        for cls in reveal_classes:
+            rule_match = re.search(rf"{re.escape(cls)}\s*\{{([^}}]+)\}}", css)
+            self.assertIsNotNone(
+                rule_match,
+                f"Missing {cls} rule in games/footy-gameplay-deferred.css",
+            )
+            self.assertNotIn(
+                "infinite",
+                rule_match.group(1),
+                f"Reveal animation {cls} must be finite in games/footy-gameplay-deferred.css",
+            )
+
+        reduced_blocks = re.findall(
+            r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}",
+            css,
+        )
+        self.assertTrue(
+            reduced_blocks,
+            "Missing @media (prefers-reduced-motion: reduce) blocks in games/footy-gameplay-deferred.css",
+        )
+        combined_reduced = "\n".join(reduced_blocks)
+        for cls in reveal_classes + [".animate-slot-flip"]:
+            self.assertIn(
+                cls,
+                combined_reduced,
+                f"Missing reduced-motion coverage for {cls} in games/footy-gameplay-deferred.css",
+            )
+        self.assertIn("animation: none !important", combined_reduced)
+        self.assertIn("transition: none !important", combined_reduced)
+
     def test_no_raw_smooth_scroll_in_templates(self):
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
         self.assertEqual(len(templates), 12, "Expected 12 game templates")
@@ -215,10 +258,16 @@ class TestReducedMotion(unittest.TestCase):
 
         compiled_en = sorted(glob.glob(os.path.join(self.root_dir, "games", "*.html")))
         compiled_es = sorted(glob.glob(os.path.join(self.root_dir, "es", "games", "*.html")))
+        engine_js = sorted(glob.glob(os.path.join(self.root_dir, "src", "engines", "*.js")))
+        shared_engine_js = [
+            os.path.join(self.root_dir, "games", "footy-top10-engine.js"),
+            os.path.join(self.root_dir, "games", "footy-engine-kit.js"),
+        ]
         self.assertGreaterEqual(len(compiled_en), 12)
         self.assertGreaterEqual(len(compiled_es), 12)
+        self.assertGreaterEqual(len(engine_js), 10)
 
-        for path in templates + compiled_en + compiled_es:
+        for path in templates + compiled_en + compiled_es + engine_js + shared_engine_js:
             with open(path, encoding="utf-8") as f:
                 content = f.read()
             rel = os.path.relpath(path, self.root_dir)
