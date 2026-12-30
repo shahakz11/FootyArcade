@@ -3,7 +3,7 @@
 <head>
     <meta name="theme-color" content="#f8fafc"/>
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",m,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),m=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",m?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-libertadores|brasileirao)$/i,a=(f,w)=>{if(!f.includes("="))return f;const d=new URLSearchParams(f);if(w&&d.has("c"))return"";for(const[h,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(h)||h==="league"&&!t.test(g.trim()))&&d.delete(h,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -46,18 +46,18 @@
     <meta name="twitter:image" content="https://playmaker.best/assets/og/default-es.png"/>
     <meta name="twitter:image:alt" content="Playmaker — Centro de Prensa y Kit de Alianzas"/>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=179"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=179"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=179"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=179"/>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=179"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=179"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-3ZPWJ4RD.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-CIFLPZHX.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-LELG45KF.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=179" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700-italic.woff2?v=180"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/barlow-condensed-700.woff2?v=180"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-400.woff2?v=180"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../games/fonts/plus-jakarta-sans-700.woff2?v=180"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=180"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=180"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-JGH3R5LA.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-PEZZML72.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-TGEPGGV4.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=180" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=179"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=180"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 5,150,105; }
@@ -148,7 +148,7 @@
           "@id": "https://playmaker.best/es/marketing.html",
           "url": "https://playmaker.best/es/marketing.html",
           "name": "Centro de Prensa y Kit de Alianzas | Playmaker",
-          "description": "Centro de Prensa de Playmaker: 12 juegos diarios de trivia de fútbol, 630 páginas canónicas en español, inglés y portugués de Brasil, 10 Hubs de Liga, 3 Hubs de Premios, 40 Hubs de Club, 16 Hubs de Selección y 180 archivos diarios.",
+          "description": "Centro de Prensa de Playmaker: 12 juegos diarios de trivia de fútbol, 638 páginas canónicas en español, inglés y portugués de Brasil, 10 Hubs de Liga, 3 Hubs de Premios, 40 Hubs de Club, 16 Hubs de Selección y 180 archivos diarios.",
           "inLanguage": "es",
           "datePublished": "2026-03-01",
           "dateModified": "2026-12-28",
@@ -225,7 +225,7 @@
                         CENTRO DE PRENSA Y ALIANZAS DE PLAYMAKER
                     </h1>
                     <p class="font-title text-base md:text-lg text-on-surface-variant leading-relaxed">
-                        <span class="text-accent font-bold">Playmaker</span> ofrece 12 modos diarios gratuitos de trivia de fútbol, 630 páginas canónicas en español, inglés y portugués de Brasil en 10 Hubs de Liga, 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios y 180 archivos diarios de respuestas — con datos verificados de Transfermarkt hasta junio de 2026, sin registro.
+                        <span class="text-accent font-bold">Playmaker</span> ofrece 12 modos diarios gratuitos de trivia de fútbol, 638 páginas canónicas en español, inglés y portugués de Brasil en 10 Hubs de Liga, 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios y 180 archivos diarios de respuestas — con datos verificados de Transfermarkt hasta junio de 2026, sin registro.
                     </p>
                     <div class="flex flex-wrap items-center gap-3 pt-1">
                         <a href="jugar/reto-online/" class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-black font-headline text-base uppercase italic tracking-wider rounded-xl hover:brightness-110 active:scale-95 transition-all box-glow">
@@ -319,7 +319,7 @@
                         <span class="material-symbols-outlined text-accent text-2xl" aria-hidden="true">public</span>
                     </div>
                     <p class="text-sm text-on-surface-variant leading-relaxed">
-                        Hubs temáticos dedicados a Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Champions League, UEFA Europa League, Copa Libertadores, Brasileir&atilde;o y Mundial — junto a 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios y 180 archivos diarios en 630 páginas canónicas en español, inglés y portugués de Brasil en <span class="text-accent underline">playmaker.best/es/ligas/</span>.
+                        Hubs temáticos dedicados a Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Champions League, UEFA Europa League, Copa Libertadores, Brasileir&atilde;o y Mundial — junto a 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios y 180 archivos diarios en 638 páginas canónicas en español, inglés y portugués de Brasil en <span class="text-accent underline">playmaker.best/es/ligas/</span>.
                     </p>
                 </a>
 
@@ -694,7 +694,7 @@
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Escala Canónica</dt>
-                        <dd class="text-on-background font-bold mt-1">630 Páginas Canónicas &bull; 180 Archivos Diarios</dd>
+                        <dd class="text-on-background font-bold mt-1">638 Páginas Canónicas &bull; 180 Archivos Diarios</dd>
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Hubs y Directorios</dt>
@@ -730,7 +730,7 @@
                             </button>
                         </div>
                         <p id="boilerplate-short-es" class="text-sm text-on-surface-variant leading-relaxed bg-surface-container p-4 rounded-xl border border-white/5">
-                            Playmaker (playmaker.best/es/) es un arcade gratuito de trivia diaria de fútbol disponible en español, inglés y portugués de Brasil con 630 páginas canónicas, 12 modos de navegador, 10 Hubs de Liga (incluidos UEFA Europa League, Copa Libertadores y Brasileir&atilde;o), 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios y 180 archivos diarios de respuestas. Incluye Ligas Privadas de Amigos (?league=CODE), Rareza de Elección en Vivo, Vitrina de Trofeos con 18 Insignias, Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad, Archivo de 7 Días, enlaces de Reto Abierto, modo 2 Jugadores Pasar y Jugar en 12 de 12 modos y datos verificados de Transfermarkt hasta junio de 2026 — renovado cada día a las 00:00 UTC sin registro.
+                            Playmaker (playmaker.best/es/) es un arcade gratuito de trivia diaria de fútbol disponible en español, inglés y portugués de Brasil con 638 páginas canónicas, 12 modos de navegador, 10 Hubs de Liga (incluidos UEFA Europa League, Copa Libertadores y Brasileir&atilde;o), 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios y 180 archivos diarios de respuestas. Incluye Ligas Privadas de Amigos (?league=CODE), Rareza de Elección en Vivo, Vitrina de Trofeos con 18 Insignias, Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad, Archivo de 7 Días, enlaces de Reto Abierto, modo 2 Jugadores Pasar y Jugar en 12 de 12 modos y datos verificados de Transfermarkt hasta junio de 2026 — renovado cada día a las 00:00 UTC sin registro.
                         </p>
                     </div>
                 </div>
@@ -745,7 +745,7 @@
                             </button>
                         </div>
                         <p id="boilerplate-long-es" class="text-sm text-on-surface-variant leading-relaxed bg-surface-container p-4 rounded-xl border border-white/5">
-                            Playmaker es un arcade independiente y gratuito de juegos diarios de fútbol disponible en español, inglés y portugués de Brasil en playmaker.best/es/. Con datos verificados de Transfermarkt hasta junio de 2026, abarca 630 páginas canónicas con 12 retos diarios — incluidos Top Fichajes, Once Inicial, Compañeros, Pasaporte FC y Más o Menos — junto a 10 Hubs de Liga dedicados (Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Champions League, UEFA Europa League, Copa Libertadores, Brasileir&atilde;o y Mundial), 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios (Balón de Oro, Ganadores de Champions League y Ganadores del Mundial) y 180 archivos diarios de respuestas. Pensado para creadores, podcasts y comunidades, incluye Ligas Privadas de Amigos (?league=CODE), Rareza de Elección en Vivo, Vitrina de Trofeos con 18 Insignias, Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad, Archivo de 7 Días jugable, enlaces de Reto Abierto sin registro, tarjetas PNG descargables generadas en Canvas 2D y duelos locales de 2 Jugadores Pasar y Jugar en 12 de 12 modos.
+                            Playmaker es un arcade independiente y gratuito de juegos diarios de fútbol disponible en español, inglés y portugués de Brasil en playmaker.best/es/. Con datos verificados de Transfermarkt hasta junio de 2026, abarca 638 páginas canónicas con 12 retos diarios — incluidos Top Fichajes, Once Inicial, Compañeros, Pasaporte FC y Más o Menos — junto a 10 Hubs de Liga dedicados (Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Champions League, UEFA Europa League, Copa Libertadores, Brasileir&atilde;o y Mundial), 40 Hubs de Club, 16 Hubs de Selección, 3 Hubs de Premios (Balón de Oro, Ganadores de Champions League y Ganadores del Mundial) y 180 archivos diarios de respuestas. Pensado para creadores, podcasts y comunidades, incluye Ligas Privadas de Amigos (?league=CODE), Rareza de Elección en Vivo, Vitrina de Trofeos con 18 Insignias, Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad, Archivo de 7 Días jugable, enlaces de Reto Abierto sin registro, tarjetas PNG descargables generadas en Canvas 2D y duelos locales de 2 Jugadores Pasar y Jugar en 12 de 12 modos.
                         </p>
                     </div>
                 </div>
@@ -991,7 +991,7 @@
       });
     })();
     </script>
-    <script defer src="../games/footy-i18n-shell.es.min.js?v=179"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=179"></script>
+    <script defer src="../games/footy-i18n-shell.es.min.js?v=180"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=180"></script>
 </body>
 </html>
