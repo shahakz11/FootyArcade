@@ -63,24 +63,39 @@ class TestAnyoneButVerifier(unittest.TestCase):
 
     @patch("scripts.verify_anyone_but_llm.call_gemini")
     def test_verify_puzzle_table_enforces_peak_value_cutoff(self, mock_gemini):
-        # Test that candidate below threshold is filtered out by programmatic guard
+        # Test that candidates below verified peak_market_value (including synthetic MarketValue floors) are rejected
         mock_gemini.return_value = {
-            "qualifying_players": ["Axel Witsel", "Angel Di Maria"],
+            "qualifying_players": ["Axel Witsel", "Angel Di Maria", "Ruben Dias"],
             "model_used": "gemini-2.5-flash",
         }
         existing = []
         mock_catalog = {
-            "axel witsel": {"Name": "Axel Witsel", "MarketValue": 40_000_000},
-            "angel di maria": {"Name": "Ángel Di María", "MarketValue": 80_000_000},
+            "axel witsel": {
+                "Name": "Axel Witsel",
+                "MarketValue": 40_000_000,
+                "peak_market_value": 40_000_000,
+            },
+            "angel di maria": {
+                "Name": "Ángel Di María",
+                "MarketValue": 80_000_000,
+                "peak_market_value": 65_000_000,
+            },
+            "ruben dias": {
+                "Name": "Rúben Dias",
+                "MarketValue": 80_000_000,
+                "peak_market_value": 80_000_000,
+            },
         }
         status, missing, model = verify_puzzle_table(
             "Bernardo Silva",
             "Played for Benfica (peak market value ≥ €80M)",
             existing,
             catalog=mock_catalog,
+            career_stats_lookup={"by_id": {}, "by_name": {}},
         )
         self.assertEqual(status, "ok")
-        self.assertIn("Ángel Di María", missing)
+        self.assertIn("Rúben Dias", missing)
+        self.assertNotIn("Ángel Di María", missing)
         self.assertNotIn("Axel Witsel", missing)
 
     def test_load_all_players_catalog_includes_aliases(self):
@@ -569,11 +584,69 @@ class TestAnyoneButVerifier(unittest.TestCase):
             {"min_market_value": 0, "min_career_goals": 200},
         )
 
+        empty_stats_lookup = {"by_id": {}, "by_name": {}}
         dec_mv, _ = evaluate_anyone_but_numeric_cutoffs(
             "Played for Benfica (peak market value ≥ €80M)",
-            {"Name": "Low MV", "MarketValue": 975_000},
+            {"Name": "Low MV", "MarketValue": 975_000, "peak_market_value": 975_000},
+            career_stats_lookup=empty_stats_lookup,
         )
         self.assertEqual(dec_mv, "reject")
+
+        # Synthetic €80M MarketValue floor on a €12M player must be rejected
+        dec_synthetic_low, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Benfica (peak market value ≥ €80M)",
+            {
+                "Name": "Jonas",
+                "player_id": 50143,
+                "MarketValue": 80_000_000,
+                "autocomplete_weight": 80_000_000,
+                "peak_market_value": 12_000_000,
+            },
+            career_stats_lookup={
+                "by_id": {
+                    "50143": {"player_id": 50143, "name": "Jonas", "peak_market_value": 12_000_000}
+                },
+                "by_name": {},
+            },
+        )
+        self.assertEqual(dec_synthetic_low, "reject")
+
+        # Unprofiled pre-Transfermarkt legend with €180M MarketValue and peak_market_value=None must route to review
+        dec_unprofiled, reason_unprofiled = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Santos (peak market value ≥ €80M)",
+            {
+                "Name": "Pelé",
+                "player_id": "custom:player:pele-brazil-attack",
+                "MarketValue": 180_000_000,
+                "autocomplete_weight": 180_000_000,
+                "peak_market_value": None,
+            },
+            career_stats_lookup=empty_stats_lookup,
+        )
+        self.assertEqual(dec_unprofiled, "review")
+        self.assertIn("peak_market_value", reason_unprofiled)
+
+        # Verified peak_market_value meeting cutoff passes
+        dec_verified_pass, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Benfica (peak market value ≥ €80M)",
+            {
+                "Name": "Rúben Dias",
+                "player_id": 258004,
+                "MarketValue": 80_000_000,
+                "peak_market_value": 80_000_000,
+            },
+            career_stats_lookup={
+                "by_id": {
+                    "258004": {
+                        "player_id": 258004,
+                        "name": "Rúben Dias",
+                        "peak_market_value": 80_000_000,
+                    }
+                },
+                "by_name": {},
+            },
+        )
+        self.assertEqual(dec_verified_pass, "pass")
 
         stats_lookup = {
             "by_id": {
