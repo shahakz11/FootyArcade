@@ -1623,6 +1623,84 @@
     );
   }
 
+  const LOBBY_SWEEP_CONFETTI_DURATION_MS = 1800;
+  const LOBBY_SWEEP_CONFETTI_PIECES = [
+    { x: -112, y: -26, r: -48, d: 0, c: '#059669', w: 9, h: 9, rad: 2 },
+    { x: -86, y: -48, r: 35, d: 40, c: '#F59E0B', w: 8, h: 8, rad: 99 },
+    { x: -64, y: -16, r: -72, d: 20, c: '#10b981', w: 12, h: 5, rad: 99 },
+    { x: -42, y: -56, r: 64, d: 60, c: '#fcca66', w: 8, h: 8, rad: 2 },
+    { x: -20, y: -38, r: -28, d: 30, c: '#059669', w: 10, h: 5, rad: 99 },
+    { x: 18, y: -54, r: 52, d: 50, c: '#F59E0B', w: 9, h: 9, rad: 2 },
+    { x: 44, y: -34, r: -60, d: 15, c: '#10b981', w: 8, h: 8, rad: 99 },
+    { x: 68, y: -50, r: 42, d: 70, c: '#fcca66', w: 12, h: 5, rad: 99 },
+    { x: 92, y: -22, r: -35, d: 35, c: '#059669', w: 9, h: 9, rad: 2 },
+    { x: 116, y: -36, r: 78, d: 85, c: '#F59E0B', w: 7, h: 7, rad: 99 },
+    { x: -102, y: 18, r: 54, d: 90, c: '#fcca66', w: 10, h: 5, rad: 99 },
+    { x: -74, y: 36, r: -44, d: 55, c: '#059669', w: 8, h: 8, rad: 2 },
+    { x: -48, y: 24, r: 28, d: 110, c: '#F59E0B', w: 7, h: 7, rad: 99 },
+    { x: 48, y: 26, r: -52, d: 95, c: '#10b981', w: 10, h: 5, rad: 99 },
+    { x: 76, y: 38, r: 66, d: 65, c: '#F59E0B', w: 9, h: 9, rad: 2 },
+    { x: 106, y: 16, r: -30, d: 105, c: '#059669', w: 8, h: 8, rad: 99 },
+    { x: -58, y: -62, r: 82, d: 120, c: '#059669', w: 7, h: 7, rad: 2 },
+    { x: 58, y: -64, r: -84, d: 130, c: '#fcca66', w: 8, h: 8, rad: 99 },
+    { x: -28, y: 42, r: 46, d: 80, c: '#10b981', w: 9, h: 4, rad: 99 },
+    { x: 30, y: 44, r: -40, d: 75, c: '#F59E0B', w: 9, h: 4, rad: 99 },
+  ];
+
+  function isReducedMotionPreferred() {
+    const uiApi = ui();
+    if (typeof uiApi?.prefersReducedMotion === 'function') {
+      return Boolean(uiApi.prefersReducedMotion());
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        return Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function triggerLobbySweepConfetti(strip, utcDateKey) {
+    if (!strip || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return false;
+    }
+    if (isReducedMotionPreferred()) return false;
+    const dateKey = utcDateKey || getUtcTodayStr();
+    const latchKey = `fa_lobby_sweep_confetti_${dateKey}`;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(latchKey) === '1') {
+        return false;
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(latchKey, '1');
+      }
+    } catch (_) {}
+    const existing =
+      strip.querySelector?.('#fa-lobby-sweep-confetti') ||
+      document.getElementById?.('fa-lobby-sweep-confetti');
+    existing?.remove?.();
+    const layer = document.createElement('div');
+    layer.id = 'fa-lobby-sweep-confetti';
+    layer.className = 'fa-lobby-sweep-confetti';
+    layer.setAttribute?.('aria-hidden', 'true');
+    layer.innerHTML = LOBBY_SWEEP_CONFETTI_PIECES.map(
+      (p) =>
+        `<span class="fa-lobby-confetti-piece" style="--fa-cx:${p.x}px;--fa-cy:${p.y}px;--fa-rot:${p.r}deg;--fa-delay:${p.d}ms;background:${p.c};width:${p.w}px;height:${p.h}px;border-radius:${p.rad}px;"></span>`
+    ).join('');
+    if (strip.insertBefore && strip.firstChild) {
+      strip.insertBefore(layer, strip.firstChild);
+    } else {
+      strip.appendChild?.(layer);
+    }
+    if (typeof setTimeout === 'function') {
+      const tid = setTimeout(() => {
+        layer.remove?.();
+      }, LOBBY_SWEEP_CONFETTI_DURATION_MS);
+      tid?.unref?.();
+    }
+    return true;
+  }
+
   function renderDailyProgressStrip(opts) {
     const cfg = opts || {};
     const lang = normalizeLocale(cfg.lang);
@@ -1812,8 +1890,10 @@
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'
     );
     const buildShareBtnHtml = (isPrimary) =>
+      `<div class="fa-daily-strip-share-row">` +
       `<button id="fa-hub-share-scorecard-btn" type="button" class="fa-daily-strip-share-btn${isPrimary ? ' fa-daily-strip-share-btn--primary' : ''}"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${shareLabel}</span></button>` +
-      `<button id="fa-hub-share-image-btn" type="button" class="fa-daily-strip-share-btn fa-daily-strip-share-image-btn">${downloadSvg}<span>${imageLabel}</span></button>`;
+      `<button id="fa-hub-share-image-btn" type="button" class="fa-daily-strip-share-btn fa-daily-strip-share-image-btn" aria-label="${imageLabel}">${downloadSvg}<span class="fa-daily-strip-share-image-label">${imageLabel}</span></button>` +
+      `</div>`;
 
     let actionHtml;
     if (!snapshot.allCompleted && snapshot.nextGame) {
@@ -1832,7 +1912,7 @@
               lang
             );
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
-      actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+      actionHtml = `<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"${isResume ? ' data-cta-mode="resume"' : ''}><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>${shareBtnHtml}`;
     } else {
       const sweepBadgeText = tr(
         'lobby_daily_sweep',
@@ -1861,9 +1941,13 @@
       : `<button id="fa-hub-reminder-chip" type="button" class="fa-daily-strip-reminder-chip" aria-label="${reminderChipAriaLabel}"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${reminderChipLabel}</span></button>`;
 
     strip.classList?.[snapshot.allCompleted ? 'add' : 'remove']?.('is-daily-sweep');
-    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}${badgeChipHtml}${reminderChipHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
+    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}</span><div class="fa-daily-strip-utils">${badgeChipHtml}${reminderChipHtml}${offlinePillHtml}</div><span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     strip.classList?.remove?.('hidden');
+
+    if (snapshot.allCompleted) {
+      triggerLobbySweepConfetti(strip, offlineDateKey);
+    }
 
     const findEl = (id) => strip.querySelector?.(`#${id}`) || document.getElementById(id);
     const badgesChipEl = findEl('fa-hub-badges-chip');
