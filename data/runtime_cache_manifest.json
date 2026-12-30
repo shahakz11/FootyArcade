@@ -1,5 +1,5 @@
 {
-  "assetVersion": "182",
+  "assetVersion": "183",
   "chunks": [
     "challenge-ENE6BKX6.js",
     "chunk-42H5F7AM.js",
@@ -13,7 +13,7 @@
     "chunk-NIPH6W2M.js",
     "chunk-NWOGPJ3Z.js",
     "chunk-OS7GAGEE.js",
-    "chunk-SJ5CEKSA.js",
+    "chunk-RXV2AYUK.js",
     "chunk-TPGYBJEM.js",
     "chunk-W6CXWXHT.js",
     "chunk-WIT26DHL.js",
@@ -27,20 +27,20 @@
     "gas-client-SAOPW2WM.js",
     "header-overflow-WAVJYEPH.js",
     "leaderboard-C3OYARGH.js",
-    "modal-EP6K57CT.js",
+    "modal-ZALKREUX.js",
     "onboarding-BVWYR7NR.js",
     "pwa-JKL4W5S5.js",
-    "scorecard-image-GZHYMMIN.js",
+    "scorecard-image-QI6LDCYI.js",
     "settings-QBORRO3G.js",
-    "share-XYGHRTVR.js",
+    "share-WPWDMUNA.js",
     "shell-i18n-RRHZM7DD.js",
-    "stats-URO2BRCL.js",
+    "stats-FMRF27OP.js",
     "var-NSUBKGIH.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "5ea143dda1e12aa8",
-    "games/footy-shell.min.js": "98cb0a4f9c28eca4",
-    "games/footy-ui.min.css": "bc203f5e39ac9f0f",
+    "games/footy-ui.min.js": "9287edb79f6643fd",
+    "games/footy-shell.min.js": "3f9b876413707460",
+    "games/footy-ui.min.css": "cf4419268bd6c80e",
     "games/footy-lobby-critical.min.css": "11c4f87e3ac3b644",
     "games/footy-ui-deferred.min.css": "d62ecf3e1e8ed84d",
     "games/footy-lobby-deferred.min.css": "aec812b4a41becac",
@@ -51,15 +51,15 @@
     "games/footy-i18n-shell.en.min.js": "c8e579e9006e838d",
     "games/footy-i18n-shell.es.min.js": "a55a3245f3734d1c",
     "games/footy-i18n-shell.pt.min.js": "4bc143b65ba27744",
-    "games/footy-lobby.min.js": "44ca5d900d177c06",
+    "games/footy-lobby.min.js": "81f5832f7b21df49",
     "games/footy-permalink.min.js": "4728790d46d496e1",
     "games/footy-league-mode.min.js": "a02cb8c2948799b2",
     "games/footy-league-hub.min.js": "09890419b63612cf",
     "games/footy-engine-kit.min.js": "f4a8774ab4f16f9c",
     "games/footy-top10-engine.min.js": "c1d0b0c218795e54",
-    "games/footy-scorecard-image.min.js": "5637d27c4da3bbc7",
+    "games/footy-scorecard-image.min.js": "a35238444221546b",
     "games/footy-pass-and-play.min.js": "e1eabc820ae72073",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "b93856ea085ddb7c"
+  "runtimeFingerprint": "6aa2c403acb258b1"
 }
