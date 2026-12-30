@@ -1112,10 +1112,14 @@ _FACT_CHECK_JSON_SCHEMA = (
     '  "confidence": 0.0 to 1.0,\n'
     '  "discrepancies": ["description of definite factual falsehood"],\n'
     '  "suggested_corrections": [\n'
-    '    {"field": "...", "current": "...", "correct": "...", "reason": "..."}\n'
+    '    {"field": "<schema_column or schema_column (Player: Exact Player Name)>", '
+    '"current": "<exact current value>", "correct": "<exact replacement value>", "reason": "..."}\n'
     "  ],\n"
     '  "notes": "1-sentence referee remark"\n'
-    "}"
+    "}\n"
+    "Each suggested_corrections item MUST target exactly one atomic schema column with exact "
+    "current and correct scalar values (never emit no-op edits where current equals correct, "
+    "and never use a bare player name as field)."
 )
 
 _TRANSFER_MODE_PROMPT_SPEC = {
@@ -1202,6 +1206,18 @@ NON_POOL_AI_PROMPTS = {
 }
 
 
+_PLAYER_SCOPED_REVIEW_GAMES = frozenset(
+    {
+        "top_scorers",
+        "top_transfers",
+        "club_connect",
+        "transfer_destination",
+        "played_with",
+        "more_or_less",
+    }
+)
+
+
 def build_fact_check_prompts(game_id, puzzle_num, question, current_data_summary):
     """Builds mode-specific (system_prompt, user_prompt) for non-pool Tier 2 fact-checking."""
     gid = str(game_id or "").strip()
@@ -1214,12 +1230,21 @@ def build_fact_check_prompts(game_id, puzzle_num, question, current_data_summary
         if allowed_fields
         else ""
     )
+    player_scope_hint = (
+        f"Because '{gid}' has multiple player rows per puzzle, emit one atomic schema column per "
+        "suggested_corrections item and ALWAYS include '(Player: <exact player name>)' in "
+        "suggested_corrections[].field (for example, 'goals (Player: Duván Zapata)' or "
+        "'from_club_name (Player: Jude Bellingham)').\n"
+        if gid in _PLAYER_SCOPED_REVIEW_GAMES
+        else "Emit one atomic schema column per suggested_corrections item.\n"
+    )
     system_prompt = (
         f"You are the senior fact-checking referee for Playmaker Football trivia ({gid or 'daily puzzle'}).\n"
         "Your job is to verify whether the answers for an upcoming daily puzzle are true, complete, and accurate.\n"
         "IMPORTANT FACT-CHECKING RULES:\n"
         f"{spec['rules']}\n"
         f"{allowed_fields_hint}"
+        f"{player_scope_hint}"
         f"{_FACT_CHECK_JSON_SCHEMA}"
     )
     user_prompt = (
@@ -1632,19 +1657,82 @@ def _get_anyone_but_ref_data(reload_cache=False):
             goals_by_nat.setdefault(nat, []).append((name, g))
 
     hist_clubs_by_pid = {}
+    legend_catalog_by_nat = {}
     hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
     if os.path.exists(hist_path):
-        for hdata in load_json_cached(hist_path).values():
+        for hname, hdata in load_json_cached(hist_path).items():
             if not isinstance(hdata, dict):
                 continue
             hpid = normalize_entity_id(hdata.get("player_id"))
             if hpid is not None:
-                hist_clubs_by_pid[str(hpid)] = {
+                pkey = str(hpid)
+                hist_clubs_by_pid[pkey] = {
                     clean_club_name(c) or c for c in (hdata.get("clubs") or []) if c
                 }
+                pos = (hdata.get("position") or "").strip()
+                if pos in ("Attack", "Midfield"):
+                    id_rec = by_id.get(pkey) or {}
+                    canon_nat = normalize_nationality(
+                        id_rec.get("nationality") or hdata.get("nationality") or ""
+                    )
+                    canon_name = id_rec.get("name") or hname
+                    if canon_nat:
+                        legend_catalog_by_nat.setdefault(canon_nat, {})[pkey] = {
+                            "player_id": pkey,
+                            "name": canon_name,
+                            "position": pos,
+                            "source": "historical_careers",
+                        }
+
+    honours_path = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
+    if os.path.exists(honours_path):
+        hpayload = load_json_cached(honours_path)
+        for honour in hpayload.get("honours", []) if isinstance(hpayload, dict) else []:
+            if not isinstance(honour, dict) or honour.get("id") != "ballon_dor":
+                continue
+            for entry in honour.get("entries", []):
+                if not isinstance(entry, dict):
+                    continue
+                bpid = normalize_entity_id(entry.get("player_id"))
+                if bpid is None:
+                    continue
+                pkey = str(bpid)
+                id_rec = by_id.get(pkey) or {}
+                canon_nat = normalize_nationality(
+                    id_rec.get("nationality") or entry.get("nationality") or ""
+                )
+                canon_name = id_rec.get("name") or entry.get("canonical_name") or ""
+                if canon_nat and canon_name:
+                    legend_catalog_by_nat.setdefault(canon_nat, {}).setdefault(
+                        pkey,
+                        {
+                            "player_id": pkey,
+                            "name": canon_name,
+                            "position": id_rec.get("position") or "",
+                            "source": "ballon_dor",
+                        },
+                    )
+
+    historical_career_goals_by_pid = {}
+    hist_goals_path = os.path.join(PROJECT_ROOT, "data", "historical_career_goals.json")
+    if os.path.exists(hist_goals_path):
+        hg_payload = load_json_cached(hist_goals_path)
+        hg_players = hg_payload.get("players", {}) if isinstance(hg_payload, dict) else {}
+        if isinstance(hg_players, dict):
+            for pid_str, rec in hg_players.items():
+                if not isinstance(rec, dict):
+                    continue
+                hpid = normalize_entity_id(rec.get("player_id", pid_str))
+                if hpid is None or rec.get("career_goals") is None:
+                    continue
+                try:
+                    historical_career_goals_by_pid[str(hpid)] = int(rec["career_goals"])
+                except (TypeError, ValueError):
+                    continue
 
     stats_clubs_by_pid = {}
     stats_mv_by_pid = {}
+    stats_goals_by_pid = {}
     stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
     if os.path.exists(stats_path):
         profiles = load_json_cached(stats_path).get("profiles", {})
@@ -1662,6 +1750,10 @@ def _get_anyone_but_ref_data(reload_cache=False):
                 sclubs = (prof.get("club") or {}).get("clubs") or []
                 if sclubs:
                     stats_clubs_by_pid[pkey] = {clean_club_name(c) or c for c in sclubs if c}
+                club_g = (prof.get("club") or {}).get("goals")
+                total_g = (prof.get("overall") or {}).get("total_goals")
+                if club_g is not None or total_g is not None:
+                    stats_goals_by_pid[pkey] = max(int(club_g or 0), int(total_g or 0))
 
     csv_nat_goals = {}
     csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
@@ -1700,6 +1792,9 @@ def _get_anyone_but_ref_data(reload_cache=False):
         "hist_clubs_by_pid": hist_clubs_by_pid,
         "stats_clubs_by_pid": stats_clubs_by_pid,
         "stats_mv_by_pid": stats_mv_by_pid,
+        "legend_catalog_by_nat": legend_catalog_by_nat,
+        "historical_career_goals_by_pid": historical_career_goals_by_pid,
+        "stats_goals_by_pid": stats_goals_by_pid,
     }
     return _ANYONE_BUT_REF_CACHE
 
@@ -1748,10 +1843,12 @@ def _get_anyone_but_pid_clubs(pid_key, ref_data):
 
 
 def _get_anyone_but_pid_peak_mv(pid_key, ref_data):
-    """Return verified peak market value in EUR for a specific player_id."""
-    cat_mv = float(ref_data.get("by_id", {}).get(pid_key, {}).get("market_value", 0.0) or 0.0)
+    """Return verified peak market value in EUR for a specific player_id (never catalog fame weights)."""
     stats_mv = float(ref_data.get("stats_mv_by_pid", {}).get(pid_key, 0.0) or 0.0)
-    return max(cat_mv, stats_mv)
+    if stats_mv > 0.0:
+        return stats_mv
+    cat_pmv = float(ref_data.get("by_id", {}).get(pid_key, {}).get("peak_market_value") or 0.0)
+    return cat_pmv
 
 
 def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
@@ -2525,6 +2622,8 @@ class PuzzleVerifier:
         custom_entries = []
         collect_ap_name_by_id = len(self.all_players) >= 1000
         ap_name_by_id = {}
+        verified_peak_mv_map = self._load_peak_market_values()
+        unprofiled_synthetic_threshold = 80_000_000
 
         for idx, p in enumerate(self.all_players):
             if not isinstance(p, dict):
@@ -2633,6 +2732,49 @@ class PuzzleVerifier:
                     "player",
                     name,
                 )
+
+            # Tier 1 verified peak_market_value integrity check (must never contradict
+            # data/player_career_stats_summary.json or carry an unprofiled synthetic fame floor)
+            raw_pmv = p.get("peak_market_value")
+            if raw_pmv is not None:
+                pid_str_pmv = str(pid).strip() if pid is not None else ""
+                try:
+                    pmv_val = float(raw_pmv)
+                except (TypeError, ValueError):
+                    pmv_val = None
+                if pmv_val is None or pmv_val <= 0:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json[{idx}] ({pid}): invalid non-positive peak_market_value={raw_pmv!r}",
+                        "player",
+                        name,
+                    )
+                else:
+                    verified_pmv = verified_peak_mv_map.get(pid_str_pmv)
+                    if verified_pmv is not None:
+                        if pmv_val > verified_pmv:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"all_players.json[{idx}] ({pid}, '{name}'): peak_market_value={int(pmv_val)} "
+                                f"contradicts verified Transfermarkt peak_market_value={int(verified_pmv)} "
+                                f"in data/player_career_stats_summary.json",
+                                "player",
+                                name,
+                            )
+                    elif pmv_val >= unprofiled_synthetic_threshold:
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_players.json[{idx}] ({pid}, '{name}'): unprofiled synthetic legend-tier "
+                            f"peak_market_value={int(pmv_val)} (>= {unprofiled_synthetic_threshold})",
+                            "player",
+                            name,
+                        )
 
             # Canonical player_id validation & duplicate check
             is_numeric_pid = is_numeric_entity_id(pid)
@@ -6099,13 +6241,24 @@ class PuzzleVerifier:
                                 excluded_player,
                             )
                         ex_peak_mv = _get_anyone_but_pid_peak_mv(norm_ex_pid_key, ref_data)
-                        if ex_peak_mv < thresh_eur_ex:
+                        if ex_peak_mv <= 0:
                             self.log_issue(
                                 "anyone_but",
                                 puzzle_num,
                                 "ERROR",
                                 f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
-                                f"(player_id={excluded_player_id}) peak market value "
+                                f"(player_id={excluded_player_id}) lacks a verified peak market value "
+                                f"(unprofiled; required >= €{thresh_eur_ex // 1_000_000}M)",
+                                "player",
+                                excluded_player,
+                            )
+                        elif ex_peak_mv < thresh_eur_ex:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) verified peak market value "
                                 f"€{ex_peak_mv / 1_000_000:.1f}M is below €{thresh_eur_ex // 1_000_000}M threshold",
                                 "player",
                                 excluded_player,
@@ -6213,6 +6366,65 @@ class PuzzleVerifier:
                                 f"ID-verified qualifying player(s): {missing_sample}",
                             )
 
+                        # Non-circular Tier 1 legend completeness gate: verify Attack/Midfield
+                        # historical_careers.json legends and Ballon d'Or winners directly against
+                        # data/historical_career_goals.json and data/player_career_stats_summary.json
+                        # without relying solely on load_career_goals().
+                        hist_goals_by_pid = ref_data.get("historical_career_goals_by_pid") or {}
+                        stats_goals_by_pid = ref_data.get("stats_goals_by_pid") or {}
+                        actual_pid_keys = (
+                            {
+                                str(normalize_entity_id(aid))
+                                for aid in answer_ids
+                                if normalize_entity_id(aid) is not None
+                            }
+                            if has_aligned_ids
+                            else set()
+                        )
+                        for lpid_key, lrec in (
+                            ref_data.get("legend_catalog_by_nat", {}).get(req_nat, {}).items()
+                        ):
+                            lname = lrec.get("name", "")
+                            lnorm = normalize_player_name(lname)
+                            if (norm_ex_pid_key and lpid_key == norm_ex_pid_key) or (
+                                lnorm and lnorm == excluded_norm
+                            ):
+                                continue
+                            has_hist = lpid_key in hist_goals_by_pid
+                            has_stats = lpid_key in stats_goals_by_pid
+                            if not has_hist and not has_stats:
+                                self.log_issue(
+                                    "anyone_but",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Table {t_num} ({t_label}): unprofiled {lrec.get('source', 'legend')} "
+                                    f"legend '{lname}' (player_id={lpid_key}) lacks verified career-goal "
+                                    f"entry in data/historical_career_goals.json and "
+                                    f"data/player_career_stats_summary.json",
+                                    "player",
+                                    lname,
+                                )
+                                continue
+                            indep_goals = max(
+                                int(hist_goals_by_pid.get(lpid_key, 0) or 0),
+                                int(stats_goals_by_pid.get(lpid_key, 0) or 0),
+                            )
+                            if indep_goals >= thresh:
+                                in_answers = (lnorm in actual_map) or (lpid_key in actual_pid_keys)
+                                if not in_answers and not self._is_approved_override(
+                                    "anyone_but", puzzle_num, f"table:{t_num}", lname
+                                ):
+                                    self.log_issue(
+                                        "anyone_but",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Table {t_num} ({t_label}): missing qualifying "
+                                        f"{lrec.get('source', 'legend')} legend '{lname}' "
+                                        f"(player_id={lpid_key}, {indep_goals} verified career goals >= {thresh}+)",
+                                        "player",
+                                        lname,
+                                    )
+
                         day_nat_goals.append(
                             {
                                 "game_day": puzzle_num,
@@ -6272,12 +6484,22 @@ class PuzzleVerifier:
                                 a,
                             )
                         peak_mv = _get_anyone_but_pid_peak_mv(pid_key, ref_data)
-                        if peak_mv < thresh_eur:
+                        if peak_mv <= 0:
                             self.log_issue(
                                 "anyone_but",
                                 puzzle_num,
                                 "ERROR",
-                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) peak market value "
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) lacks a verified "
+                                f"peak market value (unprofiled; required >= €{thresh_eur // 1_000_000}M)",
+                                "player",
+                                a,
+                            )
+                        elif peak_mv < thresh_eur:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) verified peak market value "
                                 f"€{peak_mv / 1_000_000:.1f}M is below €{thresh_eur // 1_000_000}M threshold",
                                 "player",
                                 a,
@@ -12459,28 +12681,127 @@ def extract_applied_manifest_from_merge(ledger_path=None, base_ledger_json=None,
 
 
 _SCOPED_REVIEW_FIELD_RE = re.compile(
-    r"^(?P<base>[A-Za-z0-9_]+)\s*\(\s*(?P<scope_kind>Table|Step)\s+(?P<scope_num>\d+)\s*\)$",
+    r"^(?P<base>[A-Za-z0-9_.]+)\s*\(\s*"
+    r"(?:(?P<scope_kind>Table|Step)\s+(?P<scope_num>\d+)"
+    r"|Player\s*:\s*(?P<player_name>[^()]+?))\s*\)$",
     re.IGNORECASE,
+)
+
+_CSV_PLAYER_SCOPE_COLUMNS = (
+    "player_name",
+    "teammate_name",
+    "name",
+    "target_player",
+    "excluded_player",
 )
 
 
 def _parse_scoped_review_field(raw_field):
     """
-    Parses scoped pool field labels emitted by _pool_review_field_and_scope, e.g.:
-    - 'answers (Table 2)' -> ('answers', None, 2)
-    - 'valid_players (Step 3)' -> ('valid_players', 3, None)
-    - 'answer_names' -> ('answer_names', None, None)
+    Parses scoped review field labels, e.g.:
+    - 'answers (Table 2)' -> ('answers', None, 2, None)
+    - 'valid_players (Step 3)' -> ('valid_players', 3, None, None)
+    - 'goals (Player: Duván Zapata)' -> ('goals', None, None, 'Duván Zapata')
+    - 'answer_names' -> ('answer_names', None, None, None)
     """
     cleaned = str(raw_field or "").strip()
     m = _SCOPED_REVIEW_FIELD_RE.match(cleaned)
     if not m:
-        return cleaned, None, None
+        return cleaned, None, None, None
     base_field = m.group("base").strip()
+    raw_player = m.group("player_name")
+    if raw_player is not None:
+        player_name = raw_player.strip()
+        if not player_name:
+            return cleaned, None, None, None
+        return base_field, None, None, player_name
     scope_kind = m.group("scope_kind").strip().lower()
     scope_num = int(m.group("scope_num"))
     if scope_kind == "step":
-        return base_field, scope_num, None
-    return base_field, None, scope_num
+        return base_field, scope_num, None, None
+    return base_field, None, scope_num, None
+
+
+def validate_flagged_review_item(game_id, puzzle_num, corr, default_reason=""):
+    """
+    Validates a single AI suggested_correction before queuing to 'Puzzle Review'.
+    Returns (validated_item_or_None, skip_reason_or_None).
+    """
+    gid = str(game_id or "").strip()
+    schema = GAME_CSV_SCHEMAS.get(gid)
+    if not schema:
+        return None, "invalid_game_id"
+    if not isinstance(corr, dict):
+        return None, "invalid_payload"
+
+    raw_field = "" if corr.get("field") is None else str(corr.get("field")).strip()
+    if not raw_field:
+        return None, "missing_field"
+
+    base_field, parsed_step, parsed_table, _parsed_player = _parse_scoped_review_field(raw_field)
+    if (parsed_step is not None and parsed_step <= 0) or (
+        parsed_table is not None and parsed_table <= 0
+    ):
+        return None, "invalid_scope"
+    if base_field not in schema["fields"]:
+        return None, "invalid_field"
+
+    current_val = "" if corr.get("current") is None else str(corr.get("current")).strip()
+    correct_val = "" if corr.get("correct") is None else str(corr.get("correct")).strip()
+    if not correct_val:
+        return None, "empty_correct"
+    if normalize_str(current_val) == normalize_str(correct_val):
+        return None, "noop"
+
+    reason_raw = corr.get("reason")
+    reason_val = (
+        str(reason_raw).strip()
+        if reason_raw is not None and str(reason_raw).strip()
+        else str(default_reason or "").strip()
+    )
+    return (
+        {
+            "game_id": gid,
+            "puzzle_num": puzzle_num,
+            "field": raw_field,
+            "current": current_val,
+            "correct": correct_val,
+            "reason": reason_val,
+        },
+        None,
+    )
+
+
+def build_validated_flagged_reviews(ai_checks):
+    """
+    Builds validated 'Puzzle Review' rows from Tier 2 AI check results.
+    Drops invalid fields, no-ops, empty corrections, and non-actionable placeholders,
+    returning (flagged_reviews, skipped_counts).
+    """
+    flagged_reviews = []
+    skipped_counts = {}
+    for check in ai_checks or []:
+        res = check.get("result") or {}
+        if not res.get("confirmed_discrepancy"):
+            continue
+        gid = check.get("game_id", "")
+        pnum = check.get("puzzle_num", 0)
+        corrections = res.get("suggested_corrections") or []
+        if not corrections:
+            skipped_counts["no_structured_correction"] = (
+                skipped_counts.get("no_structured_correction", 0) + 1
+            )
+            continue
+        default_reason = res.get("notes", "")
+        for corr in corrections:
+            validated, skip_reason = validate_flagged_review_item(
+                gid, pnum, corr, default_reason=default_reason
+            )
+            if validated is not None:
+                flagged_reviews.append(validated)
+            elif skip_reason:
+                skipped_counts[skip_reason] = skipped_counts.get(skip_reason, 0) + 1
+    return flagged_reviews, skipped_counts
 
 
 def _get_dot_path_value(obj, dot_path):
@@ -12577,7 +12898,7 @@ def _apply_more_or_less_review_to_json(item, schema, games_by_id=None, recompile
         return False, f"Invalid puzzleNum '{raw_pnum}'"
 
     raw_field = (item.get("field") or "").strip()
-    field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+    field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(raw_field)
     if (parsed_step is not None and parsed_step <= 0) or (
         parsed_table is not None and parsed_table <= 0
     ):
@@ -12625,6 +12946,13 @@ def _apply_more_or_less_review_to_json(item, schema, games_by_id=None, recompile
             return False, f"Failed to generate more_or_less puzzle #{pnum}: {exc}"
 
         explicit_name = str(item.get("playerName") or item.get("player_name") or "").strip()
+        if parsed_player is not None:
+            if explicit_name and normalize_str(explicit_name) != normalize_str(parsed_player):
+                return (
+                    False,
+                    f"Conflicting player scope in field '{raw_field}' vs player_name='{explicit_name}'",
+                )
+            explicit_name = parsed_player
         curr_val_str = curr
         curr_name_hint = ""
         if ":" in curr:
@@ -12924,7 +13252,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         return False, f"Invalid puzzleNum '{raw_pnum}'"
 
     raw_field = (item.get("field") or "").strip()
-    field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+    field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(raw_field)
     if (parsed_step is not None and parsed_step <= 0) or (
         parsed_table is not None and parsed_table <= 0
     ):
@@ -12981,6 +13309,29 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
             )
         table_filter = parsed_table
 
+    player_filter = item.get("playerName")
+    if player_filter is None:
+        player_filter = item.get("player_name")
+    if player_filter is not None:
+        player_filter = str(player_filter).strip() or None
+    if parsed_player is not None:
+        if player_filter is not None and normalize_str(player_filter) != normalize_str(
+            parsed_player
+        ):
+            return (
+                False,
+                f"Conflicting player scope in field '{raw_field}' vs player_name='{player_filter}'",
+            )
+        player_filter = parsed_player
+
+    player_col = next((col for col in _CSV_PLAYER_SCOPE_COLUMNS if col in fieldnames), None)
+    if player_filter is not None and player_col is None:
+        return (
+            False,
+            f"Player scope '(Player: {player_filter})' is not supported for '{csv_path}' (no player column)",
+        )
+    player_filter_norm = normalize_str(player_filter) if player_filter is not None else None
+
     matching_indices = []
     for idx, r in enumerate(rows):
         try:
@@ -12995,9 +13346,17 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         if table_filter is not None and "table_number" in r:
             if str(r.get("table_number", "")).strip() != str(table_filter).strip():
                 continue
+        if player_filter_norm is not None:
+            if normalize_str(str(r.get(player_col, ""))) != player_filter_norm:
+                continue
         matching_indices.append(idx)
 
     if not matching_indices:
+        if player_filter is not None:
+            return (
+                False,
+                f"No matching rows found in '{csv_path}' for puzzle #{pnum} and player '{player_filter}'",
+            )
         return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
 
     is_pool_field = field in schema["pool_fields"]
@@ -13149,7 +13508,53 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
             already_written_atomically = True
 
-    if not already_written_atomically and not is_optional_accepted_clubs:
+    if (
+        not already_written_atomically
+        and not is_optional_accepted_clubs
+        and not is_structured_array_field
+        and not is_pool_field
+    ):
+        if len(matching_indices) == 1:
+            r = rows[matching_indices[0]]
+            existing_val = str(r.get(field, "")).strip()
+            if not curr or (
+                existing_val.lower() == curr.lower()
+                or normalize_str(existing_val) == normalize_str(curr)
+            ):
+                if existing_val == corr:
+                    already_present = True
+                else:
+                    r[field] = corr
+                    updated = True
+        else:
+            if not curr:
+                return (
+                    False,
+                    f"Ambiguous multi-row scalar update for [{gid} #{pnum}] field '{field}': "
+                    f"{len(matching_indices)} rows matched; specify '(Player: <name>)' to target a single row",
+                )
+            value_matched_indices = [
+                idx
+                for idx in matching_indices
+                if str(rows[idx].get(field, "")).strip().lower() == curr.lower()
+                or normalize_str(str(rows[idx].get(field, "")).strip()) == normalize_str(curr)
+            ]
+            if len(value_matched_indices) > 1:
+                return (
+                    False,
+                    f"Ambiguous multi-row scalar update for [{gid} #{pnum}] field '{field}' "
+                    f"with current='{curr}': {len(value_matched_indices)} rows matched; "
+                    "specify '(Player: <name>)' to target a single row",
+                )
+            if len(value_matched_indices) == 1:
+                r = rows[value_matched_indices[0]]
+                existing_val = str(r.get(field, "")).strip()
+                if existing_val == corr:
+                    already_present = True
+                else:
+                    r[field] = corr
+                    updated = True
+    elif not already_written_atomically and not is_optional_accepted_clubs:
         for idx in matching_indices:
             r = rows[idx]
             if is_structured_array_field:
@@ -13267,23 +13672,6 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 updated = True
                 if step_filter is None and table_filter is None and not curr:
                     break
-            else:
-                existing_val = str(r.get(field, "")).strip()
-                if curr:
-                    if existing_val.lower() == curr.lower() or normalize_str(
-                        existing_val
-                    ) == normalize_str(curr):
-                        if existing_val == corr:
-                            already_present = True
-                        else:
-                            r[field] = corr
-                            updated = True
-                elif len(matching_indices) == 1:
-                    if existing_val == corr:
-                        already_present = True
-                    else:
-                        r[field] = corr
-                        updated = True
 
     if not updated:
         if already_present:
@@ -16924,42 +17312,17 @@ def main():
             f"Errors: {error_count}, Warnings: {warning_count}, Fixes: {fixes_count} | "
             f"AI Checks: {len(verifier.ai_checks)} ({ai_error_count} errors, {ai_skipped_count} skipped)"
         )
-        # Collect any flagged discrepancies and suggestions for the 'Puzzle Review' sheet
-        flagged_reviews = []
-        for check in verifier.ai_checks:
-            res = check.get("result", {})
-            if res.get("confirmed_discrepancy"):
-                gid = check.get("game_id", "")
-                pnum = check.get("puzzle_num", 0)
-                corrections = res.get("suggested_corrections", [])
-                discrepancies = res.get("model1_discrepancies", []) + res.get(
-                    "model2_discrepancies", []
-                )
-                if corrections:
-                    for corr in corrections:
-                        flagged_reviews.append(
-                            {
-                                "game_id": gid,
-                                "puzzle_num": pnum,
-                                "field": corr.get("field", "Transfer/Record"),
-                                "current": corr.get("current", ""),
-                                "correct": corr.get("correct", ""),
-                                "reason": corr.get("reason", res.get("notes", "")),
-                            }
-                        )
-                else:
-                    flagged_reviews.append(
-                        {
-                            "game_id": gid,
-                            "puzzle_num": pnum,
-                            "field": "Factual Verification",
-                            "current": "Discrepancy Flagged",
-                            "correct": "Review Needed",
-                            "reason": "; ".join(discrepancies[:2])
-                            if discrepancies
-                            else res.get("notes", ""),
-                        }
-                    )
+        # Collect validated discrepancies and suggestions for the 'Puzzle Review' sheet
+        flagged_reviews, skipped_review_counts = build_validated_flagged_reviews(verifier.ai_checks)
+        total_skipped_reviews = sum(skipped_review_counts.values())
+        if total_skipped_reviews > 0:
+            skipped_detail = ", ".join(
+                f"{reason}={count}" for reason, count in sorted(skipped_review_counts.items())
+            )
+            summary_text += (
+                f" | Review Queue: {len(flagged_reviews)} queued, "
+                f"{total_skipped_reviews} skipped ({skipped_detail})"
+            )
 
         if league_pack_sample_info:
             sampled_list = league_pack_sample_info.get("sampledPuzzles") or []

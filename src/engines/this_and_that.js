@@ -102,6 +102,10 @@ FootyUI.bootGamePermalink(
       return norm(validAnswerNames[idx] || '');
     }
 
+    function isBoardExhausted() {
+      return score + manuallyRevealed.size >= totalAnswers;
+    }
+
     // Autocomplete with ALL_PLAYERS + any answer players
     const allPlayersList = (typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : []).slice();
     const playerIdsSet = new Set(
@@ -830,11 +834,11 @@ FootyUI.bootGamePermalink(
           if (!FootyEngineKit.isPassAndPlayActive()) {
             livesCtrl.lose();
             saveCurrentProgress();
-            if (!gameOver && score + manuallyRevealed.size >= totalAnswers) {
+            if (!gameOver && isBoardExhausted()) {
               endGame(false);
             }
           } else {
-            const boardExhausted = score + manuallyRevealed.size >= totalAnswers;
+            const boardExhausted = isBoardExhausted();
             const pnpRes = FootyEngineKit.onReveal({
               slotId: index,
               guess: name,
@@ -980,12 +984,20 @@ FootyUI.bootGamePermalink(
       const applyApproval = () => {
         if (!res || typeof res !== 'object' || res.accepted === false) return false;
         const reason = String(res.reason || '').trim();
+        const reasonEn = String(res.reason_en || '').trim();
+        const canonicalReason = reasonEn || reason;
+        const genericDefaults = [
+          'Appeal accepted after VAR review!',
+          '¡Apelación aceptada tras la revisión del VAR!',
+          'Recurso aceito após revisão do VAR!',
+        ];
         const stmtAEv = String(res.statement_a_evidence || '').trim();
         const stmtBEv = String(res.statement_b_evidence || '').trim();
         if (
-          !reason ||
-          reason.length < 12 ||
-          reason === 'Appeal accepted after VAR review!' ||
+          !canonicalReason ||
+          canonicalReason.length < 12 ||
+          genericDefaults.includes(canonicalReason) ||
+          genericDefaults.includes(reason) ||
           stmtAEv.length < 8 ||
           stmtBEv.length < 8
         ) {
@@ -1092,6 +1104,9 @@ FootyUI.bootGamePermalink(
           typeof getAnswerSlotKey === 'function' ? getAnswerSlotKey(targetIndex) : pid || nVal;
         const isNewGuess = !guessedPlayers.has(slotKey);
         guessedPlayers.add(slotKey);
+        if (typeof manuallyRevealed !== 'undefined' && manuallyRevealed) {
+          manuallyRevealed.delete(targetIndex);
+        }
 
         revealPlayerCard(targetIndex, playerName, true);
         if (isNewGuess) {
@@ -1107,8 +1122,16 @@ FootyUI.bootGamePermalink(
         );
         saveCurrentProgress();
 
-        if (score >= totalAnswers) {
-          endGame(true);
+        const boardExhausted =
+          typeof isBoardExhausted === 'function'
+            ? isBoardExhausted()
+            : score +
+                (typeof manuallyRevealed !== 'undefined' && manuallyRevealed
+                  ? manuallyRevealed.size
+                  : 0) >=
+              totalAnswers;
+        if (boardExhausted) {
+          endGame(score >= totalAnswers);
         }
         return true;
       };
@@ -1276,18 +1299,20 @@ FootyUI.bootGamePermalink(
 
       if (match) {
         // Correct guess!
+        guessedPlayers.add(canonicalKey);
+        score++;
+        document.getElementById('found-count').textContent = score;
+        const boardExhausted = isBoardExhausted();
         const pnpRes = pnpActive
           ? FootyEngineKit.onGuessResult({
               isCorrect: true,
               points: 1,
               slotIds: [match.index],
               guess: match.name,
+              boardExhausted,
             })
           : null;
         revealPlayerCard(match.index, match.name, true, pnpRes?.owner || null);
-        guessedPlayers.add(canonicalKey);
-        score++;
-        document.getElementById('found-count').textContent = score;
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
             guess: match.name,
@@ -1309,8 +1334,8 @@ FootyUI.bootGamePermalink(
 
         saveCurrentProgress();
 
-        if (score >= totalAnswers || pnpRes?.ended) {
-          endGame(true);
+        if (boardExhausted || pnpRes?.ended) {
+          endGame(score >= totalAnswers);
         }
       } else {
         // Wrong guess
@@ -1563,7 +1588,11 @@ FootyUI.bootGamePermalink(
 
       if (FootyEngineKit.isPassAndPlayActive()) {
         FootyEngineKit.onMatchEnd({
-          reason: isSurrender ? 'surrender' : won ? 'board_cleared' : 'lives_exhausted',
+          reason: isSurrender
+            ? 'surrender'
+            : won || isBoardExhausted()
+              ? 'board_cleared'
+              : 'lives_exhausted',
         });
         return;
       }

@@ -418,4 +418,135 @@ console.log('Running GAS handlePuzzleAudit deduplication tests...');
   console.log('  ✓ Skips existing Pending/Approved/Rejected rows without reopening decisions');
 }
 
+// 3. Target-key dedupe on (game_id, puzzle_num, field) ignores volatile correct wording
+{
+  const auditSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Puzzle Number',
+      'Status',
+      'Games Audited',
+      'Issues Detected',
+      'Auto-Fixes Applied',
+      'Execution Time (s)',
+      'Details / Summary',
+    ],
+  ]);
+  const reviewSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Game ID',
+      'Puzzle #',
+      'Field / Player',
+      'Current Value',
+      'Suggested / Correct',
+      'Reason / Note',
+      'Status (Action)',
+      'Applied Date',
+    ],
+    [
+      '2026-12-23T00:00:00Z',
+      '2026-12-24',
+      'club_connect',
+      55,
+      'from_club_name (Player: Jude Bellingham)',
+      'Birmingham',
+      'Birmingham City',
+      'Approved previously',
+      'Approved',
+      '2026-12-23T12:00:00Z',
+    ],
+    [
+      '2026-12-23T00:00:00Z',
+      '2026-12-24',
+      'top_transfers',
+      56,
+      'transfer_fee (Player: Declan Rice)',
+      '105000000',
+      '116600000',
+      'Rejected previously',
+      'Rejected',
+      '',
+    ],
+  ]);
+  const cacheStore = new Map([['approved_reviews_v1', '[]']]);
+  const { sandbox } = loadGasSandbox({
+    sheets: {
+      'Puzzle Audits': auditSheet,
+      'Puzzle Review': reviewSheet,
+    },
+    cacheStore,
+  });
+
+  // First run queues a player-scoped Pending row
+  const run1 = postPuzzleAudit(sandbox, [
+    {
+      game_id: 'top_scorers',
+      puzzle_num: 144,
+      field: 'goals (Player: Duván Zapata)',
+      current: '60',
+      correct: '82',
+      reason: 'Run 1 wording',
+    },
+  ]);
+  assert.strictEqual(run1.status, 'success');
+  assert.strictEqual(
+    reviewSheet._rows.length,
+    4,
+    'Run 1 must append 1 new Pending row (header + 2 existing + 1 new)'
+  );
+
+  // Second run reports same (game_id, puzzle_num, field) with different correct wording for Pending, Approved, and Rejected rows,
+  // plus a distinct player target on the same puzzle
+  const run2 = postPuzzleAudit(sandbox, [
+    {
+      game_id: 'top_scorers',
+      puzzle_num: 144,
+      field: 'goals  (player: duván zapata)',
+      current: '60',
+      correct: '82 goals in Serie A and UCL',
+      reason: 'Run 2 reworded suggestion for same Pending target',
+    },
+    {
+      game_id: 'club_connect',
+      puzzle_num: 55,
+      field: 'from_club_name (Player: Jude Bellingham)',
+      current: 'Birmingham',
+      correct: 'Birmingham City FC',
+      reason: 'Reworded suggestion for already-Approved target',
+    },
+    {
+      game_id: 'top_transfers',
+      puzzle_num: 56,
+      field: 'transfer_fee (Player: Declan Rice)',
+      current: '105000000',
+      correct: '€116.6m',
+      reason: 'Reworded suggestion for already-Rejected target',
+    },
+    {
+      game_id: 'top_scorers',
+      puzzle_num: 144,
+      field: 'goals (Player: Josip Iličić)',
+      current: '60',
+      correct: '61',
+      reason: 'Different player target on same puzzle must be appended',
+    },
+  ]);
+  assert.strictEqual(run2.status, 'success');
+  assert.strictEqual(
+    reviewSheet._rows.length,
+    5,
+    'Run 2 must skip reworded Pending/Approved/Rejected targets and append only the distinct player target'
+  );
+  assert.strictEqual(reviewSheet._rows[3][4], 'goals (Player: Duván Zapata)');
+  assert.strictEqual(reviewSheet._rows[3][6], '82');
+  assert.strictEqual(reviewSheet._rows[4][4], 'goals (Player: Josip Iličić)');
+  assert.strictEqual(reviewSheet._rows[4][6], '61');
+  console.log(
+    '  ✓ Deduplicates by (game_id, puzzle_num, field) regardless of volatile correct text'
+  );
+}
+
 console.log('✅ All GAS handlePuzzleAudit deduplication tests passed!');

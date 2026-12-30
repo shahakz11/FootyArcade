@@ -306,6 +306,23 @@ class PlayerIdResolver:
                             total_g = int((v.get("overall") or {}).get("total_goals") or 0)
                             self.career_goals_by_pid[str(pid)] = max(direct_g, club_g, total_g)
 
+        # Merge data/historical_career_goals.json for historical legend career-goal parity
+        hist_goals_path = os.path.join(root_dir, "data", "historical_career_goals.json")
+        if os.path.exists(hist_goals_path):
+            with open(hist_goals_path, encoding="utf-8") as f:
+                hdata = json.load(f)
+            hist_players = hdata.get("players") if isinstance(hdata, dict) else None
+            if isinstance(hist_players, dict):
+                for k, v in hist_players.items():
+                    if not isinstance(v, dict):
+                        continue
+                    pid = normalize_entity_id(v.get("player_id") or k)
+                    if pid is not None:
+                        hist_g = int(v.get("career_goals") or 0)
+                        pid_key = str(pid)
+                        if hist_g > self.career_goals_by_pid.get(pid_key, 0):
+                            self.career_goals_by_pid[pid_key] = hist_g
+
     def _candidates_for_name(self, name):
         """Return deduplicated list of catalog candidate dicts for a player name."""
         name = (name or "").strip()
