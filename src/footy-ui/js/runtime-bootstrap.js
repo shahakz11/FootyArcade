@@ -122,7 +122,10 @@ export function bootstrapFootyRuntime(
   ));
 
   if (lazy) {
-    for (const [load, names] of lazy) _bindLazy(ui, load, names);
+    for (const [load, names, onBind] of lazy) {
+      const preload = _bindLazy(ui, load, names);
+      onBind?.(preload);
+    }
   }
 
   global.FootyConsent = FootyConsent;

@@ -1304,6 +1304,8 @@ def cross_examine_fact_with_ai(
             "primary_model": primary_model,
             "secondary_model": "Unavailable",
             "model1_discrepancies": res1.get("discrepancies", []),
+            "suggested_corrections": res1.get("suggested_corrections", []),
+            "review_confidence": "single_model_unconfirmed",
             "notes": (
                 f"Model 1 ({primary_model}) flagged issues: {res1.get('discrepancies')}, "
                 f"but no distinct Model 2 was available."
@@ -1339,6 +1341,8 @@ def cross_examine_fact_with_ai(
             if res2.get("status") in ("skipped", "error")
             else (secondary_model or "Unavailable"),
             "model1_discrepancies": res1.get("discrepancies", []),
+            "suggested_corrections": res1.get("suggested_corrections", []),
+            "review_confidence": "single_model_unconfirmed",
             "notes": (
                 f"Model 1 ({primary_model}) flagged issues: {res1.get('discrepancies')}, "
                 f"but no distinct Model 2 succeeded (single-model unconfirmed)."
@@ -1379,6 +1383,26 @@ def _pool_review_field_and_scope(game_id, step_num):
     return f"valid_players (Step {step_num})", f"Step {step_num}"
 
 
+def _build_unconfirmed_pool_corrections(
+    game_id, step_num, criteria_desc, candidates, primary_model
+):
+    """Builds review-only suggested_corrections for unconfirmed single-model pool findings."""
+    field_label, scope_label = _pool_review_field_and_scope(game_id, step_num)
+    return [
+        {
+            "field": field_label,
+            "current": f"Missing from {scope_label}",
+            "correct": candidate,
+            "reason": (
+                f"[UNCONFIRMED 1/2 MODELS] Model 1 ({primary_model}) flagged missing qualifying "
+                f"player for {scope_label} ({criteria_desc}); distinct Model 2 unavailable."
+            ),
+        }
+        for candidate in candidates
+        if candidate
+    ]
+
+
 def _default_player_catalog_lookup():
     """Lazily builds an alias-aware lookup from all_players.json when no lookup is passed."""
     try:
@@ -1404,6 +1428,7 @@ def cross_examine_pool_with_ai(
     consensus_max_workers=3,
     max_candidates=8,
     catalog_lookup=None,
+    batch_consensus=None,
 ):
     """
     Proactive Pool Verification for Player Chain, Passport FC, Anyone But, and This & That:
@@ -1478,7 +1503,7 @@ def cross_examine_pool_with_ai(
             "notes": f"All qualifying players identified by {res1.get('model_used')} already exist in pool.",
         }
 
-    # Step 2: Double-check up to max_candidates missing players concurrently against a distinct Model 2
+    # Step 2: Double-check up to max_candidates missing players against a distinct Model 2
     candidate_cap = max(1, int(max_candidates or 8))
     candidates = potential_missing[:candidate_cap]
     overflow_count = max(0, len(potential_missing) - len(candidates))
@@ -1486,11 +1511,16 @@ def cross_examine_pool_with_ai(
     primary_model_id = _normalize_ai_model_id(primary_model)
     distinct_consensus_models = _filter_distinct_consensus_models(primary_model)
     if not distinct_consensus_models:
+        unconfirmed_corrections = _build_unconfirmed_pool_corrections(
+            game_id, step_num, criteria_desc, candidates, primary_model
+        )
         return {
             "status": "single_model_unconfirmed",
             "consensus": False,
             "confirmed_discrepancy": False,
             "missing_added": [],
+            "suggested_corrections": unconfirmed_corrections,
+            "review_confidence": "single_model_unconfirmed",
             "overflow_count": overflow_count,
             "primary_model": primary_model,
             "secondary_model": "Unavailable",
@@ -1536,13 +1566,77 @@ def cross_examine_pool_with_ai(
             concurrency_semaphore=concurrency_semaphore,
         )
 
-    worker_count = max(1, min(int(consensus_max_workers or 1), len(candidates)))
-    if worker_count == 1 or len(candidates) == 1:
-        candidate_results = [(c, _verify_candidate(c)) for c in candidates]
+    use_batch = (
+        os.environ.get("GEMINI_BATCH_POOL_CONSENSUS", "").strip().lower() in ("1", "true", "yes")
+        if batch_consensus is None
+        else bool(batch_consensus)
+    )
+    if use_batch and len(candidates) > 1:
+        batch_verify_sys = (
+            "You are a strict football historian referee. "
+            "Verify EVERY stated constraint in the criteria for EACH player — including official "
+            "competitive senior first-team club appearances, nationality, peak market value cutoffs, "
+            "career goal thresholds, trophy or award criteria, and any excluded-player rule. "
+            "Answer ONLY in valid JSON matching this format:\n"
+            '{"results": [{"player": "<exact name>", "verified": true/false, "reason": "1-sentence explanation"}]}'
+        )
+        candidates_block = "\n".join(f"- {c}" for c in candidates)
+        batch_verify_prompt = (
+            f"Criteria: {criteria_desc}\n\n"
+            f"Candidates to verify independently:\n{candidates_block}\n\n"
+            f"For EACH candidate, answer verified=true ONLY if they factually satisfy ALL stated "
+            f"constraints in the criteria. Return one entry per candidate using their exact name."
+        )
+        batch_res = call_ai_api(
+            distinct_consensus_models,
+            batch_verify_sys,
+            batch_verify_prompt,
+            health_tracker=health_tracker,
+            rate_limiter=rate_limiter,
+            concurrency_semaphore=concurrency_semaphore,
+        )
+        if batch_res.get("status") in ("skipped", "error"):
+            candidate_results = [(c, batch_res) for c in candidates]
+        else:
+            raw_entries = batch_res.get("results")
+            by_norm = {}
+            if isinstance(raw_entries, list):
+                for entry in raw_entries:
+                    if isinstance(entry, dict) and isinstance(entry.get("player"), str):
+                        by_norm[normalize_str(entry["player"])] = entry
+            batch_model_used = batch_res.get("model_used")
+            candidate_results = []
+            for c in candidates:
+                matched = by_norm.get(normalize_str(c))
+                if matched is not None and isinstance(matched.get("verified"), bool):
+                    candidate_results.append(
+                        (
+                            c,
+                            {
+                                "verified": matched["verified"],
+                                "reason": matched.get("reason") or "",
+                                "model_used": batch_model_used,
+                            },
+                        )
+                    )
+                else:
+                    candidate_results.append(
+                        (
+                            c,
+                            {
+                                "status": "error",
+                                "reason": f"Missing batch verification entry for {c}",
+                            },
+                        )
+                    )
     else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=worker_count) as sub_executor:
-            futures = [(c, sub_executor.submit(_verify_candidate, c)) for c in candidates]
-            candidate_results = [(c, fut.result()) for c, fut in futures]
+        worker_count = max(1, min(int(consensus_max_workers or 1), len(candidates)))
+        if worker_count == 1 or len(candidates) == 1:
+            candidate_results = [(c, _verify_candidate(c)) for c in candidates]
+        else:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=worker_count) as sub_executor:
+                futures = [(c, sub_executor.submit(_verify_candidate, c)) for c in candidates]
+                candidate_results = [(c, fut.result()) for c, fut in futures]
 
     confirmed_additions = []
     suggested_corrections = []
@@ -1591,12 +1685,16 @@ def cross_examine_pool_with_ai(
             )
 
     if distinct_responses == 0:
+        unconfirmed_corrections = _build_unconfirmed_pool_corrections(
+            game_id, step_num, criteria_desc, candidates, primary_model
+        )
         return {
             "status": "single_model_unconfirmed",
             "consensus": False,
             "confirmed_discrepancy": False,
             "missing_added": [],
-            "suggested_corrections": [],
+            "suggested_corrections": unconfirmed_corrections,
+            "review_confidence": "single_model_unconfirmed",
             "overflow_count": overflow_count,
             "primary_model": primary_model,
             "secondary_model": "Unavailable",
@@ -12792,7 +12890,9 @@ def build_validated_flagged_reviews(ai_checks):
     skipped_counts = {}
     for check in ai_checks or []:
         res = check.get("result") or {}
-        if not res.get("confirmed_discrepancy"):
+        is_confirmed = bool(res.get("confirmed_discrepancy"))
+        is_unconfirmed_single = res.get("status") == "single_model_unconfirmed"
+        if not is_confirmed and not is_unconfirmed_single:
             continue
         gid = check.get("game_id", "")
         pnum = check.get("puzzle_num", 0)
@@ -12808,6 +12908,15 @@ def build_validated_flagged_reviews(ai_checks):
                 gid, pnum, corr, default_reason=default_reason
             )
             if validated is not None:
+                if is_unconfirmed_single and not str(validated.get("reason") or "").startswith(
+                    "[UNCONFIRMED 1/2 MODELS]"
+                ):
+                    existing_reason = str(validated.get("reason") or "").strip()
+                    validated["reason"] = (
+                        f"[UNCONFIRMED 1/2 MODELS] {existing_reason}".strip()
+                        if existing_reason
+                        else "[UNCONFIRMED 1/2 MODELS]"
+                    )
                 flagged_reviews.append(validated)
             elif skip_reason:
                 skipped_counts[skip_reason] = skipped_counts.get(skip_reason, 0) + 1
@@ -18770,10 +18879,22 @@ def main():
         and isinstance(check.get("result"), dict)
         and check["result"].get("status") == "skipped"
     )
+    ai_single_model_count = sum(
+        1
+        for check in verifier.ai_checks
+        if isinstance(check, dict)
+        and isinstance(check.get("result"), dict)
+        and check["result"].get("status") == "single_model_unconfirmed"
+    )
 
     ai_failure_count = ai_error_count + ai_skipped_count
     ai_failure_rate = (
         ai_failure_count / len(verifier.ai_checks) if len(verifier.ai_checks) > 0 else 0.0
+    )
+    ai_combined_degraded_rate = (
+        (ai_failure_count + ai_single_model_count) / len(verifier.ai_checks)
+        if len(verifier.ai_checks) > 0
+        else 0.0
     )
 
     ai_outage = bool(
@@ -18787,7 +18908,14 @@ def main():
         args.ai_guard
         and not ai_outage
         and len(verifier.ai_checks) > 0
-        and ai_failure_rate >= args.ai_outage_threshold
+        and (
+            ai_failure_rate >= args.ai_outage_threshold
+            or (
+                len(verifier.ai_checks) >= 3
+                and ai_single_model_count >= 3
+                and ai_combined_degraded_rate >= args.ai_outage_threshold
+            )
+        )
     )
 
     if error_count > 0:
@@ -18812,9 +18940,12 @@ def main():
             f"(appearances.csv missing / empty league data; pass --strict-league-data to fail)"
         )
     print(f"  Auto-Fixes Applied:  {fixes_count}")
+    single_model_suffix = (
+        f", {ai_single_model_count} single-model unconfirmed" if ai_single_model_count > 0 else ""
+    )
     print(
         f"  AI Fact-Checks Run:  {len(verifier.ai_checks)} "
-        f"({ai_error_count} errors, {ai_skipped_count} skipped)"
+        f"({ai_error_count} errors, {ai_skipped_count} skipped{single_model_suffix})"
     )
     print(f"  Execution Time:      {exec_time:.2f}s")
     print("-------------------------------------------------------\n")
@@ -18845,6 +18976,7 @@ def main():
             "skippedLeagueChecks": len(verifier.skipped_league_checks),
             "aiErrorCount": ai_error_count,
             "aiSkippedCount": ai_skipped_count,
+            "aiSingleModelCount": ai_single_model_count,
             "aiOutage": ai_outage,
             "aiDegraded": ai_degraded,
             "aiFailureRate": round(ai_failure_rate, 4),

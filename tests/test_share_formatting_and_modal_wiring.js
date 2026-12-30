@@ -228,7 +228,9 @@ function createMockWindow(opts = {}) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     },
     open: (u, target, features) => {
-      openedUrls.push({ url: u, target, features });
+      const popup = opts.blockPopup ? null : { closed: Boolean(opts.popupClosed), opener: mockWin };
+      openedUrls.push({ url: u, target, features, popup });
+      return popup;
     },
     navigator: {
       clipboard: { writeText: clipboardWriteFn },
@@ -3075,8 +3077,263 @@ async function runH2HShareCopyTests() {
   );
 }
 
+async function runLazyShareRebindAndBlockedPopupTests() {
+  const { pathToFileURL } = require('url');
+  const notifUrl = pathToFileURL(path.join(__dirname, '../src/footy-ui/js/notifications.js')).href;
+  const coreUrl = pathToFileURL(path.join(__dirname, '../src/footy-ui/js/core.js')).href;
+  const { _bindLazy } = await import(notifUrl);
+  const { _once } = await import(coreUrl);
+
+  // 1) _bindLazy rebinds loaded exports synchronously after preload and respects caller overrides
+  {
+    let loadCalls = 0;
+    let syncHits = 0;
+    const realShareWhatsApp = (arg) => {
+      syncHits += 1;
+      return `wa:${arg}`;
+    };
+    const realShareX = (arg) => `x:${arg}`;
+    const load = _once(() => {
+      loadCalls += 1;
+      return Promise.resolve({
+        shareWhatsApp: realShareWhatsApp,
+        shareX: realShareX,
+      });
+    });
+
+    const target = {};
+    const preload = _bindLazy(target, load, 'shareWhatsApp,shareX');
+    assert.strictEqual(typeof preload, 'function', '_bindLazy must return a preload helper');
+    assert.notStrictEqual(
+      target.shareWhatsApp,
+      realShareWhatsApp,
+      'Before preload, target.shareWhatsApp must be the lazy wrapper'
+    );
+
+    // Caller/test stub override before preload resolves must not be clobbered
+    const customStub = () => 'custom-stub';
+    target.shareX = customStub;
+
+    await preload();
+    assert.strictEqual(loadCalls, 1, 'preload() must invoke loader once');
+    assert.strictEqual(
+      target.shareWhatsApp,
+      realShareWhatsApp,
+      'After preload resolves, target.shareWhatsApp must be rebound to the real synchronous export'
+    );
+    assert.strictEqual(
+      target.shareX,
+      customStub,
+      'Pre-existing caller/test stub on target.shareX must not be overwritten on rebind'
+    );
+
+    // Verify synchronous return value (not a Promise) after rebinding
+    const syncResult = target.shareWhatsApp('ok');
+    assert.strictEqual(syncResult, 'wa:ok', 'Rebound shareWhatsApp must execute synchronously');
+    assert.strictEqual(syncHits, 1);
+
+    // Idempotent second preload does not reload
+    await preload();
+    assert.strictEqual(loadCalls, 1, 'Repeated preload() calls must reuse _once promise');
+  }
+
+  // 2) Successful social share opens without noopener, clears popup.opener, logs share, and shows localized toast
+  for (const [lang, expectedWaToast, expectedXToast] of [
+    ['en', 'Opening WhatsApp…', 'Opening X…'],
+    ['es', 'Abriendo WhatsApp…', 'Abriendo X…'],
+    ['pt', 'Abrindo WhatsApp…', 'Abrindo X…'],
+  ]) {
+    const env = createMockWindow({
+      lang,
+      url:
+        lang === 'en'
+          ? 'https://playmaker.best/games/anyone_but_p120.html'
+          : `https://playmaker.best/${lang}/games/anyone_but_p120.html`,
+    });
+    const gtagCalls = [];
+    env.mockWin.gtag = (...args) => gtagCalls.push(args);
+    env.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const toastContainer = createMockElement('fa-toast-container');
+    env.registerEl(toastContainer);
+
+    const { FootyUI } = loadFootyEnv(env.mockWin);
+    FootyUI.shareWhatsApp({
+      gameId: 'anyone_but',
+      puzzleNum: 120,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      lives: 3,
+      shareSurface: 'result_modal_whatsapp_btn',
+    });
+
+    assert.strictEqual(env.openedUrls.length, 1, `${lang}: WhatsApp must call window.open once`);
+    assert.strictEqual(env.openedUrls[0].target, '_blank');
+    assert.strictEqual(
+      env.openedUrls[0].features,
+      undefined,
+      `${lang}: window.open must omit noopener/noreferrer feature string so blocked popups are detectable`
+    );
+    assert.strictEqual(
+      env.openedUrls[0].popup.opener,
+      null,
+      `${lang}: successful popup must have popup.opener cleared to null`
+    );
+    assert.strictEqual(toastContainer.children.length, 1);
+    assert.strictEqual(toastContainer.children[0].className, 'fa-toast-item fa-toast-success');
+    assert.strictEqual(toastContainer.children[0].textContent, expectedWaToast);
+
+    const waGtagShare = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'share');
+    assert.strictEqual(
+      waGtagShare.length,
+      1,
+      `${lang}: successful WhatsApp share must emit GA4 share`
+    );
+    assert.strictEqual(waGtagShare[0][2].method, 'whatsapp');
+
+    env.advanceTime(1000);
+    FootyUI.shareX({
+      gameId: 'anyone_but',
+      puzzleNum: 120,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      lives: 3,
+      shareSurface: 'result_modal_x_btn',
+    });
+
+    assert.strictEqual(env.openedUrls.length, 2, `${lang}: X must call window.open`);
+    assert.strictEqual(env.openedUrls[1].features, undefined);
+    assert.strictEqual(env.openedUrls[1].popup.opener, null);
+    assert.strictEqual(toastContainer.children.length, 2);
+    assert.strictEqual(toastContainer.children[1].className, 'fa-toast-item fa-toast-success');
+    assert.strictEqual(toastContainer.children[1].textContent, expectedXToast);
+  }
+
+  // 3) Blocked popup (null and popup.closed === true) -> clipboard fallback, no false GA4 share event
+  for (const [label, extraOpts] of [
+    ['null popup', { blockPopup: true }],
+    ['closed popup', { popupClosed: true }],
+  ]) {
+    const env = createMockWindow({
+      lang: 'es',
+      url: 'https://playmaker.best/es/games/anyone_but_p120.html',
+      ...extraOpts,
+    });
+    const gtagCalls = [];
+    env.mockWin.gtag = (...args) => gtagCalls.push(args);
+    env.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const toastContainer = createMockElement('fa-toast-container');
+    env.registerEl(toastContainer);
+
+    const { FootyUI } = loadFootyEnv(env.mockWin);
+    FootyUI.shareWhatsApp({
+      gameId: 'anyone_but',
+      puzzleNum: 120,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      lives: 3,
+      shareSurface: 'result_modal_whatsapp_btn',
+    });
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(
+      env.clipboardWrites.length,
+      1,
+      `${label}: blocked popup must fall back to clipboard copy`
+    );
+    assert.ok(
+      env.clipboardWrites[0].includes('utm_source=whatsapp'),
+      `${label}: copied text must contain whatsapp share URL`
+    );
+    assert.strictEqual(toastContainer.children.length, 1);
+    assert.strictEqual(toastContainer.children[0].className, 'fa-toast-item fa-toast-info');
+    assert.strictEqual(
+      toastContainer.children[0].textContent,
+      'Ventana bloqueada — ¡resultado copiado al portapapeles! 📋'
+    );
+    assert.strictEqual(
+      gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'share').length,
+      0,
+      `${label}: blocked popup must NOT emit GA4 share event`
+    );
+    const blockedEvs = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'share_popup_blocked');
+    assert.strictEqual(
+      blockedEvs.length,
+      1,
+      `${label}: blocked popup must emit distinct share_popup_blocked event`
+    );
+    assert.strictEqual(blockedEvs[0][2].method, 'popup_blocked_clipboard');
+    assert.strictEqual(blockedEvs[0][2].share_channel, 'whatsapp');
+    assert.strictEqual(blockedEvs[0][2].outcome_reason, 'popup_blocked');
+  }
+
+  // 4) Blocked popup + clipboard failure -> error toast, manual copy box, zero GA4 share events
+  {
+    const env = createMockWindow({
+      lang: 'pt',
+      url: 'https://playmaker.best/pt/games/anyone_but_p120.html',
+      blockPopup: true,
+      rejectClipboard: true,
+    });
+    env.mockWin.document.execCommand = () => false;
+    const gtagCalls = [];
+    env.mockWin.gtag = (...args) => gtagCalls.push(args);
+    env.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const toastContainer = createMockElement('fa-toast-container');
+    env.registerEl(toastContainer);
+    const modal = createMockElement('result-modal');
+    const card = createMockElement('card');
+    card.classList.add('fa-modal-card');
+    modal.appendChild(card);
+    env.registerEl(modal);
+
+    const { FootyUI } = loadFootyEnv(env.mockWin);
+    FootyUI.shareX({
+      gameId: 'anyone_but',
+      puzzleNum: 120,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      lives: 3,
+      shareSurface: 'result_modal_x_btn',
+    });
+    await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(toastContainer.children.length, 1);
+    assert.strictEqual(toastContainer.children[0].className, 'fa-toast-item fa-toast-error');
+    assert.strictEqual(
+      toastContainer.children[0].textContent,
+      'Pop-up bloqueado — copie seu resultado abaixo.'
+    );
+    const manualBox = card.children.find((c) => c.id === 'fa-manual-copy-box');
+    assert.ok(manualBox, 'Blocked popup with failed clipboard must render #fa-manual-copy-box');
+    const textarea = manualBox.children.find((c) => c.id === 'fa-manual-copy-textarea');
+    assert.ok(
+      textarea && textarea.value.includes('utm_source=x_twitter'),
+      'Manual copy textarea must contain the X share text'
+    );
+    assert.strictEqual(
+      gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'share').length,
+      0,
+      'Blocked popup with manual fallback must NOT emit GA4 share event'
+    );
+    const blockedEvs = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'share_popup_blocked');
+    assert.strictEqual(blockedEvs.length, 1);
+    assert.strictEqual(blockedEvs[0][2].method, 'popup_blocked_manual_copy');
+    assert.strictEqual(blockedEvs[0][2].share_channel, 'x_twitter');
+    assert.strictEqual(blockedEvs[0][2].outcome_reason, 'popup_blocked');
+  }
+
+  console.log(
+    '  ✓ Verified _bindLazy synchronous rebinding, popup.opener clearing, blocked-popup fallbacks (EN/ES/PT), and suppressed false GA4 share events'
+  );
+}
+
 runAsyncModalTests()
   .then(() => runH2HShareCopyTests())
+  .then(() => runLazyShareRebindAndBlockedPopupTests())
   .then(() => {
     console.log('\n🎉 ALL SHARE FORMATTING & MODAL WIRING TESTS PASSED!\n');
   })

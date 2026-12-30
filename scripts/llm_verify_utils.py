@@ -45,19 +45,20 @@ except ImportError:
     )
 
 DEFAULT_GEMINI_MODELS = (
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3-flash-preview",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
     "gemini-helium",
     "gemini-4-hydrogen",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
 )
 GEMINI_AUDIT_MODELS_ENV_VAR = "GEMINI_AUDIT_MODELS"
+GEMINI_MIN_INTERVAL_ENV_VAR = "GEMINI_MIN_INTERVAL_SEC"
 GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 4.0
+DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 6.5
 _MAX_HTTP_ERROR_DETAIL_LEN = 800
 _GEMINI_THINKING_LEVEL_RE = re.compile(
     r"^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))",
@@ -65,6 +66,18 @@ _GEMINI_THINKING_LEVEL_RE = re.compile(
 )
 _DAILY_QUOTA_ERROR_RE = re.compile(
     r"(?:per[\s_-]*day|\bdaily\b|\brpd\b|requests_per_day|day_per_project|day_per_model|quota[\s\S]*?\blimit\s*:\s*0(?![\d.])|\blimit\s*:\s*0(?![\d.]))",
+    re.IGNORECASE,
+)
+_RPM_QUOTA_ERROR_RE = re.compile(
+    r"(?:per[\s_-]*minute|\brpm\b|requests_per_minute|minute_per_project|minute_per_model)",
+    re.IGNORECASE,
+)
+_PLAN_BILLING_QUOTA_RE = re.compile(
+    r"plan\s+and\s+billing\s+details",
+    re.IGNORECASE,
+)
+_RETRY_IN_SECONDS_RE = re.compile(
+    r"(?:please\s+retry\s+in|retryDelay[\"']?\s*:\s*[\"']?)\s*(\d+(?:\.\d+)?)s",
     re.IGNORECASE,
 )
 
@@ -85,6 +98,19 @@ def get_gemini_models(env_var=GEMINI_AUDIT_MODELS_ENV_VAR, default_models=None):
     return tuple(parsed) if parsed else fallback
 
 
+def get_provider_min_interval_sec(
+    env_var=GEMINI_MIN_INTERVAL_ENV_VAR, default=DEFAULT_PROVIDER_MIN_INTERVAL_SEC
+):
+    """Returns minimum spacing (seconds) between requests from env_var or default."""
+    raw = os.environ.get(env_var, "") if env_var else ""
+    if isinstance(raw, str) and raw.strip():
+        try:
+            return max(0.0, float(raw.strip()))
+        except ValueError:
+            pass
+    return max(0.0, float(default))
+
+
 def supports_gemini_thinking_level(model_name):
     """Returns True for Gemini 3.x, 4.x, and Helium models supporting thinkingConfig.thinkingLevel."""
     return bool(_GEMINI_THINKING_LEVEL_RE.match(str(model_name or "").strip()))
@@ -93,8 +119,11 @@ def supports_gemini_thinking_level(model_name):
 class ProviderRateLimiter:
     """Thread-safe per-provider minimum-spacing rate limiter with 429 backoff support."""
 
-    def __init__(self, min_interval_sec=DEFAULT_PROVIDER_MIN_INTERVAL_SEC):
-        self.min_interval_sec = max(0.0, float(min_interval_sec))
+    def __init__(self, min_interval_sec=None):
+        resolved = (
+            get_provider_min_interval_sec() if min_interval_sec is None else float(min_interval_sec)
+        )
+        self.min_interval_sec = max(0.0, resolved)
         self._lock = threading.Lock()
         self._next_allowed = {}
 
@@ -292,8 +321,56 @@ def _extract_http_error_detail(http_error, body_text=""):
     return str(http_error)
 
 
+def is_rpm_rate_limit(http_error, body_text=""):
+    """Returns True when an HTTP 429 response indicates a transient per-minute (RPM) rate limit."""
+    if getattr(http_error, "code", None) != 429:
+        return False
+    combined_parts = [body_text or "", getattr(http_error, "reason", "") or ""]
+    if body_text:
+        try:
+            payload = json.loads(body_text)
+            if isinstance(payload, dict):
+                for violation in _extract_quota_violations(payload):
+                    if _is_zero_quota_value(violation.get("quotaValue")):
+                        return False
+                    for field_name in ("quotaId", "quotaMetric"):
+                        field_val = violation.get(field_name)
+                        if isinstance(field_val, str) and _DAILY_QUOTA_ERROR_RE.search(field_val):
+                            return False
+                        if isinstance(field_val, str) and _RPM_QUOTA_ERROR_RE.search(field_val):
+                            return True
+                err = payload.get("error")
+                if isinstance(err, dict):
+                    msg = err.get("message")
+                    if isinstance(msg, str):
+                        if _DAILY_QUOTA_ERROR_RE.search(msg):
+                            return False
+                        if _RPM_QUOTA_ERROR_RE.search(msg):
+                            return True
+        except Exception:
+            pass
+    combined = " ".join(combined_parts)
+    if _DAILY_QUOTA_ERROR_RE.search(combined):
+        return False
+    return bool(_RPM_QUOTA_ERROR_RE.search(combined))
+
+
+def extract_retry_delay_sec(body_text="", max_delay=60.0):
+    """Extracts a retry delay in seconds from a Gemini HTTP 429 error body, or None."""
+    if not body_text or not isinstance(body_text, str):
+        return None
+    match = _RETRY_IN_SECONDS_RE.search(body_text)
+    if not match:
+        return None
+    try:
+        parsed = float(match.group(1))
+        return max(0.0, min(parsed, max_delay))
+    except ValueError:
+        return None
+
+
 def is_daily_quota_exhausted(http_error, body_text=""):
-    """Returns True when an HTTP 429 response indicates daily (RPD) or zero-limit quota exhaustion."""
+    """Returns True when an HTTP 429 response indicates daily (RPD), zero-limit, or plan-excluded quota exhaustion."""
     if getattr(http_error, "code", None) != 429:
         return False
     if body_text:
@@ -315,7 +392,11 @@ def is_daily_quota_exhausted(http_error, body_text=""):
         except Exception:
             pass
     combined = f"{body_text or ''} {getattr(http_error, 'reason', '') or ''}"
-    return bool(_DAILY_QUOTA_ERROR_RE.search(combined))
+    if _DAILY_QUOTA_ERROR_RE.search(combined):
+        return True
+    if not is_rpm_rate_limit(http_error, body_text) and _PLAN_BILLING_QUOTA_RE.search(combined):
+        return True
+    return False
 
 
 def get_gemini_api_key(config_paths=None):
@@ -414,7 +495,10 @@ def call_gemini(
     sem_ctx = concurrency_semaphore if concurrency_semaphore is not None else nullcontext()
     attempts_per_model = max(1, int(max_attempts))
     allow_list = wrap_list_key is not None
-    combined = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
+    json_only_suffix = (
+        "\nReturn ONLY raw valid JSON matching the requested schema. "
+        "Do NOT include any prose, apology, or markdown outside the JSON object."
+    )
 
     last_error = None
     skipped_unhealthy_models = []
@@ -451,8 +535,12 @@ def call_gemini(
         generation_config = {"temperature": 0.0}
         if supports_gemini_thinking_level(model):
             generation_config["thinkingConfig"] = {"thinkingLevel": "LOW"}
+        step_sys_text = (
+            f"{system_prompt}{json_only_suffix}" if search_enabled else str(system_prompt)
+        )
         body = {
-            "contents": [{"role": "user", "parts": [{"text": combined}]}],
+            "systemInstruction": {"parts": [{"text": step_sys_text}]},
+            "contents": [{"role": "user", "parts": [{"text": str(user_prompt)}]}],
             "generationConfig": generation_config,
         }
         if search_enabled:
@@ -571,6 +659,24 @@ def call_gemini(
                     if is_daily_quota_exhausted(e, error_body):
                         if health_tracker is not None:
                             health_tracker.mark_unhealthy("gemini", model, e.code, last_error)
+                        break
+                    if is_rpm_rate_limit(e, error_body):
+                        header_delay = (
+                            retry_after_fn(e, default_delay=0.0) if retry_after_fn else 0.0
+                        )
+                        body_delay = extract_retry_delay_sec(error_body)
+                        candidates = [
+                            d for d in (header_delay, body_delay) if d is not None and d > 0.0
+                        ]
+                        delay = max(candidates) if candidates else retry_429_sleep
+                        if rate_limiter is not None:
+                            rate_limiter.backoff("gemini", delay)
+                        if attempts_per_model > 1 and attempt < attempts_per_model - 1:
+                            if delay > 0.0:
+                                sleeper(delay)
+                            continue
+                        if attempts_per_model <= 1 and delay > 0.0:
+                            sleeper(delay)
                         break
                     tripped_429 = False
                     if health_tracker is not None:

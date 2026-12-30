@@ -2873,6 +2873,10 @@ const VAR_MAX_THEME_LENGTH = 200;
 const VAR_MAX_CONTEXT_LENGTH = 600;
 const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
 const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
+const VAR_RPM_QUOTA_RE =
+  /(?:per[\s_-]*minute|\brpm\b|requests_per_minute|minute_per_project|minute_per_model)/i;
+const VAR_DAILY_QUOTA_RE =
+  /(?:per[\s_-]*day|\bdaily\b|\brpd\b|requests_per_day|day_per_project|day_per_model)/i;
 const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =
   /(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission)/i;
 const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
@@ -5200,10 +5204,30 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       evaluated && evaluated.statusCode === 429
         ? (evaluated.rawResponse || '') + ' ' + (evaluated.error || '')
         : '';
+    const isZeroLimitQuota =
+      evaluated && evaluated.statusCode === 429 && VAR_ZERO_LIMIT_QUOTA_RE.test(raw429ErrBody);
+    const isDailyQuota429 =
+      evaluated && evaluated.statusCode === 429 && VAR_DAILY_QUOTA_RE.test(raw429ErrBody);
+    const isRpmQuota429 =
+      evaluated &&
+      evaluated.statusCode === 429 &&
+      !isZeroLimitQuota &&
+      !isDailyQuota429 &&
+      VAR_RPM_QUOTA_RE.test(raw429ErrBody);
     const isPlanBilling429 =
       evaluated &&
       evaluated.statusCode === 429 &&
+      !isRpmQuota429 &&
       /plan\s+and\s+billing\s+details/i.test(raw429ErrBody);
+    const isHardModelExhaustion =
+      evaluated &&
+      (evaluated.statusCode === 404 || isZeroLimitQuota || isDailyQuota429 || isPlanBilling429);
+    const modelCooldownKeyForStep =
+      geminiApiKey && step && step.model
+        ? useSearch
+          ? buildVarGroundingCooldownCacheKey_(geminiApiKey, step.model)
+          : buildVarUngroundedCooldownCacheKey_(geminiApiKey, step.model)
+        : '';
     if (useSearch) {
       if (isSearchGroundingUnavailableError_(step, evaluated)) {
         skipRemainingGrounded = true;
@@ -5215,6 +5239,24 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
             VAR_GROUNDING_COOLDOWN_TTL_SECONDS
           );
         }
+      } else if (isHardModelExhaustion) {
+        consecutiveGrounded429 = 0;
+        transient429GroundedModels = [];
+        if (modelCooldownKeyForStep) {
+          safeCachePutJson_(
+            modelCooldownKeyForStep,
+            {
+              unavailable: true,
+              code: evaluated.statusCode,
+              reason: evaluated.statusCode === 404 ? 'model_not_found' : 'quota_exhausted',
+            },
+            VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          );
+        }
+      } else if (isRpmQuota429) {
+        // Transient per-minute rate limit: back off without blacklisting this model.
+        consecutiveGrounded429 = 0;
+        transient429GroundedModels = [];
       } else if (evaluated && evaluated.statusCode === 429) {
         consecutiveGrounded429++;
         if (step && step.model) {
@@ -5240,19 +5282,28 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         consecutiveGrounded429 = 0;
         transient429GroundedModels = [];
       }
-    } else if (evaluated && evaluated.statusCode === 429 && geminiApiKey && step && step.model) {
-      const ungroundedCooldownKey = buildVarUngroundedCooldownCacheKey_(geminiApiKey, step.model);
-      if (ungroundedCooldownKey) {
-        safeCachePutJson_(
-          ungroundedCooldownKey,
-          { unavailable: true, transient: true },
-          VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
-        );
-      }
+    } else if (isHardModelExhaustion && modelCooldownKeyForStep) {
+      safeCachePutJson_(
+        modelCooldownKeyForStep,
+        {
+          unavailable: true,
+          code: evaluated.statusCode,
+          reason: evaluated.statusCode === 404 ? 'model_not_found' : 'quota_exhausted',
+        },
+        VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+      );
+    } else if (
+      evaluated &&
+      evaluated.statusCode === 429 &&
+      !isRpmQuota429 &&
+      modelCooldownKeyForStep
+    ) {
+      safeCachePutJson_(
+        modelCooldownKeyForStep,
+        { unavailable: true, transient: true },
+        VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
+      );
     }
-
-    const isZeroLimitQuota =
-      evaluated && evaluated.statusCode === 429 && VAR_ZERO_LIMIT_QUOTA_RE.test(raw429ErrBody);
 
     // Check if there is at least one runnable step remaining after this one
     let hasNextRunnableStep = false;
@@ -5267,8 +5318,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     if (
       hasNextRunnableStep &&
       !shortCircuitedGrounded &&
-      !isZeroLimitQuota &&
-      !isPlanBilling429 &&
+      !isHardModelExhaustion &&
       evaluated &&
       (evaluated.statusCode === 429 || evaluated.statusCode === 503)
     ) {
@@ -5434,12 +5484,25 @@ function handleVarCheck(payload) {
       : null;
   const geminiApiKey =
     scriptProps && typeof scriptProps.getProperty === 'function'
-      ? (scriptProps.getProperty('GEMINI_API_KEY') || '').trim()
+      ? (
+          scriptProps.getProperty('VAR_GEMINI_API_KEY') ||
+          scriptProps.getProperty('GEMINI_API_KEY') ||
+          ''
+        ).trim()
       : '';
   const keyOutageCacheKey = buildVarKeyOutageCacheKey_(geminiApiKey);
   if (keyOutageCacheKey) {
     const cachedKeyOutage = safeCacheGetJson_(keyOutageCacheKey);
     if (cachedKeyOutage && cachedKeyOutage.unavailable === true) {
+      if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
+        Logger.log(
+          JSON.stringify({
+            event: 'var_check_cached_outage',
+            gameId: gameId,
+            reason: cachedKeyOutage.reason || 'HTTP 402',
+          })
+        );
+      }
       return jsonResponse_({
         status: 'error',
         accepted: false,
@@ -5514,17 +5577,40 @@ function handleVarCheck(payload) {
 
       // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
       // generateContent on active free-tier models when Search Grounding is unavailable.
-      const waterfallModels = [
+      const defaultWaterfallModels = [
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash',
+        'gemini-3-flash-preview',
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
         'gemini-3.8-flash',
         'gemini-3.6-flash',
         'gemini-helium',
         'gemini-4-hydrogen',
-        'gemini-3-flash-preview',
-        'gemini-2.5-flash',
-        'gemini-2.5-flash-lite',
       ];
+      const customModelsRaw = (scriptProps.getProperty('VAR_GEMINI_MODELS') || '').trim();
+      const waterfallModels = [];
+      if (customModelsRaw) {
+        const seenCustom = {};
+        const customParts = customModelsRaw.split(',');
+        for (let cm = 0; cm < customParts.length; cm++) {
+          const candidateModel = customParts[cm].trim();
+          const candidateLower = candidateModel.toLowerCase();
+          if (
+            candidateModel &&
+            /^[a-zA-Z0-9._-]+$/.test(candidateModel) &&
+            !seenCustom[candidateLower]
+          ) {
+            seenCustom[candidateLower] = true;
+            waterfallModels.push(candidateModel);
+          }
+        }
+      }
+      if (waterfallModels.length === 0) {
+        for (let dm = 0; dm < defaultWaterfallModels.length; dm++) {
+          waterfallModels.push(defaultWaterfallModels[dm]);
+        }
+      }
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
       if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
         const extraLower = extraFallbackModel.toLowerCase();
@@ -6996,10 +7082,22 @@ function handleMarkReviewApplied(payload) {
 }
 
 /**
- * Builds a normalized deduplication key for a 'Puzzle Review' entry from
- * (game_id, puzzle_num, field).
+ * Returns true for multi-player pool review fields where distinct players share the same field label.
  */
-function normalizePuzzleReviewKey_(gameId, puzzleNum, field) {
+function isPoolReviewField_(field) {
+  const normalized = String(field || '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  return /^(?:answers\s*\(table\s+\d+\)|valid_players\s*\(step\s+\d+\)|answer_names)$/i.test(
+    normalized
+  );
+}
+
+/**
+ * Builds a normalized deduplication key for a 'Puzzle Review' entry from
+ * (game_id, puzzle_num, field) — or (game_id, puzzle_num, field, correct) for pool fields.
+ */
+function normalizePuzzleReviewKey_(gameId, puzzleNum, field, correct) {
   function normPart(val) {
     let str = val === null || val === undefined ? '' : String(val);
     if (str.length > 1 && str.charAt(0) === "'" && /^[=+\-@\t\r]/.test(str.charAt(1))) {
@@ -7007,7 +7105,12 @@ function normalizePuzzleReviewKey_(gameId, puzzleNum, field) {
     }
     return str.trim().toLowerCase().replace(/\s+/g, ' ');
   }
-  return [normPart(gameId), normPart(puzzleNum), normPart(field)].join('\u001f');
+  const baseParts = [normPart(gameId), normPart(puzzleNum), normPart(field)];
+  const normCorrect = normPart(correct);
+  if (isPoolReviewField_(field) && normCorrect) {
+    baseParts.push(normCorrect);
+  }
+  return baseParts.join('\u001f');
 }
 
 /**
@@ -7072,6 +7175,7 @@ function handlePuzzleAudit(payload) {
         const gameIdIdx = resolveHeaderIdx_(reviewHeaderMap, 'game id', 2);
         const puzzleNumIdx = resolveHeaderIdx_(reviewHeaderMap, 'puzzle #', 3);
         const fieldIdx = resolveHeaderIdx_(reviewHeaderMap, 'field / player', 4);
+        const suggestedIdx = resolveHeaderIdx_(reviewHeaderMap, 'suggested / correct', 6);
         const statusIdx = resolveHeaderIdx_(reviewHeaderMap, 'status (action)', 8);
 
         const lastRow = reviewSheet.getLastRow();
@@ -7093,7 +7197,8 @@ function handlePuzzleAudit(payload) {
                 normalizePuzzleReviewKey_(
                   existingRow[gameIdIdx],
                   existingRow[puzzleNumIdx],
-                  existingRow[fieldIdx]
+                  existingRow[fieldIdx],
+                  existingRow[suggestedIdx]
                 )
               );
             }
@@ -7107,7 +7212,12 @@ function handlePuzzleAudit(payload) {
           if (!item || typeof item !== 'object') {
             continue;
           }
-          const key = normalizePuzzleReviewKey_(item.game_id, item.puzzle_num, item.field);
+          const key = normalizePuzzleReviewKey_(
+            item.game_id,
+            item.puzzle_num,
+            item.field,
+            item.correct
+          );
           if (existingReviewKeys.has(key)) {
             continue;
           }

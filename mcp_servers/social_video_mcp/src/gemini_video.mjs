@@ -1,7 +1,59 @@
 import { GoogleGenAI } from '@google/genai';
 
-const DEFAULT_GEMINI_MODEL = process.env.GEMINI_VIDEO_MODEL || 'gemini-helium';
+const DEFAULT_GEMINI_VIDEO_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-3-flash-preview',
+  'gemini-helium',
+];
 const MAX_INLINE_VIDEO_BYTES = 18 * 1024 * 1024;
+
+export function getGeminiVideoModels() {
+  const listRaw = (process.env.GEMINI_VIDEO_MODELS || '').trim();
+  if (listRaw) {
+    const parsed = listRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parsed.length > 0) return [...new Set(parsed)];
+  }
+  const single = (process.env.GEMINI_VIDEO_MODEL || '').trim();
+  if (single) {
+    return [single, ...DEFAULT_GEMINI_VIDEO_MODELS.filter((m) => m !== single)];
+  }
+  return [...DEFAULT_GEMINI_VIDEO_MODELS];
+}
+
+export function isRetryableVideoModelError(err) {
+  const status = err?.status ?? err?.statusCode ?? err?.code;
+  if (status === 429 || status === 404 || status === 503) return true;
+  const msg = String(err?.message || err || '');
+  return /\b(?:429|404|503|RESOURCE_EXHAUSTED|NOT_FOUND|quota|plan\s+and\s+billing\s+details)\b/i.test(
+    msg
+  );
+}
+
+export async function runVideoInteractionWithFallback(
+  client,
+  input,
+  models = getGeminiVideoModels()
+) {
+  let lastError = null;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      const interaction = await client.interactions.create({ model, input });
+      return { model, interaction };
+    } catch (err) {
+      lastError = err;
+      if (i < models.length - 1 && isRetryableVideoModelError(err)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError || new Error('All Gemini video models failed.');
+}
 
 export function getGeminiApiKey() {
   return (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
@@ -47,16 +99,13 @@ export async function analyzeYouTubeVideo({ videoUrl, focus = '', extraPrompt = 
     extraPrompt,
   });
 
-  const interaction = await client.interactions.create({
-    model: DEFAULT_GEMINI_MODEL,
-    input: [
-      { type: 'text', text: prompt },
-      { type: 'video', uri: videoUrl },
-    ],
-  });
+  const { model, interaction } = await runVideoInteractionWithFallback(client, [
+    { type: 'text', text: prompt },
+    { type: 'video', uri: videoUrl },
+  ]);
 
   return {
-    model: DEFAULT_GEMINI_MODEL,
+    model,
     video_url: videoUrl,
     analysis: interaction.output_text || '',
   };
@@ -114,16 +163,13 @@ export async function analyzeDirectVideoUrl({
     extraPrompt,
   });
 
-  const interaction = await client.interactions.create({
-    model: DEFAULT_GEMINI_MODEL,
-    input: [
-      { type: 'text', text: prompt },
-      { type: 'video', data: base64Video, mime_type: mimeType },
-    ],
-  });
+  const { model, interaction } = await runVideoInteractionWithFallback(client, [
+    { type: 'text', text: prompt },
+    { type: 'video', data: base64Video, mime_type: mimeType },
+  ]);
 
   return {
-    model: DEFAULT_GEMINI_MODEL,
+    model,
     bytes_analyzed: arrayBuffer.byteLength,
     mime_type: mimeType,
     analysis: interaction.output_text || '',
