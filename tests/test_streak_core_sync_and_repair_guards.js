@@ -610,6 +610,498 @@ async function run() {
     );
   });
 
+  // Per-game streak reconciliation after yesterday archive repair
+  test('Per-game streak parity: same-game repair-after-today matches repair-before-today', () => {
+    const d4 = shiftUtc(today, -4);
+    const makeInitial = () => ({
+      footy_v2_top_transfers: {
+        played: 3,
+        won: 3,
+        streak: 3,
+        bestStreak: 3,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 3,
+        best: 3,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    // Flow A: repair before today
+    resetEnv('/archive/top_transfers_d1.html', makeInitial());
+    new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    globalThis.location.pathname = '/games/top_transfers.html';
+    const beforeTodayRes = new FootyStorage('top_transfers').recordResult(
+      10,
+      true,
+      5,
+      5,
+      false,
+      'win',
+      { puzzleDate: today }
+    );
+
+    // Flow B: play today first, then repair yesterday
+    resetEnv('/games/top_transfers.html', makeInitial());
+    const todayRes = new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    assert.strictEqual(todayRes.streak, 1, 'Before repair, today play resets per-game streak to 1');
+
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const afterTodayRes = new FootyStorage('top_transfers').recordResult(
+      9,
+      true,
+      5,
+      5,
+      true,
+      'win',
+      { puzzleDate: d1 }
+    );
+    assert.strictEqual(afterTodayRes.arcadeStreakUpdate.repaired, true);
+    assert.strictEqual(
+      afterTodayRes.streak,
+      beforeTodayRes.streak,
+      'recordResult must return reconciled per-game streak matching repair-before-today'
+    );
+    assert.strictEqual(afterTodayRes.streak, 4);
+    assert.strictEqual(afterTodayRes.bestStreak, beforeTodayRes.bestStreak);
+    assert.strictEqual(afterTodayRes.bestStreak, 4);
+
+    const persisted = JSON.parse(ls.getItem('footy_v2_top_transfers'));
+    assert.strictEqual(persisted.streak, 4);
+    assert.strictEqual(persisted.bestStreak, 4);
+  });
+
+  test('Per-game streak parity: cross-game repair-after-today reconciles another game played today', () => {
+    const makeInitial = () => ({
+      footy_v2_top_transfers: {
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    // Flow A: repair via club_connect _d1, then play today's top_transfers
+    resetEnv('/archive/club_connect_d1.html', makeInitial());
+    new FootyStorage('club_connect').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    globalThis.location.pathname = '/games/top_transfers.html';
+    const beforeTodayStats = new FootyStorage('top_transfers').recordResult(
+      10,
+      true,
+      5,
+      5,
+      false,
+      'win',
+      { puzzleDate: today }
+    );
+
+    // Flow B: play today's top_transfers first, then repair via club_connect _d1
+    resetEnv('/games/top_transfers.html', makeInitial());
+    const todayRes = new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    assert.strictEqual(todayRes.streak, 1);
+
+    globalThis.location.pathname = '/archive/club_connect_d1.html';
+    const repairRes = new FootyStorage('club_connect').recordResult(9, true, 5, 5, true, 'win', {
+      puzzleDate: d1,
+    });
+    assert.strictEqual(repairRes.arcadeStreakUpdate.repaired, true);
+
+    const afterTodayStats = new FootyStorage('top_transfers').getStats();
+    assert.strictEqual(afterTodayStats.streak, beforeTodayStats.streak);
+    assert.strictEqual(afterTodayStats.streak, 3);
+    assert.strictEqual(afterTodayStats.bestStreak, beforeTodayStats.bestStreak);
+    assert.strictEqual(afterTodayStats.bestStreak, 3);
+  });
+
+  test('Per-game streak parity: partial outcomes on today or earlier days preserve continuity on repair', () => {
+    // Subcase 1: partial on today after wins on d3 and d2
+    const makePartialToday = () => ({
+      footy_v2_top_transfers: {
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    resetEnv('/archive/top_transfers_d1.html', makePartialToday());
+    new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    globalThis.location.pathname = '/games/top_transfers.html';
+    const beforeTodayPartial = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      3,
+      5,
+      false,
+      'partial',
+      { puzzleDate: today }
+    );
+
+    resetEnv('/games/top_transfers.html', makePartialToday());
+    const todayPartial = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      3,
+      5,
+      false,
+      'partial',
+      { puzzleDate: today }
+    );
+    assert.strictEqual(todayPartial.streak, 0);
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const afterTodayPartial = new FootyStorage('top_transfers').recordResult(
+      9,
+      true,
+      5,
+      5,
+      true,
+      'win',
+      { puzzleDate: d1 }
+    );
+    assert.strictEqual(afterTodayPartial.streak, beforeTodayPartial.streak);
+    assert.strictEqual(afterTodayPartial.streak, 2);
+    assert.strictEqual(afterTodayPartial.bestStreak, 2);
+
+    // Subcase 2: partial on d2 between d3 win and today win
+    const makePartialEarlier = () => ({
+      footy_v2_top_transfers: {
+        played: 2,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: false, outcome: 'partial', score: 3, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    resetEnv('/archive/top_transfers_d1.html', makePartialEarlier());
+    new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    globalThis.location.pathname = '/games/top_transfers.html';
+    const beforeEarlierPartial = new FootyStorage('top_transfers').recordResult(
+      10,
+      true,
+      5,
+      5,
+      false,
+      'win',
+      { puzzleDate: today }
+    );
+
+    resetEnv('/games/top_transfers.html', makePartialEarlier());
+    new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const afterEarlierPartial = new FootyStorage('top_transfers').recordResult(
+      9,
+      true,
+      5,
+      5,
+      true,
+      'win',
+      { puzzleDate: d1 }
+    );
+    assert.strictEqual(afterEarlierPartial.streak, beforeEarlierPartial.streak);
+    assert.strictEqual(afterEarlierPartial.streak, 2);
+    assert.strictEqual(afterEarlierPartial.bestStreak, 2);
+  });
+
+  test('Per-game streak parity: loss on today keeps streak at 0 and earlier loss stops walk', () => {
+    // Subcase 1: loss on today
+    const makeLossToday = () => ({
+      footy_v2_top_transfers: {
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    resetEnv('/archive/top_transfers_d1.html', makeLossToday());
+    new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    globalThis.location.pathname = '/games/top_transfers.html';
+    const beforeLossToday = new FootyStorage('top_transfers').recordResult(
+      10,
+      false,
+      0,
+      5,
+      false,
+      'loss',
+      { puzzleDate: today }
+    );
+
+    resetEnv('/games/top_transfers.html', makeLossToday());
+    new FootyStorage('top_transfers').recordResult(10, false, 0, 5, false, 'loss', {
+      puzzleDate: today,
+    });
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const afterLossToday = new FootyStorage('top_transfers').recordResult(
+      9,
+      true,
+      5,
+      5,
+      true,
+      'win',
+      { puzzleDate: d1 }
+    );
+    assert.strictEqual(afterLossToday.streak, beforeLossToday.streak);
+    assert.strictEqual(afterLossToday.streak, 0);
+    assert.strictEqual(afterLossToday.bestStreak, 2);
+
+    // Subcase 2: loss on d2 stops backward walk before d3 win
+    const makeEarlierLoss = () => ({
+      footy_v2_top_transfers: {
+        played: 2,
+        won: 1,
+        streak: 0,
+        bestStreak: 1,
+        lastPlayedDate: d2,
+        lastPuzzleNum: 8,
+        history: {
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+          8: { won: false, outcome: 'loss', score: 0, maxScore: 5, date: d2 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d2,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+
+    resetEnv('/games/top_transfers.html', makeEarlierLoss());
+    new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const afterEarlierLoss = new FootyStorage('top_transfers').recordResult(
+      9,
+      true,
+      5,
+      5,
+      true,
+      'win',
+      { puzzleDate: d1 }
+    );
+    assert.strictEqual(afterEarlierLoss.streak, 1);
+    assert.strictEqual(afterEarlierLoss.bestStreak, 1);
+  });
+
+  test('Per-game streak reconciliation guards: multi-day gaps, sparse legacy history, and league pack exclusion', () => {
+    const d4 = shiftUtc(today, -4);
+
+    // 1) Multi-day unprotected gap before yesterday does not resurrect d4 win
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: d4,
+        lastPuzzleNum: 6,
+        history: {
+          6: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d4 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 1,
+        best: 1,
+        freezes: 0,
+        lastPlayedDate: d4,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+    new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const multiGapRes = new FootyStorage('top_transfers').recordResult(9, true, 5, 5, true, 'win', {
+      puzzleDate: d1,
+    });
+    assert.strictEqual(
+      multiGapRes.streak,
+      1,
+      'Multi-day unprotected gap must not resurrect streak'
+    );
+
+    // 2) Consecutive protected days (frozen d2 + repaired d1) do not bridge a 2-day per-game gap
+    resetEnv('/games/top_transfers.html', {
+      footy_v2_top_transfers: {
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: d3,
+        lastPuzzleNum: 7,
+        history: {
+          7: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d3 },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 2,
+        best: 2,
+        freezes: 0,
+        lastPlayedDate: d3,
+        lastEarnedAtStreak: 0,
+        frozenDates: [d2],
+        repairedDates: [],
+      },
+    });
+    new FootyStorage('top_transfers').recordResult(10, true, 5, 5, false, 'win', {
+      puzzleDate: today,
+    });
+    globalThis.location.pathname = '/archive/top_transfers_d1.html';
+    const twoProtectedRes = new FootyStorage('top_transfers').recordResult(
+      9,
+      true,
+      5,
+      5,
+      true,
+      'win',
+      { puzzleDate: d1 }
+    );
+    assert.strictEqual(
+      twoProtectedRes.streak,
+      1,
+      'Only single-day protected gaps preserve per-game streak continuity'
+    );
+
+    // 3) Legacy sparse history preserves existing higher streak and ignores _league_ pack records
+    resetEnv('/archive/club_connect_d1.html', {
+      footy_v2_top_transfers: {
+        played: 3,
+        won: 3,
+        streak: 3,
+        bestStreak: 3,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: {
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+        },
+      },
+      footy_v2_top_transfers_league_premier: {
+        played: 3,
+        won: 3,
+        streak: 1,
+        bestStreak: 2,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: {
+          8: { won: true, outcome: 'win', score: 5, maxScore: 5, date: d2 },
+          10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+        },
+      },
+      footy_v2_arcade_streak: {
+        version: 1,
+        current: 1,
+        best: 3,
+        freezes: 0,
+        lastPlayedDate: today,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      },
+    });
+    new FootyStorage('club_connect').recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+    assert.strictEqual(
+      JSON.parse(ls.getItem('footy_v2_top_transfers')).streak,
+      3,
+      'Legacy sparse history must not lower existing valid streak'
+    );
+    assert.strictEqual(
+      JSON.parse(ls.getItem('footy_v2_top_transfers_league_premier')).streak,
+      1,
+      '_league_ persistent pack records must not be modified by yesterday repair'
+    );
+  });
+
   assert.ok(lazyLoadCount >= 1, 'Lazy milestone hook should still attempt modal load on live play');
   console.log(`\nAll ${passed} synchronous streak-core and repair guard tests passed!`);
 }
