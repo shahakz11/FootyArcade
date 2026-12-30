@@ -60,6 +60,7 @@ const SHARDED_CACHE_INDEX_UPDATE_LOCK_TIMEOUT_MS = 2000;
 let shardedCacheIndexVersionSeq_ = 0;
 const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
 const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
+const CACHE_REMOVE_ALL_MAX_KEYS = 100; // Bounded batch size per CacheService.removeAll RPC
 const OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
 const OVERRIDES_APPLIED_GRACE_MS = 48 * 60 * 60 * 1000; // 48 hours post-bake deploy grace window
 const APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
@@ -1269,11 +1270,29 @@ function safeCacheRemoveKeys_(keys) {
     if (!cache || !Array.isArray(keys) || keys.length === 0) {
       return;
     }
+    const deduped = [];
+    const seen = new Set();
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (typeof k === 'string' && k.length > 0 && !seen.has(k)) {
+        seen.add(k);
+        deduped.push(k);
+      }
+    }
+    if (deduped.length === 0) {
+      return;
+    }
     if (typeof cache.removeAll === 'function') {
-      cache.removeAll(keys);
+      const chunkSize =
+        typeof CACHE_REMOVE_ALL_MAX_KEYS === 'number' && CACHE_REMOVE_ALL_MAX_KEYS > 0
+          ? CACHE_REMOVE_ALL_MAX_KEYS
+          : 100;
+      for (let i = 0; i < deduped.length; i += chunkSize) {
+        cache.removeAll(deduped.slice(i, i + chunkSize));
+      }
     } else if (typeof cache.remove === 'function') {
-      for (let i = 0; i < keys.length; i++) {
-        cache.remove(keys[i]);
+      for (let i = 0; i < deduped.length; i++) {
+        cache.remove(deduped[i]);
       }
     }
   } catch (err) {
@@ -20379,10 +20398,12 @@ function handleCreatePrivateLeague_(payload) {
         .trim()
         .toLowerCase();
       if (pid === participantId && status === 'active') {
-        participantActiveLeagues += 1;
         const mCode = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
-        if (mCode && participantCodes.indexOf(mCode) === -1) {
-          participantCodes.push(mCode);
+        if (mCode && existingCodes.has(mCode)) {
+          participantActiveLeagues += 1;
+          if (participantCodes.indexOf(mCode) === -1) {
+            participantCodes.push(mCode);
+          }
         }
       }
     }
@@ -20750,18 +20771,19 @@ function handleJoinPrivateLeague_(payload) {
     const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
     const lastActiveColLetter = colIndexToLetter_(lCols.lastActiveAtIdx);
 
+    const existingCodes = new Set();
     let leagueRowIndex = -1;
     for (let i = 0; i < leagueRows.length; i++) {
-      if (
-        normalizePrivateLeagueCode_(
-          unquoteSheetCell_(leagueRows[i] && leagueRows[i][lCols.leagueCodeIdx])
-        ) === leagueCode
-      ) {
+      const c = normalizePrivateLeagueCode_(
+        unquoteSheetCell_(leagueRows[i] && leagueRows[i][lCols.leagueCodeIdx])
+      );
+      if (!c) continue;
+      existingCodes.add(c);
+      if (leagueRowIndex === -1 && c === leagueCode) {
         leagueRowIndex = i;
         leagueName =
           sanitizePrivateLeagueName_(unquoteSheetCell_(leagueRows[i][lCols.leagueNameIdx])) ||
           leagueCode;
-        break;
       }
     }
     if (leagueRowIndex === -1) {
@@ -20803,9 +20825,9 @@ function handleJoinPrivateLeague_(payload) {
       if (rCode === leagueCode && rStatus === 'active') {
         activeInLeague += 1;
       }
-      if (rPid === participantId && rStatus === 'active') {
+      if (rPid === participantId && rStatus === 'active' && rCode && existingCodes.has(rCode)) {
         participantActiveLeagues += 1;
-        if (rCode && participantCodes.indexOf(rCode) === -1) {
+        if (participantCodes.indexOf(rCode) === -1) {
           participantCodes.push(rCode);
         }
       }
@@ -21870,21 +21892,44 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
 }
 
 function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
-  const cutoffMs = nowMs - PRIVATE_LEAGUE_INACTIVE_TTL_DAYS * 86400 * 1000;
+  const effectiveNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const cutoffMs = effectiveNowMs - PRIVATE_LEAGUE_INACTIVE_TTL_DAYS * 86400 * 1000;
   const leaguesSheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+  const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
   const prunedCodes = new Set();
+  const existingLiveLeagueCodes = new Set();
   let prunedLeagues = 0;
   let prunedLeagueMembers = 0;
   let partial = false;
+
+  let lCols = null;
+  let leagueNumCols = 0;
+  const keptLeagueRows = [];
+  const rescuedRowUpdates = [];
+  let pendingPrunedLeagues = 0;
+
+  let memberHeaders = null;
+  let mCols = null;
+  let mData = null;
+  const loadMembersData = () => {
+    if (mData !== null) return true;
+    if (!membersSheet || membersSheet.getLastRow() < 2) {
+      return false;
+    }
+    memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
+    mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
+    mData = membersSheet.getDataRange().getValues();
+    return Array.isArray(mData) && mData.length >= 2;
+  };
 
   if (leaguesSheet && leaguesSheet.getLastRow() >= 2) {
     if (timer && timer.isExpired()) {
       return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
     }
     const leagueHeaders = ensurePrivateLeaguesHeaders_(leaguesSheet);
-    const lCols = getPrivateLeaguesColIndices_(leagueHeaders);
+    lCols = getPrivateLeaguesColIndices_(leagueHeaders);
     const data = leaguesSheet.getDataRange().getValues();
-    const numCols = data[0].length || leagueHeaders.length;
+    leagueNumCols = data[0].length || leagueHeaders.length;
     const staleCandidateCodes = new Set();
     for (let i = 1; i < data.length; i++) {
       if (timer && timer.isExpired()) {
@@ -21902,27 +21947,21 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
 
     const latestMemberScoreMsByLeague = new Map();
     if (staleCandidateCodes.size > 0) {
-      const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
       const pidToStaleLeagues = new Map();
-      if (membersSheet && membersSheet.getLastRow() >= 2) {
-        const memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
-        const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
-        const mRows = membersSheet
-          .getRange(2, 1, membersSheet.getLastRow() - 1, memberHeaders.length)
-          .getValues();
-        for (let i = 0; i < mRows.length; i++) {
+      if (loadMembersData()) {
+        for (let i = 1; i < mData.length; i++) {
           if (timer && timer.isExpired()) {
             return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
           }
           const rCode = normalizePrivateLeagueCode_(
-            unquoteSheetCell_(mRows[i][mCols.leagueCodeIdx])
+            unquoteSheetCell_(mData[i][mCols.leagueCodeIdx])
           );
           if (!rCode || !staleCandidateCodes.has(rCode)) continue;
-          const rStatus = String(unquoteSheetCell_(mRows[i][mCols.statusIdx]) || '')
+          const rStatus = String(unquoteSheetCell_(mData[i][mCols.statusIdx]) || '')
             .trim()
             .toLowerCase();
           if (rStatus !== 'active') continue;
-          const rPid = String(unquoteSheetCell_(mRows[i][mCols.participantIdIdx]) || '').trim();
+          const rPid = String(unquoteSheetCell_(mData[i][mCols.participantIdIdx]) || '').trim();
           if (!rPid) continue;
           if (!pidToStaleLeagues.has(rPid)) {
             pidToStaleLeagues.set(rPid, new Set());
@@ -21964,8 +22003,6 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
       }
     }
 
-    const keptRows = [];
-    const rescuedRowUpdates = [];
     for (let i = 1; i < data.length; i++) {
       if (timer && timer.isExpired()) {
         return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
@@ -21981,81 +22018,98 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs, timer) {
           const updatedRow = row.slice();
           const refreshedIso = sanitizeCellValue(new Date(memberScoreMs).toISOString());
           updatedRow[lCols.lastActiveAtIdx] = refreshedIso;
-          keptRows.push(updatedRow);
+          keptLeagueRows.push(updatedRow);
           rescuedRowUpdates.push({ rowNum: i + 1, value: refreshedIso });
+          if (code) existingLiveLeagueCodes.add(code);
         } else {
-          prunedLeagues += 1;
+          pendingPrunedLeagues += 1;
           if (code) prunedCodes.add(code);
         }
       } else {
-        keptRows.push(row);
-      }
-    }
-    if (prunedLeagues > 0) {
-      if (timer && timer.isExpired()) {
-        return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
-      }
-      if (keptRows.length > 0) {
-        leaguesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
-      }
-      leaguesSheet.deleteRows(2 + keptRows.length, prunedLeagues);
-    } else if (rescuedRowUpdates.length > 0) {
-      if (timer && timer.isExpired()) {
-        partial = true;
-      } else {
-        const lastActiveValues = keptRows.map((row) => [
-          sanitizeCellValue(
-            row[lCols.lastActiveAtIdx] !== undefined ? row[lCols.lastActiveAtIdx] : ''
-          ),
-        ]);
-        leaguesSheet
-          .getRange(2, lCols.lastActiveAtIdx + 1, keptRows.length, 1)
-          .setValues(lastActiveValues);
+        keptLeagueRows.push(row);
+        if (code) existingLiveLeagueCodes.add(code);
       }
     }
   }
 
-  if (prunedCodes.size > 0) {
-    bumpPrivateLeagueActiveMembersGen_();
-    safeCacheRemoveKeys_([PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY]);
+  const affectedLeagueCodes = new Set(prunedCodes);
+  const affectedParticipantIds = new Set();
+
+  if (timer && timer.isExpired()) {
+    return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
+  }
+
+  if (loadMembersData()) {
+    const mColsCount = mData[0].length || memberHeaders.length;
+    const keptMemberRows = [];
+    let pendingPrunedMembers = 0;
+    for (let i = 1; i < mData.length; i++) {
+      if (timer && timer.isExpired()) {
+        return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
+      }
+      const row = mData[i];
+      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
+      if (code && (prunedCodes.has(code) || !existingLiveLeagueCodes.has(code))) {
+        pendingPrunedMembers += 1;
+        affectedLeagueCodes.add(code);
+        const pid = String(unquoteSheetCell_(row[mCols.participantIdIdx]) || '').trim();
+        if (pid) affectedParticipantIds.add(pid);
+      } else {
+        keptMemberRows.push(row);
+      }
+    }
+    if (pendingPrunedMembers > 0) {
+      if (timer && timer.isExpired()) {
+        return { prunedLeagues: 0, prunedLeagueMembers: 0, partial: true };
+      }
+      if (keptMemberRows.length > 0) {
+        membersSheet
+          .getRange(2, 1, keptMemberRows.length, mColsCount)
+          .setValues(keptMemberRows.map(sanitizeRow));
+      }
+      membersSheet.deleteRows(2 + keptMemberRows.length, pendingPrunedMembers);
+      prunedLeagueMembers = pendingPrunedMembers;
+    }
+  }
+
+  if (leaguesSheet && (pendingPrunedLeagues > 0 || rescuedRowUpdates.length > 0)) {
     if (timer && timer.isExpired()) {
-      return {
-        prunedLeagues: prunedLeagues,
-        prunedLeagueMembers: 0,
-        partial: true,
-      };
-    }
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
-    if (membersSheet && membersSheet.getLastRow() >= 2) {
-      const memberHeaders = ensurePrivateLeagueMembersHeaders_(membersSheet);
-      const mCols = getPrivateLeagueMembersColIndices_(memberHeaders);
-      const mData = membersSheet.getDataRange().getValues();
-      const mColsCount = mData[0].length || memberHeaders.length;
-      const keptMemberRows = [];
-      for (let i = 1; i < mData.length; i++) {
-        if (timer && timer.isExpired()) {
-          partial = true;
-          break;
-        }
-        const row = mData[i];
-        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[mCols.leagueCodeIdx]));
-        if (code && prunedCodes.has(code)) {
-          prunedLeagueMembers += 1;
-        } else {
-          keptMemberRows.push(row);
-        }
+      partial = true;
+    } else if (pendingPrunedLeagues > 0) {
+      if (keptLeagueRows.length > 0) {
+        leaguesSheet
+          .getRange(2, 1, keptLeagueRows.length, leagueNumCols)
+          .setValues(keptLeagueRows.map(sanitizeRow));
       }
-      if (partial) {
-        prunedLeagueMembers = 0;
-      } else if (prunedLeagueMembers > 0) {
-        if (keptMemberRows.length > 0) {
-          membersSheet
-            .getRange(2, 1, keptMemberRows.length, mColsCount)
-            .setValues(keptMemberRows.map(sanitizeRow));
-        }
-        membersSheet.deleteRows(2 + keptMemberRows.length, prunedLeagueMembers);
-      }
+      leaguesSheet.deleteRows(2 + keptLeagueRows.length, pendingPrunedLeagues);
+      prunedLeagues = pendingPrunedLeagues;
+    } else if (rescuedRowUpdates.length > 0) {
+      const lastActiveValues = keptLeagueRows.map((row) => [
+        sanitizeCellValue(
+          row[lCols.lastActiveAtIdx] !== undefined ? row[lCols.lastActiveAtIdx] : ''
+        ),
+      ]);
+      leaguesSheet
+        .getRange(2, lCols.lastActiveAtIdx + 1, keptLeagueRows.length, 1)
+        .setValues(lastActiveValues);
     }
+  }
+
+  if (prunedLeagues > 0 || prunedLeagueMembers > 0) {
+    bumpPrivateLeagueActiveMembersGen_();
+    const todayUtc = formatDailyLeaderboardUtcDate_(new Date(effectiveNowMs));
+    const cacheKeysToRemove = [PRIVATE_LEAGUE_ACTIVE_MEMBERS_CACHE_KEY];
+    affectedLeagueCodes.forEach((code) => {
+      cacheKeysToRemove.push(
+        getPrivateLeagueCacheKey_(code, 'daily', todayUtc),
+        getPrivateLeagueCacheKey_(code, 'weekly', todayUtc),
+        PRIVATE_LEAGUE_NEGATIVE_CACHE_PREFIX + code
+      );
+    });
+    affectedParticipantIds.forEach((pid) => {
+      cacheKeysToRemove.push(getPrivateLeagueMemberCacheKey_(pid));
+    });
+    safeCacheRemoveKeys_(cacheKeysToRemove);
   }
 
   return {
