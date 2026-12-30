@@ -238,6 +238,60 @@ class TestPtBrLocalizationGuard(unittest.TestCase):
             f"English June 2026 date leaked in PT JSON-LD blocks: {leaks[:10]}",
         )
 
+    def test_league_packs_anyone_but_and_this_and_that_have_localized_fields(self):
+        packs_root = REPO_ROOT / "games" / "league-packs"
+
+        ab_chunks = sorted(packs_root.glob("*/anyone_but/c*.json"))
+        self.assertGreater(len(ab_chunks), 0, "Expected Anyone But league pack chunks")
+        ab_tables = 0
+        for chunk_path in ab_chunks:
+            chunk = json.loads(chunk_path.read_text(encoding="utf-8"))
+            for puzzle in chunk.get("puzzles", []):
+                for tbl in puzzle.get("data", {}).get("tables", []):
+                    ab_tables += 1
+                    en_label = str(tbl.get("label", "")).strip()
+                    self.assertTrue(en_label, f"{chunk_path} missing English table label")
+                    for loc_field in ("label_es", "label_pt"):
+                        loc_val = str(tbl.get(loc_field, "")).strip()
+                        self.assertTrue(
+                            loc_val,
+                            f"{chunk_path} missing non-empty {loc_field} for {en_label!r}",
+                        )
+                        self.assertNotEqual(
+                            loc_val,
+                            en_label,
+                            f"{chunk_path} {loc_field} was not localized from {en_label!r}",
+                        )
+        self.assertGreaterEqual(ab_tables, 1785)
+
+        tt_chunks = sorted(packs_root.glob("*/this_and_that/c*.json"))
+        self.assertGreater(len(tt_chunks), 0, "Expected This & That league pack chunks")
+        tt_puzzles = 0
+        for chunk_path in tt_chunks:
+            chunk = json.loads(chunk_path.read_text(encoding="utf-8"))
+            for puzzle in chunk.get("puzzles", []):
+                tt_puzzles += 1
+                data = puzzle.get("data", {})
+                for pt_field, en_field in (
+                    ("statement_a_pt", "statement_a"),
+                    ("statement_b_pt", "statement_b"),
+                ):
+                    pt_val = str(data.get(pt_field, "")).strip()
+                    en_val = str(data.get(en_field, "")).strip()
+                    self.assertTrue(pt_val, f"{chunk_path} missing non-empty {pt_field}")
+                    self.assertNotEqual(
+                        pt_val,
+                        en_val,
+                        f"{chunk_path} {pt_field} was not localized from {en_field}: {en_val!r}",
+                    )
+        self.assertGreaterEqual(tt_puzzles, 517)
+
+        ab_min_js = (REPO_ROOT / "games" / "engines" / "anyone_but.min.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("label_es", ab_min_js)
+        self.assertIn("label_pt", ab_min_js)
+
 
 if __name__ == "__main__":
     unittest.main()

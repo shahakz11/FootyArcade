@@ -220,10 +220,10 @@ class TestSyncBranchProtection(unittest.TestCase):
         errors = sbp.validate_ruleset_spec(with_bypass)
         self.assertTrue(any("bypass_actors" in err for err in errors), errors)
 
-        # strict_required_status_checks_policy=False must be rejected
-        non_strict = copy.deepcopy(base_spec)
-        non_strict["rules"][0]["parameters"]["strict_required_status_checks_policy"] = False
-        errors = sbp.validate_ruleset_spec(non_strict)
+        # Non-boolean strict_required_status_checks_policy must be rejected
+        non_bool_strict = copy.deepcopy(base_spec)
+        non_bool_strict["rules"][0]["parameters"]["strict_required_status_checks_policy"] = "false"
+        errors = sbp.validate_ruleset_spec(non_bool_strict)
         self.assertTrue(
             any("strict_required_status_checks_policy" in err for err in errors), errors
         )
@@ -310,7 +310,9 @@ class TestSyncBranchProtection(unittest.TestCase):
         live_summary = [{"id": 99, "name": spec["name"], "target": "branch"}]
         live_detail = copy.deepcopy(spec)
         live_detail["id"] = 99
-        live_detail["rules"][0]["parameters"]["strict_required_status_checks_policy"] = False
+        live_detail["rules"][0]["parameters"]["strict_required_status_checks_policy"] = not spec[
+            "rules"
+        ][0]["parameters"]["strict_required_status_checks_policy"]
 
         calls: list[list[str]] = []
 

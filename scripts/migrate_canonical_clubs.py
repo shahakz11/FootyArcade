@@ -29,6 +29,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from fetch_daily import translate_this_and_that_statement_pt  # noqa: E402
 from scripts.alias_utils import (  # noqa: E402
     CLUB_YOUTH_PATTERNS,
     build_normalized_club_alias_map,
@@ -42,6 +43,7 @@ from scripts.alias_utils import (  # noqa: E402
     save_aliases_config,
     validate_aliases_config,
 )
+from scripts.i18n_locale import localize_anyone_but_label  # noqa: E402
 from scripts.nationality_utils import get_canonical_nationalities  # noqa: E402
 
 try:
@@ -439,13 +441,17 @@ def migrate_daily_csvs(
                 )
                 if new_lbl != old_lbl:
                     row["table_label"] = new_lbl
+                    if "table_label_es" in row and row["table_label_es"]:
+                        row["table_label_es"] = localize_anyone_but_label(new_lbl, "es")
+                    if "table_label_pt" in row and row["table_label_pt"]:
+                        row["table_label_pt"] = localize_anyone_but_label(new_lbl, "pt")
                     changes += 1
 
             # This & That statements & answer_details
             if "statement_a" in row and "statement_b" in row:
-                for sk, es_sk in (
-                    ("statement_a", "statement_a_es"),
-                    ("statement_b", "statement_b_es"),
+                for sk, es_sk, pt_sk in (
+                    ("statement_a", "statement_a_es", "statement_a_pt"),
+                    ("statement_b", "statement_b_es", "statement_b_pt"),
                 ):
                     old_s = row.get(sk, "")
                     new_s, old_c, new_c = _rewrite_this_and_that_stmt(
@@ -456,6 +462,8 @@ def migrate_daily_csvs(
                         changes += 1
                         if es_sk in row and row[es_sk]:
                             row[es_sk] = _rewrite_es_club_ref(row[es_sk], old_c, new_c)
+                        if pt_sk in row and row[pt_sk]:
+                            row[pt_sk] = _rewrite_es_club_ref(row[pt_sk], old_c, new_c)
                 if row.get("answer_details"):
                     try:
                         details = json.loads(row["answer_details"])
@@ -594,11 +602,13 @@ def migrate_league_packs(
                         )
                         if new_lbl != old_lbl:
                             tbl["label"] = new_lbl
+                            tbl["label_es"] = localize_anyone_but_label(new_lbl, "es")
+                            tbl["label_pt"] = localize_anyone_but_label(new_lbl, "pt")
                             file_changes += 1
             elif mode == "this_and_that":
-                for sk, es_sk in (
-                    ("statement_a", "statement_a_es"),
-                    ("statement_b", "statement_b_es"),
+                for sk, es_sk, pt_sk in (
+                    ("statement_a", "statement_a_es", "statement_a_pt"),
+                    ("statement_b", "statement_b_es", "statement_b_pt"),
                 ):
                     old_s = gdata.get(sk, "")
                     new_s, old_c, new_c = _rewrite_this_and_that_stmt(
@@ -609,6 +619,15 @@ def migrate_league_packs(
                         file_changes += 1
                         if gdata.get(es_sk):
                             gdata[es_sk] = _rewrite_es_club_ref(gdata[es_sk], old_c, new_c)
+                        if gdata.get(pt_sk):
+                            updated_pt = _rewrite_es_club_ref(gdata[pt_sk], old_c, new_c)
+                            gdata[pt_sk] = (
+                                updated_pt
+                                if updated_pt != gdata[pt_sk]
+                                else translate_this_and_that_statement_pt(new_s)
+                            )
+                        elif pt_sk in gdata:
+                            gdata[pt_sk] = translate_this_and_that_statement_pt(new_s)
                 for det in gdata.get("answer_details", []) or []:
                     if not isinstance(det, dict):
                         continue
