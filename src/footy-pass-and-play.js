@@ -3767,16 +3767,40 @@ async function rematch(btnEl, opts) {
     const requestedPack = sanitizePackForGame(rawRequestedPack, activeGameId);
     let next = null;
     let restoreInitial = false;
+    let restoredPuzzleId = null;
     if (hasExplicitPack && requestedPack === '' && matchState.packSlug) {
-      matchState.packSlug = '';
-      matchState.packIndex = 0;
-      matchState.packCount = 0;
+      const activeLeague = getActiveLeagueSession(activeGameId);
       matchState.playedKeys.clear();
-      const dailyNum = matchState.initialPuzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
-      matchState.puzzleNum = dailyNum;
-      matchState.puzzleLabel = `${t('dailyPuzzle')} #${dailyNum}`;
-      matchState.playedKeys.add(`archive:${dailyNum}`);
-      saveCurrentSessionPrefs('');
+      if (activeLeague) {
+        const activeIdx = Number.isFinite(Number(activeLeague.index))
+          ? Number(activeLeague.index)
+          : 0;
+        const activeTotal = Number.isFinite(Number(activeLeague.total))
+          ? Number(activeLeague.total)
+          : 0;
+        const leaguePuzzleNum =
+          Number(activeLeague.puzzleNum) ||
+          matchState.initialPuzzleNum ||
+          Number(activeAdapter.getPuzzleNum?.()) ||
+          1;
+        matchState.packSlug = activeLeague.slug;
+        matchState.packIndex = activeIdx;
+        matchState.packCount = activeTotal;
+        matchState.puzzleNum = leaguePuzzleNum;
+        matchState.puzzleLabel = `${formatPackName(activeLeague.slug, activeLeague.leagueName)} · ${t('puzzleHash')}${activeIdx + 1}`;
+        matchState.playedKeys.add(`league:${activeLeague.slug}:${activeIdx}`);
+        saveCurrentSessionPrefs(activeLeague.slug);
+        restoredPuzzleId = activeLeague.puzzleId ?? leaguePuzzleNum;
+      } else {
+        matchState.packSlug = '';
+        matchState.packIndex = 0;
+        matchState.packCount = 0;
+        const dailyNum = matchState.initialPuzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
+        matchState.puzzleNum = dailyNum;
+        matchState.puzzleLabel = `${t('dailyPuzzle')} #${dailyNum}`;
+        matchState.playedKeys.add(`archive:${dailyNum}`);
+        saveCurrentSessionPrefs('');
+      }
       restoreInitial = true;
     } else if (requestedPack && requestedPack !== matchState.packSlug) {
       try {
@@ -3821,7 +3845,7 @@ async function rematch(btnEl, opts) {
 
     activeAdapter.resetBoardForMatch?.(next ? next.puzzleData : null, {
       puzzleNum: matchState.puzzleNum,
-      puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
+      puzzleId: next?.meta?.puzzleId ?? restoredPuzzleId ?? matchState.puzzleNum,
       livesPerPlayer: matchState.livesPerPlayer,
       isRematch: true,
       restoreInitial,

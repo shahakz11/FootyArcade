@@ -544,7 +544,7 @@
           },
           {
             "name": "Preencha a tabela de artilheiros",
-            "text": "Busque e confirme os jogadores corretos antes de perder suas 5 vidas."
+            "text": "Busque e confirme os jogadores corretos antes de perder suas 6 vidas."
           },
           {
             "name": "Use dicas de clube ou nacionalidade",
@@ -563,6 +563,10 @@
           {
             "question": "O jogo é gratuito e sem cadastro?",
             "answer": "Sim, 100% gratuito direto no navegador, com novo desafio todos os dias às 00:00 UTC e arquivo dos últimos 7 dias."
+          },
+          {
+            "question": "Posso jogar Artilheiros no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar em Artilheiros para um duelo local no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
           }
         ]
       }
@@ -1330,6 +1334,10 @@
           {
             "question": "O que é o nível O Unicórnio?",
             "answer": "É a rodada final com uma nacionalidade raríssima em que apenas 1 ou 2 jogadores atuaram pelo clube."
+          },
+          {
+            "question": "Posso jogar Passaporte FC no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar em Passaporte FC para um duelo local no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
           }
         ]
       }
@@ -1905,6 +1913,10 @@
           {
             "question": "De onde vêm as escalações?",
             "answer": "Todas as formações e súmulas oficiais são verificadas na base do Transfermarkt."
+          },
+          {
+            "question": "Posso jogar Escalação no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar em Escalação para um duelo local no mesmo aparelho com vidas configuráveis (3, 5 ou 7) e relógio de turno opcional, ou compartilhe um Desafio Aberto ao vivo."
           }
         ]
       }
@@ -2288,6 +2300,10 @@
           {
             "question": "Posso jogar sem cadastro?",
             "answer": "Sim, Mais ou Menos roda direto no navegador sem login e com novo desafio diário às 00:00 UTC."
+          },
+          {
+            "question": "Posso jogar Mais ou Menos no modo 2 jogadores?",
+            "answer": "Sim. Use o modo Passar e Jogar em Mais ou Menos para um duelo local no mesmo aparelho com vidas configuráveis (3, 5 ou 7) ou compartilhe um Desafio Aberto ao vivo."
           }
         ]
       }

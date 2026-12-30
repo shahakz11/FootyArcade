@@ -628,7 +628,11 @@ class TestGeoParity(unittest.TestCase):
     def test_all_20_game_pages_article_word_count_and_grounding(self):
         for g in self.live_games:
             gid = g["id"]
-            for lang, rel in [("en", f"games/{gid}.html"), ("es", f"es/games/{gid}.html")]:
+            for lang, rel in [
+                ("en", f"games/{gid}.html"),
+                ("es", f"es/games/{gid}.html"),
+                ("pt", f"pt/games/{gid}.html"),
+            ]:
                 fpath = os.path.join(ROOT_DIR, rel)
                 with open(fpath, encoding="utf-8") as f:
                     content = f.read()
@@ -652,7 +656,12 @@ class TestGeoParity(unittest.TestCase):
                 self.assertIn(
                     "Transfermarkt", article_text, f"{rel} <article> must cite Transfermarkt"
                 )
-                expected_freshness = g["freshnessDate"] if lang == "en" else g["freshnessDate_es"]
+                if lang == "en":
+                    expected_freshness = g["freshnessDate"]
+                elif lang == "es":
+                    expected_freshness = g["freshnessDate_es"]
+                else:
+                    expected_freshness = "junho de 2026"
                 self.assertIn(
                     expected_freshness,
                     article_text,
@@ -672,10 +681,18 @@ class TestGeoParity(unittest.TestCase):
                     self.assertIn(
                         expected_lives, lower_art, f"{rel} <article> must state {expected_lives}"
                     )
-                if gid == "transfer_destination":
-                    expected_dir = (
-                        "reverse chronological" if lang == "en" else "orden cronológico inverso"
+                if gid == "top_scorers":
+                    expected_lives = "6 lives" if lang == "en" else "6 vidas"
+                    self.assertIn(
+                        expected_lives, lower_art, f"{rel} <article> must state {expected_lives}"
                     )
+                if gid == "transfer_destination":
+                    if lang == "en":
+                        expected_dir = "reverse chronological"
+                    elif lang == "es":
+                        expected_dir = "orden cronológico inverso"
+                    else:
+                        expected_dir = "ordem cronológica inversa"
                     self.assertIn(
                         expected_dir, lower_art, f"{rel} <article> must state {expected_dir}"
                     )
@@ -3145,6 +3162,101 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         self.assertNotIn("passar e jugar", pt_marketing_html.lower())
         self.assertNotIn("corrente de jogadores", pt_marketing_html.lower())
         self.assertNotIn("player_puzzle.html", pt_marketing_html.lower())
+
+    def test_all_12_pt_game_pages_faq_howto_quick_facts_and_about_parity(self):
+        """Enforce PT-BR 4-FAQ HTML<->JSON-LD 1:1 parity, Reinício Diário spelling, top_scorers 6 vidas, and 12-mode pt/about.html."""
+        live_games = build_geo_surfaces.get_live_games(
+            build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
+        )
+        seo_path = os.path.join(ROOT_DIR, "data", "seo_metadata.json")
+        with open(seo_path, encoding="utf-8") as f:
+            seo_meta = json.load(f)
+
+        ts_pt_step2 = seo_meta["top_scorers"]["pt"]["jsonld"]["howto_steps"][1]["text"]
+        self.assertIn("6 vidas", ts_pt_step2)
+        self.assertNotIn("5 vidas", ts_pt_step2)
+
+        for g in live_games:
+            gid = g["id"]
+            rel = f"pt/games/{gid}.html"
+            fpath = os.path.join(ROOT_DIR, rel)
+            with open(fpath, encoding="utf-8") as f:
+                content = f.read()
+
+            # 1. Quick Facts table spelling
+            self.assertIn(
+                "Reinício Diário",
+                content,
+                f"{rel} Quick Facts table must spell 'Reinício Diário' with acute accent",
+            )
+            self.assertNotIn(
+                "Reinicio Diário",
+                content,
+                f"{rel} must not contain misspelled 'Reinicio Diário'",
+            )
+
+            # 2. Visible <details> FAQ items (must be 4) matching JSON-LD FAQPage 1:1
+            details_matches = re.findall(
+                r'<details\b[^>]*class="[^"]*fa-faq-item[^"]*"[^>]*>[\s\S]*?<summary[^>]*>([\s\S]*?)</summary>[\s\S]*?<p>([\s\S]*?)</p>[\s\S]*?</details>',
+                content,
+                flags=re.IGNORECASE,
+            )
+            visible_faqs = [(_strip_tags(q), _strip_tags(a)) for q, a in details_matches]
+            self.assertEqual(
+                len(visible_faqs),
+                4,
+                f"{rel} must render 4 visible <details> FAQ items (got {len(visible_faqs)})",
+            )
+
+            jsonld_scripts = _extract_jsonld(content)
+            self.assertTrue(jsonld_scripts, f"{rel} missing JSON-LD script")
+            faq_node = None
+            howto_node = None
+            for raw_ld in jsonld_scripts:
+                data = json.loads(raw_ld)
+                nodes = data.get("@graph", [data]) if isinstance(data, dict) else []
+                for node in nodes:
+                    if isinstance(node, dict) and node.get("@type") == "FAQPage":
+                        faq_node = node
+                    if isinstance(node, dict) and node.get("@type") == "HowTo":
+                        howto_node = node
+
+            self.assertIsNotNone(faq_node, f"{rel} missing JSON-LD FAQPage node")
+            ld_faqs = [
+                (
+                    item.get("name", "").strip(),
+                    (item.get("acceptedAnswer") or {}).get("text", "").strip(),
+                )
+                for item in faq_node.get("mainEntity", [])
+            ]
+            self.assertEqual(
+                len(ld_faqs),
+                4,
+                f"{rel} JSON-LD FAQPage must contain 4 entries (got {len(ld_faqs)})",
+            )
+            self.assertEqual(
+                visible_faqs,
+                ld_faqs,
+                f"{rel} visible <details> FAQs drifted from JSON-LD FAQPage",
+            )
+
+            # 3. top_scorers HowTo Step 2 must state 6 vidas in both HTML and JSON-LD
+            if gid == "top_scorers":
+                self.assertIsNotNone(howto_node, f"{rel} missing JSON-LD HowTo node")
+                step2_text = howto_node["step"][1]["text"]
+                self.assertIn("6 vidas", step2_text)
+                self.assertNotIn("5 vidas", step2_text)
+                self.assertIn("antes de perder suas 6 vidas", content)
+                self.assertNotIn("antes de perder suas 5 vidas", content)
+
+        # 4. pt/about.html 12-mode count and all 12 /pt/games/*.html links
+        pt_about_html = open(os.path.join(ROOT_DIR, "pt", "about.html"), encoding="utf-8").read()
+        self.assertIn("12 modos diários em português", pt_about_html)
+        self.assertIn("Os 12 modos diários disponíveis em português são:", pt_about_html)
+        self.assertNotIn("6 modos já localizados", pt_about_html)
+        self.assertNotIn("Os 6 modos diários", pt_about_html)
+        for g in live_games:
+            self.assertIn(f'href="games/{g["id"]}.html"', pt_about_html)
 
     def test_trilingual_org_description_pt_llms_full_and_llms_txt_headroom(self):
         """Verify trilingual Organization.description, clean PT llms-full.txt metadata, and >=300B headroom under 10,240B in llms.txt."""

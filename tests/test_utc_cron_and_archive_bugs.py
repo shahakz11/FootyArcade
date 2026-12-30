@@ -77,9 +77,9 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             {"ref": "main", "inputs": {"auto_detect_gas": "true"}},
         )
 
-        # 4. Concurrency cancel-in-progress remains restricted to pull_request events
+        # 4. Concurrency cancel-in-progress cancels PR and superseded push runs, never workflow_dispatch
         self.assertIn(
-            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}",
             workflow_text,
         )
 
