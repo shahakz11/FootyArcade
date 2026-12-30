@@ -439,7 +439,7 @@
   padding: 4px 6px;
 }
 .fa-suggestions-back a {
-  font: 0.75rem monospace;
+  font: 0.75rem var(--fa-font-mono);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--fa-text-muted);
