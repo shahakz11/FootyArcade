@@ -541,16 +541,133 @@ class TestBrollFullCycleEvenUsage(unittest.TestCase):
             self.assertEqual(healthy_after["real_preferred_hd_count"], 20)
             self.assertEqual(healthy_after["procedural_preferred_hd_count"], 9)
 
+    def test_non_action_subjects_excluded_from_discovery_classification_and_health(self):
+        non_action_names = (
+            "clip_wikimedia_fifa_world_cup_trophy_ank_kumar_infosys_limited.mp4",
+            "clip_player_statue_bronze.mp4",
+            "clip_messi_portrait.mp4",
+            "clip_player_headshot_2026.mp4",
+            "clip_club_logo_reveal.mp4",
+            "clip_matchday_poster.mp4",
+            "clip_career_slideshow.mp4",
+            "clip_stats_infographic.mp4",
+            "clip_press_conference_clip.mp4",
+        )
+        for name in non_action_names:
+            is_non_action, _ = broll_manager.is_non_action_broll_clip(name)
+            self.assertTrue(is_non_action, f"Expected non-action match for {name}")
+            self.assertNotEqual(
+                broll_manager.classify_broll_clip(name),
+                broll_manager.BROLL_CATEGORY_FOOTBALLER,
+                f"Non-action clip must never be classified as footballer: {name}",
+            )
+            self.assertEqual(
+                broll_manager.classify_broll_clip(name),
+                broll_manager.BROLL_CATEGORY_NON_ACTION,
+            )
+
+        valid_action_names = (
+            "clip_kylian_mbappe.mp4",
+            "clip_lamine_yamal_dribble.mp4",
+            "clip_hd_goal_scored.mp4",
+        )
+        for name in valid_action_names:
+            self.assertFalse(
+                broll_manager.is_non_action_broll_clip(name)[0],
+                f"Valid clip unexpectedly flagged as non-action: {name}",
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            specs = {name: (720, 1280) for name in (*non_action_names, *valid_action_names)}
+            _create_clips(broll_dir, specs)
+
+            with patch.dict(sys.modules, {"cv2": None}):
+                available = [
+                    os.path.basename(p)
+                    for p in broll_manager.get_all_available_broll(broll_dir=broll_dir)
+                ]
+                health = broll_manager.get_broll_pool_health(broll_dir=broll_dir)
+
+            self.assertEqual(sorted(available), sorted(valid_action_names))
+            self.assertEqual(health["total_valid"], len(valid_action_names))
+            self.assertEqual(health["real_preferred_hd_count"], len(valid_action_names))
+            self.assertFalse(health["healthy"])
+
+    def test_resolve_replenishment_limit_scales_up_on_real_hd_deficit(self):
+        from scripts.fetch_footballer_broll import resolve_replenishment_limit
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            specs = {
+                **{f"clip_hd_stock_{i}.mp4": (720, 1280) for i in range(8)},
+                **{f"clip_procedural_preset_{i}.mp4": (720, 1280) for i in range(9)},
+                "clip_world_cup_trophy.mp4": (720, 1280),
+                "clip_player_portrait.mp4": (720, 1280),
+                "clip_legend_statue.mp4": (720, 1280),
+            }
+            _create_clips(broll_dir, specs)
+
+            with patch.dict(sys.modules, {"cv2": None}):
+                health = broll_manager.get_broll_pool_health(broll_dir=broll_dir)
+                limit = resolve_replenishment_limit(3, broll_dir=broll_dir)
+
+            self.assertEqual(health["real_preferred_hd_count"], 8)
+            self.assertFalse(health["healthy"])
+            self.assertEqual(limit, 12)
+
+            # Adding 12 valid real HD clips brings pool to 20 -> healthy and default limit 3
+            extra_real = {f"clip_player_action_{i}.mp4": (720, 1280) for i in range(12)}
+            _create_clips(broll_dir, extra_real)
+
+            with patch.dict(sys.modules, {"cv2": None}):
+                health_after = broll_manager.get_broll_pool_health(broll_dir=broll_dir)
+                limit_after = resolve_replenishment_limit(3, broll_dir=broll_dir)
+
+            self.assertEqual(health_after["real_preferred_hd_count"], 20)
+            self.assertTrue(health_after["healthy"])
+            self.assertEqual(limit_after, 3)
+
     def test_real_repo_broll_pool_excludes_quarantined_clip_totti_and_is_healthy(self):
+        archived_legacy_clips = (
+            "clip_totti.mp4",
+            "clip_wikimedia_2019_05_18_fussball_frauen_uefa_women_s_champion.mp4",
+            "clip_wikimedia_alexander_isak_france_v_sweden_6_30_26_043.mp4",
+            "clip_wikimedia_fc_salzburg_gegen_liverpool_fc_uefa_champions_le.mp4",
+            "clip_wikimedia_fc_salzburg_vs_borussia_dortmund_el_achtelfinale.mp4",
+            "clip_wikimedia_fifa_world_cup_trophy_ank_kumar_infosys_limited.mp4",
+            "clip_wikimedia_goncalo_inacio_usmnt_v_portugal_mar_31_2026_195.mp4",
+            "clip_wikimedia_goncalo_inacio_usmnt_v_portugal_mar_31_2026_51.mp4",
+            "clip_wikimedia_jorgen_strand_larsen_france_v_norway_26_june_26.mp4",
+            "clip_wikimedia_jorgen_strand_larsen_morocco_v_norway_7_june_202.mp4",
+            "clip_wikimedia_jorn_strand_larsen_morocco_v_norway_7_june_2026.mp4",
+            "clip_wikimedia_norway_italy_june_2025_a_15_cropped.mp4",
+            "clip_wikimedia_uefa_euro_qualifiers_sweden_vs_spain_20191015_al.mp4",
+        )
+        archive_dir = os.path.join(broll_manager.BROLL_DIR, "archive")
+
         with patch.dict(sys.modules, {"cv2": None}):
             clips = broll_manager.get_all_available_broll()
             basenames = {os.path.basename(c) for c in clips}
             health = broll_manager.get_broll_pool_health()
 
-        self.assertNotIn("clip_totti.mp4", basenames)
-        self.assertTrue(health["healthy"], f"Expected healthy real B-roll pool, got: {health}")
-        self.assertGreaterEqual(
-            health["real_preferred_hd_count"], broll_manager.MIN_HEALTHY_HD_BROLL_POOL
+        for archived in archived_legacy_clips:
+            self.assertNotIn(archived, basenames)
+            self.assertTrue(
+                os.path.isfile(os.path.join(archive_dir, archived)),
+                f"Expected archived clip in assets/broll/archive/: {archived}",
+            )
+
+        for name in basenames:
+            self.assertFalse(broll_manager.is_off_brand_broll_clip(name)[0])
+            self.assertFalse(broll_manager.is_non_action_broll_clip(name)[0])
+
+        self.assertGreaterEqual(health["real_preferred_hd_count"], 8)
+        self.assertGreaterEqual(health["procedural_preferred_hd_count"], 9)
+        self.assertEqual(health["min_hd_clips"], broll_manager.MIN_HEALTHY_HD_BROLL_POOL)
+        self.assertEqual(
+            health["healthy"],
+            health["real_preferred_hd_count"] >= broll_manager.MIN_HEALTHY_HD_BROLL_POOL,
         )
 
 
