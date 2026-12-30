@@ -7,12 +7,28 @@ const _attr = (el, k) => el?.getAttribute?.(k);
 const _setAttr = (el, k, v) => el?.setAttribute?.(k, v);
 
 const _dlg = () => runtimeState._footyDialog;
+const _pendingOpens = new WeakMap();
+let _openSeq = 0;
+let _cancelBeforeSeq = 0;
+
 export const FootyDialogProxy = {
-  open: (el, o) =>
-    _dlg()
-      ? _dlg().open(el, o)
-      : (runtimeState._loadDialog?.().then((m) => m?.FootyDialog?.open(el, o)) ?? null),
-  close: (el, o) => (_dlg() ? _dlg().close(el, o) : false),
+  open: (el, o) => {
+    if (_dlg()) return _dlg().open(el, o);
+    if (!el || !runtimeState._loadDialog) return null;
+    const token = ++_openSeq;
+    _pendingOpens.set(el, token);
+    return runtimeState._loadDialog().then((m) => {
+      if (token <= _cancelBeforeSeq || _pendingOpens.get(el) !== token) return null;
+      _pendingOpens.delete(el);
+      if (el.isConnected === false || el.classList?.contains?.('hidden')) return null;
+      return m?.FootyDialog?.open(el, o) ?? null;
+    });
+  },
+  close: (el, o) => {
+    if (el) _pendingOpens.delete(el);
+    else _cancelBeforeSeq = _openSeq;
+    return _dlg() ? _dlg().close(el, o) : false;
+  },
   focusView: (el, t) => (_dlg() ? _dlg().focusView(el, t) : null),
   setDismissible: (el, d) => _dlg()?.setDismissible(el, d),
   isOpen: (el) => (_dlg() ? _dlg().isOpen(el) : false),

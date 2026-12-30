@@ -665,6 +665,19 @@
   color: var(--fa-text-strong);
 }
 
+.fa-modal-sweep-secondary-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+.fa-modal-sweep-secondary-row .fa-modal-all-done-cta--secondary {
+  margin-top: 0;
+  min-width: 0;
+}
+
 .fa-modal-league-hub-link {
   display: inline-flex;
   align-items: center;
