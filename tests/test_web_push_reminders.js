@@ -4749,6 +4749,499 @@ async function runTests() {
     );
   });
 
+  await test('POST /api/push/played does not poison cache for unknown endpoints and suppresses after subscribe', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const cacheStore = new Map();
+    const mockCache = {
+      async match(req) {
+        const key = typeof req === 'string' ? req : req.url;
+        return cacheStore.get(key) || undefined;
+      },
+      async put(req, res) {
+        const key = typeof req === 'string' ? req : req.url;
+        cacheStore.set(key, res);
+      },
+    };
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/played-before-subscribe';
+    const endpointHash = await worker.hashPushEndpoint(endpoint);
+    const nowMs = Date.parse('2026-12-28T08:00:00Z');
+
+    // 1. Played before subscribing must NOT populate edge dedupe cache
+    const preSubPlayed = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.10',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+      }),
+      env,
+      { now: () => nowMs, cache: mockCache }
+    );
+    assert.strictEqual(preSubPlayed.status, 200);
+    assert.strictEqual(
+      cacheStore.size,
+      0,
+      'POST /api/push/played for an unknown endpoint must not write to caches.default'
+    );
+
+    // 2. Player later subscribes for 09:00 UTC
+    const subRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.10',
+        },
+        body: JSON.stringify({
+          endpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '09:00',
+          timeZone: 'UTC',
+          locale: 'en',
+        }),
+      }),
+      env,
+      { now: () => nowMs + 60_000 }
+    );
+    assert.strictEqual(subRes.status, 200);
+
+    // 3. Subsequent played call for the same endpoint + UTC date updates D1 and writes cache
+    const postSubPlayed = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.10',
+        },
+        body: JSON.stringify({ endpoint, utcDate: '2026-12-28' }),
+      }),
+      env,
+      { now: () => nowMs + 120_000, cache: mockCache }
+    );
+    assert.strictEqual(postSubPlayed.status, 200);
+    const postSubJson = await postSubPlayed.json();
+    assert.notStrictEqual(postSubJson.deduplicated, true);
+    assert.strictEqual(db.rows.get(endpointHash).last_played_utc_date, '2026-12-28');
+    assert.strictEqual(db.rows.get(endpointHash).next_due_at, '2026-12-29T09:00:00.000Z');
+    assert.strictEqual(cacheStore.size, 1);
+
+    // 4. Cron at 09:05 UTC does not dispatch today's reminder
+    const cronStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(cronStats.sent, 0);
+  });
+
+  await test('POST /api/push/subscribe preserves last_played_utc_date and last_sent_utc_date when updating locale or time', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // Case 1: Row already played today -> updating locale and time keeps next_due_at on tomorrow
+    const playedEndpoint = 'https://fcm.googleapis.com/fcm/send/update-after-played';
+    const playedHash = await worker.hashPushEndpoint(playedEndpoint);
+    db.rows.set(playedHash, {
+      endpoint_hash: playedHash,
+      endpoint: playedEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: '2026-12-28',
+      next_due_at: '2026-12-29T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-28T08:00:00.000Z',
+    });
+
+    const updatePlayedRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.11',
+        },
+        body: JSON.stringify({
+          endpoint: playedEndpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '10:00',
+          timeZone: 'UTC',
+          locale: 'es',
+        }),
+      }),
+      env,
+      { now: () => Date.parse('2026-12-28T08:30:00Z') }
+    );
+    assert.strictEqual(updatePlayedRes.status, 200);
+    assert.strictEqual(
+      db.rows.get(playedHash).next_due_at,
+      '2026-12-29T10:00:00.000Z',
+      'Updating schedule on a row with last_played_utc_date=today must schedule tomorrow'
+    );
+    assert.strictEqual(db.rows.get(playedHash).locale, 'es');
+
+    // Case 2: Row already sent today -> updating locale and time keeps next_due_at on tomorrow
+    const sentEndpoint = 'https://fcm.googleapis.com/fcm/send/update-after-sent';
+    const sentHash = await worker.hashPushEndpoint(sentEndpoint);
+    db.rows.set(sentHash, {
+      endpoint_hash: sentHash,
+      endpoint: sentEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '09:00',
+      time_zone: 'UTC',
+      locale: 'en',
+      last_sent_date: '2026-12-28',
+      last_sent_utc_date: '2026-12-28',
+      last_played_utc_date: null,
+      next_due_at: '2026-12-29T09:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-12-28T09:05:00.000Z',
+    });
+
+    const updateSentRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.11',
+        },
+        body: JSON.stringify({
+          endpoint: sentEndpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '11:00',
+          timeZone: 'UTC',
+          locale: 'pt',
+        }),
+      }),
+      env,
+      { now: () => Date.parse('2026-12-28T10:00:00Z') }
+    );
+    assert.strictEqual(updateSentRes.status, 200);
+    assert.strictEqual(
+      db.rows.get(sentHash).next_due_at,
+      '2026-12-29T11:00:00.000Z',
+      'Updating schedule on a row with last_sent_utc_date=today must schedule tomorrow'
+    );
+
+    // Cron checks later today must not re-dispatch either row
+    const cronStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T11:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(cronStats.checked, 0);
+    assert.strictEqual(cronStats.sent, 0);
+  });
+
+  await test('handleScheduled DST spring-forward and fall-back transitions never write next_due_at <= now or loop writes', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    // Direct strictFuture contract check: returns strictly > now even inside catch-up window
+    const strictSpring = worker.computeNextDueAt({
+      now: new Date('2026-03-08T08:15:00Z'),
+      time: '02:30',
+      timeZone: 'America/New_York',
+      strictFuture: true,
+    });
+    assert.ok(
+      strictSpring > '2026-03-08T08:15:00.000Z',
+      `strictFuture computeNextDueAt must be > now (got ${strictSpring})`
+    );
+    assert.strictEqual(strictSpring, '2026-03-09T06:30:00.000Z');
+
+    // 1. Spring-forward: America/New_York 02:30 on 2026-03-08 (due at 07:00 UTC, window to 08:30 UTC)
+    // At 08:15 UTC (04:15 EDT), unified UTC-instant isDueInWindow dispatches once and advances to next day
+    const springEndpoint = 'https://fcm.googleapis.com/fcm/send/dst-spring-ny';
+    const springHash = await worker.hashPushEndpoint(springEndpoint);
+    db.rows.set(springHash, {
+      endpoint_hash: springHash,
+      endpoint: springEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '02:30',
+      time_zone: 'America/New_York',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-03-08T07:00:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-03-07T00:00:00.000Z',
+    });
+
+    const springTick1 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T08:15:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(springTick1.sent, 1, 'Spring-forward row at 08:15 UTC must dispatch once');
+    assert.ok(
+      db.rows.get(springHash).next_due_at > '2026-03-08T08:15:00.000Z',
+      'Spring-forward next_due_at must be strictly greater than now'
+    );
+    const writesAfterSpring1 = db.metrics.writes;
+    const springTick2 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T08:30:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(springTick2.checked, 0);
+    assert.strictEqual(
+      db.metrics.writes,
+      writesAfterSpring1,
+      'Consecutive spring-forward cron tick must perform zero repeated D1 writes'
+    );
+
+    // Spring-forward !shouldDispatch normalization branch (stale next_due_at when already sent)
+    db.rows.get(springHash).next_due_at = '2026-03-08T07:00:00.000Z';
+    const springNormTick1 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-03-08T08:15:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(springNormTick1.sent, 0);
+    assert.ok(
+      db.rows.get(springHash).next_due_at > '2026-03-08T08:15:00.000Z',
+      'Normalized spring-forward next_due_at must be strictly > now'
+    );
+    const writesAfterSpringNorm = db.metrics.writes;
+    await worker.handleScheduled({ scheduledTime: Date.parse('2026-03-08T08:30:00Z') }, env, {
+      sendPush: async () => ({ ok: true, status: 201 }),
+    });
+    assert.strictEqual(db.metrics.writes, writesAfterSpringNorm);
+
+    // 2. Fall-back: America/New_York 01:30 on 2026-11-01 (first occurrence 05:30 UTC, window to 07:00 UTC)
+    // At 06:15 UTC (01:15 EST after clocks fall back), unified isDueInWindow dispatches once and advances strictly past now
+    db.rows.clear();
+    const fallEndpoint = 'https://fcm.googleapis.com/fcm/send/dst-fall-ny';
+    const fallHash = await worker.hashPushEndpoint(fallEndpoint);
+    db.rows.set(fallHash, {
+      endpoint_hash: fallHash,
+      endpoint: fallEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '01:30',
+      time_zone: 'America/New_York',
+      locale: 'en',
+      last_sent_date: null,
+      last_sent_utc_date: null,
+      last_played_utc_date: null,
+      next_due_at: '2026-11-01T05:30:00.000Z',
+      consecutive_failures: 0,
+      updated_at: '2026-10-31T00:00:00.000Z',
+    });
+
+    const fallTick1 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-11-01T06:15:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(fallTick1.sent, 1, 'Fall-back row at 06:15 UTC must dispatch once');
+    assert.strictEqual(db.rows.get(fallHash).next_due_at, '2026-11-02T06:30:00.000Z');
+    assert.ok(
+      db.rows.get(fallHash).next_due_at > '2026-11-01T06:15:00.000Z',
+      'Fall-back next_due_at must be strictly greater than now'
+    );
+    const writesAfterFall1 = db.metrics.writes;
+    const fallTick2 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-11-01T06:30:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(fallTick2.checked, 0);
+    assert.strictEqual(
+      db.metrics.writes,
+      writesAfterFall1,
+      'Consecutive fall-back cron tick must perform zero repeated D1 writes'
+    );
+
+    // Fall-back !shouldDispatch normalization branch (stale next_due_at when already sent)
+    db.rows.get(fallHash).next_due_at = '2026-11-01T05:30:00.000Z';
+    const fallNormTick1 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-11-01T06:15:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(fallNormTick1.sent, 0);
+    assert.ok(
+      db.rows.get(fallHash).next_due_at > '2026-11-01T06:15:00.000Z',
+      'Normalized fall-back next_due_at must be strictly > now'
+    );
+    const writesAfterFallNorm = db.metrics.writes;
+    await worker.handleScheduled({ scheduledTime: Date.parse('2026-11-01T06:30:00Z') }, env, {
+      sendPush: async () => ({ ok: true, status: 201 }),
+    });
+    assert.strictEqual(db.metrics.writes, writesAfterFallNorm);
+  });
+
+  await test('handleFetch returns CORS-safe HTTP 503 JSON and logs non-PII metadata on D1 errors', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const failingDb = {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async first() {
+                throw new Error('D1_ERROR: transient outage');
+              },
+              async run() {
+                throw new Error('D1_ERROR: transient outage');
+              },
+            };
+          },
+        };
+      },
+    };
+    const cacheStore = new Map();
+    const mockCache = {
+      async match() {
+        return undefined;
+      },
+      async put(req, res) {
+        const key = typeof req === 'string' ? req : req.url;
+        cacheStore.set(key, res);
+      },
+    };
+    const loggedErrors = [];
+    const mockLogger = {
+      error(msg) {
+        loggedErrors.push(msg);
+      },
+    };
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      PUSH_DB: failingDb,
+    };
+
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/d1-error-endpoint';
+    const routes = [
+      {
+        path: '/api/push/subscribe',
+        body: {
+          endpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          time: '09:00',
+          timeZone: 'UTC',
+          locale: 'en',
+        },
+      },
+      {
+        path: '/api/push/unsubscribe',
+        body: { endpoint },
+      },
+      {
+        path: '/api/push/played',
+        body: { endpoint, utcDate: '2026-12-28' },
+      },
+    ];
+
+    for (const route of routes) {
+      const res = await worker.handleFetch(
+        new Request(`https://push.playmaker.best${route.path}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'Sec-Fetch-Site': 'same-site',
+            'CF-Connecting-IP': '198.51.100.12',
+          },
+          body: JSON.stringify(route.body),
+        }),
+        env,
+        { now: () => Date.parse('2026-12-28T08:00:00Z'), cache: mockCache, logger: mockLogger }
+      );
+      assert.strictEqual(res.status, 503, `${route.path} must return HTTP 503 on D1 rejection`);
+      assert.strictEqual(
+        res.headers.get('Access-Control-Allow-Origin'),
+        'https://playmaker.best',
+        `${route.path} 503 response must include Access-Control-Allow-Origin`
+      );
+      assert.strictEqual(
+        res.headers.get('Vary'),
+        'Origin',
+        `${route.path} 503 response must include Vary: Origin`
+      );
+      const json = await res.json();
+      assert.deepStrictEqual(json, { ok: false, error: 'db_error' });
+    }
+
+    assert.strictEqual(
+      cacheStore.size,
+      0,
+      'Failed D1 /api/push/played must not write to played cache'
+    );
+    assert.strictEqual(loggedErrors.length, 3);
+    for (let i = 0; i < routes.length; i += 1) {
+      const parsed = JSON.parse(loggedErrors[i]);
+      assert.strictEqual(parsed.event, 'push_db_error');
+      assert.strictEqual(parsed.route, routes[i].path);
+      assert.strictEqual(parsed.error, 'Error');
+      assert.ok(
+        !loggedErrors[i].includes(endpoint) && !loggedErrors[i].includes(VALID_TEST_P256DH),
+        'Error logs must not leak push endpoint or subscription keys'
+      );
+    }
+  });
+
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);
 }
 
