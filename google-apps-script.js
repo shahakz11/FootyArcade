@@ -6961,9 +6961,9 @@ function handleMarkReviewApplied(payload) {
 
 /**
  * Builds a normalized deduplication key for a 'Puzzle Review' entry from
- * (game_id, puzzle_num, field, correct).
+ * (game_id, puzzle_num, field).
  */
-function normalizePuzzleReviewKey_(gameId, puzzleNum, field, correct) {
+function normalizePuzzleReviewKey_(gameId, puzzleNum, field) {
   function normPart(val) {
     let str = val === null || val === undefined ? '' : String(val);
     if (str.length > 1 && str.charAt(0) === "'" && /^[=+\-@\t\r]/.test(str.charAt(1))) {
@@ -6971,7 +6971,7 @@ function normalizePuzzleReviewKey_(gameId, puzzleNum, field, correct) {
     }
     return str.trim().toLowerCase().replace(/\s+/g, ' ');
   }
-  return [normPart(gameId), normPart(puzzleNum), normPart(field), normPart(correct)].join('\u001f');
+  return [normPart(gameId), normPart(puzzleNum), normPart(field)].join('\u001f');
 }
 
 /**
@@ -7036,7 +7036,6 @@ function handlePuzzleAudit(payload) {
         const gameIdIdx = resolveHeaderIdx_(reviewHeaderMap, 'game id', 2);
         const puzzleNumIdx = resolveHeaderIdx_(reviewHeaderMap, 'puzzle #', 3);
         const fieldIdx = resolveHeaderIdx_(reviewHeaderMap, 'field / player', 4);
-        const correctIdx = resolveHeaderIdx_(reviewHeaderMap, 'suggested / correct', 6);
         const statusIdx = resolveHeaderIdx_(reviewHeaderMap, 'status (action)', 8);
 
         const lastRow = reviewSheet.getLastRow();
@@ -7058,8 +7057,7 @@ function handlePuzzleAudit(payload) {
                 normalizePuzzleReviewKey_(
                   existingRow[gameIdIdx],
                   existingRow[puzzleNumIdx],
-                  existingRow[fieldIdx],
-                  existingRow[correctIdx]
+                  existingRow[fieldIdx]
                 )
               );
             }
@@ -7073,12 +7071,7 @@ function handlePuzzleAudit(payload) {
           if (!item || typeof item !== 'object') {
             continue;
           }
-          const key = normalizePuzzleReviewKey_(
-            item.game_id,
-            item.puzzle_num,
-            item.field,
-            item.correct
-          );
+          const key = normalizePuzzleReviewKey_(item.game_id, item.puzzle_num, item.field);
           if (existingReviewKeys.has(key)) {
             continue;
           }
