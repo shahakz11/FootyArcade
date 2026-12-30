@@ -97,7 +97,13 @@ function _collectDates(data, set) {
 export function readAllDailyGameRecords(withKeys) {
   const { readCached: rc, normalizeMain: nm } = _st();
   const out = [];
-  if (typeof localStorage === 'undefined' || !rc) return out;
+  let storage;
+  try {
+    storage = typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch (_) {
+    return out;
+  }
+  if (!storage || !rc) return out;
   const seen = new Set([
     _ARCADE_KEY,
     ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
@@ -111,8 +117,8 @@ export function readAllDailyGameRecords(withKeys) {
     if (e?.d) out.push(withKeys ? [key, e.d] : e.d);
   }
   try {
-    for (let i = 0; i < (localStorage.length || 0); i++) {
-      const key = localStorage.key?.(i);
+    for (let i = 0; i < (storage.length || 0); i++) {
+      const key = storage.key?.(i);
       if (
         !key ||
         seen.has(key) ||

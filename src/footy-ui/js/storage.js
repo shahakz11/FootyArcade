@@ -82,15 +82,23 @@ const writeCached = (key, data, cachedData) => {
     }
   } catch (_) {}
 };
-const normalizeMain = (p = {}) => ({
-  played: p.played || 0,
-  won: p.won || 0,
-  streak: p.streak || 0,
-  bestStreak: p.bestStreak || 0,
-  lastPlayedDate: p.lastPlayedDate || null,
-  lastPuzzleNum: p.lastPuzzleNum ?? null,
-  history: { ...p.history },
-});
+const normCount = (v) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+const normalizeMain = (p) => {
+  const o = isPlainObj(p) ? p : {};
+  const played = normCount(o.played);
+  return {
+    played,
+    won: Math.min(played, normCount(o.won)),
+    streak: normCount(o.streak),
+    bestStreak: normCount(o.bestStreak),
+    lastPlayedDate: isStr(o.lastPlayedDate) && o.lastPlayedDate ? o.lastPlayedDate : null,
+    lastPuzzleNum: o.lastPuzzleNum ?? null,
+    history: isPlainObj(o.history) ? { ...o.history } : {},
+  };
+};
 
 export function setStorageScopeResolver(fn) {
   storageScopeResolver = typeof fn === 'function' ? fn : null;

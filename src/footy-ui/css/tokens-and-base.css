@@ -47,7 +47,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-700.woff2?v=192') format('woff2');
+  src: url('./fonts/barlow-condensed-700.woff2?v=193') format('woff2');
 }
 
 @font-face {
@@ -55,7 +55,7 @@
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-700-italic.woff2?v=192') format('woff2');
+  src: url('./fonts/barlow-condensed-700-italic.woff2?v=193') format('woff2');
 }
 
 @font-face {
@@ -63,7 +63,7 @@
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-800.woff2?v=192') format('woff2');
+  src: url('./fonts/barlow-condensed-800.woff2?v=193') format('woff2');
 }
 
 @font-face {
@@ -71,7 +71,7 @@
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url('./fonts/barlow-condensed-800-italic.woff2?v=192') format('woff2');
+  src: url('./fonts/barlow-condensed-800-italic.woff2?v=193') format('woff2');
 }
 
 @font-face {
@@ -79,7 +79,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-400.woff2?v=192') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-400.woff2?v=193') format('woff2');
 }
 
 @font-face {
@@ -87,7 +87,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-600.woff2?v=192') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-600.woff2?v=193') format('woff2');
 }
 
 @font-face {
@@ -95,14 +95,14 @@
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url('./fonts/plus-jakarta-sans-700.woff2?v=192') format('woff2');
+  src: url('./fonts/plus-jakarta-sans-700.woff2?v=193') format('woff2');
 }
 
 /* ── Self-hosted subsetted Material Symbols Outlined icon font (zero external dependency) ── */
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-display: block;
-  src: url('./fonts/material-symbols-outlined.woff2?v=192') format('woff2');
+  src: url('./fonts/material-symbols-outlined.woff2?v=193') format('woff2');
 }
 
 .material-symbols-outlined {
