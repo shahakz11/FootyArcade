@@ -296,6 +296,7 @@ const OUTREACH_ROLLUP_HEADERS = [
   'UTM Campaign',
   'UTM Content',
   'Cookieless Landings',
+  'Filtered Bot Landings',
   'Consented Visits',
   'Game Starts',
   'Press Kit Downloads',
@@ -359,7 +360,7 @@ const DAILY_BENCHMARKS_WATERMARK_META_PROP_KEY = 'DAILY_BENCHMARK_ROLLUP_WATERMA
 const DAILY_BENCHMARKS_WATERMARK_SCHEMA_VERSION = 1;
 const OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY = 'OUTREACH_ROLLUP_EVENTS_WATERMARK';
 const OUTREACH_ROLLUP_WATERMARK_META_PROP_KEY = 'OUTREACH_ROLLUP_WATERMARK_V1';
-const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 2;
+const OUTREACH_ROLLUP_WATERMARK_SCHEMA_VERSION = 3;
 const WORKBOOK_CELL_BUDGET_WARN_THRESHOLD = 7000000; // 70% of Google Sheets 10,000,000-cell cap
 const EVENTS_RETENTION_TTL_DAYS = 30;
 const VAR_REVIEWS_RETENTION_TTL_DAYS = 90;
@@ -11205,12 +11206,12 @@ function loadOutreachRollupBaseline_(
   const campaignIdx = headerMap['utm campaign'] !== undefined ? headerMap['utm campaign'] : 1;
   const contentIdx = headerMap['utm content'] !== undefined ? headerMap['utm content'] : 2;
   const consentedIdx =
-    headerMap['consented visits'] !== undefined ? headerMap['consented visits'] : 4;
-  const startsIdx = headerMap['game starts'] !== undefined ? headerMap['game starts'] : 5;
+    headerMap['consented visits'] !== undefined ? headerMap['consented visits'] : 5;
+  const startsIdx = headerMap['game starts'] !== undefined ? headerMap['game starts'] : 6;
   const downloadsIdx =
-    headerMap['press kit downloads'] !== undefined ? headerMap['press kit downloads'] : 6;
+    headerMap['press kit downloads'] !== undefined ? headerMap['press kit downloads'] : 7;
   const lastRefIdx =
-    headerMap['last referral at'] !== undefined ? headerMap['last referral at'] : 7;
+    headerMap['last referral at'] !== undefined ? headerMap['last referral at'] : 8;
 
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
@@ -11668,6 +11669,13 @@ function computeOutreachAttributionRollup(doc, options) {
   };
 
   const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(spreadsheet);
+  let cachedSentTimestampsByPartner = null;
+  const getSentTimestampsByPartner = () => {
+    if (cachedSentTimestampsByPartner === null) {
+      cachedSentTimestampsByPartner = readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz);
+    }
+    return cachedSentTimestampsByPartner;
+  };
   const eventsSheet = spreadsheet ? spreadsheet.getSheetByName('Events') : null;
   const eventsLastRow = eventsSheet ? eventsSheet.getLastRow() : 0;
   const summarySheet = spreadsheet ? spreadsheet.getSheetByName(OUTREACH_ROLLUP_SHEET_NAME) : null;
@@ -11873,7 +11881,7 @@ function computeOutreachAttributionRollup(doc, options) {
       }
 
       if (referralEntries.length > 0) {
-        const sentTimestampsByPartner = readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz);
+        const sentTimestampsByPartner = getSentTimestampsByPartner();
         const scannerFlags = markOutreachScannerRows_(referralEntries, sentTimestampsByPartner);
 
         for (let i = 0; i < referralEntries.length; i++) {
@@ -11976,6 +11984,8 @@ function computeOutreachAttributionRollup(doc, options) {
         const contentCol = contentIdx >= 0 ? cols[contentIdx] || [] : null;
         const visitorIdCol = visitorIdIdx >= 0 ? cols[visitorIdIdx] || [] : null;
 
+        const directOutreachCandidates = [];
+        const eventRowsToProcess = [];
         for (let i = 0; i < projected.rowCount; i++) {
           if (timer && timer.isExpired()) {
             partial = true;
@@ -12004,53 +12014,108 @@ function computeOutreachAttributionRollup(doc, options) {
           const isDirectOutreach =
             isSupportedOutreachAttribution_(medium, campaign) && Boolean(source);
           if (isDirectOutreach) {
-            if (visitorId && Number.isFinite(eventMs)) {
-              const existingTp = Object.prototype.hasOwnProperty.call(visitorTouchpoints, visitorId)
-                ? visitorTouchpoints[visitorId]
+            const candidateIdx = directOutreachCandidates.length;
+            directOutreachCandidates.push({
+              source: source,
+              medium: medium,
+              campaign: campaign,
+              content: content,
+              eventMs: eventMs,
+            });
+            eventRowsToProcess.push({
+              isDirectOutreach: true,
+              candidateIdx: candidateIdx,
+              rowIdx: i,
+              source: source,
+              campaign: campaign,
+              content: content,
+              eventName: eventName,
+              visitorId: visitorId,
+              eventMs: eventMs,
+            });
+          } else if (
+            (eventName === 'game_start' || eventName === 'press_kit_download') &&
+            visitorId &&
+            Number.isFinite(eventMs)
+          ) {
+            eventRowsToProcess.push({
+              isDirectOutreach: false,
+              candidateIdx: -1,
+              rowIdx: i,
+              source: source,
+              campaign: campaign,
+              content: content,
+              eventName: eventName,
+              visitorId: visitorId,
+              eventMs: eventMs,
+            });
+          }
+        }
+
+        const eventScannerFlags =
+          directOutreachCandidates.length > 0
+            ? markOutreachScannerRows_(directOutreachCandidates, getSentTimestampsByPartner())
+            : [];
+
+        for (let idx = 0; idx < eventRowsToProcess.length; idx++) {
+          const ev = eventRowsToProcess[idx];
+          if (ev.isDirectOutreach) {
+            if (eventScannerFlags[ev.candidateIdx]) {
+              if (OUTREACH_CONVERSION_EVENTS[ev.eventName]) {
+                const partner = ensurePartner(ev.source);
+                partner.filtered_bot_landings += 1;
+                const seg = ensureSegment(ev.source, ev.campaign, ev.content);
+                seg.filtered_bot_landings += 1;
+              }
+              continue;
+            }
+
+            if (ev.visitorId && Number.isFinite(ev.eventMs)) {
+              const existingTp = Object.prototype.hasOwnProperty.call(
+                visitorTouchpoints,
+                ev.visitorId
+              )
+                ? visitorTouchpoints[ev.visitorId]
                 : null;
-              if (!existingTp || eventMs >= existingTp.ms) {
-                visitorTouchpoints[visitorId] = {
-                  ms: eventMs,
-                  source: source,
-                  campaign: campaign,
-                  content: content,
+              if (!existingTp || ev.eventMs >= existingTp.ms) {
+                visitorTouchpoints[ev.visitorId] = {
+                  ms: ev.eventMs,
+                  source: ev.source,
+                  campaign: ev.campaign,
+                  content: ev.content,
                 };
               }
             }
 
-            const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
+            const metricField = OUTREACH_CONVERSION_EVENTS[ev.eventName];
             if (!metricField) continue;
 
-            const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
-            const partner = ensurePartner(source);
+            const ts = toIsoTimestampCellString_(tsCol[ev.rowIdx], sheetTz);
+            const partner = ensurePartner(ev.source);
             partner[metricField] += 1;
             partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
-            if (campaign) {
-              partner.campaigns[campaign] = true;
-              activeCampaignSet[campaign] = true;
+            if (ev.campaign) {
+              partner.campaigns[ev.campaign] = true;
+              activeCampaignSet[ev.campaign] = true;
             }
-            if (content) partner.contents[content] = true;
+            if (ev.content) partner.contents[ev.content] = true;
 
-            const seg = ensureSegment(source, campaign, content);
+            const seg = ensureSegment(ev.source, ev.campaign, ev.content);
             seg[metricField] += 1;
             seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
             latestOverall = maxTimestamp(latestOverall, ts);
-          } else if (eventName === 'game_start' || eventName === 'press_kit_download') {
-            if (
-              !visitorId ||
-              !Number.isFinite(eventMs) ||
-              !Object.prototype.hasOwnProperty.call(visitorTouchpoints, visitorId)
-            ) {
+          } else {
+            if (!Object.prototype.hasOwnProperty.call(visitorTouchpoints, ev.visitorId)) {
               continue;
             }
-            const tp = visitorTouchpoints[visitorId];
-            const deltaMs = eventMs - tp.ms;
+            const tp = visitorTouchpoints[ev.visitorId];
+            const deltaMs = ev.eventMs - tp.ms;
             if (deltaMs < 0 || deltaMs > OUTREACH_VISITOR_ATTRIBUTION_WINDOW_MS) {
               continue;
             }
 
-            const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
-            const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
+            const metricField = OUTREACH_CONVERSION_EVENTS[ev.eventName];
+            const ts = toIsoTimestampCellString_(tsCol[ev.rowIdx], sheetTz);
             const partner = ensurePartner(tp.source);
             partner[metricField] += 1;
             partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
@@ -12647,17 +12712,26 @@ function runOutreachAttributionRollup() {
         });
       }
 
-      const rows = rollup.bySegment.map((seg) => [
-        seg.utm_source,
-        seg.utm_campaign,
-        seg.utm_content,
-        seg.cookieless_landings,
-        seg.consented_visits,
-        seg.game_starts,
-        seg.press_kit_downloads,
-        seg.last_referral_at,
-        rollup.generatedAt,
-      ]);
+      const rows = rollup.bySegment
+        .filter(
+          (seg) =>
+            seg.cookieless_landings > 0 ||
+            seg.consented_visits > 0 ||
+            seg.game_starts > 0 ||
+            seg.press_kit_downloads > 0
+        )
+        .map((seg) => [
+          seg.utm_source,
+          seg.utm_campaign,
+          seg.utm_content,
+          seg.cookieless_landings,
+          seg.filtered_bot_landings,
+          seg.consented_visits,
+          seg.game_starts,
+          seg.press_kit_downloads,
+          seg.last_referral_at,
+          rollup.generatedAt,
+        ]);
       replaceSummarySheetTable_(
         doc,
         OUTREACH_ROLLUP_SHEET_NAME,
