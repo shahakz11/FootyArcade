@@ -438,9 +438,9 @@
           : undefined;
     const rawLivesLabel =
       l === 'es'
-        ? game?.livesLabel_es || game?.livesLabel || fb?.livesLabel_es || fb?.livesLabel
+        ? game?.livesLabel_es || fb?.livesLabel_es || game?.livesLabel || fb?.livesLabel
         : l === 'pt'
-          ? game?.livesLabel_pt || game?.livesLabel || fb?.livesLabel_pt || fb?.livesLabel
+          ? game?.livesLabel_pt || fb?.livesLabel_pt || game?.livesLabel || fb?.livesLabel
           : game?.livesLabel || fb?.livesLabel;
     const supportsPassAndPlay =
       typeof game?.supportsPassAndPlay === 'boolean'
