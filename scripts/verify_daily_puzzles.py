@@ -1632,19 +1632,82 @@ def _get_anyone_but_ref_data(reload_cache=False):
             goals_by_nat.setdefault(nat, []).append((name, g))
 
     hist_clubs_by_pid = {}
+    legend_catalog_by_nat = {}
     hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
     if os.path.exists(hist_path):
-        for hdata in load_json_cached(hist_path).values():
+        for hname, hdata in load_json_cached(hist_path).items():
             if not isinstance(hdata, dict):
                 continue
             hpid = normalize_entity_id(hdata.get("player_id"))
             if hpid is not None:
-                hist_clubs_by_pid[str(hpid)] = {
+                pkey = str(hpid)
+                hist_clubs_by_pid[pkey] = {
                     clean_club_name(c) or c for c in (hdata.get("clubs") or []) if c
                 }
+                pos = (hdata.get("position") or "").strip()
+                if pos in ("Attack", "Midfield"):
+                    id_rec = by_id.get(pkey) or {}
+                    canon_nat = normalize_nationality(
+                        id_rec.get("nationality") or hdata.get("nationality") or ""
+                    )
+                    canon_name = id_rec.get("name") or hname
+                    if canon_nat:
+                        legend_catalog_by_nat.setdefault(canon_nat, {})[pkey] = {
+                            "player_id": pkey,
+                            "name": canon_name,
+                            "position": pos,
+                            "source": "historical_careers",
+                        }
+
+    honours_path = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
+    if os.path.exists(honours_path):
+        hpayload = load_json_cached(honours_path)
+        for honour in hpayload.get("honours", []) if isinstance(hpayload, dict) else []:
+            if not isinstance(honour, dict) or honour.get("id") != "ballon_dor":
+                continue
+            for entry in honour.get("entries", []):
+                if not isinstance(entry, dict):
+                    continue
+                bpid = normalize_entity_id(entry.get("player_id"))
+                if bpid is None:
+                    continue
+                pkey = str(bpid)
+                id_rec = by_id.get(pkey) or {}
+                canon_nat = normalize_nationality(
+                    id_rec.get("nationality") or entry.get("nationality") or ""
+                )
+                canon_name = id_rec.get("name") or entry.get("canonical_name") or ""
+                if canon_nat and canon_name:
+                    legend_catalog_by_nat.setdefault(canon_nat, {}).setdefault(
+                        pkey,
+                        {
+                            "player_id": pkey,
+                            "name": canon_name,
+                            "position": id_rec.get("position") or "",
+                            "source": "ballon_dor",
+                        },
+                    )
+
+    historical_career_goals_by_pid = {}
+    hist_goals_path = os.path.join(PROJECT_ROOT, "data", "historical_career_goals.json")
+    if os.path.exists(hist_goals_path):
+        hg_payload = load_json_cached(hist_goals_path)
+        hg_players = hg_payload.get("players", {}) if isinstance(hg_payload, dict) else {}
+        if isinstance(hg_players, dict):
+            for pid_str, rec in hg_players.items():
+                if not isinstance(rec, dict):
+                    continue
+                hpid = normalize_entity_id(rec.get("player_id", pid_str))
+                if hpid is None or rec.get("career_goals") is None:
+                    continue
+                try:
+                    historical_career_goals_by_pid[str(hpid)] = int(rec["career_goals"])
+                except (TypeError, ValueError):
+                    continue
 
     stats_clubs_by_pid = {}
     stats_mv_by_pid = {}
+    stats_goals_by_pid = {}
     stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
     if os.path.exists(stats_path):
         profiles = load_json_cached(stats_path).get("profiles", {})
@@ -1662,6 +1725,10 @@ def _get_anyone_but_ref_data(reload_cache=False):
                 sclubs = (prof.get("club") or {}).get("clubs") or []
                 if sclubs:
                     stats_clubs_by_pid[pkey] = {clean_club_name(c) or c for c in sclubs if c}
+                club_g = (prof.get("club") or {}).get("goals")
+                total_g = (prof.get("overall") or {}).get("total_goals")
+                if club_g is not None or total_g is not None:
+                    stats_goals_by_pid[pkey] = max(int(club_g or 0), int(total_g or 0))
 
     csv_nat_goals = {}
     csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
@@ -1700,6 +1767,9 @@ def _get_anyone_but_ref_data(reload_cache=False):
         "hist_clubs_by_pid": hist_clubs_by_pid,
         "stats_clubs_by_pid": stats_clubs_by_pid,
         "stats_mv_by_pid": stats_mv_by_pid,
+        "legend_catalog_by_nat": legend_catalog_by_nat,
+        "historical_career_goals_by_pid": historical_career_goals_by_pid,
+        "stats_goals_by_pid": stats_goals_by_pid,
     }
     return _ANYONE_BUT_REF_CACHE
 
@@ -6270,6 +6340,65 @@ class PuzzleVerifier:
                                 f"Table {t_num} ({t_label}): truncated nat_goals pool missing {len(missing_norms)} "
                                 f"ID-verified qualifying player(s): {missing_sample}",
                             )
+
+                        # Non-circular Tier 1 legend completeness gate: verify Attack/Midfield
+                        # historical_careers.json legends and Ballon d'Or winners directly against
+                        # data/historical_career_goals.json and data/player_career_stats_summary.json
+                        # without relying solely on load_career_goals().
+                        hist_goals_by_pid = ref_data.get("historical_career_goals_by_pid") or {}
+                        stats_goals_by_pid = ref_data.get("stats_goals_by_pid") or {}
+                        actual_pid_keys = (
+                            {
+                                str(normalize_entity_id(aid))
+                                for aid in answer_ids
+                                if normalize_entity_id(aid) is not None
+                            }
+                            if has_aligned_ids
+                            else set()
+                        )
+                        for lpid_key, lrec in (
+                            ref_data.get("legend_catalog_by_nat", {}).get(req_nat, {}).items()
+                        ):
+                            lname = lrec.get("name", "")
+                            lnorm = normalize_player_name(lname)
+                            if (norm_ex_pid_key and lpid_key == norm_ex_pid_key) or (
+                                lnorm and lnorm == excluded_norm
+                            ):
+                                continue
+                            has_hist = lpid_key in hist_goals_by_pid
+                            has_stats = lpid_key in stats_goals_by_pid
+                            if not has_hist and not has_stats:
+                                self.log_issue(
+                                    "anyone_but",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Table {t_num} ({t_label}): unprofiled {lrec.get('source', 'legend')} "
+                                    f"legend '{lname}' (player_id={lpid_key}) lacks verified career-goal "
+                                    f"entry in data/historical_career_goals.json and "
+                                    f"data/player_career_stats_summary.json",
+                                    "player",
+                                    lname,
+                                )
+                                continue
+                            indep_goals = max(
+                                int(hist_goals_by_pid.get(lpid_key, 0) or 0),
+                                int(stats_goals_by_pid.get(lpid_key, 0) or 0),
+                            )
+                            if indep_goals >= thresh:
+                                in_answers = (lnorm in actual_map) or (lpid_key in actual_pid_keys)
+                                if not in_answers and not self._is_approved_override(
+                                    "anyone_but", puzzle_num, f"table:{t_num}", lname
+                                ):
+                                    self.log_issue(
+                                        "anyone_but",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Table {t_num} ({t_label}): missing qualifying "
+                                        f"{lrec.get('source', 'legend')} legend '{lname}' "
+                                        f"(player_id={lpid_key}, {indep_goals} verified career goals >= {thresh}+)",
+                                        "player",
+                                        lname,
+                                    )
 
                         day_nat_goals.append(
                             {
