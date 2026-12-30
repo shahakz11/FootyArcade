@@ -85,6 +85,36 @@ div:has(> #guess-input),
 :root[data-theme='dark'] .fa-game-matchday-pill-clash {
   color: #e2e8f0;
 }
+@media (max-width: 639px) {
+  .fa-game-matchday-pill {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    gap: 4px;
+    padding: 3px 10px;
+    max-width: 100%;
+    text-align: left;
+  }
+  .fa-game-matchday-pill-hook {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+  .fa-game-matchday-pill-sep {
+    flex-shrink: 0;
+  }
+  .fa-game-matchday-pill-clash {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.7rem;
+  }
+}
 
 /* ── Static Build-Time Matchday Banner & Aligned Card Badge (Zero-CLS) ── */
 .fa-matchday-banner {

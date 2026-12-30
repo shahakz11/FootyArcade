@@ -11,6 +11,15 @@ import {
 import { trackEvent } from './analytics.js';
 
 const _moreLabel = () => _tKey('ho_more', 'More options');
+const _btnText = (el, fallback) => {
+  if (!el) return fallback;
+  const clone = el.cloneNode?.(true);
+  if (clone?.querySelectorAll) {
+    clone.querySelectorAll('.material-symbols-outlined, svg').forEach((n) => n.remove?.());
+  }
+  const text = (clone?.textContent ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return text || fallback;
+};
 const _LANG_LABELS = { en: 'English (EN)', es: 'Español (ES)', pt: 'Português (PT)' };
 const _hoAttr = (el, k, v) => el.setAttribute(k, v);
 const _hoMk = (tag, cls, role) => {
@@ -49,13 +58,21 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     if (restoreFocus) btn.focus?.();
   };
 
-  const addAction = (label, srcEl) => {
+  const isHiddenOrDisabled = (el) =>
+    !el ||
+    el.disabled ||
+    el.classList?.contains?.('hidden') ||
+    el.getAttribute?.('aria-hidden') === 'true';
+
+  const addAction = (label, srcEl, iconFallback) => {
     if (!srcEl) return;
     const item = _hoMk('button', 'fa-overflow-item', 'menuitem');
     item.type = 'button';
     if (srcEl.id) _hoAttr(item, 'data-source-id', srcEl.id);
     const iconSvg = srcEl.querySelector?.('svg');
-    item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
+    const iconMat = !iconSvg ? srcEl.querySelector?.('.material-symbols-outlined') : null;
+    const iconHtml = iconSvg ? iconSvg.outerHTML : iconMat ? iconMat.outerHTML : iconFallback || '';
+    item.innerHTML = `${iconHtml}<span>${label}</span>`;
     item.addEventListener('click', () => {
       close(false);
       srcEl._faEntrySourceOverride = 'mobile_overflow_menu';
@@ -73,6 +90,12 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     addAction(_tKey('stats_title', 'Statistics'), $id('stats-btn'));
     addAction(_tKey('settings_title', 'Settings'), $id('fa-settings-btn'));
     addAction(_tKey('oc_title', 'Open Challenge'), $id('fa-open-challenge-btn'));
+    if (!$id('fa-lives-bar')) {
+      const pnpBtn = $id('pnp-trigger-btn');
+      if (!isHiddenOrDisabled(pnpBtn)) addAction(_btnText(pnpBtn, 'Pass & Play'), pnpBtn);
+      const giveUpBtn = $id('give-up-btn');
+      if (!isHiddenOrDisabled(giveUpBtn)) addAction(_tKey('give_up', 'Give Up'), giveUpBtn);
+    }
     addAction(
       _tKey('feedback_report_issue_link', 'Report Issue'),
       header.querySelector?.('.fa-header-report-btn')
@@ -227,9 +250,153 @@ function syncMobilePuzzleBadge() {
   mql?.addEventListener ? mql.addEventListener('change', apply) : mql?.addListener?.(apply);
 }
 
+function mountLivesBarActionsMenu() {
+  if (typeof document === 'undefined') return;
+  const livesBar = $id('fa-lives-bar');
+  if (!livesBar || $id('fa-lives-actions-btn') || typeof document.createElement !== 'function')
+    return;
+
+  const actionsLabel = _moreLabel();
+  const menuId = 'fa-lives-actions-menu';
+  const btn = createHeaderIconBtn(
+    'fa-lives-actions-btn',
+    'fa-lives-actions-btn',
+    actionsLabel,
+    actionsLabel,
+    'M5 12h.01M12 12h.01M19 12h.01',
+    () => {}
+  );
+  _hoAttr(btn, 'aria-haspopup', 'menu');
+  _hoAttr(btn, 'aria-expanded', 'false');
+
+  const menu = _hoMk('div', 'fa-header-overflow-menu hidden', 'menu');
+  menu.id = menuId;
+  _hoAttr(menu, 'aria-label', actionsLabel);
+
+  livesBar.appendChild(btn);
+  (document.body || livesBar).appendChild(menu);
+  _hoAttr(btn, 'aria-controls', menuId);
+
+  let isOpen = false;
+  const isUnavailable = (el) =>
+    !el ||
+    el.disabled ||
+    el.classList?.contains?.('hidden') ||
+    el.getAttribute?.('aria-hidden') === 'true';
+
+  const close = (restoreFocus) => {
+    if (!isOpen) return;
+    isOpen = false;
+    menu.classList.add('hidden');
+    _hoAttr(btn, 'aria-expanded', 'false');
+    if (restoreFocus) btn.focus?.();
+  };
+
+  const addItem = (label, srcEl) => {
+    if (isUnavailable(srcEl)) return;
+    const item = _hoMk('button', 'fa-overflow-item', 'menuitem');
+    item.type = 'button';
+    if (srcEl.id) _hoAttr(item, 'data-source-id', srcEl.id);
+    const iconSvg = srcEl.querySelector?.('svg');
+    const iconMat = !iconSvg ? srcEl.querySelector?.('.material-symbols-outlined') : null;
+    item.innerHTML = `${iconSvg ? iconSvg.outerHTML : iconMat ? iconMat.outerHTML : ''}<span>${label}</span>`;
+    item.addEventListener('click', () => {
+      close(false);
+      srcEl._faEntrySourceOverride = 'mobile_lives_actions_menu';
+      try {
+        srcEl.click?.();
+      } finally {
+        delete srcEl._faEntrySourceOverride;
+      }
+    });
+    menu.appendChild(item);
+  };
+
+  const populate = () => {
+    menu.innerHTML = '';
+    const pnpBtn = $id('pnp-trigger-btn');
+    addItem(_btnText(pnpBtn, 'Pass & Play'), pnpBtn);
+    addItem(
+      _tKey('oc_title', 'Open Challenge'),
+      $id('fa-oc-lobby-btn') || $id('fa-open-challenge-btn')
+    );
+    addItem(_tKey('give_up', 'Give Up'), $id('give-up-btn'));
+  };
+
+  const positionMenu = () => {
+    if (typeof btn.getBoundingClientRect !== 'function') return;
+    const r = btn.getBoundingClientRect();
+    const vw = typeof window !== 'undefined' ? window.innerWidth || 390 : 390;
+    const topPx = Math.max(8, Math.round(r.bottom + 6));
+    const rightPx = Math.max(8, Math.round(vw - r.right));
+    if (menu.style) {
+      menu.style.top = `${topPx}px`;
+      menu.style.right = `${rightPx}px`;
+    }
+  };
+
+  const open = () => {
+    populate();
+    if (!menu.children?.length && !menu.querySelector?.('[role="menuitem"]')) return;
+    positionMenu();
+    isOpen = true;
+    menu.classList.remove('hidden');
+    _hoAttr(btn, 'aria-expanded', 'true');
+    menu.querySelector?.('[role="menuitem"]')?.focus?.();
+    trackEvent('lives_actions_menu_open', { entry_source: 'lives_actions_btn' });
+  };
+
+  btn.onclick = null;
+  btn.addEventListener('click', () => {
+    if (isOpen) close(true);
+    else open();
+  });
+
+  menu.addEventListener('keydown', (e) => {
+    const items = Array.from(menu.querySelectorAll?.('[role="menuitem"]') || []);
+    const n = items.length;
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close(true);
+      return;
+    }
+    const target =
+      n &&
+      (e.key === 'ArrowDown'
+        ? items[(idx + 1 + n) % n]
+        : e.key === 'ArrowUp'
+          ? items[(idx - 1 + n) % n]
+          : e.key === 'Home'
+            ? items[0]
+            : e.key === 'End'
+              ? items[n - 1]
+              : null);
+    if (target) {
+      e.preventDefault();
+      target.focus?.();
+    }
+  });
+
+  menu.addEventListener('focusout', (e) => {
+    if (!isOpen) return;
+    const next = e?.relatedTarget;
+    if (!next || (!menu.contains?.(next) && next !== btn && !btn.contains?.(next))) {
+      close(false);
+    }
+  });
+
+  document.addEventListener?.('click', (e) => {
+    if (!isOpen) return;
+    const t = e?.target;
+    if (t !== btn && !btn.contains?.(t) && !menu.contains?.(t)) close(false);
+  });
+}
+
 export function mountHeaderOverflowMenu() {
   if (typeof document === 'undefined') return;
   syncMobilePuzzleBadge();
+  mountLivesBarActionsMenu();
   const noteBar = $id('game-note-bar');
   if (noteBar?.querySelector && !noteBar.querySelector('.fa-note-toggle')) {
     const t = $el('button');

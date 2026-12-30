@@ -437,6 +437,77 @@ async function runRuntimeTests() {
   assert.strictEqual(directBtn.getAttribute('aria-expanded'), 'true');
 
   console.log('✓ Test 4 passed: direct toggleHeaderOverflowMenu fallback creation path preserved');
+
+  // ── Test 5: Compact #fa-lives-bar mobile actions menu accessibility ─────
+  const h3 = createDomHarness({ lang: 'en' });
+  const livesBar = h3.doc.createElement('div');
+  livesBar.id = 'fa-lives-bar';
+  const pnpBtn = h3.doc.createElement('button');
+  pnpBtn.id = 'pnp-trigger-btn';
+  pnpBtn.textContent = 'Pass & Play';
+  let pnpClicks = 0;
+  pnpBtn.addEventListener('click', () => {
+    pnpClicks += 1;
+  });
+  const ocBtn = h3.doc.createElement('button');
+  ocBtn.id = 'fa-oc-lobby-btn';
+  ocBtn.textContent = 'Open Challenge';
+  const giveUpBtn = h3.doc.createElement('button');
+  giveUpBtn.id = 'give-up-btn';
+  giveUpBtn.textContent = 'Give Up';
+  livesBar.appendChild(pnpBtn);
+  livesBar.appendChild(ocBtn);
+  livesBar.appendChild(giveUpBtn);
+
+  global.document = h3.doc;
+  mountHeaderOverflowMenu();
+
+  const actionsBtn = h3.doc.getElementById('fa-lives-actions-btn');
+  const actionsMenu = h3.doc.getElementById('fa-lives-actions-menu');
+  assert(
+    actionsBtn,
+    'mountHeaderOverflowMenu must mount #fa-lives-actions-btn inside #fa-lives-bar'
+  );
+  assert(actionsMenu, 'mountHeaderOverflowMenu must pre-mount #fa-lives-actions-menu');
+  assert.strictEqual(actionsBtn.getAttribute('aria-haspopup'), 'menu');
+  assert.strictEqual(actionsBtn.getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(actionsBtn.getAttribute('aria-controls'), 'fa-lives-actions-menu');
+
+  actionsBtn.click();
+  assert.strictEqual(actionsBtn.getAttribute('aria-expanded'), 'true');
+  assert.strictEqual(actionsMenu.classList.contains('hidden'), false);
+  const actionItems = actionsMenu.querySelectorAll('[role="menuitem"]');
+  assert.strictEqual(
+    actionItems.length,
+    3,
+    'Lives actions menu must expose Pass & Play, Open Challenge, and Give Up'
+  );
+  assert.strictEqual(
+    h3.doc.activeElement,
+    actionItems[0],
+    'Opening lives actions menu must focus first menuitem'
+  );
+
+  actionsMenu.dispatch('keydown', { key: 'ArrowDown' });
+  assert.strictEqual(h3.doc.activeElement, actionItems[1], 'ArrowDown must advance focus');
+  actionsMenu.dispatch('keydown', { key: 'Escape' });
+  assert.strictEqual(
+    actionsMenu.classList.contains('hidden'),
+    true,
+    'Escape must close lives actions menu'
+  );
+  assert.strictEqual(actionsBtn.getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(
+    h3.doc.activeElement,
+    actionsBtn,
+    'Escape must restore focus to #fa-lives-actions-btn'
+  );
+
+  actionsBtn.click();
+  actionsMenu.querySelectorAll('[role="menuitem"]')[0].click();
+  assert.strictEqual(pnpClicks, 1, 'Clicking Pass & Play menu item must trigger #pnp-trigger-btn');
+
+  console.log('✓ Test 5 passed: #fa-lives-actions-btn and #fa-lives-actions-menu a11y verified');
 }
 
 runRuntimeTests()
