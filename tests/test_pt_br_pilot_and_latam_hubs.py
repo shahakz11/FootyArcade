@@ -114,6 +114,9 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             trilingual_groups.append(
                 (f"/games/{gid}.html", f"/es/games/{gid}.html", f"/pt/games/{gid}.html")
             )
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            if cfg.get("pt_path"):
+                trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
         for cfg in build_content_hubs.LATAM_LEAGUE_CONFIGS:
             trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
         for en_path, es_path, pt_path in build_entity_hubs.PT_PILOT_ENTITY_ROUTES:
@@ -123,7 +126,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 133)
+        self.assertEqual(len(trilingual_groups), 141)
 
         def _file_for(route: str) -> Path:
             if route == "/":

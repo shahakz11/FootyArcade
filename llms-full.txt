@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 735 canonical EN/ES URLs: 555 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 743 canonical EN/ES URLs: 563 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
@@ -239,6 +239,7 @@
 
 ## Dated Answer Archives (90 Bilingual Pairs)
 
+- **2026-12-29 UTC:** https://playmaker.best/answers/2026-12-29/ | https://playmaker.best/es/respuestas/2026-12-29/
 - **2026-12-28 UTC:** https://playmaker.best/answers/2026-12-28/ | https://playmaker.best/es/respuestas/2026-12-28/
 - **2026-12-27 UTC:** https://playmaker.best/answers/2026-12-27/ | https://playmaker.best/es/respuestas/2026-12-27/
 - **2026-12-26 UTC:** https://playmaker.best/answers/2026-12-26/ | https://playmaker.best/es/respuestas/2026-12-26/
@@ -328,7 +329,6 @@
 - **2026-10-03 UTC:** https://playmaker.best/answers/2026-10-03/ | https://playmaker.best/es/respuestas/2026-10-03/
 - **2026-10-02 UTC:** https://playmaker.best/answers/2026-10-02/ | https://playmaker.best/es/respuestas/2026-10-02/
 - **2026-10-01 UTC:** https://playmaker.best/answers/2026-10-01/ | https://playmaker.best/es/respuestas/2026-10-01/
-- **2026-09-30 UTC:** https://playmaker.best/answers/2026-09-30/ | https://playmaker.best/es/respuestas/2026-09-30/
 
 ## Complete English Game Catalog (12 Live Modes)
 
@@ -819,6 +819,7 @@
 - **Arcade Diário PT-BR:** https://playmaker.best/pt/
 - **Índice de Ligas PT-BR:** https://playmaker.best/pt/ligas/
 - **Hubs LatAm (EN / ES / PT-BR):** https://playmaker.best/leagues/brasileirao/ | https://playmaker.best/es/ligas/brasileirao/ | https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/leagues/copa-libertadores/ | https://playmaker.best/es/ligas/copa-libertadores/ | https://playmaker.best/pt/ligas/copa-libertadores/
+- **Hubs de Ligas & Torneios (PT-BR):** https://playmaker.best/pt/ligas/premier-league/ | https://playmaker.best/pt/ligas/la-liga/ | https://playmaker.best/pt/ligas/bundesliga/ | https://playmaker.best/pt/ligas/serie-a/ | https://playmaker.best/pt/ligas/ligue-1/ | https://playmaker.best/pt/ligas/champions-league/ | https://playmaker.best/pt/ligas/europa-league/ | https://playmaker.best/pt/ligas/copa-do-mundo/
 - **Modos de Jogo PT-BR (Pasa e Joga, Desafio Online, Prática):** https://playmaker.best/pt/jogar/pasa-e-joga/ | https://playmaker.best/pt/jogar/desafio-online/ | https://playmaker.best/pt/jogar/pratica/
 - **Guias PT-BR:** https://playmaker.best/pt/guias/ | https://playmaker.best/pt/guias/jogos-wordle-futebol/ | https://playmaker.best/pt/guias/como-jogar/ | https://playmaker.best/pt/guias/verificacao-dados-transferencias/ | https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/ | https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/
 - **Seleções & Clubes Lusófonos (PT-BR):** https://playmaker.best/pt/selecoes/brasil/ | https://playmaker.best/pt/selecoes/portugal/ | https://playmaker.best/pt/clubes/flamengo/ | https://playmaker.best/pt/clubes/palmeiras/ | https://playmaker.best/pt/clubes/benfica/ | https://playmaker.best/pt/clubes/porto/ | https://playmaker.best/pt/clubes/sporting-cp/

@@ -3044,7 +3044,7 @@
   _each(
     '/;/es/;/pt/\n' +
       '/leagues/;/es/ligas/;/pt/ligas/\n' +
-      '/leagues/world-cup/;/es/ligas/mundial/\n' +
+      '/leagues/world-cup/;/es/ligas/mundial/;/pt/ligas/copa-do-mundo/\n' +
       '/guides/;/es/guias/;/pt/guias/\n' +
       '/play/pass-and-play/;/es/jugar/pasa-y-juega/;/pt/jogar/pasa-e-joga/\n' +
       '/play/online-challenge/;/es/jugar/reto-online/;/pt/jogar/desafio-online/\n' +
@@ -3056,7 +3056,7 @@
     addRoute
   );
   _each(
-    'leagues/;ligas/;brasileirao,copa-libertadores;/\n' +
+    'leagues/;ligas/;premier-league,la-liga,champions-league,europa-league,serie-a,bundesliga,ligue-1,brasileirao,copa-libertadores;/\n' +
       'clubs/;clubes/;flamengo,palmeiras,benfica,porto,sporting-cp;/\n' +
       ';;about,contact,privacy,terms,report-bug;.html',
     (e, p, l, x) =>
