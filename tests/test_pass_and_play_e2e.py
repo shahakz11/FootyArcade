@@ -256,9 +256,13 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         )
 
         for locale, prefix, p1_turn_text, p2_turn_text in locale_cases:
+            # Use reduced_motion="reduce" so dropdown.js ensureInputVisible() scrolls
+            # synchronously on match-start #guess-input focus instead of running a smooth-scroll
+            # animation that can shift #fa-pnp-end-btn between mousedown and mouseup on busy CI.
             context, page, guard = create_isolated_page(
                 self.browser,
                 viewport={"width": 1280, "height": 800},
+                reduced_motion="reduce",
             )
             try:
                 context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
