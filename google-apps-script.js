@@ -1655,6 +1655,11 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'pick rank' || h === 'pick_rank') {
       return payload.pick_rank !== undefined && payload.pick_rank !== null ? payload.pick_rank : '';
     }
+    if (h === 'rec reason' || h === 'rec_reason') {
+      return payload.rec_reason !== undefined && payload.rec_reason !== null
+        ? payload.rec_reason
+        : '';
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -2425,6 +2430,7 @@ function ensureEventsHeaders(sheet, options) {
       'Pick Rank',
       'iOS Browser',
       'Join Surface',
+      'Rec Reason',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -2557,6 +2563,7 @@ function ensureEventsHeaders(sheet, options) {
       { name: 'Pick Rank', exact: ['pick rank', 'pick_rank'] },
       { name: 'iOS Browser', exact: ['ios browser', 'ios_browser'] },
       { name: 'Join Surface', exact: ['join surface', 'join_surface'] },
+      { name: 'Rec Reason', exact: ['rec reason', 'rec_reason'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
