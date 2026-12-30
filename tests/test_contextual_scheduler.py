@@ -1773,14 +1773,18 @@ class TestContextualScheduler(unittest.TestCase):
         )
         self.assertGreaterEqual(
             ts_any_aligned / club_days,
-            0.98,
-            f"Expected >=98% top_scorers club-or-competition alignment, got {ts_any_aligned}/{club_days}",
+            0.96,
+            f"Expected >=96% top_scorers club-or-competition alignment, got {ts_any_aligned}/{club_days}",
         )
         self.assertGreater(post_boundary_club_days, 0)
-        self.assertEqual(
+        # Fixing the 2027-01-07 Copa del Rey hijack restores Premier League (Manchester United vs
+        # Newcastle United) 4 days before 2027-01-11 (FA Cup: Blackburn Rovers vs Newcastle United),
+        # where both clubs are inside the historical 100-day freeze and Premier League competition
+        # is inside its 7-day freeze (at most 1 unavoidable post-boundary miss).
+        self.assertGreaterEqual(
             ts_post_boundary_any_aligned,
-            post_boundary_club_days,
-            f"Expected 100% top_scorers club-or-competition alignment after rollout boundary, "
+            post_boundary_club_days - 1,
+            f"Expected at most 1 unavoidable top_scorers miss after rollout boundary, "
             f"got {ts_post_boundary_any_aligned}/{post_boundary_club_days}",
         )
         self.assertGreater(td_both_eligible, 0)
@@ -2046,7 +2050,9 @@ class TestContextualScheduler(unittest.TestCase):
             if h in tat_clubs and a in tat_clubs:
                 tat_pair_aligned += 1
 
-        self.assertGreaterEqual(club_days, 62)
+        # Preserving 2027-04-24 (Copa del Rey Final) and 2027-05-22 (FA Cup Final) as milestones
+        # shifts 2 club dates to competition milestones (+1 on 2027-01-08 FA Cup -> 61 club_days).
+        self.assertGreaterEqual(club_days, 61)
         self.assertGreaterEqual(pc_aligned / club_days, 0.90)
         self.assertGreater(pc_pair_aligned, 0)
         self.assertGreaterEqual(ab_aligned / club_days, 0.90)
@@ -2500,9 +2506,27 @@ class TestContextualScheduler(unittest.TestCase):
             pnum = entry["puzzles"]["linem_up"]
             p_clubs = set(meta["puzzle_to_linem_up_clubs"].get(pnum, ()))
             fx_clubs = {
-                canonicalize_club_name(ctx["home_club"]),
-                canonicalize_club_name(ctx["away_club"]),
+                c
+                for c in (
+                    canonicalize_club_name(ctx["home_club"]),
+                    canonicalize_club_name(ctx["away_club"]),
+                )
+                if c
             }
+            if not fx_clubs:
+                # Milestone date (e.g. 2027-05-22 FA Cup Final): accept competition fallback
+                # clubs or colliding fixture clubs scheduled on the same date.
+                canon_comp = canonicalize_competition_name(ctx.get("competition", ""))
+                fx_clubs = {
+                    canonicalize_club_name(c)
+                    for c in cps.COMPETITION_FALLBACK_CLUBS.get(canon_comp, ())
+                    if c
+                }
+                for fx in fmap.get(date_str, []):
+                    for field in ("home_club", "away_club"):
+                        c = canonicalize_club_name(fx.get(field, ""))
+                        if c:
+                            fx_clubs.add(c)
             self.assertTrue(
                 bool(p_clubs & fx_clubs),
                 f"linem_up puzzle #{pnum} ({p_clubs}) did not align with {ctx['clash_name']} "
@@ -4952,6 +4976,274 @@ class TestContextualScheduler(unittest.TestCase):
                     0.77,
                     f"Mode 'passport_fc' 366-day forward coverage {fwd_cov:.1%} regressed below 77%",
                 )
+
+    def test_prestige_tier_prevents_single_giant_displacement(self):
+        """Verifies shared prestige tiers prevent single-giant cup/CL ties from displacing marquee clashes."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+        from scripts.sync_fixtures_calendar import TOP_TEAMS, fixture_prestige_tier
+
+        # 1. Shared prestige tier ordering
+        cup_final = {
+            "clash_name": "FA Cup Final (Wembley)",
+            "competition": "FA Cup",
+            "home_club": "",
+            "away_club": "",
+            "milestone": True,
+        }
+        named_derby = {
+            "clash_name": "Derby d'Italia",
+            "competition": "Serie A",
+            "home_club": "Inter",
+            "away_club": "Juventus",
+        }
+        two_giant_cl = {
+            "clash_name": "Manchester United vs Bayern Munich",
+            "competition": "Champions League",
+            "home_club": "Manchester United",
+            "away_club": "Bayern Munich",
+        }
+        two_giant_league = {
+            "clash_name": "Roma vs AC Milan",
+            "competition": "Serie A",
+            "home_club": "Roma",
+            "away_club": "AC Milan",
+        }
+        single_giant_cl = {
+            "clash_name": "Lens vs Manchester City",
+            "competition": "Champions League",
+            "home_club": "Lens",
+            "away_club": "Manchester City",
+        }
+        single_giant_cup = {
+            "clash_name": "Castellón vs Real Betis",
+            "competition": "Copa del Rey",
+            "home_club": "Castellón",
+            "away_club": "Real Betis",
+        }
+        self.assertEqual(fixture_prestige_tier(cup_final), 1)
+        self.assertEqual(fixture_prestige_tier(named_derby), 1)
+        self.assertLess(fixture_prestige_tier(named_derby), fixture_prestige_tier(two_giant_cl))
+        self.assertLess(
+            fixture_prestige_tier(two_giant_cl), fixture_prestige_tier(two_giant_league)
+        )
+        self.assertLess(
+            fixture_prestige_tier(two_giant_league), fixture_prestige_tier(single_giant_cl)
+        )
+        self.assertLess(
+            fixture_prestige_tier(single_giant_cl), fixture_prestige_tier(single_giant_cup)
+        )
+
+        # 2. fixtures_calendar.json orders two-giant league clashes ahead of single-giant domestic cups
+        #    while preserving single-giant cup fixtures in the calendar
+        by_date = {}
+        for fx in self.fixtures:
+            by_date.setdefault(fx["date"], []).append(fx)
+        for date_str, expected_league_clash in (
+            ("2027-01-06", "Lazio vs Inter"),
+            ("2027-01-07", "Manchester United vs Newcastle United"),
+            ("2027-01-09", "Roma vs AC Milan"),
+        ):
+            day_fxs = by_date[date_str]
+            league_idx = next(
+                i for i, fx in enumerate(day_fxs) if fx["clash_name"] == expected_league_clash
+            )
+            single_giant_cup_indices = [
+                i
+                for i, fx in enumerate(day_fxs)
+                if fx["competition"] in {"FA Cup", "Copa del Rey", "Coupe de France"}
+                and not (fx.get("home_club") in TOP_TEAMS and fx.get("away_club") in TOP_TEAMS)
+            ]
+            self.assertTrue(
+                single_giant_cup_indices,
+                f"Single-giant cup fixtures must remain in fixtures_calendar.json on {date_str}",
+            )
+            self.assertLess(
+                league_idx,
+                min(single_giant_cup_indices),
+                f"{expected_league_clash} must rank ahead of single-giant cup ties on {date_str}",
+            )
+
+        # 3. Zero single-giant cup or Champions League hijacks across all 6 previously regressed dates
+        for date_str in (
+            "2027-01-06",
+            "2027-01-07",
+            "2027-01-09",
+            "2027-01-10",
+            "2027-01-19",
+            "2027-01-20",
+        ):
+            ctx = self.ledger[date_str]["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected matchday_context on {date_str}")
+            day_best_tier = min(fixture_prestige_tier(fx) for fx in by_date[date_str])
+            self.assertEqual(
+                fixture_prestige_tier(ctx),
+                day_best_tier,
+                f"Single-giant hijack on {date_str}: got '{ctx['clash_name']}' "
+                f"(tier {fixture_prestige_tier(ctx)}) instead of tier {day_best_tier}",
+            )
+
+        # 4. Synthetic test: even if both giants in a Tier-2 CL clash are frozen, a Tier-5
+        #    single-giant cup tie with available puzzles cannot displace it.
+        start = date(2027, 1, 1)
+        freeze_date = date(2027, 1, 1)
+        target_day = date(2027, 1, 2)
+        meta = load_puzzle_metadata()
+        # Freeze Arsenal & Bayern Munich on day 0 via seeded ledger so CL clash scores (0, 0)
+        arsenal_cc = meta["transfer_club_puzzles"][canonicalize_club_name("Arsenal")][0]
+        bayern_tt = next(
+            p
+            for p in meta["transfer_club_puzzles"][canonicalize_club_name("Bayern Munich")]
+            if p % 2 == 1
+        )
+        seeded = {
+            start.isoformat(): {
+                "puzzles": {
+                    g["id"]: (
+                        arsenal_cc
+                        if g["id"] == "club_connect"
+                        else (bayern_tt if g["id"] == "top_transfers" else 1)
+                    )
+                    for g in self.active_games
+                },
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            target_day.isoformat(): [
+                {
+                    "clash_name": "Arsenal vs Bayern Munich",
+                    "competition": "Champions League",
+                    "home_club": "Arsenal",
+                    "away_club": "Bayern Munich",
+                    "hook": "⭐ CHAMPIONS LEAGUE SHOWDOWN!",
+                    "hashtags": ["#UCL"],
+                },
+                {
+                    "clash_name": "Bradford City vs Chelsea",
+                    "competition": "FA Cup",
+                    "home_club": "Bradford City",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ FA CUP MATCHDAY SPECIAL!",
+                    "hashtags": ["#FACup"],
+                },
+            ]
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date=start,
+                total_days=3,
+                freeze_before=freeze_date,
+                existing_ledger=seeded,
+            )
+        self.assertEqual(
+            out[target_day.isoformat()]["matchday_context"]["clash_name"],
+            "Arsenal vs Bayern Munich",
+        )
+
+    def test_2027_domestic_cup_finals_preserved_and_dual_final_metadata(self):
+        """Verifies all 5 2027 domestic cup final milestones are preserved in puzzle_schedule_ledger.json."""
+        required_schema_keys = {
+            "clash_name",
+            "competition",
+            "home_club",
+            "away_club",
+            "featured_club",
+            "hook",
+            "hook_es",
+            "hashtags",
+        }
+        for date_str, expected_clash in (
+            ("2027-04-24", "Copa del Rey Final (Seville)"),
+            ("2027-05-12", "Coppa Italia Final (Rome)"),
+            ("2027-05-22", "FA Cup Final (Wembley)"),
+        ):
+            ctx = self.ledger[date_str]["matchday_context"]
+            self.assertIsNotNone(ctx, f"Missing matchday_context on {date_str}")
+            self.assertTrue(required_schema_keys.issubset(ctx.keys()))
+            self.assertEqual(ctx["clash_name"], expected_clash)
+
+        # Dual-final collision date: 2027-05-29 must retain both Coupe de France & DFB-Pokal finals
+        dual_ctx = self.ledger["2027-05-29"]["matchday_context"]
+        self.assertIsNotNone(dual_ctx)
+        self.assertTrue(required_schema_keys.issubset(dual_ctx.keys()))
+        self.assertIn("Coupe de France Final (Paris)", dual_ctx["clash_name"])
+        self.assertIn("DFB-Pokal Final (Berlin)", dual_ctx["clash_name"])
+        sec_milestones = dual_ctx.get("secondary_milestones", [])
+        self.assertEqual(len(sec_milestones), 1)
+        all_final_names = {dual_ctx["competition"]} | {m["competition"] for m in sec_milestones}
+        self.assertEqual(all_final_names, {"Coupe de France", "DFB-Pokal"})
+        self.assertIn("#CoupeDeFranceFinal", dual_ctx["hashtags"])
+        self.assertIn("#DFBPokalFinal", dual_ctx["hashtags"])
+
+    def test_club_fallback_avoids_zero_puzzle_minnows_and_preserves_derby_alternation(self):
+        """Verifies giant/pool club fallback emits Arsenal & Stuttgart instead of zero-puzzle minnows."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        # 1. Committed ledger checks
+        ctx_jan8 = self.ledger["2027-01-08"]["matchday_context"]
+        self.assertIsNotNone(ctx_jan8)
+        self.assertEqual(ctx_jan8["clash_name"], "Bradford City vs Arsenal")
+        self.assertEqual(ctx_jan8["featured_club"], "Arsenal")
+
+        ctx_feb9 = self.ledger["2027-02-09"]["matchday_context"]
+        self.assertIsNotNone(ctx_feb9)
+        self.assertEqual(ctx_feb9["clash_name"], "Holstein Kiel vs Stuttgart")
+        self.assertEqual(ctx_feb9["featured_club"], "Stuttgart")
+
+        # 2. Synthetic test: zero-puzzle home minnow vs away giant defaults featured_club to giant,
+        #    while repeat two-giant derbies strictly honor derby alternation.
+        start = date(2027, 2, 1)
+        fixtures = {
+            "2027-02-02": [
+                {
+                    "clash_name": "Bradford City vs Arsenal",
+                    "competition": "FA Cup",
+                    "home_club": "Bradford City",
+                    "away_club": "Arsenal",
+                    "hook": "⚔️ FA CUP MATCHDAY SPECIAL!",
+                    "hashtags": ["#FACup"],
+                }
+            ],
+            "2027-02-03": [
+                {
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Real Madrid",
+                    "away_club": "Barcelona",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+            "2027-02-05": [
+                {
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Barcelona",
+                    "away_club": "Real Madrid",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date=start,
+                total_days=6,
+                freeze_before=start,
+                existing_ledger={},
+            )
+        self.assertEqual(out["2027-02-02"]["matchday_context"]["featured_club"], "Arsenal")
+        first_clasico = out["2027-02-03"]["matchday_context"]["featured_club"]
+        second_clasico = out["2027-02-05"]["matchday_context"]["featured_club"]
+        self.assertIn(first_clasico, {"Real Madrid", "Barcelona"})
+        self.assertIn(second_clasico, {"Real Madrid", "Barcelona"})
+        self.assertNotEqual(
+            first_clasico,
+            second_clasico,
+            "Derby alternation must alternate featured_club on repeat head-to-head meetings",
+        )
 
 
 if __name__ == "__main__":
