@@ -255,7 +255,7 @@ jobs:
           if [ "$RECONCILE_DRY_RUN" = "true" ]; then
             python3 scripts/reconcile_outreach_sheets.py --dry-run
           else
-            python3 scripts/reconcile_outreach_sheets.py
+            python3 scripts/reconcile_outreach_sheets.py --defer-on-busy
           fi
 
   reconcile_outreach_sheets:
