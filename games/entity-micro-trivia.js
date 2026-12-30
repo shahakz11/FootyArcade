@@ -256,45 +256,263 @@
     };
   }
 
-  function initHonoursTableFilter(doc) {
+  const honoursShardCache = new Map();
+
+  function formatHonourTags(flags, isEs) {
+    const raw = String(flags || '');
+    const tags = [];
+    if (raw.includes('u')) tags.push('UCL');
+    if (raw.includes('w')) tags.push(isEs ? 'Mundial' : 'World Cup');
+    if (raw.includes('b')) tags.push(isEs ? 'Balón de Oro' : "Ballon d'Or");
+    return tags.length ? tags.join(' · ') : '—';
+  }
+
+  function createHonoursRowElement(doc, item, rank, isEs) {
+    const tr = doc.createElement('tr');
+    tr.setAttribute('data-nation', item.nat || '');
+
+    const rankTd = doc.createElement('td');
+    rankTd.textContent = `#${rank}`;
+    tr.appendChild(rankTd);
+
+    const nameTd = doc.createElement('td');
+    nameTd.textContent = item.n || '';
+    tr.appendChild(nameTd);
+
+    const natTd = doc.createElement('td');
+    natTd.textContent = isEs ? item.natEs || item.nat || '' : item.nat || '';
+    tr.appendChild(natTd);
+
+    const clubsTd = doc.createElement('td');
+    const clubsText = Array.isArray(item.c) ? item.c.join(', ') : String(item.c || '');
+    clubsTd.textContent = clubsText || '—';
+    tr.appendChild(clubsTd);
+
+    const honoursTd = doc.createElement('td');
+    honoursTd.className = 'fa-accent-amber';
+    honoursTd.textContent = formatHonourTags(item.h, isEs);
+    tr.appendChild(honoursTd);
+
+    return tr;
+  }
+
+  function fetchHonoursShard(shardUrl, fetchFn, cache) {
+    if (!shardUrl || typeof fetchFn !== 'function') {
+      return Promise.resolve(null);
+    }
+    if (cache.has(shardUrl)) {
+      return cache.get(shardUrl);
+    }
+    const promise = Promise.resolve()
+      .then(() => fetchFn(shardUrl))
+      .then((res) => {
+        if (!res || !res.ok) {
+          throw new Error(`Honours shard fetch failed (${res ? res.status : 'no response'})`);
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error('Invalid honours shard payload');
+        }
+        return data.items;
+      })
+      .catch(() => {
+        cache.delete(shardUrl);
+        return null;
+      });
+    cache.set(shardUrl, promise);
+    return promise;
+  }
+
+  function initHonoursTableFilter(doc, options) {
+    const opts = options || {};
+    const fetchFn =
+      opts.fetch ||
+      (typeof globalScope.fetch === 'function' ? globalScope.fetch.bind(globalScope) : null);
+    const cache = opts.cache || honoursShardCache;
     const filterGroups = doc.querySelectorAll('[data-honours-filters]');
+
     filterGroups.forEach((group) => {
       const targetId = group.getAttribute('data-honours-filters');
       const tbody = doc.querySelector(`[data-honours-tbody="${targetId}"]`);
       const countEl = doc.querySelector(`[data-honours-count="${targetId}"]`);
+      const totalEl = doc.querySelector(`[data-honours-total="${targetId}"]`);
+      const loadMoreBtn = doc.querySelector(`[data-honours-load-more="${targetId}"]`);
+      const loadMoreWrap = doc.querySelector(`[data-honours-load-more-wrap="${targetId}"]`);
       if (!tbody) return;
-      const rows = Array.from(tbody.querySelectorAll('tr[data-nation]'));
+
+      const staticRows = Array.from(tbody.querySelectorAll('tr[data-nation]'));
       const buttons = Array.from(group.querySelectorAll('button[data-filter-nation]'));
-      if (!rows.length || !buttons.length) return;
+      if (!staticRows.length || !buttons.length) return;
+
+      const shardUrl =
+        typeof tbody.getAttribute === 'function' ? tbody.getAttribute('data-honours-src') : null;
+      const pageSizeAttr =
+        typeof tbody.getAttribute === 'function'
+          ? Number(tbody.getAttribute('data-honours-page-size'))
+          : NaN;
+      const pageSize = Number.isFinite(pageSizeAttr) && pageSizeAttr > 0 ? pageSizeAttr : 50;
+      const langAttr =
+        typeof tbody.getAttribute === 'function' ? tbody.getAttribute('data-honours-lang') : '';
+      const isEs = (langAttr || doc.documentElement?.lang || 'en').toLowerCase().startsWith('es');
+
+      let selectedNation = 'ALL';
+      let visibleLimit = pageSize;
+      let renderedCount = staticRows.length;
+      let shardItems = null;
+      let shardHydrated = false;
+      let requestSeq = 0;
+
+      function updateChipButtons(activeBtn) {
+        buttons.forEach((b) => {
+          const active = b === activeBtn;
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          b.classList.toggle('bg-accent', active);
+          b.classList.toggle('text-black', active);
+          b.classList.toggle('border-accent', active);
+          b.classList.toggle('font-bold', active);
+          b.classList.toggle('bg-surface-container', !active);
+          b.classList.toggle('text-on-surface-variant', !active);
+          b.classList.toggle('border-white/10', !active);
+          b.classList.toggle('hover:text-on-background', !active);
+          b.classList.toggle('hover:border-white/25', !active);
+        });
+      }
+
+      function updateLoadMoreControl(remaining) {
+        const container = loadMoreWrap || loadMoreBtn;
+        if (!loadMoreBtn) return;
+        if (remaining > 0) {
+          const nextBatch = Math.min(pageSize, remaining);
+          loadMoreBtn.textContent = isEs ? `Mostrar ${nextBatch} más` : `Show ${nextBatch} more`;
+          if (container && container.classList) {
+            container.classList.remove('hidden');
+          }
+          if (loadMoreBtn.classList) {
+            loadMoreBtn.classList.remove('hidden');
+          }
+        } else {
+          if (container && container.classList) {
+            container.classList.add('hidden');
+          }
+          if (loadMoreBtn.classList) {
+            loadMoreBtn.classList.add('hidden');
+          }
+        }
+      }
+
+      function filterStaticRows(selected) {
+        let visible = 0;
+        staticRows.forEach((row) => {
+          const nat = row.getAttribute('data-nation') || '';
+          const show = selected === 'ALL' || nat === selected;
+          row.classList.toggle('hidden', !show);
+          if (show) visible += 1;
+        });
+        renderedCount = visible;
+        if (countEl) {
+          countEl.textContent = String(visible);
+        }
+        if (totalEl) {
+          totalEl.textContent = String(visible);
+        }
+        updateLoadMoreControl(0);
+      }
+
+      function renderShardWindow(items, { appendOnly = false } = {}) {
+        const filtered =
+          selectedNation === 'ALL'
+            ? items
+            : items.filter((item) => (item.nat || '') === selectedNation);
+        const targetCount = Math.min(visibleLimit, filtered.length);
+        const startIdx = appendOnly && renderedCount <= targetCount ? renderedCount : 0;
+
+        if (startIdx === 0) {
+          tbody.innerHTML = '';
+        }
+
+        const frag =
+          typeof doc.createDocumentFragment === 'function' ? doc.createDocumentFragment() : null;
+        for (let i = startIdx; i < targetCount; i += 1) {
+          const rowEl = createHonoursRowElement(doc, filtered[i], i + 1, isEs);
+          if (frag) {
+            frag.appendChild(rowEl);
+          } else {
+            tbody.appendChild(rowEl);
+          }
+        }
+        if (frag && targetCount > startIdx) {
+          tbody.appendChild(frag);
+        }
+
+        renderedCount = targetCount;
+        shardHydrated = true;
+        if (countEl) {
+          countEl.textContent = String(renderedCount);
+        }
+        if (totalEl) {
+          totalEl.textContent = String(filtered.length);
+        }
+        updateLoadMoreControl(Math.max(0, filtered.length - renderedCount));
+      }
+
+      function ensureShardThen(onReady, onFallback) {
+        if (shardItems) {
+          onReady(shardItems);
+          return Promise.resolve(shardItems);
+        }
+        const seq = ++requestSeq;
+        return fetchHonoursShard(shardUrl, fetchFn, cache).then((items) => {
+          if (seq !== requestSeq) return items;
+          if (!items) {
+            onFallback();
+            return null;
+          }
+          shardItems = items;
+          onReady(items);
+          return items;
+        });
+      }
 
       buttons.forEach((btn) => {
         btn.addEventListener('click', () => {
           const selected = btn.getAttribute('data-filter-nation') || 'ALL';
-          buttons.forEach((b) => {
-            const active = b === btn;
-            b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            b.classList.toggle('bg-accent', active);
-            b.classList.toggle('text-black', active);
-            b.classList.toggle('border-accent', active);
-            b.classList.toggle('font-bold', active);
-            b.classList.toggle('bg-surface-container', !active);
-            b.classList.toggle('text-on-surface-variant', !active);
-            b.classList.toggle('border-white/10', !active);
-            b.classList.toggle('hover:text-on-background', !active);
-            b.classList.toggle('hover:border-white/25', !active);
-          });
-          let visible = 0;
-          rows.forEach((row) => {
-            const nat = row.getAttribute('data-nation') || '';
-            const show = selected === 'ALL' || nat === selected;
-            row.classList.toggle('hidden', !show);
-            if (show) visible += 1;
-          });
-          if (countEl) {
-            countEl.textContent = String(visible);
+          selectedNation = selected;
+          visibleLimit = pageSize;
+          updateChipButtons(btn);
+
+          if (!shardUrl) {
+            filterStaticRows(selected);
+            return;
           }
+
+          ensureShardThen(
+            (items) => {
+              renderShardWindow(items, { appendOnly: false });
+            },
+            () => {
+              filterStaticRows(selected);
+            }
+          );
         });
       });
+
+      if (loadMoreBtn && shardUrl) {
+        loadMoreBtn.addEventListener('click', () => {
+          visibleLimit += pageSize;
+          const canAppend =
+            shardHydrated || (selectedNation === 'ALL' && renderedCount === staticRows.length);
+          ensureShardThen(
+            (items) => {
+              renderShardWindow(items, { appendOnly: canAppend });
+            },
+            () => {
+              updateLoadMoreControl(0);
+            }
+          );
+        });
+      }
     });
   }
 
