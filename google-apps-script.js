@@ -13834,15 +13834,15 @@ function handleGetDailyBenchmarks_(params) {
     });
   }
 
-  const rl = checkOpenChallengeRateLimit_('get_daily_benchmarks', params && params.participantId);
-  if (!rl.allowed) {
-    return buildOpenChallengeRateLimitResponse_(rl);
-  }
-
   const cacheKey = getDailyBenchmarkCacheKey_(gameId, puzzleNum);
   const cached = safeCacheGetJson_(cacheKey);
   if (cached && typeof cached === 'object' && cached.status === 'success') {
     return jsonResponse_(cached);
+  }
+
+  const rl = checkOpenChallengeRateLimit_('get_daily_benchmarks', params && params.participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
   }
 
   let matchedRecord = null;
@@ -17825,12 +17825,6 @@ function handleGetDailyLeaderboard_(params) {
         ? params.league
         : '';
   const hasLeagueParam = String(rawLeagueCode || '').trim() !== '';
-
-  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
-  if (!rl.allowed) {
-    return buildOpenChallengeRateLimitResponse_(rl);
-  }
-
   const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
 
   if (hasLeagueParam) {
@@ -17849,6 +17843,10 @@ function handleGetDailyLeaderboard_(params) {
   let fullSnapshot = null;
   let fromCache = true;
   if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
+    const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
+    if (!rl.allowed) {
+      return buildOpenChallengeRateLimitResponse_(rl);
+    }
     fromCache = false;
     fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
     cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
@@ -20136,6 +20134,10 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
         code: 'league_not_found',
         message: 'League not found',
       });
+    }
+    const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
+    if (!rl.allowed) {
+      return buildOpenChallengeRateLimitResponse_(rl);
     }
     fromCache = false;
     const membershipOut = {};
