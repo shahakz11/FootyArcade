@@ -740,9 +740,9 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             [("Besiktas", "Aston Villa"), ("Roma", "Besiktas"), ("Chelsea", "Roma")],
         )
 
-        # Verify all 72 league-pack transfer_destination JSON files respect cutoff and have no duplicate pairs
+        # Verify all 82 league-pack transfer_destination JSON files respect cutoff and have no duplicate pairs
         pack_files = sorted(glob.glob("games/league-packs/*/transfer_destination/*.json"))
-        self.assertEqual(len(pack_files), 72)
+        self.assertEqual(len(pack_files), 82)
         for fp in pack_files:
             with open(fp, encoding="utf-8") as f:
                 data = json.load(f)
