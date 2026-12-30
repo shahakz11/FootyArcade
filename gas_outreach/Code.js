@@ -8099,12 +8099,333 @@ function batchSendActiveTabOutreach(targetTabName, options) {
 
 const BOUNCE_EMAIL_TOKEN_REGEX =
   /[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
-const OPTOUT_KEYWORD_REGEX =
-  /\b(?:unsubscribe|opt[\s-]+(?:me|us)[\s-]+out|(?:please|want to|like to)[\s]+opt[\s-]+out|dar(?:me|nos)?[\s]+de[\s]+baja|desuscribir(?:me|nos)?|desinscribir(?:me|nos)?|no[\s,]+gracias|stop[\s]+(?:emailing|contacting|messaging|sending)|do[\s]+not[\s]+(?:contact|email)|don'?t[\s]+(?:contact|email)|remove[\s]+(?:me|us|my[\s]+email|our[\s]+email|this[\s]+address)|remove[\s]+(?:(?:me|us|my[\s]+email|our[\s]+email|this[\s]+email|this[\s]+address)[\s]+)?from[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list|emails?|outreach)|take[\s]+(?:me|us)[\s]+off[\s]+(?:your|the|this)[\s]+(?:list|mailing[\s]+list)|no[\s]+(?:me[\s]+|nos[\s]+)?(?:escriban|escribas|envien|envies|contacten|contactes)|(?:eliminar|quitar|borrar)(?:me|nos)?[\s]+de[\s]+(?:su|tu|la|esta)[\s]+lista|descadastr(?:ar|o|amento)|cancelar[\s]+(?:a[\s]+)?inscricao|cancelar[\s]+(?:o[\s]+)?recebimento|sair[\s]+da[\s]+lista|nao[\s]+(?:tenho|temos)[\s]+interesse|nao[\s]+(?:quero|queremos)[\s]+(?:mais[\s]+)?receber|nao[\s]+(?:me[\s]+|nos[\s]+)?(?:enviar|envie|enviem)|remov(?:er|a|am)(?:[\s-]+(?:me|nos))?[\s]+(?:(?:(?:o[\s]+)?(?:meu|nosso)|este|esse)[\s]+)?(?:e-?mail|endereco)|remov(?:er|a|am)(?:[\s-]+(?:me|nos))?[\s]+(?:(?:(?:o[\s]+)?(?:meu|nosso)|este|esse)[\s]+(?:e-?mail|endereco)[\s]+)?(?:da|de[\s]+(?:sua|esta|vossa))[\s]+lista)\b/i;
-const OPTOUT_STANDALONE_REGEX =
-  /^[\s"'¡!.,;:-]*(?:baja|stop|opt[\s-]?out|cancelar|descadastrar|remover|parar)[\s"'!.,;:-]*$/i;
-const AUTO_RESPONDER_SUBJECT_REGEX =
-  /\b(?:out of (?:the )?office|ooo|automatic reply|auto[\s-]?reply|auto[\s-]?response|automated (?:reply|response)|vacation reply|away from (?:the )?office|fuera de (?:la )?oficina|respuesta automatica|auto[\s-]?respuesta|ausente de la oficina|mensaje automatico|fora do escritorio|resposta automatica|ausencia temporaria|ausente do escritorio|mensagem automatica)\b/i;
+
+/**
+ * Single declarative inbound-monitoring registry keyed by outreach locale ('en', 'es', 'pt').
+ * All runtime matchers for opt-out detection, auto-responder filtering, quoted-reply stripping,
+ * and localized bounce parsing are compiled from this registry so adding or updating a locale
+ * cannot drift across scanners.
+ */
+const OUTREACH_LOCALE_MONITORING_REGISTRY = Object.freeze({
+  en: Object.freeze({
+    tabName: OUTREACH_TAB_EN,
+    optOutPhrases: Object.freeze([
+      'unsubscribe',
+      'opt[\\s-]+(?:me|us)[\\s-]+out',
+      '(?:please|want to|like to)[\\s]+opt[\\s-]+out',
+      'stop[\\s]+(?:emailing|contacting|messaging|sending)',
+      'do[\\s]+not[\\s]+(?:contact|email)',
+      "don'?t[\\s]+(?:contact|email)",
+      'remove[\\s]+(?:me|us|my[\\s]+email|our[\\s]+email|this[\\s]+address)',
+      'remove[\\s]+(?:(?:me|us|my[\\s]+email|our[\\s]+email|this[\\s]+email|this[\\s]+address)[\\s]+)?from[\\s]+(?:your|the|this)[\\s]+(?:list|mailing[\\s]+list|emails?|outreach)',
+      'take[\\s]+(?:me|us)[\\s]+off[\\s]+(?:your|the|this)[\\s]+(?:list|mailing[\\s]+list)',
+    ]),
+    optOutStandaloneWords: Object.freeze(['stop', 'opt[\\s-]?out']),
+    autoResponderSubjects: Object.freeze([
+      'out of (?:the )?office',
+      'ooo',
+      'automatic reply',
+      'auto[\\s-]?reply',
+      'auto[\\s-]?response',
+      'automated (?:reply|response)',
+      'vacation reply',
+      'away from (?:the )?office',
+    ]),
+    replyAttribution: Object.freeze({ lead: 'On', verb: 'wrote' }),
+    forwardedSeparators: Object.freeze(['Original Message', 'Forwarded message']),
+    inlineHeaderFromLabels: Object.freeze(['From']),
+    inlineHeaderFieldLabels: Object.freeze(['Sent', 'Date', 'To', 'Subject']),
+    complianceFooters: Object.freeze([OUTREACH_OPTOUT_EN, OUTREACH_PRIVACY_EN]),
+    postalAddressPrefix: 'Mailing address:',
+    postalAddressPrefixPattern: 'Mailing address',
+    bounceReasonPrefixes: Object.freeze([
+      'The response from the remote server was:',
+      'The response was:',
+    ]),
+    bounceFailureSubjectMarkers: Object.freeze([
+      'delivery status notification (failure)',
+      'undelivered mail returned to sender',
+      'mail delivery failed',
+      'address not found',
+      'undeliverable',
+      'returned mail',
+      'delivery failure',
+      'failure notice',
+      'message not delivered',
+    ]),
+    bounceFailureBodyMarkers: Object.freeze([
+      'the response from the remote server was:',
+      'the response was:',
+      "because the address couldn't be found",
+      'delivery status notification (failure)',
+      'undelivered mail returned to sender',
+      'mail delivery failed',
+      'delivery failed',
+      'delivery incomplete',
+      'undeliverable',
+      'address not found',
+      'address could not be reached',
+      'user unknown',
+      'no such user',
+      'mailbox unavailable',
+      'mailbox full',
+      'temporary failure',
+      'temporary deferral',
+    ]),
+  }),
+  es: Object.freeze({
+    tabName: OUTREACH_TAB_ES,
+    optOutPhrases: Object.freeze([
+      'dar(?:me|nos)?[\\s]+de[\\s]+baja',
+      'desuscribir(?:me|nos)?',
+      'desinscribir(?:me|nos)?',
+      'no[\\s,]+gracias',
+      'no[\\s]+(?:me[\\s]+|nos[\\s]+)?(?:escriban|escribas|envien|envies|contacten|contactes)',
+      '(?:eliminar|quitar|borrar)(?:me|nos)?[\\s]+de[\\s]+(?:su|tu|la|esta)[\\s]+lista',
+    ]),
+    optOutStandaloneWords: Object.freeze(['baja']),
+    autoResponderSubjects: Object.freeze([
+      'fuera de (?:la )?oficina',
+      'respuesta automatica',
+      'auto[\\s-]?respuesta',
+      'ausente de la oficina',
+      'mensaje automatico',
+    ]),
+    replyAttribution: Object.freeze({ lead: 'El', verb: 'escribi[oó]' }),
+    forwardedSeparators: Object.freeze(['Mensaje original', 'Mensaje reenviado']),
+    inlineHeaderFromLabels: Object.freeze(['De']),
+    inlineHeaderFieldLabels: Object.freeze(['Enviado', 'Fecha', 'Para', 'Asunto']),
+    complianceFooters: Object.freeze([OUTREACH_OPTOUT_ES, OUTREACH_PRIVACY_ES]),
+    postalAddressPrefix: 'Dirección postal:',
+    postalAddressPrefixPattern: 'Direcci[oó]n postal',
+    bounceReasonPrefixes: Object.freeze([
+      'La respuesta del servidor remoto fue:',
+      'La respuesta fue:',
+    ]),
+    bounceFailureSubjectMarkers: Object.freeze([
+      'no se ha podido entregar',
+      'no se pudo entregar',
+      'no se puede entregar',
+      'error en la entrega',
+      'fallo en la entrega',
+      'notificacion de estado de entrega',
+      'correo no entregado',
+    ]),
+    bounceFailureBodyMarkers: Object.freeze([
+      'la respuesta del servidor remoto fue:',
+      'la respuesta fue:',
+      'no se ha podido entregar',
+      'no se pudo entregar',
+      'no se puede entregar',
+      'error en la entrega',
+      'fallo en la entrega',
+      'buzon no encontrado',
+    ]),
+  }),
+  pt: Object.freeze({
+    tabName: OUTREACH_TAB_PT,
+    optOutPhrases: Object.freeze([
+      'descadastr(?:ar|e|em|o|amento)',
+      'cancelar[\\s]+(?:a[\\s]+)?inscricao',
+      'cancelar[\\s]+(?:o[\\s]+)?recebimento',
+      'sair[\\s]+da[\\s]+lista',
+      'nao[\\s]+(?:tenho|temos)[\\s]+interesse',
+      'nao[\\s]+(?:quero|queremos)[\\s]+(?:mais[\\s]+)?receber',
+      'nao[\\s]+(?:me[\\s]+|nos[\\s]+)?(?:enviar|envie|enviem)',
+      'nao[\\s]+(?:entre|entrem|entrar)[\\s]+em[\\s]+contato',
+      'nao[\\s,]+obrigad[oa]',
+      '(?:remov(?:er|a|am)|retir(?:ar|e|em))(?:[\\s-]+(?:me|nos))?[\\s]+(?:(?:(?:o[\\s]+)?(?:meu|nosso)|este|esse)[\\s]+)?(?:e-?mail|endereco)',
+      '(?:remov(?:er|a|am)|retir(?:ar|e|em))(?:[\\s-]+(?:me|nos))?[\\s]+(?:(?:(?:o[\\s]+)?(?:meu|nosso)|este|esse)[\\s]+(?:e-?mail|endereco)[\\s]+)?(?:da|desta|de[\\s]+(?:sua|esta|vossa))[\\s]+lista',
+    ]),
+    optOutStandaloneWords: Object.freeze([
+      'cancelar',
+      'descadastrar',
+      'descadastre',
+      'remover',
+      'parar',
+    ]),
+    autoResponderSubjects: Object.freeze([
+      'fora do escritorio',
+      'ausente do escritorio',
+      'resposta automatica',
+      'mensagem automatica',
+      'aviso de ferias',
+      'em ferias',
+      'ausencia temporaria',
+    ]),
+    replyAttribution: Object.freeze({ lead: 'Em', verb: 'escreveu' }),
+    forwardedSeparators: Object.freeze(['Mensagem original', 'Mensagem encaminhada']),
+    inlineHeaderFromLabels: Object.freeze(['De']),
+    inlineHeaderFieldLabels: Object.freeze([
+      'Enviada em',
+      'Enviado em',
+      'Enviado',
+      'Data',
+      'Para',
+      'Assunto',
+    ]),
+    complianceFooters: Object.freeze([OUTREACH_OPTOUT_PT, OUTREACH_PRIVACY_PT]),
+    postalAddressPrefix: 'Endereço postal:',
+    postalAddressPrefixPattern: 'Endere[cç]o postal',
+    bounceReasonPrefixes: Object.freeze(['A resposta do servidor remoto foi:', 'A resposta foi:']),
+    bounceFailureSubjectMarkers: Object.freeze([
+      'falha na entrega',
+      'nao foi possivel entregar',
+      'mensagem nao entregue',
+      'erro na entrega',
+      'notificacao de status de entrega',
+      'entrega falhou',
+      'email nao entregue',
+    ]),
+    bounceFailureBodyMarkers: Object.freeze([
+      'a resposta do servidor remoto foi:',
+      'a resposta foi:',
+      'falha na entrega',
+      'nao foi possivel entregar',
+      'mensagem nao entregue',
+      'erro na entrega',
+      'endereco nao encontrado',
+      'caixa postal nao encontrada',
+    ]),
+  }),
+});
+
+/**
+ * Compiles all inbound monitoring matchers from OUTREACH_LOCALE_MONITORING_REGISTRY.
+ */
+function buildOutreachMonitoringMatchers_(registry) {
+  const locales = Object.keys(registry);
+  const dedupePreserveOrder = (items) => {
+    const seen = Object.create(null);
+    const out = [];
+    for (let i = 0; i < items.length; i++) {
+      const val = items[i];
+      if (val && !seen[val]) {
+        seen[val] = true;
+        out.push(val);
+      }
+    }
+    return out;
+  };
+
+  const optOutPhrases = [];
+  const optOutStandaloneWords = [];
+  const autoResponderSubjects = [];
+  const replyAttributionSingleLineRegexes = [];
+  const replyAttributionLeads = [];
+  const replyAttributionVerbs = [];
+  const forwardedSeparators = [];
+  const inlineHeaderFromLabels = [];
+  const inlineHeaderFieldLabels = [];
+  const complianceFooters = [];
+  const postalAddressPrefixes = [];
+  const postalAddressPrefixPatterns = [];
+  const bounceReasonPrefixRegexes = [];
+  const bounceFailureSubjectMarkers = [];
+  const bounceFailureBodyMarkers = [];
+
+  for (let i = 0; i < locales.length; i++) {
+    const cfg = registry[locales[i]];
+    if (!cfg) continue;
+    (cfg.optOutPhrases || []).forEach((p) => optOutPhrases.push(p));
+    (cfg.optOutStandaloneWords || []).forEach((w) => optOutStandaloneWords.push(w));
+    (cfg.autoResponderSubjects || []).forEach((s) => autoResponderSubjects.push(s));
+    if (cfg.replyAttribution && cfg.replyAttribution.lead && cfg.replyAttribution.verb) {
+      replyAttributionSingleLineRegexes.push(
+        new RegExp(
+          '^' + cfg.replyAttribution.lead + '\\s+.+' + cfg.replyAttribution.verb + ':\\s*$',
+          'i'
+        )
+      );
+      replyAttributionLeads.push(cfg.replyAttribution.lead);
+      replyAttributionVerbs.push(cfg.replyAttribution.verb);
+    }
+    (cfg.forwardedSeparators || []).forEach((sep) => forwardedSeparators.push(escapeRegex(sep)));
+    (cfg.inlineHeaderFromLabels || []).forEach((lbl) =>
+      inlineHeaderFromLabels.push(escapeRegex(lbl))
+    );
+    (cfg.inlineHeaderFieldLabels || []).forEach((lbl) =>
+      inlineHeaderFieldLabels.push(escapeRegex(lbl))
+    );
+    (cfg.complianceFooters || []).forEach((footer) => complianceFooters.push(footer));
+    if (cfg.postalAddressPrefix) {
+      postalAddressPrefixes.push(cfg.postalAddressPrefix);
+    }
+    if (cfg.postalAddressPrefixPattern) {
+      postalAddressPrefixPatterns.push(cfg.postalAddressPrefixPattern);
+    }
+    (cfg.bounceReasonPrefixes || []).forEach((prefix) => {
+      bounceReasonPrefixRegexes.push(new RegExp(escapeRegex(prefix) + '\\s*([^\\n\\r]+)', 'i'));
+    });
+    (cfg.bounceFailureSubjectMarkers || []).forEach((m) =>
+      bounceFailureSubjectMarkers.push(escapeRegex(m))
+    );
+    (cfg.bounceFailureBodyMarkers || []).forEach((m) =>
+      bounceFailureBodyMarkers.push(escapeRegex(m))
+    );
+  }
+
+  const uniqueFieldLabels = dedupePreserveOrder(inlineHeaderFieldLabels).sort(
+    (a, b) => b.length - a.length
+  );
+
+  return Object.freeze({
+    optOutKeywordRegex: new RegExp(
+      '\\b(?:' + dedupePreserveOrder(optOutPhrases).join('|') + ')\\b',
+      'i'
+    ),
+    optOutStandaloneRegex: new RegExp(
+      '^[\\s"\'¡!.,;:-]*(?:' +
+        dedupePreserveOrder(optOutStandaloneWords).join('|') +
+        ')[\\s"\'!.,;:-]*$',
+      'i'
+    ),
+    autoResponderSubjectRegex: new RegExp(
+      '\\b(?:' + dedupePreserveOrder(autoResponderSubjects).join('|') + ')\\b',
+      'i'
+    ),
+    replyAttributionSingleLineRegexes: Object.freeze(replyAttributionSingleLineRegexes),
+    replyAttributionLeadRegex: new RegExp(
+      '^(?:' + dedupePreserveOrder(replyAttributionLeads).join('|') + ')\\s+',
+      'i'
+    ),
+    replyAttributionVerbRegex: new RegExp(
+      '(?:' + dedupePreserveOrder(replyAttributionVerbs).join('|') + '):\\s*$',
+      'i'
+    ),
+    forwardedSeparatorRegex: new RegExp(
+      '^-{2,}\\s*(?:' + dedupePreserveOrder(forwardedSeparators).join('|') + ')\\s*-{2,}\\s*$',
+      'i'
+    ),
+    inlineHeaderFromRegex: new RegExp(
+      '^(?:' + dedupePreserveOrder(inlineHeaderFromLabels).join('|') + '):\\s*.+$',
+      'i'
+    ),
+    inlineHeaderFieldRegex: new RegExp('^(?:' + uniqueFieldLabels.join('|') + '):\\s*', 'i'),
+    complianceFooters: Object.freeze(dedupePreserveOrder(complianceFooters)),
+    postalAddressPrefixes: Object.freeze(dedupePreserveOrder(postalAddressPrefixes)),
+    postalAddressLineRegex: new RegExp(
+      '^(?:' + dedupePreserveOrder(postalAddressPrefixPatterns).join('|') + '):\\s*[^\\n]*$',
+      'gim'
+    ),
+    bounceReasonPrefixRegexes: Object.freeze(bounceReasonPrefixRegexes),
+    bounceFailureSubjectRegex: new RegExp(
+      '(?:' + dedupePreserveOrder(bounceFailureSubjectMarkers).join('|') + ')',
+      'i'
+    ),
+    bounceFailureBodyRegex: new RegExp(
+      '(?:' + dedupePreserveOrder(bounceFailureBodyMarkers).join('|') + ')',
+      'i'
+    ),
+  });
+}
+
+const OUTREACH_MONITORING_MATCHERS = buildOutreachMonitoringMatchers_(
+  OUTREACH_LOCALE_MONITORING_REGISTRY
+);
+const OPTOUT_KEYWORD_REGEX = OUTREACH_MONITORING_MATCHERS.optOutKeywordRegex;
+const OPTOUT_STANDALONE_REGEX = OUTREACH_MONITORING_MATCHERS.optOutStandaloneRegex;
+const AUTO_RESPONDER_SUBJECT_REGEX = OUTREACH_MONITORING_MATCHERS.autoResponderSubjectRegex;
 
 /**
  * Paginates GmailApp.search(query, start, pageSize) up to a bounded thread cap
@@ -8369,26 +8690,31 @@ function getOutreachSenderEmail() {
 }
 
 /**
- * Strips quoted reply lines, reply attribution headers (EN/ES/Outlook), and our own
+ * Strips quoted reply lines, reply attribution headers (EN/ES/PT/Outlook), and our own
  * outreach opt-out footers so quoted text never triggers false opt-out or bounce matches.
  */
 function stripQuotedReplyLines(rawBody) {
   if (!rawBody) return '';
   const lines = String(rawBody).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
   const kept = [];
+  const singleLineAttributionRegexes =
+    OUTREACH_MONITORING_MATCHERS.replyAttributionSingleLineRegexes;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimmed = line.trim();
 
     // Stop at standard reply attribution headers (single-line or wrapped onto next line)
+    let isAttributionHeader = false;
+    for (let r = 0; r < singleLineAttributionRegexes.length; r++) {
+      if (singleLineAttributionRegexes[r].test(trimmed)) {
+        isAttributionHeader = true;
+        break;
+      }
+    }
     if (
-      /^On\s+.+wrote:\s*$/i.test(trimmed) ||
-      /^El\s+.+escribi[oó]:\s*$/i.test(trimmed) ||
-      /^Em\s+.+escreveu:\s*$/i.test(trimmed) ||
-      /^-{2,}\s*(?:Original Message|Forwarded message|Mensaje original|Mensaje reenviado|Mensagem original|Mensagem encaminhada)\s*-{2,}\s*$/i.test(
-        trimmed
-      ) ||
+      isAttributionHeader ||
+      OUTREACH_MONITORING_MATCHERS.forwardedSeparatorRegex.test(trimmed) ||
       /^_{5,}\s*$/.test(trimmed)
     ) {
       break;
@@ -8396,19 +8722,17 @@ function stripQuotedReplyLines(rawBody) {
 
     if (
       i + 1 < lines.length &&
-      /^(?:On|El|Em)\s+/i.test(trimmed) &&
-      /(?:wrote|escribi[oó]|escreveu):\s*$/i.test(lines[i + 1].trim())
+      OUTREACH_MONITORING_MATCHERS.replyAttributionLeadRegex.test(trimmed) &&
+      OUTREACH_MONITORING_MATCHERS.replyAttributionVerbRegex.test(lines[i + 1].trim())
     ) {
       break;
     }
 
-    // Stop at Outlook / Apple Mail inline header block (From:/De: followed by Sent:/Date:/To:/Subject:)
+    // Stop at Outlook / Apple Mail inline header block (From:/De: followed by Sent:/Enviada em:/Date:/Data:/To:/Subject:/Assunto:)
     if (
-      /^(?:From|De):\s*.+$/i.test(trimmed) &&
+      OUTREACH_MONITORING_MATCHERS.inlineHeaderFromRegex.test(trimmed) &&
       i + 1 < lines.length &&
-      /^(?:Sent|Enviado|Date|Fecha|Data|To|Para|Subject|Asunto|Assunto):\s*/i.test(
-        lines[i + 1].trim()
-      )
+      OUTREACH_MONITORING_MATCHERS.inlineHeaderFieldRegex.test(lines[i + 1].trim())
     ) {
       break;
     }
@@ -8424,29 +8748,21 @@ function stripQuotedReplyLines(rawBody) {
   let cleaned = kept.join('\n');
 
   // Defense-in-depth: strip our own literal opt-out, privacy, and postal-address footers if pasted unquoted
-  const complianceFooters = [
-    OUTREACH_OPTOUT_EN,
-    OUTREACH_OPTOUT_ES,
-    OUTREACH_OPTOUT_PT,
-    OUTREACH_PRIVACY_EN,
-    OUTREACH_PRIVACY_ES,
-    OUTREACH_PRIVACY_PT,
-  ];
+  const complianceFooters = OUTREACH_MONITORING_MATCHERS.complianceFooters.slice();
   const configuredAddress = getConfiguredStringProperty(POSTAL_ADDRESS_PROPERTY);
   if (configuredAddress) {
-    complianceFooters.push('Mailing address: ' + configuredAddress);
-    complianceFooters.push('Dirección postal: ' + configuredAddress);
-    complianceFooters.push('Endereço postal: ' + configuredAddress);
+    for (let p = 0; p < OUTREACH_MONITORING_MATCHERS.postalAddressPrefixes.length; p++) {
+      complianceFooters.push(
+        OUTREACH_MONITORING_MATCHERS.postalAddressPrefixes[p] + ' ' + configuredAddress
+      );
+    }
     complianceFooters.push(configuredAddress);
   }
   for (let f = 0; f < complianceFooters.length; f++) {
     const footerRegex = new RegExp(escapeRegex(complianceFooters[f]), 'gi');
     cleaned = cleaned.replace(footerRegex, '');
   }
-  cleaned = cleaned.replace(
-    /^(?:Mailing address|Direcci[oó]n postal|Endere[cç]o postal):\s*[^\n]*$/gim,
-    ''
-  );
+  cleaned = cleaned.replace(OUTREACH_MONITORING_MATCHERS.postalAddressLineRegex, '');
 
   return cleaned.trim();
 }
@@ -8585,17 +8901,21 @@ function classifyBounceSeverity(msg, rawBody) {
 }
 
 /**
- * Extracts a concise failure reason snippet from a DSN message body or Diagnostic-Code header.
+ * Extracts a concise failure reason snippet from a DSN message body or Diagnostic-Code header
+ * using localized EN/ES/PT remote server prefixes compiled from OUTREACH_LOCALE_MONITORING_REGISTRY.
  */
 function extractBounceFailureReason(msg, rawBody, severity) {
   const text = String(rawBody || '');
-  const match =
-    text.match(/The response from the remote server was:\s*([^\n\r]+)/i) ||
-    text.match(/La respuesta del servidor remoto fue:\s*([^\n\r]+)/i) ||
-    text.match(/Diagnostic-Code\s*:\s*(?:smtp\s*;\s*)?([^\n\r]+)/i) ||
-    text.match(/because the address couldn't be found/i);
-  if (match && match[1]) {
-    return match[1].trim().substring(0, 140);
+  const prefixRegexes = OUTREACH_MONITORING_MATCHERS.bounceReasonPrefixRegexes;
+  for (let i = 0; i < prefixRegexes.length; i++) {
+    const prefixMatch = text.match(prefixRegexes[i]);
+    if (prefixMatch && prefixMatch[1]) {
+      return prefixMatch[1].trim().substring(0, 140);
+    }
+  }
+  const diagMatch = text.match(/Diagnostic-Code\s*:\s*(?:smtp\s*;\s*)?([^\n\r]+)/i);
+  if (diagMatch && diagMatch[1]) {
+    return diagMatch[1].trim().substring(0, 140);
   }
   if (typeof msg.getHeader === 'function') {
     const diagHeader = String(msg.getHeader('Diagnostic-Code') || '').trim();
@@ -8824,16 +9144,58 @@ function scanRepliesAndOptOuts(startTimeMs, pipelineSnapshot) {
 }
 
 /**
- * Returns true if a GmailMessage carries structured RFC 3464 DSN headers.
+ * Returns true if a GmailMessage is an explicit RFC 3464 delivery success / relay confirmation
+ * (Status: 2.x.x or Action: delivered/relayed/expanded without any 4xx/5xx failure indicators).
+ */
+function isDeliverySuccessNotification_(msg) {
+  if (!msg || typeof msg !== 'object') return false;
+  let hasSuccessStatus = false;
+  let hasFailureStatus = false;
+  let hasSuccessAction = false;
+  let hasFailureAction = false;
+
+  if (typeof msg.getHeader === 'function') {
+    const statusHeader = String(msg.getHeader('Status') || '').trim();
+    if (/^2\.\d+\.\d+/.test(statusHeader)) hasSuccessStatus = true;
+    if (/^[45]\.\d+\.\d+/.test(statusHeader)) hasFailureStatus = true;
+
+    const actionHeader = String(msg.getHeader('Action') || '')
+      .trim()
+      .toLowerCase();
+    if (/^(?:delivered|relayed|expanded)$/.test(actionHeader)) hasSuccessAction = true;
+    if (/^(?:failed|delayed)$/.test(actionHeader)) hasFailureAction = true;
+  }
+
+  if (typeof msg.getRawContent === 'function') {
+    const rawContent = String(msg.getRawContent() || '');
+    if (/^Status\s*:\s*2\.\d+\.\d+/im.test(rawContent)) hasSuccessStatus = true;
+    if (/^Status\s*:\s*[45]\.\d+\.\d+/im.test(rawContent)) hasFailureStatus = true;
+    if (/^Action\s*:\s*(?:delivered|relayed|expanded)\b/im.test(rawContent)) {
+      hasSuccessAction = true;
+    }
+    if (/^Action\s*:\s*(?:failed|delayed)\b/im.test(rawContent)) {
+      hasFailureAction = true;
+    }
+  }
+
+  if (hasFailureStatus || hasFailureAction) return false;
+  return hasSuccessStatus || hasSuccessAction;
+}
+
+/**
+ * Returns true if a GmailMessage carries structured RFC 3464 failure/delay DSN headers.
  */
 function hasStructuredDsnHeaders_(msg) {
   if (!msg || typeof msg !== 'object') return false;
+  if (isDeliverySuccessNotification_(msg)) return false;
+
   if (typeof msg.getHeader === 'function') {
+    const statusHeader = String(msg.getHeader('Status') || '').trim();
     if (
       msg.getHeader('Final-Recipient') ||
       msg.getHeader('Original-Recipient') ||
       msg.getHeader('X-Failed-Recipients') ||
-      msg.getHeader('Status') ||
+      /^[45]\.\d+\.\d+/.test(statusHeader) ||
       msg.getHeader('Diagnostic-Code')
     ) {
       return true;
@@ -8842,8 +9204,39 @@ function hasStructuredDsnHeaders_(msg) {
   if (typeof msg.getRawContent === 'function') {
     const rawContent = String(msg.getRawContent() || '');
     if (
-      /^(?:Final-Recipient|Original-Recipient|X-Failed-Recipients|Status|Diagnostic-Code)\s*:\s*[^\r\n]+/im.test(
+      /^(?:Final-Recipient|Original-Recipient|X-Failed-Recipients|Diagnostic-Code)\s*:\s*[^\r\n]+/im.test(
         rawContent
+      ) ||
+      /^Status\s*:\s*[45]\.\d+\.\d+/im.test(rawContent)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true if a GmailMessage carries a localized EN/ES/PT bounce failure subject
+ * or plain-text body marker from OUTREACH_LOCALE_MONITORING_REGISTRY.
+ */
+function hasLocalizedBounceFailureMarker_(msg) {
+  if (!msg || typeof msg !== 'object') return false;
+  const subject =
+    typeof msg.getSubject === 'function'
+      ? String(msg.getSubject() || '')
+      : getMessageHeader(msg, 'Subject');
+  if (
+    subject &&
+    OUTREACH_MONITORING_MATCHERS.bounceFailureSubjectRegex.test(normalizeForKeywordMatch(subject))
+  ) {
+    return true;
+  }
+  if (typeof msg.getPlainBody === 'function') {
+    const strippedBody = stripQuotedReplyLines(msg.getPlainBody());
+    if (
+      strippedBody &&
+      OUTREACH_MONITORING_MATCHERS.bounceFailureBodyRegex.test(
+        normalizeForKeywordMatch(strippedBody)
       )
     ) {
       return true;
@@ -8854,19 +9247,27 @@ function hasStructuredDsnHeaders_(msg) {
 
 /**
  * Returns true only for non-draft delivery failure notifications from mailer-daemon@
- * or postmaster@ senders (or messages with structured DSN headers / legacy body-only fixtures
- * when no sender header is present).
+ * or postmaster@ senders gated on RFC 3464 DSN headers or localized EN/ES/PT failure
+ * subject/body markers (or messages with structured DSN headers / legacy body-only fixtures
+ * when no sender header is present). Rejects non-failure postmaster messages such as
+ * DMARC reports and delivery confirmations.
  */
 function isBounceNotificationMessage(msg) {
   if (!msg || typeof msg !== 'object') return false;
   if (typeof msg.isDraft === 'function' && msg.isDraft()) {
     return false;
   }
+  if (isDeliverySuccessNotification_(msg)) {
+    return false;
+  }
   const hasGetFrom = typeof msg.getFrom === 'function';
   const fromRaw = hasGetFrom ? String(msg.getFrom() || '').trim() : getMessageHeader(msg, 'From');
   const fromEmail = extractEmailAddress(fromRaw);
   if (fromEmail) {
-    return /^(?:mailer-daemon|postmaster)@/i.test(fromEmail);
+    if (!/^(?:mailer-daemon|postmaster)@/i.test(fromEmail)) {
+      return false;
+    }
+    return hasStructuredDsnHeaders_(msg) || hasLocalizedBounceFailureMarker_(msg);
   }
   if (fromRaw) {
     return false;
@@ -8874,13 +9275,14 @@ function isBounceNotificationMessage(msg) {
   if (hasStructuredDsnHeaders_(msg)) {
     return true;
   }
-  return !hasGetFrom;
+  return !hasGetFrom && hasLocalizedBounceFailureMarker_(msg);
 }
 
 /**
  * 🔍 AUTOMATED BOUNCE DETECTION:
- * Paginates Gmail inbox for Delivery Status Notifications (Failure),
- * distinguishes 5xx hard bounces from 4xx transient soft bounces,
+ * Paginates Gmail inbox for protocol-first Delivery Status Notifications from
+ * mailer-daemon / postmaster, gates each message on RFC 3464 DSN headers or localized
+ * EN/ES/PT failure markers, distinguishes 5xx hard bounces from 4xx transient soft bounces,
  * protects terminal statuses (UNSUBSCRIBED, FALLBACK_SENT, REPLIED, BOUNCED),
  * and updates the Sheet accordingly.
  */
@@ -8892,11 +9294,10 @@ function detectAndMarkBounces(startTimeMs, pipelineSnapshot) {
   let totalBouncedFound = 0;
   let totalSoftBounces = 0;
 
-  // Search recent English, Spanish, Portuguese, Exchange, M365, and Proofpoint failure notices (past 14 days)
-  const query =
-    '(from:mailer-daemon OR from:postmaster) ' +
-    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega" OR "Falha na entrega" OR "Não foi possível entregar" OR "Nao foi possivel entregar" OR "Mensagem não entregue" OR "Erro na entrega") ' +
-    'newer_than:14d';
+  // Protocol-first search for recent mailer-daemon / postmaster notices (past 14 days);
+  // per-message gating in isBounceNotificationMessage enforces RFC 3464 DSN headers or
+  // localized EN/ES/PT failure markers while rejecting DMARC reports & delivery confirmations.
+  const query = '(from:mailer-daemon OR from:postmaster) newer_than:14d';
   const threads = paginateGmailSearch(query, effectiveStartTimeMs);
 
   if (threads.length === 0) {
