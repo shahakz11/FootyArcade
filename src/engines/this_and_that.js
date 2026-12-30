@@ -1108,7 +1108,7 @@ FootyUI.bootGamePermalink(
           manuallyRevealed.delete(targetIndex);
         }
 
-        revealPlayerCard(targetIndex, playerName, true);
+        revealPlayerCard(targetIndex, playerName, true, null, { isNew: true });
         if (isNewGuess) {
           score++;
           document.getElementById('found-count').textContent = score;
@@ -1312,7 +1312,7 @@ FootyUI.bootGamePermalink(
               boardExhausted,
             })
           : null;
-        revealPlayerCard(match.index, match.name, true, pnpRes?.owner || null);
+        revealPlayerCard(match.index, match.name, true, pnpRes?.owner || null, { isNew: true });
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
             guess: match.name,
@@ -1408,7 +1408,7 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function revealPlayerCard(index, name, isCorrect, owner = null) {
+    function revealPlayerCard(index, name, isCorrect, owner = null, { isNew = false } = {}) {
       const card = document.getElementById(`answer-card-${index}`);
       if (!card) return;
 
@@ -1459,6 +1459,9 @@ FootyUI.bootGamePermalink(
       if (isCorrect) {
         card.classList.remove('border-white/10');
         card.classList.add('correct-card-glow', 'bg-correct/10');
+        if (isNew) {
+          card.classList.add('fa-reveal-slot', 'fa-reveal-glow');
+        }
         if (owner) {
           FootyEngineKit.applySlotOwnerClass?.(card, owner);
         }

@@ -253,6 +253,7 @@ FootyUI.bootGamePermalink(
 
     // Session State
     let activeStepIndex = 0;
+    let newlySolvedStepIdx = null;
     let guessedPlayers = []; // player names already used
     let stepRecords = []; // { step: 0, won: bool, guessed: name, skipped: bool }
     let gameOver = false;
@@ -553,8 +554,11 @@ FootyUI.bootGamePermalink(
             : 'border-correct/40 bg-surface/80';
         }
 
+        const isNewlySolved = newlySolvedStepIdx === idx && isPassed && !isSkipped;
         const card = document.createElement('div');
-        card.className = `p-4 sm:p-5 rounded-2xl border transition-all duration-300 relative z-10 ${cardBorderClass}`;
+        card.className = `p-4 sm:p-5 rounded-2xl border transition-all duration-300 relative z-10 ${cardBorderClass}${
+          isNewlySolved ? ' fa-reveal-slot fa-reveal-glow' : ''
+        }`;
         if (isPassed && rec && !isSkipped && rec.pnpOwner) {
           FootyEngineKit.applySlotOwnerClass?.(card, rec.pnpOwner);
         }
@@ -694,6 +698,7 @@ FootyUI.bootGamePermalink(
 
         container.appendChild(card);
       });
+      newlySolvedStepIdx = null;
     }
 
     function updateActiveStepPanel({ focusInput = false } = {}) {
@@ -1014,6 +1019,7 @@ FootyUI.bootGamePermalink(
         }
         const wrongElSolved = document.getElementById('wrong-count');
         if (wrongElSolved) wrongElSolved.textContent = '0';
+        newlySolvedStepIdx = activeStepIndex;
         activeStepIndex++;
 
         if (activeStepIndex >= activeGameData.total_steps) {
@@ -1186,6 +1192,7 @@ FootyUI.bootGamePermalink(
           'success'
         );
 
+        newlySolvedStepIdx = activeStepIndex;
         activeStepIndex++;
         if (activeStepIndex >= activeGameData.total_steps) {
           renderLadderUI();

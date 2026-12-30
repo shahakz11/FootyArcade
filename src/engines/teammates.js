@@ -88,6 +88,7 @@ FootyUI.bootGamePermalink(
 
     // Session State
     let currentRoundIdx = 0; // 0 .. 9
+    let newlySolvedRoundIdx = null;
     let roundResults = []; // [{ round, name, peak_value_eur, shared_clubs, status: 'guessed'|'skipped', hintUsed }]
     let currentRoundHintRevealed = false;
     let currentRoundNatHintRevealed = false;
@@ -463,6 +464,9 @@ FootyUI.bootGamePermalink(
         let cls = 'h-2.5 rounded-full transition-all ';
         if (res && res.status === 'guessed') {
           cls += 'bg-correct shadow-[0_0_8px_rgba(34,197,94,0.5)]';
+          if (i === newlySolvedRoundIdx) {
+            cls += ' fa-reveal-slot fa-reveal-glow';
+          }
         } else if (res && res.status === 'skipped') {
           cls += 'bg-error/70';
         } else if (!gameOver && i === currentRoundIdx) {
@@ -510,6 +514,7 @@ FootyUI.bootGamePermalink(
           else modalBtn.classList.remove('hidden');
         }
         renderInlineSummary();
+        newlySolvedRoundIdx = null;
         return;
       }
 
@@ -576,6 +581,7 @@ FootyUI.bootGamePermalink(
       // Wrong guesses for current round
       renderRoundWrongGuesses();
       document.getElementById('error-message').classList.add('hidden');
+      newlySolvedRoundIdx = null;
     }
 
     function renderHintPanel(teammate) {
@@ -863,6 +869,7 @@ FootyUI.bootGamePermalink(
           }),
           'success'
         );
+        newlySolvedRoundIdx = currentRoundIdx;
         advanceRound();
       } else {
         if (currentRoundWrongGuesses.some((g) => FootyUI.isPlayerMatch(g, candidateObj))) {
@@ -1019,8 +1026,9 @@ FootyUI.bootGamePermalink(
       if (!container) return;
       container.innerHTML = '';
 
-      roundResults.forEach((r) => {
+      roundResults.forEach((r, idx) => {
         const isGuessed = r.status === 'guessed';
+        const isNewlySolved = isGuessed && idx === newlySolvedRoundIdx;
         const ownerBadgeHtml =
           isGuessed && r.pnpOwner && window.FootyPassAndPlay?.renderOwnerBadgeHtml
             ? window.FootyPassAndPlay.renderOwnerBadgeHtml(r.pnpOwner)
@@ -1028,7 +1036,7 @@ FootyUI.bootGamePermalink(
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
           isGuessed ? 'bg-correct/10 border-correct/30' : 'bg-white/[0.03] border-white/10'
-        }`;
+        }${isNewlySolved ? ' fa-reveal-slot fa-reveal-glow' : ''}`;
         FootyEngineKit.applySlotOwnerClass?.(row, isGuessed ? r.pnpOwner : null);
 
         const clubsText = (r.shared_clubs || []).join(', ');
