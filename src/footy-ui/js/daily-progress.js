@@ -239,11 +239,13 @@ export const FootyDailyProgress = (() => {
       const status = todayStatus?.status || 'unplayed';
       const fallbackTitle = game.defaultName || game.name || game.id || '';
       const title =
-        lang === 'es' && game.name_es
-          ? game.name_es
-          : game.nameKey
-            ? _tKey(game.nameKey, fallbackTitle, {}, lang)
-            : fallbackTitle;
+        lang === 'pt' && game.name_pt
+          ? game.name_pt
+          : lang === 'es' && game.name_es
+            ? game.name_es
+            : game.nameKey
+              ? _tKey(game.nameKey, fallbackTitle, {}, lang)
+              : fallbackTitle;
       const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
       if (isCompleted) completed++;
       return {

@@ -518,9 +518,14 @@ export function getDailyLeaderboardNickname() {
   }
 }
 
-export function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang) {
+export function trLeaderboard(key, fallbackEn, fallbackEs, vars, lang, fallbackPt) {
   const resolvedLang = getLocale(lang);
-  const fallback = resolvedLang === 'es' ? fallbackEs : fallbackEn;
+  const fallback =
+    resolvedLang === 'pt'
+      ? fallbackPt || fallbackEn
+      : resolvedLang === 'es'
+        ? fallbackEs
+        : fallbackEn;
   let text =
     typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
       ? FootyI18n.tr(key, fallback, vars, resolvedLang)
@@ -548,14 +553,16 @@ export function renderPostGameLeaderboardPendingView(container, savedNick, opts 
       'Syncing to Daily Leaderboard as {name}...',
       'Sincronizando en la clasificación como {name}...',
       { name: savedNick },
-      resolvedLang
+      resolvedLang,
+      'Sincronizando na Classificação Diária como {name}...'
     );
     subText = trLeaderboard(
       'lb_post_game_syncing_sub',
       'Updating today’s standings...',
       'Actualizando la clasificación de hoy...',
       null,
-      resolvedLang
+      resolvedLang,
+      'Atualizando a classificação de hoje...'
     );
   } else if (state === 'failed') {
     titleText = trLeaderboard(
@@ -563,14 +570,16 @@ export function renderPostGameLeaderboardPendingView(container, savedNick, opts 
       'Saved locally as {name}',
       'Guardado localmente como {name}',
       { name: savedNick },
-      resolvedLang
+      resolvedLang,
+      'Salvo localmente como {name}'
     );
     subText = trLeaderboard(
       'lb_post_game_sync_pending_sub',
       'Could not sync right now — will retry automatically.',
       'No se pudo sincronizar ahora — se reintentará automáticamente.',
       null,
-      resolvedLang
+      resolvedLang,
+      'Não foi possível sincronizar agora — tentaremos novamente automaticamente.'
     );
   } else {
     titleText = trLeaderboard(
@@ -578,18 +587,27 @@ export function renderPostGameLeaderboardPendingView(container, savedNick, opts 
       'Saved offline as {name}',
       'Guardado sin conexión como {name}',
       { name: savedNick },
-      resolvedLang
+      resolvedLang,
+      'Salvo offline como {name}'
     );
     subText = trLeaderboard(
       'lb_post_game_saved_offline_sub',
       'Will sync to Daily Leaderboard when online.',
       'Se sincronizará con la Clasificación Diaria al volver a conectarte.',
       null,
-      resolvedLang
+      resolvedLang,
+      'Será sincronizado na Classificação Diária quando você estiver online.'
     );
   }
 
-  const retryLabel = trLeaderboard('lb_retry_btn', 'Retry', 'Reintentar', null, resolvedLang);
+  const retryLabel = trLeaderboard(
+    'lb_retry_btn',
+    'Retry',
+    'Reintentar',
+    null,
+    resolvedLang,
+    'Tentar novamente'
+  );
   const iconSvg = faIconSvg(isSyncing ? ICON_ROTATE_RIGHT : ICON_CLOUD_OFF, 20);
   const retryHtml = isSyncing
     ? ''
@@ -626,14 +644,16 @@ export function renderPostGameLeaderboardSyncedView(container, savedNick, lang) 
     'Synced to Daily Leaderboard as {name}',
     'Sincronizado en la clasificación como {name}',
     { name: savedNick },
-    resolvedLang
+    resolvedLang,
+    'Sincronizado na Classificação Diária como {name}'
   );
   const viewLabel = trLeaderboard(
     'lb_post_game_view',
     'View Standings',
     'Ver Clasificación',
     null,
-    resolvedLang
+    resolvedLang,
+    'Ver Classificação'
   );
   container.className = 'fa-modal-lb-card is-synced';
   container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
@@ -653,28 +673,32 @@ export function renderPostGameLeaderboardFormView(container, lang) {
     'JOIN DAILY LEADERBOARD',
     'ÚNETE A LA CLASIFICACIÓN DIARIA',
     null,
-    resolvedLang
+    resolvedLang,
+    'ENTRE NA CLASSIFICAÇÃO DIÁRIA'
   );
   const hint = trLeaderboard(
     'lb_join_inline_hint',
     'Opt in to post today’s normalized score to the global standings.',
     'Activa tu apodo para subir tu puntuación diaria al ranking global.',
     null,
-    resolvedLang
+    resolvedLang,
+    'Ative seu apelido para enviar sua pontuação diária ao ranking global.'
   );
   const placeholder = trLeaderboard(
     'lb_nickname_placeholder',
     'Nickname (2–16 chars)',
     'Apodo (2–16 caracteres)',
     null,
-    resolvedLang
+    resolvedLang,
+    'Apelido (2–16 caracteres)'
   );
   const btnLabel = trLeaderboard(
     'lb_save_sync_btn',
     'Save & Sync',
     'Guardar y Sincronizar',
     null,
-    resolvedLang
+    resolvedLang,
+    'Salvar e Sincronizar'
   );
   const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
   container.className = 'fa-modal-lb-card';

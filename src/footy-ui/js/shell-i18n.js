@@ -2,10 +2,13 @@ import { _once, resolveActiveLocale } from './core.js';
 import { runtimeState } from './state.js';
 
 const _i18nSrc = (kind) => {
-  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-shell\b[^?]*(\?[^#]*)?/);
-  const ex = document?.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+  const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+  const ex = (
+    document?.querySelector?.('script[src*="i18n-shell."]') ||
+    document?.querySelector?.('script[src*="footy-i18n."]')
+  )?.getAttribute?.('src');
   return ex
-    ? ex.replace('i18n-shell.', `i18n-${kind}.`)
+    ? ex.replace(/i18n(?:-shell)?\./, `i18n-${kind}.`)
     : `${m?.[1] || '/games/'}footy-i18n-${kind}.${resolveActiveLocale()}.min.js${m?.[2] || ''}`;
 };
 
@@ -39,9 +42,10 @@ export async function ensureShellI18n() {
   const g = globalThis;
   if (!window?.FootyI18n) await _loadShell().catch(noop);
   const i = window?.FootyI18n;
+  const dict = i?.TRANSLATIONS?.[resolveActiveLocale()];
   if (
     i &&
-    !i.TRANSLATIONS?.[resolveActiveLocale()]?.feedback_submit_btn &&
+    (!dict?.feedback_submit_btn || !dict?.m_eb) &&
     (g.navigator?.onLine !== false || (await g.caches?.match?.(_i18nSrc('modals')).catch(noop)))
   ) {
     await _loadModals().catch(noop);

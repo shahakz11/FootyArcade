@@ -141,23 +141,45 @@ export const FootyAnnouncer = (function () {
     return stripEmojis(details);
   }
 
-  const _a11yReveal = (key, en, es, details, opts) => {
+  const _a11yReveal = (key, en, es, pt, details, opts) => {
     const d = formatDetails(details);
     if (!d) return '';
     const l = getLocale();
+    const label = l === 'pt' ? pt : l === 'es' ? es : en;
     return announce(
-      _tKey(key, `${l === 'es' ? es : en}: ${d}`, { name: d, details: d }, l),
+      _tKey(key, `${label}: ${d}`, { name: d, details: d }, l),
       opts?.politeness || 'polite'
     );
   };
 
   const announceHint = (details, opts) =>
-    _a11yReveal('a11y_hint_revealed', 'Hint revealed', 'Pista revelada', details, opts);
+    _a11yReveal(
+      'a11y_hint_revealed',
+      'Hint revealed',
+      'Pista revelada',
+      'Dica revelada',
+      details,
+      opts
+    );
 
   const announceReveal = (details, opts) =>
     opts?.type === 'step'
-      ? _a11yReveal('a11y_step_revealed', 'Step revealed', 'Paso revelado', details, opts)
-      : _a11yReveal('a11y_player_revealed', 'Player revealed', 'Jugador revelado', details, opts);
+      ? _a11yReveal(
+          'a11y_step_revealed',
+          'Step revealed',
+          'Paso revelado',
+          'Passo revelado',
+          details,
+          opts
+        )
+      : _a11yReveal(
+          'a11y_player_revealed',
+          'Player revealed',
+          'Jugador revelado',
+          'Jogador revelado',
+          details,
+          opts
+        );
 
   function clear() {
     ['polite', 'assertive'].forEach((level) => {
