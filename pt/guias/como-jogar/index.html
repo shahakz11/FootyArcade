@@ -188,6 +188,22 @@
                 "@type": "Answer",
                 "text": "Cada um dos 12 modos gera até 100 pontos diários (máximo de 1.200 pontos por dia) de acordo com precisão, vidas restantes e uso de dicas."
               }
+            },
+            {
+              "@type": "Question",
+              "name": "Preciso criar conta para salvar minha sequência e minhas medalhas?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Não. Sua sequência diária, estatísticas e 18 medalhas de marco ficam salvas localmente no navegador sem exigir login ou senha."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Posso jogar os pacotes de ligas sem afetar minha pontuação diária?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sim. Os pacotes temáticos em /pt/ligas/ e os quizzes de 15 perguntas funcionam de forma independente dos 12 desafios diários das 00:00 UTC."
+              }
             }
           ]
         }
@@ -239,18 +255,125 @@
             <p class="font-title text-sm sm:text-base text-on-surface-variant max-w-2xl mx-auto">Guia rápido das regras, sistema de vidas, dicas, revisão automática do VAR e modos multijogador para dominar os 12 desafios diários de futebol.</p>
         </section>
 
-        <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
-            <h2 class="font-headline text-2xl italic uppercase text-accent">1. Escolha um dos 12 Desafios Diários</h2>
-            <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Cada modo testa um recorte diferente do futebol mundial: transferências em euros (Top Transferências e Destino da Transferência), gols por temporada (Artilheiros), memória tática (Escalação), conexões de carreira (Cadeia de Jogadores, Jogou Com e Companheiros), nacionalidades (Passaporte FC) e comparações rápidas (Mais ou Menos).</p>
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">JOGUE OS 12 MODOS DIÁRIOS EM PORTUGUÊS</h2>
+                <a href="/pt/" class="font-mono text-xs text-accent hover:underline">Abrir Arcade PT-BR →</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/pt/games/top_transfers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Top Transferências</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/transfer_destination.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Destino da Transferência</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/top_scorers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Artilheiros</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">6 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/club_connect.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Conexão de Clubes</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">3 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/player_chain.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Cadeia de Jogadores</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/played_with.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Jogou Com</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/passport_fc.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Passaporte FC</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/this_and_that.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Isso e Aquilo</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/anyone_but.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Qualquer Um Menos</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/linem_up.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Escalação</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/teammates.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Companheiros</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">Sem limite (10 rodadas)</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/games/more_or_less.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/40 transition-colors group">
+                    <div class="min-w-0">
+                        <div class="font-headline text-lg italic uppercase text-on-background group-hover:text-accent transition-colors truncate">Mais ou Menos</div>
+                        <div class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">5 Vidas</div>
+                    </div>
+                    <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
         </section>
-        <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
-            <h2 class="font-headline text-2xl italic uppercase text-accent">2. Use o Buscador com Autocompletar e Gerencie suas Vidas</h2>
-            <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Digite o nome do jogador ou clube e selecione na lista oficial para evitar erros de digitação. Acertos ficam travados no tabuleiro sem custo; cada erro desconta 1 vida (exceto em Mais ou Menos, que usa 10 rodadas). Dicas opcionais revelam ano, valor, nacionalidade ou posição.</p>
-        </section>
-        <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
-            <h2 class="font-headline text-2xl italic uppercase text-accent">3. Revise Respostas no VAR e Compartilhe Sem Spoilers</h2>
-            <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Se você acreditar que um jogador se encaixa no critério mas não foi aceito, clique em Consultar VAR para validar o registro contra a base do Transfermarkt. Ao final, copie sua grade de emojis ou gere o cartão PNG para compartilhar com amigos.</p>
-        </section>
+
+        <article class="space-y-5">
+            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">1. Escolha um dos 12 Desafios Diários de Futebol</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Cada modo do Playmaker testa uma habilidade diferente da sua memória futebolística em partidas rápidas de 1 a 3 minutos no navegador. Os modos de mercado (Top Transferências e Destino da Transferência) trabalham taxas definitivas em euros (€) verificadas no Transfermarkt; Artilheiros cobra o top 10 de gols de grandes ligas; Escalação desafia você a completar o onze titular de jogos históricos; Conexão de Clubes, Cadeia de Jogadores, Jogou Com e Companheiros exploram vínculos de vestiário; Passaporte FC e Isso e Aquilo cruzam nacionalidades e clubes; Qualquer Um Menos exige evitar o nome proibido; e Mais ou Menos coloca estatísticas frente a frente.</p>
+            </section>
+            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">2. Use o Buscador com Autocompletar e Gerencie suas Vidas</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Ao abrir qualquer desafio, comece digitando o nome do jogador ou clube no campo de busca e selecione o registro oficial na lista de sugestões para evitar erros de acentuação ou grafia. Cada acerto fica travado automaticamente no tabuleiro sem consumir vidas, enquanto palpites incorretos descontam 1 vida (os modos variam entre 3, 5 ou 6 vidas, além de Companheiros com 10 rodadas). Quando ficar em dúvida em uma casa difícil, ative as dicas opcionais para revelar nacionalidade, posição, temporada ou valor de mercado e preservar sua sequência.</p>
+            </section>
+            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">3. Consulte o VAR Automático em Modos de Resposta Aberta</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Nos modos em que vários jogadores podem satisfazer o mesmo critério — como Isso e Aquilo, Conexão de Clubes, Cadeia de Jogadores, Passaporte FC e Qualquer Um Menos — você nunca fica preso a uma lista fixa escondida. Se digitar um jogador sênior que acredita cumprir a regra, clique em Consultar VAR: o verificador audita na hora o histórico oficial de jogos e transferências desde 1990 contra os snapshots verificados do Transfermarkt atualizados até junho de 2026.</p>
+            </section>
+            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">4. Entenda a Pontuação Global, Raridade e Arquivo de 7 Dias</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Cada um dos 12 modos gera até 100 pontos normalizados por dia, somando no máximo 1.200 pontos diários na Classificação Global e nas Ligas Privadas de amigos. Em modos com múltiplas respostas possíveis, o selo de raridade mostra em tempo real qual percentual da comunidade escolheu o mesmo jogador que você. Perdeu algum dia da semana? Use o seletor de datas no topo de cada modo para jogar os últimos 7 dias do arquivo ou consulte o arquivo de respostas dos últimos 90 dias em /pt/respostas/.</p>
+            </section>
+            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">5. Jogue em 2 Jogadores (Passa e Joga), Desafio Online e Pacotes por Liga</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Depois de concluir o circuito diário, clique em Passa e Joga para alternar palpites com um amigo no mesmo celular (com escolha de 3, 5 ou 7 vidas e relógio opcional por turno) ou gere um link de Desafio Online para disputar a mesma semente pelo WhatsApp. Para treinar competições específicas sem limite diário, abra os hubs em português da Copa do Mundo, Liga dos Campeões, Premier League, La Liga, Brasileirão Série A e Copa Libertadores — tudo gratuito, sem cadastro e com progresso salvo no seu navegador.</p>
+            </section>
+            <section class="glass-card rounded-2xl p-6 border border-white/10 space-y-3">
+                <h2 class="font-headline text-2xl italic uppercase text-accent">6. Como Usar o Seletor de Idiomas, Cartões PNG e Medalhas de Marco</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">No topo de qualquer página do Playmaker, o seletor EN | ES | PT permite alternar instantaneamente entre inglês, espanhol e português do Brasil mantendo você na página equivalente de cada jogo, liga ou guia. Ao concluir uma partida diária, você pode gerar um cartão PNG pronto para Stories ou copiar a grade de emojis sem spoilers para o WhatsApp, enquanto desbloqueia as 18 medalhas de marco por sequência, vitórias totais, precisão e exploração dos 12 modos. Todo o progresso é salvo localmente no seu navegador com privacidade total, sem cadastro, sem anúncios intrusivos e pronto para jogar no celular ou no computador a qualquer hora.</p>
+            </section>
+        </article>
 
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PERGUNTAS FREQUENTES</h2>
@@ -266,6 +389,14 @@
                 <details class="glass-card rounded-xl px-4 py-1.5 group">
                     <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Como funciona a pontuação na Classificação Global?</summary>
                     <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Cada um dos 12 modos gera até 100 pontos diários (máximo de 1.200 pontos por dia) de acordo com precisão, vidas restantes e uso de dicas.</p></div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Preciso criar conta para salvar minha sequência e minhas medalhas?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Não. Sua sequência diária, estatísticas e 18 medalhas de marco ficam salvas localmente no navegador sem exigir login ou senha.</p></div>
+                </details>
+                <details class="glass-card rounded-xl px-4 py-1.5 group">
+                    <summary class="min-h-[44px] flex items-center font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Posso jogar os pacotes de ligas sem afetar minha pontuação diária?</summary>
+                    <div class="mt-2 pb-2.5 text-on-surface-variant text-sm leading-relaxed"><p>Sim. Os pacotes temáticos em /pt/ligas/ e os quizzes de 15 perguntas funcionam de forma independente dos 12 desafios diários das 00:00 UTC.</p></div>
                 </details>
             </div>
         </section>

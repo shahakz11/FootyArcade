@@ -407,6 +407,216 @@ def build_competition_quiz_questions(
     return questions[:15]
 
 
+def build_latam_competition_quiz_questions(
+    cfg: dict,
+    records: dict,
+    lang: str,
+) -> list[dict]:
+    """Deterministically builds 15 Transfermarkt-verified MCQs for a LatAm competition hub (BRA1 / CLI)."""
+    is_es = lang == "es"
+    is_pt = lang == "pt"
+    slug = cfg["slug"]
+    league_name = cfg.get(f"name_{lang}", cfg["name_en"])
+    top_transfers = list(records.get("top_transfers") or [])
+    standout_players = list(records.get("standout_players") or [])
+    club_names = list(records.get("club_names") or [])
+
+    tx_player_pool = [r["player"] for r in top_transfers if r.get("player")] + [
+        "Gabriel Barbosa",
+        "Pedro",
+        "Giorgian de Arrascaeta",
+        "Endrick",
+        "Estêvão",
+        "Bruno Henrique",
+        "Gustavo Gómez",
+        "Raphael Veiga",
+    ]
+    tx_club_pool = sorted(
+        {r["club"] for r in top_transfers if r.get("club")}
+        | set(club_names[:8])
+        | {"Flamengo", "Palmeiras", "Botafogo", "River Plate", "Boca Juniors", "Atlético-MG"}
+    )
+    primary_club_pool = [p["primary_club"] for p in standout_players if p.get("primary_club")] + [
+        "Santos",
+        "Real Madrid",
+        "Barcelona",
+        "Liverpool",
+        "Manchester City",
+        "River Plate",
+        "Chelsea",
+        "Newcastle United",
+    ]
+    nation_pool = [p["nationality"] for p in standout_players if p.get("nationality")] + [
+        "Brazil",
+        "Argentina",
+        "Uruguay",
+        "Colombia",
+        "Chile",
+        "Paraguay",
+        "Ecuador",
+    ]
+
+    questions: list[dict] = []
+
+    # Q1-Q6: Which player was signed by {club} for {fee_display} in {year}?
+    for i, tr in enumerate(top_transfers[:6]):
+        correct = tr["player"]
+        opts, cidx = _deterministic_options(
+            correct, [p for p in tx_player_pool if p != correct], f"latam-tx-player-{slug}-{i}"
+        )
+        if is_pt:
+            prompt = f"Qual jogador foi contratado pelo {tr['club']} por {tr['fee_display']} em {tr['year']} na base verificada do Transfermarkt?"
+            expl = f"{correct} assinou com o {tr['club']} por {tr['fee_display']} em {tr['year']}, registro verificado no acervo da {league_name}."
+        elif is_es:
+            prompt = f"¿Qué futbolista fue fichado por {tr['club']} por {tr['fee_display']} en {tr['year']} según el registro verificado de Transfermarkt?"
+            expl = f"{correct} llegó a {tr['club']} por {tr['fee_display']} en {tr['year']}, registro verificado en el archivo de {league_name}."
+        else:
+            prompt = f"Which player was signed by {tr['club']} for {tr['fee_display']} in {tr['year']} in Playmaker's verified Transfermarkt ledger?"
+            expl = f"{correct} joined {tr['club']} for {tr['fee_display']} in {tr['year']} in Playmaker's verified {league_name} transfer ledger."
+        questions.append(
+            {
+                "id": f"{slug}-q{len(questions) + 1}",
+                "prompt": prompt,
+                "options": opts,
+                "correctIndex": cidx,
+                "answer": correct,
+                "explanation": expl,
+            }
+        )
+
+    # Q7-Q10: Which club signed {player} for {fee_display} ({year})?
+    for i, tr in enumerate(top_transfers[:4]):
+        correct = tr["club"]
+        opts, cidx = _deterministic_options(
+            correct, [c for c in tx_club_pool if c != correct], f"latam-tx-club-{slug}-{i}"
+        )
+        if is_pt:
+            prompt = f"Qual clube contratou {tr['player']} por {tr['fee_display']} ({tr['year']})?"
+            expl = f"{correct} fechou a contratação definitiva de {tr['player']} por {tr['fee_display']} em {tr['year']}."
+        elif is_es:
+            prompt = f"¿Qué club fichó a {tr['player']} por {tr['fee_display']} ({tr['year']})?"
+            expl = f"{correct} completó el fichaje definitivo de {tr['player']} por {tr['fee_display']} en {tr['year']}."
+        else:
+            prompt = f"Which club signed {tr['player']} for {tr['fee_display']} ({tr['year']})?"
+            expl = f"{correct} completed the permanent signing of {tr['player']} for {tr['fee_display']} in {tr['year']}."
+        questions.append(
+            {
+                "id": f"{slug}-q{len(questions) + 1}",
+                "prompt": prompt,
+                "options": opts,
+                "correctIndex": cidx,
+                "answer": correct,
+                "explanation": expl,
+            }
+        )
+
+    # Q11-Q13: Standout player primary club from Transfermarkt career summary
+    for i, p in enumerate(standout_players[:3]):
+        correct = p["primary_club"]
+        if not correct:
+            continue
+        opts, cidx = _deterministic_options(
+            correct,
+            [c for c in primary_club_pool if c != correct],
+            f"latam-player-club-{slug}-{i}",
+        )
+        if is_pt:
+            prompt = f"Qual clube aparece como clube principal na carreira verificada de {p['name']} ({p['total_appearances']} jogos, {p['total_goals']} gols)?"
+            expl = f"No perfil verificado do Transfermarkt, {p['name']} tem {correct} como clube principal, somando {p['total_goals']} gols em {p['total_appearances']} jogos sênior."
+        elif is_es:
+            prompt = f"¿Qué club figura como club principal en la carrera verificada de {p['name']} ({p['total_appearances']} partidos, {p['total_goals']} goles)?"
+            expl = f"En el perfil verificado de Transfermarkt, {p['name']} registra a {correct} como club principal con {p['total_goals']} goles en {p['total_appearances']} partidos."
+        else:
+            prompt = f"Which club is listed as the primary career club for {p['name']} ({p['total_appearances']} apps, {p['total_goals']} goals)?"
+            expl = f"In Playmaker's verified Transfermarkt career index, {p['name']}'s primary club is {correct}, with {p['total_goals']} goals in {p['total_appearances']} senior appearances."
+        questions.append(
+            {
+                "id": f"{slug}-q{len(questions) + 1}",
+                "prompt": prompt,
+                "options": opts,
+                "correctIndex": cidx,
+                "answer": correct,
+                "explanation": expl,
+            }
+        )
+
+    # Q14-Q15: Standout player nationality (localized)
+    for i, p in enumerate(standout_players[3:7]):
+        if len(questions) >= 15:
+            break
+        raw_nat = p.get("nationality", "")
+        if not raw_nat:
+            continue
+        loc_nat = (
+            translate_nationality_pt(raw_nat)
+            if is_pt
+            else (translate_nationality_es(raw_nat) if is_es else raw_nat)
+        )
+        distractor_nats = [
+            (
+                translate_nationality_pt(n)
+                if is_pt
+                else (translate_nationality_es(n) if is_es else n)
+            )
+            for n in nation_pool
+            if n != raw_nat
+        ]
+        opts, cidx = _deterministic_options(loc_nat, distractor_nats, f"latam-nat-{slug}-{i}")
+        if is_pt:
+            prompt = f"Qual é a nacionalidade FIFA de {p['name']} no índice verificado {records.get('competition_id', '')} do Playmaker?"
+            expl = f"{p['name']} representa {loc_nat} e soma {p['total_appearances']} jogos e {p['total_goals']} gols no acervo verificado."
+        elif is_es:
+            prompt = f"¿Cuál es la nacionalidad FIFA de {p['name']} en el índice verificado {records.get('competition_id', '')} de Playmaker?"
+            expl = f"{p['name']} representa a {loc_nat} y registra {p['total_appearances']} partidos y {p['total_goals']} goles verificados."
+        else:
+            prompt = f"What is {p['name']}'s FIFA nationality in Playmaker's verified {records.get('competition_id', '')} index?"
+            expl = f"{p['name']} represents {loc_nat} with {p['total_appearances']} appearances and {p['total_goals']} goals in Playmaker's verified catalog."
+        questions.append(
+            {
+                "id": f"{slug}-q{len(questions) + 1}",
+                "prompt": prompt,
+                "options": opts,
+                "correctIndex": cidx,
+                "answer": loc_nat,
+                "explanation": expl,
+            }
+        )
+
+    # Fallback fill from remaining transfers if needed
+    extra_idx = 6
+    while len(questions) < 15 and extra_idx < len(top_transfers):
+        tr = top_transfers[extra_idx]
+        correct = str(tr["year"])
+        distractors = [
+            str(y) for y in ("2026", "2025", "2024", "2023", "2022") if str(y) != correct
+        ]
+        opts, cidx = _deterministic_options(correct, distractors, f"latam-yr-{slug}-{extra_idx}")
+        if is_pt:
+            prompt = f"Em que ano o {tr['club']} contratou {tr['player']} por {tr['fee_display']}?"
+            expl = f"{tr['player']} foi contratado pelo {tr['club']} em {correct} por {tr['fee_display']}."
+        elif is_es:
+            prompt = f"¿En qué año fichó {tr['club']} a {tr['player']} por {tr['fee_display']}?"
+            expl = (
+                f"{tr['player']} fue fichado por {tr['club']} en {correct} por {tr['fee_display']}."
+            )
+        else:
+            prompt = f"In which year did {tr['club']} sign {tr['player']} for {tr['fee_display']}?"
+            expl = f"{tr['club']} signed {tr['player']} in {correct} for {tr['fee_display']}."
+        questions.append(
+            {
+                "id": f"{slug}-q{len(questions) + 1}",
+                "prompt": prompt,
+                "options": opts,
+                "correctIndex": cidx,
+                "answer": correct,
+                "explanation": expl,
+            }
+        )
+        extra_idx += 1
+
+    return questions[:15]
+
+
 def build_quiz_jsonld_node(
     canonical_url: str,
     league_name: str,

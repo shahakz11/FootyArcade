@@ -547,24 +547,24 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
-            f"> Playmaker ({SITE_URL}/) is a free web-based daily football and soccer trivia arcade "
+            f"> Playmaker ({SITE_URL}/) is a free daily football and soccer trivia arcade "
             f"and football Wordle platform with {len(live_games)} daily browser puzzles in English ({SITE_URL}/), "
-            f"Spanish ({SITE_URL}/es/), and Portuguese ({SITE_URL}/pt/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt "
+            f"Spanish ({SITE_URL}/es/), and Portuguese ({SITE_URL}/pt/). Resets at {cadence}; Transfermarkt "
             f"records through {freshness_en}{mol_summary_clause}."
         ),
         "",
         "## Hubs, Directories & Sitemaps",
-        f"- **Primary Hubs (EN/ES/PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
-        f"- **LatAm Hubs (EN/ES/PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
-        f"- **Lusophone Hubs (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-        f"- **About / Contact / Press (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/es/about.html | {SITE_URL}/pt/about.html | {SITE_URL}/contact.html | {SITE_URL}/es/contact.html | {SITE_URL}/pt/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
-        f"- **Report Bug / Privacy / Terms (EN/ES/PT-BR):** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html | {SITE_URL}/pt/terms.html",
-        f"- **Leagues & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages (EN/ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
-        f"- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN/ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
-        f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES):** {curated_entity_dir_urls}",
+        f"- **Primary Hubs:** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
+        f"- **LatAm Hubs:** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
+        f"- **Lusophone Hubs:** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
+        f"- **About / Contact / Press:** {SITE_URL}/about.html | {SITE_URL}/es/about.html | {SITE_URL}/pt/about.html | {SITE_URL}/contact.html | {SITE_URL}/es/contact.html | {SITE_URL}/pt/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
+        f"- **Report Bug / Privacy / Terms:** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html | {SITE_URL}/pt/terms.html",
+        f"- **Leagues & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages (EN/ES/PT):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/ | {SITE_URL}/pt/ligas/",
+        f"- **League Hubs (LaLiga / La Liga, EN/ES/PT):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
+        f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
         f"- **Honours & Awards (EN/ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
         f"- **Modifier Hubs & World Cup Packs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN/{len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
-        f"- **Guides (EN/ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/ | {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+        f"- **Guides (EN/ES/PT):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/ | {SITE_URL}/pt/guias/ | {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
         f"- **Trivia & Archives ({len(dated_archive_dates)}d EN/ES/PT):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/ | {SITE_URL}/pt/respostas/",
         f"- **Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
     ]
@@ -624,36 +624,21 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                 + "(plus official UEFA/FIFA/league sheets for Lin'em Up). "
                 f"Review: {review_en} ({review_es}). Built-in VAR appeals."
             ),
+            "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
             (
-                "- **Access & Privacy:** 100% free, zero sign-up or paywalls; streaks and stats stay in localStorage."
+                f"- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All {len(live_games)} modes "
+                "(up to 1,200 points/day): win rate, average score, Top X% percentile."
+            ),
+            "- **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.",
+            "- **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).",
+            "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).",
+            (
+                f"- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across all {len(pnp_modes_en)} modes "
+                "(3/5/7 lives, Off/15s/30s/45s shot clock, tie-breakers, series counter, Turn-by-Turn, cross-game switcher). Open Challenge: 200 entries."
             ),
             (
-                "- **Leaderboard & Community Benchmarks:** Global Daily & Weekly Leaderboard across all "
-                f"{len(live_games)} modes (up to 1,200 pts/day), plus Daily Community Benchmarks "
-                "(win rate, average score, Top X% percentile)."
-            ),
-            (
-                "- **Private Friend Leagues:** Zero-sign-up groups with 6-char join codes, "
-                "`?league=CODE` invites, and daily/weekly standings."
-            ),
-            (
-                "- **Live Pick Rarity:** Real-time per-slot pick rarity % badges and tiers "
-                "(Unicorn to Household Name) vs. community picks."
-            ),
-            (
-                "- **18 Milestone Badges & Trophy Shelf:** 18 localStorage badges across 5 categories "
-                "(Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer)."
-            ),
-            (
-                "- **2-Player Pass & Play & Open Challenge:** Local 2-Player Pass & Play "
-                f"(Pasar y Jugar) across all {len(pnp_modes_en)} modes with 3/5/7 lives, "
-                "turn shot clock (Off/15s/30s/45s), tie-breakers, series counter, "
-                "Turn-by-Turn recap, and cross-game switcher; Open Challenge supports 200-entry live leaderboards."
-            ),
-            (
-                "- **Reminders, Scorecards & Archives:** Recurring `.ics` / Google Calendar reminders, "
-                "PNG scorecards, 00:00 UTC daily resets, playable 7-day archive, "
-                f"and {len(dated_archive_dates)} EN/ES/PT dated answer archives in {SITE_URL}/sitemap-archive.xml."
+                "- **Reminders, Scorecards & Archives:** `.ics`/Calendar reminders, PNG scorecards, 00:00 UTC resets, "
+                f"7-day archive, {len(dated_archive_dates)} EN/ES/PT answer archives ({SITE_URL}/sitemap-archive.xml)."
             ),
             "",
         ]
