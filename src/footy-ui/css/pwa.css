@@ -66,7 +66,7 @@
   background: var(--fa-badge-solved-bg);
   color: var(--fa-badge-solved-text);
   font-size: 0.65rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--fa-font-mono);
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;

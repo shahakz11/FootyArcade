@@ -547,7 +547,7 @@
   border: 1px solid var(--fa-border-default);
   background: var(--fa-surface-input-bg);
   color: var(--fa-text-strong);
-  font-family: var(--fa-font-mono);
+  font-family: var(--fa-font-code);
   font-size: 0.72rem;
   line-height: 1.35;
   resize: vertical;
