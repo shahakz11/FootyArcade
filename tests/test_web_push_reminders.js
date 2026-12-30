@@ -24,6 +24,7 @@ const { pathToFileURL } = require('url');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
+const FOOTY_SHELL_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-shell.js'), 'utf8');
 const FOOTY_I18N_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-i18n.js'), 'utf8');
 const FOOTY_LOBBY_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-lobby.js'), 'utf8');
 const REMINDERS_CODE = fs
@@ -440,15 +441,24 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   if (opts.initialPrefs) {
     storageMap.set('footy_v2_reminder_prefs', JSON.stringify(opts.initialPrefs));
   }
+  if (opts.initialStorage && typeof opts.initialStorage === 'object') {
+    for (const [k, v] of Object.entries(opts.initialStorage)) {
+      storageMap.set(k, typeof v === 'string' ? v : JSON.stringify(v));
+    }
+  }
 
   const gtagCalls = [];
   const fetchCalls = [];
+  const docListeners = new Map();
+  const winListeners = new Map();
+  const historyReplaceCalls = [];
   let subscribedSub = opts.initialSubscription || null;
   let requestPermissionCalls = 0;
   let unsubscribeCalls = 0;
 
   const doc = {
     readyState: 'complete',
+    visibilityState: opts.visibilityState || 'visible',
     activeElement: null,
     documentElement: null,
     body: null,
@@ -466,8 +476,20 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     querySelectorAll() {
       return [];
     },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = docListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      const list = docListeners.get(ev.type) || [];
+      for (const fn of list) fn(ev);
+    },
   };
   doc.documentElement = new FakeElement('html', doc);
   doc.body = new FakeElement('body', doc);
@@ -576,10 +598,15 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
       hostname: 'playmaker.best',
       pathname,
       search: opts.search || '',
-      hash: '',
-      href: `https://playmaker.best${pathname}${opts.search || ''}`,
+      hash: opts.hash || '',
+      href: `https://playmaker.best${pathname}${opts.search || ''}${opts.hash || ''}`,
       replace(nextUrl) {
         locationReplaceCalls.push(String(nextUrl));
+      },
+    },
+    history: {
+      replaceState(_state, _title, url) {
+        historyReplaceCalls.push(String(url));
       },
     },
     ...(opts.vapidPublicKey !== undefined
@@ -605,8 +632,20 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     gtag(cmd, eventName, params) {
       if (cmd === 'event') gtagCalls.push({ eventName, params });
     },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = winListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      const list = winListeners.get(ev.type) || [];
+      for (const fn of list) fn(ev);
+    },
     setTimeout,
     clearTimeout,
     AbortController,
@@ -641,7 +680,9 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
   };
   vm.createContext(sandbox);
   vm.runInContext(FOOTY_I18N_CODE, sandbox, { filename: 'footy-i18n.js' });
-  vm.runInContext(FOOTY_UI_CODE, sandbox, { filename: 'footy-ui.js' });
+  vm.runInContext(opts.useShell ? FOOTY_SHELL_CODE : FOOTY_UI_CODE, sandbox, {
+    filename: opts.useShell ? 'footy-shell.js' : 'footy-ui.js',
+  });
   const remindersApi = vm.runInContext(
     `(function() {
       const getLocale = (l) => window.FootyUI.getLocale(l);
@@ -675,6 +716,7 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
     gtagCalls,
     fetchCalls,
     locationReplaceCalls,
+    historyReplaceCalls,
     NotificationMock,
     getRequestPermissionCalls: () => requestPermissionCalls,
     getUnsubscribeCalls: () => unsubscribeCalls,
@@ -4439,6 +4481,271 @@ async function runTests() {
     assert.ok(
       readme.includes('WAF') && readme.includes('Rate Limiting'),
       'Worker README must document Cloudflare Free-plan WAF Rate Limiting configuration'
+    );
+  });
+
+  await test('Offline daily completion replays POST /api/push/played on online, visibilitychange (visible), and fresh online boot', async () => {
+    const pushEndpoint = 'https://fcm.googleapis.com/fcm/send/offline-replay-1';
+    const failOfflineFetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+
+    // 1. Complete daily puzzle offline -> initial sync fails and leaves lastSyncedPlayedUtcDate unset;
+    //    when connectivity returns and `online` fires, played-today sync replays once.
+    let isOffline = true;
+    const hOnline = createClientHarness('/games/top_transfers.html', {
+      onLine: false,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint,
+        timeZone: 'UTC',
+      },
+      customFetch: async (url, init) => {
+        if (isOffline) return failOfflineFetch(url, init);
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true };
+          },
+        };
+      },
+    });
+    const utcDay = hOnline.FootyUI.todayStr();
+    const stOnline = new hOnline.FootyUI.FootyStorage('top_transfers');
+    stOnline.recordResult(100, true, 8, 10, false, 'win', { puzzleDate: utcDay });
+    await new Promise((r) => setTimeout(r, 25));
+
+    const prefsOffline = JSON.parse(hOnline.window.localStorage.getItem('footy_v2_reminder_prefs'));
+    assert.strictEqual(
+      prefsOffline.lastSyncedPlayedUtcDate,
+      undefined,
+      'Offline completion must leave lastSyncedPlayedUtcDate unset when sync fails'
+    );
+    const callsBeforeReconnect = hOnline.fetchCalls.filter((c) =>
+      c.url.endsWith('/api/push/played')
+    ).length;
+    assert.strictEqual(callsBeforeReconnect, 1, 'Initial offline attempt tries once and fails');
+
+    // Regain connectivity and fire `online`
+    isOffline = false;
+    hOnline.window.navigator.onLine = true;
+    hOnline.window.dispatchEvent({ type: 'online' });
+    await new Promise((r) => setTimeout(r, 25));
+
+    const playedAfterReconnect = hOnline.fetchCalls.filter((c) =>
+      c.url.endsWith('/api/push/played')
+    );
+    assert.strictEqual(
+      playedAfterReconnect.length,
+      2,
+      'Firing online after offline completion must replay POST /api/push/played once'
+    );
+    assert.strictEqual(
+      JSON.parse(playedAfterReconnect[1].init.body).utcDate,
+      utcDay,
+      'Replayed POST /api/push/played must send today UTC date'
+    );
+    const prefsAfterReconnect = JSON.parse(
+      hOnline.window.localStorage.getItem('footy_v2_reminder_prefs')
+    );
+    assert.strictEqual(
+      prefsAfterReconnect.lastSyncedPlayedUtcDate,
+      utcDay,
+      'Replayed sync must persist lastSyncedPlayedUtcDate'
+    );
+
+    // Subsequent `online` and `visibilitychange` events after sync must trigger zero requests
+    hOnline.window.dispatchEvent({ type: 'online' });
+    hOnline.document.visibilityState = 'visible';
+    hOnline.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      hOnline.fetchCalls.filter((c) => c.url.endsWith('/api/push/played')).length,
+      2,
+      'Already-synced UTC date must trigger zero network requests on reconnect or visibilitychange'
+    );
+
+    // 2. Returning to foreground online via `visibilitychange` replays sync (and ignores `hidden`)
+    let visOffline = true;
+    const hVis = createClientHarness('/index.html', {
+      useShell: true,
+      onLine: false,
+      visibilityState: 'hidden',
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint,
+        timeZone: 'UTC',
+      },
+      customFetch: async (url, init) => {
+        if (visOffline) return failOfflineFetch(url, init);
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true };
+          },
+        };
+      },
+    });
+    const stVis = new hVis.FootyUI.FootyStorage('top_transfers');
+    stVis.recordResult(100, true, 8, 10, false, 'win', { puzzleDate: utcDay });
+    await new Promise((r) => setTimeout(r, 25));
+    const visCallsBefore = hVis.fetchCalls.filter((c) => c.url.endsWith('/api/push/played')).length;
+
+    visOffline = false;
+    hVis.window.navigator.onLine = true;
+    hVis.document.visibilityState = 'hidden';
+    hVis.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.strictEqual(
+      hVis.fetchCalls.filter((c) => c.url.endsWith('/api/push/played')).length,
+      visCallsBefore,
+      'visibilitychange with visibilityState=hidden must not trigger sync'
+    );
+
+    hVis.document.visibilityState = 'visible';
+    hVis.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      hVis.fetchCalls.filter((c) => c.url.endsWith('/api/push/played')).length,
+      visCallsBefore + 1,
+      'visibilitychange with visibilityState=visible while online must replay POST /api/push/played'
+    );
+    assert.strictEqual(
+      JSON.parse(hVis.window.localStorage.getItem('footy_v2_reminder_prefs'))
+        .lastSyncedPlayedUtcDate,
+      utcDay
+    );
+
+    // 3. Fresh online boot reconciles unsynced daily completion saved earlier offline
+    const savedGameKey = 'footy_v2_top_transfers';
+    const savedGameState = hVis.window.localStorage.getItem(savedGameKey);
+    const hBoot = createClientHarness('/index.html', {
+      useShell: true,
+      onLine: true,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint,
+        timeZone: 'UTC',
+      },
+      initialStorage: {
+        [savedGameKey]: savedGameState,
+      },
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    const bootPlayedCalls = hBoot.fetchCalls.filter((c) => c.url.endsWith('/api/push/played'));
+    assert.strictEqual(
+      bootPlayedCalls.length,
+      1,
+      'Fresh online boot with completed daily game and unset lastSyncedPlayedUtcDate must POST /api/push/played once'
+    );
+    assert.strictEqual(
+      JSON.parse(hBoot.window.localStorage.getItem('footy_v2_reminder_prefs'))
+        .lastSyncedPlayedUtcDate,
+      utcDay
+    );
+  });
+
+  await test('Users without pushEnabled:true never trigger FootyDailyProgress.getSnapshot or syncPushPlayedToday on boot, online, or visibilitychange', async () => {
+    let snapshotCalls = 0;
+    let syncCalls = 0;
+    const h = createClientHarness('/index.html', {
+      useShell: true,
+      onLine: true,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: false,
+      },
+    });
+    const origGetSnapshot = h.FootyUI.FootyDailyProgress.getSnapshot;
+    const origSync = h.FootyUI.syncPushPlayedToday;
+    h.FootyUI.FootyDailyProgress.getSnapshot = (...args) => {
+      snapshotCalls += 1;
+      return origGetSnapshot(...args);
+    };
+    h.FootyUI.syncPushPlayedToday = (...args) => {
+      syncCalls += 1;
+      return origSync(...args);
+    };
+
+    h.window.dispatchEvent({ type: 'online' });
+    h.document.visibilityState = 'visible';
+    h.document.dispatchEvent({ type: 'visibilitychange' });
+    await new Promise((r) => setTimeout(r, 25));
+
+    assert.strictEqual(
+      snapshotCalls,
+      0,
+      'Non-push users must not invoke FootyDailyProgress.getSnapshot on online/visibilitychange'
+    );
+    assert.strictEqual(
+      syncCalls,
+      0,
+      'Non-push users must not invoke syncPushPlayedToday (avoids loading lazy settings chunk)'
+    );
+    assert.strictEqual(
+      h.fetchCalls.filter((c) => c.url.endsWith('/api/push/played')).length,
+      0,
+      'Non-push users must trigger zero /api/push/played requests'
+    );
+  });
+
+  await test('Offline push landing skips location.replace, strips next_unplayed via history.replaceState preserving UTM/hash, and still tracks click analytics across EN/ES/PT', async () => {
+    for (const localePath of ['/', '/es/', '/pt/']) {
+      const hOffline = createClientHarness(localePath, {
+        useShell: true,
+        onLine: false,
+        search:
+          '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push&next_unplayed=1',
+        hash: '#daily',
+      });
+      assert.strictEqual(
+        hOffline.locationReplaceCalls.length,
+        0,
+        `Offline push landing on ${localePath} must NOT call location.replace`
+      );
+      assert.strictEqual(
+        hOffline.historyReplaceCalls.length,
+        1,
+        `Offline push landing on ${localePath} must call history.replaceState once`
+      );
+      assert.strictEqual(
+        hOffline.historyReplaceCalls[0],
+        `${localePath}?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push#daily`,
+        `Offline push landing on ${localePath} must strip next_unplayed while preserving UTM params and hash`
+      );
+      const clickEvents = hOffline.gtagCalls.filter(
+        (c) => c.eventName === 'daily_reminder_push_click'
+      );
+      assert.strictEqual(
+        clickEvents.length,
+        1,
+        `Offline push landing on ${localePath} must still track daily_reminder_push_click`
+      );
+    }
+
+    // Online push landing still redirects synchronously to the next unplayed game preserving UTM params
+    const hOnline = createClientHarness('/', {
+      useShell: true,
+      onLine: true,
+      search:
+        '?utm_source=web_push&utm_medium=retention&utm_campaign=daily_reminder&utm_content=push&next_unplayed=1',
+    });
+    assert.strictEqual(
+      hOnline.locationReplaceCalls.length,
+      1,
+      'Online push landing must still call location.replace'
+    );
+    assert.ok(
+      hOnline.locationReplaceCalls[0].startsWith('/games/') &&
+        hOnline.locationReplaceCalls[0].includes('utm_source=web_push') &&
+        hOnline.locationReplaceCalls[0].includes('utm_campaign=daily_reminder') &&
+        !hOnline.locationReplaceCalls[0].includes('next_unplayed'),
+      `Online redirect must route to next unplayed game with UTM params preserved (got ${hOnline.locationReplaceCalls[0]})`
     );
   });
 

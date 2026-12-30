@@ -1161,6 +1161,37 @@
   const DAILY_BENCHMARK_CACHE_TTL_MS = 5 * 60 * 1000;
   const DAILY_BENCHMARK_TIMEOUT_MS = 4500;
   const DAILY_BENCHMARK_MIN_SAMPLE = 20;
+  const DAILY_BENCHMARK_PARTICIPANT_KEY = 'fa_oc_participant_id';
+  const PARTICIPANT_ID_PATTERN = /^[a-zA-Z0-9_-]{6,64}$/;
+  let fallbackSessionParticipantId = '';
+
+  function getBenchmarkParticipantId(explicitParticipantId) {
+    if (typeof explicitParticipantId === 'string') {
+      const trimmed = explicitParticipantId.trim();
+      if (PARTICIPANT_ID_PATTERN.test(trimmed)) return trimmed;
+    }
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage?.getItem) {
+        const existing = localStorage.getItem(DAILY_BENCHMARK_PARTICIPANT_KEY);
+        if (existing && PARTICIPANT_ID_PATTERN.test(existing)) return existing;
+      }
+    } catch (_) {}
+    if (fallbackSessionParticipantId) {
+      return fallbackSessionParticipantId;
+    }
+    const generated =
+      'p_' +
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
+    fallbackSessionParticipantId = generated;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage?.setItem) {
+        localStorage.setItem(DAILY_BENCHMARK_PARTICIPANT_KEY, generated);
+      }
+    } catch (_) {}
+    return generated;
+  }
 
   function computeScorePercentile(score, scoreHistogram, opts = {}) {
     const playerScore = Number(score);
@@ -1232,7 +1263,8 @@
       return Promise.resolve(null);
     }
 
-    const url = `${FEEDBACK_WEBHOOK_URL}?action=get_daily_benchmarks&gameId=${encodeURIComponent(gid)}&puzzleNum=${encodeURIComponent(String(pNum))}`;
+    const participantId = getBenchmarkParticipantId(opts.participantId);
+    const url = `${FEEDBACK_WEBHOOK_URL}?action=get_daily_benchmarks&gameId=${encodeURIComponent(gid)}&puzzleNum=${encodeURIComponent(String(pNum))}&participantId=${encodeURIComponent(participantId)}`;
     const timeoutMs =
       Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DAILY_BENCHMARK_TIMEOUT_MS;
 
@@ -4212,6 +4244,7 @@
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
   const isObj = (v) => Boolean(v && typeof v === 'object');
+  const getName = (p) => (p && (p.Name || p.name || p.player_name)) || '';
   const getNat = (p) =>
     (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
   const getPos = (p) => (p && (p.Position || p.position)) || '';
@@ -4223,7 +4256,7 @@
 
   function formatPlayerBadge(p) {
     if (!isObj(p)) return '';
-    const name = p.Name || p.name || p.player_name || '';
+    const name = getName(p);
     if (name && ALL_SUFFIX_RE.test(name)) return '';
     const rawNat = getNat(p);
     const rawPos = getPos(p);
@@ -4261,9 +4294,7 @@
           if (typeof res === 'string' && res !== '[object Object]') return res;
         } catch (e) {}
       }
-      return isObj(item)
-        ? item.name || item.Name || item.player_name || item.club_name || ''
-        : String(item || '');
+      return isObj(item) ? item.name || getName(item) || item.club_name || '' : String(item || '');
     }
 
     const maxResults = cfg.maxResults || 25;
@@ -4293,9 +4324,8 @@
         : 1;
     }
 
-    function nowMs() {
-      return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
-    }
+    const nowMs = () =>
+      typeof performance < 'u' && performance.now ? performance.now() : Date.now();
 
     const setAttr = (el, k, v) => el.setAttribute(k, v);
     const removeAttr = (el, name) => {
@@ -4388,8 +4418,7 @@
       setAttr(statusEl, 'role', 'status');
       setAttr(statusEl, 'aria-live', 'polite');
       setAttr(statusEl, 'aria-atomic', 'true');
-      if (list.parentNode?.appendChild) list.parentNode.appendChild(statusEl);
-      else document.body?.appendChild?.(statusEl);
+      (list.parentNode?.appendChild ? list.parentNode : document.body)?.appendChild?.(statusEl);
     }
 
     // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
@@ -4474,9 +4503,11 @@
     };
     const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
+    const win = typeof window < 'u' ? window : null;
+
     const isCoarsePointerDevice = () => {
       try {
-        return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+        return Boolean(win?.matchMedia?.('(pointer: coarse)')?.matches);
       } catch (_) {
         return false;
       }
@@ -4490,13 +4521,13 @@
 
     function cancelScheduledPosition() {
       if (positionRafId === null) return;
-      if (typeof window !== 'undefined') window.cancelAnimationFrame?.(positionRafId);
+      win?.cancelAnimationFrame?.(positionRafId);
       positionRafId = null;
     }
 
     const readVv = () => {
-      const ih = window.innerHeight || 0;
-      const vv = window.visualViewport;
+      const ih = win?.innerHeight || 0;
+      const vv = win?.visualViewport;
       const h = vv?.height > 0 ? vv.height : ih;
       return [ih, vv, h, ih > 0 && h < ih - 100];
     };
@@ -4571,9 +4602,8 @@
         setStyle(k, v);
     }
 
-    let dlBufPrevPrev = new Int32Array(64);
-    let dlBufPrev = new Int32Array(64);
-    let dlBufCurr = new Int32Array(64);
+    const mkDlBufs = (n) => [new Int32Array(n), new Int32Array(n), new Int32Array(n)];
+    let [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(64);
 
     function boundedDamerauLevenshtein(a, b, maxDist) {
       const m = a.length;
@@ -4584,10 +4614,7 @@
       if (a === b) return 0;
 
       if (n + 1 > dlBufCurr.length) {
-        const nextLen = Math.max(n + 1, dlBufCurr.length * 2);
-        dlBufPrevPrev = new Int32Array(nextLen);
-        dlBufPrev = new Int32Array(nextLen);
-        dlBufCurr = new Int32Array(nextLen);
+        [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(Math.max(n + 1, dlBufCurr.length * 2));
       }
 
       let prevPrev = dlBufPrevPrev;
@@ -4869,39 +4896,23 @@
       const tier3 = [];
       const tier4 = [];
 
-      const unpackItem = (item, rank) => {
-        const obj = isObj(item);
-        if (obj && !item._fi) item = indexItem(item, rank);
-        const rawLabel = obj ? item._rl : getItemLabel(item);
-        const normCleanLabel = obj ? item._nc : normalizeStr(rawLabel);
-        return [
-          item,
-          obj,
-          rawLabel,
-          normCleanLabel,
-          obj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [],
-          obj ? item._a : null,
-          obj && typeof item._r === 'number' ? item._r : rank,
-        ];
+      const matchTier = (norm, ws) => {
+        if (norm === normQ) return 1;
+        let pre = norm.startsWith(normQ);
+        for (let w = 0; w < ws.length; w++) {
+          if (ws[w] === normQ) return 1;
+          if (!pre && ws[w].startsWith(normQ)) pre = true;
+        }
+        return pre ? 2 : norm.includes(normQ) ? 3 : 99;
       };
 
       function evaluateItem(item, rank) {
-        const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
-          item,
-          rank
-        );
-        const normLabel = obj ? it._nl : normCleanLabel;
+        const obj = isObj(item);
+        if (obj && !item._fi) item = indexItem(item, rank);
+        const nc = obj ? item._nc : normalizeStr(getItemLabel(item));
+        const nl = obj ? item._nl : nc;
+        const aliases = obj ? item._a : null;
 
-        const matchTier = (norm, ws) =>
-          norm === normQ || ws.indexOf(normQ) !== -1
-            ? 1
-            : norm.startsWith(normQ) || ws.some((w) => w.startsWith(normQ))
-              ? 2
-              : norm.includes(normQ)
-                ? 3
-                : 99;
-
-        let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
         let matchedAlias = null;
         let bestAliasTier = 99;
 
@@ -4909,30 +4920,33 @@
           for (let j = 0; j < aliases.length; j++) {
             const al = aliases[j];
             const t = matchTier(al.norm, al.words);
-            if (t < 99) {
-              matches = true;
-              if (t < bestAliasTier) {
-                bestAliasTier = t;
-                matchedAlias = al.raw;
-              }
+            if (t < bestAliasTier) {
+              bestAliasTier = t;
+              matchedAlias = al.raw;
             }
           }
         }
 
-        if (!matches && cfg.filterFn) matches = cfg.filterFn(it, query);
-        if (!matches) return;
+        if (
+          bestAliasTier === 99 &&
+          !nc.includes(normQ) &&
+          (nl === nc || !nl.includes(normQ)) &&
+          !(cfg.filterFn && cfg.filterFn(item, query))
+        ) {
+          return;
+        }
 
-        const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-        const entry = {
-          item: it,
-          v: obj ? it._v : 0,
-          n: normCleanLabel.length,
-          r: itemRank,
-          nl: normCleanLabel,
-          l: rawLabel,
+        const words = obj ? item._w : nc ? nc.split(' ') : [];
+        const tier = Math.min(matchTier(nc, words), bestAliasTier);
+        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
+          item,
+          v: obj ? item._v : 0,
+          n: nc.length,
+          r: obj && typeof item._r === 'number' ? item._r : rank,
+          nl: nc,
+          l: obj ? item._rl : getItemLabel(item),
           ma: matchedAlias,
-        };
-        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
+        });
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
@@ -5052,10 +5066,11 @@
 
         const evalFuzzyItem = (item, rank) => {
           if (!item || matchedItemsSet.has(item)) return;
-          const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
-            item,
-            rank
-          );
+          const obj = isObj(item);
+          if (obj && !item._fi) item = indexItem(item, rank);
+          const nc = obj ? item._nc : normalizeStr(getItemLabel(item));
+          const words = obj ? item._w : nc ? nc.split(' ') : [];
+          const aliases = obj ? item._a : null;
 
           let bestDist = maxDist + 1;
           let matchedAlias = null;
@@ -5072,7 +5087,7 @@
             for (let w = 0; w < listW.length && bestDist > 1; w++) tryWord(listW[w], aliasRaw);
           };
 
-          tryWord(normCleanLabel);
+          tryWord(nc);
           tryWords(words);
           if (bestDist > 1 && aliases) {
             for (let j = 0; j < aliases.length && bestDist > 1; j++) {
@@ -5083,15 +5098,15 @@
           }
 
           if (bestDist <= maxDist) {
-            matchedItemsSet.add(it);
+            matchedItemsSet.add(item);
             tier4.push({
-              item: it,
+              item,
               ed: bestDist,
-              v: obj ? it._v : 0,
-              n: normCleanLabel.length,
-              r: itemRank,
-              nl: normCleanLabel,
-              l: rawLabel,
+              v: obj ? item._v : 0,
+              n: nc.length,
+              r: obj && typeof item._r === 'number' ? item._r : rank,
+              nl: nc,
+              l: obj ? item._rl : getItemLabel(item),
               ma: matchedAlias,
             });
           }
@@ -5200,26 +5215,27 @@
       let prevSpace = true;
 
       for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
         const c = text.charCodeAt(i);
         let chunk = '';
         if (c >= 65 && c <= 90) {
           chunk = String.fromCharCode(c + 32);
           prevSpace = false;
-        } else if (" \t-._'".includes(text[i])) {
+        } else if (" \t-._'".includes(ch)) {
           if (!prevSpace) {
             chunk = ' ';
             prevSpace = true;
           }
         } else if (c > 127) {
           chunk =
-            FAST_DIACRITIC_MAP[text[i]] ||
-            text[i]
+            FAST_DIACRITIC_MAP[ch] ||
+            ch
               .normalize('NFD')
               .replace(/[\u0300-\u036f]/g, '')
               .toLowerCase();
           if (chunk) prevSpace = false;
         } else {
-          chunk = text[i];
+          chunk = ch;
           prevSpace = false;
         }
 
@@ -5334,24 +5350,28 @@
         appendHighlightedLabel(label, itemLabel, activeQuery);
         row.appendChild(label);
 
-        if (effectiveBadgeFn) {
-          const badgeText = effectiveBadgeFn(item);
-          const isAllAlias =
+        const badgeText = effectiveBadgeFn?.(item);
+        if (
+          badgeText &&
+          !(
             item &&
             (ALL_SUFFIX_RE.test(itemLabel) ||
               (isObj(item) &&
-                (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
-                  (!getPos(item) && !getNat(item)))));
-          if (badgeText && !isAllAlias) {
-            const disambig = isObj(item)
-              ? String(item.Disambiguator || item.disambiguator || '').trim()
-              : '';
-            const fullBadgeText =
+                (ALL_SUFFIX_RE.test(getName(item)) || (!getPos(item) && !getNat(item)))))
+          )
+        ) {
+          const disambig = isObj(item)
+            ? String(item.Disambiguator || item.disambiguator || '').trim()
+            : '';
+          row.appendChild(
+            mkEl(
+              'span',
+              'fa-row-badge',
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
-                : badgeText;
-            row.appendChild(mkEl('span', 'fa-row-badge', fullBadgeText));
-          }
+                : badgeText
+            )
+          );
         }
 
         if (used) {
@@ -5425,10 +5445,7 @@
       getSelected: () => selectedItem,
       hasFetchError: () => lastFetchError,
       reportSubmitError: (opts) =>
-        reportCatalogError(
-          this,
-          Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts)
-        ),
+        reportCatalogError(this, { entity: isClubDropdown ? 'clubs' : 'players', ...opts }),
       setData: (newData) => {
         cfg.data = newData;
         rebuildIndex();
@@ -5629,9 +5646,9 @@
 
     const handleViewportScroll = () => {
       if (!list || isHidden(list)) return;
-      if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+      if (win?.requestAnimationFrame) {
         if (positionRafId !== null) return;
-        positionRafId = window.requestAnimationFrame(() => {
+        positionRafId = win.requestAnimationFrame(() => {
           if (positionRafId === null) return;
           positionRafId = null;
           positionList();
@@ -5649,16 +5666,16 @@
       lastVvHeight = vvH;
       handleViewportScroll();
     };
-    const vv = typeof window !== 'undefined' && window.visualViewport;
+    const vv = win?.visualViewport;
     const toggleViewportListeners = (on) => {
       const m = on ? 'addEventListener' : 'removeEventListener';
       if (vv?.addEventListener) {
         vv[m]?.('resize', handleViewportResize);
         vv[m]?.('scroll', handleViewportScroll);
       } else {
-        window?.[m]?.('resize', handleViewportResize);
+        win?.[m]?.('resize', handleViewportResize);
       }
-      window?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
+      win?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
       document[m]?.('click', handleDocumentClick);
     };
 
@@ -5710,6 +5727,8 @@
 
   const isBool = (v) => !!(isAnalyticsFn(v) ? v() : v);
   const isArr = Array.isArray;
+  const listen = (el, on, name, fn, cap) =>
+    el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
 
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
@@ -5848,20 +5867,18 @@
       isAnalyticsFn(o) ? o : isAnalyticsFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd;
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
     const clearTimer = () => (clearTimeout(timer), (timer = null));
-    const hasVarModal = () => Boolean(D()?.querySelector?.('.fa-var-modal-backdrop'));
+    const hasVarModal = () => !!D()?.querySelector?.('.fa-var-modal-backdrop');
     const hasOpenVarUi = () =>
-      hasVarModal() ||
-      Boolean(D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'));
+      hasVarModal() || !!D()?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]');
     const onUnload = () => flushPendingLoss();
     const setPending = (active) => {
       pendingLossActive = runtimeState.hasPendingVarLoss = active;
       if (unloadBound === active) return;
       const w = W();
-      const m = active ? 'addEventListener' : 'removeEventListener';
-      if (!w?.[m]) return;
+      if (!w?.[active ? 'addEventListener' : 'removeEventListener']) return;
       unloadBound = active;
-      w[m]('pagehide', onUnload);
-      w[m]('beforeunload', onUnload);
+      listen(w, active, 'pagehide', onUnload);
+      listen(w, active, 'beforeunload', onUnload);
     };
     const resetPending = () => (clearTimer(), (pendingOv = null), setPending(false));
     const clearPendingLoss = (opts) => {
@@ -5970,7 +5987,7 @@
       schedulePendingLoss,
       clearPendingLoss,
       flushPendingLoss,
-      hasPendingLoss: () => pendingLossActive || Boolean(getLc()?.hasPendingDead?.()),
+      hasPendingLoss: () => pendingLossActive || !!getLc()?.hasPendingDead?.(),
       guardApproval,
       isAutoDeadSuppressed: () => suppress,
       runWithAutoDeadSuppressed,
@@ -6228,8 +6245,8 @@
       (m && typeof bit !== 'boolean' ? resolveIsBackInTime(pathname, gameId, curNum) : bit)
     );
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
-    const readStatus = (n, arch, today) => {
-      try {
+    const readStatus = (n, arch, today) =>
+      safeTry(() => {
         const s = today && storage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
@@ -6243,9 +6260,8 @@
                 : 'loss';
           if (storage?.getInProgress?.(n, arch)) return 'in_progress';
         }
-      } catch (_) {}
-      return 'unplayed';
-    };
+        return 'unplayed';
+      }, 'unplayed');
     const todayNum = !isArchive
       ? curNum
       : curNum > 0 && activeDay > 0
@@ -6374,11 +6390,29 @@
     return true;
   }
 
+  const _shakeTimers = new WeakMap();
+
   function shakeElement(elOrId, durationMs = 400) {
     const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-    if (!el?.classList) return;
-    el.classList.add('animate-shake');
-    setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+    const cl = el?.classList;
+    if (!cl) return;
+    const cls = 'animate-shake';
+    const ev = 'animationend';
+    _shakeTimers.get(el)?.();
+    cl.remove(cls);
+    void el.offsetWidth;
+    cl.add(cls);
+    let t;
+    const h = (e) => {
+      if (e && (e.target !== el || (e.animationName && e.animationName !== 'fa-shake'))) return;
+      clearTimeout(t);
+      listen(el, 0, ev, h);
+      _shakeTimers.delete(el);
+      cl.remove(cls);
+    };
+    t = setTimeout(h, durationMs);
+    listen(el, 1, ev, h);
+    _shakeTimers.set(el, h);
   }
 
   const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
@@ -6396,8 +6430,6 @@
           PAUSE_DLG_RE.test(i?.el?.id || '')
         )
       );
-    const listen = (el, on, name, fn, cap) =>
-      el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
     let onPauseSave = isAnalyticsFn(opts.onPauseSave) ? opts.onPauseSave : null;
     let accumMs = 0;
     let startedAt = null;
@@ -6606,10 +6638,10 @@
     }
   }
 
-  function readAllDailyGameRecords() {
+  function readAllDailyGameRecords(withKeys) {
     const { readCached: rc, normalizeMain: nm } = _st();
-    const records = [];
-    if (typeof localStorage === 'undefined' || !rc) return records;
+    const out = [];
+    if (typeof localStorage === 'undefined' || !rc) return out;
     const seen = new Set([
       _ARCADE_KEY,
       ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
@@ -6620,7 +6652,7 @@
       const key = `footy_v2_${id}`;
       seen.add(key);
       const e = rc(key, nm);
-      if (e?.d) records.push(e.d);
+      if (e?.d) out.push(withKeys ? [key, e.d] : e.d);
     }
     try {
       for (let i = 0; i < (localStorage.length || 0); i++) {
@@ -6635,11 +6667,46 @@
         }
         const d = rc(key, nm)?.d;
         if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
-          records.push(d);
+          out.push(withKeys ? [key, d] : d);
         }
       }
     } catch (_) {}
-    return records;
+    return out;
+  }
+
+  function _reconcileDailyGameStreaks(entries, today) {
+    const wc = _st().writeCached;
+    if (!wc) return;
+    for (const [key, d] of entries) {
+      if (d.lastPlayedDate !== today) continue;
+      const byDate = {};
+      for (const k of Object.keys(d.history)) {
+        const v = d.history[k];
+        if (!k.startsWith('bit_') && _isUtc(v?.date)) {
+          const r = v.won || v.outcome === 'win' ? 2 : v.outcome === 'partial' ? 1 : 0;
+          if (r > (byDate[v.date] ?? -1)) byDate[v.date] = r;
+        }
+      }
+      let count = 0;
+      let gap = 0;
+      for (let c = today; c; c = shiftUtcDateStr(c, -1)) {
+        const r = byDate[c];
+        if (r > 0) {
+          if (r > 1) count++;
+          gap = 0;
+        } else if (r == null && c !== today && !gap && isDateProtected(c)) {
+          gap = 1;
+        } else {
+          break;
+        }
+      }
+      const streak = Math.max(d.streak, count);
+      const bestStreak = Math.max(d.bestStreak, streak);
+      if (streak > d.streak || bestStreak > d.bestStreak) {
+        const next = { ...d, streak, bestStreak };
+        wc(key, next, next);
+      }
+    }
   }
 
   function _longestRun(playedSet, frozenSet) {
@@ -6875,7 +6942,8 @@
     if (!yesterday) return null;
 
     const state = getArcadeStreakState();
-    const records = readAllDailyGameRecords();
+    const entries = readAllDailyGameRecords(1);
+    const records = entries.map((e) => e[1]);
     const wasFrozen = state.frozenDates.includes(yesterday);
     const alreadyRepaired = state.repairedDates.includes(yesterday);
 
@@ -6921,6 +6989,7 @@
     const freezeEarned = !alreadyRepaired && _awardFreeze(state, true);
 
     const saved = saveArcadeStreakState(state);
+    _reconcileDailyGameStreaks(entries, today);
     if (!alreadyRepaired)
       _trackStreakEvent('streak_repaired', saved, yesterday, 'yesterday_archive');
     if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'yesterday_archive');
@@ -7066,7 +7135,8 @@
       const winDate =
         (isStr(win?.PUZZLE_DATE) && win.PUZZLE_DATE) ||
         (typeof PUZZLE_DATE < 'u' && isStr(PUZZLE_DATE) ? PUZZLE_DATE : '');
-      if (winDate && parseUtcDate(winDate) !== null) {
+      const validWinDate = winDate && parseUtcDate(winDate) !== null;
+      if (validWinDate) {
         const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
         const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
         const n = Number(puzzleNum);
@@ -7082,7 +7152,7 @@
       }
       const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
       if (!derived) return today;
-      if (winDate && parseUtcDate(winDate) !== null && derived === winDate) return derived;
+      if (validWinDate && derived === winDate) return derived;
       const offset = utcDayDiff(derived, today);
       return offset !== null && offset >= 0 && offset <= 3 ? derived : today;
     };
@@ -7171,11 +7241,11 @@
     };
 
     /** Returns true if this specific puzzleNum is already in history */
-    this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
+    this.hasPlayedPuzzle = (puzzleNum, isBackInTime) =>
       !!this.getPuzzleResult(puzzleNum, isBackInTime);
 
     /** Get stored puzzle result or null */
-    this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+    this.getPuzzleResult = (puzzleNum, isBackInTime) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const res = loadRef().d.history[getHistKey(puzzleNum, archiveMode)] || null;
       // Strict date verification: match the puzzle's canonical UTC release date (or today for legacy/unregistered fixtures)
@@ -7192,7 +7262,7 @@
     };
 
     /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
-    this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+    this.resetPuzzle = (puzzleNum, isBackInTime) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
       const histKey = getHistKey(puzzleNum, archiveMode);
@@ -7270,7 +7340,7 @@
     const withIp = (n, am, fn, fb) => (n == null ? fb : fn(loadInProgressMap(am), n));
 
     /** Clear any mid-game in-progress state */
-    this.clearInProgress = (puzzleNum, isBackInTime = false) => {
+    this.clearInProgress = (puzzleNum, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (am || isPersistentPack) {
         withIp(puzzleNum, am, (map, key) => {
@@ -7285,7 +7355,7 @@
     };
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
-    this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+    this.saveInProgress = (puzzleNum, state, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return;
       let payloadState = state;
@@ -7333,7 +7403,7 @@
       });
     };
 
-    this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
+    this.markPendingLoss = (puzzleNum, state, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
       const base = isPlainObj(state) ? state : this.getInProgress(puzzleNum, am) || {};
@@ -7345,7 +7415,7 @@
       return true;
     };
 
-    this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
+    this.clearPendingLoss = (puzzleNum, isBackInTime) => {
       if (getStorageWin()?.FootyPassAndPlay?.isActive?.()) return false;
       const am = resolveArchiveMode(puzzleNum, isBackInTime),
         cur = this.getInProgress(puzzleNum, am);
@@ -7356,11 +7426,11 @@
       );
     };
 
-    this.hasPendingLoss = (puzzleNum, isBackInTime = false) =>
+    this.hasPendingLoss = (puzzleNum, isBackInTime) =>
       !!this.getInProgress(puzzleNum, isBackInTime)?.pendingLoss;
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
-    this.getInProgress = (puzzleNum, isBackInTime = false) => {
+    this.getInProgress = (puzzleNum, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return null;
       if (am || isPersistentPack) {
@@ -7409,15 +7479,7 @@
     };
 
     /** Record a completed game result */
-    this.recordResult = (
-      puzzleNum,
-      won,
-      score,
-      maxScore,
-      isBackInTime = false,
-      outcome = null,
-      extra = null
-    ) => {
+    this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime, outcome, extra) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const tmSec = this._solveTimer?.stop?.();
       const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
@@ -7484,8 +7546,8 @@
         score,
         maxScore,
         date: recordDate,
-        ...(solveTimeSec ? { solveTimeSec } : {}),
       };
+      if (solveTimeSec) base.solveTimeSec = solveTimeSec;
       const sanitizedExtra = isPlainObj(extra)
         ? Array.isArray(extra.guessHistory) && extra.guessHistory.length > 40
           ? { ...extra, guessHistory: extra.guessHistory.slice(-40) }
@@ -7494,22 +7556,20 @@
       d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
       save(d);
       if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
-      const result = withActiveStreak(d);
+      const result = withActiveStreak(arcadeStreakUpdate?.repaired ? load() : d);
       if (
         isDaily ||
         (arcadeStreakUpdate?.repaired &&
           !arcadeStreakUpdate.alreadyCounted &&
           arcadeStreakUpdate.current >= 3)
       ) {
-        const u = runMilestoneHook((m) =>
-          m.e?.(archiveMode ? today : recordDate, preSaveMilestoneOpts)
-        );
+        const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (isDaily) {
         try {
           const rawRem = localStorage.getItem('footy_v2_reminder_prefs');
-          if (rawRem && rawRem.includes('"pushEnabled":true')) {
+          if (rawRem?.includes('"pushEnabled":true')) {
             const rem = JSON.parse(rawRem);
             if (rem?.pushEnabled && rem.lastSyncedPlayedUtcDate !== recordDate) {
               Promise.resolve(getStorageWin()?.FootyUI?.syncPushPlayedToday?.(recordDate)).catch(
@@ -8945,7 +9005,7 @@
   const LEAGUE_PATH_RE =
     /(?:^|\/)(?:ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?$/i;
   const ES_SLUGS = kv(
-    'mundial:world-cup,juegos-wordle-futbol:football-wordle-games,como-jugar:how-to-play,alemania:germany,belgica:belgium,brasil:brazil,croacia:croatia,espana:spain,estados-unidos:usa,francia:france,inglaterra:england,italia:italy,marruecos:morocco,paises-bajos:netherlands'
+    'mundial:world-cup,copa-do-mundo:world-cup,juegos-wordle-futbol:football-wordle-games,como-jugar:how-to-play,alemania:germany,belgica:belgium,brasil:brazil,croacia:croatia,espana:spain,estados-unidos:usa,francia:france,inglaterra:england,italia:italy,marruecos:morocco,paises-bajos:netherlands'
   );
 
   const dataAttr = (el, k) =>
@@ -10149,9 +10209,27 @@
       globalThis.navigator?.onLine !== false &&
       safeTry(() => localStorage.getItem('fa_daily_lb_sync_queue_v1'))?.length > 2 &&
       window.FootyUI?.replayPendingDailyLeaderboardSync?.()?.catch?.(() => {});
+    const replayPushPlayed = () => {
+      if (globalThis.navigator?.onLine === false) return;
+      const raw = safeTry(() => localStorage.getItem('footy_v2_reminder_prefs'));
+      if (!raw || !raw.includes('"pushEnabled":true')) return;
+      const prefs = safeTry(() => JSON.parse(raw));
+      const ui = window.FootyUI;
+      const today = ui?.todayStr?.();
+      if (!prefs?.pushEnabled || !today || prefs.lastSyncedPlayedUtcDate === today) return;
+      if (safeTry(() => ui.FootyDailyProgress?.getSnapshot?.({ context: 'hub' })?.completed) > 0) {
+        Promise.resolve(ui.syncPushPlayedToday?.(today)).catch(() => {});
+      }
+    };
     if (typeof window < 'u') {
       window.addEventListener?.('online', replayLb);
+      window.addEventListener?.('online', replayPushPlayed);
+      const doc = D();
+      doc?.addEventListener?.('visibilitychange', () => {
+        if (doc.visibilityState === 'visible') replayPushPlayed();
+      });
       replayLb();
+      replayPushPlayed();
     }
   }
 
@@ -11412,6 +11490,71 @@
   const PUZZLE_COMPLETE_DEFER_MS = 150;
   const PWA_I18N_TIMEOUT_MS = 3000;
 
+  const PWA_FALLBACKS = {
+    pwa_badge_app: ['App', 'App', 'App'],
+    pwa_banner_desc: [
+      'Install for instant daily quizzes & streak tracking!',
+      '¡Instálala para jugar los retos diarios al instante y seguir tu racha!',
+      'Instale para quizzes diários instantâneos e sequências!',
+    ],
+    pwa_close_label: ['Close', 'Cerrar', 'Fechar'],
+    pwa_dismiss_label: ['Dismiss banner', 'Descartar aviso', 'Dispensar aviso'],
+    pwa_fallback_guidance: [
+      'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".',
+      'Abre el menú del navegador (⋮) y selecciona "Instalar aplicación" o "Añadir a pantalla de inicio".',
+      'Toque no menu do navegador (⋮) e selecione "Instalar aplicativo" ou "Adicionar à tela inicial".',
+    ],
+    pwa_icon_alt: ['Playmaker Icon', 'Icono de Playmaker', 'Ícone do Playmaker'],
+    pwa_install_btn: ['Install', 'Instalar', 'Instalar'],
+    pwa_install_label: ['Install App', 'Instalar aplicación', 'Instalar App'],
+    pwa_ios_desc: [
+      'Install this app on your iPhone or iPad for the best fullscreen arcade experience:',
+      'Instala esta app en tu iPhone o iPad para disfrutar del arcade a pantalla completa:',
+      'Instale este app no seu iPhone ou iPad para jogar em tela cheia:',
+    ],
+    pwa_ios_done: ['Got It!', '¡Entendido!', 'Entendi!'],
+    pwa_ios_step1_post: [
+      "button {icon} in Safari's toolbar",
+      '{icon} en la barra de Safari',
+      '{icon} na barra do Safari',
+    ],
+    pwa_ios_step1_pre: ['Tap the', 'Pulsa el botón', 'Toque no botão'],
+    pwa_ios_step1_share: ['Share', 'Compartir', 'Compartilhar'],
+    pwa_ios_step2_add: [
+      'Add to Home Screen',
+      'Añadir a pantalla de inicio',
+      'Adicionar à Tela de Início',
+    ],
+    pwa_ios_step2_pre: [
+      'Scroll down and tap',
+      'Desliza hacia abajo y pulsa',
+      'Role para baixo e toque em',
+    ],
+    pwa_ios_title: ['Install Playmaker', 'Instalar Playmaker', 'Instalar Playmaker'],
+  };
+
+  function pwaT(key, vars) {
+    const entry = PWA_FALLBACKS[key];
+    const lang = getLocale();
+    const idx = lang === 'es' ? 1 : lang === 'pt' ? 2 : 0;
+    const fallback = entry ? entry[idx] || entry[0] : key;
+    let text = uiT(key, vars, fallback);
+    if ((!text || text === key) && fallback !== key) text = fallback;
+    if (vars && typeof vars === 'object' && text.includes('{')) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(`{${k}}`, String(v));
+      }
+    }
+    return text;
+  }
+
+  function getPwaI18nSrc(lang) {
+    const ex = document.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
+    if (ex) return ex.replace('i18n-shell.', 'i18n-modals.');
+    const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
+    return `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
+  }
+
   function hasPwaI18nKeys(lang) {
     const dict = typeof window !== 'undefined' && window.FootyI18n?.TRANSLATIONS?.[lang];
     return Boolean(dict && dict.pwa_banner_desc && dict.pwa_ios_desc);
@@ -11421,45 +11564,57 @@
     if (typeof window === 'undefined' || !window.FootyI18n?.TRANSLATIONS) return false;
     const lang = getLocale();
     if (hasPwaI18nKeys(lang)) return false;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     if (typeof document === 'undefined' || !document.head || !globalThis.HTMLScriptElement) {
       return false;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return typeof globalThis.caches?.match === 'function';
     }
     return true;
   }
 
   function ensurePwaI18n() {
-    if (!needsPwaI18nLoad()) return Promise.resolve(true);
+    if (!needsPwaI18nLoad()) return Promise.resolve(hasPwaI18nKeys(getLocale()));
     const lang = getLocale();
     if (pwaI18nPromise && pwaI18nLang === lang) return pwaI18nPromise;
     pwaI18nLang = lang;
-    pwaI18nPromise = new Promise((resolve) => {
-      const d = document;
-      const ex = d.querySelector?.('script[src*="i18n-shell."]')?.getAttribute?.('src');
-      const m = runtimeState.entryScriptUrl?.match(/^(.*\/)footy-(?:shell|ui)\b[^?]*(\?[^#]*)?/);
-      const s = d.createElement('script');
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        s.remove?.();
-        const loaded = hasPwaI18nKeys(lang);
-        if (!loaded) {
+    const src = getPwaI18nSrc(lang);
+    pwaI18nPromise = (async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        let cached = null;
+        try {
+          cached = await globalThis.caches?.match?.(src);
+        } catch {}
+        if (!cached) {
           pwaI18nPromise = null;
           pwaI18nLang = '';
+          return false;
         }
-        resolve(loaded);
-      };
-      const timer = setTimeout(finish, PWA_I18N_TIMEOUT_MS);
-      s.src = ex
-        ? ex.replace('i18n-shell.', 'i18n-modals.')
-        : `${m?.[1] || '/games/'}footy-i18n-modals.${lang}.min.js${m?.[2] || ''}`;
-      s.async = true;
-      s.onload = finish;
-      s.onerror = finish;
-      d.head.appendChild(s);
-    });
+      }
+      return new Promise((resolve) => {
+        const d = document;
+        const s = d.createElement('script');
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          s.remove?.();
+          const loaded = hasPwaI18nKeys(lang);
+          if (!loaded) {
+            pwaI18nPromise = null;
+            pwaI18nLang = '';
+          }
+          resolve(loaded);
+        };
+        const timer = setTimeout(finish, PWA_I18N_TIMEOUT_MS);
+        s.src = src;
+        s.async = true;
+        s.onload = finish;
+        s.onerror = finish;
+        d.head.appendChild(s);
+      });
+    })();
     return pwaI18nPromise;
   }
 
@@ -11664,11 +11819,8 @@
     trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod, extra));
   }
 
-  const PWA_FALLBACK_GUIDANCE_DEFAULT =
-    'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".';
-
   function showPWAFallbackGuidance() {
-    const guidance = uiT('pwa_fallback_guidance', PWA_FALLBACK_GUIDANCE_DEFAULT);
+    const guidance = pwaT('pwa_fallback_guidance');
     toast(guidance);
     FootyAnnouncer?.announce?.(guidance, 'polite');
     return guidance;
@@ -11706,11 +11858,7 @@
               es: `${shareIconHtml} en la barra de Firefox`,
               pt: `${shareIconHtml} na barra do Firefox`,
             }[lang] || `button ${shareIconHtml} in Firefox's toolbar`
-          : uiT(
-              'pwa_ios_step1_post',
-              { icon: shareIconHtml },
-              `button ${shareIconHtml} in Safari's toolbar`
-            );
+          : pwaT('pwa_ios_step1_post', { icon: shareIconHtml });
 
     if (fromManual && typeof window !== 'undefined' && $id('fa-settings-modal')) {
       window.FootyUI?.closeSettingsModal?.();
@@ -11723,12 +11871,12 @@
     overlay.innerHTML =
       `<div class="fa-pwa-ios-sheet"><div class="fa-pwa-ios-head">` +
       `<div class="fa-pwa-ios-brand">${faIconSvg(ICON_INSTALL_MOBILE, 24, 'fa-pwa-ios-ico')}` +
-      `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
-      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
-      `<p class="fa-pwa-ios-desc">${uiT('pwa_ios_desc', '')}</p>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${step1PostHtml}</span></div>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
-      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
+      `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${pwaT('pwa_ios_title')}</h3></div>` +
+      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_close_label')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
+      `<p class="fa-pwa-ios-desc">${pwaT('pwa_ios_desc')}</p>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${pwaT('pwa_ios_step1_pre')} <strong>${pwaT('pwa_ios_step1_share')}</strong> ${step1PostHtml}</span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${pwaT('pwa_ios_step2_pre')} <strong>${pwaT('pwa_ios_step2_add')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
+      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${pwaT('pwa_ios_done')}</button></div>`;
     document.body.appendChild(overlay);
     const iosMeta = pwaMeta('ios_sheet', {
       ...(entrySource ? { entry_source: entrySource } : {}),
@@ -11799,11 +11947,11 @@
     wrap.className = 'fa-pwa-banner-wrap';
     const iconPath = '/assets/favicon-192.png';
     wrap.innerHTML =
-      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" />` +
-      `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
-      `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(_PWA_ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
-      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
+      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${pwaT('pwa_icon_alt')}" class="fa-pwa-icon" />` +
+      `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${pwaT('pwa_badge_app')}</span></div>` +
+      `<div class="fa-pwa-desc">${pwaT('pwa_banner_desc')}</div></div>` +
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${pwaT('pwa_install_label')}">${faIconSvg(_PWA_ICON_DOWNLOAD, 16)} ${pwaT('pwa_install_btn')}</button>` +
+      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_dismiss_label')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown', pwaMeta());
 
@@ -13114,6 +13262,40 @@
     return { method: copied ? 'clipboard' : 'failed', copied, text: clipText, url: clipUrl };
   }
 
+  const _copyBtnTimers = new WeakMap();
+  const _copyBtnDefaultHtml = new WeakMap();
+
+  function triggerCopyButtonConfirmation(btn, opts) {
+    if (!btn) return;
+    const cfg = opts || {};
+    const label = cfg.label || (cfg.lang === 'es' || cfg.lang === 'pt' ? 'COPIADO ✓' : 'COPIED ✓');
+    const durationMs = Number(cfg.durationMs) > 0 ? Number(cfg.durationMs) : 2000;
+    const cl = btn.classList;
+    if (!cl?.contains?.('is-copied')) {
+      _copyBtnDefaultHtml.set(btn, btn.innerHTML);
+    }
+    cl?.add?.('is-copied');
+    btn.setAttribute?.('data-copied', 'true');
+    btn.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+      ` <span>${label}</span>`;
+    const prevTimer = _copyBtnTimers.get(btn);
+    if (prevTimer) clearTimeout(prevTimer);
+    const timerId = setTimeout(() => {
+      _copyBtnTimers.delete(btn);
+      const target = typeof cfg.resolveBtn === 'function' ? cfg.resolveBtn() : btn;
+      if (!target) return;
+      target.classList?.remove?.('is-copied');
+      target.removeAttribute?.('data-copied');
+      const defaultHtml = _copyBtnDefaultHtml.get(btn);
+      if (typeof defaultHtml === 'string') {
+        target.innerHTML = defaultHtml;
+      }
+      _copyBtnDefaultHtml.delete(btn);
+    }, durationMs);
+    _copyBtnTimers.set(btn, timerId);
+  }
+
   // ── Module: src/footy-ui/js/daily-scorecard-share.js ──
   // Shared 12-game Daily Scorecard text + lazy PNG sharing module
 
@@ -13287,6 +13469,19 @@
         return { method: 'cancelled' };
       }
       if (res.copied) {
+        if (cfg.triggerEl) {
+          const copiedBtnLabel = _scTr(
+            'copied_btn',
+            lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓',
+            null,
+            lang
+          );
+          triggerCopyButtonConfirmation(cfg.triggerEl, {
+            label: copiedBtnLabel,
+            lang,
+          });
+        }
+        (_ui()?.playSfx || playSfx)?.('shareCopy');
         (_ui()?.toast || toast)?.(copiedMsg, 'success');
         trackShare('clipboard', 'clipboard', res.url);
         return { method: 'clipboard', copied: true, text: res.text };
@@ -20018,14 +20213,21 @@
       if (sp.get('next_unplayed') === '1') {
         const pathname = String(global?.location?.pathname || '/');
         const isLobbyPath = /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(pathname);
-        const progressApi =
-          typeof FootyDailyProgress !== 'undefined'
-            ? FootyDailyProgress
-            : global?.FootyUI?.FootyDailyProgress;
-        if (isLobbyPath && progressApi && typeof progressApi.getSnapshot === 'function') {
-          const snapshot = progressApi.getSnapshot({ lang: getLocale(), context: 'hub' });
+        if (isLobbyPath) {
+          const isOffline = global?.navigator?.onLine === false;
+          const progressApi =
+            typeof FootyDailyProgress !== 'undefined'
+              ? FootyDailyProgress
+              : global?.FootyUI?.FootyDailyProgress;
+          const hasProgressApi = Boolean(
+            progressApi && typeof progressApi.getSnapshot === 'function'
+          );
+          const snapshot =
+            !isOffline && hasProgressApi
+              ? progressApi.getSnapshot({ lang: getLocale(), context: 'hub' })
+              : null;
           const nextUrl = !snapshot?.allCompleted && snapshot?.nextGame?.url;
-          if (nextUrl && global?.location) {
+          if (!isOffline && nextUrl && global?.location) {
             const target = new URL(nextUrl, global.location.origin || 'https://playmaker.best');
             for (const utmKey of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
               const val = sp.get(utmKey);
@@ -20039,7 +20241,10 @@
             } else {
               global.location.href = resolved;
             }
-          } else if (typeof global?.history?.replaceState === 'function') {
+          } else if (
+            (isOffline || hasProgressApi) &&
+            typeof global?.history?.replaceState === 'function'
+          ) {
             sp.delete('next_unplayed');
             const cleanQs = sp.toString();
             global.history.replaceState(
@@ -25751,6 +25956,66 @@
   const FONT_BODY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif";
   const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace";
 
+  const SCORECARD_FONT_SPECS = [
+    "800 58px 'Barlow Condensed'",
+    "700 32px 'Barlow Condensed'",
+    "700 24px 'Plus Jakarta Sans'",
+    "600 24px 'Plus Jakarta Sans'",
+    "700 22px 'JetBrains Mono'",
+    "600 16px 'JetBrains Mono'",
+  ];
+  const SCORECARD_FONT_TIMEOUT_MS = 1500;
+
+  async function ensureScorecardFontsLoaded(opts = {}) {
+    const doc =
+      opts && typeof opts === 'object' && 'documentObj' in opts
+        ? opts.documentObj
+        : typeof document !== 'undefined'
+          ? document
+          : null;
+    const fonts = doc?.fonts;
+    if (!fonts) return false;
+
+    const rawTimeout = Number(opts?.timeoutMs);
+    const timeoutMs =
+      Number.isFinite(rawTimeout) && rawTimeout >= 0 ? rawTimeout : SCORECARD_FONT_TIMEOUT_MS;
+
+    const tasks = [];
+    if (typeof fonts.load === 'function') {
+      for (const spec of SCORECARD_FONT_SPECS) {
+        try {
+          tasks.push(Promise.resolve(fonts.load(spec)).catch(() => []));
+        } catch (_) {
+          // Ignore synchronous errors from unsupported font specs
+        }
+      }
+    }
+    if (fonts.ready && typeof fonts.ready.then === 'function') {
+      tasks.push(Promise.resolve(fonts.ready).catch(() => {}));
+    }
+    if (!tasks.length) return true;
+
+    let timerId = null;
+    let timedOut = false;
+    const allLoaded = Promise.all(tasks).then(() => true);
+    const timeoutPromise = new Promise((resolve) => {
+      timerId = setTimeout(() => {
+        timedOut = true;
+        resolve(false);
+      }, timeoutMs);
+      timerId?.unref?.();
+    });
+
+    try {
+      await Promise.race([allLoaded, timeoutPromise]);
+      return !timedOut;
+    } catch (_) {
+      return false;
+    } finally {
+      if (timerId !== null) clearTimeout(timerId);
+    }
+  }
+
   const _SC_LOCALE_META = {
     en: { code: 'en', prefix: '', domain: 'playmaker.best', intlLocale: 'en-US' },
     es: { code: 'es', prefix: '/es', domain: 'playmaker.best/es', intlLocale: 'es-ES' },
@@ -25932,6 +26197,88 @@
       out = out.slice(0, -1);
     }
     return `${out}…`;
+  }
+
+  function layoutTileTitle(ctx, text, maxWidth, fontFamily = FONT_BODY) {
+    const str = String(text || '')
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (!str) return { lines: [], fontSize: 24, lineHeight: 29 };
+    if (typeof ctx.measureText !== 'function') {
+      return { lines: [str], fontSize: 24, lineHeight: 29 };
+    }
+
+    // 1. Single-line fit at 24px -> 22px
+    for (const size of [24, 22]) {
+      ctx.font = `700 ${size}px ${fontFamily}`;
+      if (ctx.measureText(str).width <= maxWidth) {
+        return { lines: [str], fontSize: size, lineHeight: Math.round(size * 1.2) };
+      }
+    }
+
+    const words = str.split(' ');
+
+    // 2. Multi-word two-line word-boundary wrap stepping down 20px -> 19px -> 18px -> 17px
+    if (words.length > 1) {
+      for (const size of [20, 19, 18, 17]) {
+        ctx.font = `700 ${size}px ${fontFamily}`;
+        let best = null;
+        for (let i = 1; i < words.length; i++) {
+          const line1 = words.slice(0, i).join(' ');
+          const line2 = words.slice(i).join(' ');
+          const w1 = ctx.measureText(line1).width;
+          const w2 = ctx.measureText(line2).width;
+          if (w1 <= maxWidth && w2 <= maxWidth) {
+            const maxLineW = Math.max(w1, w2);
+            const diff = Math.abs(w1 - w2);
+            if (
+              !best ||
+              maxLineW < best.maxLineW ||
+              (maxLineW === best.maxLineW && diff < best.diff)
+            ) {
+              best = { lines: [line1, line2], maxLineW, diff };
+            }
+          }
+        }
+        if (best) {
+          return { lines: best.lines, fontSize: size, lineHeight: Math.round(size * 1.2) };
+        }
+      }
+
+      // Safety fallback at 17px if a multi-word title still overflows on 2 lines
+      const minSize = 17;
+      ctx.font = `700 ${minSize}px ${fontFamily}`;
+      let bestSplit = null;
+      for (let i = 1; i < words.length; i++) {
+        const line1 = words.slice(0, i).join(' ');
+        const line2 = words.slice(i).join(' ');
+        const maxLineW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
+        if (!bestSplit || maxLineW < bestSplit.maxLineW) {
+          bestSplit = { line1, line2, maxLineW };
+        }
+      }
+      return {
+        lines: [fitText(ctx, bestSplit.line1, maxWidth), fitText(ctx, bestSplit.line2, maxWidth)],
+        fontSize: minSize,
+        lineHeight: Math.round(minSize * 1.2),
+      };
+    }
+
+    // 3. Single-word title: step down to 17px before falling back to fitText ellipsis clipping
+    for (const size of [20, 19, 18, 17]) {
+      ctx.font = `700 ${size}px ${fontFamily}`;
+      if (ctx.measureText(str).width <= maxWidth) {
+        return { lines: [str], fontSize: size, lineHeight: Math.round(size * 1.2) };
+      }
+    }
+
+    const minSize = 17;
+    ctx.font = `700 ${minSize}px ${fontFamily}`;
+    return {
+      lines: [fitText(ctx, str, maxWidth)],
+      fontSize: minSize,
+      lineHeight: Math.round(minSize * 1.2),
+    };
   }
 
   function drawBox(ctx, x, y, w, h, r, fill, stroke, lineWidth = 2) {
@@ -26764,16 +27111,29 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(meta.mark, x + tileW - 30, y + 35);
 
-      // Game Title
+      // Game Title (adaptive single-line or balanced two-line wrap inside 190px budget)
       ctx.textAlign = 'left';
-      ctx.font = `700 24px ${FONT_BODY}`;
+      ctx.textBaseline = 'middle';
+      const titleLayout = layoutTileTitle(
+        ctx,
+        game?.title || game?.id || '',
+        tileW - 92,
+        FONT_BODY
+      );
+      ctx.font = `700 ${titleLayout.fontSize}px ${FONT_BODY}`;
       ctx.fillStyle = palette.textPrimary;
-      ctx.fillText(fitText(ctx, game?.title || game?.id || '', tileW - 92), x + 40, y + 48);
+      if (titleLayout.lines.length === 1) {
+        ctx.fillText(titleLayout.lines[0], x + 40, y + 46);
+      } else if (titleLayout.lines.length > 1) {
+        const firstLineY = Math.round(y + 47 - titleLayout.lineHeight / 2);
+        ctx.fillText(titleLayout.lines[0], x + 40, firstLineY);
+        ctx.fillText(titleLayout.lines[1], x + 40, firstLineY + titleLayout.lineHeight);
+      }
 
       // Status Label
       ctx.font = `700 16px ${FONT_MONO}`;
       ctx.fillStyle = meta.labelColor;
-      ctx.fillText(meta.label, x + 40, y + 88);
+      ctx.fillText(meta.label, x + 40, y + 94);
       ctx.restore();
     });
 
@@ -28823,6 +29183,14 @@
   }
 
   async function renderAndShareScorecard(renderFn, data, opts) {
+    await ensureScorecardFontsLoaded(
+      opts && ('documentObj' in opts || 'fontTimeoutMs' in opts)
+        ? {
+            ...('documentObj' in opts ? { documentObj: opts.documentObj } : {}),
+            ...(opts.fontTimeoutMs !== undefined ? { timeoutMs: opts.fontTimeoutMs } : {}),
+          }
+        : undefined
+    );
     const canvas = renderFn(data, opts?.canvasFactory);
     const blob = await canvasToPngBlob(canvas);
     return exportScorecardBlob(blob, opts);
@@ -28968,6 +29336,15 @@
 
   async function createScorecardPreview(specCtx, { onExport, onError }) {
     const spec = buildScorecardRenderSpec(specCtx);
+    const fontOpts = specCtx?.opts;
+    await ensureScorecardFontsLoaded(
+      fontOpts && ('documentObj' in fontOpts || 'fontTimeoutMs' in fontOpts)
+        ? {
+            ...('documentObj' in fontOpts ? { documentObj: fontOpts.documentObj } : {}),
+            ...(fontOpts.fontTimeoutMs !== undefined ? { timeoutMs: fontOpts.fontTimeoutMs } : {}),
+          }
+        : undefined
+    );
     const canvas = spec.renderCanvas();
     const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
     const blob = await canvasToPngBlob(canvas);
@@ -29288,6 +29665,7 @@
 
   if (typeof globalThis !== 'undefined') {
     globalThis.FootyScorecardImage = {
+      ensureScorecardFontsLoaded,
       getScorecardPalette,
       parseEmojiGridRows,
       resolveScorecardPuzzleLabel,
@@ -29915,27 +30293,15 @@
     );
   }
 
-  let _copyBtnRevertTimer = null;
-
   function _triggerCopyBtnConfirmation() {
     const b = $id('modal-copy-btn');
     if (!b) return;
-    const cl = b.classList;
-    if (!cl?.contains?.('is-copied')) b._faDefaultHtml = b.innerHTML;
-    cl?.add?.('is-copied');
-    b.setAttribute?.('data-copied', 'true');
-    b.innerHTML =
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
-      ` <span>${_tKey('copied_btn', getLocale() === 'en' ? 'COPIED ✓' : 'COPIADO ✓')}</span>`;
-    if (_copyBtnRevertTimer) clearTimeout(_copyBtnRevertTimer);
-    _copyBtnRevertTimer = setTimeout(() => {
-      _copyBtnRevertTimer = null;
-      const btn = $id('modal-copy-btn');
-      if (!btn) return;
-      btn.classList?.remove?.('is-copied');
-      btn.removeAttribute?.('data-copied');
-      if (typeof btn._faDefaultHtml === 'string') btn.innerHTML = btn._faDefaultHtml;
-    }, 2000);
+    const lang = getLocale();
+    triggerCopyButtonConfirmation(b, {
+      label: _tKey('copied_btn', lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓'),
+      lang,
+      resolveBtn: () => $id('modal-copy-btn'),
+    });
   }
 
   function _finishClipboardShare(copied, text, shareSource, shareUrl, resolvedGameId, opts) {
@@ -34525,15 +34891,58 @@
         }
 
         if (!sheet) {
-          sheet = ensureBox(
-            'fa-png-preview-sheet',
-            'fa-png-preview-sheet',
-            inCard(shareActionRow) ? shareActionRow : null
-          );
+          sheet = $el('div');
+          sheet.id = 'fa-png-preview-sheet';
+          sheet.className = 'fa-png-preview-sheet';
         }
-        if (modalCard.insertBefore && inCard(emojiPreviewEl)) {
-          modalCard.insertBefore(sheet, emojiPreviewEl.nextSibling || null);
+        const shareAnchorParent = shareActionRow?.parentElement;
+        if (shareAnchorParent?.insertBefore) {
+          if (sheet.parentElement && sheet.parentElement !== shareAnchorParent) {
+            sheet.remove?.();
+          }
+          placeAfter(shareAnchorParent, sheet, shareActionRow);
+        } else if (!sheet.parentElement) {
+          modalCard.appendChild?.(sheet);
         }
+
+        const revealPngPreviewSheet = (expectedSeq) => {
+          if (refresh) return;
+          if (expectedSeq !== undefined && expectedSeq !== pngPreviewSeq) return;
+          if (sheet.classList?.contains?.('hidden')) return;
+          const behavior = suppressMotion || prefersReducedMotion() ? 'auto' : 'smooth';
+          if (
+            typeof modalCard.getBoundingClientRect === 'function' &&
+            typeof sheet.getBoundingClientRect === 'function'
+          ) {
+            const cardRect = modalCard.getBoundingClientRect();
+            const sheetRect = sheet.getBoundingClientRect();
+            if (cardRect.height > 0 && sheetRect.height > 0) {
+              const winH =
+                typeof window !== 'undefined' && window.innerHeight
+                  ? window.innerHeight
+                  : cardRect.bottom;
+              const visibleBottom = Math.min(cardRect.bottom, winH);
+              const pad = 12;
+              let targetScrollTop = null;
+              if (sheetRect.bottom > visibleBottom - 4) {
+                targetScrollTop = modalCard.scrollTop + (sheetRect.bottom - visibleBottom) + pad;
+              } else if (sheetRect.top < cardRect.top + 4) {
+                targetScrollTop = modalCard.scrollTop - (cardRect.top - sheetRect.top) - pad;
+              }
+              if (targetScrollTop !== null) {
+                const clampedTop = Math.max(0, targetScrollTop);
+                if (typeof modalCard.scrollTo === 'function') {
+                  modalCard.scrollTo({ top: clampedTop, behavior });
+                } else {
+                  modalCard.scrollTop = clampedTop;
+                }
+                return;
+              }
+              return;
+            }
+          }
+          scrollToElement(sheet, { behavior, block: 'nearest' });
+        };
 
         sheet.classList?.remove?.('hidden');
         sheet.setAttribute?.('role', 'region');
@@ -34551,12 +34960,7 @@
           `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
           `</div>` +
           `</div>`;
-        if (!refresh) {
-          scrollToElement(sheet, {
-            behavior: suppressMotion ? 'auto' : 'smooth',
-            block: 'nearest',
-          });
-        }
+        revealPngPreviewSheet();
 
         const closeBtn = qId(sheet, 'fa-png-close-btn');
         if (closeBtn) {
@@ -34610,6 +35014,18 @@
             if (stage) {
               const imgAlt = preview.title || previewTitle;
               stage.innerHTML = `<img class="fa-png-preview-img" src="${preview.dataUrl}" alt="${escapeStatsHtml(imgAlt)}" />`;
+              const previewImgEl = stage.querySelector?.('.fa-png-preview-img');
+              const scheduleReveal = () => {
+                if (typeof requestAnimationFrame === 'function') {
+                  requestAnimationFrame(() => revealPngPreviewSheet(myPreviewSeq));
+                } else {
+                  revealPngPreviewSheet(myPreviewSeq);
+                }
+              };
+              if (previewImgEl && previewImgEl.complete === false) {
+                previewImgEl.addEventListener?.('load', scheduleReveal, { once: true });
+              }
+              scheduleReveal();
             }
             if (saveBtn) {
               saveBtn.disabled = false;
@@ -35245,6 +35661,7 @@
                       arcadeStreak: resolveSweepStreak(),
                       lang,
                       shareSurface: 'modal_daily_sweep_scorecard',
+                      triggerEl: sweepShareBtn,
                     });
                   });
 
