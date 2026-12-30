@@ -1,5 +1,203 @@
 [
   {
+    "date": "2026-07-16",
+    "clash_name": "Botafogo vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-07-23",
+    "clash_name": "Internacional vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Internacional",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Internacional",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-07-26",
+    "clash_name": "Cruzeiro vs Botafogo",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Botafogo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Botafogo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-07-26",
+    "clash_name": "Flamengo vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-07-26",
+    "clash_name": "Grêmio vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-07-26",
+    "clash_name": "Palmeiras vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-07-29",
+    "clash_name": "Internacional vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Internacional",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Internacional",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-08",
+    "clash_name": "Grêmio vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-09",
+    "clash_name": "Botafogo vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-09",
+    "clash_name": "Palmeiras vs Internacional",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Internacional",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Internacional"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-12",
+    "clash_name": "Palmeiras vs Cerro Porteño",
+    "competition": "Copa Libertadores",
+    "home_club": "Palmeiras",
+    "away_club": "Cerro Porteño",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Palmeiras",
+      "#CerroPorteño"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-08-13",
+    "clash_name": "Cruzeiro vs Flamengo",
+    "competition": "Copa Libertadores",
+    "home_club": "Cruzeiro",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Cruzeiro",
+      "#Flamengo"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-08-14",
+    "clash_name": "Rosario Central vs Corinthians",
+    "competition": "Copa Libertadores",
+    "home_club": "Rosario Central",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#RosarioCentral",
+      "#Corinthians"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
     "date": "2026-08-14",
     "clash_name": "Fiorentina vs Benevento",
     "competition": "Coppa Italia",
@@ -15,6 +213,21 @@
     "hook_pt": "⚔️ ESPECIAL DA COPA DA ITÁLIA!"
   },
   {
+    "date": "2026-08-15",
+    "clash_name": "Fluminense vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-08-16",
     "clash_name": "Lazio vs Mantova",
     "competition": "Coppa Italia",
@@ -28,6 +241,99 @@
     "hook": "⚔️ COPPA ITALIA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE LA COPPA ITALIA!",
     "hook_pt": "⚔️ ESPECIAL DA COPA DA ITÁLIA!"
+  },
+  {
+    "date": "2026-08-16",
+    "clash_name": "Atlético-MG vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-16",
+    "clash_name": "Corinthians vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-16",
+    "clash_name": "Vasco Da Gama vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-19",
+    "clash_name": "Cerro Porteño vs Palmeiras",
+    "competition": "Copa Libertadores",
+    "home_club": "Cerro Porteño",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#CerroPorteño",
+      "#Palmeiras"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-08-20",
+    "clash_name": "Flamengo vs Cruzeiro",
+    "competition": "Copa Libertadores",
+    "home_club": "Flamengo",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Flamengo",
+      "#Cruzeiro"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-08-21",
+    "clash_name": "Corinthians vs Rosario Central",
+    "competition": "Copa Libertadores",
+    "home_club": "Corinthians",
+    "away_club": "Rosario Central",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Corinthians",
+      "#RosarioCentral"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
   },
   {
     "date": "2026-08-21",
@@ -120,6 +426,36 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!"
   },
   {
+    "date": "2026-08-22",
+    "clash_name": "Cruzeiro vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-22",
+    "clash_name": "Internacional vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Internacional",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Internacional",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-08-23",
     "clash_name": "Atletico Madrid vs Villarreal",
     "competition": "La Liga",
@@ -148,6 +484,21 @@
     "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2026-08-23",
+    "clash_name": "Palmeiras vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-08-24",
@@ -179,6 +530,21 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2026-08-24",
+    "clash_name": "Racing Club vs Boca Juniors",
+    "competition": "Argentine Primera División",
+    "home_club": "Racing Club",
+    "away_club": "Boca Juniors",
+    "hashtags": [
+      "#LigaProfesional",
+      "#RacingClub",
+      "#BocaJuniors"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
   },
   {
     "date": "2026-08-25",
@@ -299,6 +665,51 @@
     "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA LIGUE 1!"
+  },
+  {
+    "date": "2026-08-30",
+    "clash_name": "Corinthians vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-30",
+    "clash_name": "Flamengo vs Botafogo",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Botafogo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Botafogo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-08-30",
+    "clash_name": "Vasco Da Gama vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-08-31",
@@ -422,6 +833,21 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
   },
   {
+    "date": "2026-09-05",
+    "clash_name": "São Paulo vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-09-06",
     "clash_name": "Valencia vs Barcelona",
     "competition": "La Liga",
@@ -467,6 +893,51 @@
     "hook": "⚔️ SERIE A CLASSIC SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO CLÁSICO DE LA SERIE A!",
     "hook_pt": "⚔️ CLÁSSICO DA SERIE A!"
+  },
+  {
+    "date": "2026-09-06",
+    "clash_name": "Botafogo vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-06",
+    "clash_name": "Fluminense vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-06",
+    "clash_name": "Internacional vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Internacional",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Internacional",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-09-08",
@@ -547,6 +1018,22 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2026-09-08",
+    "clash_name": "Fluminense vs Platense",
+    "competition": "Copa Libertadores",
+    "home_club": "Fluminense",
+    "away_club": "Platense",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Fluminense",
+      "#Platense"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
   },
   {
     "date": "2026-09-09",
@@ -645,6 +1132,22 @@
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-09-09",
+    "clash_name": "Palmeiras vs LDU Quito",
+    "competition": "Copa Libertadores",
+    "home_club": "Palmeiras",
+    "away_club": "LDU Quito",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Palmeiras",
+      "#LDUQuito"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
     "date": "2026-09-10",
     "clash_name": "Bayern Munich vs Bodø/Glimt",
     "competition": "Champions League",
@@ -725,6 +1228,22 @@
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-09-10",
+    "clash_name": "Estudiantes de La Plata vs Corinthians",
+    "competition": "Copa Libertadores",
+    "home_club": "Estudiantes de La Plata",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#EstudiantesdeLaPlata",
+      "#Corinthians"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
     "date": "2026-09-11",
     "clash_name": "Sevilla vs Valencia",
     "competition": "La Liga",
@@ -753,6 +1272,52 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2026-09-12",
+    "clash_name": "Choque-Rei",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#ChoqueRei",
+      "#SaoPaulo",
+      "#Palmeiras",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CHOQUE-REI DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CHOQUE-REI!",
+    "hook_pt": "⚔️ ESPECIAL DO CHOQUE-REI!"
+  },
+  {
+    "date": "2026-09-12",
+    "clash_name": "Atlético-MG vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-12",
+    "clash_name": "Grêmio vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-09-13",
@@ -786,6 +1351,51 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!"
   },
   {
+    "date": "2026-09-13",
+    "clash_name": "Independiente vs San Lorenzo",
+    "competition": "Argentine Primera División",
+    "home_club": "Independiente",
+    "away_club": "San Lorenzo",
+    "hashtags": [
+      "#LigaProfesional",
+      "#Independiente",
+      "#SanLorenzo"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2026-09-13",
+    "clash_name": "Flamengo vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-13",
+    "clash_name": "Santos vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-09-14",
     "clash_name": "Villarreal vs Real Betis",
     "competition": "La Liga",
@@ -802,6 +1412,22 @@
   },
   {
     "date": "2026-09-15",
+    "clash_name": "Platense vs Fluminense",
+    "competition": "Copa Libertadores",
+    "home_club": "Platense",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Platense",
+      "#Fluminense"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-09-15",
     "clash_name": "Fiorentina vs Pisa",
     "competition": "Coppa Italia",
     "home_club": "Fiorentina",
@@ -814,6 +1440,22 @@
     "hook": "⚔️ COPPA ITALIA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE LA COPPA ITALIA!",
     "hook_pt": "⚔️ ESPECIAL DA COPA DA ITÁLIA!"
+  },
+  {
+    "date": "2026-09-16",
+    "clash_name": "LDU Quito vs Palmeiras",
+    "competition": "Copa Libertadores",
+    "home_club": "LDU Quito",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#LDUQuito",
+      "#Palmeiras"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
   },
   {
     "date": "2026-09-16",
@@ -862,6 +1504,37 @@
     "hook": "⭐ EUROPA LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!",
     "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!"
+  },
+  {
+    "date": "2026-09-16",
+    "clash_name": "Botafogo vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-17",
+    "clash_name": "Corinthians vs Estudiantes de La Plata",
+    "competition": "Copa Libertadores",
+    "home_club": "Corinthians",
+    "away_club": "Estudiantes de La Plata",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Corinthians",
+      "#EstudiantesdeLaPlata"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
   },
   {
     "date": "2026-09-17",
@@ -1064,6 +1737,141 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
   },
   {
+    "date": "2026-09-20",
+    "clash_name": "San Lorenzo vs Boca Juniors",
+    "competition": "Argentine Primera División",
+    "home_club": "San Lorenzo",
+    "away_club": "Boca Juniors",
+    "hashtags": [
+      "#LigaProfesional",
+      "#SanLorenzo",
+      "#BocaJuniors"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2026-09-20",
+    "clash_name": "Corinthians vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-20",
+    "clash_name": "Grêmio vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-09-20",
+    "clash_name": "São Paulo vs Internacional",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Internacional",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Internacional"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-02",
+    "clash_name": "São Paulo vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-07",
+    "clash_name": "Botafogo vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-07",
+    "clash_name": "Internacional vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Internacional",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Internacional",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-08",
+    "clash_name": "Cruzeiro vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-08",
+    "clash_name": "Santos vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-10-10",
     "clash_name": "RB Leipzig vs Eintracht Frankfurt",
     "competition": "Bundesliga",
@@ -1124,6 +1932,69 @@
     "hook": "⚔️ PREMIER LEAGUE TITANS CLASH!",
     "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!",
     "hook_pt": "⚔️ DUELO DE TITÃS NA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2026-10-11",
+    "clash_name": "Derby Paulista",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#DerbyPaulista",
+      "#Palmeiras",
+      "#Corinthians",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ DERBY PAULISTA SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI PAULISTA!",
+    "hook_pt": "⚔️ ESPECIAL DO DÉRBI PAULISTA!"
+  },
+  {
+    "date": "2026-10-11",
+    "clash_name": "Fla-Flu",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#FlaFlu",
+      "#Flamengo",
+      "#Fluminense",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ FLA-FLU DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO FLA-FLU!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO FLA-FLU!"
+  },
+  {
+    "date": "2026-10-11",
+    "clash_name": "Gre-Nal",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Internacional",
+    "hashtags": [
+      "#GreNal",
+      "#Gremio",
+      "#Internacional",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ GRE-NAL DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO GRE-NAL!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO GRE-NAL!"
+  },
+  {
+    "date": "2026-10-11",
+    "clash_name": "Atlético-MG vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-10-13",
@@ -1383,6 +2254,22 @@
   },
   {
     "date": "2026-10-15",
+    "clash_name": "Fluminense vs Palmeiras",
+    "competition": "Copa Libertadores",
+    "home_club": "Fluminense",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Fluminense",
+      "#Palmeiras"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-10-15",
     "clash_name": "Atalanta vs Pafos",
     "competition": "Conference League",
     "home_club": "Atalanta",
@@ -1542,6 +2429,22 @@
     "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!"
   },
   {
+    "date": "2026-10-16",
+    "clash_name": "Estudiantes de La Plata vs Flamengo",
+    "competition": "Copa Libertadores",
+    "home_club": "Estudiantes de La Plata",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#EstudiantesdeLaPlata",
+      "#Flamengo"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
     "date": "2026-10-17",
     "clash_name": "Bayern Munich vs RB Leipzig",
     "competition": "Bundesliga",
@@ -1645,6 +2548,67 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2026-10-18",
+    "clash_name": "Clásico de Avellaneda",
+    "competition": "Argentine Primera División",
+    "home_club": "Racing Club",
+    "away_club": "Independiente",
+    "hashtags": [
+      "#ClasicoDeAvellaneda",
+      "#RacingClub",
+      "#Independiente",
+      "#ArgentinePrimeraDivisión"
+    ],
+    "hook": "⚔️ CLÁSICO DE AVELLANEDA SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO DE AVELLANEDA!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSICO DE AVELLANEDA!"
+  },
+  {
+    "date": "2026-10-18",
+    "clash_name": "Fluminense vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-18",
+    "clash_name": "Grêmio vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-18",
+    "clash_name": "São Paulo vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-10-20",
@@ -1904,6 +2868,22 @@
   },
   {
     "date": "2026-10-22",
+    "clash_name": "Palmeiras vs Fluminense",
+    "competition": "Copa Libertadores",
+    "home_club": "Palmeiras",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Palmeiras",
+      "#Fluminense"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2026-10-22",
     "clash_name": "Ajax vs Atalanta",
     "competition": "Conference League",
     "home_club": "Ajax",
@@ -2047,6 +3027,22 @@
     "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!"
   },
   {
+    "date": "2026-10-23",
+    "clash_name": "Flamengo vs Estudiantes de La Plata",
+    "competition": "Copa Libertadores",
+    "home_club": "Flamengo",
+    "away_club": "Estudiantes de La Plata",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Flamengo",
+      "#EstudiantesdeLaPlata"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
     "date": "2026-10-24",
     "clash_name": "Valencian Community Derby",
     "competition": "La Liga",
@@ -2125,6 +3121,36 @@
     "hook_pt": "⚔️ CHOQUE NO DÉRBI DE LONDRES!"
   },
   {
+    "date": "2026-10-24",
+    "clash_name": "Internacional vs Botafogo",
+    "competition": "Brasileirão",
+    "home_club": "Internacional",
+    "away_club": "Botafogo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Internacional",
+      "#Botafogo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-24",
+    "clash_name": "Vasco Da Gama vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-10-25",
     "clash_name": "El Clásico",
     "competition": "La Liga",
@@ -2171,6 +3197,36 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
   },
   {
+    "date": "2026-10-25",
+    "clash_name": "Independiente vs Boca Juniors",
+    "competition": "Argentine Primera División",
+    "home_club": "Independiente",
+    "away_club": "Boca Juniors",
+    "hashtags": [
+      "#LigaProfesional",
+      "#Independiente",
+      "#BocaJuniors"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2026-10-25",
+    "clash_name": "River Plate vs Racing Club",
+    "competition": "Argentine Primera División",
+    "home_club": "River Plate",
+    "away_club": "Racing Club",
+    "hashtags": [
+      "#LigaProfesional",
+      "#RiverPlate",
+      "#RacingClub"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
     "date": "2026-10-26",
     "clash_name": "Paris Saint-Germain vs Lyon",
     "competition": "Ligue 1",
@@ -2185,6 +3241,21 @@
     "hook": "⚔️ LIGUE 1 GIANTS SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO DE GIGANTES EN LA LIGUE 1!",
     "hook_pt": "⚔️ DUELO DE GIGANTES NA LIGUE 1!"
+  },
+  {
+    "date": "2026-10-26",
+    "clash_name": "Flamengo vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-10-27",
@@ -2292,6 +3363,36 @@
     "hook_pt": "⚔️ ESPECIAL DA COPA DA ALEMANHA!"
   },
   {
+    "date": "2026-10-28",
+    "clash_name": "Fluminense vs Internacional",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Internacional",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Internacional"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-10-28",
+    "clash_name": "Santos vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-10-29",
     "clash_name": "AE Prat vs Athletic Club",
     "competition": "Copa del Rey",
@@ -2320,6 +3421,38 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2026-10-29",
+    "clash_name": "Clássico Mineiro",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#ClassicoMineiro",
+      "#AtleticoMG",
+      "#Cruzeiro",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CLÁSSICO MINEIRO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSSICO MINEIRO!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO MINEIRO!"
+  },
+  {
+    "date": "2026-10-29",
+    "clash_name": "Clássico dos Milhões",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#ClassicoDosMilhoes",
+      "#Flamengo",
+      "#Vasco",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CLÁSSICO DOS MILHÕES SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSSICO DOS MILHÕES!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO DOS MILHÕES!"
   },
   {
     "date": "2026-10-31",
@@ -2434,6 +3567,22 @@
     "hook": "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO DE GIGANTES EN LA SERIE A!",
     "hook_pt": "⚔️ DUELO DE GIGANTES NA SERIE A!"
+  },
+  {
+    "date": "2026-11-01",
+    "clash_name": "Superclásico",
+    "competition": "Argentine Primera División",
+    "home_club": "Boca Juniors",
+    "away_club": "River Plate",
+    "hashtags": [
+      "#Superclasico",
+      "#RiverPlate",
+      "#BocaJuniors",
+      "#ArgentinePrimeraDivisión"
+    ],
+    "hook": "⚔️ SUPERCLÁSICO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL SUPERCLÁSICO!",
+    "hook_pt": "⚔️ ESPECIAL DO SUPERCLÁSICO!"
   },
   {
     "date": "2026-11-03",
@@ -2676,6 +3825,21 @@
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2026-11-04",
+    "clash_name": "Flamengo vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-11-05",
     "clash_name": "Bayer Leverkusen vs Marseille",
     "competition": "Europa League",
@@ -2804,6 +3968,37 @@
     "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!"
   },
   {
+    "date": "2026-11-05",
+    "clash_name": "Majestoso",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Majestoso",
+      "#SaoPaulo",
+      "#Corinthians",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ MAJESTOSO DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO MAJESTOSO!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO MAJESTOSO!"
+  },
+  {
+    "date": "2026-11-05",
+    "clash_name": "Botafogo vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-11-07",
     "clash_name": "Valencia vs Real Madrid",
     "competition": "La Liga",
@@ -2912,6 +4107,66 @@
     "hook_pt": "🌍 CONFRONTO DA NATIONS LEAGUE!"
   },
   {
+    "date": "2026-11-18",
+    "clash_name": "Cruzeiro vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-11-19",
+    "clash_name": "Corinthians vs Botafogo",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Botafogo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Botafogo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-11-19",
+    "clash_name": "Vasco Da Gama vs Internacional",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Internacional",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Internacional"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-11-20",
+    "clash_name": "São Paulo vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-11-21",
     "clash_name": "Seville Derby",
     "competition": "La Liga",
@@ -2959,6 +4214,22 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!"
   },
   {
+    "date": "2026-11-21",
+    "clash_name": "Palmeiras vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#FLAPAL",
+      "#Flamengo",
+      "#Palmeiras",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ BRASILEIRÃO TITANS CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE DE TITANES EN EL BRASILEIRÃO!",
+    "hook_pt": "⚔️ DUELO DE TITÃS NO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-11-22",
     "clash_name": "North West Derby",
     "competition": "Premier League",
@@ -3003,6 +4274,21 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2026-11-23",
+    "clash_name": "Botafogo vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Botafogo",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Botafogo",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-11-24",
@@ -3115,6 +4401,21 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2026-11-24",
+    "clash_name": "Santos vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-11-25",
@@ -3243,6 +4544,21 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
+  },
+  {
+    "date": "2026-11-25",
+    "clash_name": "Atlético-MG vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-11-26",
@@ -3405,6 +4721,37 @@
     "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!"
   },
   {
+    "date": "2026-11-27",
+    "clash_name": "Fluminense vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-11-28",
+    "clash_name": "Palmeiras vs Estudiantes de La Plata",
+    "competition": "Copa Libertadores",
+    "home_club": "Palmeiras",
+    "away_club": "Estudiantes de La Plata",
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores",
+      "#Palmeiras",
+      "#EstudiantesdeLaPlata"
+    ],
+    "hook": "🏆 COPA LIBERTADORES NIGHT!",
+    "hook_es": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
     "date": "2026-11-28",
     "clash_name": "Stuttgart vs Eintracht Frankfurt",
     "competition": "Bundesliga",
@@ -3495,6 +4842,36 @@
     "hook": "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO POR EL TÍTULO DE LA PREMIER!",
     "hook_pt": "⚔️ DUELO PELO TÍTULO DA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2026-11-29",
+    "clash_name": "Atlético-MG vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-11-29",
+    "clash_name": "Corinthians vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2026-12-01",
@@ -3693,6 +5070,36 @@
     "hook_pt": "⚔️ ESPECIAL DA COPA DA ITÁLIA!"
   },
   {
+    "date": "2026-12-03",
+    "clash_name": "Cruzeiro vs Internacional",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Internacional",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Internacional"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2026-12-03",
+    "clash_name": "Santos vs Botafogo",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Botafogo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Botafogo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2026-12-05",
     "clash_name": "Villarreal vs Real Sociedad",
     "competition": "La Liga",
@@ -3783,6 +5190,21 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2026-12-06",
+    "clash_name": "River Plate vs Independiente",
+    "competition": "Argentine Primera División",
+    "home_club": "River Plate",
+    "away_club": "Independiente",
+    "hashtags": [
+      "#LigaProfesional",
+      "#RiverPlate",
+      "#Independiente"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
   },
   {
     "date": "2026-12-08",
@@ -4886,6 +6308,21 @@
   },
   {
     "date": "2027-01-08",
+    "clash_name": "AFC Asian Cup 2027 Opening Match",
+    "competition": "AFC Asian Cup",
+    "home_club": "Saudi Arabia",
+    "away_club": "Japan",
+    "hashtags": [
+      "#AsianCup2027",
+      "#SaudiArabia",
+      "#Japan"
+    ],
+    "hook": "🌍 AFC ASIAN CUP 2027 OPENER!",
+    "hook_es": "🌍 ¡INAUGURACIÓN DE LA COPA ASIÁTICA 2027!",
+    "hook_pt": "🌍 ESPECIAL DA COPA DA ÁSIA!"
+  },
+  {
+    "date": "2027-01-08",
     "clash_name": "Bradford City vs Arsenal",
     "competition": "FA Cup",
     "home_club": "Bradford City",
@@ -5098,6 +6535,21 @@
   },
   {
     "date": "2027-01-12",
+    "clash_name": "Japan vs South Korea",
+    "competition": "AFC Asian Cup",
+    "home_club": "Japan",
+    "away_club": "South Korea",
+    "hashtags": [
+      "#AsianCup2027",
+      "#Japan",
+      "#SouthKorea"
+    ],
+    "hook": "🌍 AFC ASIAN CUP RIVALRY CLASH!",
+    "hook_es": "🌍 ¡CLÁSICO ASIÁTICO EN LA COPA ASIÁTICA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA DA ÁSIA!"
+  },
+  {
+    "date": "2027-01-12",
     "clash_name": "Roma vs Verona",
     "competition": "Coppa Italia",
     "home_club": "Roma",
@@ -5246,6 +6698,21 @@
     "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!"
+  },
+  {
+    "date": "2027-01-18",
+    "clash_name": "AFC Asian Cup 2027 Group Stage Deciders",
+    "competition": "AFC Asian Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AsianCup2027",
+      "#AsianCup"
+    ],
+    "hook": "🌍 AFC ASIAN CUP GROUP DECIDERS!",
+    "hook_es": "🌍 ¡JORNADA DECISIVA DE LA COPA ASIÁTICA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA DA ÁSIA!"
   },
   {
     "date": "2027-01-19",
@@ -5724,6 +7191,21 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!"
   },
   {
+    "date": "2027-01-25",
+    "clash_name": "AFC Asian Cup 2027 Quarter-Finals",
+    "competition": "AFC Asian Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AsianCup2027",
+      "#AsianCupQF"
+    ],
+    "hook": "🌍 AFC ASIAN CUP QUARTER-FINALS!",
+    "hook_es": "🌍 ¡CUARTOS DE FINAL DE LA COPA ASIÁTICA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA DA ÁSIA!"
+  },
+  {
     "date": "2027-01-26",
     "clash_name": "Atalanta vs Udinese",
     "competition": "Coppa Italia",
@@ -6011,6 +7493,21 @@
     "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2027-01-27",
+    "clash_name": "Vasco Da Gama vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-01-28",
     "clash_name": "Juventus vs Real Sociedad",
     "competition": "Europa League",
@@ -6230,6 +7727,21 @@
     "hook_pt": "⚔️ DUELO PELO TÍTULO DA SERIE A!"
   },
   {
+    "date": "2027-02-01",
+    "clash_name": "AFC Asian Cup 2027 Semi-Finals",
+    "competition": "AFC Asian Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AsianCup2027",
+      "#AsianCupSF"
+    ],
+    "hook": "🏆 AFC ASIAN CUP SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE LA COPA ASIÁTICA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA DA ÁSIA!"
+  },
+  {
     "date": "2027-02-02",
     "clash_name": "Eintracht Frankfurt vs Freiburg",
     "competition": "DFB-Pokal",
@@ -6273,6 +7785,66 @@
     "hook": "⚔️ DFB-POKAL MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE LA DFB-POKAL!",
     "hook_pt": "⚔️ ESPECIAL DA COPA DA ALEMANHA!"
+  },
+  {
+    "date": "2027-02-03",
+    "clash_name": "Corinthians vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-02-03",
+    "clash_name": "Cruzeiro vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-02-03",
+    "clash_name": "Santos vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-02-05",
+    "clash_name": "AFC Asian Cup 2027 Final (Riyadh)",
+    "competition": "AFC Asian Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AsianCup2027",
+      "#AsianCupFinal"
+    ],
+    "hook": "🏆 AFC ASIAN CUP 2027 FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA ASIÁTICA 2027!",
+    "hook_pt": "🌍 ESPECIAL DA COPA DA ÁSIA!"
   },
   {
     "date": "2027-02-06",
@@ -6355,6 +7927,21 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
   },
   {
+    "date": "2027-02-07",
+    "clash_name": "Boca Juniors vs San Lorenzo",
+    "competition": "Argentine Primera División",
+    "home_club": "Boca Juniors",
+    "away_club": "San Lorenzo",
+    "hashtags": [
+      "#LigaProfesional",
+      "#BocaJuniors",
+      "#SanLorenzo"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
     "date": "2027-02-09",
     "clash_name": "Holstein Kiel vs Stuttgart",
     "competition": "DFB-Pokal",
@@ -6414,6 +8001,66 @@
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
     "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
     "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2027-02-10",
+    "clash_name": "Atlético-MG vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-02-10",
+    "clash_name": "Grêmio vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-02-10",
+    "clash_name": "Palmeiras vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-02-10",
+    "clash_name": "São Paulo vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2027-02-13",
@@ -6524,6 +8171,21 @@
     "hook_pt": "⚔️ DUELO DE GIGANTES NA SERIE A!"
   },
   {
+    "date": "2027-02-14",
+    "clash_name": "San Lorenzo vs Racing Club",
+    "competition": "Argentine Primera División",
+    "home_club": "San Lorenzo",
+    "away_club": "Racing Club",
+    "hashtags": [
+      "#LigaProfesional",
+      "#SanLorenzo",
+      "#RacingClub"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
     "date": "2027-02-16",
     "clash_name": "UEFA Champions League Knockout Play-offs",
     "competition": "Champions League",
@@ -6538,6 +8200,21 @@
     "hook": "⭐ CHAMPIONS LEAGUE KNOCKOUT NIGHT!",
     "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CHAMPIONS!",
     "hook_pt": "⭐ NOITE DE MATA-MATA DA CHAMPIONS!"
+  },
+  {
+    "date": "2027-02-17",
+    "clash_name": "Cruzeiro vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2027-02-18",
@@ -6969,6 +8646,69 @@
     "hook_pt": "⭐ OITAVAS DE FINAL DA CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2027-03-10",
+    "clash_name": "Clássico Mineiro",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#ClassicoMineiro",
+      "#AtleticoMG",
+      "#Cruzeiro",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CLÁSSICO MINEIRO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSSICO MINEIRO!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO MINEIRO!"
+  },
+  {
+    "date": "2027-03-10",
+    "clash_name": "Clássico dos Milhões",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#ClassicoDosMilhoes",
+      "#Flamengo",
+      "#Vasco",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CLÁSSICO DOS MILHÕES SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSSICO DOS MILHÕES!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO DOS MILHÕES!"
+  },
+  {
+    "date": "2027-03-10",
+    "clash_name": "Majestoso",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Majestoso",
+      "#SaoPaulo",
+      "#Corinthians",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ MAJESTOSO DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO MAJESTOSO!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO MAJESTOSO!"
+  },
+  {
+    "date": "2027-03-10",
+    "clash_name": "Fluminense vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-03-11",
     "clash_name": "UEFA Europa League Round of 16",
     "competition": "Europa League",
@@ -7014,6 +8754,36 @@
     "hook": "⚔️ LONDON DERBY SHOWDOWN!",
     "hook_es": "⚔️ ¡DUELO DEL DERBI DE LONDRES!",
     "hook_pt": "⚔️ DUELO NO DÉRBI DE LONDRES!"
+  },
+  {
+    "date": "2027-03-13",
+    "clash_name": "Grêmio vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-03-13",
+    "clash_name": "Santos vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2027-03-14",
@@ -7094,6 +8864,37 @@
     "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE MANCHESTER!"
   },
   {
+    "date": "2027-03-20",
+    "clash_name": "Palmeiras vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#FLAPAL",
+      "#Flamengo",
+      "#Palmeiras",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ BRASILEIRÃO TITANS CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE DE TITANES EN EL BRASILEIRÃO!",
+    "hook_pt": "⚔️ DUELO DE TITÃS NO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-03-20",
+    "clash_name": "São Paulo vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-03-21",
     "clash_name": "Olympico",
     "competition": "Ligue 1",
@@ -7157,6 +8958,51 @@
     "hook_pt": "🌍 QUARTAS DE FINAL DA NATIONS LEAGUE!"
   },
   {
+    "date": "2027-03-31",
+    "clash_name": "Cruzeiro vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-03-31",
+    "clash_name": "Fluminense vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-03-31",
+    "clash_name": "Santos vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-04-03",
     "clash_name": "Bayer Leverkusen vs Borussia Dortmund",
     "competition": "Bundesliga",
@@ -7185,6 +9031,51 @@
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!"
+  },
+  {
+    "date": "2027-04-03",
+    "clash_name": "Flamengo vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-04-03",
+    "clash_name": "Santos vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-04-03",
+    "clash_name": "Vasco Da Gama vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2027-04-04",
@@ -7247,6 +9138,22 @@
     "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!"
+  },
+  {
+    "date": "2027-04-04",
+    "clash_name": "Superclásico",
+    "competition": "Argentine Primera División",
+    "home_club": "Boca Juniors",
+    "away_club": "River Plate",
+    "hashtags": [
+      "#Superclasico",
+      "#RiverPlate",
+      "#BocaJuniors",
+      "#ArgentinePrimeraDivisión"
+    ],
+    "hook": "⚔️ SUPERCLÁSICO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL SUPERCLÁSICO!",
+    "hook_pt": "⚔️ ESPECIAL DO SUPERCLÁSICO!"
   },
   {
     "date": "2027-04-06",
@@ -7312,6 +9219,53 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!"
   },
   {
+    "date": "2027-04-10",
+    "clash_name": "Derby Paulista",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#DerbyPaulista",
+      "#Palmeiras",
+      "#Corinthians",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ DERBY PAULISTA SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI PAULISTA!",
+    "hook_pt": "⚔️ ESPECIAL DO DÉRBI PAULISTA!"
+  },
+  {
+    "date": "2027-04-10",
+    "clash_name": "Fla-Flu",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#FlaFlu",
+      "#Flamengo",
+      "#Fluminense",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ FLA-FLU DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO FLA-FLU!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO FLA-FLU!"
+  },
+  {
+    "date": "2027-04-10",
+    "clash_name": "Grêmio vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-04-11",
     "clash_name": "Villarreal vs Athletic Club",
     "competition": "La Liga",
@@ -7355,6 +9309,36 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2027-04-11",
+    "clash_name": "Boca Juniors vs Independiente",
+    "competition": "Argentine Primera División",
+    "home_club": "Boca Juniors",
+    "away_club": "Independiente",
+    "hashtags": [
+      "#LigaProfesional",
+      "#BocaJuniors",
+      "#Independiente"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2027-04-11",
+    "clash_name": "Racing Club vs River Plate",
+    "competition": "Argentine Primera División",
+    "home_club": "Racing Club",
+    "away_club": "River Plate",
+    "hashtags": [
+      "#LigaProfesional",
+      "#RacingClub",
+      "#RiverPlate"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
   },
   {
     "date": "2027-04-13",
@@ -7434,6 +9418,21 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!"
   },
   {
+    "date": "2027-04-17",
+    "clash_name": "Vasco Da Gama vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-04-18",
     "clash_name": "Derby della Capitale",
     "competition": "Serie A",
@@ -7509,6 +9508,22 @@
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!"
+  },
+  {
+    "date": "2027-04-18",
+    "clash_name": "Clásico de Avellaneda",
+    "competition": "Argentine Primera División",
+    "home_club": "Racing Club",
+    "away_club": "Independiente",
+    "hashtags": [
+      "#ClasicoDeAvellaneda",
+      "#RacingClub",
+      "#Independiente",
+      "#ArgentinePrimeraDivisión"
+    ],
+    "hook": "⚔️ CLÁSICO DE AVELLANEDA SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO DE AVELLANEDA!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSICO DE AVELLANEDA!"
   },
   {
     "date": "2027-04-21",
@@ -7603,6 +9618,36 @@
     "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!"
   },
   {
+    "date": "2027-04-24",
+    "clash_name": "Fluminense vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-04-24",
+    "clash_name": "São Paulo vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-04-25",
     "clash_name": "Juventus vs Fiorentina",
     "competition": "Serie A",
@@ -7680,6 +9725,51 @@
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
     "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
     "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!"
+  },
+  {
+    "date": "2027-05-01",
+    "clash_name": "Cruzeiro vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-01",
+    "clash_name": "Flamengo vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-01",
+    "clash_name": "Palmeiras vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2027-05-02",
@@ -7824,6 +9914,36 @@
     "hook_pt": "⚔️ DUELO DE TITÃS NA PREMIER LEAGUE!"
   },
   {
+    "date": "2027-05-08",
+    "clash_name": "Corinthians vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-08",
+    "clash_name": "Fluminense vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-05-09",
     "clash_name": "El Clásico",
     "competition": "La Liga",
@@ -7948,6 +10068,22 @@
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!"
   },
   {
+    "date": "2027-05-15",
+    "clash_name": "Choque-Rei",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#ChoqueRei",
+      "#SaoPaulo",
+      "#Palmeiras",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CHOQUE-REI DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CHOQUE-REI!",
+    "hook_pt": "⚔️ ESPECIAL DO CHOQUE-REI!"
+  },
+  {
     "date": "2027-05-16",
     "clash_name": "Derby d'Italia",
     "competition": "Serie A",
@@ -8039,6 +10175,51 @@
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
     "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
     "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!"
+  },
+  {
+    "date": "2027-05-22",
+    "clash_name": "Atlético-MG vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-22",
+    "clash_name": "Corinthians vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-22",
+    "clash_name": "Fluminense vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   },
   {
     "date": "2027-05-23",
@@ -8150,6 +10331,51 @@
     "hook_pt": "🏆 ESPECIAL FINAL DA COPA DA ALEMANHA!"
   },
   {
+    "date": "2027-05-29",
+    "clash_name": "Cruzeiro vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-29",
+    "clash_name": "Palmeiras vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-05-29",
+    "clash_name": "São Paulo vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-05-30",
     "clash_name": "Real Betis vs Atletico Madrid",
     "competition": "La Liga",
@@ -8257,6 +10483,36 @@
     "hook_pt": "🏆 ESPECIAL FINAL DA CHAMPIONS LEAGUE!"
   },
   {
+    "date": "2027-06-05",
+    "clash_name": "Flamengo vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-06-09",
+    "clash_name": "UEFA Nations League 2027 Semi-Finals",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#NationsLeague",
+      "#UNLFinals"
+    ],
+    "hook": "🏆 NATIONS LEAGUE FINALS SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE LA FINAL FOUR DE NATIONS LEAGUE!",
+    "hook_pt": "🌍 DUELO DA NATIONS LEAGUE!"
+  },
+  {
     "date": "2027-06-11",
     "clash_name": "Spain vs England",
     "competition": "International",
@@ -8271,6 +10527,21 @@
     "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
     "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     "hook_pt": "🌍 JOGAÇO INTERNACIONAL!"
+  },
+  {
+    "date": "2027-06-13",
+    "clash_name": "UEFA Nations League 2027 Final",
+    "competition": "UEFA Nations League",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#NationsLeague",
+      "#UNLFinal"
+    ],
+    "hook": "🏆 UEFA NATIONS LEAGUE 2027 FINAL!",
+    "hook_es": "🏆 ¡FINAL DE LA UEFA NATIONS LEAGUE 2027!",
+    "hook_pt": "🌍 DUELO DA NATIONS LEAGUE!"
   },
   {
     "date": "2027-06-14",
@@ -8289,6 +10560,486 @@
     "hook_pt": "🌍 JOGAÇO INTERNACIONAL!"
   },
   {
+    "date": "2027-06-15",
+    "clash_name": "United States vs Canada",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "United States",
+    "away_club": "Canada",
+    "hashtags": [
+      "#GoldCup2027",
+      "#USMNT",
+      "#CANMNT"
+    ],
+    "hook": "🌍 CONCACAF GOLD CUP BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO DE LA COPA ORO!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-06-16",
+    "clash_name": "Atlético-MG vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-06-16",
+    "clash_name": "Grêmio vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-06-16",
+    "clash_name": "Vasco Da Gama vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-06-18",
+    "clash_name": "Mexico vs Costa Rica",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "Mexico",
+    "away_club": "Costa Rica",
+    "hashtags": [
+      "#GoldCup2027",
+      "#Mexico",
+      "#CostaRica"
+    ],
+    "hook": "🌍 CONCACAF GOLD CUP CLASH!",
+    "hook_es": "🌍 ¡CHOQUE DE LA COPA ORO!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-06-19",
+    "clash_name": "Morocco vs Senegal",
+    "competition": "AFCON",
+    "home_club": "Morocco",
+    "away_club": "Senegal",
+    "hashtags": [
+      "#AFCON2027",
+      "#Morocco",
+      "#Senegal"
+    ],
+    "hook": "🌍 AFCON 2027 TITANS CLASH!",
+    "hook_es": "🌍 ¡CHOQUE DE TITANES EN LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-06-20",
+    "clash_name": "Egypt vs Nigeria",
+    "competition": "AFCON",
+    "home_club": "Egypt",
+    "away_club": "Nigeria",
+    "hashtags": [
+      "#AFCON2027",
+      "#Egypt",
+      "#Nigeria"
+    ],
+    "hook": "🌍 AFCON 2027 BLOCKBUSTER!",
+    "hook_es": "🌍 ¡PARTIDAZO DE LA COPA AFRICANA 2027!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-06-22",
+    "clash_name": "CONCACAF Gold Cup 2027 Group Stage Matchday 2",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#GoldCup2027",
+      "#GoldCup"
+    ],
+    "hook": "🌍 CONCACAF GOLD CUP MATCHDAY SPECIAL!",
+    "hook_es": "🌍 ¡ESPECIAL DE LA COPA ORO!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-06-23",
+    "clash_name": "Ivory Coast vs Cameroon",
+    "competition": "AFCON",
+    "home_club": "Ivory Coast",
+    "away_club": "Cameroon",
+    "hashtags": [
+      "#AFCON2027",
+      "#IvoryCoast",
+      "#Cameroon"
+    ],
+    "hook": "🌍 AFCON 2027 RIVALRY CLASH!",
+    "hook_es": "🌍 ¡CLÁSICO AFRICANO EN LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-06-24",
+    "clash_name": "Algeria vs Ghana",
+    "competition": "AFCON",
+    "home_club": "Algeria",
+    "away_club": "Ghana",
+    "hashtags": [
+      "#AFCON2027",
+      "#Algeria",
+      "#Ghana"
+    ],
+    "hook": "🌍 AFCON 2027 HEAVYWEIGHT SHOWDOWN!",
+    "hook_es": "🌍 ¡DUELO DE GIGANTES EN LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-06-26",
+    "clash_name": "CONCACAF Gold Cup 2027 Group Stage Deciders",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#GoldCup2027",
+      "#GoldCup"
+    ],
+    "hook": "🌍 CONCACAF GOLD CUP GROUP DECIDERS!",
+    "hook_es": "🌍 ¡JORNADA DECISIVA DE LA COPA ORO!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-06-27",
+    "clash_name": "Cameroon vs Ghana",
+    "competition": "AFCON",
+    "home_club": "Cameroon",
+    "away_club": "Ghana",
+    "hashtags": [
+      "#AFCON2027",
+      "#Cameroon",
+      "#Ghana"
+    ],
+    "hook": "🌍 AFCON 2027 CLASSIC SHOWDOWN!",
+    "hook_es": "🌍 ¡DUELO CLÁSICO EN LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-06-28",
+    "clash_name": "Senegal vs Nigeria",
+    "competition": "AFCON",
+    "home_club": "Senegal",
+    "away_club": "Nigeria",
+    "hashtags": [
+      "#AFCON2027",
+      "#Senegal",
+      "#Nigeria"
+    ],
+    "hook": "🌍 AFCON 2027 WEST AFRICAN CLASH!",
+    "hook_es": "🌍 ¡CHOQUE DE POTENCIAS EN LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-06-30",
+    "clash_name": "Ivory Coast vs Mali",
+    "competition": "AFCON",
+    "home_club": "Ivory Coast",
+    "away_club": "Mali",
+    "hashtags": [
+      "#AFCON2027",
+      "#IvoryCoast",
+      "#Mali"
+    ],
+    "hook": "🌍 AFCON 2027 GROUP DECIDER!",
+    "hook_es": "🌍 ¡JORNADA DECISIVA DE LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-07-02",
+    "clash_name": "CONCACAF Gold Cup 2027 Quarter-Finals",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#GoldCup2027",
+      "#GoldCupQF"
+    ],
+    "hook": "🌍 CONCACAF GOLD CUP QUARTER-FINALS!",
+    "hook_es": "🌍 ¡CUARTOS DE FINAL DE LA COPA ORO!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-07-04",
+    "clash_name": "AFCON 2027 Round of 16",
+    "competition": "AFCON",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AFCON2027",
+      "#AFCONR16"
+    ],
+    "hook": "🌍 AFCON 2027 ROUND OF 16!",
+    "hook_es": "🌍 ¡OCTAVOS DE FINAL DE LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-07-07",
+    "clash_name": "CONCACAF Gold Cup 2027 Semi-Finals",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#GoldCup2027",
+      "#GoldCupSF"
+    ],
+    "hook": "🏆 CONCACAF GOLD CUP SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE LA COPA ORO!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-07-09",
+    "clash_name": "AFCON 2027 Quarter-Finals",
+    "competition": "AFCON",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AFCON2027",
+      "#AFCONQF"
+    ],
+    "hook": "🌍 AFCON 2027 QUARTER-FINALS!",
+    "hook_es": "🌍 ¡CUARTOS DE FINAL DE LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-07-11",
+    "clash_name": "CONCACAF Gold Cup 2027 Final",
+    "competition": "CONCACAF Gold Cup",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#GoldCup2027",
+      "#GoldCupFinal"
+    ],
+    "hook": "🏆 CONCACAF GOLD CUP 2027 FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA ORO 2027!",
+    "hook_pt": "🌍 ESPECIAL DA COPA OURO!"
+  },
+  {
+    "date": "2027-07-14",
+    "clash_name": "AFCON 2027 Semi-Finals",
+    "competition": "AFCON",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AFCON2027",
+      "#AFCONSF"
+    ],
+    "hook": "🏆 AFCON 2027 SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE LA COPA AFRICANA!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-07-17",
+    "clash_name": "AFCON 2027 Final Weekend",
+    "competition": "AFCON",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#AFCON2027",
+      "#AFCONFinal"
+    ],
+    "hook": "🏆 AFCON 2027 FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA AFRICANA 2027!",
+    "hook_pt": "🌍 ESPECIAL DA COPA AFRICANA!"
+  },
+  {
+    "date": "2027-07-18",
+    "clash_name": "River Plate vs San Lorenzo",
+    "competition": "Argentine Primera División",
+    "home_club": "River Plate",
+    "away_club": "San Lorenzo",
+    "hashtags": [
+      "#LigaProfesional",
+      "#RiverPlate",
+      "#SanLorenzo"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2027-07-25",
+    "clash_name": "San Lorenzo vs Independiente",
+    "competition": "Argentine Primera División",
+    "home_club": "San Lorenzo",
+    "away_club": "Independiente",
+    "hashtags": [
+      "#LigaProfesional",
+      "#SanLorenzo",
+      "#Independiente"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2027-07-28",
+    "clash_name": "Corinthians vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-07-31",
+    "clash_name": "Atlético-MG vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-07-31",
+    "clash_name": "Fluminense vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-07-31",
+    "clash_name": "Palmeiras vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-04",
+    "clash_name": "Corinthians vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-04",
+    "clash_name": "Cruzeiro vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-04",
+    "clash_name": "Flamengo vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-04",
+    "clash_name": "Vasco Da Gama vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-07",
+    "clash_name": "Fluminense vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-08-11",
     "clash_name": "UEFA Super Cup (Salzburg)",
     "competition": "UEFA Super Cup",
@@ -8303,6 +11054,373 @@
     "hook": "🏆 UEFA SUPER CUP SPECIAL!",
     "hook_es": "🏆 ¡ESPECIAL SUPERCOPA DE EUROPA!",
     "hook_pt": "🏆 ESPECIAL SUPERCOPA DA UEFA!"
+  },
+  {
+    "date": "2027-08-14",
+    "clash_name": "Clássico Mineiro",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#ClassicoMineiro",
+      "#AtleticoMG",
+      "#Cruzeiro",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CLÁSSICO MINEIRO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSSICO MINEIRO!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO MINEIRO!"
+  },
+  {
+    "date": "2027-08-14",
+    "clash_name": "Clássico dos Milhões",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#ClassicoDosMilhoes",
+      "#Flamengo",
+      "#Vasco",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CLÁSSICO DOS MILHÕES SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSSICO DOS MILHÕES!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO DOS MILHÕES!"
+  },
+  {
+    "date": "2027-08-14",
+    "clash_name": "Majestoso",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Majestoso",
+      "#SaoPaulo",
+      "#Corinthians",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ MAJESTOSO DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO MAJESTOSO!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO MAJESTOSO!"
+  },
+  {
+    "date": "2027-08-14",
+    "clash_name": "Grêmio vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-18",
+    "clash_name": "Copa Libertadores 2027 Round of 16",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores"
+    ],
+    "hook": "🏆 COPA LIBERTADORES ROUND OF 16!",
+    "hook_es": "🏆 ¡OCTAVOS DE FINAL DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-08-25",
+    "clash_name": "Atlético-MG vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-25",
+    "clash_name": "Palmeiras vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-08-26",
+    "clash_name": "Copa Libertadores 2027 Round of 16 (2nd Leg)",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores"
+    ],
+    "hook": "🏆 COPA LIBERTADORES R16 DECIDER!",
+    "hook_es": "🏆 ¡VUELTA DE OCTAVOS DE LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-09-01",
+    "clash_name": "Flamengo vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#FLAPAL",
+      "#Flamengo",
+      "#Palmeiras",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ BRASILEIRÃO TITANS CLASH!",
+    "hook_es": "⚔️ ¡CHOQUE DE TITANES EN EL BRASILEIRÃO!",
+    "hook_pt": "⚔️ DUELO DE TITÃS NO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-01",
+    "clash_name": "Grêmio vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-04",
+    "clash_name": "Atlético-MG vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-04",
+    "clash_name": "Flamengo vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-04",
+    "clash_name": "Vasco Da Gama vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-11",
+    "clash_name": "Cruzeiro vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-11",
+    "clash_name": "Grêmio vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-11",
+    "clash_name": "São Paulo vs Santos",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Santos",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Santos"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-12",
+    "clash_name": "Superclásico",
+    "competition": "Argentine Primera División",
+    "home_club": "River Plate",
+    "away_club": "Boca Juniors",
+    "hashtags": [
+      "#Superclasico",
+      "#RiverPlate",
+      "#BocaJuniors",
+      "#ArgentinePrimeraDivisión"
+    ],
+    "hook": "⚔️ SUPERCLÁSICO SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL SUPERCLÁSICO!",
+    "hook_pt": "⚔️ ESPECIAL DO SUPERCLÁSICO!"
+  },
+  {
+    "date": "2027-09-15",
+    "clash_name": "Copa Libertadores 2027 Quarter-Finals",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores"
+    ],
+    "hook": "🏆 COPA LIBERTADORES QUARTER-FINALS!",
+    "hook_es": "🏆 ¡CUARTOS DE FINAL DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-09-18",
+    "clash_name": "Derby Paulista",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#DerbyPaulista",
+      "#Palmeiras",
+      "#Corinthians",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ DERBY PAULISTA SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL DERBI PAULISTA!",
+    "hook_pt": "⚔️ ESPECIAL DO DÉRBI PAULISTA!"
+  },
+  {
+    "date": "2027-09-18",
+    "clash_name": "Fla-Flu",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#FlaFlu",
+      "#Flamengo",
+      "#Fluminense",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ FLA-FLU DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO FLA-FLU!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO FLA-FLU!"
+  },
+  {
+    "date": "2027-09-18",
+    "clash_name": "Santos vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-09-19",
+    "clash_name": "Boca Juniors vs Racing Club",
+    "competition": "Argentine Primera División",
+    "home_club": "Boca Juniors",
+    "away_club": "Racing Club",
+    "hashtags": [
+      "#LigaProfesional",
+      "#BocaJuniors",
+      "#RacingClub"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2027-09-19",
+    "clash_name": "Independiente vs River Plate",
+    "competition": "Argentine Primera División",
+    "home_club": "Independiente",
+    "away_club": "River Plate",
+    "hashtags": [
+      "#LigaProfesional",
+      "#Independiente",
+      "#RiverPlate"
+    ],
+    "hook": "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "hook_pt": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+  },
+  {
+    "date": "2027-09-22",
+    "clash_name": "Copa Libertadores 2027 Quarter-Finals (2nd Leg)",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores"
+    ],
+    "hook": "🏆 COPA LIBERTADORES QF DECIDER!",
+    "hook_es": "🏆 ¡VUELTA DE CUARTOS DE LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
   },
   {
     "date": "2027-09-23",
@@ -8353,6 +11471,233 @@
     "hook_pt": "🌍 CLÁSSICO INTERNACIONAL!"
   },
   {
+    "date": "2027-10-06",
+    "clash_name": "Atlético-MG vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-09",
+    "clash_name": "Santos vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-09",
+    "clash_name": "Vasco Da Gama vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-10",
+    "clash_name": "Clásico de Avellaneda",
+    "competition": "Argentine Primera División",
+    "home_club": "Independiente",
+    "away_club": "Racing Club",
+    "hashtags": [
+      "#ClasicoDeAvellaneda",
+      "#RacingClub",
+      "#Independiente",
+      "#ArgentinePrimeraDivisión"
+    ],
+    "hook": "⚔️ CLÁSICO DE AVELLANEDA SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO DE AVELLANEDA!",
+    "hook_pt": "⚔️ ESPECIAL DO CLÁSICO DE AVELLANEDA!"
+  },
+  {
+    "date": "2027-10-16",
+    "clash_name": "Atlético-MG vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Atlético-MG",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Atlético-MG",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-16",
+    "clash_name": "Corinthians vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-16",
+    "clash_name": "Grêmio vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-20",
+    "clash_name": "Copa Libertadores 2027 Semi-Finals",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores"
+    ],
+    "hook": "🏆 COPA LIBERTADORES SEMI-FINALS!",
+    "hook_es": "🏆 ¡SEMIFINALES DE COPA LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-10-23",
+    "clash_name": "Santos vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-23",
+    "clash_name": "Vasco Da Gama vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Vasco Da Gama",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#VascoDaGama",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-10-27",
+    "clash_name": "Choque-Rei",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#ChoqueRei",
+      "#SaoPaulo",
+      "#Palmeiras",
+      "#Brasileirão"
+    ],
+    "hook": "⚔️ CHOQUE-REI DERBY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DEL CHOQUE-REI!",
+    "hook_pt": "⚔️ ESPECIAL DO CHOQUE-REI!"
+  },
+  {
+    "date": "2027-10-28",
+    "clash_name": "Copa Libertadores 2027 Semi-Finals (2nd Leg)",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#CopaLibertadores"
+    ],
+    "hook": "🏆 COPA LIBERTADORES SF DECIDER!",
+    "hook_es": "🏆 ¡VUELTA DE SEMIFINALES DE LIBERTADORES!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-11-03",
+    "clash_name": "Cruzeiro vs Corinthians",
+    "competition": "Brasileirão",
+    "home_club": "Cruzeiro",
+    "away_club": "Corinthians",
+    "hashtags": [
+      "#Brasileirao",
+      "#Cruzeiro",
+      "#Corinthians"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-03",
+    "clash_name": "Palmeiras vs Fluminense",
+    "competition": "Brasileirão",
+    "home_club": "Palmeiras",
+    "away_club": "Fluminense",
+    "hashtags": [
+      "#Brasileirao",
+      "#Palmeiras",
+      "#Fluminense"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-03",
+    "clash_name": "São Paulo vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
     "date": "2027-11-15",
     "clash_name": "Spain vs Germany",
     "competition": "International",
@@ -8383,5 +11728,125 @@
     "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
     "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     "hook_pt": "🌍 JOGAÇO INTERNACIONAL!"
+  },
+  {
+    "date": "2027-11-20",
+    "clash_name": "Fluminense vs São Paulo",
+    "competition": "Brasileirão",
+    "home_club": "Fluminense",
+    "away_club": "São Paulo",
+    "hashtags": [
+      "#Brasileirao",
+      "#Fluminense",
+      "#SãoPaulo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-20",
+    "clash_name": "Grêmio vs Palmeiras",
+    "competition": "Brasileirão",
+    "home_club": "Grêmio",
+    "away_club": "Palmeiras",
+    "hashtags": [
+      "#Brasileirao",
+      "#Grêmio",
+      "#Palmeiras"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-20",
+    "clash_name": "Santos vs Cruzeiro",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Cruzeiro",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#Cruzeiro"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-27",
+    "clash_name": "São Paulo vs Flamengo",
+    "competition": "Brasileirão",
+    "home_club": "São Paulo",
+    "away_club": "Flamengo",
+    "hashtags": [
+      "#Brasileirao",
+      "#SãoPaulo",
+      "#Flamengo"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-11-29",
+    "clash_name": "Copa Libertadores 2027 Final",
+    "competition": "Copa Libertadores",
+    "home_club": "",
+    "away_club": "",
+    "milestone": true,
+    "hashtags": [
+      "#Libertadores",
+      "#LibertadoresFinal"
+    ],
+    "hook": "🏆 COPA LIBERTADORES 2027 FINAL SPECIAL!",
+    "hook_es": "🏆 ¡ESPECIAL FINAL DE COPA LIBERTADORES 2027!",
+    "hook_pt": "🏆 NOITE DE COPA LIBERTADORES!"
+  },
+  {
+    "date": "2027-12-01",
+    "clash_name": "Corinthians vs Grêmio",
+    "competition": "Brasileirão",
+    "home_club": "Corinthians",
+    "away_club": "Grêmio",
+    "hashtags": [
+      "#Brasileirao",
+      "#Corinthians",
+      "#Grêmio"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-12-01",
+    "clash_name": "Flamengo vs Atlético-MG",
+    "competition": "Brasileirão",
+    "home_club": "Flamengo",
+    "away_club": "Atlético-MG",
+    "hashtags": [
+      "#Brasileirao",
+      "#Flamengo",
+      "#Atlético-MG"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+  },
+  {
+    "date": "2027-12-01",
+    "clash_name": "Santos vs Vasco Da Gama",
+    "competition": "Brasileirão",
+    "home_club": "Santos",
+    "away_club": "Vasco Da Gama",
+    "hashtags": [
+      "#Brasileirao",
+      "#Santos",
+      "#VascoDaGama"
+    ],
+    "hook": "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+    "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "hook_pt": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
   }
 ]
