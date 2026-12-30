@@ -1125,7 +1125,10 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             "pt/ligas/brasileirao/index.html": ("Desafios de Trivia — Brasileirão Série A", True),
             "leagues/copa-libertadores/index.html": ("Copa Libertadores Trivia Games", False),
             "es/ligas/copa-libertadores/index.html": ("Retos de Trivia de Copa Libertadores", True),
-            "pt/ligas/copa-libertadores/index.html": ("Desafios de Trivia — Copa Libertadores", True),
+            "pt/ligas/copa-libertadores/index.html": (
+                "Desafios de Trivia — Copa Libertadores",
+                True,
+            ),
         }
         for rel, (expected_name, forbid_en_suffix) in latam_expectations.items():
             html_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
@@ -1151,7 +1154,9 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             html_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
             quiz_nodes = [n for n in _graph_nodes(html_text) if n.get("@type") == "Quiz"]
             self.assertTrue(quiz_nodes, f"{rel} missing Quiz JSON-LD node")
-            self.assertEqual(quiz_nodes[0].get("inLanguage"), "pt-BR", f"{rel} Quiz.inLanguage != pt-BR")
+            self.assertEqual(
+                quiz_nodes[0].get("inLanguage"), "pt-BR", f"{rel} Quiz.inLanguage != pt-BR"
+            )
 
         # 3. Zero 404 internal links on pt/marketing.html and games/anyone_but.html present
         pt_mkt = (REPO_ROOT / "pt" / "marketing.html").read_text(encoding="utf-8")
@@ -1164,12 +1169,18 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             clean = href.split("#")[0].split("?")[0]
             if not clean:
                 continue
-            target = (REPO_ROOT / clean.lstrip("/")) if clean.startswith("/") else (REPO_ROOT / "pt" / clean)
+            target = (
+                (REPO_ROOT / clean.lstrip("/"))
+                if clean.startswith("/")
+                else (REPO_ROOT / "pt" / clean)
+            )
             if target.is_dir():
                 target = target / "index.html"
             if not target.exists():
                 broken_links.append((href, str(target)))
-        self.assertEqual(broken_links, [], f"Broken internal links in pt/marketing.html: {broken_links}")
+        self.assertEqual(
+            broken_links, [], f"Broken internal links in pt/marketing.html: {broken_links}"
+        )
 
 
 if __name__ == "__main__":
