@@ -1326,7 +1326,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             )
             expect(page.locator("#fa-guess-panel")).to_be_visible(timeout=5000)
 
-            # 2. Transfer Destination: manual end hides #fa-guess-panel
+            # 2. Transfer Destination: supportsHints=false omits hint pills, and manual end hides #fa-guess-panel
             page.goto(
                 self.url_for("games/transfer_destination.html?mode=pass-and-play"),
                 wait_until="domcontentloaded",
@@ -1334,6 +1334,10 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             _assert_setup_visible_and_onboarding_suppressed(page)
             page.locator("#fa-pnp-start-btn").click()
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-hud .fa-pnp-hint-pill")).to_have_count(0, timeout=5000)
+            expect(page.locator("#fa-pnp-hud [data-pnp-hints-remaining]")).to_have_count(
+                0, timeout=5000
+            )
             page.locator("#fa-pnp-end-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
@@ -1565,7 +1569,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 context.close()
 
     def test_pass_and_play_club_connect_and_played_with_turns_to_win_en_and_es(self) -> None:
-        """Pass & Play club_connect and played_with execute wrong and correct turns through a win in EN/ES without mutating solo localStorage."""
+        """Pass & Play club_connect and played_with execute wrong and correct turns through a win in EN/ES/PT, showing the revealed mystery player without mutating solo localStorage."""
         cases = (
             (
                 "en",
@@ -1599,7 +1603,20 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 "TURNO DE SAM",
                 "¡GANA SAM!",
             ),
+            (
+                "pt",
+                "pt/games/played_with.html?mode=pass-and-play",
+                "played_with",
+                "VEZ DE ALEX",
+                "VEZ DE SAM",
+                "SAM VENCEU!",
+            ),
         )
+        expected_win_reveal_labels = {
+            "en": "THE MYSTERY PLAYER",
+            "es": "EL JUGADOR MISTERIOSO",
+            "pt": "O JOGADOR MISTERIOSO",
+        }
 
         for locale, rel_url, mode, p1_turn, p2_turn, expected_win_title in cases:
             with self.subTest(locale=locale, mode=mode):
@@ -1678,6 +1695,16 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                         f"[{locale}/{mode}] Expected Sam score > 0 after winning guess, got {p2_score}",
                     )
                     expect(page.locator("#fa-pnp-score-0")).to_have_text("0", timeout=5000)
+
+                    if mode == "played_with":
+                        result_answer = page.locator("#fa-pnp-result-modal .fa-pnp-result-answer")
+                        expect(result_answer).to_be_visible(timeout=5000)
+                        expect(result_answer.locator(".fa-pnp-result-answer-label")).to_have_text(
+                            expected_win_reveal_labels[locale], timeout=5000
+                        )
+                        expect(result_answer.locator(".fa-pnp-result-answer-value")).to_have_text(
+                            answers["correct"], timeout=5000
+                        )
 
                     # Dismiss modal, exit to solo, and verify solo localStorage remained completely untouched
                     page.keyboard.press("Escape")
@@ -1908,6 +1935,87 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             guard.assert_no_errors(context="VAR suppressed during Pass & Play turns")
         finally:
             context.close()
+
+    def test_pass_and_play_revealed_answer_on_manual_end_played_with_and_player_chain(
+        self,
+    ) -> None:
+        """Manually ending Played With or Player Chain reveals the localized mystery player banner in EN and PT."""
+        cases = (
+            (
+                "en",
+                "games/played_with.html?mode=pass-and-play",
+                "played_with",
+                "THE MYSTERY PLAYER WAS",
+            ),
+            (
+                "pt",
+                "pt/games/played_with.html?mode=pass-and-play",
+                "played_with",
+                "O JOGADOR MISTERIOSO ERA",
+            ),
+            (
+                "en",
+                "games/player_chain.html?mode=pass-and-play",
+                "player_chain",
+                "THE MYSTERY PLAYER WAS",
+            ),
+            (
+                "pt",
+                "pt/games/player_chain.html?mode=pass-and-play",
+                "player_chain",
+                "O JOGADOR MISTERIOSO ERA",
+            ),
+        )
+
+        for locale, rel_url, mode, expected_label in cases:
+            with self.subTest(locale=locale, mode=mode):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.goto(self.url_for(rel_url), wait_until="domcontentloaded")
+                    _assert_setup_visible_and_onboarding_suppressed(page)
+
+                    page.locator("#fa-pnp-start-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+                    expected_player = page.evaluate(
+                        """(modeId) => {
+                            if (modeId === 'played_with') {
+                                return (typeof DAILY_PLAYEDWITH_GAME !== 'undefined' && DAILY_PLAYEDWITH_GAME.mystery_player) || '';
+                            }
+                            return (typeof DAILY_CHAIN_GAME !== 'undefined' && DAILY_CHAIN_GAME.target_player) || '';
+                        }""",
+                        mode,
+                    )
+                    self.assertTrue(
+                        expected_player,
+                        f"[{locale}/{mode}] Missing live target player in page state",
+                    )
+
+                    page.locator("#fa-pnp-end-btn").click()
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+
+                    result_answer = page.locator("#fa-pnp-result-answer")
+                    expect(result_answer).to_be_visible(timeout=5000)
+                    expect(result_answer).to_have_class(
+                        re.compile(r"\bfa-pnp-result-answer\b"), timeout=5000
+                    )
+                    expect(result_answer.locator(".fa-pnp-result-answer-label")).to_have_text(
+                        expected_label, timeout=5000
+                    )
+                    expect(result_answer.locator(".fa-pnp-result-answer-value")).to_have_text(
+                        expected_player, timeout=5000
+                    )
+
+                    guard.assert_no_errors(
+                        context=f"pass_and_play {mode} manual-end revealed answer [{locale}]"
+                    )
+                finally:
+                    context.close()
 
 
 if __name__ == "__main__":

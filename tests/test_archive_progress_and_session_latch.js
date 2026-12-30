@@ -957,23 +957,64 @@ function run() {
       assert.strictEqual(byNum[deepNum - 4].status, 'unplayed');
       assert.strictEqual(byNum[deepNum - 1].daysAgo, todayNum - (deepNum - 1));
 
-      // Near puzzle #1: curNum = 2 -> newer [4, 3], older [1] (never links to 0 or negative)
-      const envNear1 = createEnv({ pathname: `${prefix}top_transfers_p2.html` });
-      const near1Links = envNear1.sandbox.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, 2);
-      assert.deepStrictEqual(
-        Array.from(near1Links.slice(1), (l) => l.puzzleNum),
-        [4, 3, 1],
-        `${lang}: curNum=2 must emit [4, 3, 1] without puzzle 0`
-      );
+      // Near 90-day archive floor on mature game: curNum = minArchiveNum + 1 -> newer [+3, +2], older [minArchiveNum]
+      const minArchiveNum = FootyUI.getMinArchivePuzzleNum(todayNum);
+      if (minArchiveNum > 1) {
+        const envNearFloor = createEnv({
+          pathname: `${prefix}top_transfers_p${minArchiveNum + 1}.html`,
+        });
+        const nearFloorLinks = envNearFloor.sandbox.FootyUI.buildBackInTimeLinks(
+          'top_transfers',
+          7,
+          null,
+          minArchiveNum + 1
+        );
+        assert.deepStrictEqual(
+          Array.from(nearFloorLinks.slice(1), (l) => l.puzzleNum),
+          [minArchiveNum + 3, minArchiveNum + 2, minArchiveNum],
+          `${lang}: curNum=${minArchiveNum + 1} must stop at minArchiveNum=${minArchiveNum}`
+        );
 
-      // At puzzle #1: curNum = 1 -> newer [3, 2], no older puzzles
-      const envP1 = createEnv({ pathname: `${prefix}top_transfers_p1.html` });
-      const p1Links = envP1.sandbox.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, 1);
-      assert.deepStrictEqual(
-        Array.from(p1Links.slice(1), (l) => l.puzzleNum),
-        [3, 2],
-        `${lang}: curNum=1 must emit [3, 2] without puzzle 0`
-      );
+        const envAtFloor = createEnv({
+          pathname: `${prefix}top_transfers_p${minArchiveNum}.html`,
+        });
+        const atFloorLinks = envAtFloor.sandbox.FootyUI.buildBackInTimeLinks(
+          'top_transfers',
+          7,
+          null,
+          minArchiveNum
+        );
+        assert.deepStrictEqual(
+          Array.from(atFloorLinks.slice(1), (l) => l.puzzleNum),
+          [minArchiveNum + 2, minArchiveNum + 1],
+          `${lang}: curNum=${minArchiveNum} must emit newer pills only without pruned puzzles`
+        );
+      }
+
+      // Near puzzle #1 on a game younger than 90 days (minArchiveNum === 1)
+      const youngEnvNear1 = createEnv({ pathname: `${prefix}more_or_less_p2.html` });
+      const youngToday = youngEnvNear1.sandbox.FootyUI.getGamePuzzleNum('more_or_less');
+      if (youngEnvNear1.sandbox.FootyUI.getMinArchivePuzzleNum(youngToday) === 1) {
+        const near1Links = youngEnvNear1.sandbox.FootyUI.buildBackInTimeLinks(
+          'more_or_less',
+          7,
+          null,
+          2
+        );
+        assert.deepStrictEqual(
+          Array.from(near1Links.slice(1), (l) => l.puzzleNum),
+          [4, 3, 1],
+          `${lang}: curNum=2 must emit [4, 3, 1] without puzzle 0`
+        );
+
+        const youngEnvP1 = createEnv({ pathname: `${prefix}more_or_less_p1.html` });
+        const p1Links = youngEnvP1.sandbox.FootyUI.buildBackInTimeLinks('more_or_less', 7, null, 1);
+        assert.deepStrictEqual(
+          Array.from(p1Links.slice(1), (l) => l.puzzleNum),
+          [3, 2],
+          `${lang}: curNum=1 must emit [3, 2] without puzzle 0`
+        );
+      }
     }
     console.log(
       '  ✓ 9. buildBackInTimeLinks renders sliding window around curNum on deep archive pages with accurate status badges'
@@ -1035,14 +1076,17 @@ function run() {
       const { FootyUI } = env.sandbox;
       seedAllDailySweep(FootyUI);
       const ttToday = FootyUI.getGamePuzzleNum('top_transfers');
+      const ttMinArchive = FootyUI.getMinArchivePuzzleNum(ttToday);
+      const startNum = Math.min(ttToday - 3, ttMinArchive + 9);
+      env.sandbox.location.pathname = `${prefix}top_transfers_p${startNum}.html`;
       const ttStorage = new FootyUI.FootyStorage('top_transfers');
-      // Mark p9 already played in archive so scanner skips to p8
-      ttStorage.recordResult(9, true, 10, 10, true, 'win');
+      // Mark startNum - 1 already played in archive so scanner skips to startNum - 2
+      ttStorage.recordResult(startNum - 1, true, 10, 10, true, 'win');
 
       const modal = new FootyUI.FootyModal({ modalId: 'result-modal', titleId: 'modal-title' });
       modal.show({
         gameId: 'top_transfers',
-        puzzleNum: 10,
+        puzzleNum: startNum,
         won: true,
         score: 10,
         maxScore: 10,
@@ -1052,9 +1096,9 @@ function run() {
 
       assert.ok(
         ctaWrap.innerHTML.includes('id="fa-modal-next-archive-cta"') &&
-          ctaWrap.innerHTML.includes('href="top_transfers_p8.html"') &&
-          ctaWrap.innerHTML.includes(`${expectedCtaPrefix}8`),
-        `${lang}: post-sweep archive modal must promote next unplayed puzzle #8`
+          ctaWrap.innerHTML.includes(`href="top_transfers_p${startNum - 2}.html"`) &&
+          ctaWrap.innerHTML.includes(`${expectedCtaPrefix}${startNum - 2}`),
+        `${lang}: post-sweep archive modal must promote next unplayed puzzle #${startNum - 2}`
       );
       assert.ok(
         ctaWrap.innerHTML.includes('id="fa-modal-all-done-cta"') &&
@@ -1072,13 +1116,13 @@ function run() {
       const replayEv = events.find((e) => e.eventName === 'archive_replay_click');
       assert.ok(replayEv, `${lang}: clicking archive primary CTA must emit archive_replay_click`);
       assert.strictEqual(replayEv.gameId, 'top_transfers');
-      assert.strictEqual(replayEv.days_ago, ttToday - 8);
+      assert.strictEqual(replayEv.days_ago, ttToday - (startNum - 2));
       assert.strictEqual(replayEv.extraDetails, 'surface: end_modal_cta');
 
-      // curNum === 1 wraps bi-directionally to newest unplayed newer archive puzzle (ttToday - 1) and never links to _p0.html
+      // curNum === minArchiveNum wraps bi-directionally to newest unplayed newer archive puzzle (ttToday - 1) and never links below minArchiveNum
       modal.show({
         gameId: 'top_transfers',
-        puzzleNum: 1,
+        puzzleNum: ttMinArchive,
         won: true,
         score: 10,
         maxScore: 10,
@@ -1090,7 +1134,7 @@ function run() {
         ctaWrap.innerHTML.includes('id="fa-modal-next-archive-cta"') &&
           ctaWrap.innerHTML.includes(`href="top_transfers_p${expectedWrapNum}.html"`) &&
           ctaWrap.innerHTML.includes(`${expectedCtaPrefix}${expectedWrapNum}`),
-        `${lang}: curNum=1 must wrap bi-directionally to newest unplayed archive puzzle #${expectedWrapNum}`
+        `${lang}: curNum=${ttMinArchive} must wrap bi-directionally to newest unplayed archive puzzle #${expectedWrapNum}`
       );
       assert.strictEqual(
         ctaWrap.innerHTML.includes('_p0.html'),
@@ -1103,13 +1147,13 @@ function run() {
         `${lang}: modal must never link to today's puzzle #${ttToday}`
       );
 
-      // Older puzzles 1..9 played while newer puzzles (11..ttToday-1) remain unplayed -> wraps to ttToday - 1
-      for (let p = 1; p <= 8; p++) {
+      // Older retained puzzles minArchiveNum..startNum-1 played while newer puzzles remain unplayed -> wraps to ttToday - 1
+      for (let p = ttMinArchive; p <= startNum - 2; p++) {
         ttStorage.recordResult(p, true, 10, 10, true, 'win');
       }
       modal.show({
         gameId: 'top_transfers',
-        puzzleNum: 10,
+        puzzleNum: startNum,
         won: true,
         score: 10,
         maxScore: 10,

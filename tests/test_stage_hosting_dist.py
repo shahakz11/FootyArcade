@@ -2568,6 +2568,27 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected expired puzzle error for p59.json, got: {errors}",
             )
 
+    def test_puzzle_archive_retention_days_matches_client_registry(self):
+        import re
+
+        registry_js = (REPO_ROOT / "src" / "footy-ui" / "js" / "registry.js").read_text(
+            encoding="utf-8"
+        )
+        match = re.search(
+            r"export\s+const\s+PUZZLE_ARCHIVE_RETENTION_DAYS\s*=\s*(\d+)\s*;",
+            registry_js,
+        )
+        self.assertIsNotNone(
+            match,
+            "Expected `export const PUZZLE_ARCHIVE_RETENTION_DAYS = <N>;` in src/footy-ui/js/registry.js",
+        )
+        js_retention_days = int(match.group(1))
+        self.assertEqual(
+            js_retention_days,
+            PUZZLE_ARCHIVE_RETENTION_DAYS,
+            "Client PUZZLE_ARCHIVE_RETENTION_DAYS must match scripts/stage_hosting_dist.py",
+        )
+
     def test_verify_pt_support_pages_and_redirects_guardrails(self):
         """_verify_pt_support_pages_and_redirects enforces internal links, 301 clean-URL redirects, and copy guardrails."""
         from scripts.stage_hosting_dist import (
