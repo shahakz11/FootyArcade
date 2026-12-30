@@ -2021,6 +2021,85 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 finally:
                     context.close()
 
+    def test_pass_and_play_league_hub_rematch_current_puzzle_restores_league_metadata(
+        self,
+    ) -> None:
+        """Selecting Current Puzzle on rematch on a League Hub restores active league metadata."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("leagues/premier-league/top-scorers/?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+
+            # Round 1: inherits Premier League Pack metadata
+            page.locator("#fa-pnp-start-btn").click()
+            hud = page.locator("#fa-pnp-hud")
+            expect(hud).to_be_visible(timeout=5000)
+            expect(hud).to_contain_text("Premier League Pack · Puzzle #1", timeout=5000)
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packSlug"),
+                "premier-league",
+            )
+
+            # End Round 1, choose Current Puzzle ("") and click Rematch
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-result-pack-select").select_option("")
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+
+            # Round 2: HUD and matchState retain Premier League metadata (never Daily Puzzle)
+            expect(hud).to_contain_text("Premier League Pack · Puzzle #1", timeout=5000)
+            self.assertNotIn("Daily Puzzle", hud.inner_text())
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packSlug"),
+                "premier-league",
+            )
+
+            # End Round 2: result modal subtitle and rematch pack select preserve premier-league
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            expect(page.locator(".fa-pnp-result-sub")).to_have_text(
+                "Premier League Pack · Puzzle #1", timeout=5000
+            )
+            self.assertEqual(
+                page.locator("#fa-pnp-result-pack-select").input_value(),
+                "premier-league",
+            )
+
+            # Switch to Champions League pack for Round 3, then back to Current Puzzle for Round 4
+            page.locator("#fa-pnp-result-pack-select").select_option("champions-league")
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packSlug"),
+                "champions-league",
+            )
+
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-result-pack-select").select_option("")
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+
+            expect(hud).to_contain_text("Premier League Pack · Puzzle #1", timeout=5000)
+            self.assertNotIn("Daily Puzzle", hud.inner_text())
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packSlug"),
+                "premier-league",
+            )
+
+            guard.assert_no_errors(context="pass_and_play league hub rematch current puzzle")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
