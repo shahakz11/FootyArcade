@@ -2670,6 +2670,97 @@ class TestStageHostingDist(unittest.TestCase):
             "Client PUZZLE_ARCHIVE_RETENTION_DAYS must match scripts/stage_hosting_dist.py",
         )
 
+    def test_verify_pt_support_pages_and_redirects_guardrails(self):
+        """_verify_pt_support_pages_and_redirects enforces internal links, 301 clean-URL redirects, and copy guardrails."""
+        from scripts.stage_hosting_dist import (
+            PT_SUPPORT_CLEAN_URL_SLUGS,
+            PT_SUPPORT_PAGE_FILES,
+            _verify_pt_support_pages_and_redirects,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            dist_dir = tmp_path / "dist"
+            (dist_dir / "pt" / "games").mkdir(parents=True)
+            (dist_dir / "pt" / "ligas" / "brasileirao").mkdir(parents=True)
+            (dist_dir / "pt" / "index.html").write_text("<html></html>", encoding="utf-8")
+            (dist_dir / "pt" / "games" / "anyone_but.html").write_text(
+                "<html></html>", encoding="utf-8"
+            )
+            (dist_dir / "pt" / "ligas" / "brasileirao" / "index.html").write_text(
+                "<html></html>", encoding="utf-8"
+            )
+
+            for rel_page in PT_SUPPORT_PAGE_FILES:
+                (dist_dir / rel_page).write_text(
+                    '<!DOCTYPE html><html lang="pt-BR"><body>'
+                    '<a href="/pt/">Início</a>'
+                    '<a href="games/anyone_but.html">Qualquer Um Menos</a>'
+                    '<a href="/pt/ligas/brasileirao/">Brasileirão</a>'
+                    '<a href="/pt/marketing">Imprensa</a>'
+                    '<a href="mailto:press@playmaker.best">Email</a>'
+                    '<a href="https://playmaker.best/pt/">Externo</a>'
+                    "</body></html>",
+                    encoding="utf-8",
+                )
+
+            fb_path = tmp_path / "firebase.json"
+            all_redirects = [
+                {"source": f"/pt/{slug}", "destination": f"/pt/{slug}.html", "type": 301}
+                for slug in PT_SUPPORT_CLEAN_URL_SLUGS
+            ]
+            fb_path.write_text(
+                json.dumps({"hosting": {"redirects": all_redirects}}),
+                encoding="utf-8",
+            )
+
+            # Baseline: valid links, valid 301 redirects, clean copy -> zero errors
+            errors = _verify_pt_support_pages_and_redirects(dist_dir, firebase_config_path=fb_path)
+            self.assertEqual(
+                errors, [], f"Expected zero errors on valid PT support pages: {errors}"
+            )
+
+            # 1. Removing /pt/marketing from firebase.json must fail verification
+            missing_marketing = [r for r in all_redirects if r["source"] != "/pt/marketing"]
+            fb_path.write_text(
+                json.dumps({"hosting": {"redirects": missing_marketing}}),
+                encoding="utf-8",
+            )
+            errors = _verify_pt_support_pages_and_redirects(dist_dir, firebase_config_path=fb_path)
+            self.assertTrue(
+                any("/pt/marketing -> /pt/marketing.html" in err for err in errors),
+                f"Expected missing /pt/marketing 301 redirect error, got: {errors}",
+            )
+
+            # Restore firebase.json
+            fb_path.write_text(
+                json.dumps({"hosting": {"redirects": all_redirects}}),
+                encoding="utf-8",
+            )
+
+            # 2. Introducing a broken internal link, Portunhol copy, or player_puzzle.html must fail
+            (dist_dir / "pt" / "marketing.html").write_text(
+                '<!DOCTYPE html><html lang="pt-BR"><body>'
+                "<h3>12 de 12 Modos Passar e Jugar</h3>"
+                '<a href="games/player_puzzle.html">Quebra-Cabeça</a>'
+                '<a href="clubes/">Clubes</a>'
+                "</body></html>",
+                encoding="utf-8",
+            )
+            errors = _verify_pt_support_pages_and_redirects(dist_dir, firebase_config_path=fb_path)
+            self.assertTrue(
+                any('Portunhol "Passar e Jugar"' in err for err in errors),
+                f"Expected Portunhol error, got: {errors}",
+            )
+            self.assertTrue(
+                any("player_puzzle.html" in err for err in errors),
+                f"Expected player_puzzle.html error, got: {errors}",
+            )
+            self.assertTrue(
+                any("Broken internal link" in err and "clubes/" in err for err in errors),
+                f"Expected broken internal link error for clubes/, got: {errors}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

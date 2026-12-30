@@ -3058,6 +3058,72 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         self.assertEqual(es_ws.get("@id"), f"{SITE_URL}/es/#website")
         self.assertNotEqual(en_ws.get("@id"), es_ws.get("@id"))
 
+    def test_pt_mode_count_sync_and_support_page_parity(self):
+        """Verify _sync_mode_count_copy(lang='pt') updates PT about/marketing copy and both pages list all 12 canonical PT games."""
+        live_games = build_geo_surfaces.get_live_games(
+            build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
+        )
+        live_count = len(live_games)
+        sample_about = (
+            "<p>Com 6 modos diários em português e dados nos 6 modos. "
+            "Os 6 modos diários disponíveis em português são:</p>"
+            "<p>Todos os 6 modos diários reiniciam às 00:00 UTC.</p>"
+        )
+        synced_about = build_geo_surfaces._sync_mode_count_copy(sample_about, live_count, lang="pt")
+        self.assertIn(f"Com {live_count} modos diários em português", synced_about)
+        self.assertIn(f"nos {live_count} modos.", synced_about)
+        self.assertIn(f"Os {live_count} modos diários disponíveis em português são:", synced_about)
+        self.assertIn(f"Todos os {live_count} modos diários reiniciam", synced_about)
+
+        sample_marketing = (
+            '<meta name="description" content="Central de Imprensa do Playmaker: 6 jogos diários grátis"/>'
+            "<p>O Playmaker reúne 6 modos diários gratuitos com 6 modos no navegador "
+            "e oferece 6 desafios diários em todos os 6 modos.</p>"
+            "<h2>6 MODOS DIÁRIOS EM PORTUGUÊS (BR)</h2>"
+            "<p>Todos os 6 desafios renovam às 00:00 UTC.</p>"
+            "<dd>6 Jogos Diários Grátis</dd>"
+            "<h3>12 de 6 Modos Passa e Joga</h3>"
+        )
+        synced_marketing = build_geo_surfaces._sync_mode_count_copy(
+            sample_marketing, live_count, lang="pt"
+        )
+        self.assertIn(
+            f"Central de Imprensa do Playmaker: {live_count} jogos diários", synced_marketing
+        )
+        self.assertIn(f"reúne {live_count} modos diários", synced_marketing)
+        self.assertIn(f"com {live_count} modos no navegador", synced_marketing)
+        self.assertIn(f"oferece {live_count} desafios diários", synced_marketing)
+        self.assertIn(f"em todos os {live_count} modos.", synced_marketing)
+        self.assertIn(f">{live_count} MODOS DIÁRIOS EM PORTUGUÊS (BR)</h2>", synced_marketing)
+        self.assertIn(f"Todos os {live_count} desafios renovam", synced_marketing)
+        self.assertIn(f">{live_count} Jogos Diários Grátis</dd>", synced_marketing)
+        self.assertIn(f"12 de {live_count} Modos Passa e Joga", synced_marketing)
+
+        pt_about_html = open(os.path.join(ROOT_DIR, "pt", "about.html"), encoding="utf-8").read()
+        pt_marketing_html = open(
+            os.path.join(ROOT_DIR, "pt", "marketing.html"), encoding="utf-8"
+        ).read()
+
+        self.assertIn(f"Com {live_count} modos diários em português", pt_about_html)
+        self.assertIn(f"Os {live_count} modos diários disponíveis em português são:", pt_about_html)
+        self.assertNotIn("6 modos já localizados", pt_about_html)
+        self.assertNotIn("Os 6 modos diários", pt_about_html)
+
+        section1_html = pt_about_html.split("1. Fontes de Dados e Cobertura", 1)[1].split(
+            "2. Reinício Diário", 1
+        )[0]
+        for game in live_games:
+            gid = game["id"]
+            pt_name = build_geo_surfaces.PT_PILOT_GAME_META[gid]["name"]
+            self.assertIn(f'href="games/{gid}.html"', section1_html)
+            self.assertIn(pt_name, section1_html)
+            self.assertIn(f'href="games/{gid}.html"', pt_marketing_html)
+            self.assertIn(pt_name, pt_marketing_html)
+
+        self.assertNotIn("passar e jugar", pt_marketing_html.lower())
+        self.assertNotIn("corrente de jogadores", pt_marketing_html.lower())
+        self.assertNotIn("player_puzzle.html", pt_marketing_html.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1762,7 +1762,111 @@ def _find_pt_english_chrome_leaks(html_text: str) -> list[str]:
     return leaks
 
 
-def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
+PT_SUPPORT_CLEAN_URL_SLUGS = (
+    "about",
+    "contact",
+    "privacy",
+    "terms",
+    "report-bug",
+    "marketing",
+)
+PT_SUPPORT_PAGE_FILES = (
+    "pt/about.html",
+    "pt/contact.html",
+    "pt/privacy.html",
+    "pt/terms.html",
+    "pt/report-bug.html",
+    "pt/marketing.html",
+    "pt/offline.html",
+)
+
+
+def _verify_pt_support_pages_and_redirects(
+    dist_dir: Path,
+    firebase_config_path: Path | None = None,
+    *,
+    site_url: str = "https://playmaker.best",
+) -> list[str]:
+    """Validate internal links, firebase.json 301 clean-URL redirects, and copy guardrails on all Portuguese support pages."""
+    errors: list[str] = []
+    fb_path = (
+        firebase_config_path if firebase_config_path is not None else (REPO_ROOT / "firebase.json")
+    )
+    redirect_sources: set[str] = set()
+    redirect_301_map: dict[str, str] = {}
+
+    if not fb_path.is_file():
+        errors.append(f"Missing firebase.json for PT support redirect verification: {fb_path}")
+    else:
+        try:
+            fb_data = json.loads(fb_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(
+                f"Unable to parse firebase.json for PT support redirect verification: {exc}"
+            )
+            fb_data = {}
+        redirects = fb_data.get("hosting", {}).get("redirects", [])
+        if isinstance(redirects, list):
+            for entry in redirects:
+                if not isinstance(entry, dict):
+                    continue
+                src = entry.get("source")
+                dst = entry.get("destination")
+                if isinstance(src, str) and src:
+                    redirect_sources.add(src)
+                    if entry.get("type") == 301 and isinstance(dst, str):
+                        redirect_301_map[src] = dst
+
+        for slug in PT_SUPPORT_CLEAN_URL_SLUGS:
+            expected_src = f"/pt/{slug}"
+            expected_dst = f"/pt/{slug}.html"
+            if redirect_301_map.get(expected_src) != expected_dst:
+                errors.append(
+                    f"firebase.json missing 301 clean-URL redirect {expected_src} -> {expected_dst}"
+                )
+
+    anchor_href_re = re.compile(r'<a\b[^>]*\bhref="([^"]+)"', re.IGNORECASE)
+
+    for rel_page in PT_SUPPORT_PAGE_FILES:
+        page_file = dist_dir / rel_page
+        if not page_file.is_file():
+            errors.append(f"Missing PT support page in dist/: {rel_page}")
+            continue
+        html_text = page_file.read_text(encoding="utf-8", errors="ignore")
+        lower_html = html_text.lower()
+        if "passar e jugar" in lower_html:
+            errors.append(f'PT support page contains Portunhol "Passar e Jugar": {rel_page}')
+        if "player_puzzle.html" in lower_html:
+            errors.append(f"PT support page references dead player_puzzle.html: {rel_page}")
+
+        base_url = f"{site_url}/{rel_page}"
+        for raw_href in anchor_href_re.findall(html_text):
+            href = raw_href.strip()
+            if not href or href.startswith(
+                ("http://", "https://", "mailto:", "tel:", "javascript:", "#", "data:")
+            ):
+                continue
+            resolved_path = urlparse(urljoin(base_url, href)).path
+            if not resolved_path:
+                continue
+            rel_target = resolved_path.lstrip("/")
+            if resolved_path.endswith("/"):
+                exists = (dist_dir / rel_target / "index.html").is_file()
+            else:
+                exists = (dist_dir / rel_target).is_file() or (
+                    dist_dir / rel_target / "index.html"
+                ).is_file()
+            if not exists and resolved_path not in redirect_sources:
+                errors.append(
+                    f"Broken internal link in PT support page {rel_page}: href={raw_href!r} -> {resolved_path}"
+                )
+
+    return errors
+
+
+def _verify_pt_pilot_and_latam_hubs(
+    dist_dir: Path, *, firebase_config_path: Path | None = None
+) -> list[str]:
     """Verify all 22 PT-BR trilingual URL groups (12 daily modes + home + 2 LatAm hubs + 7 Lusophone hubs), 3-way hreflang reciprocity, LatAm hub gates, and non-pilot isolation."""
     if not (dist_dir / "pt" / "games").is_dir():
         return []
@@ -2112,6 +2216,14 @@ def _verify_pt_pilot_and_latam_hubs(dist_dir: Path) -> list[str]:
                 errors.append(
                     f"PT-BR game/archive page leaks English UI chrome ({sample}): {rel_route}"
                 )
+
+    errors.extend(
+        _verify_pt_support_pages_and_redirects(
+            dist_dir,
+            firebase_config_path=firebase_config_path,
+            site_url=SITE_URL,
+        )
+    )
 
     allowed_pt_pilot_canonicals = {
         f"{SITE_URL}{rel_path}" for group in trilingual_groups for rel_path in group
