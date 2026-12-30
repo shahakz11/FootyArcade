@@ -4,44 +4,44 @@
   "routes": {
     "index.html": "6008547652cdeecaa91571ea2baecc7e6d3c508f4a85c9899118ba5144a5268b",
     "es/index.html": "95f0432d755a04a967b9709f8b721346bda2ecdb2de71a6d20ed92e00e180128",
-    "pt/index.html": "bd20362bb9666d7ae53287383569ed69c2c5393370d63ff0d072e6624e181f9b"
+    "pt/index.html": "7d075d554ea0ee958ec5b786fb4d6e9503019d22efc42017f0219f031e1a5f7d"
   },
   "screenshots": {
     "home-en-narrow.png": {
       "route": "index.html",
       "width": 390,
       "height": 844,
-      "sha256": "c81a30a0d0bd8c978681c07578286f4257b9785cb2f5ceb364a80131ee7a3f1a"
+      "sha256": "aa8983ac307dd40f53efc29dfe7bd72a43cf38df2a3b5eeaf31654d9072a6082"
     },
     "home-en-wide.png": {
       "route": "index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "41a21f4a80b4cac229a77c425bb30eeeb561c789492752c86fbe1e57d4551d02"
+      "sha256": "9666adfb2639adf8f082f7ae84b9ec7469d1edb389218d7d0506ddf1b9e93605"
     },
     "home-es-narrow.png": {
       "route": "es/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "af3520b4fcd9fb7a256e3a13ae44cb182c7ccee21e72e9b282f838e161b506b5"
+      "sha256": "5ae0f1cb2d3c70d96d3244a1b89030a1e614e5f4ae48ad42dec374ce69146db3"
     },
     "home-es-wide.png": {
       "route": "es/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "6199ceb591b3f71cb29b900f7391745b0ebcefb16e2b7502bdbf694ed98019ea"
+      "sha256": "3aee781c16aa5d001cc43ecc7595da79e37d9a99820c3899ba98d4f3c644b74e"
     },
     "home-pt-narrow.png": {
       "route": "pt/index.html",
       "width": 390,
       "height": 844,
-      "sha256": "e59ba19a4a17fc7949195c2a8b7db97eb52118f646a2db687ec40458218a69ab"
+      "sha256": "ec62e899a73e14ad40cc934e5f24868a2b0dfd732721d4d2ac1bac1e8b2a80b5"
     },
     "home-pt-wide.png": {
       "route": "pt/index.html",
       "width": 1280,
       "height": 800,
-      "sha256": "3ef08081a1501cae7ad947e44ac0a3c4c12dd0160975ab6d4efd7cffc9be40cd"
+      "sha256": "b8ffd03e0941c05f0a5f080118aa8fc9812b43d0944a764afea2b97a9721c4f0"
     }
   }
 }

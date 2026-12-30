@@ -526,6 +526,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "pwa",
             "settings",
             "share",
+            "shell-i18n",
             "stats",
             "var",
         )

@@ -86,6 +86,8 @@ const _LOCALE_META = {
   pt: { prefix: '/pt', intlLocale: 'pt-BR' },
 };
 
+export const getLocaleDir = (l) => _i18n()?.getLocaleMeta?.(getLocale(l))?.dir || 'ltr';
+
 export const getSupportedLocales = () => {
   const s = _i18n()?.SUPPORTED_LOCALES;
   return Array.isArray(s) ? s : Object.keys(_LOCALE_META);

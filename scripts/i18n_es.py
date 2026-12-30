@@ -36,7 +36,7 @@ except ImportError:
     )
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GLOSSARY_PATH = os.path.join(_ROOT_DIR, "data", "i18n_es_glossary.json")
+GLOSSARY_PATH = os.path.join(_ROOT_DIR, "data", "i18n", "es.json")
 
 
 def load_es_glossary(path: str | None = None) -> dict:
@@ -44,7 +44,8 @@ def load_es_glossary(path: str | None = None) -> dict:
         import json
 
         with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+            data = json.load(fh)
+            return data.get("glossary", data) if isinstance(data, dict) else data
     return load_locale_glossary("es")
 
 
