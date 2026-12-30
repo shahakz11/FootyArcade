@@ -693,12 +693,18 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
         if not clean_name:
             return
         mv = float(mv_raw or 0)
+        raw_pmv = c_item.get("peak_market_value")
+        try:
+            pmv = float(raw_pmv) if raw_pmv is not None else 0.0
+        except (TypeError, ValueError):
+            pmv = 0.0
         norm_c_pid = c_pid if (type(c_pid) is int and c_pid > 0) else normalize_entity_id(c_pid)
         rec = {
             "name": clean_name,
             "nationality": canon_nat_val,
             "position": c_item.get("Position", ""),
             "market_value": mv,
+            "peak_market_value": pmv,
             "player_id": norm_c_pid,
         }
         if norm_c_pid is not None:
@@ -1164,6 +1170,16 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                 if p.get("Disambiguator") and not existing.get("Disambiguator"):
                     existing["Disambiguator"] = p["Disambiguator"]
 
+                p_pmv = p.get("peak_market_value")
+                if p_pmv is not None:
+                    ex_pmv = existing.get("peak_market_value")
+                    try:
+                        if ex_pmv is None or float(p_pmv) > float(ex_pmv):
+                            existing["peak_market_value"] = p_pmv
+                    except (TypeError, ValueError):
+                        if ex_pmv is None:
+                            existing["peak_market_value"] = p_pmv
+
                 merged_aliases = _merge_aliases(
                     existing.get("Aliases") or existing.get("aliases") or [],
                     incoming_aliases,
@@ -1190,6 +1206,7 @@ def _build_unified_player_catalog_snapshot(raw_players, cfg):
                     "Nationality": "",
                     "Position": "",
                     "MarketValue": 0,
+                    "peak_market_value": None,
                     "Aliases": g.get("aliases", []),
                 }
                 canon_result.append(g_item)

@@ -1743,7 +1743,14 @@ FootyUI.bootGamePermalink(
           return false;
         }
 
-        const clubEvidenceText = [res.club, res.from_club, res.to_club, res.stat, res.reason]
+        const clubEvidenceText = [
+          res.club,
+          res.from_club,
+          res.to_club,
+          res.stat,
+          res.reason,
+          res.reason_en,
+        ]
           .filter(Boolean)
           .join(' ');
         const evidenceText = [clubEvidenceText, res.nationality].filter(Boolean).join(' ');

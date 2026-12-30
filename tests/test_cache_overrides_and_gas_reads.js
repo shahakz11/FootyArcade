@@ -1607,8 +1607,8 @@ async function runTests() {
     const keyEmptyA = sandbox.buildVarRulingCacheKey_('top_transfers', 12, 'Test Player');
     const keyEmptyB = sandbox.buildVarRulingCacheKey_('top_transfers', 12, 'Test Player', '', null);
     assert(
-      keyEmptyA && keyEmptyA.startsWith('var_ruling_v2_'),
-      'Key must use var_ruling_v2_ prefix'
+      keyEmptyA && keyEmptyA.startsWith('var_ruling_v3_'),
+      'Key must use var_ruling_v3_ prefix'
     );
     assert.strictEqual(
       keyEmptyA,
@@ -1734,12 +1734,12 @@ async function runTests() {
     );
 
     const varCacheKeys = Array.from(mockCache.store.keys()).filter((k) =>
-      k.startsWith('var_ruling_v2_')
+      k.startsWith('var_ruling_v3_')
     );
     assert.strictEqual(
       varCacheKeys.length,
       3,
-      'Three distinct (theme, context) appeals should occupy 3 distinct var_ruling_v2_ keys'
+      'Three distinct (theme, context) appeals should occupy 3 distinct var_ruling_v3_ keys'
     );
     console.log(
       '  ✓ GAS VAR ruling cache keys include hashed theme & context (prevents cross-prompt cache poisoning)'
