@@ -798,6 +798,11 @@ function testClientTop10Engines() {
   };
   top10Sandbox.window = top10Sandbox;
   vm.createContext(top10Sandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-engine-kit.js'), 'utf8'),
+    top10Sandbox,
+    { filename: 'games/footy-engine-kit.js' }
+  );
   vm.runInContext(engineCode, top10Sandbox, { filename: 'games/footy-top10-engine.js' });
 
   const inst = top10Sandbox.FootyTop10.init({

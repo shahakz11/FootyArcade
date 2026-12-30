@@ -10,12 +10,14 @@
   'use strict';
 
   function init(config) {
-    const GAME_ID = config.gameId;
-    const ACCENT_HEX = config.accentHex;
-    const INITIAL_LIVES = config.initialLives;
-    const DATA_KEY = config.dataKey;
-    const VAR_STORAGE_PREFIX = config.varStoragePrefix;
-    const POOL_MV_FIELD = config.poolMarketValueField;
+    const {
+      gameId: GAME_ID,
+      accentHex: ACCENT_HEX,
+      initialLives: INITIAL_LIVES,
+      dataKey: DATA_KEY,
+      varStoragePrefix: VAR_STORAGE_PREFIX,
+      poolMarketValueField: POOL_MV_FIELD,
+    } = config;
 
     const initialSoloGameData = config.getGameData();
     let activeGameData = initialSoloGameData;
@@ -34,20 +36,36 @@
     const gameNote = config.gameNote || '';
 
     const $ = (id) => document.getElementById(id);
+    const setText = (id, v) => {
+      const el = $(id);
+      if (el) el.textContent = v;
+    };
+    const hideEl = (id) => $(id)?.style.setProperty('display', 'none');
+    const tr = (k, fb, vars) => FootyI18n.tr(k, fb, vars);
+    const ICON_CLS = 'material-symbols-outlined text-lg';
     const HINT_BTN_BASE =
       'w-11 h-11 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border transition-colors';
     const HINT_BTN_USED = `${HINT_BTN_BASE} bg-correct/10 border-correct/20 text-correct/50 cursor-default`;
-    const hideRowBtns = (i) => {
-      ['row-actions-', 'hint-btn-', 'reveal-btn-'].forEach((p) =>
-        $(`${p}${i}`)?.style.setProperty('display', 'none')
-      );
-    };
+    const hideRowBtns = (i) =>
+      ['row-actions-', 'hint-btn-', 'reveal-btn-'].forEach((p) => hideEl(`${p}${i}`));
     const mk = (tag, cls, txt) => {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
       if (txt != null) el.textContent = txt;
       return el;
     };
+    const syncScore = () => {
+      score = [...guessedPlayers].filter((k) => !manuallyRevealed.has(k)).length;
+      setText('score-counter', score);
+    };
+    const samePlayer = (item, pid, normName) => {
+      const itemPid = getPlayerId(item);
+      return pid !== null && itemPid !== null
+        ? itemPid === pid
+        : FootyUI.normalizeStr(item.player_name) === normName;
+    };
+    const buildPool = () =>
+      (config.buildPoolFallback || defaultBuildPoolFallback)(activeGameData, activeAllPlayers);
     const setRowPlayerName = (el, name, isVar) => {
       if (isVar) {
         el.textContent = '';
@@ -82,6 +100,13 @@
       return { insertedIndex, droppedItem, maxListLength };
     };
 
+    const setOutcomeBadge = (i, status) => {
+      const el = $(`row-outcome-${i}`);
+      if (el && FootyUI.renderOutcomeBadge) {
+        el.innerHTML = FootyUI.renderOutcomeBadge(status);
+        el.classList.remove('hidden');
+      }
+    };
     const showResultModal = (opts) => {
       const extraFields = config.getExtraModalFields?.(activeGameData) || {};
       modal.show({
@@ -113,11 +138,8 @@
       activeGameData[DATA_KEY] = arr;
     };
     const getPlayerId = (obj) => {
-      if (obj && obj.player_id !== undefined && obj.player_id !== null) {
-        const id = String(obj.player_id).trim();
-        if (id !== '') return id;
-      }
-      return null;
+      const id = obj?.player_id != null ? String(obj.player_id).trim() : '';
+      return id || null;
     };
     const getItemKey =
       config.getItemKey ||
@@ -184,37 +206,24 @@
 
     const defaultMatchGuess = (matched, items, guessed, wrong) => {
       const matchedId = getPlayerId(matched);
+      const findUnsolved = (pred) =>
+        items.findIndex((item, idx) => !guessed.has(getItemKey(item, idx)) && pred(item));
 
       // 1. Find matching unsolved row (prefer exact player_id match first)
-      let matchedIdx = -1;
-      if (matchedId !== null) {
-        matchedIdx = items.findIndex((item, idx) => {
-          const itemKey = getItemKey(item, idx);
-          if (guessed.has(itemKey)) return false;
-          return getPlayerId(item) === matchedId;
-        });
-      }
+      let matchedIdx =
+        matchedId !== null ? findUnsolved((item) => getPlayerId(item) === matchedId) : -1;
       if (matchedIdx === -1) {
-        matchedIdx = items.findIndex((item, idx) => {
-          const itemKey = getItemKey(item, idx);
-          if (guessed.has(itemKey)) return false;
-          // If both carry distinct player_ids, FootyUI.isPlayerMatch returns false
-          return FootyUI.isPlayerMatch(matched, item);
-        });
+        matchedIdx = findUnsolved((item) => FootyUI.isPlayerMatch(matched, item));
       }
 
       // 2. Duplicate check: only block if this exact player_id (or legacy name-only entry) was already guessed
-      let alreadyCorrect = false;
-      if (matchedIdx === -1) {
-        if (matchedId !== null && guessed.has(matchedId)) {
-          alreadyCorrect = true;
-        } else {
-          alreadyCorrect = items.some((item, idx) => {
-            const itemKey = getItemKey(item, idx);
-            return guessed.has(itemKey) && FootyUI.isPlayerMatch(matched, item);
-          });
-        }
-      }
+      const alreadyCorrect =
+        matchedIdx === -1 &&
+        ((matchedId !== null && guessed.has(matchedId)) ||
+          items.some(
+            (item, idx) =>
+              guessed.has(getItemKey(item, idx)) && FootyUI.isPlayerMatch(matched, item)
+          ));
       const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && Boolean(wrong?.has?.(matched));
 
       return {
@@ -236,31 +245,11 @@
     let allPlayersPool = [];
     let initialListLength = 0;
 
-    function getLocale() {
-      return (
-        (typeof FootyUI !== 'undefined' && FootyUI.getLocale?.()) ||
-        (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.()) ||
-        'en'
-      );
-    }
-
-    function pickLoc(en, es, pt) {
-      const lang = getLocale();
-      return lang === 'es' ? es : lang === 'pt' ? pt : en;
-    }
-
-    function recordTimelineStep(entry) {
-      if (global.FootyEngineKit?.appendGuessHistory) {
-        global.FootyEngineKit.appendGuessHistory(guessHistory, entry);
-      } else {
-        guessHistory.push({ step: guessHistory.length + 1, ...entry });
-        if (guessHistory.length > 40) guessHistory = guessHistory.slice(-40);
-      }
-    }
+    const recordTimelineStep = (entry) => kit.appendGuessHistory(guessHistory, entry);
 
     function sanitizeRestoredGuessHistory(entries) {
       if (!Array.isArray(entries)) return [];
-      const list = global.FootyEngineKit?.normalizeGuessHistory?.(entries) || entries.slice(-40);
+      const list = kit.normalizeGuessHistory(entries);
       const prompt = String(activeGameData?.name || '')
         .trim()
         .toLowerCase();
@@ -275,21 +264,16 @@
       });
     }
 
-    // ── FootyUI components ────────────────────────────────────
-    FootyUI.initAccentColor(ACCENT_HEX);
-    const storage = new FootyUI.FootyStorage(GAME_ID);
-    const wrongGuesses = new FootyUI.FootyWrongGuesses(
-      'wrong-guesses-section',
-      'wrong-guesses-container'
-    );
-    let livesCtrl, dropdown, modal, solveTimer;
+    // ── FootyUI components (initialized via FootyEngineKit.createStandardUI) ──
+    const kit = global.FootyEngineKit;
+    let storage, wrongGuesses, livesCtrl, dropdown, modal;
     const isPnp = () => Boolean(global.FootyEngineKit?.isPassAndPlayActive?.());
     const varLifecycle =
       FootyUI.createVarLifecycleController?.({
         isGameOver: () => gameOver,
         getLivesCtrl: () => livesCtrl,
         onEndGame: () => endGame(false),
-        onPendingLossStart: () => savePendingLossProgress(),
+        onPendingLossStart: () => persistence.savePendingLoss(),
         onPendingLossClear: () =>
           isPnp() ? false : storage.clearPendingLoss?.(puzzleNum, isBackInTime),
       }) || null;
@@ -308,63 +292,6 @@
         );
       }
       return `${VAR_STORAGE_PREFIX}_${GAME_ID}${leagueScope}_${puzzleId ?? puzzleNum}`;
-    }
-
-    function checkAlreadyPlayed() {
-      const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-      if (!result) return;
-
-      gameOver = true;
-      score = result.score;
-      guessHistory = sanitizeRestoredGuessHistory(result.guessHistory);
-      $('score-counter').textContent = score;
-
-      // Reveal all rows
-      const items = getItems();
-      items.forEach((item, i) => {
-        revealHint(i, true);
-        revealUnrevealedRow(item, i, false, false);
-        $(`hint-btn-${i}`)?.style.setProperty('display', 'none');
-        $(`reveal-btn-${i}`)?.style.setProperty('display', 'none');
-      });
-
-      // Hide guess panel
-      const guessPanel = $('fa-guess-panel');
-      if (guessPanel) guessPanel.style.display = 'none';
-
-      // Show result modal
-      const stats = storage.getStats();
-      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
-      const total = items.length;
-      const isPartial =
-        result.outcome === 'partial' || (!result.won && result.score > 0 && result.score < total);
-      const outcome = result.outcome || (result.won ? 'win' : isPartial ? 'partial' : 'loss');
-
-      showResultModal({
-        isRestore: true,
-        won: result.won,
-        outcome,
-        isPartial,
-        title: result.won
-          ? FootyI18n.tr('top10_completed_title', 'COMPLETED')
-          : isPartial
-            ? FootyI18n.tr('top10_solid_effort_title', 'SOLID EFFORT!')
-            : FootyI18n.tr('top10_game_over_title', 'GAME OVER'),
-        message: result.won
-          ? FootyI18n.tr('top10_already_completed_msg', 'You have already completed this puzzle.')
-          : FootyI18n.tr(
-              'top10_already_played_msg',
-              `You already played this puzzle. Final score: ${result.score} / ${total}.`,
-              { score: result.score, total }
-            ),
-        score: result.score,
-        maxScore: total,
-        streak: stats.streak,
-        solveTimeSec: result.solveTimeSec,
-        backInTimeLinks: bitLinks,
-        guessHistory,
-      });
-      solveTimer?.destroy?.();
     }
 
     function tagRowOwner(index, owner) {
@@ -395,106 +322,125 @@
       initialListLength = getItems().length;
       wrongGuesses?.clear?.();
       livesCtrl?.set?.(nextLives ?? INITIAL_LIVES);
-      allPlayersPool = (config.buildPoolFallback || defaultBuildPoolFallback)(
-        activeGameData,
-        activeAllPlayers
-      );
+      allPlayersPool = buildPool();
       dropdown?.setData?.(allPlayersPool);
-      const scoreEl = $('score-counter');
-      if (scoreEl) scoreEl.textContent = '0';
-      const targetEl = $('target-name');
-      if (targetEl) targetEl.textContent = activeGameData.name || '';
-      const totalEl = $('total-rows-counter');
-      if (totalEl) totalEl.textContent = getItems().length;
+      setText('score-counter', '0');
+      setText('target-name', activeGameData.name || '');
+      setText('total-rows-counter', getItems().length);
       config.applyHeaderLabels?.(activeGameData);
       const gp = $('fa-guess-panel');
       if (gp) gp.style.display = '';
       renderTable();
     }
 
-    function buildProgressState() {
-      return {
-        score: score,
+    const persistence = kit.createPersistenceLifecycle({
+      storage: () => storage,
+      gameId: GAME_ID,
+      puzzleNum: () => puzzleNum,
+      isBackInTime: () => isBackInTime,
+      maxBackDays: () => maxBackDays,
+      isGameOver: () => gameOver,
+      varLifecycle: () => varLifecycle,
+      buildState: () => ({
+        score,
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         guessedPlayers: Array.from(guessedPlayers),
         manuallyRevealed: Array.from(manuallyRevealed),
         revealedHints: Array.from(revealedHints),
         wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
         guessHistory,
-      };
-    }
+      }),
+      onPendingLoss: () => endGame(false),
+      onRestoreInProgress: (saved) => {
+        if (typeof saved.score === 'number') {
+          score = saved.score;
+          setText('score-counter', score);
+        }
+        if (typeof saved.lives === 'number' && livesCtrl) {
+          livesCtrl.set(
+            saved.lives,
+            saved.pendingLoss ? { silent: true, deferDead: true } : undefined
+          );
+        }
 
-    function saveCurrentProgress() {
-      if (gameOver || isPnp()) return;
-      storage.saveInProgress(puzzleNum, buildProgressState(), isBackInTime);
-    }
+        const items = getItems();
+        const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
+        resolveKeys(saved.guessedPlayers, guessedPlayers, items);
+        resolveKeys(saved.manuallyRevealed, manuallyRevealed, items);
+        resolveKeys(saved.revealedHints, revealedHints, items);
 
-    function savePendingLossProgress() {
-      if (gameOver || isPnp()) return;
-      const state = buildProgressState();
-      if (typeof storage.markPendingLoss === 'function') {
-        storage.markPendingLoss(puzzleNum, state, isBackInTime);
-      } else {
-        storage.saveInProgress(puzzleNum, { ...state, lives: 0, pendingLoss: true }, isBackInTime);
-      }
-    }
+        if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
+          wrongGuesses.restore(saved.wrongGuesses);
+        }
+        if (Array.isArray(saved.guessHistory)) {
+          guessHistory = sanitizeRestoredGuessHistory(saved.guessHistory);
+        }
 
-    function restoreInProgressState() {
-      const saved = storage.getInProgress(puzzleNum, isBackInTime);
-      if (!saved) return;
-      if (saved.elapsedSec > 0) solveTimer?.restore?.(saved.elapsedSec);
+        items.forEach((item, i) => {
+          const itemKey = getItemKey(item, i);
+          const isGuessed = guessedPlayers.has(itemKey);
+          const isManual = manuallyRevealed.has(itemKey);
+          if (isGuessed || isManual || revealedHints.has(itemKey)) revealHint(i, true);
+          if (isGuessed) revealRow(i, item.player_name, isManual);
+        });
+      },
+      onAlreadyPlayed: (result, { stats, bitLinks }) => {
+        gameOver = true;
+        score = result.score;
+        guessHistory = sanitizeRestoredGuessHistory(result.guessHistory);
+        setText('score-counter', score);
 
-      if (typeof saved.score === 'number') {
-        score = saved.score;
-        const scoreEl = $('score-counter');
-        if (scoreEl) scoreEl.textContent = score;
-      }
-      if (typeof saved.lives === 'number' && livesCtrl) {
-        livesCtrl.set(
-          saved.lives,
-          saved.pendingLoss ? { silent: true, deferDead: true } : undefined
-        );
-      }
-
-      const items = getItems();
-      const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
-      resolveKeys(saved.guessedPlayers, guessedPlayers, items);
-      resolveKeys(saved.manuallyRevealed, manuallyRevealed, items);
-      resolveKeys(saved.revealedHints, revealedHints, items);
-
-      if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
-        wrongGuesses.restore(saved.wrongGuesses);
-      }
-      if (Array.isArray(saved.guessHistory)) {
-        guessHistory = sanitizeRestoredGuessHistory(saved.guessHistory);
-      }
-
-      // Apply visual updates to rows
-      items.forEach((item, i) => {
-        const itemKey = getItemKey(item, i);
-        const isGuessed = guessedPlayers.has(itemKey);
-        const isManual = manuallyRevealed.has(itemKey);
-        const hasHints = isGuessed || isManual || revealedHints.has(itemKey);
-
-        if (hasHints) {
+        const items = getItems();
+        items.forEach((item, i) => {
           revealHint(i, true);
-        }
-        if (isGuessed) {
-          revealRow(i, item.player_name, isManual);
-        }
-      });
+          revealUnrevealedRow(item, i, false, false);
+          hideRowBtns(i);
+        });
 
-      if (saved.pendingLoss && !gameOver) {
-        endGame(false);
-      }
-    }
+        hideEl('fa-guess-panel');
+
+        const total = items.length;
+        const isPartial =
+          result.outcome === 'partial' || (!result.won && result.score > 0 && result.score < total);
+        const outcome = result.outcome || (result.won ? 'win' : isPartial ? 'partial' : 'loss');
+
+        showResultModal({
+          isRestore: true,
+          won: result.won,
+          outcome,
+          isPartial,
+          title: result.won
+            ? tr('top10_completed_title', 'COMPLETED')
+            : isPartial
+              ? tr('top10_solid_effort_title', 'SOLID EFFORT!')
+              : tr('top10_game_over_title', 'GAME OVER'),
+          message: result.won
+            ? tr('top10_already_completed_msg', 'You have already completed this puzzle.')
+            : tr(
+                'top10_already_played_msg',
+                `You already played this puzzle. Final score: ${result.score} / ${total}.`,
+                { score: result.score, total }
+              ),
+          score: result.score,
+          maxScore: total,
+          streak: stats.streak,
+          solveTimeSec: result.solveTimeSec,
+          backInTimeLinks: bitLinks,
+          guessHistory,
+        });
+      },
+    });
+    const saveCurrentProgress = persistence.save;
 
     function initUI() {
-      $('puzzle-badge').textContent = isBackInTime
-        ? FootyI18n.tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
-        : FootyI18n.tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
-      $('target-name').textContent = activeGameData.name;
-      $('total-rows-counter').textContent = getItems().length;
+      setText(
+        'puzzle-badge',
+        isBackInTime
+          ? tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
+          : tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum })
+      );
+      setText('target-name', activeGameData.name);
+      setText('total-rows-counter', getItems().length);
 
       config.applyHeaderLabels?.(activeGameData);
 
@@ -516,10 +462,8 @@
       tbody.textContent = '';
 
       getItems().forEach((item, i) => {
-        const hintAria = FootyI18n.tr('row_hint_aria', `Reveal all hints for row #${i + 1}`, {
-          num: i + 1,
-        });
-        const revealAria = FootyI18n.tr('row_reveal_aria', `Reveal player for row #${i + 1}`, {
+        const hintAria = tr('row_hint_aria', `Reveal all hints for row #${i + 1}`, { num: i + 1 });
+        const revealAria = tr('row_reveal_aria', `Reveal player for row #${i + 1}`, {
           num: i + 1,
         });
         const itemKey = getItemKey(item, i);
@@ -559,10 +503,7 @@
         // 2. Player name + mobile hints cell
         const nameTd = mk('td', `py-3 px-3 font-bold ${nameColorClass} relative`);
         const playerNameWrap = mk('span', `player-name ${isGuessed ? '' : 'hidden'}`);
-        const inlineWrap = mk('span', 'inline-flex items-center gap-2');
-        inlineWrap.appendChild(mk('span', '', item.player_name || ''));
-        if (item.is_var) inlineWrap.appendChild(mk('span', 'var-approved-badge', 'VAR'));
-        playerNameWrap.appendChild(inlineWrap);
+        setRowPlayerName(playerNameWrap, item.player_name || '', item.is_var);
         nameTd.appendChild(playerNameWrap);
         nameTd.appendChild(
           mk(
@@ -587,10 +528,12 @@
         actionsDiv.id = `row-actions-${i}`;
         if (isGuessed || gameOver) actionsDiv.style.display = 'none';
 
-        const mkActionBtn = (id, cls, iconCls, iconName, onClick, disabled) => {
+        const mkActionBtn = (id, cls, iconCls, iconName, aria, onClick, disabled) => {
           const b = mk('button', cls);
           b.type = 'button';
           b.id = id;
+          b.title = aria;
+          b.setAttribute('aria-label', aria);
           if (disabled) b.disabled = true;
           b.addEventListener('click', onClick);
           const ic = mk('span', iconCls, iconName);
@@ -599,32 +542,29 @@
           return b;
         };
 
-        const hintBtn = mkActionBtn(
-          `hint-btn-${i}`,
-          hasHints
-            ? HINT_BTN_USED
-            : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
-          hasHints
-            ? 'material-symbols-outlined text-lg text-correct/50'
-            : 'material-symbols-outlined text-lg',
-          hasHints ? 'check_circle' : 'lightbulb',
-          () => revealHint(i),
-          hasHints
+        actionsDiv.appendChild(
+          mkActionBtn(
+            `hint-btn-${i}`,
+            hasHints
+              ? HINT_BTN_USED
+              : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
+            hasHints ? `${ICON_CLS} text-correct/50` : ICON_CLS,
+            hasHints ? 'check_circle' : 'lightbulb',
+            hintAria,
+            () => revealHint(i),
+            hasHints
+          )
         );
-        hintBtn.title = hintAria;
-        hintBtn.setAttribute('aria-label', hintAria);
-        actionsDiv.appendChild(hintBtn);
-
-        const revealBtn = mkActionBtn(
-          `reveal-btn-${i}`,
-          `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
-          'material-symbols-outlined text-lg',
-          'visibility',
-          () => revealPlayerRow(i)
+        actionsDiv.appendChild(
+          mkActionBtn(
+            `reveal-btn-${i}`,
+            `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
+            ICON_CLS,
+            'visibility',
+            revealAria,
+            () => revealPlayerRow(i)
+          )
         );
-        revealBtn.title = revealAria;
-        revealBtn.setAttribute('aria-label', revealAria);
-        actionsDiv.appendChild(revealBtn);
         actionsTd.appendChild(actionsDiv);
 
         const outcomeDiv = mk(
@@ -652,7 +592,7 @@
       if (!silent && !gameOver) {
         if (itemKey && revealedHints.has(itemKey)) return;
         if (isPnp()) {
-          const hintRes = global.FootyEngineKit?.consumePassAndPlayHint?.();
+          const hintRes = kit.consumePassAndPlayHint?.();
           if (hintRes && !hintRes.allowed) return;
         }
       }
@@ -675,8 +615,7 @@
         if (btn) {
           btn.disabled = true;
           btn.className = HINT_BTN_USED;
-          btn.innerHTML =
-            '<span class="material-symbols-outlined text-lg text-correct/50" aria-hidden="true">check_circle</span>';
+          btn.innerHTML = `<span class="${ICON_CLS} text-correct/50" aria-hidden="true">check_circle</span>`;
         }
       };
       if (!silent && FootyUI.preserveFocusOnRemoval) {
@@ -689,12 +628,13 @@
         disableHintBtn();
       }
       if (!silent && !gameOver) {
-        const lang = getLocale();
-        const hintToastMsg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('toast_hint_revealed')
-            : pickLoc('Hint revealed! 💡', '¡Pista revelada! 💡', 'Dica revelada! 💡');
-        FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
+        const lang =
+          (typeof FootyUI !== 'undefined' && FootyUI.getLocale?.()) ||
+          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.()) ||
+          'en';
+        FootyUI.toast(tr('toast_hint_revealed', 'Hint revealed! 💡'), 'info', {
+          silentAnnounce: true,
+        });
         const parts = item && config.getHintAnnouncementParts?.(item, lang === 'es');
         if (Array.isArray(parts)) FootyUI.announceHint(parts);
         if (!isPnp()) {
@@ -702,11 +642,7 @@
           recordTimelineStep({
             action: 'hint',
             outcome: 'revealed',
-            label: pickLoc(
-              `Row #${index + 1} hint`,
-              `Pista fila #${index + 1}`,
-              `Dica linha #${index + 1}`
-            ),
+            label: tr('top10_tl_row_hint', `Row #${index + 1} hint`, { num: index + 1 }),
             context: hintCtx,
             livesLeft: livesCtrl.get(),
             clueNum: index + 1,
@@ -725,13 +661,10 @@
       if (guessedPlayers.has(itemKey) || manuallyRevealed.has(itemKey)) return;
 
       FootyUI.confirm({
-        title: FootyI18n.tr('top10_reveal_player_title', 'REVEAL PLAYER?'),
-        message: FootyI18n.tr(
-          'top10_reveal_player_msg',
-          'Are you sure you want to reveal this player?'
-        ),
-        confirmText: FootyI18n.tr('top10_reveal_player_confirm', 'REVEAL'),
-        cancelText: FootyI18n.tr('top10_reveal_player_cancel', 'CANCEL'),
+        title: tr('top10_reveal_player_title', 'REVEAL PLAYER?'),
+        message: tr('top10_reveal_player_msg', 'Are you sure you want to reveal this player?'),
+        confirmText: tr('top10_reveal_player_confirm', 'REVEAL'),
+        cancelText: tr('top10_reveal_player_cancel', 'CANCEL'),
         onConfirm: () => {
           FootyUI.trackHint({
             step: index + 1,
@@ -745,7 +678,7 @@
           FootyUI.announceReveal(item.player_name, { type: 'player' });
           if (isPnp()) {
             const boardExhausted = guessedPlayers.size >= getItems().length;
-            const pnpRes = global.FootyEngineKit?.onReveal?.({
+            const pnpRes = kit.onReveal?.({
               slotId: index,
               guessName: item.player_name,
               boardExhausted,
@@ -759,14 +692,8 @@
           recordTimelineStep({
             action: 'reveal',
             outcome: 'revealed',
-            label:
-              item.player_name ||
-              pickLoc(`Row #${index + 1}`, `Fila #${index + 1}`, `Linha #${index + 1}`),
-            context: pickLoc(
-              `Revealed row #${index + 1}`,
-              `Revelado fila #${index + 1}`,
-              `Revelado linha #${index + 1}`
-            ),
+            label: item.player_name || tr('top10_tl_row', `Row #${index + 1}`, { num: index + 1 }),
+            context: tr('top10_tl_revealed_row', `Revealed row #${index + 1}`, { num: index + 1 }),
             livesLeft: livesCtrl.get(),
             clueNum: index + 1,
             totalClues: getItems().length,
@@ -843,15 +770,12 @@
       $('autocomplete-list').classList.add('hidden');
       dropdown.clearSelection();
 
-      const matchRes = matchGuessFn(matched, items, guessedPlayers, wrongGuesses);
-      const alreadyCorrect = Boolean(matchRes && matchRes.alreadyCorrect);
-      const alreadyWrong = Boolean(matchRes && matchRes.alreadyWrong);
-      const matchedIndices =
-        matchRes && Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
+      const matchRes = matchGuessFn(matched, items, guessedPlayers, wrongGuesses) || {};
+      const matchedIndices = Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
 
-      const puzzleTarget = (activeGameData && activeGameData.name) || '';
+      const puzzleTarget = activeGameData?.name || '';
 
-      if (alreadyCorrect || alreadyWrong) {
+      if (matchRes.alreadyCorrect || matchRes.alreadyWrong) {
         FootyUI.trackGuess({
           guess: matched.Name,
           isCorrect: false,
@@ -864,7 +788,7 @@
           extraDetails: 'duplicate guess',
         });
         FootyUI.toast(
-          FootyI18n.tr('toast_already_guessed', `"${matched.Name}" was already guessed!`, {
+          tr('toast_already_guessed', `"${matched.Name}" was already guessed!`, {
             name: matched.Name,
           }),
           'error'
@@ -897,9 +821,9 @@
           score: score,
           maxScore: items.length,
         });
-        document.getElementById('score-counter').textContent = score;
+        $('score-counter').textContent = score;
         if (pnpMode) {
-          global.FootyEngineKit?.onGuessResult?.({
+          kit.onGuessResult?.({
             isCorrect: true,
             points: newlySolvedIndices.length,
             slotIds: newlySolvedIndices,
@@ -910,8 +834,8 @@
         }
         FootyUI.showFeedback({
           isCorrect: true,
-          title: FootyI18n.tr('top10_correct_title', 'CORRECT!'),
-          message: FootyI18n.tr('top10_correct_msg', `${matched.Name} is on the list!`, {
+          title: tr('top10_correct_title', 'CORRECT!'),
+          message: tr('top10_correct_msg', `${matched.Name} is on the list!`, {
             name: matched.Name,
           }),
         });
@@ -922,11 +846,11 @@
           action: 'guess',
           outcome: 'correct',
           label: matched.Name,
-          context: pickLoc(
-            `Rank ${rankLabel} (${score}/${items.length})`,
-            `Puesto ${rankLabel} (${score}/${items.length})`,
-            `Posição ${rankLabel} (${score}/${items.length})`
-          ),
+          context: tr('top10_tl_rank_progress', `Rank ${rankLabel} (${score}/${items.length})`, {
+            rank: rankLabel,
+            score,
+            total: items.length,
+          }),
           livesLeft: livesCtrl.get(),
           clueNum: newlySolvedIndices.length ? newlySolvedIndices[0] + 1 : score,
           totalClues: items.length,
@@ -936,14 +860,16 @@
       } else {
         wrongGuesses.add(matched);
         FootyUI.shakeElement?.('fa-guess-panel');
-        const wrongMsg = FootyI18n.tr(
+        const wrongMsg = tr(
           'top10_incorrect_msg',
           `${matched.Name} is not on the list. Lost 1 life.`,
-          { name: matched.Name }
+          {
+            name: matched.Name,
+          }
         );
         if (pnpMode) {
           FootyUI.toast(wrongMsg, 'error');
-          global.FootyEngineKit?.onGuessResult?.({
+          kit.onGuessResult?.({
             isCorrect: false,
             guessName: matched.Name,
           });
@@ -964,7 +890,14 @@
           action: 'guess',
           outcome: 'wrong',
           label: matched.Name,
-          context: `${pickLoc('Not in', 'Fuera del', 'Fora do')} top ${items.length} (${score}/${items.length})`,
+          context: tr(
+            'top10_tl_not_in_top',
+            `Not in top ${items.length} (${score}/${items.length})`,
+            {
+              score,
+              total: items.length,
+            }
+          ),
           livesLeft: remainingLives,
           clueNum: score,
           totalClues: items.length,
@@ -980,14 +913,13 @@
         } else {
           livesCtrl.lose();
         }
-        const isDeadAfterMiss = livesCtrl.isDead ? livesCtrl.isDead() : livesCtrl.get() <= 0;
-        if (!isDeadAfterMiss) saveCurrentProgress();
+        if (!(livesCtrl.isDead ? livesCtrl.isDead() : livesCtrl.get() <= 0)) saveCurrentProgress();
         const varContext = config.buildVarContext?.(matched.Name, activeGameData) || '';
         const varPayload = config.buildVarPayload?.(matched.Name, activeGameData);
         FootyUI.showFeedback({
           ...(varPayload && typeof varPayload === 'object' ? varPayload : {}),
           isCorrect: false,
-          title: FootyI18n.tr('top10_incorrect_title', 'INCORRECT!'),
+          title: tr('top10_incorrect_title', 'INCORRECT!'),
           message: wrongMsg,
           guess: matched.Name,
           player_id: pid,
@@ -1004,9 +936,7 @@
     }
 
     function handleVarApproved(playerOrName, res) {
-      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
-        return false;
-      }
+      if (globalThis.FootyEngineKit?.isPassAndPlayActive?.()) return false;
       const applyApproval = () => {
         const playerName =
           playerOrName && typeof playerOrName === 'object'
@@ -1031,11 +961,7 @@
         // Remove existing entry if player is somehow already in list
         const newRecPid = getPlayerId(newRecord);
         const normNewName = FootyUI.normalizeStr(playerName);
-        let items = getItems().filter((item) => {
-          const itemPid = getPlayerId(item);
-          if (newRecPid !== null && itemPid !== null) return itemPid !== newRecPid;
-          return FootyUI.normalizeStr(item.player_name) !== normNewName;
-        });
+        let items = getItems().filter((item) => !samePlayer(item, newRecPid, normNewName));
         setItems(items);
 
         // Insert in sorted position descending by metric (fee or goals) and trim overflow
@@ -1047,8 +973,7 @@
 
         // Add newly inserted player to guessed set and compute solved-only score
         guessedPlayers.add(getItemKey(newRecord, insertedIndex));
-        score = Array.from(guessedPlayers).filter((k) => !manuallyRevealed.has(k)).length;
-        $('score-counter').textContent = score;
+        syncScore();
 
         // Re-render the table with the new lineup
         renderTable();
@@ -1061,14 +986,14 @@
         }
 
         const droppedText = droppedItem
-          ? FootyI18n.tr(
+          ? tr(
               'top10_var_dropped_suffix',
               ` (${droppedItem.player_name} moved off top ${maxListLength})`,
               { dropped: droppedItem.player_name, max: maxListLength }
             )
           : '';
         const toastMsg =
-          FootyI18n.tr(
+          tr(
             'top10_var_overruled_msg',
             `VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!`,
             { player: playerName, rank: insertedIndex + 1 }
@@ -1084,11 +1009,9 @@
           action: 'guess',
           outcome: 'correct',
           label: playerName,
-          context: pickLoc(
-            `VAR approved · Rank #${insertedIndex + 1}`,
-            `VAR aprobado · Puesto #${insertedIndex + 1}`,
-            `VAR aprovado · Posição #${insertedIndex + 1}`
-          ),
+          context: tr('top10_tl_var_approved', `VAR approved · Rank #${insertedIndex + 1}`, {
+            rank: insertedIndex + 1,
+          }),
           livesLeft: livesCtrl.get(),
           clueNum: insertedIndex + 1,
           totalClues: items.length,
@@ -1139,11 +1062,7 @@
         hideRowActions();
       }
 
-      const outcomeEl = $(`row-outcome-${index}`);
-      if (outcomeEl && FootyUI.renderOutcomeBadge) {
-        outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(isManual ? 'revealed' : 'solved');
-        outcomeEl.classList.remove('hidden');
-      }
+      setOutcomeBadge(index, isManual ? 'revealed' : 'solved');
 
       if (isManual) {
         textEl.classList.add('text-error/80');
@@ -1176,23 +1095,17 @@
         const outcomeEl = $(`row-outcome-${i}`);
         if (!guessedPlayers.has(itemKey)) {
           revealUnrevealedRow(item, i, true, true);
-          if (outcomeEl && FootyUI.renderOutcomeBadge) {
-            outcomeEl.innerHTML = FootyUI.renderOutcomeBadge('missed');
-            outcomeEl.classList.remove('hidden');
-          }
-        } else if (outcomeEl && FootyUI.renderOutcomeBadge && !outcomeEl.innerHTML.trim()) {
-          outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(
-            manuallyRevealed.has(itemKey) ? 'revealed' : 'solved'
-          );
-          outcomeEl.classList.remove('hidden');
+          setOutcomeBadge(i, 'missed');
+        } else if (outcomeEl && !outcomeEl.innerHTML.trim()) {
+          setOutcomeBadge(i, manuallyRevealed.has(itemKey) ? 'revealed' : 'solved');
         }
         hideRowBtns(i);
       });
 
-      $('fa-guess-panel').style.display = 'none';
+      hideEl('fa-guess-panel');
 
       if (isPnp()) {
-        global.FootyEngineKit?.onMatchEnd?.({ reason: 'board_complete' });
+        kit.onMatchEnd?.({ reason: 'board_complete' });
         return;
       }
 
@@ -1205,7 +1118,7 @@
         recordTimelineStep({
           action: 'reveal',
           outcome: 'revealed',
-          label: pickLoc('Gave up', 'Rendición', 'Desistiu'),
+          label: tr('top10_tl_gave_up', 'Gave up'),
           context: `${score}/${total}`,
           livesLeft: livesCtrl ? livesCtrl.get() : 0,
           totalClues: total,
@@ -1224,7 +1137,7 @@
         }
       );
 
-      $('modal-best').textContent = stats.bestStreak;
+      setText('modal-best', stats.bestStreak);
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
@@ -1264,24 +1177,22 @@
       } catch (e) {}
 
       // Build guaranteed player pool
-      allPlayersPool = (config.buildPoolFallback || defaultBuildPoolFallback)(
-        activeGameData,
-        activeAllPlayers
-      );
+      allPlayersPool = buildPool();
 
-      // Lives
-      livesCtrl = new FootyUI.FootyLives({
-        counterId: 'lives-counter',
-        heartId: 'fa-heart-icon',
-        initial: INITIAL_LIVES,
-        addBtnId: 'add-life-btn',
-        isGameOver: () => gameOver,
-        onDead: () => {
-          if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
-            endGame(false);
-          }
+      ({ storage, wrongGuesses, livesCtrl, modal } = kit.createStandardUI({
+        gameId: GAME_ID,
+        accentColor: ACCENT_HEX,
+        wrongGuesses: true,
+        lives: {
+          initial: INITIAL_LIVES,
+          isGameOver: () => gameOver,
+          onDead: () => {
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
+          },
         },
-      });
+      }));
 
       // Dropdown
       dropdown = new FootyUI.FootyDropdown({
@@ -1300,28 +1211,9 @@
         },
       });
 
-      // Modal
-      modal = new FootyUI.FootyModal({
-        modalId: 'result-modal',
-        iconId: 'modal-icon',
-        titleId: 'modal-title',
-        messageId: 'modal-message',
-        scoreId: 'modal-score',
-        streakId: 'modal-streak',
-        backInTimeContainerId: 'back-in-time-container',
-      });
-      solveTimer = FootyUI.createSolveTimer?.({
-        onPauseSave: () => !gameOver && saveCurrentProgress(),
-      });
-      storage._solveTimer = solveTimer;
-      modal._solveTimer = solveTimer;
-
       initUI();
       renderTable();
-      checkAlreadyPlayed();
-      if (!gameOver) {
-        restoreInProgressState();
-      }
+      persistence.hydrate();
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
@@ -1337,12 +1229,7 @@
             if (!playerName) return;
             const ovPid = getPlayerId(ov);
             const normOvName = FootyUI.normalizeStr(playerName);
-            const exists = items.some((item) => {
-              const itemPid = getPlayerId(item);
-              if (ovPid !== null && itemPid !== null) return itemPid === ovPid;
-              return FootyUI.normalizeStr(item.player_name) === normOvName;
-            });
-            if (exists) return;
+            if (items.some((item) => samePlayer(item, ovPid, normOvName))) return;
 
             const parsedOv = config.parseCloudOverride?.(ov, activeGameData, allPlayersPool);
             if (!parsedOv?.record) return;
@@ -1360,9 +1247,7 @@
           });
 
           if (changed) {
-            score = Array.from(guessedPlayers).filter((k) => !manuallyRevealed.has(k)).length;
-            const scoreEl = $('score-counter');
-            if (scoreEl) scoreEl.textContent = score;
+            syncScore();
             dropdown.setData(allPlayersPool);
             renderTable();
             if (evictedGuessed) {
@@ -1372,7 +1257,7 @@
         });
       }
 
-      global.FootyEngineKit?.bindPassAndPlay?.({
+      kit.bindPassAndPlay?.({
         gameId: GAME_ID,
         anchorSelector: '#fa-guess-panel',
         initialLives: INITIAL_LIVES,
@@ -1384,7 +1269,7 @@
             revealHint(i, true);
             const itemKey = getItemKey(item, i);
             if (!guessedPlayers.has(itemKey)) revealUnrevealedRow(item, i, false, true);
-            $(`row-actions-${i}`)?.style.setProperty('display', 'none');
+            hideEl(`row-actions-${i}`);
           });
         },
         resetBoardForMatch: (newData, meta) => {
@@ -1410,46 +1295,27 @@
             INITIAL_LIVES
           );
           initUI();
-          checkAlreadyPlayed();
-          if (!gameOver) restoreInProgressState();
+          persistence.hydrate();
         },
       });
 
       $('submit-btn').addEventListener('click', submitGuess);
-      $('guess-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          // Only submit if dropdown is hidden or no item is keyboard-highlighted
-          if ($('autocomplete-list').classList.contains('hidden')) submitGuess();
-        }
-      });
-      $('give-up-btn').addEventListener('click', () => {
-        if (gameOver) return;
-        FootyUI.confirm({
-          title: FootyI18n.tr('top10_give_up_title', 'GIVE UP?'),
-          message: FootyI18n.tr(
-            'top10_give_up_msg',
-            'Are you sure you want to give up and reveal all answers?'
-          ),
-          confirmText: FootyI18n.tr('top10_give_up_confirm', 'GIVE UP'),
-          cancelText: FootyI18n.tr('top10_give_up_cancel', 'KEEP PLAYING'),
-          onConfirm: () => {
-            FootyUI.trackGiveUp({
-              step: 1,
-              target: (activeGameData && activeGameData.name) || '',
-              score: score,
-              maxScore: getItems().length,
-              lives: livesCtrl.get(),
-            });
-            endGame(false);
-          },
-        });
+      kit.bindGuessEnter({ mode: 'submit-when-hidden', onSubmit: submitGuess });
+      kit.bindGiveUpButton({
+        isGameOver: () => gameOver,
+        onConfirm: () => {
+          FootyUI.trackGiveUp({
+            step: 1,
+            target: (activeGameData && activeGameData.name) || '',
+            score,
+            maxScore: getItems().length,
+            lives: livesCtrl.get(),
+          });
+          endGame(false);
+        },
       });
     };
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', onDomReady);
-    } else {
-      onDomReady();
-    }
+    kit.onReady(onDomReady);
 
     const instance = {
       getState: () => ({
@@ -1461,9 +1327,9 @@
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
       }),
       getControls: () => ({ livesCtrl, dropdown, modal, storage, wrongGuesses }),
-      onGuessResult: (payload) => global.FootyEngineKit?.onGuessResult?.(payload) || null,
-      onTurnAdvance: () => global.FootyEngineKit?.onTurnAdvance?.() || null,
-      onMatchEnd: (info) => global.FootyEngineKit?.onMatchEnd?.(info),
+      onGuessResult: (payload) => kit.onGuessResult?.(payload) || null,
+      onTurnAdvance: () => kit.onTurnAdvance?.() || null,
+      onMatchEnd: (info) => kit.onMatchEnd?.(info),
       submitGuess,
       revealHint,
       revealPlayerRow,

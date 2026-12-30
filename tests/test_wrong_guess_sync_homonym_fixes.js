@@ -509,6 +509,10 @@ async function runTests() {
     const st = new sandbox.FootyUI.FootyStorage('top_scorers');
     st.recordResult(7, true, 2, 2, false);
 
+    vm.runInContext(
+      fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8'),
+      sandbox
+    );
     vm.runInContext(top10Code, sandbox);
     const { config: tsCfg, ctx: tsCtx } = extractTop10Config(topScorersCode);
     tsCtx.FootyUI = sandbox.FootyUI;
