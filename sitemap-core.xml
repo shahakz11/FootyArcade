@@ -418,6 +418,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/"/>
   </url>
   <url>
@@ -427,6 +428,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
@@ -2402,6 +2404,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/"/>
   </url>
   <url>
@@ -2411,6 +2414,7 @@
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
@@ -4259,6 +4263,26 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/trivia-futbol-2-jugadores/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/2-player-football-trivia/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/clubes/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/pt/selecoes/</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://playmaker.best/pt/selecoes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
     <loc>https://playmaker.best/pt/clubes/benfica/</loc>

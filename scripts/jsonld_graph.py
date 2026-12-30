@@ -132,11 +132,13 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "leagues/index.html",
     "es/ligas/index.html",
     "pt/ligas/index.html",
-    # 6 Bilingual Entity Directory Indexes (EN + ES)
+    # 8 Entity Directory Indexes (EN + ES + PT-BR for clubs/nations)
     "clubs/index.html",
     "es/clubes/index.html",
+    "pt/clubes/index.html",
     "nations/index.html",
     "es/selecciones/index.html",
+    "pt/selecoes/index.html",
     "awards/index.html",
     "es/premios/index.html",
     # 9 Trilingual Playable Modifier Hubs (3 EN + 3 ES + 3 PT-BR)

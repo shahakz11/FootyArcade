@@ -2479,6 +2479,10 @@ ENTITY_DIRECTORY_ROUTES = [
     ("/nations/", "/es/selecciones/"),
     ("/awards/", "/es/premios/"),
 ]
+PT_ENTITY_DIRECTORY_ROUTES = [
+    ("/clubs/", "/es/clubes/", "/pt/clubes/"),
+    ("/nations/", "/es/selecciones/", "/pt/selecoes/"),
+]
 ENTITY_HUB_ROUTES = [(c["en_path"], c["es_path"]) for c in ALL_ENTITY_HUB_CONFIGS]
 ALL_ENTITY_ROUTES = ENTITY_DIRECTORY_ROUTES + ENTITY_HUB_ROUTES
 
@@ -2518,7 +2522,7 @@ PT_ENTITY_COPY = {
         "pt_path": "/pt/clubes/benfica/",
         "name_pt": "Benfica",
         "league_pt": "Liga dos Campeões",
-        "league_pt_path": "/pt/ligas/copa-libertadores/",
+        "league_pt_path": "/pt/ligas/champions-league/",
         "blurb_pt": (
             "Explore o bicampeão europeu Benfica: contratações recordes no Transfermarkt, selos "
             "de Passaporte FC, escalações clássicas da Champions e lendas da Luz."
@@ -2534,7 +2538,7 @@ PT_ENTITY_COPY = {
         "pt_path": "/pt/clubes/porto/",
         "name_pt": "FC Porto",
         "league_pt": "Liga dos Campeões",
-        "league_pt_path": "/pt/ligas/copa-libertadores/",
+        "league_pt_path": "/pt/ligas/champions-league/",
         "blurb_pt": (
             "Explore o bicampeão europeu FC Porto: transferências verificadas no Transfermarkt, "
             "selos de Passaporte FC e lendas dos Dragões na história da Liga dos Campeões."
@@ -2549,7 +2553,7 @@ PT_ENTITY_COPY = {
         "pt_path": "/pt/clubes/sporting-cp/",
         "name_pt": "Sporting CP",
         "league_pt": "Liga dos Campeões",
-        "league_pt_path": "/pt/ligas/copa-libertadores/",
+        "league_pt_path": "/pt/ligas/champions-league/",
         "blurb_pt": (
             "Explore as contratações verificadas do Sporting CP no Transfermarkt, selos de "
             "Passaporte FC e crias lendárias de Alcochete como Cristiano Ronaldo e Luís Figo."
@@ -3527,7 +3531,7 @@ def build_entity_micro_trivia_quiz_jsonld(canonical_url, payload, lang):
         "@id": f"{canonical_url}#quiz",
         "name": quiz_name,
         "about": {"@type": about_type, "name": entity_name},
-        "inLanguage": lang,
+        "inLanguage": "pt-BR" if lang in ("pt", "pt-BR") else lang,
         "numberOfQuestions": len(parts),
         "isAccessibleForFree": True,
         "publisher": {"@id": f"{SITE_URL}/#organization"},
@@ -3827,13 +3831,11 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         f"{SITE_URL}{pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)}"
     )
     home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
-    clubs_dir_href = "/pt/" if is_pt else ("/es/clubes/" if is_es else "/clubs/")
+    clubs_dir_href = "/pt/clubes/" if is_pt else ("/es/clubes/" if is_es else "/clubs/")
     clubs_dir_label = "Clubes" if (is_es or is_pt) else "Clubs"
-    nations_dir_href = (
-        "/pt/selecoes/brasil/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
-    )
+    nations_dir_href = "/pt/selecoes/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
     nations_dir_label = (
-        "Seleção Brasileira" if is_pt else ("Todas las Selecciones" if is_es else "All Nations")
+        "Seleções" if is_pt else ("Todas las Selecciones" if is_es else "All Nations")
     )
     league_href = (
         pt_copy.get("league_pt_path", "/pt/ligas/brasileirao/")
@@ -4134,10 +4136,22 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         )
 
     if is_pt:
+        is_portuguese_club = cfg["slug"] in ("benfica", "porto", "sporting-cp")
+        league_explore_entries = (
+            [
+                ("/pt/ligas/champions-league/", "Liga dos Campeões", "purple"),
+                ("/pt/ligas/", "Todas as Ligas", "cyan"),
+            ]
+            if is_portuguese_club
+            else [
+                ("/pt/ligas/brasileirao/", "Brasileirão Série A", "cyan"),
+                ("/pt/ligas/copa-libertadores/", "Copa Libertadores", "amber"),
+            ]
+        )
         explore_entries = [
-            ("/pt/", "Arcade Diário PT-BR", "accent"),
-            ("/pt/ligas/brasileirao/", "Brasileirão Série A", "cyan"),
-            ("/pt/ligas/copa-libertadores/", "Copa Libertadores", "amber"),
+            ("/pt/clubes/", "Todos os Clubes", "accent"),
+            ("/pt/selecoes/", "Todas as Seleções", "cyan"),
+            *league_explore_entries,
             ("/pt/selecoes/brasil/", "Seleção Brasileira", "accent"),
             ("/pt/selecoes/portugal/", "Seleção de Portugal", "cyan"),
             *[
@@ -4248,6 +4262,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         breadcrumb_items=(
             [
                 ("Início", "/pt/"),
+                (clubs_dir_label, clubs_dir_href),
                 (league_name, league_href),
                 (name, None),
             ]
@@ -4301,13 +4316,13 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         f"{SITE_URL}{pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)}"
     )
     home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
-    nations_dir_href = "/pt/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
+    nations_dir_href = "/pt/selecoes/" if is_pt else ("/es/selecciones/" if is_es else "/nations/")
     nations_dir_label = "Seleções" if is_pt else ("Selecciones" if is_es else "Nations")
-    clubs_dir_href = "/pt/clubes/flamengo/" if is_pt else ("/es/clubes/" if is_es else "/clubs/")
+    clubs_dir_href = "/pt/clubes/" if is_pt else ("/es/clubes/" if is_es else "/clubs/")
     clubs_dir_label = "Clubes" if is_pt else ("Todos los Clubes" if is_es else "All Club Hubs")
-    wc_name = "Copa Libertadores" if is_pt else ("Mundial" if is_es else "World Cup")
+    wc_name = "Copa do Mundo" if is_pt else ("Mundial" if is_es else "World Cup")
     wc_href = (
-        "/pt/ligas/copa-libertadores/"
+        "/pt/ligas/copa-do-mundo/"
         if is_pt
         else ("/es/ligas/mundial/" if is_es else "/leagues/world-cup/")
     )
@@ -4557,9 +4572,10 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
 
     if is_pt:
         explore_entries = [
-            ("/pt/", "Arcade Diário PT-BR", "accent"),
+            ("/pt/selecoes/", "Todas as Seleções", "accent"),
+            ("/pt/clubes/", "Todos os Clubes", "cyan"),
+            ("/pt/ligas/copa-do-mundo/", "Copa do Mundo", "amber"),
             ("/pt/ligas/brasileirao/", "Brasileirão Série A", "cyan"),
-            ("/pt/ligas/copa-libertadores/", "Copa Libertadores", "amber"),
             (
                 "/pt/selecoes/portugal/" if cfg["slug"] == "brazil" else "/pt/selecoes/brasil/",
                 "Seleção de Portugal" if cfg["slug"] == "brazil" else "Seleção Brasileira",
@@ -4641,6 +4657,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         breadcrumb_items=(
             [
                 ("Início", "/pt/"),
+                (nations_dir_label, nations_dir_href),
                 (name, None),
             ]
             if is_pt
@@ -4684,6 +4701,7 @@ def _render_entity_directory_index(
     *,
     en_path,
     es_path,
+    pt_path=None,
     title,
     description,
     h1_html,
@@ -4699,14 +4717,17 @@ def _render_entity_directory_index(
     items,
     cross_cards,
 ):
-    """Renders a bilingual entity hub directory index page with six-node JSON-LD."""
+    """Renders a localized entity hub directory index page with six-node JSON-LD."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
-    asset_prefix = "../../" if is_es else "../"
-    canonical_path = es_path if is_es else en_path
+    is_pt = lang == "pt"
+    asset_prefix = "../../" if (is_es or is_pt) else "../"
+    canonical_path = pt_path if (is_pt and pt_path) else (es_path if is_es else en_path)
     canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
-    home_href = "/es/" if is_es else "/"
+    home_url = f"{SITE_URL}/pt/" if is_pt else (f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/")
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
+    nav_aria = "Navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
 
     jsonld_obj = build_collection_page_graph(
         canonical_url=canonical_url,
@@ -4716,7 +4737,7 @@ def _render_entity_directory_index(
         date_modified=resolved_date_modified,
         itemlist_name=itemlist_name,
         itemlist_items=[(item["name"], item["url"]) for item in items],
-        breadcrumb_items=[("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+        breadcrumb_items=[(home_crumb, home_url), (crumb_label, canonical_url)],
         include_dataset=True,
         games=games,
         dataset_position="after_itemlist",
@@ -4757,8 +4778,8 @@ def _render_entity_directory_index(
 
     og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
     main_html = f"""        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{home_crumb}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{_esc(crumb_label)}</span>
             </nav>
@@ -4788,6 +4809,7 @@ def _render_entity_directory_index(
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         main_html=main_html,
@@ -5969,12 +5991,74 @@ def render_awards_index(hubs_mod, datasets, games, lang, date_modified=None):
 
 
 def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
-    """Renders /clubs/ (EN) and /es/clubes/ (ES) curated club trivia directory index."""
+    """Renders /clubs/ (EN), /es/clubes/ (ES), and /pt/clubes/ (PT-BR) curated club directory index."""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     mode_count = len(games)
-    club_count = len(CLUB_HUB_CONFIGS)
-    copy = (
-        {
+    active_club_configs = (
+        [cfg for cfg in CLUB_HUB_CONFIGS if cfg["slug"] in PT_ENTITY_COPY]
+        if is_pt
+        else CLUB_HUB_CONFIGS
+    )
+    club_count = len(active_club_configs)
+    if is_pt:
+        copy = {
+            "title": "Clubes de Futebol: Trivia e Transferências | Playmaker",
+            "description": (
+                f"Explore os {club_count} hubs verificados de clubes em português no Playmaker: "
+                "Flamengo, Palmeiras, Benfica, FC Porto e Sporting CP com dados do Transfermarkt."
+            ),
+            "h1_html": f'DIRETÓRIO DE <span class="text-primary-container neon-text-glow">{club_count} CLUBES</span>',
+            "subtitle": (
+                f"Diretório curado dos {club_count} hubs de clubes em português com contratações recordes "
+                f"em euros no Transfermarkt, selos de Passaporte FC, lendas e todos os {mode_count} modos diários."
+            ),
+            "crumb_label": "Clubes",
+            "itemlist_name": "Diretório de Hubs de Clubes PT-BR do Playmaker",
+            "cta_label": "Explorar Clube",
+            "hero_badge_text": f"{club_count} CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORE SELEÇÕES, LIGAS E MODOS DE JOGO EM PORTUGUÊS",
+            "cross_cards": [
+                (
+                    "/pt/selecoes/",
+                    "Seleções em Português",
+                    "Brasil (5★) e Portugal com dados verificados",
+                    "cyan",
+                ),
+                (
+                    "/pt/ligas/",
+                    "Ligas e Pacotes PT-BR",
+                    "Brasileirão, Libertadores e ligas europeias",
+                    "purple",
+                ),
+                (
+                    "/pt/ligas/brasileirao/",
+                    "Brasileirão Série A",
+                    "Transferências recordes e clubes verificados",
+                    "emerald",
+                ),
+                (
+                    "/pt/ligas/champions-league/",
+                    "Liga dos Campeões",
+                    "Artilheiros, escalações e contratações",
+                    "amber",
+                ),
+                (
+                    "/pt/jogar/pasa-e-joga/",
+                    "Passa e Joga (2J)",
+                    "Trivia local para 2 jogadores no mesmo aparelho",
+                    "purple",
+                ),
+                (
+                    "/pt/guias/",
+                    "Guias de Trivia PT-BR",
+                    "Regras, estratégias e verificação de dados",
+                    "cyan",
+                ),
+            ],
+        }
+    elif is_es:
+        copy = {
             "title": "Clubes de Fútbol: Trivia y Fichajes Récord | Playmaker",
             "description": (
                 f"Explora los {club_count} hubs verificados de clubes en Playmaker: fichajes récord de "
@@ -6019,8 +6103,8 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                 ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
             ],
         }
-        if is_es
-        else {
+    else:
+        copy = {
             "title": "Football Club Trivia Hubs & Record Transfers | Playmaker",
             "description": (
                 f"Browse all {club_count} verified Playmaker club trivia hubs: Transfermarkt record signings, "
@@ -6065,35 +6149,45 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                 ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
             ],
         }
-    )
 
     club_items = []
-    for cfg in CLUB_HUB_CONFIGS:
+    for cfg in active_club_configs:
         rec = club_records[cfg["slug"]]
-        href = cfg["es_path"] if is_es else cfg["en_path"]
-        league_name = cfg["league_es"] if is_es else cfg["league_en"]
+        pt_copy = PT_ENTITY_COPY.get(cfg["slug"], {})
+        href = pt_copy["pt_path"] if is_pt else (cfg["es_path"] if is_es else cfg["en_path"])
+        league_name = (
+            pt_copy["league_pt"] if is_pt else (cfg["league_es"] if is_es else cfg["league_en"])
+        )
         top0 = (
             rec["top_transfers"][0]
             if rec["top_transfers"]
             else {"player_name": "—", "fee_str": "—"}
         )
         stat_line = (
-            f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} leyendas"
-            if is_es
-            else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} legends"
+            f"Recorde: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} lendas"
+            if is_pt
+            else (
+                f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} leyendas"
+                if is_es
+                else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} legends"
+            )
         )
         badge_suffix = (
-            f"{rec['linem_count']} {'ONCES' if is_es else 'LINEUPS'}"
+            f"{rec['linem_count']} {'ESCALAÇÕES' if is_pt else ('ONCES' if is_es else 'LINEUPS')}"
             if rec["linem_count"] > 0
-            else f"{rec['legends_total']} {'LEYENDAS' if is_es else 'LEGENDS'}"
+            else f"{rec['legends_total']} {'LENDAS' if is_pt else ('LEYENDAS' if is_es else 'LEGENDS')}"
         )
         club_items.append(
             {
                 "href": href,
                 "url": f"{SITE_URL}{href}",
-                "name": cfg["name_es"] if is_es else cfg["name_en"],
+                "name": pt_copy["name_pt"]
+                if is_pt
+                else (cfg["name_es"] if is_es else cfg["name_en"]),
                 "badge": f"{league_name.upper()} · {badge_suffix}",
-                "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
+                "desc": pt_copy["blurb_pt"]
+                if is_pt
+                else (cfg["blurb_es"] if is_es else cfg["blurb_en"]),
                 "stat_line": stat_line,
                 "accent": cfg["accent"],
                 "icon": cfg["icon"],
@@ -6107,6 +6201,7 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
         date_modified,
         en_path="/clubs/",
         es_path="/es/clubes/",
+        pt_path="/pt/clubes/",
         hero_badge_class="fa-accent-badge-amber",
         hero_badge_icon="shield",
         og_image_slug="hub-clubs",
@@ -6116,11 +6211,62 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
 
 
 def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=None):
-    """Renders /nations/ (EN) and /es/selecciones/ (ES) curated World Cup nation directory index."""
+    """Renders /nations/ (EN), /es/selecciones/ (ES), and /pt/selecoes/ (PT-BR) nation directory index."""
     is_es = lang == "es"
+    is_pt = lang == "pt"
     mode_count = len(games)
-    copy = (
-        {
+    active_nation_configs = (
+        [cfg for cfg in NATION_HUB_CONFIGS if cfg["slug"] in PT_ENTITY_COPY]
+        if is_pt
+        else NATION_HUB_CONFIGS
+    )
+    nation_count = len(active_nation_configs)
+    if is_pt:
+        copy = {
+            "title": "Seleções de Futebol: Trivia e Transferências | Playmaker",
+            "description": (
+                f"Explore as {nation_count} seleções verificadas em português no Playmaker: "
+                "Seleção Brasileira (5★) e Seleção de Portugal com transferências recordes do Transfermarkt."
+            ),
+            "h1_html": 'SELEÇÕES EM <span class="text-primary-container neon-text-glow">PORTUGUÊS</span>',
+            "subtitle": (
+                f"Hubs verificados de Brasil e Portugal com transferências recordes em euros no "
+                f"Transfermarkt, lendas campeãs e acesso direto a todos os {mode_count} modos diários."
+            ),
+            "crumb_label": "Seleções",
+            "itemlist_name": "Diretório de Seleções PT-BR do Playmaker",
+            "cta_label": "Explorar Seleção",
+            "hero_badge_text": f"{nation_count} SELEÇÕES LUSÓFONAS · COPA 2026 · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORE CLUBES, LIGAS E MODOS DE JOGO EM PORTUGUÊS",
+            "cross_cards": [
+                (
+                    "/pt/clubes/",
+                    "5 Hubs de Clubes PT-BR",
+                    "Flamengo, Palmeiras, Benfica, FC Porto e Sporting CP",
+                    "amber",
+                ),
+                (
+                    "/pt/ligas/copa-do-mundo/",
+                    "Hub da Copa do Mundo",
+                    "Modos jogáveis e quiz da Copa do Mundo",
+                    "cyan",
+                ),
+                (
+                    "/pt/ligas/",
+                    "Ligas e Pacotes PT-BR",
+                    "Brasileirão, Libertadores e ligas europeias",
+                    "emerald",
+                ),
+                (
+                    "/pt/jogar/desafio-online/",
+                    "Desafio Online",
+                    "Mesmo tabuleiro com amigos nos 12 modos",
+                    "purple",
+                ),
+            ],
+        }
+    elif is_es:
+        copy = {
             "title": "Selecciones del Mundial: Trivia y Fichajes | Playmaker",
             "description": (
                 "Explora las 16 selecciones verificadas en Playmaker: las 8 campeonas del mundo y "
@@ -6158,8 +6304,8 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
                 ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
             ],
         }
-        if is_es
-        else {
+    else:
+        copy = {
             "title": "World Cup Nations Trivia Hubs & Transfers | Playmaker",
             "description": (
                 "Browse all 16 curated national team trivia hubs: all 8 World Cup champions plus "
@@ -6197,38 +6343,58 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
                 ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
             ],
         }
-    )
 
     nation_items = []
-    for cfg in NATION_HUB_CONFIGS:
+    for cfg in active_nation_configs:
         rec = nation_records[cfg["slug"]]
-        href = cfg["es_path"] if is_es else cfg["en_path"]
+        pt_copy = PT_ENTITY_COPY.get(cfg["slug"], {})
+        href = pt_copy["pt_path"] if is_pt else (cfg["es_path"] if is_es else cfg["en_path"])
         top0 = (
             rec["top_transfers"][0]
             if rec["top_transfers"]
             else {"player_name": "—", "fee_str": "—"}
         )
         if cfg["titles_count"] > 0:
-            badge = f"{cfg['titles_count']}★ {'MUNDIAL' if is_es else 'WORLD CUP'} · {cfg['title_years']}"
+            badge = (
+                f"{cfg['titles_count']}★ COPA DO MUNDO · {cfg['title_years']}"
+                if is_pt
+                else f"{cfg['titles_count']}★ {'MUNDIAL' if is_es else 'WORLD CUP'} · {cfg['title_years']}"
+            )
         else:
             best_finish = (
-                cfg.get("best_finish_es", "Mundial 2026")
-                if is_es
-                else cfg.get("best_finish_en", "World Cup 2026")
+                "3º lugar (1966)"
+                if is_pt
+                else (
+                    cfg.get("best_finish_es", "Mundial 2026")
+                    if is_es
+                    else cfg.get("best_finish_en", "World Cup 2026")
+                )
             )
-            badge = f"{'MUNDIAL 2026' if is_es else 'WORLD CUP 2026'} · {best_finish.upper()}"
+            badge = (
+                f"COPA 2026 · {best_finish.upper()}"
+                if is_pt
+                else f"{'MUNDIAL 2026' if is_es else 'WORLD CUP 2026'} · {best_finish.upper()}"
+            )
         stat_line = (
-            f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} jugadores"
-            if is_es
-            else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} players"
+            f"Recorde: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} jogadores"
+            if is_pt
+            else (
+                f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} jugadores"
+                if is_es
+                else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} players"
+            )
         )
         nation_items.append(
             {
                 "href": href,
                 "url": f"{SITE_URL}{href}",
-                "name": cfg["name_es"] if is_es else cfg["name_en"],
+                "name": pt_copy["name_pt"]
+                if is_pt
+                else (cfg["name_es"] if is_es else cfg["name_en"]),
                 "badge": badge,
-                "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
+                "desc": pt_copy["blurb_pt"]
+                if is_pt
+                else (cfg["blurb_es"] if is_es else cfg["blurb_en"]),
                 "stat_line": stat_line,
                 "accent": cfg["accent"],
                 "icon": cfg["icon"],
@@ -6242,6 +6408,7 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
         date_modified,
         en_path="/nations/",
         es_path="/es/selecciones/",
+        pt_path="/pt/selecoes/",
         hero_badge_class="fa-accent-badge-lime",
         hero_badge_icon="public",
         og_image_slug="hub-nations",
@@ -6307,6 +6474,14 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
     written.append(
         hubs_mod.write_manifest_page(
             root_dir,
+            "/pt/clubes/",
+            lambda dm: render_clubs_index(hubs_mod, club_records, games, "pt", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
             "/nations/",
             lambda dm: render_nations_index(
                 hubs_mod, nation_records, games, "en", date_modified=dm
@@ -6320,6 +6495,16 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
             "/es/selecciones/",
             lambda dm: render_nations_index(
                 hubs_mod, nation_records, games, "es", date_modified=dm
+            ),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/pt/selecoes/",
+            lambda dm: render_nations_index(
+                hubs_mod, nation_records, games, "pt", date_modified=dm
             ),
             build_date=resolved_date,
         )
