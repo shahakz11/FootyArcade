@@ -90,7 +90,7 @@
       "lastmod": "2026-12-30"
     },
     "clubs/index.html": {
-      "sha256": "295f478fefe792c7149e047ed111153c5107040c9fc80b29d367bfe6dcef5fde",
+      "sha256": "1162bc286081b5dd7e2669c3b9038ea0909285c3c9e429013b2a53f194455633",
       "lastmod": "2026-12-30"
     },
     "clubs/inter-milan/index.html": {
@@ -262,7 +262,7 @@
       "lastmod": "2026-12-30"
     },
     "es/clubes/index.html": {
-      "sha256": "59e8f734958be67897a6f78a0eda966c78d1510786fcb49cf9fb2f6a776d36d5",
+      "sha256": "d3d3fdc77117f43fa31345f68da785bbd8d0333ed0d597049509f52e2e0a0374",
       "lastmod": "2026-12-30"
     },
     "es/clubes/inter-milan/index.html": {
@@ -450,7 +450,7 @@
       "lastmod": "2026-12-30"
     },
     "es/ligas/brasileirao/index.html": {
-      "sha256": "b9344889592943057f4fa02a857f74d32af5ff1ce3d3e9787c6292f4025e911d",
+      "sha256": "7c7ca480354e74692f9a2fc90888da48e6ef621ba27cb100568d548d774be0e2",
       "lastmod": "2026-12-30"
     },
     "es/ligas/bundesliga/cadena-de-jugadores/index.html": {
@@ -558,7 +558,7 @@
       "lastmod": "2026-12-30"
     },
     "es/ligas/copa-libertadores/index.html": {
-      "sha256": "1984b2a30bcdeb903bf1cb11ae7128ed0d59186a06f35615662909e0c5b6ae8a",
+      "sha256": "94caf74ac7217dd5428bc391185803dd74f5cd0042c1f88a5f32c37aae7b3b9e",
       "lastmod": "2026-12-30"
     },
     "es/ligas/europa-league/cadena-de-jugadores/index.html": {
@@ -874,8 +874,8 @@
       "lastmod": "2026-12-30"
     },
     "es/marketing.html": {
-      "sha256": "fa7d6236c8835ae1dc33267739b1acf46f144e22cce65d1c1341e5a8c6c8387b",
-      "lastmod": "2026-12-28"
+      "sha256": "89438ce43be32667a128a2311b202f8c037574a4d231665d4663ff88fbf2a46f",
+      "lastmod": "2026-12-30"
     },
     "es/premios/balon-de-oro/index.html": {
       "sha256": "42a18d69679179b0528b736efb88f4eb1f9d15c3d98f5f0c3fa8e38d6ac639ce",
@@ -938,7 +938,7 @@
       "lastmod": "2026-12-30"
     },
     "es/selecciones/index.html": {
-      "sha256": "0ba4f00ab252d09cb88a1df5df2f25a7ba3a0279e3a7f69d9714f1b2ee40387e",
+      "sha256": "bda7f804ffd94e616f89cef27a8b46c599a9f68672dd2eaa75425375c67953f4",
       "lastmod": "2026-12-30"
     },
     "es/selecciones/inglaterra/index.html": {
@@ -1054,7 +1054,7 @@
       "lastmod": "2026-12-30"
     },
     "leagues/brasileirao/index.html": {
-      "sha256": "47e8cb9790f7b084a97ec76d62f8b376cdb30d3c6eedee68cce825001d5c5d40",
+      "sha256": "a09ccae0b9e137789bf1866b56380c7b88d1ed693148ab308447befb388bd568",
       "lastmod": "2026-12-30"
     },
     "leagues/bundesliga/anyone-but/index.html": {
@@ -1162,7 +1162,7 @@
       "lastmod": "2026-12-30"
     },
     "leagues/copa-libertadores/index.html": {
-      "sha256": "8afc65988915a574355c1f34234f8ae2a16ceec8235a774c4de254deb1194d51",
+      "sha256": "2cbd18abb00f7e11f9411e70b1892735b7bf01162d850a4c640421d8ff446cbd",
       "lastmod": "2026-12-30"
     },
     "leagues/europa-league/anyone-but/index.html": {
@@ -1478,8 +1478,8 @@
       "lastmod": "2026-12-30"
     },
     "marketing.html": {
-      "sha256": "ec945719ebca878d7d5012e7575c6ac66cca595797a53abba7fa0117ffb45e9c",
-      "lastmod": "2026-12-28"
+      "sha256": "560240cc366045a1091c09deb1fbbdd70b7f2708817130f6a7981edbb6720c92",
+      "lastmod": "2026-12-30"
     },
     "nations/argentina/index.html": {
       "sha256": "4d3d691d96046ed5402308813e595ddd17722f9e64afa0336248a715b2db95ba",
@@ -1514,7 +1514,7 @@
       "lastmod": "2026-12-30"
     },
     "nations/index.html": {
-      "sha256": "f67a91360547ec67d745a4b452e1f04b70ccb80c3ebd17807da8da6c896791d4",
+      "sha256": "715a685f61fce8a56acf706c3635e92ef968b9deb0f40ec1b2d2cf9a6aa8dd41",
       "lastmod": "2026-12-30"
     },
     "nations/italy/index.html": {
@@ -1570,23 +1570,27 @@
       "lastmod": "2026-12-30"
     },
     "pt/clubes/benfica/index.html": {
-      "sha256": "351ddd7308a83f13658de3b61ee085af7c36597e3b39a81088f25d7026acba5d",
+      "sha256": "0743a213895822c31db53f3748c0deca459e3ede1b2ec86cb3e29b7355c16361",
       "lastmod": "2026-12-30"
     },
     "pt/clubes/flamengo/index.html": {
-      "sha256": "d5df56426245a3c388b90dc95203ad519d5598560b043945a06437f14cf1a5cf",
+      "sha256": "e2a496db54306f7c6652bb339f43d1b24ef11cdf2317715c68cede4f10ff49d3",
+      "lastmod": "2026-12-30"
+    },
+    "pt/clubes/index.html": {
+      "sha256": "d88415525a36ccf39a8efd96dd15f47eb6d4015f1936928253d6b6b2657e0f41",
       "lastmod": "2026-12-30"
     },
     "pt/clubes/palmeiras/index.html": {
-      "sha256": "91d4a804a0f9efdeeb2df2c4ef3ffb074062c29d3b555733c67b918294554f55",
+      "sha256": "128277bdfa35c8d087139308abee09e9b58c53321be280bdd5b6863ab76343cc",
       "lastmod": "2026-12-30"
     },
     "pt/clubes/porto/index.html": {
-      "sha256": "fe3844f6308d0d63b12b130461367ad6a5c65935c167468503c83dba437ca95d",
+      "sha256": "992036c9d3d4cba10f047032c304bb65dd1b7a023d53df34fea9291dc082e81b",
       "lastmod": "2026-12-30"
     },
     "pt/clubes/sporting-cp/index.html": {
-      "sha256": "d81bdfaf3daf5d2d3cd1af335906445b6e1475e221614a55701335bbc2b2ec8d",
+      "sha256": "8be8cad582c7ca0c6c05a7c43885f58cfe70c9d495f38e90d24b9c6ee0562564",
       "lastmod": "2026-12-30"
     },
     "pt/contact.html": {
@@ -1630,7 +1634,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/brasileirao/index.html": {
-      "sha256": "cf194b2314b7bd0d215d142e054e863d3fb45a1294ec840cb53756d14e6d45f7",
+      "sha256": "e932f9f4d9719bb2b1f6370ca06b3a53ae588544dd91ae0338938bb1d7b2be37",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/bundesliga/artilheiros/index.html": {
@@ -1658,7 +1662,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/bundesliga/index.html": {
-      "sha256": "5880ea6cf9bc10424e4fb1242537d1b895f48fd7671dc5f5cbaa88a52b1e1b88",
+      "sha256": "d1c2848b35e153a92ab324de8a215249f7d6d197ed09cbe21cdd5b04ca954254",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/bundesliga/isso-e-aquilo/index.html": {
@@ -1710,7 +1714,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/champions-league/index.html": {
-      "sha256": "226a8b4c3c2fa30e978433f1489a66c07cb79ff001e815ae8708bc9f942993fd",
+      "sha256": "70357f482ba225956c47739f4a863a0bc9853a1b2c2b0b8879977893904a6892",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/champions-league/isso-e-aquilo/index.html": {
@@ -1758,7 +1762,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/copa-do-mundo/index.html": {
-      "sha256": "3e62f8dbec33d123baa47a3881025318fcfc12001c747d5d56c5e5a3701a7d11",
+      "sha256": "d724dda7bfccbd05a0bf88c4f28e36b92b8094d1b351e2fc55e032b9fd8e1b31",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/copa-do-mundo/isso-e-aquilo/index.html": {
@@ -1786,7 +1790,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/copa-libertadores/index.html": {
-      "sha256": "391162ed06eb595dd4ce0b62ce19e0c29192d535f00c64018d77f168ab39a5e1",
+      "sha256": "efd809b1617260aaee34adbb20c2fe943036675a76fa38cb9c32f6f147a6dfaa",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/europa-league/artilheiros/index.html": {
@@ -1814,7 +1818,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/europa-league/index.html": {
-      "sha256": "cfddac89cf8ce68dea587a2dba03f89e5bcf4c22d0e6ee698e77a3be2fb99b9c",
+      "sha256": "0333676dc1bf6ddad70aa005d22c04ddab3c32bf8463e8a21d05119a434b01f4",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/europa-league/isso-e-aquilo/index.html": {
@@ -1842,7 +1846,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/index.html": {
-      "sha256": "9a991a990def2f9cb8841b06b6b77ddfddc83f04afa0251f590ba6ec3aeb2bf8",
+      "sha256": "9c825174b1ec2a062ba3210052563629307210d69df3311d89525a537bc9450e",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/la-liga/artilheiros/index.html": {
@@ -1870,7 +1874,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/la-liga/index.html": {
-      "sha256": "406a91795bc2d0e5fabf56066a6f00005cac7ebf7c52faeb0de7470e4e2e9610",
+      "sha256": "44213538140063401ff63d191218462348e2105a77bed18b704935040c7f8fe9",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/la-liga/isso-e-aquilo/index.html": {
@@ -1922,7 +1926,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/ligue-1/index.html": {
-      "sha256": "75954626b09111d5cbd64e6100444c5f6ed412f8a714cd095bcb2a0a2a82371e",
+      "sha256": "84246722e5489b610791792bc1eec8c26536281d797a96aa4407231c15a5dfb0",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/ligue-1/isso-e-aquilo/index.html": {
@@ -1974,7 +1978,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/premier-league/index.html": {
-      "sha256": "2ca437387cbec68c5a4e91e64b1e6cfd4f42446721b250ffdc44e1a9519af0bd",
+      "sha256": "106a3716389b33f2857cf00ca945699f00a6693e874920eec975dc2cd8b2f444",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/premier-league/isso-e-aquilo/index.html": {
@@ -2026,7 +2030,7 @@
       "lastmod": "2026-12-30"
     },
     "pt/ligas/serie-a/index.html": {
-      "sha256": "55c3bc2d2c38320b4d0b42a6242bbb081817d1de169219c8e1be194b1f79bf33",
+      "sha256": "950030135d2dba86327c08838f4e2fc4256f776ce05a501f0c01d63bac43682c",
       "lastmod": "2026-12-30"
     },
     "pt/ligas/serie-a/isso-e-aquilo/index.html": {
@@ -2054,8 +2058,8 @@
       "lastmod": "2026-12-30"
     },
     "pt/marketing.html": {
-      "sha256": "728627f0146f3322fbfdf6351212989128dabbb9d5d1130647f44787c82e98bd",
-      "lastmod": "2026-12-28"
+      "sha256": "19b3f46600f53822166a54e1bfdf6fa9d8a20412b9726c5c35b801a2df5a1fc0",
+      "lastmod": "2026-12-30"
     },
     "pt/privacy.html": {
       "sha256": "5db22c1590e1539309927d63ccfebc14c480ebe976d45696f8025d50980e51c2",
@@ -2066,11 +2070,15 @@
       "lastmod": "2026-12-30"
     },
     "pt/selecoes/brasil/index.html": {
-      "sha256": "992f58eca64c3bbf71fdc70e15015dd626007036dd84121fc094aa004b90875a",
+      "sha256": "a18a1a4543d3d2669cf17fef741b7b962aeaaedfc63b6c240dd70cd230fdc8ed",
+      "lastmod": "2026-12-30"
+    },
+    "pt/selecoes/index.html": {
+      "sha256": "0c0ed48c9cc115d4cb9411dd8592390c523cc523bc09b58f1a688f5d10f0cc5c",
       "lastmod": "2026-12-30"
     },
     "pt/selecoes/portugal/index.html": {
-      "sha256": "56d72e87437860c2af3766d1ee64daf272d85c7fdaebfa04ed58ac14205acb22",
+      "sha256": "0009bc9eee83e24d615722881817c64348002752f0352e7831b12eb2b838c8e5",
       "lastmod": "2026-12-30"
     },
     "pt/terms.html": {

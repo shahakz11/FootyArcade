@@ -157,7 +157,7 @@
           "memberOf": {
             "@type": "SportsOrganization",
             "name": "Liga dos Campeões",
-            "url": "https://playmaker.best/pt/ligas/copa-libertadores/"
+            "url": "https://playmaker.best/pt/ligas/champions-league/"
           }
         },
         {
@@ -220,12 +220,18 @@
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Liga dos Campeões",
-              "item": "https://playmaker.best/pt/ligas/copa-libertadores/"
+              "name": "Clubes",
+              "item": "https://playmaker.best/pt/clubes/"
             },
             {
               "@type": "ListItem",
               "position": 3,
+              "name": "Liga dos Campeões",
+              "item": "https://playmaker.best/pt/ligas/champions-league/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
               "name": "Sporting CP",
               "item": "https://playmaker.best/pt/clubes/sporting-cp/"
             }
@@ -321,7 +327,7 @@
             "@type": "SportsTeam",
             "name": "Sporting CP"
           },
-          "inLanguage": "pt",
+          "inLanguage": "pt-BR",
           "numberOfQuestions": 5,
           "isAccessibleForFree": true,
           "publisher": {
@@ -442,13 +448,15 @@
             <nav aria-label="Trilha de navegação" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/pt/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="/pt/ligas/copa-libertadores/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Liga dos Campeões</a>
+                <a href="/pt/clubes/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Clubes</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="/pt/ligas/champions-league/" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Liga dos Campeões</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">Sporting CP</span>
             </nav>
             <div class="inline-flex items-center gap-2 px-3 py-0 rounded-full border fa-accent-badge-emerald font-mono text-[11px] uppercase tracking-widest">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">shield</span>
-                <a href="/pt/ligas/copa-libertadores/" class="inline-flex items-center min-h-[44px] hover:underline">HUB DE CLUBE VERIFICADO · LIGA DOS CAMPEÕES</a>
+                <a href="/pt/ligas/champions-league/" class="inline-flex items-center min-h-[44px] hover:underline">HUB DE CLUBE VERIFICADO · LIGA DOS CAMPEÕES</a>
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">TRIVIA DO <span class="text-primary-container neon-text-glow">SPORTING CP</span></h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Explore as contratações verificadas do Sporting CP no Transfermarkt, selos de Passaporte FC e crias lendárias de Alcochete como Cristiano Ronaldo e Luís Figo.</p>
@@ -858,17 +866,21 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE MAIS CLUBES, SELEÇÕES E LIGAS EM PORTUGUÊS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="/pt/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-accent">Arcade Diário PT-BR</span>
+                <a href="/pt/clubes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">Todos os Clubes</span>
                     <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
-                <a href="/pt/ligas/brasileirao/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">Brasileirão Série A</span>
+                <a href="/pt/selecoes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">Todas as Seleções</span>
                     <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
-                <a href="/pt/ligas/copa-libertadores/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">Copa Libertadores</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="/pt/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-purple">Liga dos Campeões</span>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/pt/ligas/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">Todas as Ligas</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/pt/selecoes/brasil/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
                     <span class="font-headline text-lg italic uppercase text-accent">Seleção Brasileira</span>

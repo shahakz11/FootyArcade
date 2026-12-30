@@ -84,6 +84,8 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         trilingual_groups: list[tuple[str, str, str]] = [
             ("/", "/es/", "/pt/"),
             ("/leagues/", "/es/ligas/", "/pt/ligas/"),
+            ("/clubs/", "/es/clubes/", "/pt/clubes/"),
+            ("/nations/", "/es/selecciones/", "/pt/selecoes/"),
             ("/guides/", "/es/guias/", "/pt/guias/"),
             (
                 "/guides/football-wordle-games/",
@@ -127,7 +129,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 142)
+        self.assertEqual(len(trilingual_groups), 144)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -981,6 +983,128 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         ):
             self.assertIn(
                 preserved, pt_html, f"pt/index.html missing preserved hub/SEO marker: {preserved}"
+            )
+
+    def test_pt_br_directory_indexes_breadcrumbs_and_structured_data(self):
+        """Verify 3 core PT-BR directory indexes, breadcrumbs, Portuguese club links, Quiz inLanguage, and robots.txt."""
+        ld_re = re.compile(
+            r'<script\s+type="application/ld\+json">(.*?)</script>',
+            re.DOTALL | re.IGNORECASE,
+        )
+        main_re = re.compile(r"<main\b[^>]*>(.*?)</main>", re.DOTALL | re.IGNORECASE)
+
+        def _graph_nodes(html_text: str) -> list[dict]:
+            nodes: list[dict] = []
+            for m in ld_re.finditer(html_text):
+                payload = json.loads(m.group(1))
+                if isinstance(payload, dict) and "@graph" in payload:
+                    nodes.extend(payload["@graph"])
+                elif isinstance(payload, dict):
+                    nodes.append(payload)
+            return nodes
+
+        # 1. All 3 core PT-BR directory indexes exist with pt-BR lang, self-canonical, and live cards
+        for rel_dir, expected_links in (
+            ("pt/ligas/index.html", ["/pt/ligas/brasileirao/", "/pt/ligas/copa-libertadores/"]),
+            (
+                "pt/clubes/index.html",
+                [
+                    "/pt/clubes/flamengo/",
+                    "/pt/clubes/palmeiras/",
+                    "/pt/clubes/benfica/",
+                    "/pt/clubes/porto/",
+                    "/pt/clubes/sporting-cp/",
+                ],
+            ),
+            ("pt/selecoes/index.html", ["/pt/selecoes/brasil/", "/pt/selecoes/portugal/"]),
+        ):
+            page_path = REPO_ROOT / rel_dir
+            self.assertTrue(page_path.is_file(), f"Missing PT-BR directory index: {rel_dir}")
+            html_text = page_path.read_text(encoding="utf-8")
+            self.assertIn('<html lang="pt-BR"', html_text, rel_dir)
+            for link in expected_links:
+                self.assertIn(f'href="{link}"', html_text, f"{rel_dir} missing link to {link}")
+
+        # 2. LatAm PT-BR league hubs emit BreadcrumbList pos 1 = /pt/ and pos 2 = /pt/ligas/
+        for slug in ("brasileirao", "copa-libertadores"):
+            html_text = (REPO_ROOT / "pt" / "ligas" / slug / "index.html").read_text(
+                encoding="utf-8"
+            )
+            nodes = _graph_nodes(html_text)
+            bc = next(n for n in nodes if n.get("@type") == "BreadcrumbList")
+            items = bc["itemListElement"]
+            self.assertEqual(items[0]["item"], f"{SITE_URL}/pt/")
+            self.assertEqual(items[1]["item"], f"{SITE_URL}/pt/ligas/")
+            self.assertIn('href="/pt/ligas/"', html_text)
+
+        # 3. All 5 PT-BR club hubs include Clubes (/pt/clubes/) in breadcrumbs, pt-BR Quiz inLanguage,
+        #    and Portuguese clubs never reference /pt/ligas/copa-libertadores/ in JSON-LD or <main>
+        for slug in ("flamengo", "palmeiras", "benfica", "porto", "sporting-cp"):
+            html_text = (REPO_ROOT / "pt" / "clubes" / slug / "index.html").read_text(
+                encoding="utf-8"
+            )
+            nodes = _graph_nodes(html_text)
+            bc = next(n for n in nodes if n.get("@type") == "BreadcrumbList")
+            bc_items = [(it["name"], it["item"]) for it in bc["itemListElement"]]
+            self.assertEqual(bc_items[0], ("Início", f"{SITE_URL}/pt/"))
+            self.assertEqual(bc_items[1], ("Clubes", f"{SITE_URL}/pt/clubes/"))
+            self.assertIn('href="/pt/clubes/"', html_text)
+
+            for node in nodes:
+                if "inLanguage" in node:
+                    self.assertEqual(
+                        node["inLanguage"],
+                        "pt-BR",
+                        f"pt/clubes/{slug} node {node.get('@type')} has non-pt-BR inLanguage",
+                    )
+            quiz_nodes = [n for n in nodes if n.get("@type") == "Quiz"]
+            self.assertTrue(quiz_nodes, f"pt/clubes/{slug} missing Quiz JSON-LD node")
+            self.assertEqual(quiz_nodes[0]["inLanguage"], "pt-BR")
+
+            if slug in ("benfica", "porto", "sporting-cp"):
+                team_node = next(n for n in nodes if n.get("@type") == "SportsTeam")
+                self.assertEqual(
+                    team_node["memberOf"]["url"],
+                    f"{SITE_URL}/pt/ligas/champions-league/",
+                )
+                main_match = main_re.search(html_text)
+                self.assertIsNotNone(main_match)
+                assert main_match is not None
+                self.assertNotIn("/pt/ligas/copa-libertadores/", main_match.group(1))
+                self.assertNotIn(
+                    "/pt/ligas/copa-libertadores/",
+                    json.dumps(nodes),
+                )
+
+        # 4. Both PT-BR nation hubs include Seleções (/pt/selecoes/) in breadcrumbs & pt-BR Quiz inLanguage
+        for slug in ("brasil", "portugal"):
+            html_text = (REPO_ROOT / "pt" / "selecoes" / slug / "index.html").read_text(
+                encoding="utf-8"
+            )
+            nodes = _graph_nodes(html_text)
+            bc = next(n for n in nodes if n.get("@type") == "BreadcrumbList")
+            bc_items = [(it["name"], it["item"]) for it in bc["itemListElement"]]
+            self.assertEqual(bc_items[0], ("Início", f"{SITE_URL}/pt/"))
+            self.assertEqual(bc_items[1], ("Seleções", f"{SITE_URL}/pt/selecoes/"))
+            self.assertIn('href="/pt/selecoes/"', html_text)
+            for node in nodes:
+                if "inLanguage" in node:
+                    self.assertEqual(
+                        node["inLanguage"],
+                        "pt-BR",
+                        f"pt/selecoes/{slug} node {node.get('@type')} has non-pt-BR inLanguage",
+                    )
+            quiz_nodes = [n for n in nodes if n.get("@type") == "Quiz"]
+            self.assertTrue(quiz_nodes, f"pt/selecoes/{slug} missing Quiz JSON-LD node")
+            self.assertEqual(quiz_nodes[0]["inLanguage"], "pt-BR")
+
+        # 5. robots.txt allows all 3 PT-BR parent directory indexes in both User-agent: * and AI blocks
+        robots_text = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
+        for rule in ("Allow: /pt/ligas/$", "Allow: /pt/clubes/$", "Allow: /pt/selecoes/$"):
+            self.assertEqual(
+                robots_text.count(rule),
+                2,
+                f"Expected '{rule}' in both User-agent: * and AI crawler blocks of robots.txt",
             )
 
 

@@ -3245,7 +3245,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/pt/" if is_pt else (f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/")
     home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
-    leagues_anchor = "/pt/" if is_pt else ("/es/ligas/" if is_es else "/leagues/")
+    leagues_anchor = "/pt/ligas/" if is_pt else ("/es/ligas/" if is_es else "/leagues/")
     league_name = cfg["name_pt"] if is_pt else (cfg["name_es"] if is_es else cfg["name_en"])
     award_name = cfg["award_pt"] if is_pt else (cfg["award_es"] if is_es else cfg["award_en"])
     title = cfg["title_pt"] if is_pt else (cfg["title_es"] if is_es else cfg["title_en"])
@@ -3349,7 +3349,11 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         ),
         itemlist_items=[(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
         breadcrumb_items=(
-            [("Início", home_url), (league_name, canonical_url)]
+            [
+                ("Início", home_url),
+                ("Ligas", f"{SITE_URL}{leagues_anchor}"),
+                (league_name, canonical_url),
+            ]
             if is_pt
             else [
                 ("Inicio" if is_es else "Home", home_url),
@@ -3965,6 +3969,8 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     if is_pt:
         breadcrumb_nav_html = f"""            <nav aria-label="Navegação estrutural" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Início</a>
+                <span aria-hidden="true" class="text-on-surface-variant">/</span>
+                <a href="{leagues_anchor}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">Ligas</a>
                 <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold">{esc(league_name)}</span>
             </nav>"""
@@ -9392,11 +9398,8 @@ def render_latam_competition_hub(
     og_image_url = f"{SITE_URL}/assets/og/league-{cfg['slug']}-{lang}.png"
     home_crumb = "Início" if is_pt else ("Inicio" if is_es else "Home")
     leagues_crumb = "Ligas" if (is_pt or is_es) else "Leagues"
-    leagues_url = (
-        f"{SITE_URL}/pt/"
-        if is_pt
-        else (f"{SITE_URL}/es/ligas/" if is_es else f"{SITE_URL}/leagues/")
-    )
+    leagues_href = "/pt/ligas/" if is_pt else ("/es/ligas/" if is_es else "/leagues/")
+    leagues_url = f"{SITE_URL}{leagues_href}"
     breadcrumb_id = f"{canonical_url}#breadcrumb"
     itemlist_id = f"{canonical_url}#games"
     jsonld = {
@@ -9504,11 +9507,19 @@ def render_latam_competition_hub(
         else ("Preguntas Frecuentes" if is_es else "Frequently Asked Questions")
     )
 
+    nav_aria = "Navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
     return f"""{head_html}
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 space-y-4 sm:space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
         <section class="space-y-1.5 sm:space-y-4">
+            <nav aria-label="{nav_aria}" class="flex flex-wrap items-center gap-1.5 sm:gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{esc(home_crumb)}</a>
+                <span aria-hidden="true" class="text-on-surface-variant">/</span>
+                <a href="{leagues_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{esc(leagues_crumb)}</a>
+                <span aria-hidden="true" class="text-on-surface-variant">/</span>
+                <span class="text-accent font-semibold">{esc(name)}</span>
+            </nav>
             <div class="inline-flex items-center gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[10px] sm:text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
             <h1 class="font-headline text-[32px] leading-[1.05] sm:text-5xl sm:leading-tight font-extrabold uppercase italic tracking-tight text-on-background">{esc(name)}</h1>
             <p class="text-xs leading-snug sm:text-lg sm:leading-relaxed text-on-surface-variant max-w-3xl">{esc(hero_sub)}</p>

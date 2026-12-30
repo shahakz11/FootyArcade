@@ -45,7 +45,9 @@ Allow: /pt/guias/$
 Allow: /pt/guias/*/$
 Allow: /pt/respostas/$
 Allow: /pt/respostas/*/$
+Allow: /pt/clubes/$
 Allow: /pt/clubes/*/$
+Allow: /pt/selecoes/$
 Allow: /pt/selecoes/*/$
 Allow: /pt/jogar/*/$
 
@@ -116,7 +118,9 @@ Allow: /pt/guias/$
 Allow: /pt/guias/*/$
 Allow: /pt/respostas/$
 Allow: /pt/respostas/*/$
+Allow: /pt/clubes/$
 Allow: /pt/clubes/*/$
+Allow: /pt/selecoes/$
 Allow: /pt/selecoes/*/$
 Allow: /pt/jogar/*/$
 Disallow: /*?c=
