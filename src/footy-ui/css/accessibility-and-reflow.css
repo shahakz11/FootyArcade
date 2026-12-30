@@ -469,7 +469,10 @@ footer div:has(> .fa-social-link) {
     box-shadow: none;
   }
 
-  input#guess-input,
+  input#guess-input {
+    border-color: CanvasText;
+  }
+
   .fa-feedback-input {
     border-color: CanvasText;
   }

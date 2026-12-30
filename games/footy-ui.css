@@ -1769,7 +1769,9 @@ footer div:has(> .fa-social-link) {
     outline-offset: 2px;
     box-shadow: none;
   }
-  input#guess-input,
+  input#guess-input {
+    border-color: CanvasText;
+  }
   .fa-feedback-input {
     border-color: CanvasText;
   }
