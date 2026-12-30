@@ -19,7 +19,8 @@ import {
   triggerManualPWAInstall,
   getPWAInstallState,
 } from './pwa.js';
-import { autoInitSuggestions } from './daily-progress.js';
+import { FootyStorage } from './storage.js';
+import { FootyDailyProgress, autoInitSuggestions } from './daily-progress.js';
 import {
   buildDailyScorecardUrl,
   buildDailyScorecardText,
@@ -91,6 +92,8 @@ function initFootyShellRuntime(global) {
   bootstrapFootyRuntime(
     global,
     {
+      FootyStorage,
+      FootyDailyProgress,
       openFeedback,
       submitFeedbackPayload,
       initContactForm,

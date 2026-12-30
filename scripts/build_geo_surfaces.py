@@ -24,6 +24,12 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
+from scripts.i18n_locale import (
+    get_active_games,
+    get_game_locale_field,
+    get_locale_config,
+    get_locale_dir,
+)
 from scripts.jsonld_graph import (
     CURATED_LEAGUE_MODE_ROUTES,
     DATE_PUBLISHED,
@@ -283,7 +289,7 @@ def get_live_games(games):
 
 
 def format_localized_list(items, lang="en"):
-    """Formats a sequence of names into natural English ('A, B, and C') or Spanish ('A, B y C')."""
+    """Formats a sequence of names into natural English ('A, B, and C'), Spanish ('A, B y C'), or Portuguese ('A, B e C')."""
     names = [str(item).strip() for item in items if str(item).strip()]
     if not names:
         return ""
@@ -294,6 +300,10 @@ def format_localized_list(items, lang="en"):
         if len(names) == 2:
             return f"{names[0]}{conj}{names[1]}"
         return f"{', '.join(names[:-1])}{conj}{names[-1]}"
+    if lang == "pt":
+        if len(names) == 2:
+            return f"{names[0]} e {names[1]}"
+        return f"{', '.join(names[:-1])} e {names[-1]}"
     if len(names) == 2:
         return f"{names[0]} and {names[1]}"
     return f"{', '.join(names[:-1])}, and {names[-1]}"
@@ -321,11 +331,10 @@ def get_pass_and_play_mode_lists(games=None, lang="en"):
     if games is None:
         games = _load_default_games()
     live_games = get_live_games(games)
-    name_key = "name_es" if lang == "es" else "name"
     pnp_modes = []
     solo_only = []
     for g in live_games:
-        label = g.get(name_key) or g.get("name") or g.get("id", "")
+        label = get_game_locale_field(g, "name", lang, default=g.get("id", ""))
         if bool(g.get("supportsPassAndPlay", False)):
             pnp_modes.append(label)
         else:
@@ -347,9 +356,12 @@ def format_lives_label(game_cfg, lang="en", uppercase=False):
     """Formats the human-readable lives label from games.json without printing '0 Lives' / '0 Vidas'."""
     is_es = lang == "es"
     is_pt = lang == "pt"
-    custom_key = "livesLabel_es" if is_es else "livesLabel"
-    custom = game_cfg.get(custom_key) if not is_pt else None
-    if isinstance(custom, str) and custom.strip():
+    custom = get_game_locale_field(game_cfg, "livesLabel", lang, default="")
+    if (
+        isinstance(custom, str)
+        and custom.strip()
+        and not (is_pt and custom == game_cfg.get("livesLabel"))
+    ):
         label = custom.strip()
     else:
         lives = game_cfg.get("initialLives", 5)
@@ -453,7 +465,9 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     play_modifier_urls = len(LLMS_FULL_PLAY_MODIFIER_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     latam_hub_en_es_urls = 4  # Brasileirao & Copa Libertadores EN + ES
-    pt_pilot_urls = 30  # PT-BR home (1) + 12 daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
+    # PT-BR home (1) + 12 daily games + 8 League Mode hubs + 2 LatAm hubs + 7 Lusophone entity hubs
+    # + /pt/ligas/ (1) + 3 /pt/jogar/ hubs + 6 /pt/guias/ pages + 95 flagship league-mode pages
+    pt_pilot_urls = 30 + 1 + 3 + 6 + len(CURATED_LEAGUE_MODE_ROUTES)
     core_urls = (
         home_urls
         + live_game_urls
@@ -592,12 +606,7 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         ordered_gids = [g["id"] for g in live_games if g["id"] in active_ids]
         for gid in ordered_gids:
             g = games_by_id[gid]
-            if loc_code == "en":
-                gname = g["name"]
-            elif loc_code == "es":
-                gname = g.get("name_es", g["name"])
-            else:
-                gname = game_names.get(gid) or g.get(f"name_{loc_code}") or g["name"]
+            gname = game_names.get(gid) or get_game_locale_field(g, "name", loc_code)
             lives_str = format_lives_label(g, lang=loc_code)
             lines.append(f"| **{gname}** | {lives_str} | {SITE_URL}{url_prefix}/games/{gid}.html |")
 
@@ -1858,15 +1867,24 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             lines.append(f"  - **P:** {faq['question']} **R:** {faq['answer']}")
         lines.append("")
 
+    from scripts.jsonld_graph import CURATED_LEAGUE_MODE_PT_BY_EN
+
+    pt_league_mode_urls_str = " | ".join(
+        f"{SITE_URL}{pt_p}" for pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.values()
+    )
     lines.extend(
         [
-            "## Piloto em Português (PT-BR) & Hubs da América Latina",
+            "## Português (PT-BR) & Hubs da América Latina",
             "",
             f"- **Arcade Diário PT-BR:** {SITE_URL}/pt/",
+            f"- **Índice de Ligas PT-BR:** {SITE_URL}/pt/ligas/",
             f"- **Hubs LatAm (EN / ES / PT-BR):** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
             f"- **Hubs de Ligas & Torneios (PT-BR):** {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/bundesliga/ | {SITE_URL}/pt/ligas/serie-a/ | {SITE_URL}/pt/ligas/ligue-1/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/europa-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
+            f"- **Modos de Jogo PT-BR (Pasa e Joga, Desafio Online, Prática):** {SITE_URL}/pt/jogar/pasa-e-joga/ | {SITE_URL}/pt/jogar/desafio-online/ | {SITE_URL}/pt/jogar/pratica/",
+            f"- **Guias PT-BR:** {SITE_URL}/pt/guias/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/verificacao-dados-transferencias/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/pt/guias/trivia-futebol-2-jogadores/",
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
             f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
+            f"- **95 Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
             f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
             f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
@@ -3452,12 +3470,18 @@ def _render_hub_and_guide_footer_lines(lang="en"):
         pt_rows = [
             [
                 ("/pt/", "Arcade PT-BR"),
+                ("/pt/ligas/", "Todas as Ligas"),
                 ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
                 ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
-                ("/pt/selecoes/brasil/", "Seleção Brasileira"),
-                ("/pt/selecoes/portugal/", "Seleção de Portugal"),
+                ("/pt/jogar/pasa-e-joga/", "Passa e Joga"),
+                ("/pt/jogar/desafio-online/", "Desafio Online"),
+                ("/pt/jogar/pratica/", "Prática"),
             ],
             [
+                ("/pt/guias/", "Guias PT-BR"),
+                ("/pt/guias/como-jogar/", "Como Jogar"),
+                ("/pt/selecoes/brasil/", "Seleção Brasileira"),
+                ("/pt/selecoes/portugal/", "Seleção de Portugal"),
                 ("/pt/clubes/flamengo/", "Flamengo"),
                 ("/pt/clubes/palmeiras/", "Palmeiras"),
                 ("/pt/clubes/benfica/", "Benfica"),
@@ -3498,20 +3522,12 @@ def _render_hub_and_guide_footer_lines(lang="en"):
 
 
 def render_homepage_footer_links(games, lang="en", indent="        "):
-    live_games = get_live_games(games)
-    is_es = lang == "es"
-    is_pt = lang == "pt"
-    if is_pt:
-        live_games = [g for g in live_games if g["id"] in PT_PILOT_GAME_META]
+    active_ids = set(get_active_games(lang))
+    live_games = [g for g in get_live_games(games) if g["id"] in active_ids]
     lines = ['<div class="fa-footer-links mt-2">']
     for idx, g in enumerate(live_games):
         gid = g["id"]
-        if is_pt:
-            name = PT_PILOT_GAME_META[gid]["name"]
-        elif is_es:
-            name = g["name_es"]
-        else:
-            name = g["name"]
+        name = get_game_locale_field(g, "name", lang)
         if idx > 0:
             lines.append('    <span aria-hidden="true">·</span>')
         lines.append(
@@ -3551,10 +3567,25 @@ def _sync_mode_count_copy(content, mode_count, lang="en"):
     return content
 
 
+def _ensure_html_dir_attr(content, lang="en"):
+    """Ensures the root <html> element declares the locale's dir attribute from data/locales.json."""
+    cfg = get_locale_config(lang)
+    html_lang = cfg["htmlLang"]
+    locale_dir = get_locale_dir(lang)
+
+    def _repl(match):
+        attrs = re.sub(r'\s+dir="[^"]*"', "", match.group(1) + match.group(2))
+        attrs = re.sub(r'\s+lang="[^"]*"', "", attrs)
+        return f'<html lang="{html_lang}" dir="{locale_dir}"{attrs}>'
+
+    return re.sub(r'<html\b([^>]*?)\blang="[^"]*"([^>]*?)>', _repl, content, count=1)
+
+
 def sync_homepage(games, file_path, lang="en", build_date=None):
     with open(file_path, encoding="utf-8") as f:
         content = f.read()
 
+    content = _ensure_html_dir_attr(content, lang=lang)
     mode_count = len(get_live_games(games))
     content = _sync_mode_count_copy(content, mode_count, lang=lang)
 
@@ -3602,10 +3633,11 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     """Pre-renders static fallback sibling game links inside #fa-game-suggestions for non-JS crawlers."""
     is_es = lang == "es"
     is_pt = lang == "pt"
+    active_ids = set(get_active_games(lang))
     live_games = [
         g
         for g in get_live_games(games)
-        if g.get("id") != current_game_id and (not is_pt or g.get("id") in PT_PILOT_GAME_META)
+        if g.get("id") != current_game_id and g.get("id") in active_ids
     ]
     section_title = (
         "MAIS DESAFIOS DIÁRIOS"
@@ -3624,18 +3656,14 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
         gid = g["id"]
         hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
         icon = g.get("icon", "sports_soccer")
-        title = (
-            PT_PILOT_GAME_META[gid]["name"]
-            if is_pt and gid in PT_PILOT_GAME_META
-            else (g["name_es"] if is_es else g["name"])
-        )
+        title = get_game_locale_field(g, "name", lang)
         tagline = (
             PT_PILOT_GAME_META[gid]["tagline"]
             if is_pt and gid in PT_PILOT_GAME_META
             else (
-                (g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", ""))
-                if is_es
-                else (g.get("rulesSummary") or g.get("geoSummary") or g.get("description", ""))
+                get_game_locale_field(g, "rulesSummary", lang)
+                or get_game_locale_field(g, "geoSummary", lang)
+                or get_game_locale_field(g, "description", lang)
             )
         )
         card_lines.extend(
@@ -3742,21 +3770,16 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
 
 def render_game_footer_links(games, current_game_id, lang="en", indent="        "):
     """Renders static sibling-mode and localized hub/guide .fa-footer-links rows for a game page footer."""
-    is_es = lang == "es"
-    is_pt = lang == "pt"
+    active_ids = set(get_active_games(lang))
     live_games = [
         g
         for g in get_live_games(games)
-        if g.get("id") != current_game_id and (not is_pt or g.get("id") in PT_PILOT_GAME_META)
+        if g.get("id") != current_game_id and g.get("id") in active_ids
     ]
     lines = ['<div class="fa-footer-links mt-2">']
     for idx, g in enumerate(live_games):
         gid = g["id"]
-        name = (
-            PT_PILOT_GAME_META[gid]["name"]
-            if is_pt and gid in PT_PILOT_GAME_META
-            else (g["name_es"] if is_es else g["name"])
-        )
+        name = get_game_locale_field(g, "name", lang)
         if idx > 0:
             lines.append('    <span aria-hidden="true">·</span>')
         lines.append(
@@ -3927,9 +3950,11 @@ def _sync_org_description_in_jsonld(
 
 
 def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=None):
-    """Updates the marked footer mode/hub/guide links and canonical JSON-LD in an EN or ES trust page."""
+    """Updates the marked footer mode/hub/guide links and canonical JSON-LD in an EN, ES, or PT trust page."""
     with open(file_path, encoding="utf-8") as f:
         content = f.read()
+
+    content = _ensure_html_dir_attr(content, lang=lang)
 
     base_dir = root_dir or _ROOT_DIR
     rel_path = os.path.relpath(file_path, base_dir).replace(os.sep, "/")

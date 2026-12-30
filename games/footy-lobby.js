@@ -565,27 +565,28 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-3PIQZCZD.js',
-    'chunk-5XCFNFBI.js',
-    'chunk-CEWEOTWR.js',
+    'chunk-2Q2NQCCT.js',
     'chunk-D5AEM6ST.js',
     'chunk-FYQNKMTW.js',
+    'chunk-GQKSXHJF.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
+    'chunk-M7EU34XR.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-PQ2QI4L6.js',
+    'chunk-TGER24TT.js',
     'chunk-TPGYBJEM.js',
-    'chunk-WWPYAVFX.js',
+    'chunk-Y24S3YS3.js',
     'chunk-ZF4GXDKD.js',
-    'daily-scorecard-share-IFXDX2WC.js',
-    'modal-CFENBA5Y.js',
-    'onboarding-3JOXQIYJ.js',
-    'pwa-N4KGDK3L.js',
-    'settings-WCIJIHU4.js',
-    'share-NHQKKX34.js',
-    'stats-TG2XGO7E.js',
-    'var-GQLAR5TF.js',
+    'daily-scorecard-share-5U4R43LP.js',
+    'modal-ASV5DYGQ.js',
+    'onboarding-N7GMFFIN.js',
+    'pwa-IKHZBAGL.js',
+    'settings-ON5SXRMH.js',
+    'share-MWE5E44R.js',
+    'shell-i18n-V5BGZLJV.js',
+    'stats-P736X32O.js',
+    'var-T3ADDP5O.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1987,7 +1988,7 @@
     const shareImageBtnEl = findEl('fa-hub-share-image-btn');
     if (snapshot.completed > 0) {
       shareBtnEl?.addEventListener?.('click', () => {
-        shareDailyScorecard({ snapshot, arcadeStreak, lang, triggerEl: shareBtnEl });
+        shareDailyScorecard({ snapshot, arcadeStreak, lang });
       });
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;

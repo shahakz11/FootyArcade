@@ -81,7 +81,35 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
     def test_22_trilingual_groups_have_strict_hreflang_reciprocity_and_non_pilot_isolation(
         self,
     ):
-        trilingual_groups: list[tuple[str, str, str]] = [("/", "/es/", "/pt/")]
+        trilingual_groups: list[tuple[str, str, str]] = [
+            ("/", "/es/", "/pt/"),
+            ("/leagues/", "/es/ligas/", "/pt/ligas/"),
+            ("/guides/", "/es/guias/", "/pt/guias/"),
+            (
+                "/guides/football-wordle-games/",
+                "/es/guias/juegos-wordle-futbol/",
+                "/pt/guias/jogos-wordle-futebol/",
+            ),
+            ("/guides/how-to-play/", "/es/guias/como-jugar/", "/pt/guias/como-jogar/"),
+            (
+                "/guides/transfer-trivia-fact-check/",
+                "/es/guias/verificacion-datos-fichajes/",
+                "/pt/guias/verificacao-dados-transferencias/",
+            ),
+            (
+                "/guides/daily-football-trivia-alternatives/",
+                "/es/guias/alternativas-trivia-futbol-diaria/",
+                "/pt/guias/alternativas-trivia-futebol-diaria/",
+            ),
+            (
+                "/guides/2-player-football-trivia/",
+                "/es/guias/trivia-futbol-2-jugadores/",
+                "/pt/guias/trivia-futebol-2-jogadores/",
+            ),
+            ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/pasa-e-joga/"),
+            ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
+            ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
+        ]
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
             trilingual_groups.append(
                 (f"/games/{gid}.html", f"/es/games/{gid}.html", f"/pt/games/{gid}.html")
@@ -93,10 +121,12 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             trilingual_groups.append((cfg["en_path"], cfg["es_path"], cfg["pt_path"]))
         for en_path, es_path, pt_path in build_entity_hubs.PT_PILOT_ENTITY_ROUTES:
             trilingual_groups.append((en_path, es_path, pt_path))
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            trilingual_groups.append((entry["en_path"], entry["es_path"], entry["pt_path"]))
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 36)
+        self.assertEqual(len(trilingual_groups), 141)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -229,8 +259,9 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         )
         en_url = f"{SITE_URL}{entry['en_path']}"
         es_url = f"{SITE_URL}{entry['es_path']}"
+        pt_url = f"{SITE_URL}{entry['pt_path']}"
 
-        for lang, expected_canon in (("en", en_url), ("es", es_url)):
+        for lang, expected_canon in (("en", en_url), ("es", es_url), ("pt", pt_url)):
             rendered = build_league_mode_pages.render_league_mode_page(
                 root_dir=str(REPO_ROOT),
                 entry=entry,
@@ -242,10 +273,10 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             self.assertIn(f'<link rel="canonical" href="{expected_canon}" />', rendered)
             self.assertIn(f'<link rel="alternate" hreflang="en" href="{en_url}" />', rendered)
             self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}" />', rendered)
+            self.assertIn(f'<link rel="alternate" hreflang="pt-BR" href="{pt_url}" />', rendered)
             self.assertIn(
                 f'<link rel="alternate" hreflang="x-default" href="{en_url}" />', rendered
             )
-            self.assertNotIn('hreflang="pt-BR"', rendered)
 
             switcher_m = re.search(
                 r'<div\b[^>]*\bid="lang-switcher"[^>]*>(.*?)</div>', rendered, re.DOTALL
@@ -255,12 +286,12 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             switcher_html = switcher_m.group(1)
             self.assertIn(f'href="{entry["en_path"]}"', switcher_html)
             self.assertIn(f'href="{entry["es_path"]}"', switcher_html)
-            self.assertNotIn("/pt/", switcher_html)
+            self.assertIn(f'href="{entry["pt_path"]}"', switcher_html)
             dividers = re.findall(r"<span[^>]*>\s*\|\s*</span>", switcher_html)
             self.assertEqual(
                 len(dividers),
-                1,
-                f"Expected exactly 1 divider span between EN and ES in {lang} switcher: {switcher_html}",
+                2,
+                f"Expected exactly 2 divider spans between EN, ES, and PT in {lang} switcher: {switcher_html}",
             )
 
     def test_verify_global_hreflang_reciprocity_catches_leaks_and_handles_edge_cases(self):
