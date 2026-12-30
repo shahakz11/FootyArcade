@@ -184,6 +184,34 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         for family in ("Barlow Condensed", "Plus Jakarta Sans"):
             self.assertIn(family, html)
 
+        viewport_block_match = re.search(r"\.stadium-viewport\s*\{([^}]*)\}", html, flags=re.DOTALL)
+        self.assertIsNotNone(
+            viewport_block_match, "Expected .stadium-viewport rule in tight_header_stadium.html"
+        )
+        viewport_css = viewport_block_match.group(1)
+        vp_top_match = re.search(r"top:\s*(\d+)(?:px)?\s*;", viewport_css)
+        vp_height_match = re.search(r"height:\s*(\d+)px\s*;", viewport_css)
+        self.assertIsNotNone(vp_top_match)
+        self.assertIsNotNone(vp_height_match)
+        self.assertEqual(int(vp_top_match.group(1)), 0)
+        self.assertEqual(int(vp_height_match.group(1)), FRAME_HEIGHT)
+
+        bowl_block_match = re.search(r"\.stadium-bowl\s*\{([^}]*)\}", html, flags=re.DOTALL)
+        self.assertIsNotNone(bowl_block_match)
+        tilt_match = re.search(r"rotateX\((\d+)deg\)", bowl_block_match.group(1))
+        self.assertIsNotNone(tilt_match)
+        tilt_deg = int(tilt_match.group(1))
+        self.assertGreaterEqual(tilt_deg, 16)
+        self.assertLessEqual(tilt_deg, 20)
+
+        revealed_block_match = re.search(
+            r"\.nameplate\.revealed\s*\{([^}]*)\}", html, flags=re.DOTALL
+        )
+        self.assertIsNotNone(revealed_block_match)
+        rev_font_match = re.search(r"font-size:\s*(\d+)px\s*;", revealed_block_match.group(1))
+        self.assertIsNotNone(rev_font_match)
+        self.assertGreaterEqual(int(rev_font_match.group(1)), 22)
+
         header_block_match = re.search(r"\.broadcast-header\s*\{([^}]*)\}", html, flags=re.DOTALL)
         self.assertIsNotNone(
             header_block_match, "Expected .broadcast-header rule in tight_header_stadium.html"

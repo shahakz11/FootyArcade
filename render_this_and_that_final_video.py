@@ -5,8 +5,8 @@ Playmaker "This & That" 3D Animated Video Generator (Production V5).
 - Single-pass rawvideo (rgb24) FFmpeg pipe with CRF 18, yuv420p, +faststart, AAC 192k, loudnorm
 - Bilingual EN/ES UI copy with background music and procedural SFX
 - 1080x1920 vertical social safe-zone compliant header and footer CTA
-- 3 pairs drop in (0.15s, 1.05s, 1.95s) with whoosh SFX, synced 3-2-1 countdown (2.6s-5.6s),
-  and 1-2 teaser answer reveals (5.6s, 6.8s) with pulsing mystery slots through 9.0s
+- 3 pairs drop in (0.10s, 0.45s, 0.80s) with whoosh SFX, synced 3-2-1 countdown (1.2s-4.2s),
+  and 1-2 teaser answer reveals (4.2s, 5.4s) with pulsing mystery slots through 9.0s
 """
 
 from __future__ import annotations
@@ -50,15 +50,15 @@ FPS = 30
 DURATION_SEC = 9.0
 TOTAL_FRAMES = int(DURATION_SEC * FPS)
 
-DROP_START_SEC = 0.15
-DROP_INTERVAL_SEC = 0.90
-DROP_ANIM_DUR_SEC = 0.35
+DROP_START_SEC = 0.10
+DROP_INTERVAL_SEC = 0.35
+DROP_ANIM_DUR_SEC = 0.30
 
-COUNTDOWN_START_SEC = 2.6
-COUNTDOWN_END_SEC = 5.6
+COUNTDOWN_START_SEC = 1.2
+COUNTDOWN_END_SEC = 4.2
 COUNTDOWN_STEPS = 30
 
-REVEAL_TIMES: tuple[float, float] = (5.6, 6.8)
+REVEAL_TIMES: tuple[float, float] = (4.2, 5.4)
 REVEAL_FLIP_DUR_SEC = 0.25
 
 PULSE_FREQ_HZ = 1.25
@@ -71,6 +71,18 @@ EXPECTED_BRAND_FONT_FACES: tuple[tuple[str, str], ...] = (
     ("Plus Jakarta Sans", "600"),
     ("Plus Jakarta Sans", "700"),
 )
+
+REVEAL_PILL_LABELS: dict[str, str] = {
+    "en": "REVEAL",
+    "es": "SOLUCIÓN",
+    "pt": "RESPOSTA",
+}
+
+LOCKED_BADGE_LABELS: dict[str, dict[str, str]] = {
+    "en": {"pos": "🔒 POS", "nat": "🔒 NAT"},
+    "es": {"pos": "🔒 POS", "nat": "🔒 PAÍS"},
+    "pt": {"pos": "🔒 POS", "nat": "🔒 PAÍS"},
+}
 
 UI_COPY: dict[str, dict[str, str]] = {
     "en": {
@@ -231,15 +243,15 @@ SPECIAL_BADGE_MAP = {
 }
 
 DEFAULT_SOUND_EVENTS = [
-    ("whoosh", 0.15),
-    ("whoosh", 1.05),
-    ("whoosh", 1.95),
-    ("tick_3", 2.6),
-    ("tick_2", 3.6),
-    ("tick_1", 4.6),
-    ("tick_go", 5.6),
-    ("correct", 5.6),
-    ("correct", 6.8),
+    ("whoosh", 0.10),
+    ("whoosh", 0.45),
+    ("whoosh", 0.80),
+    ("tick_3", 1.2),
+    ("tick_2", 2.2),
+    ("tick_1", 3.2),
+    ("tick_go", 4.2),
+    ("correct", 4.2),
+    ("correct", 5.4),
 ]
 
 
@@ -474,12 +486,12 @@ def get_slot_layouts(count: int) -> list[dict[str, int]]:
         ]
     else:
         return [
-            {"top": 22, "left": 30},
-            {"top": 22, "left": 70},
-            {"top": 49, "left": 25},
-            {"top": 49, "left": 75},
-            {"top": 78, "left": 28},
-            {"top": 78, "left": 72},
+            {"top": 20, "left": 26},
+            {"top": 20, "left": 74},
+            {"top": 50, "left": 25},
+            {"top": 50, "left": 75},
+            {"top": 80, "left": 26},
+            {"top": 80, "left": 74},
         ]
 
 
@@ -521,7 +533,7 @@ def compute_frame_visual_state(
         pill = "3" if elapsed + 1e-6 < 1.0 else ("2" if elapsed + 1e-6 < 2.0 else "1")
         countdown_state = (pill, step)
     else:
-        countdown_state = ("go", 0)
+        countdown_state = ("reveal", 0)
 
     if time_sec + 1e-6 < COUNTDOWN_END_SEC:
         pulse_phase = -1
@@ -581,7 +593,10 @@ def prepare_stadium_html(
     cta_by_remaining = {
         rem: format_footer_cta_text(rem, lang=norm_lang) for rem in range(0, player_count + 1)
     }
-    go_label = "¡YA!" if norm_lang == "es" else ("VAI!" if norm_lang == "pt" else "GO!")
+    reveal_label = REVEAL_PILL_LABELS[norm_lang]
+    locked_labels = LOCKED_BADGE_LABELS[norm_lang]
+    locked_pos_label = locked_labels["pos"]
+    locked_nat_label = locked_labels["nat"]
 
     html = inject_base_href(template_html, base_dir=base_dir)
     html = html.replace("{html_lang}", "pt-BR" if norm_lang == "pt" else norm_lang)
@@ -613,7 +628,9 @@ def prepare_stadium_html(
       const silB64 = "{sil_b64}";
       const initialFooterCta = {json.dumps(initial_cta)};
       const ctaByRemaining = {json.dumps(cta_by_remaining)};
-      const goLabel = {json.dumps(go_label)};
+      const revealLabel = {json.dumps(reveal_label)};
+      const lockedPosLabel = {json.dumps(locked_pos_label)};
+      const lockedNatLabel = {json.dumps(locked_nat_label)};
       const pitch = document.querySelector('.pitch-turf');
       const countdownHud = document.getElementById('countdown-hud');
       const countdownFill = document.getElementById('countdown-fill');
@@ -632,11 +649,11 @@ def prepare_stadium_html(
 
         let leftBadge = (p.mode === 'pos_only' || p.mode === 'both')
           ? `<span class="badge-pill badge-pos">${{p.pos}}</span>`
-          : `<span class="badge-pill badge-locked">🔒</span>`;
+          : `<span class="badge-pill badge-locked">${{lockedPosLabel}}</span>`;
 
         let rightBadge = (p.mode === 'nat_only' || p.mode === 'both')
           ? `<span class="badge-pill badge-flag">${{p.flag}}</span>`
-          : `<span class="badge-pill badge-locked">🔒</span>`;
+          : `<span class="badge-pill badge-locked">${{lockedNatLabel}}</span>`;
 
         slot.innerHTML = `
           <img class="sil-img" src="${{silB64}}" alt="Sil">
@@ -674,12 +691,13 @@ def prepare_stadium_html(
             countdownHud.style.opacity = '1';
             countdownFill.style.width = pct.toFixed(1) + '%';
             countdownPill.textContent = pillText;
+            countdownPill.classList.remove('is-reveal');
             countdownPill.classList.remove('is-go');
           }} else {{
             countdownHud.style.opacity = '1';
-            countdownFill.style.width = '100%';
-            countdownPill.textContent = goLabel;
-            countdownPill.classList.add('is-go');
+            countdownFill.style.width = '0%';
+            countdownPill.textContent = revealLabel;
+            countdownPill.classList.add('is-reveal');
           }}
         }}
 
