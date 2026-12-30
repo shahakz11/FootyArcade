@@ -114,9 +114,70 @@ class TestLocaleRegistryAndTemplates(unittest.TestCase):
         llms_path = os.path.join(ROOT_DIR, "llms.txt")
         with open(llms_path, encoding="utf-8") as f:
             llms_txt = f.read()
-        self.assertLessEqual(len(llms_txt.encode("utf-8")), 10240)
-        self.assertIn("| **Artilheiros** | 6 Vidas |", llms_txt)
-        self.assertIn("| **Mais ou Menos** | 5 Vidas |", llms_txt)
+        llms_bytes = len(llms_txt.encode("utf-8"))
+        self.assertLessEqual(llms_bytes, 10240)
+        self.assertLessEqual(llms_bytes, 7500)
+        self.assertIn("| English | `en` | `/` |", llms_txt)
+        self.assertIn("| Spanish (Español) | `es` | `/es` |", llms_txt)
+        self.assertIn("| Portuguese (Brazil) (Português) | `pt` | `/pt` |", llms_txt)
+        self.assertIn(
+            "| **Top Scorers** | Máximos Goleadores | Artilheiros | 6 Lives | `/games/top_scorers.html` |",
+            llms_txt,
+        )
+        self.assertIn(
+            "| **More or Less** | Más o Menos | Mais ou Menos | 5 Lives | `/games/more_or_less.html` |",
+            llms_txt,
+        )
+        self.assertIn("junho de 2026", llms_txt)
+        self.assertIn("dezembro de 2026", llms_txt)
+
+    def test_llms_txt_stays_under_cap_with_simulated_fourth_locale(self):
+        import json
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copyfile(
+                os.path.join(ROOT_DIR, "data", "freshness_config.json"),
+                os.path.join(data_dir, "freshness_config.json"),
+            )
+            with open(os.path.join(ROOT_DIR, "data", "locales.json"), encoding="utf-8") as f:
+                locales_reg = json.load(f)
+            locales_reg["locales"].append(
+                {
+                    "code": "fr",
+                    "name": "French",
+                    "nativeName": "Français",
+                    "dir": "ltr",
+                    "htmlLang": "fr",
+                    "hreflang": "fr",
+                    "ogLocale": "fr_FR",
+                    "urlPrefix": "/fr",
+                    "assetDepth": 2,
+                    "manifestPath": "/fr/manifest.json",
+                    "switcherLabel": "FR",
+                    "switcherTitle": "Passer en Français",
+                    "catalogPath": "data/i18n/fr.json",
+                    "activeGames": list(locales_reg["locales"][0]["activeGames"]),
+                    "routes": {"games": "/fr/games"},
+                    "llms": {"gameNames": {}},
+                }
+            )
+            with open(os.path.join(data_dir, "locales.json"), "w", encoding="utf-8") as f:
+                json.dump(locales_reg, f, ensure_ascii=False, indent=2)
+
+            games = build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
+            rendered = build_geo_surfaces.render_llms_txt(games, root_dir=tmpdir)
+            rendered_bytes = len(rendered.encode("utf-8"))
+            self.assertIn("| French (Français) | `fr` | `/fr` |", rendered)
+            self.assertIn("`/fr/games/<id>.html`", rendered)
+            self.assertLess(
+                rendered_bytes,
+                10240,
+                f"llms.txt with simulated 4th locale must stay under 10,240 bytes (got {rendered_bytes})",
+            )
 
     def test_unified_glossaries_retire_legacy_files_and_cover_all_230_nations(self):
         import json

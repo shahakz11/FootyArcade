@@ -438,7 +438,7 @@ function runTests() {
     );
   }
 
-  // 2. Expanded DSN query covers mailer-daemon, postmaster, Exchange/M365/Proofpoint/Spanish phrases, newer_than:14d, and page size 50
+  // 2. Protocol-first DSN query covers mailer-daemon, postmaster, newer_than:14d, and page size 50 without brittle subject allowlists
   {
     const { sandbox, gmailSearchCalls } = loadOutreachSandbox({
       sheets: { 'Outreach - English': createMockSheet('Outreach - English', [HEADERS]) },
@@ -453,31 +453,13 @@ function runTests() {
     const { query, start, max } = gmailSearchCalls[0];
     assert.strictEqual(start, 0, 'Initial GmailApp.search start offset must be 0');
     assert.strictEqual(max, 50, 'Paginated GmailApp.search page size must be 50');
-    assert.ok(query.includes('from:mailer-daemon'), 'Query must match mailer-daemon');
-    assert.ok(query.includes('from:postmaster'), 'Query must match postmaster');
-    assert.ok(
-      query.includes('Delivery Status Notification (Failure)'),
-      'Query must include English DSN failure phrase'
+    assert.strictEqual(
+      query,
+      '(from:mailer-daemon OR from:postmaster) newer_than:14d',
+      'Bounce search query must be protocol-first without a localized subject allowlist'
     );
-    assert.ok(
-      query.includes('Undeliverable:'),
-      'Query must include Exchange/Microsoft 365 "Undeliverable:" subject'
-    );
-    assert.ok(
-      query.includes('Returned mail'),
-      'Query must include Proofpoint/sendmail "Returned mail"'
-    );
-    assert.ok(
-      query.includes('No se puede entregar'),
-      'Query must include Spanish "No se puede entregar" subject'
-    );
-    assert.ok(
-      /No se ha podido entregar|No se pudo entregar|Error en la entrega/i.test(query),
-      'Query must preserve existing Spanish delivery-failure phrases'
-    );
-    assert.ok(query.includes('newer_than:14d'), 'Query must restrict to newer_than:14d');
     console.log(
-      '  ✓ Expanded DSN query covers Exchange/M365/Proofpoint/EN/ES subjects, 14d window, and page size 50'
+      '  ✓ Protocol-first DSN query covers mailer-daemon/postmaster, 14d window, and page size 50'
     );
   }
 
@@ -4024,6 +4006,191 @@ function runTests() {
 
     console.log(
       '  ✓ Bounce window reset watermark, untimestamped-row suppression, post-reset re-trip, and doPost clear_bounce_circuit_breaker verified'
+    );
+  }
+
+  // 27. Protocol-first bounce gating: accepts regional/PT DSNs, updates evaluateBounceCircuitBreaker,
+  //     rejects non-failure postmaster/mailer-daemon messages, and enforces ALL_OUTREACH_TABS registry parity
+  {
+    const nowIso = '2026-12-30T10:00:00.000Z';
+    const makeSentWithTs = (company, email) => [
+      'SENT',
+      company,
+      'Media',
+      email,
+      'Web Form',
+      'https://example.com/contact',
+      'Subj',
+      'Body',
+      nowIso,
+      '',
+    ];
+
+    const ptSheet = createMockSheet('Outreach - Portuguese', [
+      HEADERS,
+      makeSentWithTs('PT Falha', 'pt-falha@uol.example'),
+      makeSentWithTs('PT Nao Possivel', 'pt-naopossivel@terra.example'),
+      makeSentWithTs('PT Mensagem Nao Entregue', 'pt-msg@globo.example'),
+      makeSentWithTs('PT Erro Entrega', 'pt-erro@ig.example'),
+      makeSentWithTs('Regional MTA RFC3464', 'regional-mta@bol.example'),
+      makeSentWithTs('DMARC Innocent', 'dmarc-innocent@partner.example'),
+      makeSentWithTs('Delivered Innocent', 'delivered-innocent@partner.example'),
+      makeSentWithTs('Postmaster Digest Innocent', 'digest-innocent@partner.example'),
+    ]);
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: {
+        'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+        'Outreach - Portuguese': ptSheet,
+      },
+      dateNow: () => Date.parse('2026-12-30T12:00:00.000Z'),
+      gmailThreads: [
+        {
+          getMessages: () => [
+            // 1. PT "Falha na entrega" without RFC 3464 headers + PT remote server prefix
+            {
+              isDraft: () => false,
+              getFrom: () => 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>',
+              getSubject: () => 'Falha na entrega',
+              getHeader: () => '',
+              getPlainBody: () =>
+                'Endereço não encontrado: pt-falha@uol.example\n' +
+                'A resposta do servidor remoto foi:\n' +
+                '550 5.1.1 Conta inexistente no servidor UOL',
+            },
+            // 2. PT "Não foi possível entregar"
+            {
+              isDraft: () => false,
+              getFrom: () => 'postmaster@terra.example',
+              getSubject: () => 'Não foi possível entregar: Desafio diário',
+              getHeader: () => '',
+              getPlainBody: () =>
+                'pt-naopossivel@terra.example\nA resposta foi: 550 5.1.1 Destinatario desconhecido',
+            },
+            // 3. PT "Mensagem não entregue"
+            {
+              isDraft: () => false,
+              getFrom: () => 'mailer-daemon@globo.example',
+              getSubject: () => 'Mensagem não entregue',
+              getHeader: () => '',
+              getPlainBody: () => 'Falha ao entregar para pt-msg@globo.example (550 5.1.1)',
+            },
+            // 4. PT "Erro na entrega"
+            {
+              isDraft: () => false,
+              getFrom: () => 'postmaster@ig.example',
+              getSubject: () => 'Erro na entrega',
+              getHeader: () => '',
+              getPlainBody: () => 'Erro ao enviar para pt-erro@ig.example (550 User unknown)',
+            },
+            // 5. Regional MTA with non-allowlisted subject carrying RFC 3464 Status: 5.1.1 header
+            {
+              isDraft: () => false,
+              getFrom: () => 'mailer-daemon@bol.example',
+              getSubject: () => 'Aviso do servidor de correio #9821',
+              getHeader: (h) => {
+                if (h === 'Final-Recipient') return 'rfc822; regional-mta@bol.example';
+                if (h === 'Status') return '5.1.1';
+                return '';
+              },
+              getPlainBody: () => 'Aviso automatico do MTA regional.',
+            },
+            // 6. Non-failure DMARC aggregate report from postmaster -> MUST BE REJECTED
+            {
+              isDraft: () => false,
+              getFrom: () => 'postmaster@partner.example',
+              getSubject: () => 'Report Domain: playmaker.best Submitter: partner.example',
+              getHeader: () => '',
+              getPlainBody: () =>
+                'DMARC aggregate report attached. Contact dmarc-innocent@partner.example for questions.',
+            },
+            // 7. RFC 3464 delivery confirmation (Status: 2.1.5 / Action: delivered) -> MUST BE REJECTED
+            {
+              isDraft: () => false,
+              getFrom: () => 'postmaster@partner.example',
+              getSubject: () => 'Relayed: Partnership idea',
+              getHeader: (h) => {
+                if (h === 'Final-Recipient') return 'rfc822; delivered-innocent@partner.example';
+                if (h === 'Status') return '2.1.5';
+                if (h === 'Action') return 'delivered';
+                return '';
+              },
+              getPlainBody: () =>
+                'Your message to delivered-innocent@partner.example was delivered.',
+            },
+            // 8. Non-failure postmaster weekly digest -> MUST BE REJECTED
+            {
+              isDraft: () => false,
+              getFrom: () => 'mailer-daemon@partner.example',
+              getSubject: () => 'Postmaster Tools weekly summary',
+              getHeader: () => '',
+              getPlainBody: () =>
+                'Weekly domain reputation summary for digest-innocent@partner.example.',
+            },
+          ],
+        },
+      ],
+    });
+
+    const bounceRes = sandbox.detectAndMarkBounces();
+    assert.strictEqual(
+      bounceRes.bounced,
+      5,
+      'All 5 PT & regional RFC 3464 hard bounces must be marked BOUNCED and 3 non-failure notices ignored'
+    );
+    assert.strictEqual(ptSheet._rows[1][0], 'BOUNCED');
+    assert.ok(
+      ptSheet._rows[1][9].includes('550 5.1.1 Conta inexistente no servidor UOL'),
+      `Expected PT failure reason in notes, got: ${ptSheet._rows[1][9]}`
+    );
+    assert.strictEqual(ptSheet._rows[2][0], 'BOUNCED');
+    assert.ok(
+      ptSheet._rows[2][9].includes('550 5.1.1 Destinatario desconhecido'),
+      `Expected short PT failure reason in notes, got: ${ptSheet._rows[2][9]}`
+    );
+    assert.strictEqual(ptSheet._rows[3][0], 'BOUNCED');
+    assert.strictEqual(ptSheet._rows[4][0], 'BOUNCED');
+    assert.strictEqual(ptSheet._rows[5][0], 'BOUNCED');
+    assert.strictEqual(
+      ptSheet._rows[6][0],
+      'SENT',
+      'DMARC report from postmaster must never mark row BOUNCED'
+    );
+    assert.strictEqual(
+      ptSheet._rows[7][0],
+      'SENT',
+      'RFC 3464 delivery confirmation (Status 2.1.5) must never mark row BOUNCED'
+    );
+    assert.strictEqual(
+      ptSheet._rows[8][0],
+      'SENT',
+      'Generic postmaster summary must never mark row BOUNCED'
+    );
+
+    // Verify evaluateBounceCircuitBreaker counts the 5 PT & regional hard bounces
+    const breaker = sandbox.evaluateBounceCircuitBreaker(null, 0);
+    assert.strictEqual(breaker.bouncedCount, 5);
+    assert.strictEqual(breaker.totalDispatched, 8);
+
+    // Verify ALL_OUTREACH_TABS registry parity & footer self-stripping safety
+    const allTabs = vm.runInContext('ALL_OUTREACH_TABS', sandbox);
+    const monitoringRegistry = vm.runInContext('OUTREACH_LOCALE_MONITORING_REGISTRY', sandbox);
+    for (const tabName of allTabs) {
+      const lang = sandbox.getOutreachLanguageForTab_(tabName);
+      const entry = monitoringRegistry[lang];
+      assert.ok(entry, `Missing registry entry for ${tabName}`);
+      const footer = sandbox.buildOutreachComplianceFooter(lang, '123 Football Way, London');
+      const stripped = sandbox.stripQuotedReplyLines('Happy to chat next week!\n\n' + footer);
+      assert.strictEqual(
+        sandbox.isOptOutReply(stripped),
+        false,
+        `Stripping ${tabName} footer must never trigger isOptOutReply`
+      );
+    }
+
+    console.log(
+      '  ✓ Protocol-first bounce gating captures PT & regional RFC 3464 DSNs, rejects DMARC/delivery confirmations, updates circuit breaker, and verifies registry parity'
     );
   }
 
