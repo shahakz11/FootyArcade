@@ -587,7 +587,7 @@
     'share-RDRR63YA.js',
     'shell-i18n-XXDRH274.js',
     'stats-OFF7DDLW.js',
-    'var-YQNL6PZM.js',
+    'var-JE73HQ33.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
