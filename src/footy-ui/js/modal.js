@@ -3896,6 +3896,7 @@ export function FootyModal(cfg, facade) {
       };
     }
 
+    runtimeState._preloadShare?.();
     bindShare(waBtn, () =>
       window.FootyUI?.shareWhatsApp?.({ ...opts, shareSurface: 'result_modal_whatsapp_btn' })
     );

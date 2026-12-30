@@ -196,7 +196,11 @@ function createEnv(lang = 'en') {
       play: (cue) => sfxCalls.push(cue),
       unlock: () => {},
     },
-    open: (u, target, features) => opened.push({ url: u, target, features }),
+    open: (u, target, features) => {
+      const popup = { closed: false, opener: win };
+      opened.push({ url: u, target, features, popup });
+      return popup;
+    },
     fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -362,7 +366,7 @@ async function run() {
       '#modal-copy-btn must restore default HTML after 2000ms'
     );
 
-    // WhatsApp opens with noopener,noreferrer and emits confirmation toast
+    // WhatsApp opens without noopener feature string, clears popup.opener, and emits confirmation toast
     const toastBox = env.byId.get('fa-toast-container');
     const beforeWaToasts = toastBox ? toastBox.children.length : 0;
     env.advanceTime(700);
@@ -371,16 +375,17 @@ async function run() {
       env.opened.some(
         (o) =>
           o.url.startsWith('https://api.whatsapp.com/send?text=') &&
-          o.features === 'noopener,noreferrer'
+          o.features === undefined &&
+          o.popup?.opener === null
       ),
-      'WhatsApp share must open api.whatsapp.com with noopener,noreferrer'
+      'WhatsApp share must open api.whatsapp.com without noopener and clear popup.opener'
     );
     assert.ok(
       (env.byId.get('fa-toast-container')?.children.length || 0) > beforeWaToasts,
       'WhatsApp share must emit confirmation toast'
     );
 
-    // X/Twitter opens x.com/intent/tweet with noopener,noreferrer and emits confirmation toast
+    // X/Twitter opens x.com/intent/tweet without noopener feature string, clears popup.opener, and emits confirmation toast
     const beforeXToasts = env.byId.get('fa-toast-container')?.children.length || 0;
     env.advanceTime(700);
     xBtn.onclick({ preventDefault: () => {} });
@@ -388,9 +393,10 @@ async function run() {
       env.opened.some(
         (o) =>
           o.url.startsWith('https://x.com/intent/tweet?text=') &&
-          o.features === 'noopener,noreferrer'
+          o.features === undefined &&
+          o.popup?.opener === null
       ),
-      'X share must open x.com/intent/tweet with noopener,noreferrer'
+      'X share must open x.com/intent/tweet without noopener and clear popup.opener'
     );
     assert.ok(
       (env.byId.get('fa-toast-container')?.children.length || 0) > beforeXToasts,

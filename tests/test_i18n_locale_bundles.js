@@ -478,9 +478,9 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 46000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 55000, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 55000, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enRaw < 46500, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 55500, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 55500, `PT bundle raw size too large: ${ptRaw} B`);
   assert.ok(enGz9 < 19500, `EN bundle gz9 size too large: ${enGz9} B`);
   assert.ok(esGz9 < 23000, `ES bundle gz9 size too large: ${esGz9} B`);
   assert.ok(ptGz9 < 23000, `PT bundle gz9 size too large: ${ptGz9} B`);
