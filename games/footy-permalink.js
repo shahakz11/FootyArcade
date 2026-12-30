@@ -481,6 +481,24 @@
     }
   }
 
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function shiftUtcDate(isoDate, deltaDays) {
+    if (typeof isoDate !== 'string' || !ISO_DATE_RE.test(isoDate) || !Number.isFinite(deltaDays)) {
+      return '';
+    }
+    const [y, m, d] = isoDate.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + Math.trunc(deltaDays))).toISOString().slice(0, 10);
+  }
+
+  function extractValidIsoDate(obj) {
+    const raw =
+      (typeof obj?.puzzleDate === 'string' && obj.puzzleDate) ||
+      (typeof obj?.date === 'string' && obj.date) ||
+      '';
+    return ISO_DATE_RE.test(raw) ? raw : '';
+  }
+
   function bootGamePermalinkCore(opts, startFn) {
     const gameId = opts.gameId;
     const embeddedData = opts.embeddedData;
@@ -491,6 +509,15 @@
     const embeddedIsBackInTime = Boolean(opts.embeddedIsBackInTime);
     const embeddedDayOffset =
       typeof opts.embeddedDayOffset === 'number' ? opts.embeddedDayOffset : 0;
+    const embeddedPuzzleDate =
+      (typeof opts.embeddedPuzzleDate === 'string' &&
+        ISO_DATE_RE.test(opts.embeddedPuzzleDate) &&
+        opts.embeddedPuzzleDate) ||
+      (typeof window !== 'undefined' &&
+        typeof window.PUZZLE_DATE === 'string' &&
+        ISO_DATE_RE.test(window.PUZZLE_DATE) &&
+        window.PUZZLE_DATE) ||
+      '';
     const maxBackDays = typeof opts.maxBackDays === 'number' ? opts.maxBackDays : 7;
 
     const route = parsePermalinkRoute(opts.pathname);
@@ -534,12 +561,36 @@
       return fail(liveTodayNum > 0 && requestedNum > liveTodayNum ? 'future' : 'invalid');
     }
 
-    const launch = (data, puzzleId, isSameDay, dayOffset) => {
+    const resolvePermalinkPuzzleDate = (payloadDate, dayOffset) => {
+      if (typeof payloadDate === 'string' && ISO_DATE_RE.test(payloadDate)) return payloadDate;
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.FootyUI?.getGamePuzzleDate === 'function'
+      ) {
+        const prevDate = window.PUZZLE_DATE;
+        let derived;
+        try {
+          window.PUZZLE_DATE = '';
+          derived = window.FootyUI.getGamePuzzleDate(gameId, requestedNum);
+        } finally {
+          window.PUZZLE_DATE = prevDate;
+        }
+        if (typeof derived === 'string' && ISO_DATE_RE.test(derived)) return derived;
+      }
+      if (embeddedPuzzleDate) {
+        return shiftUtcDate(embeddedPuzzleDate, embeddedDayOffset - dayOffset);
+      }
+      return '';
+    };
+
+    const launch = (data, puzzleId, isSameDay, dayOffset, payloadDate) => {
       setPermalinkHead(requestedNum);
       syncWindowPuzzleMaxScore(gameId, data);
+      const resolvedDate = resolvePermalinkPuzzleDate(payloadDate, dayOffset);
       if (typeof window !== 'undefined') {
         window.PUZZLE_NUMBER = requestedNum;
         window.PUZZLE_ID = puzzleId;
+        if (resolvedDate) window.PUZZLE_DATE = resolvedDate;
         window.IS_BACK_IN_TIME = !isSameDay;
         window.DAY_OFFSET = dayOffset;
         window.FootyUI?.setBootIsBackInTime?.(!isSameDay);
@@ -548,6 +599,7 @@
         gameData: data,
         puzzleNum: requestedNum,
         puzzleId,
+        puzzleDate: resolvedDate || null,
         isBackInTime: !isSameDay,
         dayOffset,
       });
@@ -556,7 +608,13 @@
     if (requestedNum === embeddedPuzzleNum && embeddedData) {
       const isSameDay = liveTodayNum > 0 ? requestedNum === liveTodayNum : !embeddedIsBackInTime;
       const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 0;
-      return launch(embeddedData, embeddedPuzzleId, isSameDay, offset);
+      return launch(
+        embeddedData,
+        embeddedPuzzleId,
+        isSameDay,
+        offset,
+        extractValidIsoDate(embeddedData)
+      );
     }
 
     const hasCustomFetch = typeof opts.fetchFn === 'function';
@@ -593,9 +651,10 @@
         const data = payload && payload.data !== undefined ? payload.data : payload;
         if (!data || typeof data !== 'object') throw new Error('Invalid payload');
         const pid = payload && payload.puzzleId !== undefined ? payload.puzzleId : requestedNum;
+        const payloadDate = extractValidIsoDate(payload) || extractValidIsoDate(data);
         const isSameDay = liveTodayNum > 0 && requestedNum === liveTodayNum;
         const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 1;
-        return launch(data, pid, isSameDay, offset);
+        return launch(data, pid, isSameDay, offset, payloadDate);
       })
       .catch((err) => fail(isOfflinePermalinkError(err) ? 'offline' : 'unavailable'));
   }

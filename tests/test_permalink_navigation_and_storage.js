@@ -1368,6 +1368,190 @@ async function run() {
     }
   });
 
+  await test('bootGamePermalink syncs window.PUZZLE_DATE across payload, registry derivation, fallback shift, same-day, and historical permalinks', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const shiftIso = (iso, delta) => {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+    };
+    const yesterday = shiftIso(today, -1);
+    const twoDaysAgo = shiftIso(today, -2);
+
+    // 1. Yesterday permalink with stale shell window.PUZZLE_DATE === today derives canonical yesterday date via registry
+    {
+      const probe = createSandbox({ pathname: '/games/top_transfers.html' });
+      const todayNum = probe.sandbox.FootyUI.getGamePuzzleNum('top_transfers');
+      const yestNum = todayNum - 1;
+      const { sandbox } = createSandbox({ pathname: `/games/top_transfers_p${yestNum}.html` });
+      sandbox.PUZZLE_NUMBER = todayNum;
+      sandbox.PUZZLE_ID = todayNum;
+      sandbox.PUZZLE_DATE = today;
+      sandbox.GAME_ID = 'top_transfers';
+
+      let launched = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_transfers',
+          embeddedData: { items: ['today'] },
+          embeddedPuzzleNum: todayNum,
+          embeddedPuzzleId: todayNum,
+          embeddedIsBackInTime: false,
+          embeddedDayOffset: 0,
+          todayPuzzleNum: todayNum,
+          fetchFn: async () => ({
+            ok: true,
+            json: async () => ({
+              puzzleNum: yestNum,
+              puzzleId: yestNum,
+              data: { items: ['yest'] },
+            }),
+          }),
+        },
+        (cfg) => {
+          launched = cfg;
+        }
+      );
+
+      assert.strictEqual(sandbox.PUZZLE_NUMBER, yestNum);
+      assert.strictEqual(sandbox.PUZZLE_DATE, yesterday);
+      assert.strictEqual(sandbox.IS_BACK_IN_TIME, true);
+      assert.strictEqual(sandbox.DAY_OFFSET, 1);
+      assert.strictEqual(launched.puzzleDate, yesterday);
+    }
+
+    // 2. Explicit payload.puzzleDate / payload.date takes precedence over registry derivation
+    {
+      const { sandbox } = createSandbox({ pathname: '/games/top_transfers_p10.html' });
+      sandbox.PUZZLE_NUMBER = 156;
+      sandbox.PUZZLE_DATE = today;
+      let launched = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_transfers',
+          embeddedData: { items: ['today'] },
+          embeddedPuzzleNum: 156,
+          todayPuzzleNum: 156,
+          fetchFn: async () => ({
+            ok: true,
+            json: async () => ({
+              puzzleNum: 10,
+              puzzleId: 10,
+              puzzleDate: '2026-08-05',
+              data: { items: ['p10'] },
+            }),
+          }),
+        },
+        (cfg) => {
+          launched = cfg;
+        }
+      );
+      assert.strictEqual(sandbox.PUZZLE_DATE, '2026-08-05');
+      assert.strictEqual(launched.puzzleDate, '2026-08-05');
+    }
+
+    // 3. Unregistered game falls back to shifting embedded UTC date by -dayOffset
+    {
+      const { sandbox } = createSandbox({ pathname: '/games/custom_mode_p8.html' });
+      sandbox.PUZZLE_NUMBER = 10;
+      sandbox.PUZZLE_DATE = today;
+      let launched = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'custom_mode',
+          embeddedData: { items: ['today'] },
+          embeddedPuzzleNum: 10,
+          todayPuzzleNum: 10,
+          fetchFn: async () => ({
+            ok: true,
+            json: async () => ({ puzzleNum: 8, puzzleId: 8, data: { items: ['p8'] } }),
+          }),
+        },
+        (cfg) => {
+          launched = cfg;
+        }
+      );
+      assert.strictEqual(sandbox.PUZZLE_DATE, twoDaysAgo);
+      assert.strictEqual(launched.puzzleDate, twoDaysAgo);
+      assert.strictEqual(launched.dayOffset, 2);
+    }
+
+    // 4. Same-day _p{today}.html keeps window.PUZZLE_DATE equal to today and isBackInTime === false
+    {
+      const probe = createSandbox({ pathname: '/games/top_transfers.html' });
+      const todayNum = probe.sandbox.FootyUI.getGamePuzzleNum('top_transfers');
+      const { sandbox } = createSandbox({ pathname: `/games/top_transfers_p${todayNum}.html` });
+      sandbox.PUZZLE_NUMBER = todayNum;
+      sandbox.PUZZLE_DATE = today;
+      let launched = null;
+      sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_transfers',
+          embeddedData: { items: ['today'] },
+          embeddedPuzzleNum: todayNum,
+          embeddedPuzzleId: todayNum,
+          embeddedIsBackInTime: false,
+          embeddedDayOffset: 0,
+          todayPuzzleNum: todayNum,
+        },
+        (cfg) => {
+          launched = cfg;
+        }
+      );
+      assert.strictEqual(sandbox.PUZZLE_DATE, today);
+      assert.strictEqual(launched.puzzleDate, today);
+      assert.strictEqual(launched.isBackInTime, false);
+      assert.strictEqual(launched.dayOffset, 0);
+    }
+  });
+
+  await test('Early boot page_view on rewritten _p{yesterday}.html reports is_back_in_time: true and getGamePuzzleDate ignores stale today date', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const shiftIso = (iso, delta) => {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+    };
+    const yesterday = shiftIso(today, -1);
+
+    const probe = createSandbox({ pathname: '/games/top_transfers.html' });
+    const todayNum = probe.sandbox.FootyUI.getGamePuzzleNum('top_transfers');
+    const yestNum = todayNum - 1;
+
+    // Simulate Firebase rewrite: URL is _p{yesterday}.html, shell globals still stamped with today's values
+    const { sandbox } = createSandbox({ pathname: `/games/top_transfers_p${yestNum}.html` });
+    sandbox.GAME_ID = 'top_transfers';
+    sandbox.PUZZLE_NUMBER = todayNum;
+    sandbox.PUZZLE_ID = todayNum;
+    sandbox.PUZZLE_DATE = today;
+
+    const meta = sandbox.FootyUI.getActiveGameMetadata();
+    assert.strictEqual(meta.gameId, 'top_transfers');
+    assert.strictEqual(
+      meta.puzzleNum,
+      yestNum,
+      'URL _p{N} must override stale shell PUZZLE_NUMBER'
+    );
+    assert.strictEqual(meta.puzzleId, yestNum, 'URL _p{N} must override stale shell PUZZLE_ID');
+    assert.strictEqual(
+      meta.isBackInTime,
+      true,
+      'Early boot on rewritten _p{yesterday}.html must classify as isBackInTime: true'
+    );
+
+    // Even if PUZZLE_NUMBER was already updated to yestNum while PUZZLE_DATE is still stale today,
+    // getGamePuzzleDate must ignore the stale today shell date and return canonical yesterday UTC date.
+    sandbox.PUZZLE_NUMBER = yestNum;
+    assert.strictEqual(
+      sandbox.FootyUI.getGamePuzzleDate('top_transfers', yestNum),
+      yesterday,
+      'getGamePuzzleDate must ignore stale window.PUZZLE_DATE === today when n !== liveNum'
+    );
+    assert.strictEqual(
+      sandbox.FootyUI.getGamePuzzleDate('top_transfers', todayNum),
+      today,
+      'getGamePuzzleDate must still return today for todayNum'
+    );
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 
