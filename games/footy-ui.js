@@ -31743,35 +31743,19 @@
       if (maxArchiveNum < 1) return null;
 
       const isPlayed = (p) => Boolean(st.getPuzzleResult(p, true) || st.getPuzzleResult(p, false));
+      const findFirstUnplayed = (from, to) => {
+        for (let p = from; p >= to; p--) {
+          if (!isPlayed(p)) return p;
+        }
+        return null;
+      };
 
-      let nextArchiveNum = null;
-      if (isArchivePath) {
-        const startOlder = validCurNum > 1 ? Math.min(validCurNum - 1, maxArchiveNum) : 0;
-        for (let p = startOlder; p >= 1; p--) {
-          if (!isPlayed(p)) {
-            nextArchiveNum = p;
-            break;
-          }
-        }
-        if (nextArchiveNum === null) {
-          const stopNewer = Math.max(1, validCurNum + 1);
-          for (let p = maxArchiveNum; p >= stopNewer; p--) {
-            if (!isPlayed(p)) {
-              nextArchiveNum = p;
-              break;
-            }
-          }
-        }
-      } else {
-        for (let p = maxArchiveNum; p >= 1; p--) {
-          if (!isPlayed(p)) {
-            nextArchiveNum = p;
-            break;
-          }
-        }
-      }
+      const nextArchiveNum = isArchivePath
+        ? findFirstUnplayed(validCurNum > 1 ? Math.min(validCurNum - 1, maxArchiveNum) : 0, 1) ||
+          findFirstUnplayed(maxArchiveNum, Math.max(1, validCurNum + 1))
+        : findFirstUnplayed(maxArchiveNum, 1);
 
-      if (!nextArchiveNum || nextArchiveNum < 1 || nextArchiveNum >= todayNum) return null;
+      if (!nextArchiveNum) return null;
       return {
         puzzleNum: nextArchiveNum,
         todayNum,
