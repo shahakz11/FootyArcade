@@ -529,7 +529,7 @@ function injectStyles() {
   style.id = 'fa-league-mode-styles';
   style.textContent =
     '#fa-league-mode-bar,.fa-lm-err-title,.fa-lm-err-btn{' +
-    'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);}' +
+    "font-family:var(--fa-font-mono,'Plus Jakarta Sans',system-ui,sans-serif);}" +
     '#fa-league-mode-bar{' +
     'width:100%;max-width:48rem;margin:0 auto 1rem;padding:.625rem .875rem;' +
     'border-radius:1rem;border:1px solid var(--fa-input-border-resting);' +
@@ -545,7 +545,8 @@ function injectStyles() {
     '#fa-league-mode-bar .fa-lm-counter{' +
     'display:inline-flex;align-items:center;padding:.18rem .55rem;border-radius:9999px;' +
     'background:var(--fa-surface-subtle-bg);border:1px solid var(--fa-input-border-resting);' +
-    'color:var(--fa-text-primary);font-size:.72rem;font-weight:700;letter-spacing:.04em;}' +
+    'color:var(--fa-text-primary);font-size:.72rem;font-weight:700;letter-spacing:.04em;' +
+    'font-variant-numeric:tabular-nums;}' +
     '#fa-league-mode-bar .fa-lm-replay-badge{' +
     'display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:9999px;' +
     'background:rgba(var(--fa-accent-rgb,16,185,129),.12);border:1px solid rgb(var(--fa-accent-rgb,16,185,129));' +
