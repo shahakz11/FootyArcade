@@ -2089,10 +2089,15 @@ PT_PILOT_GAME_META = {
         "tagline": "Adivinhe as 10 maiores contratações de um clube ou seleção.",
         "format": "Ranking de 10 contratações recordes em euros (€)",
         "article": (
-            "Top Transferências é o desafio diário de mercado da bola do Playmaker. Cada rodada "
-            "destaca um grande clube ou seleção e desafia você a nomear as 10 contratações mais "
-            "caras da história segundo registros verificados em euros (€) do Transfermarkt, "
-            "excluindo empréstimos temporários."
+            "Top Transferências é o desafio diário de mercado da bola do Playmaker onde você "
+            "adivinha as 10 contratações mais caras da história de um clube ou de uma seleção em "
+            "destaque. Cada rodada exibe dez espaços ocultos ordenados do maior valor pago até a "
+            "décima maior compra definitiva. Digite e confirme jogadores pelo buscador antes de "
+            "perder suas 5 vidas para revelar taxas verificadas em euros (€) do Transfermarkt, "
+            "clubes envolvidos e ano da transferência, sem contar empréstimos. Se precisar de "
+            "ajuda, libere dicas de valor ou ano. Jogue sozinho, duele em Passar e Jogar para 2 "
+            "jogadores no mesmo aparelho ou compartilhe um Desafio Aberto ao vivo. Novos desafios "
+            "reiniciam às 00:00 UTC com arquivo jogável dos últimos 7 dias."
         ),
         "coverage": "Transferências definitivas verificadas no Transfermarkt (atualizado até junho de 2026).",
     },
@@ -2101,9 +2106,15 @@ PT_PILOT_GAME_META = {
         "tagline": "Reconstrua a carreira de um craque clube a clube.",
         "format": "Linha do tempo inversa de transferências pagas",
         "article": (
-            "Destino da Transferência desafia você a percorrer a carreira de um jogador de trás "
-            "para frente, acertando cada clube anterior a partir do seu destino mais recente com "
-            "pistas de valor em euros (€) e ano da transferência."
+            "Destino da Transferência é o quiz diário de trajetórias do Playmaker onde você "
+            "reconstitui a carreira de um craque clube a clube em ordem cronológica inversa. Cada "
+            "desafio começa no clube profissional mais recente do jogador e pede que você volte "
+            "no tempo acertando cada clube anterior até chegar ao início da sua caminhada. Você "
+            "tem 5 vidas para completar a linha do tempo com pistas de ano e valor em euros (€). "
+            "Os dados verificados do Transfermarkt cobrem apenas transferências definitivas pagas "
+            "no futebol profissional, excluindo empréstimos e transferências livres. Jogue solo, "
+            "desafie um amigo em Passar e Jogar no mesmo aparelho ou envie um Desafio Aberto ao "
+            "vivo. O jogo reinicia às 00:00 UTC com 7 dias de arquivo."
         ),
         "coverage": "Transferências definitivas pagas verificadas no Transfermarkt (atualizado até junho de 2026).",
     },
@@ -2112,9 +2123,15 @@ PT_PILOT_GAME_META = {
         "tagline": "Nomeie os 10 maiores goleadores da liga ou clube.",
         "format": "Ranking dos 10 maiores artilheiros por temporada ou clube",
         "article": (
-            "Artilheiros testa sua memória de gols nas cinco grandes ligas europeias, competições "
-            "da UEFA e tabelas históricas de clubes desde 2012/13, com estatísticas oficiais do "
-            "Transfermarkt."
+            "Artilheiros é o quiz diário do Playmaker que celebra os maiores goleadores do "
+            "futebol europeu desde 2012/13 até 2025/26. Cada desafio apresenta um ranking de 10 "
+            "artilheiros da Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Liga dos "
+            "Campeões, Liga Europa ou tabelas de clubes no período pós-2012. Busque e confirme os "
+            "atacantes corretos antes de perder suas 6 vidas para revelar o total oficial de gols, "
+            "partidas disputadas e nacionalidade segundo o Transfermarkt. Use dicas de clube ou "
+            "nacionalidade nas vagas mais difíceis. Jogue sozinho, dispute no modo Passar e Jogar "
+            "para 2 jogadores ou compartilhe um Desafio Aberto ao vivo. Novos rankings abrem "
+            "diariamente às 00:00 UTC com arquivo de 7 dias."
         ),
         "coverage": "Registros oficiais de artilharia do Transfermarkt desde 2012/13 (atualizado até junho de 2026).",
     },
@@ -2123,9 +2140,15 @@ PT_PILOT_GAME_META = {
         "tagline": "5 jogadores, 1 clube contratou todos. Adivinhe o clube misterioso.",
         "format": "5 cartas de jogadores reveladas da contratação mais barata à mais cara",
         "article": (
-            "Conexão de Clubes revela até 5 contratações em ordem crescente de valor em euros (€) "
-            "para você descobrir qual único clube misterioso contratou todos eles antes de perder "
-            "suas 3 vidas."
+            "Conexão de Clubes é o desafio diário de dedução do Playmaker onde cinco craques "
+            "revelados levam você ao único clube misterioso que contratou todos eles. O tabuleiro "
+            "exibe cinco cartas ordenadas da transferência mais barata em euros (€) até a "
+            "contratação estrela, com o primeiro jogador aberto logo no início como pista inicial. "
+            "Envie seu palpite de clube antes de perder suas 3 vidas: cada erro desconta uma vida "
+            "e vira a carta seguinte mostrando valor, ano e posição. Baseado em registros "
+            "definitivos verificados do Transfermarkt, o modo permite jogar sozinho, duelar em "
+            "Passar e Jogar para 2 jogadores ou compartilhar um Desafio Aberto ao vivo, com "
+            "reinício diário às 00:00 UTC e 7 dias de arquivo."
         ),
         "coverage": "Transferências definitivas verificadas no Transfermarkt (atualizado até junho de 2026).",
     },
@@ -2134,9 +2157,15 @@ PT_PILOT_GAME_META = {
         "tagline": "Adivinhe o Jogador Misterioso conectando uma cadeia crescente de clubes.",
         "format": "Escada progressiva de clubes de carreira com dicas e vitória instantânea",
         "article": (
-            "Cadeia de Jogadores desafia você a nomear jogadores que atuaram em todos os clubes "
-            "visíveis da cadeia progressiva para desbloquear pistas e descobrir o Jogador "
-            "Misterioso do Dia."
+            "Cadeia de Jogadores é o puzzle diário de carreiras do Playmaker onde você descobre o "
+            "Jogador Misterioso do Dia através de uma sequência crescente de clubes. Partindo de "
+            "um clube inicial, avance degrau por degrau nomeando atletas que atuaram por todos os "
+            "clubes visíveis na cadeia. Cada acerto libera o próximo clube e desbloqueia dicas "
+            "opcionais de nacionalidade e posição. Você conta com 5 vidas para subir toda a escada "
+            "ou conquistar vitória instantânea ao identificar o Jogador Misterioso antes do fim. "
+            "Apoiado por históricos profissionais verificados do Transfermarkt, o jogo suporta "
+            "modo solo, Passar e Jogar para 2 jogadores e Desafio Aberto ao vivo, com reinício às "
+            "00:00 UTC e 7 dias de arquivo."
         ),
         "coverage": "Históricos de clubes profissionais e transferências verificados no Transfermarkt (junho de 2026).",
     },
@@ -2145,8 +2174,14 @@ PT_PILOT_GAME_META = {
         "tagline": "5 companheiros revelados por jogos juntos. Adivinhe o craque misterioso.",
         "format": "5 cartas de companheiros do 20º ao #1 com mais partidas juntos",
         "article": (
-            "Jogou Com apresenta 5 companheiros de equipe ordenados do 20º ao #1 com mais jogos "
-            "oficiais juntos pelo mesmo clube para você deduzir quem é o jogador misterioso do dia."
+            "Jogou Com é o jogo diário de dedução do Playmaker onde você identifica um craque "
+            "misterioso por meio de cinco companheiros de equipe revelados em ordem crescente de "
+            "partidas oficiais juntos por clubes desde 2012: o 20º, 10º, 5º, 2º e #1 parceiro mais "
+            "frequente. Envie seus palpites pelo buscador com autocompletar antes de perder suas "
+            "5 vidas. Cada erro custa uma vida e libera o próximo companheiro mais próximo, e você "
+            "também pode pular para abrir uma nova pista. Baseado em registros oficiais de jogos "
+            "em clubes do Transfermarkt, permite jogar sozinho, em Passar e Jogar para 2 jogadores "
+            "ou em Desafio Aberto ao vivo, reiniciando às 00:00 UTC com arquivo de 7 dias."
         ),
         "coverage": "Partidas oficiais juntos por clubes desde 2012 verificadas no Transfermarkt (junho de 2026).",
     },
@@ -2155,20 +2190,32 @@ PT_PILOT_GAME_META = {
         "tagline": "Monte os 11 titulares de uma partida histórica.",
         "format": "11 titulares no esquema tático oficial",
         "article": (
-            "Escalação coloca você no comando do quadro tático para lembrar todos os 11 titulares "
-            "de finais e clássicos inesquecíveis da Liga dos Campeões, Copa do Mundo e ligas "
-            "nacionais, sem contar reservas."
+            "Escalação é o quiz diário de times titulares do Playmaker onde você reconstrói o XI "
+            "inicial de grandes jogos históricos da Liga dos Campeões, Copa do Mundo e ligas "
+            "nacionais. O campo tático exibe as duas equipes com seis titulares ocultos, três por "
+            "lado, sem contar reservas. Usando pistas de posição, número da camisa e nacionalidade "
+            "opcional, envie palpites verificados simultaneamente nos dois times antes de perder "
+            "suas 5 vidas. Conferido no Transfermarkt junto a súmulas oficiais da UEFA, da FIFA e "
+            "de ligas domésticas, o modo funciona sozinho, em Passar e Jogar para 2 jogadores com "
+            "relógio opcional ou em Desafio Aberto ao vivo, com reinício às 00:00 UTC e arquivo "
+            "de 7 dias."
         ),
-        "coverage": "Súmulas e escalações titulares verificadas no Transfermarkt, UEFA e FIFA.",
+        "coverage": "Súmulas e escalações titulares verificadas no Transfermarkt, UEFA e FIFA (junho de 2026).",
     },
     "passport_fc": {
         "name": "Passaporte FC",
         "tagline": "Complete 4 níveis de nacionalidades por um grande clube.",
         "format": "4 rodadas progressivas (Fácil, Médio, Difícil e O Unicórnio)",
         "article": (
-            "Passaporte FC desafia você a citar jogadores de 4 nacionalidades progressivamente "
-            "mais raras que defenderam o clube do dia em partidas oficiais profissionais desde "
-            "1990, culminando no nível O Unicórnio."
+            "Passaporte FC é o quiz diário de nacionalidades do Playmaker onde você carimba quatro "
+            "selos progressivos ligados a um gigante do futebol mundial. Cada desafio combina um "
+            "clube em destaque com quatro níveis crescentes de raridade: Fácil, Médio, Difícil e "
+            "O Unicórnio, um país raro com apenas um ou dois atletas elegíveis na história do "
+            "clube. Com 5 vidas, nomeie qualquer jogador que disputou jogos oficiais profissionais "
+            "pelo clube desde 1990 representando a nacionalidade FIFA ativa segundo o "
+            "Transfermarkt. Jogue sozinho, duele em Passar e Jogar para 2 jogadores no mesmo "
+            "aparelho ou compartilhe um Desafio Aberto ao vivo. Um novo passaporte abre todo dia "
+            "às 00:00 UTC com 7 dias de arquivo."
         ),
         "coverage": "Nacionalidade FIFA principal e jogos oficiais desde 1990 no Transfermarkt (junho de 2026).",
     },
@@ -2177,9 +2224,14 @@ PT_PILOT_GAME_META = {
         "tagline": "Nomeie todos os jogadores que cumprem ambas as regras na grade.",
         "format": "Grade de interseção com dois critérios simultâneos e dicas",
         "article": (
-            "Isso e Aquilo é a grade diária de interseção do Playmaker onde você precisa listar "
-            "todos os jogadores que satisfazem duas condições simultâneas de clubes, seleções, "
-            "ligas ou títulos."
+            "Isso e Aquilo é a grade diária de interseção de futebol do Playmaker onde você lista "
+            "todos os jogadores que cumprem duas condições de carreira ao mesmo tempo. Os desafios "
+            "combinam rivalidades entre dois clubes, pares de clube e nacionalidade, passagens por "
+            "MLS e Liga Saudita e campeões de grandes títulos (Liga dos Campeões e Copa do Mundo "
+            "1990–2026, Bola de Ouro 1956–2026). Pesquise nomes válidos para preencher todas as "
+            "vagas antes de perder suas 5 vidas, usando dicas quando travar. Validado com dados do "
+            "Transfermarkt e Wikidata, suporta modo solo, Passar e Jogar para 2 jogadores e "
+            "Desafio Aberto ao vivo, renovando diariamente às 00:00 UTC com arquivo de 7 dias."
         ),
         "coverage": "Elencos, nacionalidades e títulos verificados no Transfermarkt e Wikidata (junho de 2026).",
     },
@@ -2188,9 +2240,15 @@ PT_PILOT_GAME_META = {
         "tagline": "Trivia inversa: preencha 3 tabelas evitando o craque excluído.",
         "format": "Matriz de 3 tabelas simultâneas com combos multi-acerto",
         "article": (
-            "Qualquer Um Menos é o desafio diário de trivia inversa do Playmaker: complete três "
-            "tabelas de critérios ao mesmo tempo usando palpites combinados, evitando sempre o "
-            "craque excluído do dia."
+            "Qualquer Um Menos é o desafio diário de trivia inversa do Playmaker onde você "
+            "preenche três tabelas de critérios de carreira ao mesmo tempo evitando sempre o "
+            "craque excluído do dia. Cada tabuleiro associa um ídolo proibido a três categorias "
+            "como clubes compartilhados, marcas de transferência ou registros de gols. Com 5 vidas, "
+            "envie jogadores válidos e ative combos multi-acerto quando um único nome satisfaz "
+            "várias tabelas simultaneamente; selecionar o craque excluído exibe aviso sem descontar "
+            "vida. Baseado em registros do Transfermarkt desde 1990, oferece modo solo, Passar e "
+            "Jogar para 2 jogadores e Desafio Aberto ao vivo, com reinício diário às 00:00 UTC e "
+            "arquivo de 7 dias."
         ),
         "coverage": "Carreiras, clubes e marcas verificadas no Transfermarkt desde 1990 (junho de 2026).",
     },
@@ -2199,20 +2257,30 @@ PT_PILOT_GAME_META = {
         "tagline": "Identifique 10 companheiros do craque do dia por fotos e clubes.",
         "format": "10 rodadas de fotos do maior ao menor valor de mercado máximo",
         "article": (
-            "Companheiros desafia você a reconhecer 10 ex-companheiros do craque do dia em 10 "
-            "rodadas progressivas por retratos oficiais, com dicas de clubes compartilhados, "
-            "jogos juntos e posição."
+            "Companheiros é o desafio diário de 10 rodadas de retratos do Playmaker. Todos os dias "
+            "destacamos uma estrela das cinco grandes ligas europeias e 10 ex-companheiros "
+            "verificados da sua carreira, ordenados do maior ao menor valor de mercado máximo da "
+            "Rodada 1 (mais fácil) até a Rodada 10 (mais difícil). Observe cada retrato oficial do "
+            "Transfermarkt, digite o nome pelo autocompletar rápido ou pule quando travar, sem "
+            "limite de vidas. Precisa de ajuda? Toque em Dica para revelar os clubes "
+            "compartilhados, o total de jogos juntos e a posição. Jogue solo, em Passar e Jogar ou "
+            "em Desafio Aberto ao vivo, com reinício diário às 00:00 UTC e 7 dias de arquivo."
         ),
-        "coverage": "Retratos oficiais, valores de mercado e jogos juntos verificados no Transfermarkt.",
+        "coverage": "Retratos oficiais, valores de mercado e jogos juntos verificados no Transfermarkt (junho de 2026).",
     },
     "more_or_less": {
         "name": "Mais ou Menos",
         "tagline": "Compare valores, gols e marcas entre dois jogadores.",
         "format": "10 rodadas diárias de comparação direta",
         "article": (
-            "Mais ou Menos coloca frente a frente valores de transferência, gols e estatísticas "
-            "verificadas de carreira para você decidir rapidamente se o próximo craque tem um "
-            "número maior ou menor."
+            "Mais ou Menos é o desafio diário de comparação de estatísticas do Playmaker com uma "
+            "sequência deslizante de 10 rodadas baseada em perfis verificados do Transfermarkt. A "
+            "Rodada 1 exibe a métrica ativa do jogador base diante de um desafiante com número "
+            "oculto, comparando valores de transferência em euros (€), gols ou marcas de carreira. "
+            "Decida rapidamente se o desafiante tem um número maior ou menor antes de perder suas "
+            "5 vidas; nenhum duelo termina empatado e o desafiante assume o lugar base na rodada "
+            "seguinte. Jogue sozinho, duele em Passar e Jogar para 2 jogadores ou compartilhe um "
+            "Desafio Aberto ao vivo, com reinício diário às 00:00 UTC e 7 dias de arquivo."
         ),
         "coverage": "Estatísticas de carreira e valores padronizados em euros (€) do Transfermarkt (junho de 2026).",
     },
@@ -2320,7 +2388,7 @@ def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
             ("Formato", fmt_val),
             ("Vidas", lives_label),
             ("Fonte de Dados", source_val),
-            ("Reinicio Diário", "00:00 UTC"),
+            ("Reinício Diário", "00:00 UTC"),
             ("Arquivo de 7 Dias", f"Últimos {max_back_days} dias jogáveis"),
         ]
     elif is_es:
