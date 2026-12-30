@@ -5179,6 +5179,49 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
     )
 
 
+HONOURS_TABLE_PAGE_SIZE = 50
+UCL_WINNERS_SHARD_REL = "awards/data/ucl-winners.json"
+WORLD_CUP_WINNERS_SHARD_REL = "awards/data/world-cup-winners.json"
+
+
+def _build_honours_shard_payload(enriched):
+    """Builds a compact bilingual JSON shard shared by EN and ES honours hubs."""
+    items = []
+    for w in enriched:
+        flags = ""
+        if w["ucl"]:
+            flags += "u"
+        if w["wc"]:
+            flags += "w"
+        if w["bdo"]:
+            flags += "b"
+        nat_en = w["nationality"]
+        items.append(
+            {
+                "n": w["name"],
+                "nat": nat_en,
+                "natEs": translate_nationality_es(nat_en),
+                "c": w["clubs"],
+                "h": flags,
+            }
+        )
+    return {
+        "v": 1,
+        "count": len(items),
+        "items": items,
+    }
+
+
+def _write_honours_shard(root_dir, rel_path, enriched):
+    """Writes a compact canonical honours JSON shard under root_dir/rel_path."""
+    out_path = os.path.join(root_dir, rel_path)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    payload = _build_honours_shard_payload(enriched)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    return out_path
+
+
 def _enrich_honour_entries(datasets, honour_key):
     """Enriches honours_registry entries with verified historical_careers clubs and cross-honours."""
     honour = datasets.get(honour_key, {})
@@ -5231,11 +5274,18 @@ def _render_filterable_honours_table(
     enriched,
     top_nations,
     is_es,
+    shard_url=None,
+    page_size=HONOURS_TABLE_PAGE_SIZE,
 ):
-    """Renders a static crawlable honours table enhanced with client-side nationality filter chips."""
+    """Renders a progressive honours table with static top-N SSR rows and JSON shard pagination."""
     all_lbl = "Todos" if is_es else "All"
+    total_count = len(enriched)
+    initial_rows = enriched[:page_size] if shard_url else enriched
+    initial_count = len(initial_rows)
+    remaining_count = max(0, total_count - initial_count)
+
     filter_buttons = [
-        f'<button type="button" data-filter-nation="ALL" aria-pressed="true" class="min-h-[44px] px-3 py-1.5 rounded-xl border border-accent bg-accent text-black font-mono text-xs uppercase tracking-wider font-bold transition-colors cursor-pointer">{all_lbl} ({len(enriched)})</button>'
+        f'<button type="button" data-filter-nation="ALL" aria-pressed="true" class="min-h-[44px] px-3 py-1.5 rounded-xl border border-accent bg-accent text-black font-mono text-xs uppercase tracking-wider font-bold transition-colors cursor-pointer">{all_lbl} ({total_count})</button>'
     ]
     for nat, cnt in top_nations[:8]:
         nat_lbl = translate_nationality_es(nat) if is_es else nat
@@ -5255,16 +5305,21 @@ def _render_filterable_honours_table(
         return " · ".join(tags) if tags else "—"
 
     rows_html = "\n".join(
-        f"""                        <tr data-nation="{_esc(w["nationality"])}" class="hover:bg-white/5 transition-colors">
-                            <td class="py-2.5 pr-4 font-mono text-xs text-on-surface-variant">#{idx}</td>
-                            <td class="py-2.5 px-4 font-bold text-on-background whitespace-nowrap">{_esc(w["name"])}</td>
-                            <td class="py-2.5 px-4 text-on-surface-variant whitespace-nowrap">{_esc(translate_nationality_es(w["nationality"]) if is_es else w["nationality"])}</td>
-                            <td class="py-2.5 px-4 text-on-surface-variant">{_esc(", ".join(w["clubs"]) or "—")}</td>
-                            <td class="py-2.5 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(_honour_tags(w))}</td>
-                        </tr>"""
-        for idx, w in enumerate(enriched, start=1)
+        f'<tr data-nation="{_esc(w["nationality"])}">'
+        f"<td>#{idx}</td>"
+        f"<td>{_esc(w['name'])}</td>"
+        f"<td>{_esc(translate_nationality_es(w['nationality']) if is_es else w['nationality'])}</td>"
+        f"<td>{_esc(', '.join(w['clubs']) or '—')}</td>"
+        f'<td class="fa-accent-amber">{_esc(_honour_tags(w))}</td>'
+        f"</tr>"
+        for idx, w in enumerate(initial_rows, start=1)
     )
-    table_html = f"""                <table class="w-full text-left border-collapse">
+    shard_attrs = (
+        f' data-honours-src="{_esc(shard_url)}" data-honours-page-size="{page_size}" data-honours-lang="{"es" if is_es else "en"}"'
+        if shard_url
+        else ""
+    )
+    table_html = f"""                <table class="w-full text-left border-collapse fa-honours-table">
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">#</th>
@@ -5274,12 +5329,23 @@ def _render_filterable_honours_table(
                             <th scope="col" class="py-3 pl-4">{"Honores Verificados" if is_es else "Verified Honours"}</th>
                         </tr>
                     </thead>
-                    <tbody data-honours-tbody="{table_id}" class="divide-y divide-white/5 text-sm">
+                    <tbody data-honours-tbody="{table_id}"{shard_attrs} class="divide-y divide-white/5 text-sm">
 {rows_html}
                     </tbody>
                 </table>"""
 
     showing_lbl = "Mostrando" if is_es else "Showing"
+    next_batch = min(page_size, remaining_count)
+    load_more_label = f"Mostrar {next_batch} más" if is_es else f"Show {next_batch} more"
+    load_more_hidden = " hidden" if remaining_count <= 0 else ""
+    load_more_html = (
+        f"""            <div class="flex justify-center pt-1{load_more_hidden}" data-honours-load-more-wrap="{table_id}">
+                <button type="button" data-honours-load-more="{table_id}" class="min-h-[44px] px-5 py-2.5 rounded-xl border border-accent/40 bg-accent/10 hover:bg-accent/20 text-on-background font-mono text-xs uppercase tracking-wider font-bold transition-colors cursor-pointer">{_esc(load_more_label)}</button>
+            </div>"""
+        if shard_url
+        else ""
+    )
+    load_more_block = f"\n{load_more_html}" if load_more_html else ""
     return f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-5 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="{heading_id}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{_esc(heading_text)}</h2>
@@ -5289,9 +5355,11 @@ def _render_filterable_honours_table(
                 <div data-honours-filters="{table_id}" class="flex flex-wrap gap-2" role="group" aria-label="{"Filtrar por nacionalidad" if is_es else "Filter by nationality"}">
 {filters_html}
                 </div>
-                <div class="font-mono text-xs text-on-surface-variant">{showing_lbl}: <strong data-honours-count="{table_id}" class="text-on-background">{len(enriched)}</strong> / {len(enriched)}</div>
+                <div class="font-mono text-xs text-on-surface-variant" role="status" aria-live="polite">{showing_lbl}: <strong data-honours-count="{table_id}" class="text-on-background">{initial_count}</strong> / <span data-honours-total="{table_id}">{total_count}</span></div>
             </div>
+            <div class="fa-honours-table-wrap">
 {hubs_mod.render_scrollable_table_wrapper(table_html, heading_id)}
+            </div>{load_more_block}
         </section>"""
 
 
@@ -5352,7 +5420,7 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         faqs = [
             (
                 "¿Cuántos ganadores de la Champions League están verificados en Playmaker?",
-                f"El archivo honours_registry.json de Playmaker verifica {len(enriched)} campeones de la UEFA Champions League vinculados a Wikidata y Transfermarkt.",
+                f"El registro verificado de honores de Playmaker reúne {len(enriched)} campeones de la UEFA Champions League contrastados con Wikidata y Transfermarkt.",
             ),
             (
                 "¿Cuántos campeones de Champions del registro también ganaron el Mundial?",
@@ -5409,7 +5477,7 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         faqs = [
             (
                 "How many UEFA Champions League winners are verified in Playmaker's registry?",
-                f"Playmaker's honours_registry.json verifies {len(enriched)} UEFA Champions League winners cross-referenced with Wikidata QIDs and Transfermarkt career records.",
+                f"Playmaker's verified honours registry tracks {len(enriched)} UEFA Champions League winners cross-referenced with Wikidata and Transfermarkt career records.",
             ),
             (
                 "How many verified Champions League winners also won the FIFA World Cup?",
@@ -5442,6 +5510,7 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         enriched=enriched,
         top_nations=top_nations,
         is_es=is_es,
+        shard_url=f"/{UCL_WINNERS_SHARD_REL}",
     )
     nat_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -5622,7 +5691,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         faqs = [
             (
                 "¿Cuántos campeones del mundo están verificados en Playmaker?",
-                f"El archivo honours_registry.json de Playmaker verifica {len(enriched)} campeones de la Copa Mundial de la FIFA vinculados a Wikidata y Transfermarkt.",
+                f"El registro verificado de honores de Playmaker reúne {len(enriched)} campeones de la Copa Mundial de la FIFA contrastados con Wikidata y Transfermarkt.",
             ),
             (
                 "¿Cuántos campeones del mundo del registro también ganaron la Champions League?",
@@ -5680,7 +5749,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         faqs = [
             (
                 "How many FIFA World Cup winners are verified in Playmaker's registry?",
-                f"Playmaker's honours_registry.json verifies {len(enriched)} FIFA World Cup winners linked to Wikidata QIDs and Transfermarkt career records.",
+                f"Playmaker's verified honours registry tracks {len(enriched)} FIFA World Cup winners cross-referenced with Wikidata and Transfermarkt career records.",
             ),
             (
                 "How many verified World Cup winners also won the UEFA Champions League?",
@@ -5713,6 +5782,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
         enriched=enriched,
         top_nations=top_nations,
         is_es=is_es,
+        shard_url=f"/{WORLD_CUP_WINNERS_SHARD_REL}",
     )
     nat_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
@@ -6613,6 +6683,11 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
             build_date=resolved_date,
         )
     )
+    ucl_enriched, _ = _enrich_honour_entries(datasets, "ucl_winner_honour")
+    _write_honours_shard(root_dir, UCL_WINNERS_SHARD_REL, ucl_enriched)
+    wc_enriched, _ = _enrich_honour_entries(datasets, "world_cup_winner_honour")
+    _write_honours_shard(root_dir, WORLD_CUP_WINNERS_SHARD_REL, wc_enriched)
+
     written.append(
         hubs_mod.write_manifest_page(
             root_dir,

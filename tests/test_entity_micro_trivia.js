@@ -566,4 +566,343 @@ function createMockWidgetEnv(options = {}) {
   assert.equal(env.resetBtn.focusCalls.length, 0);
 }
 
-console.log('✓ test_entity_micro_trivia.js passed');
+// 7. Progressive honours table: lazy shard fetch + cache, 50-row pagination via DocumentFragment,
+//    bilingual rendering (EN/ES), and offline fallback to static rows
+function createProgressiveHonoursEnv({
+  lang = 'en',
+  tableId = 'ucl-winners',
+  shardUrl = '/awards/data/ucl-winners.json',
+  pageSize = 50,
+  staticCount = 50,
+  shardItems = [],
+  fetchImpl = null,
+} = {}) {
+  function createClassList(initial = []) {
+    const classes = new Set(initial);
+    return {
+      add(...names) {
+        names.forEach((n) => classes.add(n));
+      },
+      remove(...names) {
+        names.forEach((n) => classes.delete(n));
+      },
+      toggle(name, force) {
+        if (force === undefined) {
+          if (classes.has(name)) {
+            classes.delete(name);
+            return false;
+          }
+          classes.add(name);
+          return true;
+        }
+        if (force) classes.add(name);
+        else classes.delete(name);
+        return Boolean(force);
+      },
+      contains(name) {
+        return classes.has(name);
+      },
+    };
+  }
+
+  function createEl(tagName, attrs = {}, initialClasses = []) {
+    const attrMap = new Map(Object.entries(attrs));
+    const listeners = new Map();
+    const children = [];
+    const el = {
+      tagName: String(tagName || 'div').toUpperCase(),
+      textContent: '',
+      className: initialClasses.join(' '),
+      classList: createClassList(initialClasses),
+      children,
+      getAttribute(name) {
+        return attrMap.has(name) ? attrMap.get(name) : null;
+      },
+      setAttribute(name, value) {
+        attrMap.set(name, String(value));
+      },
+      appendChild(child) {
+        if (child && child.isDocumentFragment) {
+          for (const nested of child.children) {
+            children.push(nested);
+          }
+          child.children.length = 0;
+          return child;
+        }
+        children.push(child);
+        return child;
+      },
+      addEventListener(event, handler) {
+        if (!listeners.has(event)) listeners.set(event, []);
+        listeners.get(event).push(handler);
+      },
+      click() {
+        for (const handler of listeners.get('click') || []) {
+          handler();
+        }
+      },
+      querySelectorAll(selector) {
+        if (selector === 'tr[data-nation]') {
+          return children.filter(
+            (c) => c.tagName === 'TR' && c.getAttribute('data-nation') !== null
+          );
+        }
+        return [];
+      },
+    };
+    Object.defineProperty(el, 'innerHTML', {
+      get() {
+        return '';
+      },
+      set(val) {
+        if (val === '') {
+          children.length = 0;
+        }
+      },
+    });
+    return el;
+  }
+
+  const allBtn = createEl('button', { 'data-filter-nation': 'ALL', 'aria-pressed': 'true' }, [
+    'bg-accent',
+    'text-black',
+    'border-accent',
+    'font-bold',
+  ]);
+  const spainBtn = createEl('button', { 'data-filter-nation': 'Spain', 'aria-pressed': 'false' }, [
+    'bg-surface-container',
+    'text-on-surface-variant',
+    'border-white/10',
+    'hover:text-on-background',
+    'hover:border-white/25',
+  ]);
+  const brazilBtn = createEl(
+    'button',
+    { 'data-filter-nation': 'Brazil', 'aria-pressed': 'false' },
+    [
+      'bg-surface-container',
+      'text-on-surface-variant',
+      'border-white/10',
+      'hover:text-on-background',
+      'hover:border-white/25',
+    ]
+  );
+
+  const tbody = createEl('tbody', {
+    'data-honours-tbody': tableId,
+    'data-honours-src': shardUrl,
+    'data-honours-page-size': String(pageSize),
+    'data-honours-lang': lang,
+  });
+  for (let i = 0; i < staticCount; i += 1) {
+    const nat = i % 2 === 0 ? 'Spain' : 'Brazil';
+    tbody.appendChild(createEl('tr', { 'data-nation': nat }));
+  }
+
+  const countEl = createEl('strong');
+  countEl.textContent = String(staticCount);
+  const totalEl = createEl('span');
+  totalEl.textContent = String(shardItems.length || staticCount);
+  const loadMoreWrap = createEl('div', { 'data-honours-load-more-wrap': tableId });
+  const loadMoreBtn = createEl('button', { 'data-honours-load-more': tableId });
+
+  const filterGroup = {
+    getAttribute(name) {
+      return name === 'data-honours-filters' ? tableId : null;
+    },
+    querySelectorAll(selector) {
+      return selector === 'button[data-filter-nation]' ? [allBtn, spainBtn, brazilBtn] : [];
+    },
+  };
+
+  let fragmentCount = 0;
+  const doc = {
+    documentElement: { lang },
+    createElement(tag) {
+      return createEl(tag);
+    },
+    createDocumentFragment() {
+      fragmentCount += 1;
+      return {
+        isDocumentFragment: true,
+        children: [],
+        appendChild(child) {
+          this.children.push(child);
+          return child;
+        },
+      };
+    },
+    querySelectorAll(selector) {
+      return selector === '[data-honours-filters]' ? [filterGroup] : [];
+    },
+    querySelector(selector) {
+      if (selector === `[data-honours-tbody="${tableId}"]`) return tbody;
+      if (selector === `[data-honours-count="${tableId}"]`) return countEl;
+      if (selector === `[data-honours-total="${tableId}"]`) return totalEl;
+      if (selector === `[data-honours-load-more="${tableId}"]`) return loadMoreBtn;
+      if (selector === `[data-honours-load-more-wrap="${tableId}"]`) return loadMoreWrap;
+      return null;
+    },
+  };
+
+  let fetchCalls = 0;
+  const mockFetch =
+    fetchImpl ||
+    (async (url) => {
+      fetchCalls += 1;
+      assert.equal(url, shardUrl);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { v: 1, count: shardItems.length, items: shardItems };
+        },
+      };
+    });
+
+  const cache = new Map();
+  microTrivia.initHonoursTableFilter(doc, { fetch: mockFetch, cache });
+
+  return {
+    allBtn,
+    spainBtn,
+    brazilBtn,
+    tbody,
+    countEl,
+    totalEl,
+    loadMoreBtn,
+    loadMoreWrap,
+    getFetchCalls: () => fetchCalls,
+    getFragmentCount: () => fragmentCount,
+  };
+}
+
+async function runProgressiveHonoursTests() {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  // Build 130 synthetic winners: 75 Spain, 55 Brazil
+  const syntheticShard = [];
+  for (let i = 1; i <= 75; i += 1) {
+    syntheticShard.push({
+      n: `Spanish Legend ${i}`,
+      nat: 'Spain',
+      natEs: 'España',
+      c: ['Real Madrid', 'Barcelona'],
+      h: i === 1 ? 'uwb' : 'uw',
+    });
+  }
+  for (let i = 1; i <= 55; i += 1) {
+    syntheticShard.push({
+      n: `Brazilian Legend ${i}`,
+      nat: 'Brazil',
+      natEs: 'Brasil',
+      c: ['AC Milan'],
+      h: 'u',
+    });
+  }
+
+  // 7a. English hub: Load More appends next 50 via DocumentFragment, caches shard, filters Spain in batches of 50
+  {
+    const env = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: syntheticShard,
+      staticCount: 50,
+    });
+    assert.equal(env.getFetchCalls(), 0, 'Shard must not be fetched before first interaction');
+
+    env.loadMoreBtn.click();
+    await flush();
+    assert.equal(env.getFetchCalls(), 1, 'Shard fetched once on first Load More');
+    assert.equal(env.tbody.children.length, 100);
+    assert.equal(env.countEl.textContent, '100');
+    assert.equal(env.totalEl.textContent, '130');
+    assert.equal(env.loadMoreBtn.textContent, 'Show 30 more');
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), false);
+    assert.ok(env.getFragmentCount() >= 1, 'Expected DocumentFragment batching');
+
+    // Second Load More shows remaining 30 and hides button without re-fetching
+    env.loadMoreBtn.click();
+    await flush();
+    assert.equal(env.getFetchCalls(), 1, 'Cached shard reused without second network fetch');
+    assert.equal(env.tbody.children.length, 130);
+    assert.equal(env.countEl.textContent, '130');
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), true);
+
+    // Clicking Spain chip resets window to 50 / 75 with proper aria-pressed and localized EN cells
+    env.spainBtn.click();
+    await flush();
+    assert.equal(env.getFetchCalls(), 1);
+    assertChipState(env.spainBtn, true, 'Spain chip active');
+    assertChipState(env.allBtn, false, 'ALL chip inactive');
+    assert.equal(env.tbody.children.length, 50);
+    assert.equal(env.countEl.textContent, '50');
+    assert.equal(env.totalEl.textContent, '75');
+    assert.equal(env.loadMoreBtn.textContent, 'Show 25 more');
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), false);
+    const firstRowCells = env.tbody.children[0].children;
+    assert.equal(firstRowCells[0].textContent, '#1');
+    assert.equal(firstRowCells[1].textContent, 'Spanish Legend 1');
+    assert.equal(firstRowCells[2].textContent, 'Spain');
+    assert.equal(firstRowCells[3].textContent, 'Real Madrid, Barcelona');
+    assert.equal(firstRowCells[4].textContent, "UCL · World Cup · Ballon d'Or");
+
+    // Load remaining 25 Spanish winners
+    env.loadMoreBtn.click();
+    await flush();
+    assert.equal(env.tbody.children.length, 75);
+    assert.equal(env.countEl.textContent, '75');
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), true);
+  }
+
+  // 7b. Spanish hub: renders natEs, Spanish honour tags, and "Mostrar N más"
+  {
+    const env = createProgressiveHonoursEnv({
+      lang: 'es',
+      shardItems: syntheticShard,
+      staticCount: 50,
+    });
+    env.spainBtn.click();
+    await flush();
+    assert.equal(env.tbody.children.length, 50);
+    assert.equal(env.loadMoreBtn.textContent, 'Mostrar 25 más');
+    const firstRowCells = env.tbody.children[0].children;
+    assert.equal(firstRowCells[2].textContent, 'España');
+    assert.equal(firstRowCells[4].textContent, 'UCL · Mundial · Balón de Oro');
+  }
+
+  // 7c. Offline / network fetch failure falls back cleanly to filtering the 50 static rows
+  {
+    const env = createProgressiveHonoursEnv({
+      lang: 'en',
+      shardItems: syntheticShard,
+      staticCount: 50,
+      fetchImpl: async () => {
+        throw new Error('Network offline');
+      },
+    });
+
+    env.spainBtn.click();
+    await flush();
+    assertChipState(env.spainBtn, true, 'Spain active offline');
+    assert.equal(env.countEl.textContent, '25', 'Filters 25 matching static rows offline');
+    assert.equal(env.totalEl.textContent, '25');
+    assert.equal(env.loadMoreWrap.classList.contains('hidden'), true);
+    const visibleStatic = env.tbody.children.filter((r) => !r.classList.contains('hidden'));
+    assert.equal(visibleStatic.length, 25);
+
+    // Switching back to ALL restores all 50 static rows offline without throwing
+    env.allBtn.click();
+    await flush();
+    assert.equal(env.countEl.textContent, '50');
+    assert.equal(env.totalEl.textContent, '50');
+  }
+}
+
+runProgressiveHonoursTests()
+  .then(() => {
+    console.log('✓ test_entity_micro_trivia.js passed');
+  })
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });
