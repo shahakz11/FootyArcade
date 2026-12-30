@@ -8,6 +8,11 @@
   font-family: var(--fa-font-mono);
 }
 
+.fa-lm-hub-count,
+.fa-lm-card-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .fa-lm-hub-icon,
 .fa-lm-hub-cta,
 .fa-lm-mode-btn {
