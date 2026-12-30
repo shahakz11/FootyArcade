@@ -2446,6 +2446,258 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
                 self.assert_no_page_errors(guard, f"web push subscribe & unsubscribe ({lang})")
 
+    def test_web_push_http_500_cleanup_rollback_and_retry_recovery_en_es_pt(self):
+        """HTTP 500 on /api/push/subscribe cleans up created subscriptions, rolls back reminder time, and recovers via #fa-push-retry-btn across EN/ES/PT."""
+        test_endpoint = "https://fcm.googleapis.com/fcm/send/e2e-test-sub-500"
+        test_p256dh = "BTestP256dhKeyValue1234567890"
+        test_auth = "TestAuthSecret1234"
+        test_vapid_key = "BEJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI"
+        push_stub_script = f"""
+        (() => {{
+            window.__FA_VAPID_PUBLIC_KEY__ = {json.dumps(test_vapid_key)};
+            let currentPermission = 'default';
+            let activeSub = null;
+            const stubState = (window.__faPushE2E = {{
+                requestPermissionCalls: 0,
+                subscribeCalls: 0,
+                unsubscribeCalls: 0,
+            }});
+            if (typeof window.PushManager === 'undefined') {{
+                window.PushManager = function PushManager() {{}};
+            }}
+            const FakeNotification = function Notification() {{}};
+            Object.defineProperty(FakeNotification, 'permission', {{
+                configurable: true,
+                get: () => currentPermission,
+            }});
+            FakeNotification.requestPermission = () => {{
+                stubState.requestPermissionCalls += 1;
+                currentPermission = 'granted';
+                return Promise.resolve('granted');
+            }};
+            Object.defineProperty(window, 'Notification', {{
+                configurable: true,
+                writable: true,
+                value: FakeNotification,
+            }});
+            const fakePushManager = {{
+                getSubscription: () => Promise.resolve(activeSub),
+                subscribe: () => {{
+                    stubState.subscribeCalls += 1;
+                    activeSub = {{
+                        endpoint: {json.dumps(test_endpoint)},
+                        toJSON: () => ({{
+                            endpoint: {json.dumps(test_endpoint)},
+                            keys: {{
+                                p256dh: {json.dumps(test_p256dh)},
+                                auth: {json.dumps(test_auth)},
+                            }},
+                        }}),
+                        unsubscribe: () => {{
+                            stubState.unsubscribeCalls += 1;
+                            activeSub = null;
+                            return Promise.resolve(true);
+                        }},
+                    }};
+                    return Promise.resolve(activeSub);
+                }},
+            }};
+            const fakeReg = {{ pushManager: fakePushManager }};
+            Object.defineProperty(navigator, 'serviceWorker', {{
+                configurable: true,
+                value: {{
+                    controller: null,
+                    register: () => Promise.resolve(fakeReg),
+                    getRegistration: () => Promise.resolve(fakeReg),
+                    ready: Promise.resolve(fakeReg),
+                    addEventListener: () => {{}},
+                    removeEventListener: () => {{}},
+                }},
+            }});
+        }})();
+        """
+
+        cases = (
+            (
+                "en",
+                "/games/played_with.html",
+                "Server could not save reminder. Retry.",
+                "Daily push active for",
+                "07:30 PM",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "Error del servidor. Reintenta.",
+                "Aviso diario activo a las",
+                "19:30",
+            ),
+            (
+                "pt",
+                "/pt/games/played_with.html",
+                "O servidor não salvou o horário. Tente novamente.",
+                "Push diário ativo às",
+                "19:30",
+            ),
+        )
+        for (
+            lang,
+            route,
+            expected_api_error,
+            expected_active_fragment,
+            expected_updated_display,
+        ) in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self.open_isolated_page(
+                    viewport={"width": 1280, "height": 860},
+                    accept_downloads=True,
+                    allowed_http_errors=[(500, "/api/push/subscribe")],
+                    allowed_console_errors=["status of 500"],
+                )
+                subscribe_state = {"status": 500}
+                subscribe_requests: list[dict] = []
+
+                def _handle_config(route_obj):
+                    route_obj.fulfill(
+                        status=200,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps({"ok": True, "vapidPublicKey": test_vapid_key}),
+                    )
+
+                def _handle_subscribe(route_obj):
+                    status = subscribe_state["status"]
+                    subscribe_requests.append(
+                        {
+                            "method": route_obj.request.method,
+                            "status": status,
+                            "payload": route_obj.request.post_data_json,
+                        }
+                    )
+                    body = {"ok": True} if status == 200 else {"ok": False, "error": "server_error"}
+                    route_obj.fulfill(
+                        status=status,
+                        content_type="application/json; charset=utf-8",
+                        body=json.dumps(body),
+                    )
+
+                page.route("**/api/push/config", _handle_config)
+                page.route("**/api/push/subscribe", _handle_subscribe)
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                page.add_init_script(push_stub_script)
+                page.goto(self.url_for(route), wait_until="networkidle")
+
+                page.locator("#fa-settings-btn").click()
+                page.locator("#fa-settings-modal").wait_for(state="visible", timeout=5000)
+
+                push_toggle = page.locator("#fa-toggle-push-reminders")
+                status_bar = page.locator("#fa-push-status-bar")
+                retry_btn = page.locator("#fa-push-retry-btn")
+                time_input = page.locator("#fa-reminder-time-input")
+                gcal_btn = page.locator("#fa-reminder-gcal-btn")
+
+                push_toggle.wait_for(state="visible", timeout=5000)
+                self.assertEqual(time_input.input_value(), "09:00")
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+
+                # 1. Initial enable hits HTTP 500 -> cleanupCreatedSubscription calls unsubscribe() once
+                push_toggle.click()
+                retry_btn.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => !document.getElementById('fa-toggle-push-reminders')?.hasAttribute('aria-busy')",
+                    timeout=5000,
+                )
+
+                self.assertEqual(push_toggle.get_attribute("aria-checked"), "false")
+                self.assertIn("is-error", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_api_error, status_bar.inner_text().strip())
+                self.assertTrue(retry_btn.is_visible())
+
+                stub_after_500 = page.evaluate("() => window.__faPushE2E")
+                self.assertEqual(stub_after_500["subscribeCalls"], 1)
+                self.assertEqual(stub_after_500["unsubscribeCalls"], 1)
+                self.assertEqual(len(subscribe_requests), 1)
+                self.assertEqual(subscribe_requests[0]["status"], 500)
+
+                # 2. Switch stub to HTTP 200 and retry enable via #fa-push-retry-btn
+                subscribe_state["status"] = 200
+                retry_btn.click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-toggle-push-reminders')?.getAttribute('aria-checked') === 'true'"
+                    " && !document.getElementById('fa-toggle-push-reminders')?.hasAttribute('aria-busy')",
+                    timeout=5000,
+                )
+                self.assertIn("is-active", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_active_fragment, status_bar.inner_text().strip())
+                self.assertEqual(retry_btn.count(), 0)
+
+                stub_after_retry_enable = page.evaluate("() => window.__faPushE2E")
+                self.assertEqual(stub_after_retry_enable["subscribeCalls"], 2)
+                self.assertEqual(stub_after_retry_enable["unsubscribeCalls"], 1)
+                prefs_after_enable = page.evaluate(
+                    "() => JSON.parse(localStorage.getItem('footy_v2_reminder_prefs') || 'null')"
+                )
+                self.assertIsNotNone(prefs_after_enable)
+                self.assertTrue(prefs_after_enable.get("pushEnabled"))
+                self.assertEqual(prefs_after_enable.get("time"), "09:00")
+                gcal_href_before_update = gcal_btn.get_attribute("href") or ""
+                self.assertIn("T090000", gcal_href_before_update)
+
+                # 3. Switch stub back to HTTP 500 and change reminder time to 19:30 -> rollback to 09:00
+                subscribe_state["status"] = 500
+                time_input.fill("19:30")
+                retry_btn.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => document.getElementById('fa-reminder-time-input')?.value === '09:00'",
+                    timeout=5000,
+                )
+
+                self.assertEqual(time_input.input_value(), "09:00")
+                self.assertIn("T090000", gcal_btn.get_attribute("href") or "")
+                self.assertIn("is-error", status_bar.get_attribute("class") or "")
+                self.assertIn(expected_api_error, status_bar.inner_text().strip())
+                self.assertTrue(retry_btn.is_visible())
+
+                prefs_after_rollback = page.evaluate(
+                    "() => JSON.parse(localStorage.getItem('footy_v2_reminder_prefs') || 'null')"
+                )
+                self.assertEqual(prefs_after_rollback.get("time"), "09:00")
+                self.assertTrue(prefs_after_rollback.get("pushEnabled"))
+                self.assertEqual(
+                    page.evaluate("() => window.__faPushE2E.unsubscribeCalls"),
+                    1,
+                    f"[{lang}] Schedule update HTTP 500 must not unsubscribe an existing PushSubscription",
+                )
+                self.assertEqual(len(subscribe_requests), 3)
+                self.assertEqual(subscribe_requests[2]["payload"]["time"], "19:30")
+
+                # 4. Switch stub to HTTP 200 and retry schedule update via #fa-push-retry-btn
+                subscribe_state["status"] = 200
+                retry_btn.click()
+                page.wait_for_function(
+                    "() => document.getElementById('fa-push-status-bar')?.classList.contains('is-active')",
+                    timeout=5000,
+                )
+
+                self.assertEqual(time_input.input_value(), "19:30")
+                self.assertIn("T193000", gcal_btn.get_attribute("href") or "")
+                self.assertEqual(retry_btn.count(), 0)
+                status_text_after_commit = status_bar.inner_text().strip()
+                self.assertIn(expected_active_fragment, status_text_after_commit)
+                self.assertIn(expected_updated_display, status_text_after_commit)
+
+                prefs_after_commit = page.evaluate(
+                    "() => JSON.parse(localStorage.getItem('footy_v2_reminder_prefs') || 'null')"
+                )
+                self.assertEqual(prefs_after_commit.get("time"), "19:30")
+                self.assertTrue(prefs_after_commit.get("pushEnabled"))
+                self.assertEqual(len(subscribe_requests), 4)
+                self.assertEqual(subscribe_requests[3]["status"], 200)
+                self.assertEqual(subscribe_requests[3]["payload"]["time"], "19:30")
+
+                self.assert_no_page_errors(
+                    guard, f"web push HTTP 500 cleanup, rollback & retry ({lang})"
+                )
+
     def test_web_push_permission_denied_renders_blocked_guidance_without_network_en_and_es(self):
         """When Notification.permission === 'denied', #fa-push-status-bar shows localized blocked guidance and sends zero push API requests."""
         denied_stub_script = """

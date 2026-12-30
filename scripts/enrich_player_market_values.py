@@ -397,6 +397,35 @@ def _load_local_transfermarkt_player_ids(base_dir):
     return by_id, by_name_nat_pos, by_name_nat, by_name
 
 
+def _load_verified_stats_peak_market_values(base_dir):
+    """Loads verified Transfermarkt peak_market_value keyed strictly by numeric player_id from player_career_stats_summary.json."""
+    stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
+    out = {}
+    if not os.path.exists(stats_path):
+        return out
+    try:
+        with open(stats_path, encoding="utf-8") as f:
+            stats_data = json.load(f)
+        for pid_str, prof in (stats_data.get("profiles") or {}).items():
+            if not isinstance(prof, dict):
+                continue
+            pid = normalize_entity_id(prof.get("player_id", pid_str))
+            if not is_numeric_entity_id(pid):
+                continue
+            raw_pmv = prof.get("peak_market_value")
+            if raw_pmv is None:
+                continue
+            try:
+                pmv_int = int(float(raw_pmv))
+            except (TypeError, ValueError):
+                continue
+            if pmv_int > 0:
+                out[pid] = pmv_int
+    except Exception:
+        pass
+    return out
+
+
 def _load_wikidata_metadata_cache(base_dir):
     """Loads cached CC0 Wikidata P2446 (Transfermarkt player_id) metadata keyed strictly by numeric ID."""
     cache_path = os.path.join(base_dir, "data", "wikidata_player_metadata_cache.json")
@@ -861,6 +890,7 @@ def attach_homonym_disambiguators(
     country_norms,
     metadata_overrides_by_id=None,
     extra_clubs_by_id=None,
+    existing_disambig_by_id=None,
 ):
     """
     Computes a concise, distinct 'Disambiguator' string (explicit override, then most prominent
@@ -871,6 +901,7 @@ def attach_homonym_disambiguators(
     """
     metadata_overrides_by_id = metadata_overrides_by_id or {}
     extra_clubs_by_id = extra_clubs_by_id or {}
+    existing_disambig_by_id = existing_disambig_by_id or {}
     for p in players:
         p.pop("Disambiguator", None)
 
@@ -938,6 +969,17 @@ def attach_homonym_disambiguators(
                         used_labels.add(normalize_name(c))
                         break
             if not chosen:
+                prev_disambig = collapse_whitespace(
+                    str(existing_disambig_by_id.get(str(pid)) or "")
+                )
+                if (
+                    prev_disambig
+                    and not prev_disambig.startswith("#")
+                    and normalize_name(prev_disambig) not in used_labels
+                ):
+                    chosen = prev_disambig
+                    used_labels.add(normalize_name(chosen))
+            if not chosen:
                 fallback = f"#{pid}"
                 chosen = fallback
                 used_labels.add(normalize_name(chosen))
@@ -986,7 +1028,8 @@ def main(argv=None):
         else None
     )
 
-    market_val_by_id = {}  # strict player_id -> authoritative valuation
+    market_val_by_id = {}  # strict player_id -> autocomplete ranking weight (MarketValue)
+    verified_peak_mv_by_id = {}  # strict numeric player_id -> verified Transfermarkt peak_market_value
     nat_lookup_by_name_pos = {}  # (norm_name, norm_pos) -> set of canonical nationalities
     nat_lookup_by_name = {}  # norm_name -> set of canonical nationalities
 
@@ -1024,6 +1067,8 @@ def main(argv=None):
 
             if is_numeric_entity_id(pid) and val > market_val_by_id.get(pid, 0):
                 market_val_by_id[pid] = int(val)
+            if is_numeric_entity_id(pid) and val1 > verified_peak_mv_by_id.get(pid, 0):
+                verified_peak_mv_by_id[pid] = int(val1)
 
             canon_nat = (
                 normalize_nationality(str(row["country_of_citizenship"]))
@@ -1145,6 +1190,12 @@ def main(argv=None):
     club_mv_by_norm, pkl_clubs_by_id = _load_club_prominence_and_pkl_clubs(base_dir)
     print(f"Loaded {len(local_by_id):,} authoritative local Transfermarkt player IDs.")
 
+    # Load verified Transfermarkt peak_market_value strictly from player_career_stats_summary.json
+    # (authoritative whenever present so peak_market_value never exceeds verified stats summary)
+    stats_peak_mv_by_id = _load_verified_stats_peak_market_values(base_dir)
+    for pid, pmv_int in stats_peak_mv_by_id.items():
+        verified_peak_mv_by_id[pid] = pmv_int
+
     for pid, lrec in local_by_id.items():
         if lrec["MarketValue"] > market_val_by_id.get(pid, 0):
             market_val_by_id[pid] = int(lrec["MarketValue"])
@@ -1213,6 +1264,12 @@ def main(argv=None):
         if known_al:
             extra_aliases.extend(known_al)
 
+        verified_pmv = (
+            int(verified_peak_mv_by_id[pid])
+            if is_numeric_entity_id(pid) and verified_peak_mv_by_id.get(pid, 0) > 0
+            else None
+        )
+
         if pid_key not in players_by_id:
             rec = {
                 "player_id": pid,
@@ -1220,6 +1277,8 @@ def main(argv=None):
                 "Nationality": nat,
                 "Position": macro_pos,
                 "MarketValue": val_int,
+                "autocomplete_weight": val_int,
+                "peak_market_value": verified_pmv,
             }
             merged_al = _merge_alias_lists([], extra_aliases, rec["Name"])
             if merged_al:
@@ -1265,6 +1324,13 @@ def main(argv=None):
                     and macro_pos != "Player"
                 ):
                     existing["Position"] = macro_pos
+            existing["autocomplete_weight"] = existing["MarketValue"]
+            existing["peak_market_value"] = (
+                int(verified_peak_mv_by_id[existing["player_id"]])
+                if is_numeric_entity_id(existing["player_id"])
+                and verified_peak_mv_by_id.get(existing["player_id"], 0) > 0
+                else None
+            )
             if not existing["Nationality"] and nat:
                 existing["Nationality"] = nat
             if (
@@ -1732,8 +1798,24 @@ def main(argv=None):
         print(f"Sanitized {sanitized} cloned high-tier homonym valuation(s).")
 
     clean_players = list(players_by_id.values())
+    for p in clean_players:
+        weight = int(p.get("MarketValue") or 0)
+        p["MarketValue"] = weight
+        p["autocomplete_weight"] = weight
+        pid = p.get("player_id")
+        p["peak_market_value"] = (
+            int(verified_peak_mv_by_id[pid])
+            if is_numeric_entity_id(pid) and verified_peak_mv_by_id.get(pid, 0) > 0
+            else None
+        )
 
     # 4f. Attach concise, distinct club disambiguators ONLY to colliding (Name, Nationality, Position) groups
+    existing_disambig_by_id = {}
+    for p in existing_players:
+        ep = normalize_entity_id(p.get("player_id"))
+        ed = collapse_whitespace(str(p.get("Disambiguator") or ""))
+        if ep is not None and ed and not ed.startswith("#"):
+            existing_disambig_by_id[str(ep)] = ed
     extra_clubs_by_id = _load_extra_clubs_by_id(base_dir, hist_careers=hist_careers)
     disambig_groups = attach_homonym_disambiguators(
         clean_players,
@@ -1742,10 +1824,13 @@ def main(argv=None):
         country_norms=country_norms,
         metadata_overrides_by_id=metadata_overrides_by_id,
         extra_clubs_by_id=extra_clubs_by_id,
+        existing_disambig_by_id=existing_disambig_by_id,
     )
     print(f"Attached distinct disambiguators to {disambig_groups} colliding homonym group(s).")
 
-    clean_players.sort(key=lambda x: (-x["MarketValue"], x["Name"].lower(), str(x["player_id"])))
+    clean_players.sort(
+        key=lambda x: (-x["autocomplete_weight"], x["Name"].lower(), str(x["player_id"]))
+    )
 
     enriched_count = sum(1 for p in clean_players if p["MarketValue"] > 0)
     tm_count = sum(1 for p in clean_players if is_numeric_entity_id(p["player_id"]))

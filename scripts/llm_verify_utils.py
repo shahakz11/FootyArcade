@@ -1201,6 +1201,40 @@ def load_career_stats_profiles_lookup(stats_path=None):
     return {"by_id": by_id, "by_name": by_name}
 
 
+def _lookup_career_stats_profile(catalog_entry, canonical_name="", career_stats_lookup=None):
+    """Resolves a player's verified career stats profile strictly by player_id (or non-conflicting name)."""
+    lookup = (
+        career_stats_lookup
+        if isinstance(career_stats_lookup, dict)
+        else load_career_stats_profiles_lookup()
+    )
+    by_id = lookup.get("by_id") if isinstance(lookup.get("by_id"), dict) else {}
+    by_name = lookup.get("by_name") if isinstance(lookup.get("by_name"), dict) else {}
+
+    prof = None
+    cand_pid_str = ""
+    if isinstance(catalog_entry, dict):
+        raw_pid = catalog_entry.get("player_id")
+        if raw_pid is None:
+            raw_pid = catalog_entry.get("id")
+        if raw_pid is not None and str(raw_pid).strip():
+            cand_pid_str = str(raw_pid).strip()
+            prof = by_id.get(cand_pid_str)
+
+    if prof is None:
+        lookup_name = canonical_name or (
+            catalog_entry.get("Name", "") if isinstance(catalog_entry, dict) else ""
+        )
+        norm_name = _normalize_pool_key(lookup_name)
+        if norm_name:
+            name_prof = by_name.get(norm_name)
+            if isinstance(name_prof, dict):
+                prof_pid = name_prof.get("player_id")
+                if not cand_pid_str or prof_pid is None or str(prof_pid).strip() == cand_pid_str:
+                    prof = name_prof
+    return prof
+
+
 def evaluate_anyone_but_numeric_cutoffs(
     criteria_text,
     catalog_entry,
@@ -1210,67 +1244,64 @@ def evaluate_anyone_but_numeric_cutoffs(
     """
     Shared numeric cutoff filter for Anyone But tables.
     Enforces:
-      - MarketValue >= min_market_value (from all_players.json catalog_entry)
+      - verified peak_market_value >= min_market_value (from data/player_career_stats_summary.json
+        or catalog_entry['peak_market_value']; never synthetic catalog MarketValue / autocomplete_weight)
       - overall.total_goals >= min_career_goals (from data/player_career_stats_summary.json)
 
     Returns (decision, reason) where decision is:
       - 'pass': candidate satisfies all detected numeric cutoffs
       - 'reject': candidate violates a numeric cutoff (must NOT be appended or routed)
-      - 'review': career-goal candidate is absent from data/player_career_stats_summary.json
-                  and must be routed to human review instead of auto-appended
+      - 'review': candidate lacks a verified peak_market_value or career-goals profile in
+                  data/player_career_stats_summary.json and must be routed to human review
     """
     cutoffs = parse_anyone_but_numeric_cutoffs(criteria_text)
     min_val = cutoffs["min_market_value"]
     min_goals = cutoffs["min_career_goals"]
 
-    if min_val > 0 and isinstance(catalog_entry, dict):
-        raw_mv = catalog_entry.get("MarketValue", 0)
-        try:
-            mv = float(raw_mv or 0)
-        except (TypeError, ValueError):
-            mv = 0.0
-        if mv < min_val:
+    prof = None
+    if min_val > 0 or min_goals > 0:
+        prof = _lookup_career_stats_profile(
+            catalog_entry,
+            canonical_name=canonical_name,
+            career_stats_lookup=career_stats_lookup,
+        )
+
+    if min_val > 0:
+        verified_pmv = None
+        if isinstance(prof, dict) and prof.get("peak_market_value") is not None:
+            try:
+                val = float(prof.get("peak_market_value"))
+                if val > 0:
+                    verified_pmv = val
+            except (TypeError, ValueError):
+                verified_pmv = None
+        if (
+            verified_pmv is None
+            and isinstance(catalog_entry, dict)
+            and catalog_entry.get("peak_market_value") is not None
+        ):
+            try:
+                val = float(catalog_entry.get("peak_market_value"))
+                if val > 0:
+                    verified_pmv = val
+            except (TypeError, ValueError):
+                verified_pmv = None
+
+        if verified_pmv is None:
+            return (
+                "review",
+                f"Candidate lacks a verified peak_market_value profile in "
+                f"data/player_career_stats_summary.json — cannot verify "
+                f"€{min_val / 1_000_000:g}M cutoff automatically; requires human review.",
+            )
+        if verified_pmv < min_val:
             return (
                 "reject",
-                f"Peak market value €{mv / 1_000_000:.2f}M is below required "
+                f"Verified peak market value €{verified_pmv / 1_000_000:.2f}M is below required "
                 f"€{min_val / 1_000_000:g}M cutoff",
             )
 
     if min_goals > 0:
-        lookup = (
-            career_stats_lookup
-            if isinstance(career_stats_lookup, dict)
-            else load_career_stats_profiles_lookup()
-        )
-        by_id = lookup.get("by_id") if isinstance(lookup.get("by_id"), dict) else {}
-        by_name = lookup.get("by_name") if isinstance(lookup.get("by_name"), dict) else {}
-
-        prof = None
-        cand_pid_str = ""
-        if isinstance(catalog_entry, dict):
-            raw_pid = catalog_entry.get("player_id")
-            if raw_pid is None:
-                raw_pid = catalog_entry.get("id")
-            if raw_pid is not None and str(raw_pid).strip():
-                cand_pid_str = str(raw_pid).strip()
-                prof = by_id.get(cand_pid_str)
-
-        if prof is None:
-            lookup_name = canonical_name or (
-                catalog_entry.get("Name", "") if isinstance(catalog_entry, dict) else ""
-            )
-            norm_name = _normalize_pool_key(lookup_name)
-            if norm_name:
-                name_prof = by_name.get(norm_name)
-                if isinstance(name_prof, dict):
-                    prof_pid = name_prof.get("player_id")
-                    if (
-                        not cand_pid_str
-                        or prof_pid is None
-                        or str(prof_pid).strip() == cand_pid_str
-                    ):
-                        prof = name_prof
-
         if not isinstance(prof, dict):
             return (
                 "review",
