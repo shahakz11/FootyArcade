@@ -23,6 +23,9 @@ class TestLocaleRegistryAndTemplates(unittest.TestCase):
             self.assertIn("htmlLang", cfg)
             self.assertIn("ogLocale", cfg)
             self.assertIn("activeGames", cfg)
+            self.assertIn(cfg.get("dir"), ("ltr", "rtl"), f"Locale {code} must declare dir ltr|rtl")
+            if code in ("en", "es", "pt"):
+                self.assertEqual(cfg.get("dir"), "ltr")
             cat = i18n_locale.load_locale_catalog(code)
             self.assertIn("runtime", cat)
             self.assertIn("templates", cat)
@@ -114,6 +117,50 @@ class TestLocaleRegistryAndTemplates(unittest.TestCase):
         self.assertLessEqual(len(llms_txt.encode("utf-8")), 10240)
         self.assertIn("| **Artilheiros** | 6 Vidas |", llms_txt)
         self.assertIn("| **Mais ou Menos** | 5 Vidas |", llms_txt)
+
+    def test_unified_glossaries_retire_legacy_files_and_cover_all_230_nations(self):
+        import json
+
+        for legacy in ("i18n_es_glossary.json", "i18n_pt_glossary.json"):
+            self.assertFalse(
+                os.path.exists(os.path.join(ROOT_DIR, "data", legacy)),
+                f"Legacy glossary data/{legacy} must be retired",
+            )
+
+        with open(
+            os.path.join(ROOT_DIR, "data", "nationality_taxonomy.json"), encoding="utf-8"
+        ) as f:
+            taxonomy = json.load(f)
+        nations = taxonomy["nations"]
+        self.assertEqual(len(nations), 230)
+
+        for loc in ("es", "pt"):
+            glossary = i18n_locale.load_locale_glossary(loc)
+            for required_section in (
+                "anyone_but_patterns",
+                "demonyms_en_to_locale",
+                "match_round_patterns",
+                "demonyms_by_country",
+            ):
+                self.assertTrue(
+                    glossary.get(required_section),
+                    f"data/i18n/{loc}.json missing glossary.{required_section}",
+                )
+            maps = i18n_locale.get_glossary_maps(loc)
+            nats = maps["nationalities"]
+            dems = maps["demonyms_by_country"]
+            missing_nats = [n["canonical_name"] for n in nations if n["canonical_name"] not in nats]
+            missing_dems = [n["canonical_name"] for n in nations if n["canonical_name"] not in dems]
+            self.assertEqual(
+                missing_nats,
+                [],
+                f"Missing {len(missing_nats)} country names in data/i18n/{loc}.json: {missing_nats[:10]}",
+            )
+            self.assertEqual(
+                missing_dems,
+                [],
+                f"Missing {len(missing_dems)} demonyms in data/i18n/{loc}.json: {missing_dems[:10]}",
+            )
 
 
 if __name__ == "__main__":

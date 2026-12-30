@@ -1,7 +1,12 @@
 // Playmaker Stateless Daily Web Push Reminders Worker (Cloudflare Workers + D1 + 15-min Cron)
 // Zero-PII design: stores only anonymous push endpoint, keys, local HH:MM, IANA timezone, and locale.
 
-import { base64UrlDecode, sendWebPushNotification } from './vapid.js';
+import {
+  base64UrlDecode,
+  createVapidContext,
+  DEFAULT_PUSH_TIMEOUT_MS,
+  sendWebPushNotification,
+} from './vapid.js';
 
 const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,7 +25,8 @@ const ALLOWED_PUSH_HOST_SUFFIXES = [
   '.notify.windows.com',
 ];
 
-export const MAX_DISPATCHES_PER_TICK = 40;
+export const MAX_DISPATCHES_PER_TICK = 20;
+export const DISPATCH_CONCURRENCY = 5;
 export const CATCHUP_WINDOW_MINUTES = 90;
 export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 20;
 export const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -43,7 +49,80 @@ export function resetRateLimitStore() {
   _rateLimitStore.clear();
 }
 
-export function isValidTimeZone(tz) {
+function createLocalTimeFormatter(timeZone) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatPartsWithFormatter(formatter, date) {
+  const parts = formatter.formatToParts(date);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hour = map.hour === '24' ? '00' : map.hour || '00';
+  const minute = map.minute || '00';
+  return {
+    hhmm: `${hour}:${minute}`,
+    dateKey: `${map.year}-${map.month}-${map.day}`,
+    minutesOfDay: Number(hour) * 60 + Number(minute),
+  };
+}
+
+export function createTimeZoneCache(nowDate = null) {
+  const validByTz = new Map();
+  const formatterByTz = new Map();
+  const localPartsByKey = new Map();
+
+  function isValid(tz) {
+    if (typeof tz !== 'string' || !tz.trim() || tz.length > 80) return false;
+    const clean = tz.trim();
+    if (validByTz.has(clean)) return validByTz.get(clean);
+    try {
+      const formatter = createLocalTimeFormatter(clean);
+      validByTz.set(clean, true);
+      formatterByTz.set(clean, formatter);
+      return true;
+    } catch {
+      validByTz.set(clean, false);
+      return false;
+    }
+  }
+
+  function getLocalParts(date, tz) {
+    const d = date instanceof Date ? date : new Date(date);
+    const clean = String(tz || '').trim();
+    const cacheKey = `${clean}|${d.getTime()}`;
+    if (localPartsByKey.has(cacheKey)) {
+      return localPartsByKey.get(cacheKey);
+    }
+    let formatter = formatterByTz.get(clean);
+    if (!formatter) {
+      formatter = createLocalTimeFormatter(clean);
+      formatterByTz.set(clean, formatter);
+      validByTz.set(clean, true);
+    }
+    const result = formatPartsWithFormatter(formatter, d);
+    localPartsByKey.set(cacheKey, result);
+    return result;
+  }
+
+  return {
+    nowDate,
+    isValid,
+    getLocalParts,
+  };
+}
+
+export function isValidTimeZone(tz, timeZoneCache = null) {
+  if (timeZoneCache) return timeZoneCache.isValid(tz);
   if (typeof tz !== 'string' || !tz.trim() || tz.length > 80) return false;
   try {
     new Intl.DateTimeFormat('en-GB', { timeZone: tz.trim() });
@@ -124,28 +203,11 @@ export async function subscriptionStorageKey(endpoint) {
   return `${SUB_PREFIX}${hex}`;
 }
 
-export function getLocalTimeParts(date, timeZone) {
+export function getLocalTimeParts(date, timeZone, timeZoneCache = null) {
+  if (timeZoneCache) return timeZoneCache.getLocalParts(date, timeZone);
   const d = date instanceof Date ? date : new Date(date);
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d);
-  const map = {};
-  for (const p of parts) {
-    if (p.type !== 'literal') map[p.type] = p.value;
-  }
-  const hour = map.hour === '24' ? '00' : map.hour || '00';
-  const minute = map.minute || '00';
-  return {
-    hhmm: `${hour}:${minute}`,
-    dateKey: `${map.year}-${map.month}-${map.day}`,
-    minutesOfDay: Number(hour) * 60 + Number(minute),
-  };
+  const formatter = createLocalTimeFormatter(String(timeZone || '').trim());
+  return formatPartsWithFormatter(formatter, d);
 }
 
 export function getUtcDateKey(date) {
@@ -167,8 +229,8 @@ function shiftDateKey(dateKey, deltaDays) {
   return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
 }
 
-function localPartsAsUtcMs(utcMs, timeZone) {
-  const parts = getLocalTimeParts(new Date(utcMs), timeZone);
+function localPartsAsUtcMs(utcMs, timeZone, timeZoneCache = null) {
+  const parts = getLocalTimeParts(new Date(utcMs), timeZone, timeZoneCache);
   const [y, m, d] = parts.dateKey.split('-').map(Number);
   const [h, min] = parts.hhmm.split(':').map(Number);
   return Date.UTC(y, m - 1, d, h, min, 0, 0);
@@ -181,7 +243,7 @@ function localPartsAsUtcMs(utcMs, timeZone) {
  * - DST fall-back (ambiguous local time): the earlier (first) occurrence.
  * - DST spring-forward (non-existent local time): the transition instant when local time jumps past HH:MM.
  */
-function resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone) {
+function resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone, timeZoneCache = null) {
   const [year, month, day] = dateKey.split('-').map(Number);
   const [targetH, targetM] = hhmm.split(':').map(Number);
   const targetLocalMs = Date.UTC(year, month - 1, day, targetH, targetM, 0, 0);
@@ -189,15 +251,15 @@ function resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone) {
   // Two-step fixed-point iteration converges on all standard days.
   let guess = targetLocalMs;
   for (let i = 0; i < 2; i += 1) {
-    const offset = localPartsAsUtcMs(guess, timeZone) - guess;
+    const offset = localPartsAsUtcMs(guess, timeZone, timeZoneCache) - guess;
     guess = targetLocalMs - offset;
   }
 
-  if (localPartsAsUtcMs(guess, timeZone) === targetLocalMs) {
+  if (localPartsAsUtcMs(guess, timeZone, timeZoneCache) === targetLocalMs) {
     // Check for DST fall-back (ambiguous time) and select the earlier occurrence.
     for (const shiftMs of [3_600_000, 1_800_000]) {
       const earlier = guess - shiftMs;
-      if (localPartsAsUtcMs(earlier, timeZone) === targetLocalMs) {
+      if (localPartsAsUtcMs(earlier, timeZone, timeZoneCache) === targetLocalMs) {
         return earlier;
       }
     }
@@ -210,7 +272,7 @@ function resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone) {
   let hiMin = Math.ceil((guess + 3 * 3_600_000) / 60_000);
   while (loMin < hiMin) {
     const midMin = Math.floor((loMin + hiMin) / 2);
-    if (localPartsAsUtcMs(midMin * 60_000, timeZone) >= targetLocalMs) {
+    if (localPartsAsUtcMs(midMin * 60_000, timeZone, timeZoneCache) >= targetLocalMs) {
       hiMin = midMin;
     } else {
       loMin = midMin + 1;
@@ -219,9 +281,9 @@ function resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone) {
   return loMin * 60_000;
 }
 
-function getDueInstantForLocalDate(dateKey, hhmm, timeZone) {
+function getDueInstantForLocalDate(dateKey, hhmm, timeZone, timeZoneCache = null) {
   const [year, month, day] = dateKey.split('-').map(Number);
-  const localUtcMs = resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone);
+  const localUtcMs = resolveLocalDateTimeToUtcMs(dateKey, hhmm, timeZone, timeZoneCache);
   // UTC+ early-morning guard: never fire a local date's reminder before 00:00 UTC of that date.
   const utcMidnightMs = Date.UTC(year, month - 1, day, 0, 0, 0, 0);
   const dueMs = Math.max(localUtcMs, utcMidnightMs);
@@ -240,15 +302,21 @@ export function computeNextDueAt({
   lastSentDate = null,
   lastPlayedUtcDate = null,
   windowMinutes = CATCHUP_WINDOW_MINUTES,
+  timeZoneCache = null,
 }) {
   const nowDate = now instanceof Date ? now : new Date(now);
   const nowMs = nowDate.getTime();
-  const todayLocal = getLocalTimeParts(nowDate, timeZone).dateKey;
+  const todayLocal = getLocalTimeParts(nowDate, timeZone, timeZoneCache).dateKey;
   const windowMs = Math.max(0, Number(windowMinutes) || 0) * 60_000;
 
   for (let deltaDays = -1; deltaDays <= 3; deltaDays += 1) {
     const candidateDate = shiftDateKey(todayLocal, deltaDays);
-    const { dueMs, dateKey, utcDate } = getDueInstantForLocalDate(candidateDate, time, timeZone);
+    const { dueMs, dateKey, utcDate } = getDueInstantForLocalDate(
+      candidateDate,
+      time,
+      timeZone,
+      timeZoneCache
+    );
 
     if (lastSentUtcDate) {
       if (lastSentUtcDate === utcDate) {
@@ -287,7 +355,8 @@ export function isDueInWindow(
   timeZone,
   lastSentUtcDate,
   windowMinutes = CATCHUP_WINDOW_MINUTES,
-  lastSentDate = null
+  lastSentDate = null,
+  timeZoneCache = null
 ) {
   const nowDate = now instanceof Date ? now : new Date(now);
   const utcDate = getUtcDateKey(nowDate);
@@ -296,7 +365,7 @@ export function isDueInWindow(
   }
   const [targetH, targetM] = recordTime.split(':').map(Number);
   const targetMinutes = targetH * 60 + targetM;
-  const current = getLocalTimeParts(nowDate, timeZone);
+  const current = getLocalTimeParts(nowDate, timeZone, timeZoneCache);
   const utcMinutesOfDay = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
 
   // UTC+ early-morning guard: if local calendar date is ahead of the active UTC puzzle day,
@@ -315,7 +384,7 @@ export function isDueInWindow(
       deltaMinutes = wrappedDelta;
       // Reminder belonged to the previous local/UTC date before midnight rollover
       const prevDate = new Date(nowDate.getTime() - (wrappedDelta + 1) * 60_000);
-      deliveryDateKey = getLocalTimeParts(prevDate, timeZone).dateKey;
+      deliveryDateKey = getLocalTimeParts(prevDate, timeZone, timeZoneCache).dateKey;
       deliveryUtcDate = getUtcDateKey(prevDate);
     } else {
       return { due: false, dateKey: current.dateKey, utcDate };
@@ -699,6 +768,19 @@ export async function handleScheduled(event, env, deps = {}) {
     Number.isFinite(Number(deps.windowMinutes)) && Number(deps.windowMinutes) >= 0
       ? Number(deps.windowMinutes)
       : CATCHUP_WINDOW_MINUTES;
+  const concurrency = Math.max(
+    1,
+    Math.min(
+      batchLimit,
+      Number.isFinite(Number(deps.concurrency)) && Number(deps.concurrency) > 0
+        ? Math.floor(Number(deps.concurrency))
+        : DISPATCH_CONCURRENCY
+    )
+  );
+  const pushTimeoutMs =
+    Number.isFinite(Number(deps.pushTimeoutMs)) && Number(deps.pushTimeoutMs) > 0
+      ? Number(deps.pushTimeoutMs)
+      : DEFAULT_PUSH_TIMEOUT_MS;
 
   const vapid = {
     subject: env?.VAPID_SUBJECT || 'mailto:support@playmaker.best',
@@ -719,10 +801,32 @@ export async function handleScheduled(event, env, deps = {}) {
     return stats;
   }
 
+  const timeZoneCache = createTimeZoneCache(now);
   const nowIso = now.toISOString();
   const currentUtcDate = getUtcDateKey(now);
-  const writeStatements = [];
+  const preDispatchStatements = [];
   const dueBatch = [];
+
+  const flushStatements = async (statements) => {
+    if (statements.length === 0) return;
+    try {
+      if (typeof env.PUSH_DB.batch === 'function') {
+        await env.PUSH_DB.batch(statements);
+      } else {
+        for (const stmt of statements) {
+          await stmt.run();
+        }
+      }
+    } catch (err) {
+      logger.error(
+        JSON.stringify({
+          event: 'push_db_checkpoint_error',
+          batch_size: statements.length,
+          error: err?.name || 'Error',
+        })
+      );
+    }
+  };
 
   const queryResult = await env.PUSH_DB.prepare(
     `SELECT endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale,
@@ -745,11 +849,11 @@ export async function handleScheduled(event, env, deps = {}) {
       !isValidPushEndpoint(row.endpoint) ||
       !isValidP256dh(row.p256dh) ||
       !isValidAuthSecret(row.auth) ||
-      !isValidTimeZone(row.time_zone) ||
+      !isValidTimeZone(row.time_zone, timeZoneCache) ||
       !HHMM_RE.test(row.time)
     ) {
       if (row?.endpoint_hash) {
-        writeStatements.push(
+        preDispatchStatements.push(
           env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
             row.endpoint_hash
           )
@@ -768,7 +872,8 @@ export async function handleScheduled(event, env, deps = {}) {
       row.time_zone,
       lastSentUtcDate,
       windowMinutes,
-      lastSentDate
+      lastSentDate,
+      timeZoneCache
     );
 
     let deliveryDateKey = check.dateKey;
@@ -778,7 +883,7 @@ export async function handleScheduled(event, env, deps = {}) {
     // Rows in retry backoff (consecutive_failures > 0) were already due when they failed;
     // honor their backoff next_due_at even if the original catch-up window has elapsed.
     if (!shouldDispatch && consecutiveFailures > 0) {
-      const localParts = getLocalTimeParts(now, row.time_zone);
+      const localParts = getLocalTimeParts(now, row.time_zone, timeZoneCache);
       const alreadySentToday = lastSentUtcDate
         ? lastSentUtcDate === currentUtcDate
         : Boolean(lastSentDate && lastSentDate === localParts.dateKey);
@@ -800,8 +905,9 @@ export async function handleScheduled(event, env, deps = {}) {
         lastSentDate,
         lastPlayedUtcDate: row.last_played_utc_date || null,
         windowMinutes,
+        timeZoneCache,
       });
-      writeStatements.push(
+      preDispatchStatements.push(
         env.PUSH_DB.prepare(
           'UPDATE push_subscriptions SET next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
         ).bind(normalizedNextDue, nowIso, row.endpoint_hash)
@@ -819,8 +925,9 @@ export async function handleScheduled(event, env, deps = {}) {
         lastSentDate,
         lastPlayedUtcDate: deliveryUtcDate,
         windowMinutes,
+        timeZoneCache,
       });
-      writeStatements.push(
+      preDispatchStatements.push(
         env.PUSH_DB.prepare(
           'UPDATE push_subscriptions SET consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
         ).bind(nextDueAfterPlay, nowIso, row.endpoint_hash)
@@ -837,57 +944,98 @@ export async function handleScheduled(event, env, deps = {}) {
     });
   }
 
-  for (const { row, dateKey, utcDate, consecutiveFailures } of dueBatch) {
-    const payload = buildNotificationPayload(row.locale);
-    stats.dispatched += 1;
+  await flushStatements(preDispatchStatements);
 
-    const scheduleFailureUpdate = (status, retryAfterSeconds, errorName = null) => {
-      const nextFailures = consecutiveFailures + 1;
-      const isPermanentClientError = PERMANENT_CLIENT_ERROR_STATUSES.has(status);
-      const shouldDelete =
-        nextFailures >= MAX_CONSECUTIVE_FAILURES ||
-        (isPermanentClientError && nextFailures >= MAX_PERMANENT_CLIENT_ERROR_FAILURES);
+  if (dueBatch.length === 0) {
+    return stats;
+  }
 
-      const logPayload = {
-        event: errorName ? 'push_dispatch_error' : 'push_dispatch_failed',
-        endpoint_hash: row.endpoint_hash,
-        status,
-        consecutive_failures: nextFailures,
-      };
-      if (errorName) logPayload.error = errorName;
-      logger.error(JSON.stringify(logPayload));
-      stats.failed += 1;
+  const vapidContext = createVapidContext({
+    ...vapid,
+    nowSec: Math.floor(now.getTime() / 1000),
+  });
+  const nowMs = now.getTime();
 
-      if (shouldDelete) {
-        writeStatements.push(
-          env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
-            row.endpoint_hash
-          )
-        );
-        stats.deleted += 1;
-      } else {
-        const backoffSec = computeFailureBackoffSeconds(nextFailures, retryAfterSeconds);
-        const backoffNextDue = new Date(now.getTime() + backoffSec * 1000).toISOString();
-        writeStatements.push(
-          env.PUSH_DB.prepare(
-            'UPDATE push_subscriptions SET consecutive_failures = ?, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-          ).bind(nextFailures, backoffNextDue, nowIso, row.endpoint_hash)
-        );
-      }
+  const scheduleFailureUpdate = (
+    statements,
+    row,
+    consecutiveFailures,
+    status,
+    retryAfterSeconds,
+    errorName = null
+  ) => {
+    const nextFailures = consecutiveFailures + 1;
+    const isPermanentClientError = PERMANENT_CLIENT_ERROR_STATUSES.has(status);
+    const shouldDelete =
+      nextFailures >= MAX_CONSECUTIVE_FAILURES ||
+      (isPermanentClientError && nextFailures >= MAX_PERMANENT_CLIENT_ERROR_FAILURES);
+
+    const logPayload = {
+      event: errorName ? 'push_dispatch_error' : 'push_dispatch_failed',
+      endpoint_hash: row.endpoint_hash,
+      status,
+      consecutive_failures: nextFailures,
     };
+    if (errorName) logPayload.error = errorName;
+    logger.error(JSON.stringify(logPayload));
+    stats.failed += 1;
 
-    try {
-      const result = await sendPush({
-        subscription: {
-          endpoint: row.endpoint,
-          keys: { p256dh: row.p256dh, auth: row.auth },
-        },
-        payload,
-        vapid,
-      });
+    if (shouldDelete) {
+      statements.push(
+        env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
+          row.endpoint_hash
+        )
+      );
+      stats.deleted += 1;
+    } else {
+      const backoffSec = computeFailureBackoffSeconds(nextFailures, retryAfterSeconds);
+      const backoffNextDue = new Date(nowMs + backoffSec * 1000).toISOString();
+      statements.push(
+        env.PUSH_DB.prepare(
+          'UPDATE push_subscriptions SET consecutive_failures = ?, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
+        ).bind(nextFailures, backoffNextDue, nowIso, row.endpoint_hash)
+      );
+    }
+  };
 
-      if (result && (result.status === 404 || result.status === 410)) {
-        writeStatements.push(
+  for (let i = 0; i < dueBatch.length; i += concurrency) {
+    const chunk = dueBatch.slice(i, i + concurrency);
+    const chunkResults = await Promise.all(
+      chunk.map(async ({ row, dateKey, utcDate, consecutiveFailures }) => {
+        const payload = buildNotificationPayload(row.locale);
+        stats.dispatched += 1;
+        try {
+          const result = await sendPush({
+            subscription: {
+              endpoint: row.endpoint,
+              keys: { p256dh: row.p256dh, auth: row.auth },
+            },
+            payload,
+            vapid,
+            vapidContext,
+            timeoutMs: pushTimeoutMs,
+            nowMs,
+          });
+          return { row, dateKey, utcDate, consecutiveFailures, result, error: null };
+        } catch (err) {
+          return { row, dateKey, utcDate, consecutiveFailures, result: null, error: err };
+        }
+      })
+    );
+
+    const chunkStatements = [];
+    for (const { row, dateKey, utcDate, consecutiveFailures, result, error } of chunkResults) {
+      if (error) {
+        scheduleFailureUpdate(
+          chunkStatements,
+          row,
+          consecutiveFailures,
+          0,
+          null,
+          error?.name || 'Error'
+        );
+      } else if (result && (result.status === 404 || result.status === 410)) {
+        chunkStatements.push(
           env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?').bind(
             row.endpoint_hash
           )
@@ -902,8 +1050,9 @@ export async function handleScheduled(event, env, deps = {}) {
           lastSentDate: dateKey,
           lastPlayedUtcDate: row.last_played_utc_date || null,
           windowMinutes,
+          timeZoneCache,
         });
-        writeStatements.push(
+        chunkStatements.push(
           env.PUSH_DB.prepare(
             'UPDATE push_subscriptions SET last_sent_date = ?, last_sent_utc_date = ?, consecutive_failures = 0, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
           ).bind(dateKey, utcDate, nextDueAfterSend, nowIso, row.endpoint_hash)
@@ -911,21 +1060,17 @@ export async function handleScheduled(event, env, deps = {}) {
         stats.sent += 1;
       } else {
         const status = result ? result.status : 0;
-        scheduleFailureUpdate(status, result?.retryAfterSeconds ?? null);
+        scheduleFailureUpdate(
+          chunkStatements,
+          row,
+          consecutiveFailures,
+          status,
+          result?.retryAfterSeconds ?? null
+        );
       }
-    } catch (err) {
-      scheduleFailureUpdate(0, null, err?.name || 'Error');
     }
-  }
 
-  if (writeStatements.length > 0) {
-    if (typeof env.PUSH_DB.batch === 'function') {
-      await env.PUSH_DB.batch(writeStatements);
-    } else {
-      for (const stmt of writeStatements) {
-        await stmt.run();
-      }
-    }
+    await flushStatements(chunkStatements);
   }
 
   return stats;

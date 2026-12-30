@@ -167,6 +167,8 @@
     pt: { prefix: '/pt', intlLocale: 'pt-BR' },
   };
 
+  const getLocaleDir = (l) => _i18n()?.getLocaleMeta?.(getLocale(l))?.dir || 'ltr';
+
   const getSupportedLocales = () => {
     const s = _i18n()?.SUPPORTED_LOCALES;
     return Array.isArray(s) ? s : Object.keys(_LOCALE_META);
@@ -5922,8 +5924,11 @@
   // ── Language Switcher ────────────────────────────────────
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     runtimeState._initDelegatedAnalytics?.();
-    const i = typeof FootyI18n < 'u' && FootyI18n,
-      container = i && $id(containerId);
+    if (typeof FootyI18n > 'u') return;
+    const i = FootyI18n,
+      de = typeof document < 'u' && document.documentElement;
+    if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
+    const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
     container.innerHTML = i.renderLanguageSwitcher
       ? i
@@ -8304,21 +8309,17 @@
 
   const win = () => (typeof window < 'u' ? window : null);
 
-  function getActiveLeagueContext() {
+  const getActiveLeagueContext = () => {
     const lm = win()?.FootyLeagueMode;
     const slug = lm?.active?.slug;
-    if (!slug) return null;
-    const modes = lm.LEAGUE_MODES?.[slug];
-    return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
-  }
+    const modes = slug && lm.LEAGUE_MODES?.[slug];
+    return slug
+      ? { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null }
+      : null;
+  };
 
-  function cmpNewOrder(a, b, key = 'isNew') {
-    const aNew = !!a[key];
-    if (aNew !== !!b[key]) return aNew ? -1 : 1;
-    return aNew && a.puzzleNum !== b.puzzleNum
-      ? a.puzzleNum - b.puzzleNum
-      : a.originalIndex - b.originalIndex;
-  }
+  const cmpNewOrder = (a, b, k = 'isNew') =>
+    !!b[k] - !!a[k] || (a[k] && a.puzzleNum - b.puzzleNum) || a.originalIndex - b.originalIndex;
 
   const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
   const ICON_REFRESH = 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6';
@@ -8330,23 +8331,23 @@
     const { pathname = '', search = '' } = w.location || {};
     return (
       `${pathname}`.includes('/games/') &&
-      !/_d\d+\.html$/i.test(pathname) &&
+      !/_[dp]\d+\.html$/i.test(pathname) &&
       w.IS_BACK_IN_TIME !== true &&
-      !(typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true) &&
+      (typeof IS_BACK_IN_TIME > 'u' || IS_BACK_IN_TIME !== true) &&
       !w.FootyLeagueMode?.active &&
       !w.FootyPassAndPlay?.active &&
       !/[?&](?:league=|mode=pass-and-play\b)/i.test(search)
     );
   }
 
-  const isIsoDate = (v) => parseUtcDate(v) !== null;
-
-  const readStampedPuzzleDate = (explicitDate) =>
-    [explicitDate, win()?.PUZZLE_DATE, typeof PUZZLE_DATE < 'u' && PUZZLE_DATE].find(isIsoDate) ||
-    '';
+  const readStampedPuzzleDate = (d) =>
+    [d, win()?.PUZZLE_DATE, typeof PUZZLE_DATE < 'u' && PUZZLE_DATE].find(
+      (v) => parseUtcDate(v) !== null
+    ) || '';
 
   const noop = () => {};
   const isFn = (v) => typeof v === 'function';
+  const toggleEv = (t, on, ev, fn) => t?.[`${on ? 'add' : 'remove'}EventListener`]?.(ev, fn);
   const B_ID = 'fa-daily-rollover-banner';
 
   // ────────────────────────────────────────────────────────
@@ -8407,9 +8408,8 @@
     function setLifecycleListeners(on) {
       if (listenersBound === on) return;
       listenersBound = on;
-      const fn = `${on ? 'add' : 'remove'}EventListener`;
-      if (typeof document < 'u') document[fn]?.('visibilitychange', handleVisibilityChange);
-      win()?.[fn]?.('pageshow', checkRollover);
+      if (typeof document < 'u') toggleEv(document, on, 'visibilitychange', handleVisibilityChange);
+      toggleEv(win(), on, 'pageshow', checkRollover);
     }
 
     function subscribeRollover(cb, opts = {}) {
@@ -8467,7 +8467,7 @@
         if (stopped) return;
         stopped = 1;
         clearInterval?.(timerId);
-        if (activeCountdownCount) activeCountdownCount--;
+        activeCountdownCount && activeCountdownCount--;
         syncMonitor();
       };
     }
@@ -8533,6 +8533,7 @@
       const targetDate = opts.targetDate;
       const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
+      let completed = 0;
       const enriched = liveGames.map((game, originalIndex) => {
         let todayStatus =
           statusByGameId?.get?.(game.id) ??
@@ -8552,6 +8553,8 @@
             : game.nameKey
               ? _tKey(game.nameKey, fallbackTitle, {}, lang)
               : fallbackTitle;
+        const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
+        if (isCompleted) completed++;
         return {
           id: game.id,
           title,
@@ -8561,7 +8564,7 @@
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
           todayStatus: todayStatus || { status },
-          isCompleted: (STATUS_PRIORITY[status] || 0) > 2,
+          isCompleted,
           isNew: isNewGame(game, targetDate),
           isNewBoost: isNewGame(game, targetDate, 7),
           puzzleNum: getGamePuzzleNum(game, targetDate),
@@ -8570,7 +8573,6 @@
       });
 
       const total = enriched.length;
-      const completed = enriched.filter((g) => g.isCompleted).length;
       const remaining = total - completed;
       const nextCandidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
@@ -8616,7 +8618,9 @@
       stopDailyRolloverMonitor?.();
     } catch (_) {}
     stopDailyRolloverMonitor = null;
-    if (typeof document > 'u' || !win()) return noop;
+    const w = win();
+    if (typeof document > 'u' || !w) return noop;
+    const isOffline = () => w.navigator?.onLine === false;
     const removeBanner = () => {
       const el = $id(B_ID);
       el?.remove ? el.remove() : el?.parentNode?.removeChild?.(el);
@@ -8645,14 +8649,15 @@
         `<div class="fa-rollover-banner-actions"><button type="button" id="fa-rollover-refresh-btn" class="fa-rollover-banner-cta">${faIconSvg(ICON_REFRESH, 15, 'shrink-0')}<span>${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</span></button>` +
         `<button type="button" id="fa-rollover-dismiss-btn" class="fa-rollover-banner-dismiss" aria-label="${escapeStatsHtml(uiT('rollover_dismiss', 'Dismiss'))}">${faIconSvg(ICON_CLOSE, 16, 'shrink-0')}</button></div>`;
 
-      const on = (sel, fn) => b.querySelector?.(sel)?.addEventListener?.('click', fn);
+      const on = (sel, fn) => toggleEv(b.querySelector?.(sel), 1, 'click', fn);
       on('#fa-rollover-refresh-btn', () => {
+        if (isOffline()) return removeBanner();
         trackEvent('daily_rollover_banner_refresh', {
           date_key: stampedDate,
           extraDetails: `stamped_date: ${stampedDate} | live_date: ${liveDate}`,
           locale: getLocale(),
         });
-        opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : win()?.location?.reload?.();
+        opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : w.location?.reload?.();
       });
       on('#fa-rollover-dismiss-btn', () => {
         dismissedForDate = liveDate;
@@ -8663,7 +8668,7 @@
     };
 
     const checkRollover = () => {
-      if (!opts.force && !isLiveDailyGameRoute()) return removeBanner();
+      if ((!opts.force && !isLiveDailyGameRoute()) || isOffline()) return removeBanner();
       const liveDate = todayStr();
       if (liveDate > stampedDate && dismissedForDate !== liveDate) renderBanner(liveDate);
     };
@@ -8673,9 +8678,15 @@
     const unsubscribeRollover = FootyDailyProgress.subscribeRollover(checkRollover, {
       puzzleDate: stampedDate,
     });
+    const bindNet = (on) => {
+      toggleEv(w, on, 'online', checkRollover);
+      toggleEv(w, on, 'offline', removeBanner);
+    };
+    bindNet(1);
 
     const stop = () => {
       unsubscribeRollover?.();
+      bindNet();
       if (stopDailyRolloverMonitor === stop) stopDailyRolloverMonitor = null;
     };
     return (stopDailyRolloverMonitor = stop);
@@ -8722,8 +8733,8 @@
         const sb = statusBadges[game.status];
         return (
           `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${!!game.isNew}">` +
-          `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
-          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${uiT(game.nameKey, game.defaultName)}</span>` +
+          `<div class="fa-suggestion-icon-wrap" style="color:${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color:${game.color}">${uiT(game.nameKey, game.defaultName)}</span>` +
           `<div class="fa-suggestion-badges">${game.isNew ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>` : ''}${sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : ''}</div></div><p class="fa-suggestion-tagline">${uiT(game.taglineKey, game.defaultTagline)}</p></div></a>`
         );
       })
@@ -8736,7 +8747,7 @@
       `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back mt-4 text-center"><a href="${homeUrl}" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">${uiT('back_to_playmaker', '← Back to Playmaker')}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
-      card.addEventListener('click', () => {
+      toggleEv(card, 1, 'click', () => {
         trackEvent('game_suggestion_click', {
           from_game: resolvedCurrentGame,
           to_game: card.getAttribute('data-game-id'),
@@ -17835,9 +17846,9 @@
         announce: FootyAnnouncer.announce,
         FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
-        FootyStorage,
         initAccentColor,
         getLocale,
+        getLocaleDir,
         getLocalePrefix,
         stripLocalePrefix,
         isSpanishLocale,
@@ -17860,7 +17871,6 @@
         setDisplayPrefs,
         applyDisplayPrefs,
         GAMES_REGISTRY,
-        FootyDailyProgress,
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,
@@ -17921,6 +17931,8 @@
     bootstrapFootyRuntime(
       global,
       {
+        FootyStorage,
+        FootyDailyProgress,
         openFeedback,
         submitFeedbackPayload,
         initContactForm,

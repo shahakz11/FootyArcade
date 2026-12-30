@@ -5,6 +5,7 @@
       "code": "en",
       "name": "English",
       "nativeName": "English",
+      "dir": "ltr",
       "htmlLang": "en",
       "hreflang": "en",
       "ogLocale": "en_US",
@@ -88,6 +89,7 @@
       "code": "es",
       "name": "Spanish",
       "nativeName": "Español",
+      "dir": "ltr",
       "htmlLang": "es",
       "hreflang": "es",
       "ogLocale": "es_ES",
@@ -170,6 +172,7 @@
       "code": "pt",
       "name": "Portuguese (Brazil)",
       "nativeName": "Português",
+      "dir": "ltr",
       "htmlLang": "pt-BR",
       "hreflang": "pt-BR",
       "ogLocale": "pt_BR",
@@ -196,21 +199,31 @@
       "routes": {
         "games": "/pt/games",
         "leagues": "/pt/ligas",
+        "guides": "/pt/guias",
         "clubs": "/pt/clubes",
-        "nations": "/pt/selecoes"
+        "nations": "/pt/selecoes",
+        "play": "/pt/jogar"
       },
       "robotsAllow": [
         "/pt/manifest.json",
         "/pt/games/*.html$",
         "/pt/games/transfer_destination.html$",
+        "/pt/ligas/$",
         "/pt/ligas/*/$",
+        "/pt/guias/$",
+        "/pt/guias/*/$",
         "/pt/clubes/*/$",
-        "/pt/selecoes/*/$"
+        "/pt/selecoes/*/$",
+        "/pt/jogar/*/$"
       ],
       "robotsAiAllow": [
+        "/pt/ligas/$",
         "/pt/ligas/*/$",
+        "/pt/guias/$",
+        "/pt/guias/*/$",
         "/pt/clubes/*/$",
-        "/pt/selecoes/*/$"
+        "/pt/selecoes/*/$",
+        "/pt/jogar/*/$"
       ],
       "staticPages": [
         "pt/index.html",
