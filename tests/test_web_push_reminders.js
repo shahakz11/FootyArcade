@@ -70,6 +70,38 @@ function createMockD1() {
     const norm = sql.replace(/\s+/g, ' ').trim();
     metrics.writes += 1;
     if (/^INSERT INTO push_subscriptions/i.test(norm)) {
+      if (params.length === 12) {
+        const [
+          endpoint_hash,
+          endpoint,
+          p256dh,
+          auth,
+          time,
+          time_zone,
+          locale,
+          last_sent_date,
+          last_sent_utc_date,
+          last_played_utc_date,
+          next_due_at,
+          updated_at,
+        ] = params;
+        rows.set(endpoint_hash, {
+          endpoint_hash,
+          endpoint,
+          p256dh,
+          auth,
+          time,
+          time_zone,
+          locale,
+          last_sent_date,
+          last_sent_utc_date,
+          last_played_utc_date,
+          next_due_at,
+          consecutive_failures: 0,
+          updated_at,
+        });
+        return { success: true };
+      }
       const [
         endpoint_hash,
         endpoint,
@@ -723,6 +755,8 @@ function createClientHarness(pathname = '/index.html', opts = {}) {
         updatePushReminderSchedule,
         disablePushReminders,
         syncPushPlayedToday,
+        doesSubscriptionMatchVapidKey,
+        handlePushSubscriptionRotated,
       };
     })()`,
     sandbox,
@@ -5415,6 +5449,747 @@ async function runTests() {
         'Error logs must not leak push endpoint or subscription keys'
       );
     }
+  });
+
+  await test('sw.js pushsubscriptionchange resolves VAPID key, resubscribes when missing or outdated, calls POST /api/push/rotate, and notifies same-origin window clients', async () => {
+    const activeKeyBytes = new Uint8Array(Buffer.from(VALID_TEST_VAPID_PUBLIC_KEY, 'base64url'));
+    const outdatedKeyBytes = new Uint8Array(Buffer.from(makeValidP256dh(99), 'base64url'));
+    const oldEndpoint = 'https://fcm.googleapis.com/fcm/send/sw-old-endpoint';
+    const freshEndpoint = 'https://fcm.googleapis.com/fcm/send/sw-fresh-endpoint';
+    const reusedEndpoint = 'https://fcm.googleapis.com/fcm/send/sw-reused-endpoint';
+
+    const runSwRotation = async ({ eventNewSub, rotateOk = true }) => {
+      const listeners = {};
+      const fetchCalls = [];
+      const subscribeCalls = [];
+      const clientMessages = [];
+      let staleUnsubscribeCount = 0;
+
+      const sameOriginClient = {
+        url: 'https://playmaker.best/games/who-are-ya.html',
+        postMessage(msg) {
+          clientMessages.push({ client: 'same-origin', msg });
+        },
+      };
+      const crossOriginClient = {
+        url: 'https://evil.example/phish',
+        postMessage(msg) {
+          clientMessages.push({ client: 'cross-origin', msg });
+        },
+      };
+
+      const sandbox = {
+        self: {
+          location: { origin: 'https://playmaker.best' },
+          registration: {
+            pushManager: {
+              async subscribe(subOpts) {
+                subscribeCalls.push(subOpts);
+                return {
+                  endpoint: freshEndpoint,
+                  options: { applicationServerKey: subOpts.applicationServerKey.buffer },
+                  toJSON() {
+                    return {
+                      endpoint: freshEndpoint,
+                      keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+                    };
+                  },
+                };
+              },
+            },
+          },
+          clients: {
+            claim: async () => {},
+            async matchAll() {
+              return [sameOriginClient, crossOriginClient];
+            },
+          },
+          skipWaiting: async () => {},
+          addEventListener(type, fn) {
+            listeners[type] = fn;
+          },
+        },
+        caches: {
+          open: async () => ({ match: async () => undefined, put: async () => {} }),
+          match: async () => undefined,
+          keys: async () => [],
+          delete: async () => true,
+        },
+        fetch: async (url, init) => {
+          fetchCalls.push({ url: String(url), init });
+          if (String(url).endsWith('/api/push/config')) {
+            return {
+              ok: true,
+              status: 200,
+              async json() {
+                return { ok: true, vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY };
+              },
+            };
+          }
+          if (String(url).endsWith('/api/push/rotate')) {
+            return {
+              ok: rotateOk,
+              status: rotateOk ? 200 : 404,
+              async json() {
+                return rotateOk
+                  ? { ok: true, rotated: true }
+                  : { ok: false, error: 'subscription_not_found' };
+              },
+            };
+          }
+          return { ok: false, status: 404 };
+        },
+        Response: function MockResponse(body, init) {
+          return { body, status: init?.status || 200 };
+        },
+        URL,
+        Set,
+        Uint8Array,
+        ArrayBuffer,
+        atob: (str) => Buffer.from(str, 'base64').toString('binary'),
+        console: { warn() {}, error() {}, log() {} },
+      };
+      vm.runInNewContext(SW_CODE, sandbox, { filename: 'sw.js' });
+      assert.strictEqual(
+        typeof listeners.pushsubscriptionchange,
+        'function',
+        'sw.js must register a pushsubscriptionchange listener'
+      );
+
+      let waitPromise = Promise.resolve();
+      const wrappedNewSub = eventNewSub
+        ? {
+            ...eventNewSub,
+            async unsubscribe() {
+              staleUnsubscribeCount += 1;
+              return true;
+            },
+          }
+        : null;
+
+      listeners.pushsubscriptionchange({
+        oldSubscription: { endpoint: oldEndpoint },
+        newSubscription: wrappedNewSub,
+        waitUntil(p) {
+          waitPromise = Promise.resolve(p);
+        },
+      });
+      await waitPromise;
+      return { fetchCalls, subscribeCalls, clientMessages, staleUnsubscribeCount };
+    };
+
+    // Case 1: event.newSubscription is missing -> subscribes with active VAPID key, rotates, notifies same-origin only
+    const missingRes = await runSwRotation({ eventNewSub: null });
+    assert.strictEqual(missingRes.subscribeCalls.length, 1);
+    assert.deepStrictEqual(
+      Array.from(missingRes.subscribeCalls[0].applicationServerKey),
+      Array.from(activeKeyBytes)
+    );
+    const rotateCall1 = missingRes.fetchCalls.find((c) => c.url.endsWith('/api/push/rotate'));
+    assert.ok(rotateCall1, 'Must POST to /api/push/rotate');
+    assert.deepStrictEqual(JSON.parse(rotateCall1.init.body), {
+      oldEndpoint,
+      endpoint: freshEndpoint,
+      keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+    });
+    assert.strictEqual(missingRes.clientMessages.length, 1);
+    assert.strictEqual(missingRes.clientMessages[0].client, 'same-origin');
+    assert.deepStrictEqual(
+      { ...missingRes.clientMessages[0].msg },
+      {
+        type: 'PUSH_SUBSCRIPTION_ROTATED',
+        endpoint: freshEndpoint,
+        oldEndpoint,
+      }
+    );
+
+    // Case 2: event.newSubscription has outdated VAPID key -> unsubscribes stale sub, creates new sub with active key
+    const outdatedRes = await runSwRotation({
+      eventNewSub: {
+        endpoint: reusedEndpoint,
+        options: { applicationServerKey: outdatedKeyBytes.buffer },
+        toJSON() {
+          return {
+            endpoint: reusedEndpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          };
+        },
+      },
+    });
+    assert.strictEqual(outdatedRes.staleUnsubscribeCount, 1);
+    assert.strictEqual(outdatedRes.subscribeCalls.length, 1);
+    const rotateCall2 = outdatedRes.fetchCalls.find((c) => c.url.endsWith('/api/push/rotate'));
+    assert.strictEqual(JSON.parse(rotateCall2.init.body).endpoint, freshEndpoint);
+
+    // Case 3: event.newSubscription already matches active VAPID key -> reuses without calling subscribe
+    const matchingRes = await runSwRotation({
+      eventNewSub: {
+        endpoint: reusedEndpoint,
+        options: { applicationServerKey: activeKeyBytes.buffer },
+        toJSON() {
+          return {
+            endpoint: reusedEndpoint,
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+          };
+        },
+      },
+    });
+    assert.strictEqual(matchingRes.subscribeCalls.length, 0);
+    assert.strictEqual(matchingRes.staleUnsubscribeCount, 0);
+    const rotateCall3 = matchingRes.fetchCalls.find((c) => c.url.endsWith('/api/push/rotate'));
+    assert.strictEqual(JSON.parse(rotateCall3.init.body).endpoint, reusedEndpoint);
+    assert.strictEqual(matchingRes.clientMessages[0].msg.endpoint, reusedEndpoint);
+
+    // Case 4: Client reminders.js handlePushSubscriptionRotated updates footy_v2_reminder_prefs
+    const h = createClientHarness('/', {
+      initialPrefs: {
+        time: '09:30',
+        pushEnabled: true,
+        pushEndpoint: oldEndpoint,
+        timeZone: 'UTC',
+      },
+    });
+    const rotResult = h.remindersApi.handlePushSubscriptionRotated({
+      type: 'PUSH_SUBSCRIPTION_ROTATED',
+      endpoint: freshEndpoint,
+      oldEndpoint,
+    });
+    assert.strictEqual(rotResult.ok, true);
+    const storedAfterRotate = JSON.parse(h.window.localStorage.getItem('footy_v2_reminder_prefs'));
+    assert.strictEqual(storedAfterRotate.pushEndpoint, freshEndpoint);
+    assert.strictEqual(storedAfterRotate.time, '09:30');
+    assert.strictEqual(storedAfterRotate.pushEnabled, true);
+  });
+
+  await test('Worker POST /api/push/rotate atomically migrates schedule and history, resets failures, deletes old row, and enforces security guards', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      PUSH_DB: db,
+    };
+
+    const oldEndpoint = 'https://fcm.googleapis.com/fcm/send/rotate-old-1';
+    const newEndpoint = 'https://fcm.googleapis.com/fcm/send/rotate-new-1';
+    const oldHash = await worker.hashPushEndpoint(oldEndpoint);
+    const newHash = await worker.hashPushEndpoint(newEndpoint);
+    const newP256dh = makeValidP256dh(55);
+    const newAuth = makeValidAuth(66);
+
+    db.rows.set(oldHash, {
+      endpoint_hash: oldHash,
+      endpoint: oldEndpoint,
+      p256dh: VALID_TEST_P256DH,
+      auth: VALID_TEST_AUTH,
+      time: '08:15',
+      time_zone: 'America/New_York',
+      locale: 'es',
+      last_sent_date: '2026-12-27',
+      last_sent_utc_date: '2026-12-27',
+      last_played_utc_date: '2026-12-28',
+      next_due_at: '2026-12-29T13:15:00.000Z',
+      consecutive_failures: 3,
+      updated_at: '2026-12-27T13:15:00.000Z',
+    });
+
+    const nowMs = Date.parse('2026-12-28T15:00:00Z');
+    const makeRotateReq = (body, headers = {}) =>
+      new Request('https://push.playmaker.best/api/push/rotate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.40',
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      });
+
+    // 1. Rejects disallowed origin
+    const badOriginRes = await worker.handleFetch(
+      makeRotateReq(
+        { oldEndpoint, endpoint: newEndpoint, keys: { p256dh: newP256dh, auth: newAuth } },
+        { Origin: 'https://evil.example' }
+      ),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(badOriginRes.status, 403);
+
+    // 2. Rejects cross-site Sec-Fetch-Site
+    const badFetchSiteRes = await worker.handleFetch(
+      makeRotateReq(
+        { oldEndpoint, endpoint: newEndpoint, keys: { p256dh: newP256dh, auth: newAuth } },
+        { 'Sec-Fetch-Site': 'cross-site' }
+      ),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(badFetchSiteRes.status, 403);
+
+    // 3. Rejects invalid endpoints and keys
+    const badOldRes = await worker.handleFetch(
+      makeRotateReq({
+        oldEndpoint: 'https://evil.example/push/1',
+        endpoint: newEndpoint,
+        keys: { p256dh: newP256dh, auth: newAuth },
+      }),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(badOldRes.status, 400);
+
+    const badNewRes = await worker.handleFetch(
+      makeRotateReq({
+        oldEndpoint,
+        endpoint: 'https://evil.example/push/2',
+        keys: { p256dh: newP256dh, auth: newAuth },
+      }),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(badNewRes.status, 400);
+
+    // 4. Returns 404 when old endpoint row does not exist
+    const missingRes = await worker.handleFetch(
+      makeRotateReq({
+        oldEndpoint: 'https://fcm.googleapis.com/fcm/send/does-not-exist',
+        endpoint: newEndpoint,
+        keys: { p256dh: newP256dh, auth: newAuth },
+      }),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(missingRes.status, 404);
+
+    // 5. Valid rotation atomically copies schedule & history via batch, resets failures to 0, deletes old row
+    const okRes = await worker.handleFetch(
+      makeRotateReq({
+        oldEndpoint,
+        endpoint: newEndpoint,
+        keys: { p256dh: newP256dh, auth: newAuth },
+      }),
+      env,
+      { now: () => nowMs }
+    );
+    assert.strictEqual(okRes.status, 200);
+    assert.deepStrictEqual(await okRes.json(), { ok: true, rotated: true });
+    assert.strictEqual(db.batchCalls.length, 1, 'Rotation must use atomic D1 batch');
+    assert.strictEqual(db.batchCalls[0], 2, 'Batch must contain upsert and delete');
+    assert.strictEqual(db.rows.has(oldHash), false, 'Old endpoint_hash row must be deleted');
+    const migrated = db.rows.get(newHash);
+    assert.ok(migrated, 'New endpoint_hash row must exist');
+    assert.strictEqual(migrated.endpoint, newEndpoint);
+    assert.strictEqual(migrated.p256dh, newP256dh);
+    assert.strictEqual(migrated.auth, newAuth);
+    assert.strictEqual(migrated.time, '08:15');
+    assert.strictEqual(migrated.time_zone, 'America/New_York');
+    assert.strictEqual(migrated.locale, 'es');
+    assert.strictEqual(migrated.last_sent_date, '2026-12-27');
+    assert.strictEqual(migrated.last_sent_utc_date, '2026-12-27');
+    assert.strictEqual(migrated.last_played_utc_date, '2026-12-28');
+    assert.strictEqual(migrated.next_due_at, '2026-12-29T13:15:00.000Z');
+    assert.strictEqual(migrated.consecutive_failures, 0);
+    assert.strictEqual(migrated.updated_at, '2026-12-28T15:00:00.000Z');
+
+    // 6. Same-endpoint key rotation updates keys without deleting the row
+    const rotatedP256dh2 = makeValidP256dh(77);
+    const sameEndpointRes = await worker.handleFetch(
+      makeRotateReq({
+        oldEndpoint: newEndpoint,
+        endpoint: newEndpoint,
+        keys: { p256dh: rotatedP256dh2, auth: newAuth },
+      }),
+      env,
+      { now: () => nowMs + 1000 }
+    );
+    assert.strictEqual(sameEndpointRes.status, 200);
+    assert.strictEqual(db.rows.has(newHash), true, 'Same-endpoint rotation must not delete row');
+    assert.strictEqual(db.rows.get(newHash).p256dh, rotatedP256dh2);
+  });
+
+  await test('Client enablePushReminders and updatePushReminderSchedule replace browser subscriptions on applicationServerKey mismatch', async () => {
+    const staleKeyBytes = new Uint8Array(Buffer.from(makeValidP256dh(88), 'base64url'));
+    const activeKey = VALID_TEST_VAPID_PUBLIC_KEY;
+    const activeKeyBytes = new Uint8Array(Buffer.from(activeKey, 'base64url'));
+
+    // 1. enablePushReminders unsubscribes stale subscription and subscribes with active VAPID key
+    let staleUnsubscribed1 = 0;
+    let subscribeCalls1 = 0;
+    let currentSub1 = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/stale-enable-sub',
+      options: { applicationServerKey: staleKeyBytes.buffer },
+      toJSON() {
+        return {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/stale-enable-sub',
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+        };
+      },
+      async unsubscribe() {
+        staleUnsubscribed1 += 1;
+        currentSub1 = null;
+        return true;
+      },
+    };
+    const h1 = createClientHarness('/', {
+      permission: 'granted',
+      vapidPublicKey: activeKey,
+    });
+    h1.window.navigator.serviceWorker.getRegistration = async () => ({
+      pushManager: {
+        async getSubscription() {
+          return currentSub1;
+        },
+        async subscribe(subOpts) {
+          subscribeCalls1 += 1;
+          assert.deepStrictEqual(
+            Array.from(subOpts.applicationServerKey),
+            Array.from(activeKeyBytes)
+          );
+          currentSub1 = {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-enable-sub',
+            options: { applicationServerKey: subOpts.applicationServerKey.buffer },
+            toJSON() {
+              return {
+                endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-enable-sub',
+                keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+              };
+            },
+            async unsubscribe() {
+              currentSub1 = null;
+              return true;
+            },
+          };
+          return currentSub1;
+        },
+      },
+    });
+
+    const enableRes = await h1.remindersApi.enablePushReminders({
+      time: '09:00',
+      vapidPublicKey: activeKey,
+    });
+    assert.strictEqual(enableRes.ok, true);
+    assert.strictEqual(staleUnsubscribed1, 1, 'Must unsubscribe mismatched subscription on enable');
+    assert.strictEqual(subscribeCalls1, 1, 'Must subscribe with active VAPID key on enable');
+    assert.strictEqual(enableRes.endpoint, 'https://fcm.googleapis.com/fcm/send/fresh-enable-sub');
+
+    // 2. updatePushReminderSchedule unsubscribes stale subscription and subscribes with active VAPID key
+    let staleUnsubscribed2 = 0;
+    let subscribeCalls2 = 0;
+    let currentSub2 = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/stale-update-sub',
+      options: { applicationServerKey: staleKeyBytes.buffer },
+      toJSON() {
+        return {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/stale-update-sub',
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+        };
+      },
+      async unsubscribe() {
+        staleUnsubscribed2 += 1;
+        currentSub2 = null;
+        return true;
+      },
+    };
+    const h2 = createClientHarness('/', {
+      permission: 'granted',
+      vapidPublicKey: activeKey,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: 'https://fcm.googleapis.com/fcm/send/stale-update-sub',
+        timeZone: 'UTC',
+      },
+    });
+    h2.window.navigator.serviceWorker.getRegistration = async () => ({
+      pushManager: {
+        async getSubscription() {
+          return currentSub2;
+        },
+        async subscribe(subOpts) {
+          subscribeCalls2 += 1;
+          assert.deepStrictEqual(
+            Array.from(subOpts.applicationServerKey),
+            Array.from(activeKeyBytes)
+          );
+          currentSub2 = {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-update-sub',
+            options: { applicationServerKey: subOpts.applicationServerKey.buffer },
+            toJSON() {
+              return {
+                endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-update-sub',
+                keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+              };
+            },
+            async unsubscribe() {
+              currentSub2 = null;
+              return true;
+            },
+          };
+          return currentSub2;
+        },
+      },
+    });
+
+    const updateRes = await h2.remindersApi.updatePushReminderSchedule({
+      time: '11:30',
+      vapidPublicKey: activeKey,
+    });
+    assert.strictEqual(updateRes.ok, true);
+    assert.strictEqual(
+      staleUnsubscribed2,
+      1,
+      'Must unsubscribe mismatched subscription on schedule update'
+    );
+    assert.strictEqual(
+      subscribeCalls2,
+      1,
+      'Must subscribe with active VAPID key on schedule update'
+    );
+    assert.strictEqual(
+      updateRes.prefs.pushEndpoint,
+      'https://fcm.googleapis.com/fcm/send/fresh-update-sub'
+    );
+  });
+
+  await test('POST /api/push/played returns found:false without caching on missing row, and syncPushPlayedToday recovers once or disables on denied permission', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const cacheStore = new Map();
+    const mockCache = {
+      async match(req) {
+        return cacheStore.get(typeof req === 'string' ? req : req.url) || undefined;
+      },
+      async put(req, res) {
+        cacheStore.set(typeof req === 'string' ? req : req.url, res);
+      },
+    };
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      PUSH_DB: db,
+    };
+
+    const purgedEndpoint = 'https://fcm.googleapis.com/fcm/send/purged-played-row';
+    const recoveredEndpoint = 'https://fcm.googleapis.com/fcm/send/recovered-played-row';
+    const nowMs = Date.parse('2026-12-28T10:00:00Z');
+
+    // 1. Worker returns HTTP 200 { ok: true, utcDate, found: false } and skips playedCache
+    const missingPlayedRes = await worker.handleFetch(
+      new Request('https://push.playmaker.best/api/push/played', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://playmaker.best',
+          'Sec-Fetch-Site': 'same-site',
+          'CF-Connecting-IP': '198.51.100.51',
+        },
+        body: JSON.stringify({ endpoint: purgedEndpoint, utcDate: '2026-12-28' }),
+      }),
+      env,
+      { now: () => nowMs, cache: mockCache }
+    );
+    assert.strictEqual(missingPlayedRes.status, 200);
+    assert.deepStrictEqual(await missingPlayedRes.json(), {
+      ok: true,
+      utcDate: '2026-12-28',
+      found: false,
+    });
+    assert.strictEqual(cacheStore.size, 0, 'Missing D1 row must not write playedCache');
+
+    // 2. Client syncPushPlayedToday detects found:false, silently re-subscribes with active VAPID key, and retries played once
+    const staleKeyBytes = new Uint8Array(Buffer.from(makeValidP256dh(91), 'base64url'));
+    let currentSub = {
+      endpoint: purgedEndpoint,
+      options: { applicationServerKey: staleKeyBytes.buffer },
+      toJSON() {
+        return {
+          endpoint: purgedEndpoint,
+          keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+        };
+      },
+      async unsubscribe() {
+        currentSub = null;
+        return true;
+      },
+    };
+    const hRecover = createClientHarness('/', {
+      permission: 'granted',
+      initialPrefs: {
+        time: '08:45',
+        pushEnabled: true,
+        pushEndpoint: purgedEndpoint,
+        timeZone: 'Europe/London',
+      },
+    });
+    hRecover.window.navigator.serviceWorker.getRegistration = async () => ({
+      pushManager: {
+        async getSubscription() {
+          return currentSub;
+        },
+        async subscribe(subOpts) {
+          currentSub = {
+            endpoint: recoveredEndpoint,
+            options: { applicationServerKey: subOpts.applicationServerKey.buffer },
+            toJSON() {
+              return {
+                endpoint: recoveredEndpoint,
+                keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+              };
+            },
+            async unsubscribe() {
+              currentSub = null;
+              return true;
+            },
+          };
+          return currentSub;
+        },
+      },
+    });
+
+    const workerFetch = async (url, init = {}) => {
+      const headers = new Headers(init.headers || {});
+      headers.set('Origin', 'https://playmaker.best');
+      headers.set('Sec-Fetch-Site', 'same-site');
+      headers.set('CF-Connecting-IP', '198.51.100.52');
+      return worker.handleFetch(
+        new Request(url, { method: init.method || 'GET', headers, body: init.body }),
+        env,
+        { now: () => nowMs, cache: mockCache }
+      );
+    };
+
+    const recoveryResult = await hRecover.FootyUI.syncPushPlayedToday('2026-12-28', {
+      fetchImpl: workerFetch,
+    });
+    assert.strictEqual(recoveryResult.ok, true);
+    assert.strictEqual(recoveryResult.recovered, true);
+
+    const recoveredHash = await worker.hashPushEndpoint(recoveredEndpoint);
+    assert.ok(db.rows.has(recoveredHash), 'Recovered subscription must be persisted in D1');
+    assert.strictEqual(db.rows.get(recoveredHash).time, '08:45');
+    assert.strictEqual(db.rows.get(recoveredHash).time_zone, 'Europe/London');
+    assert.strictEqual(db.rows.get(recoveredHash).last_played_utc_date, '2026-12-28');
+    assert.strictEqual(cacheStore.size, 1, 'Successful retry after recovery should populate cache');
+
+    const storedAfterRecover = JSON.parse(
+      hRecover.window.localStorage.getItem('footy_v2_reminder_prefs')
+    );
+    assert.strictEqual(storedAfterRecover.pushEndpoint, recoveredEndpoint);
+    assert.strictEqual(storedAfterRecover.lastSyncedPlayedUtcDate, '2026-12-28');
+
+    // 3. Per-session recovery attempt flag prevents retry loops when worker subscribe fails
+    let subscribeAttempts = 0;
+    const hLoopGuard = createClientHarness('/', {
+      permission: 'granted',
+      vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY,
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: purgedEndpoint,
+        timeZone: 'UTC',
+      },
+    });
+    const failingRecoveryFetch = async (url) => {
+      if (String(url).endsWith('/api/push/played')) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { ok: true, utcDate: '2026-12-28', found: false };
+          },
+        };
+      }
+      if (String(url).endsWith('/api/push/subscribe')) {
+        subscribeAttempts += 1;
+        return {
+          ok: false,
+          status: 503,
+          async json() {
+            return { ok: false };
+          },
+        };
+      }
+      return { ok: false, status: 404 };
+    };
+    const fail1 = await hLoopGuard.FootyUI.syncPushPlayedToday('2026-12-28', {
+      fetchImpl: failingRecoveryFetch,
+      vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY,
+    });
+    assert.strictEqual(fail1.ok, false);
+    assert.strictEqual(subscribeAttempts, 1);
+    const prefsAfterFail1 = JSON.parse(
+      hLoopGuard.window.localStorage.getItem('footy_v2_reminder_prefs')
+    );
+    assert.strictEqual(
+      prefsAfterFail1.lastSyncedPlayedUtcDate,
+      undefined,
+      'Must not set lastSyncedPlayedUtcDate when found:false recovery fails'
+    );
+
+    const fail2 = await hLoopGuard.FootyUI.syncPushPlayedToday('2026-12-28', {
+      fetchImpl: failingRecoveryFetch,
+      vapidPublicKey: VALID_TEST_VAPID_PUBLIC_KEY,
+    });
+    assert.strictEqual(fail2.ok, false);
+    assert.strictEqual(fail2.reason, 'subscription_missing');
+    assert.strictEqual(
+      subscribeAttempts,
+      1,
+      'Per-session recovery guard must prevent second subscribe attempt'
+    );
+
+    // 4. Denied notification permission disables pushEnabled in localStorage and stops future syncs
+    const hDenied = createClientHarness('/', {
+      permission: 'denied',
+      initialPrefs: {
+        time: '09:00',
+        pushEnabled: true,
+        pushEndpoint: purgedEndpoint,
+        timeZone: 'UTC',
+      },
+    });
+    let deniedFetchCount = 0;
+    const deniedFetch = async () => {
+      deniedFetchCount += 1;
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { ok: true, utcDate: '2026-12-28', found: false };
+        },
+      };
+    };
+    const deniedRes1 = await hDenied.FootyUI.syncPushPlayedToday('2026-12-28', {
+      fetchImpl: deniedFetch,
+    });
+    assert.strictEqual(deniedRes1.ok, false);
+    assert.strictEqual(deniedRes1.reason, 'permission_denied');
+    const prefsAfterDenied = JSON.parse(
+      hDenied.window.localStorage.getItem('footy_v2_reminder_prefs')
+    );
+    assert.strictEqual(prefsAfterDenied.pushEnabled, undefined);
+    assert.strictEqual(prefsAfterDenied.pushEndpoint, undefined);
+
+    const deniedRes2 = await hDenied.FootyUI.syncPushPlayedToday('2026-12-28', {
+      fetchImpl: deniedFetch,
+    });
+    assert.strictEqual(deniedRes2.ok, false);
+    assert.strictEqual(deniedRes2.reason, 'not_enabled');
+    assert.strictEqual(deniedFetchCount, 1, 'Must stop sending played syncs after disabling push');
   });
 
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);

@@ -569,6 +569,7 @@ export async function handleFetch(request, env, deps = {}) {
   if (
     request.method === 'POST' &&
     (url.pathname === '/api/push/subscribe' ||
+      url.pathname === '/api/push/rotate' ||
       url.pathname === '/api/push/unsubscribe' ||
       url.pathname === '/api/push/played')
   ) {
@@ -660,6 +661,99 @@ export async function handleFetch(request, env, deps = {}) {
     return jsonResponse({ ok: true, time, timeZone, locale }, 200, corsHeaders);
   }
 
+  if (request.method === 'POST' && url.pathname === '/api/push/rotate') {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ ok: false, error: 'invalid_json' }, 400, corsHeaders);
+    }
+
+    const oldEndpoint = typeof body?.oldEndpoint === 'string' ? body.oldEndpoint.trim() : '';
+    const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
+    const p256dh = typeof body?.keys?.p256dh === 'string' ? body.keys.p256dh.trim() : '';
+    const auth = typeof body?.keys?.auth === 'string' ? body.keys.auth.trim() : '';
+
+    if (!isValidPushEndpoint(oldEndpoint)) {
+      return jsonResponse({ ok: false, error: 'invalid_endpoint' }, 400, corsHeaders);
+    }
+    if (!isValidPushEndpoint(endpoint) || !isValidP256dh(p256dh) || !isValidAuthSecret(auth)) {
+      return jsonResponse({ ok: false, error: 'invalid_subscription' }, 400, corsHeaders);
+    }
+
+    const oldHash = await hashPushEndpoint(oldEndpoint);
+    const newHash = await hashPushEndpoint(endpoint);
+    const updatedAt = new Date(nowMs).toISOString();
+
+    try {
+      const existing = await env.PUSH_DB.prepare(
+        `SELECT time, time_zone, locale, last_sent_date, last_sent_utc_date, last_played_utc_date, next_due_at
+         FROM push_subscriptions
+         WHERE endpoint_hash = ?`
+      )
+        .bind(oldHash)
+        .first();
+
+      if (!existing) {
+        return jsonResponse(
+          { ok: false, error: 'subscription_not_found', found: false },
+          404,
+          corsHeaders
+        );
+      }
+
+      const upsertStmt = env.PUSH_DB.prepare(
+        `INSERT INTO push_subscriptions
+          (endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, last_sent_utc_date, last_played_utc_date, next_due_at, consecutive_failures, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+         ON CONFLICT(endpoint_hash) DO UPDATE SET
+          endpoint = excluded.endpoint,
+          p256dh = excluded.p256dh,
+          auth = excluded.auth,
+          time = excluded.time,
+          time_zone = excluded.time_zone,
+          locale = excluded.locale,
+          last_sent_date = excluded.last_sent_date,
+          last_sent_utc_date = excluded.last_sent_utc_date,
+          last_played_utc_date = excluded.last_played_utc_date,
+          next_due_at = excluded.next_due_at,
+          consecutive_failures = 0,
+          updated_at = excluded.updated_at`
+      ).bind(
+        newHash,
+        endpoint,
+        p256dh,
+        auth,
+        existing.time,
+        existing.time_zone,
+        normalizeLocale(existing.locale),
+        existing.last_sent_date ?? null,
+        existing.last_sent_utc_date ?? null,
+        existing.last_played_utc_date ?? null,
+        existing.next_due_at ?? null,
+        updatedAt
+      );
+
+      if (oldHash !== newHash) {
+        const deleteStmt = env.PUSH_DB.prepare(
+          'DELETE FROM push_subscriptions WHERE endpoint_hash = ?'
+        ).bind(oldHash);
+        if (typeof env.PUSH_DB.batch === 'function') {
+          await env.PUSH_DB.batch([upsertStmt, deleteStmt]);
+        } else {
+          await upsertStmt.run();
+          await deleteStmt.run();
+        }
+      } else {
+        await upsertStmt.run();
+      }
+    } catch (err) {
+      return dbErrorResponse(err);
+    }
+
+    return jsonResponse({ ok: true, rotated: true }, 200, corsHeaders);
+  }
+
   if (request.method === 'POST' && url.pathname === '/api/push/unsubscribe') {
     let body;
     try {
@@ -710,7 +804,11 @@ export async function handleFetch(request, env, deps = {}) {
       try {
         const cached = await playedCache.match(cacheKey);
         if (cached) {
-          return jsonResponse({ ok: true, utcDate, deduplicated: true }, 200, corsHeaders);
+          return jsonResponse(
+            { ok: true, utcDate, found: true, deduplicated: true },
+            200,
+            corsHeaders
+          );
         }
       } catch {
         // Fail open to D1 if edge cache read throws
@@ -719,6 +817,7 @@ export async function handleFetch(request, env, deps = {}) {
 
     const nowDate = new Date(nowMs);
     const updatedAt = nowDate.toISOString();
+    let found;
     let updated = false;
     try {
       const existing = await env.PUSH_DB.prepare(
@@ -727,6 +826,7 @@ export async function handleFetch(request, env, deps = {}) {
         .bind(endpointHash)
         .first();
 
+      found = Boolean(existing);
       if (existing && HHMM_RE.test(existing.time) && isValidTimeZone(existing.time_zone)) {
         const nextDueAt = computeNextDueAt({
           now: nowDate,
@@ -754,7 +854,7 @@ export async function handleFetch(request, env, deps = {}) {
       return dbErrorResponse(err);
     }
 
-    if (updated && playedCache && typeof playedCache.put === 'function') {
+    if (found && updated && playedCache && typeof playedCache.put === 'function') {
       try {
         await playedCache.put(
           cacheKey,
@@ -768,7 +868,7 @@ export async function handleFetch(request, env, deps = {}) {
       }
     }
 
-    return jsonResponse({ ok: true, utcDate }, 200, corsHeaders);
+    return jsonResponse({ ok: true, utcDate, found }, 200, corsHeaders);
   }
 
   return jsonResponse({ ok: false, error: 'not_found' }, 404, corsHeaders);
