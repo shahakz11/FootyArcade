@@ -2094,8 +2094,10 @@ async function checkBundle(bundlePath, isEsm) {{
             "initStatsModal",
             "initChallenge",
             "CLUB_ALIASES",
-            "recordArcadeDailyPlay",
-            "recordYesterdayRepair",
+            "streak_freeze_used",
+            "frozen_grace",
+            "repair_available",
+            "lastEarnedAtStreak",
         ):
             self.assertNotIn(
                 gameplay_token,
