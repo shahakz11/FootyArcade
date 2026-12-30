@@ -273,9 +273,9 @@ class TestThisAndThatDataset(unittest.TestCase):
             canonicalize_club_name,
             canonicalize_competition_name,
         )
-        from scripts.sync_fixtures_calendar import TOP_TEAMS
+        from scripts.sync_fixtures_calendar import EUROPEAN_TOP_TEAMS
 
-        top_team_keys = {canonicalize_club_name(c) for c in TOP_TEAMS}
+        top_team_keys = {canonicalize_club_name(c) for c in EUROPEAN_TOP_TEAMS}
 
         fixtures_path = os.path.join(PROJECT_ROOT, "data", "fixtures_calendar.json")
         with open(fixtures_path, encoding="utf-8") as f:
