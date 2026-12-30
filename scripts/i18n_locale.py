@@ -303,8 +303,8 @@ def render_template_i18n(
 ) -> str:
     """Render all ``{{t.key}}`` placeholders for ``locale``; fail fast if any key is missing or unrendered."""
     code = normalize_locale_code(locale)
-    templates = load_locale_templates(code, root_dir=root_dir)
-    merged = {**templates, **(extra_vars or {})}
+    catalog = load_locale_catalog(code, root_dir=root_dir)
+    merged = {**catalog.get("runtime", {}), **catalog.get("templates", {}), **(extra_vars or {})}
     missing: list[str] = []
 
     def _replace(match: re.Match[str]) -> str:

@@ -213,7 +213,6 @@ footer div:has(> .fa-social-link) {
   #fa-lives-bar {
     gap: 6px 8px;
     padding: 0 2px;
-    min-height: 170px;
     align-content: flex-start;
   }
 
