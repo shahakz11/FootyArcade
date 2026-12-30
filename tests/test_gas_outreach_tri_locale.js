@@ -903,6 +903,7 @@ function runTests() {
       'cancelar',
       'CANCELAR!',
       'descadastrar',
+      'descadastre',
       'remover',
       'parar',
       'Por favor, quero me descadastrar.',
@@ -912,12 +913,18 @@ function runTests() {
       'Favor cancelar o recebimento.',
       'Cancelar recebimento destes e-mails.',
       'Quero sair da lista.',
+      'Remover da lista, por favor.',
+      'Favor retirar da lista imediatamente.',
       'Não tenho interesse, obrigado.',
       'Nao tenho interesse.',
       'Não quero receber mais e-mails.',
       'Nao quero mais receber mensagens.',
       'Por favor, não enviar mais e-mails.',
       'Nao enviar mensagens para este endereço.',
+      'Por favor, não entre em contato novamente.',
+      'Nao entre em contato.',
+      'Não, obrigado.',
+      'Nao obrigado',
       'Favor remover meu e-mail da lista.',
       'Remover este endereco da sua lista.',
       'Remova nosso email, por favor.',
@@ -927,6 +934,19 @@ function runTests() {
         isOptOutReply(reply),
         true,
         `Expected Portuguese opt-out reply to match: ${JSON.stringify(reply)}`
+      );
+    }
+
+    // Ambiguous "cancelar" inside longer non-opt-out sentences must NOT trigger opt-out
+    const nonOptOutPtReplies = [
+      'Vamos cancelar a reunião de sexta e remarcar para segunda.',
+      'Precisamos cancelar o evento de amanhã, mas adoramos o Playmaker!',
+    ];
+    for (const reply of nonOptOutPtReplies) {
+      assert.strictEqual(
+        isOptOutReply(reply),
+        false,
+        `Ambiguous non-opt-out PT sentence must NOT match: ${JSON.stringify(reply)}`
       );
     }
 
@@ -983,6 +1003,26 @@ function runTests() {
       [
         'Obrigado pelo envio!',
         'De: Alex Rivera <alex@playmaker.best>',
+        'Enviada em: segunda-feira, 28 de dezembro de 2026 10:00',
+        'Para: Redação <redacao@trivela.example>',
+        'Assunto: Desafio diário de futebol',
+        'responder com "descadastrar"',
+      ].join('\n'),
+      [
+        'Vamos publicar no portal!',
+        'De: Alex Rivera <alex@playmaker.best>',
+        'Enviado em: 28 de dez. de 2026 10:00',
+        'responder com "cancelar"',
+      ].join('\n'),
+      [
+        'Ótima iniciativa!',
+        'De: Alex Rivera <alex@playmaker.best>',
+        'Data: 28/12/2026 10:00',
+        'responder com "descadastrar"',
+      ].join('\n'),
+      [
+        'Obrigado pelo envio!',
+        'De: Alex Rivera <alex@playmaker.best>',
         'Assunto: Desafio diário de futebol',
         'responder com "descadastrar"',
       ].join('\n'),
@@ -1017,6 +1057,10 @@ function runTests() {
       'Ausente do escritorio',
       'Mensagem automática: Férias',
       'Mensagem automatica',
+      'Aviso de férias - Redação',
+      'Aviso de ferias',
+      'Em férias até segunda-feira',
+      'Em ferias',
     ];
     for (const subject of ptOooSubjects) {
       const msg = {
@@ -1072,7 +1116,9 @@ function runTests() {
           getFrom: () => 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>',
           getSubject: () => 'Falha na entrega',
           getPlainBody: () =>
-            'Não foi possível entregar sua mensagem para bounce-pt@trivela.example. 550 5.1.1 User unknown.',
+            'Não foi possível entregar sua mensagem para bounce-pt@trivela.example.\n' +
+            'A resposta do servidor remoto foi:\n' +
+            '550 5.1.1 The email account that you tried to reach does not exist.',
           getHeader: (name) =>
             name === 'Final-Recipient'
               ? 'rfc822; bounce-pt@trivela.example'
@@ -1081,6 +1127,14 @@ function runTests() {
                 : '',
           getRawContent: () =>
             'Final-Recipient: rfc822; bounce-pt@trivela.example\r\nStatus: 5.1.1\r\n',
+        },
+        // Non-failure DMARC report from postmaster must be ignored
+        {
+          isDraft: () => false,
+          getFrom: () => 'postmaster@provedor.com.br',
+          getSubject: () => 'Report Domain: playmaker.best Submitter: provedor.com.br',
+          getPlainBody: () => 'DMARC aggregate report for bounce-pt@trivela.example.',
+          getHeader: () => '',
         },
       ],
     };
@@ -1100,20 +1154,109 @@ function runTests() {
     const bounceRes = env.sandbox.detectAndMarkBounces();
     assert.strictEqual(capturedQueries.length, 1, 'Expected one bounce search query');
     const q = capturedQueries[0];
-    for (const ptSubject of [
-      '"Falha na entrega"',
-      '"Não foi possível entregar"',
-      '"Nao foi possivel entregar"',
-      '"Mensagem não entregue"',
-      '"Erro na entrega"',
-    ]) {
-      assert.ok(q.includes(ptSubject), `Bounce Gmail query must include ${ptSubject}, got: ${q}`);
-    }
+    assert.strictEqual(
+      q,
+      '(from:mailer-daemon OR from:postmaster) newer_than:14d',
+      `Bounce Gmail query must be protocol-first without localized subject allowlist, got: ${q}`
+    );
     assert.strictEqual(bounceRes.bounced, 1);
     assert.strictEqual(ptSheet._rows[1][0], 'BOUNCED');
+    assert.ok(
+      ptSheet._rows[1][9].includes(
+        '550 5.1.1 The email account that you tried to reach does not exist.'
+      ),
+      `Expected PT remote server bounce reason to be extracted, got: ${ptSheet._rows[1][9]}`
+    );
+
+    // Also verify short PT bounce reason prefix ("A resposta foi:")
+    const shortPtReason = env.sandbox.extractBounceFailureReason(
+      { getHeader: () => '' },
+      'Mensagem não entregue.\nA resposta foi: 550 5.1.1 Caixa postal inexistente',
+      'hard'
+    );
+    assert.strictEqual(shortPtReason, '550 5.1.1 Caixa postal inexistente');
 
     console.log(
-      '  ✓ detectAndMarkBounces queries Portuguese bounce subjects and marks PT leads BOUNCED'
+      '  ✓ detectAndMarkBounces uses protocol-first query, extracts PT failure reasons, and marks PT leads BOUNCED'
+    );
+  }
+
+  // 11b. Registry parity: every tab in ALL_OUTREACH_TABS has complete inbound monitoring rules
+  // and stripping its own compliance footer never triggers isOptOutReply
+  {
+    const env = loadSandbox();
+    const {
+      getOutreachLanguageForTab_,
+      buildOutreachComplianceFooter,
+      stripQuotedReplyLines,
+      isOptOutReply,
+    } = env.sandbox;
+    const ALL_OUTREACH_TABS = vm.runInContext('ALL_OUTREACH_TABS', env.sandbox);
+    const OUTREACH_LOCALE_MONITORING_REGISTRY = vm.runInContext(
+      'OUTREACH_LOCALE_MONITORING_REGISTRY',
+      env.sandbox
+    );
+
+    assert.ok(
+      OUTREACH_LOCALE_MONITORING_REGISTRY &&
+        typeof OUTREACH_LOCALE_MONITORING_REGISTRY === 'object',
+      'OUTREACH_LOCALE_MONITORING_REGISTRY must be defined'
+    );
+    for (const tabName of ALL_OUTREACH_TABS) {
+      const lang = getOutreachLanguageForTab_(tabName);
+      const entry = OUTREACH_LOCALE_MONITORING_REGISTRY[lang];
+      assert.ok(entry, `Missing monitoring registry entry for tab ${tabName} (lang=${lang})`);
+      assert.strictEqual(entry.tabName, tabName);
+      assert.ok(entry.optOutPhrases.length > 0, `${lang} must define optOutPhrases`);
+      assert.ok(
+        entry.optOutStandaloneWords.length > 0,
+        `${lang} must define optOutStandaloneWords`
+      );
+      assert.ok(
+        entry.autoResponderSubjects.length > 0,
+        `${lang} must define autoResponderSubjects`
+      );
+      assert.ok(
+        entry.replyAttribution && entry.replyAttribution.lead && entry.replyAttribution.verb,
+        `${lang} must define replyAttribution`
+      );
+      assert.ok(entry.forwardedSeparators.length > 0, `${lang} must define forwardedSeparators`);
+      assert.ok(
+        entry.inlineHeaderFromLabels.length > 0,
+        `${lang} must define inlineHeaderFromLabels`
+      );
+      assert.ok(
+        entry.inlineHeaderFieldLabels.length > 0,
+        `${lang} must define inlineHeaderFieldLabels`
+      );
+      assert.ok(
+        entry.complianceFooters.length >= 2,
+        `${lang} must define opt-out & privacy footers`
+      );
+      assert.ok(entry.postalAddressPrefix, `${lang} must define postalAddressPrefix`);
+      assert.ok(entry.bounceReasonPrefixes.length > 0, `${lang} must define bounceReasonPrefixes`);
+      assert.ok(
+        entry.bounceFailureSubjectMarkers.length > 0,
+        `${lang} must define bounceFailureSubjectMarkers`
+      );
+      assert.ok(
+        entry.bounceFailureBodyMarkers.length > 0,
+        `${lang} must define bounceFailureBodyMarkers`
+      );
+
+      // Stripping each tab's own unquoted compliance footer must never trigger isOptOutReply
+      const footer = buildOutreachComplianceFooter(lang, '123 Football Way, London');
+      const replyWithFooter = 'Sounds great, let us collaborate this week!\n\n' + footer;
+      const stripped = stripQuotedReplyLines(replyWithFooter);
+      assert.strictEqual(
+        isOptOutReply(stripped),
+        false,
+        `Stripping ${tabName} (${lang}) compliance footer must never trigger isOptOutReply; stripped=${JSON.stringify(stripped)}`
+      );
+    }
+
+    console.log(
+      '  ✓ Every tab in ALL_OUTREACH_TABS has complete monitoring registry parity and footer self-stripping safety'
     );
   }
 
