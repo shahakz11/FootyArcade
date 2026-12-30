@@ -6606,10 +6606,10 @@
     }
   }
 
-  function _readAllDailyGameEntries() {
+  function readAllDailyGameRecords(withKeys) {
     const { readCached: rc, normalizeMain: nm } = _st();
-    const entries = [];
-    if (typeof localStorage === 'undefined' || !rc) return entries;
+    const out = [];
+    if (typeof localStorage === 'undefined' || !rc) return out;
     const seen = new Set([
       _ARCADE_KEY,
       ...'streak_risk_dismissed,display_prefs,reminder_prefs,milestones'
@@ -6620,7 +6620,7 @@
       const key = `footy_v2_${id}`;
       seen.add(key);
       const e = rc(key, nm);
-      if (e?.d) entries.push({ key, d: e.d });
+      if (e?.d) out.push(withKeys ? [key, e.d] : e.d);
     }
     try {
       for (let i = 0; i < (localStorage.length || 0); i++) {
@@ -6635,50 +6635,44 @@
         }
         const d = rc(key, nm)?.d;
         if (d && (d.played > 0 || d.lastPlayedDate || Object.keys(d.history).length > 0)) {
-          entries.push({ key, d });
+          out.push(withKeys ? [key, d] : d);
         }
       }
     } catch (_) {}
-    return entries;
+    return out;
   }
 
-  function readAllDailyGameRecords() {
-    return _readAllDailyGameEntries().map((e) => e.d);
-  }
-
-  function _reconcileDailyGameStreaks(entries, today, state) {
+  function _reconcileDailyGameStreaks(entries, today) {
     const wc = _st().writeCached;
-    if (!wc || !entries.length) return;
-    const protectedDates = new Set([...state.frozenDates, ...state.repairedDates]);
-    for (const { key, d } of entries) {
-      if (d.lastPlayedDate !== today || !_isObj(d.history)) continue;
-      const byDate = new Map();
+    if (!wc) return;
+    for (const [key, d] of entries) {
+      if (d.lastPlayedDate !== today) continue;
+      const byDate = {};
       for (const k of Object.keys(d.history)) {
         const v = d.history[k];
-        if (k.startsWith('bit_') || !_isObj(v) || !_isUtc(v.date)) continue;
-        const rank = v.won || v.outcome === 'win' ? 2 : v.outcome === 'partial' ? 1 : 0;
-        if (rank > (byDate.get(v.date) ?? -1)) byDate.set(v.date, rank);
+        if (!k.startsWith('bit_') && _isUtc(v?.date)) {
+          const r = v.won || v.outcome === 'win' ? 2 : v.outcome === 'partial' ? 1 : 0;
+          if (r > (byDate[v.date] ?? -1)) byDate[v.date] = r;
+        }
       }
       let count = 0;
-      let cursor = today;
-      let gap = false;
-      while (cursor) {
-        const r = byDate.get(cursor);
+      let gap = 0;
+      for (let c = today; c; c = shiftUtcDateStr(c, -1)) {
+        const r = byDate[c];
         if (r > 0) {
-          if (r === 2) count++;
-          gap = false;
-        } else if (r === undefined && cursor !== today && !gap && protectedDates.has(cursor)) {
-          gap = true;
+          if (r > 1) count++;
+          gap = 0;
+        } else if (r == null && c !== today && !gap && isDateProtected(c)) {
+          gap = 1;
         } else {
           break;
         }
-        cursor = shiftUtcDateStr(cursor, -1);
       }
-      const streak = Math.max(_int(d.streak), count);
-      const bestStreak = Math.max(_int(d.bestStreak), streak);
-      if (streak !== d.streak || bestStreak !== d.bestStreak) {
-        const next = { ...d, streak, bestStreak, history: { ...d.history } };
-        wc(key, next, { ...next, history: { ...d.history } });
+      const streak = Math.max(d.streak, count);
+      const bestStreak = Math.max(d.bestStreak, streak);
+      if (streak > d.streak || bestStreak > d.bestStreak) {
+        const next = { ...d, streak, bestStreak };
+        wc(key, next, next);
       }
     }
   }
@@ -6916,8 +6910,8 @@
     if (!yesterday) return null;
 
     const state = getArcadeStreakState();
-    const entries = _readAllDailyGameEntries();
-    const records = entries.map((e) => e.d);
+    const entries = readAllDailyGameRecords(1);
+    const records = entries.map((e) => e[1]);
     const wasFrozen = state.frozenDates.includes(yesterday);
     const alreadyRepaired = state.repairedDates.includes(yesterday);
 
@@ -6963,7 +6957,7 @@
     const freezeEarned = !alreadyRepaired && _awardFreeze(state, true);
 
     const saved = saveArcadeStreakState(state);
-    _reconcileDailyGameStreaks(entries, today, saved);
+    _reconcileDailyGameStreaks(entries, today);
     if (!alreadyRepaired)
       _trackStreakEvent('streak_repaired', saved, yesterday, 'yesterday_archive');
     if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'yesterday_archive');
@@ -7109,7 +7103,8 @@
       const winDate =
         (isStr(win?.PUZZLE_DATE) && win.PUZZLE_DATE) ||
         (typeof PUZZLE_DATE < 'u' && isStr(PUZZLE_DATE) ? PUZZLE_DATE : '');
-      if (winDate && parseUtcDate(winDate) !== null) {
+      const validWinDate = winDate && parseUtcDate(winDate) !== null;
+      if (validWinDate) {
         const winGameId = isStr(win?.GAME_ID) ? win.GAME_ID : '';
         const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
         const n = Number(puzzleNum);
@@ -7125,7 +7120,7 @@
       }
       const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
       if (!derived) return today;
-      if (winDate && parseUtcDate(winDate) !== null && derived === winDate) return derived;
+      if (validWinDate && derived === winDate) return derived;
       const offset = utcDayDiff(derived, today);
       return offset !== null && offset >= 0 && offset <= 3 ? derived : today;
     };
@@ -7214,11 +7209,11 @@
     };
 
     /** Returns true if this specific puzzleNum is already in history */
-    this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
+    this.hasPlayedPuzzle = (puzzleNum, isBackInTime) =>
       !!this.getPuzzleResult(puzzleNum, isBackInTime);
 
     /** Get stored puzzle result or null */
-    this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+    this.getPuzzleResult = (puzzleNum, isBackInTime) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const res = loadRef().d.history[getHistKey(puzzleNum, archiveMode)] || null;
       // Strict date verification: match the puzzle's canonical UTC release date (or today for legacy/unregistered fixtures)
@@ -7235,7 +7230,7 @@
     };
 
     /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
-    this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+    this.resetPuzzle = (puzzleNum, isBackInTime) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
       const histKey = getHistKey(puzzleNum, archiveMode);
@@ -7313,7 +7308,7 @@
     const withIp = (n, am, fn, fb) => (n == null ? fb : fn(loadInProgressMap(am), n));
 
     /** Clear any mid-game in-progress state */
-    this.clearInProgress = (puzzleNum, isBackInTime = false) => {
+    this.clearInProgress = (puzzleNum, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (am || isPersistentPack) {
         withIp(puzzleNum, am, (map, key) => {
@@ -7328,7 +7323,7 @@
     };
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
-    this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+    this.saveInProgress = (puzzleNum, state, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return;
       let payloadState = state;
@@ -7376,7 +7371,7 @@
       });
     };
 
-    this.markPendingLoss = (puzzleNum, state = null, isBackInTime = false) => {
+    this.markPendingLoss = (puzzleNum, state, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return false;
       const base = isPlainObj(state) ? state : this.getInProgress(puzzleNum, am) || {};
@@ -7388,7 +7383,7 @@
       return true;
     };
 
-    this.clearPendingLoss = (puzzleNum, isBackInTime = false) => {
+    this.clearPendingLoss = (puzzleNum, isBackInTime) => {
       if (getStorageWin()?.FootyPassAndPlay?.isActive?.()) return false;
       const am = resolveArchiveMode(puzzleNum, isBackInTime),
         cur = this.getInProgress(puzzleNum, am);
@@ -7399,11 +7394,11 @@
       );
     };
 
-    this.hasPendingLoss = (puzzleNum, isBackInTime = false) =>
+    this.hasPendingLoss = (puzzleNum, isBackInTime) =>
       !!this.getInProgress(puzzleNum, isBackInTime)?.pendingLoss;
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
-    this.getInProgress = (puzzleNum, isBackInTime = false) => {
+    this.getInProgress = (puzzleNum, isBackInTime) => {
       const am = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, am)) return null;
       if (am || isPersistentPack) {
@@ -7452,20 +7447,12 @@
     };
 
     /** Record a completed game result */
-    this.recordResult = (
-      puzzleNum,
-      won,
-      score,
-      maxScore,
-      isBackInTime = false,
-      outcome = null,
-      extra = null
-    ) => {
+    this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime, outcome, extra) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const tmSec = this._solveTimer?.stop?.();
       const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
       this.clearInProgress(puzzleNum, archiveMode);
-      let d = load();
+      const d = load();
       const today = todayStr();
       const recordDate = archiveMode ? today : resolvePuzzleDate(puzzleNum, extra?.puzzleDate);
       const histKey = getHistKey(puzzleNum, archiveMode);
@@ -7527,8 +7514,8 @@
         score,
         maxScore,
         date: recordDate,
-        ...(solveTimeSec ? { solveTimeSec } : {}),
       };
+      if (solveTimeSec) base.solveTimeSec = solveTimeSec;
       const sanitizedExtra = isPlainObj(extra)
         ? Array.isArray(extra.guessHistory) && extra.guessHistory.length > 40
           ? { ...extra, guessHistory: extra.guessHistory.slice(-40) }
@@ -7536,26 +7523,21 @@
         : null;
       d.history[histKey] = sanitizedExtra ? { ...sanitizedExtra, ...base } : base;
       save(d);
-      if (isRepair) {
-        arcadeStreakUpdate = recordYesterdayRepair(today);
-        if (arcadeStreakUpdate?.repaired) d = load();
-      }
-      const result = withActiveStreak(d);
+      if (isRepair) arcadeStreakUpdate = recordYesterdayRepair(today);
+      const result = withActiveStreak(arcadeStreakUpdate?.repaired ? load() : d);
       if (
         isDaily ||
         (arcadeStreakUpdate?.repaired &&
           !arcadeStreakUpdate.alreadyCounted &&
           arcadeStreakUpdate.current >= 3)
       ) {
-        const u = runMilestoneHook((m) =>
-          m.e?.(archiveMode ? today : recordDate, preSaveMilestoneOpts)
-        );
+        const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (isDaily) {
         try {
           const rawRem = localStorage.getItem('footy_v2_reminder_prefs');
-          if (rawRem && rawRem.includes('"pushEnabled":true')) {
+          if (rawRem?.includes('"pushEnabled":true')) {
             const rem = JSON.parse(rawRem);
             if (rem?.pushEnabled && rem.lastSyncedPlayedUtcDate !== recordDate) {
               Promise.resolve(getStorageWin()?.FootyUI?.syncPushPlayedToday?.(recordDate)).catch(
