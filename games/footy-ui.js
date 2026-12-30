@@ -13866,6 +13866,7 @@
     pendingInviteCode: '',
     pendingInviteMeta: null,
     pendingInviteError: null,
+    pendingInviteLoading: false,
     deferredLobbyLoad: null,
     confirmLeaveCode: '',
     inviteFeedback: '',
@@ -16188,8 +16189,17 @@
         _state.pendingInviteCode = '';
         _state.pendingInviteMeta = null;
         _state.pendingInviteError = null;
+        _state.pendingInviteLoading = false;
+        _stripLeagueQueryParam();
         _renderFullModalContent(curLang);
         _flushDeferredLobbyLoad();
+        return;
+      }
+      if (action === 'retry-deeplink-preview') {
+        if (_state.pendingInviteCode && !_state.pendingInviteLoading) {
+          _state.pendingInviteError = null;
+          _loadDeepLinkPreview(_state.pendingInviteCode, _state.lobbyOpts || {});
+        }
         return;
       }
       if (action === 'copy-code') {
@@ -16760,7 +16770,9 @@
       _state.pendingInviteCode = '';
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
+      _state.pendingInviteLoading = false;
       _state.deferredLobbyLoad = null;
+      _stripLeagueQueryParam();
       setSelectedLeaderboardScope(res.league.code);
       _state.modalView = 'standings';
       _state.inviteFeedback = '';
@@ -16960,15 +16972,32 @@
     return { leagueHeading, memberInfo };
   }
 
+  function _isTerminalDeepLinkPreviewError(err) {
+    if (!err) return false;
+    const code = _classifyLeaderboardError(err);
+    return code === 'league_not_found' || code === 'invalid_league_code';
+  }
+
+  function _renderDeepLinkPreviewErrorHtml(err, lang) {
+    if (!err || _isTerminalDeepLinkPreviewError(err)) return '';
+    const retryLabel = _t('lb_retry_btn', 'Retry', 'Reintentar', null, lang);
+    const disabledAttr = _state.pendingInviteLoading ? ' disabled' : '';
+    return (
+      `<p class="fa-lb-status-text fa-lb-status-text--error" role="alert">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
+      `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry-deeplink-preview"${disabledAttr}>${escapeStatsHtml(retryLabel)}</button>`
+    );
+  }
+
   function _renderDeepLinkJoinHtml(lang) {
     const code = _state.pendingInviteCode;
     const err = _state.pendingInviteError;
     const savedNick = escapeStatsHtml(getDailyLeaderboardNickname());
 
     const cancelLabel = _t('lb_cancel', 'Cancel', 'Cancelar', null, lang);
-    if (err) {
+    if (_isTerminalDeepLinkPreviewError(err)) {
       return (
         `<div class="fa-lb-deeplink-card">` +
+        `<div class="fa-lb-deeplink-badge">${escapeStatsHtml(code)}</div>` +
         `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
         `<button type="button" class="fa-lb-retry-btn" data-lb-action="back-to-standings">${escapeStatsHtml(cancelLabel)}</button>` +
         `</div>`
@@ -16976,6 +17005,7 @@
     }
 
     const { leagueHeading, memberInfo } = _getDeepLinkJoinCopy(lang);
+    const previewErrHtml = _renderDeepLinkPreviewErrorHtml(err, lang);
     const nickLabel = _t('lb_your_nickname_label', 'Your nickname', 'Tu apodo', null, lang);
     const nickPh = _t(
       'lb_nickname_placeholder',
@@ -16991,6 +17021,7 @@
       `<div class="fa-lb-deeplink-badge">${escapeStatsHtml(code)}</div>` +
       `<h3 class="fa-lb-manage-title">${escapeStatsHtml(leagueHeading)}</h3>` +
       `<p class="fa-lb-manage-desc">${escapeStatsHtml(memberInfo)}</p>` +
+      `<div id="fa-lb-deeplink-preview-error"${previewErrHtml ? '' : ' class="hidden"'}>${previewErrHtml}</div>` +
       `<input type="hidden" id="fa-lb-deeplink-code" value="${escapeStatsHtml(code)}" />` +
       `<label for="fa-lb-deeplink-nick" class="fa-lb-nick-label">${escapeStatsHtml(nickLabel)}</label>` +
       `<input type="text" id="fa-lb-deeplink-nick" class="fa-lb-nick-input" maxlength="16" value="${savedNick}" placeholder="${escapeStatsHtml(nickPh)}" autocomplete="nickname" />` +
@@ -17323,14 +17354,24 @@
         const existingCode = existingDeepLinkForm?.querySelector?.('#fa-lb-deeplink-code')?.value;
         if (
           existingDeepLinkForm &&
-          !_state.pendingInviteError &&
+          !_isTerminalDeepLinkPreviewError(_state.pendingInviteError) &&
           existingCode === _state.pendingInviteCode
         ) {
           const { leagueHeading, memberInfo } = _getDeepLinkJoinCopy(lang);
           const headingEl = existingDeepLinkForm.querySelector?.('.fa-lb-manage-title');
           const descEl = existingDeepLinkForm.querySelector?.('.fa-lb-manage-desc');
+          const errSlotEl = existingDeepLinkForm.querySelector?.('#fa-lb-deeplink-preview-error');
           if (headingEl) headingEl.textContent = leagueHeading;
           if (descEl) descEl.textContent = memberInfo;
+          if (errSlotEl) {
+            const previewErrHtml = _renderDeepLinkPreviewErrorHtml(_state.pendingInviteError, lang);
+            errSlotEl.innerHTML = previewErrHtml;
+            if (previewErrHtml) {
+              errSlotEl.classList?.remove?.('hidden');
+            } else {
+              errSlotEl.classList?.add?.('hidden');
+            }
+          }
         } else {
           bodyEl.innerHTML = _renderDeepLinkJoinHtml(lang);
         }
@@ -17573,6 +17614,60 @@
     } catch (_) {}
   }
 
+  function _loadDeepLinkPreview(code, opts = {}) {
+    if (!code || _state.pendingInviteCode !== code || _state.pendingInviteLoading) {
+      return Promise.resolve(null);
+    }
+    const merged = _state.lobbyOpts || {};
+    _state.pendingInviteLoading = true;
+    _state.pendingInviteError = null;
+    _renderFullModalContent(_getLang());
+    return fetchDailyLeaderboard({
+      period: 'daily',
+      leagueCode: code,
+      apiUrl: opts.apiUrl !== undefined ? opts.apiUrl : merged.apiUrl,
+      fetchImpl: opts.fetchImpl !== undefined ? opts.fetchImpl : merged.fetchImpl,
+    })
+      .then((res) => {
+        if (_state.pendingInviteCode !== code) return res;
+        _state.pendingInviteLoading = false;
+        if (res?.status === 'success' && res.league) {
+          _state.pendingInviteMeta = res.league;
+          _state.pendingInviteError = null;
+          _stripLeagueQueryParam();
+        } else {
+          const errRes = res || { status: 'error', code: 'network_error' };
+          const reason = _classifyLeaderboardError(errRes);
+          _state.pendingInviteError = errRes;
+          if (_isTerminalDeepLinkPreviewError(errRes)) {
+            _stripLeagueQueryParam();
+          }
+          trackEvent('private_league_error', {
+            method: 'deep_link_preview',
+            surface: 'full_modal',
+            reason,
+            locale: _getLang(),
+          });
+        }
+        _renderFullModalContent(_getLang());
+        return res;
+      })
+      .catch(() => {
+        if (_state.pendingInviteCode !== code) return null;
+        _state.pendingInviteLoading = false;
+        const errRes = { status: 'error', code: 'network_error' };
+        _state.pendingInviteError = errRes;
+        trackEvent('private_league_error', {
+          method: 'deep_link_preview',
+          surface: 'full_modal',
+          reason: 'network_error',
+          locale: _getLang(),
+        });
+        _renderFullModalContent(_getLang());
+        return errRes;
+      });
+  }
+
   function initLobbyLeaderboard(opts = {}) {
     const lang = _getLang(opts.lang);
     _state.lastLang = lang;
@@ -17665,9 +17760,9 @@
 
     const deepLinkCode = _readLeagueDeepLinkCode(opts);
     if (deepLinkCode) {
-      _stripLeagueQueryParam();
       const joined = getJoinedPrivateLeagues();
       if (joined.some((l) => l.code === deepLinkCode)) {
+        _stripLeagueQueryParam();
         setSelectedLeaderboardScope(deepLinkCode);
         _renderLobbyCard(lang);
         openDailyLeaderboardModal({
@@ -17681,6 +17776,7 @@
       _state.pendingInviteCode = deepLinkCode;
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
+      _state.pendingInviteLoading = false;
       _state.deferredLobbyLoad = {
         period: _state.period,
         opts: { ...opts, surface: 'lobby_card' },
@@ -17692,43 +17788,7 @@
         lang,
         entrySource: opts.entrySource || 'private_league_deep_link',
       });
-      return fetchDailyLeaderboard({
-        period: 'daily',
-        leagueCode: deepLinkCode,
-        apiUrl: opts.apiUrl,
-        fetchImpl: opts.fetchImpl,
-      })
-        .then((res) => {
-          if (_state.pendingInviteCode !== deepLinkCode) return res;
-          if (res?.status === 'success' && res.league) {
-            _state.pendingInviteMeta = res.league;
-            _state.pendingInviteError = null;
-          } else {
-            const errRes = res || { status: 'error', code: 'league_not_found' };
-            _state.pendingInviteError = errRes;
-            trackEvent('private_league_error', {
-              method: 'deep_link_preview',
-              surface: 'full_modal',
-              reason: _classifyLeaderboardError(errRes),
-              locale: _getLang(),
-            });
-          }
-          _renderFullModalContent(_getLang());
-          return res;
-        })
-        .catch(() => {
-          if (_state.pendingInviteCode !== deepLinkCode) return null;
-          const errRes = { status: 'error', code: 'network_error' };
-          _state.pendingInviteError = errRes;
-          trackEvent('private_league_error', {
-            method: 'deep_link_preview',
-            surface: 'full_modal',
-            reason: 'network_error',
-            locale: _getLang(),
-          });
-          _renderFullModalContent(_getLang());
-          return errRes;
-        });
+      return _loadDeepLinkPreview(deepLinkCode, opts);
     }
 
     _renderLobbyCard(lang);
@@ -18005,6 +18065,7 @@
     _state.pendingInviteCode = '';
     _state.pendingInviteMeta = null;
     _state.pendingInviteError = null;
+    _state.pendingInviteLoading = false;
     _state.deferredLobbyLoad = null;
     _state.confirmLeaveCode = '';
     _state.inviteFeedback = '';
