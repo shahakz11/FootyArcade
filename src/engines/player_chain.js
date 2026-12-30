@@ -1657,6 +1657,7 @@ FootyUI.bootGamePermalink(
         // Invalid Guess -> Lose life
         const guessStepIdx = activeStepIndex;
         wrongGuesses.add(resolvedObj || matched);
+        FootyUI.shakeElement?.('fa-guess-panel');
         const wrongEl = document.getElementById('wrong-count');
         if (wrongEl)
           wrongEl.textContent = document.querySelectorAll('#wrong-guesses-container > *').length;

@@ -14,6 +14,7 @@ import {
 import { FootyCatalog, matchExactInList } from './catalog.js';
 
 const isObj = (v) => Boolean(v && typeof v === 'object');
+const getName = (p) => (p && (p.Name || p.name || p.player_name)) || '';
 const getNat = (p) =>
   (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
 const getPos = (p) => (p && (p.Position || p.position)) || '';
@@ -25,7 +26,7 @@ const stripAll = (s) =>
 
 export function formatPlayerBadge(p) {
   if (!isObj(p)) return '';
-  const name = p.Name || p.name || p.player_name || '';
+  const name = getName(p);
   if (name && ALL_SUFFIX_RE.test(name)) return '';
   const rawNat = getNat(p);
   const rawPos = getPos(p);
@@ -63,9 +64,7 @@ export function FootyDropdown(cfg) {
         if (typeof res === 'string' && res !== '[object Object]') return res;
       } catch (e) {}
     }
-    return isObj(item)
-      ? item.name || item.Name || item.player_name || item.club_name || ''
-      : String(item || '');
+    return isObj(item) ? item.name || getName(item) || item.club_name || '' : String(item || '');
   }
 
   const maxResults = cfg.maxResults || 25;
@@ -95,9 +94,8 @@ export function FootyDropdown(cfg) {
       : 1;
   }
 
-  function nowMs() {
-    return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
-  }
+  const nowMs = () =>
+    typeof performance < 'u' && performance.now ? performance.now() : Date.now();
 
   const setAttr = (el, k, v) => el.setAttribute(k, v);
   const removeAttr = (el, name) => {
@@ -190,8 +188,7 @@ export function FootyDropdown(cfg) {
     setAttr(statusEl, 'role', 'status');
     setAttr(statusEl, 'aria-live', 'polite');
     setAttr(statusEl, 'aria-atomic', 'true');
-    if (list.parentNode?.appendChild) list.parentNode.appendChild(statusEl);
-    else document.body?.appendChild?.(statusEl);
+    (list.parentNode?.appendChild ? list.parentNode : document.body)?.appendChild?.(statusEl);
   }
 
   // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
@@ -276,9 +273,11 @@ export function FootyDropdown(cfg) {
   };
   const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
+  const win = typeof window < 'u' ? window : null;
+
   const isCoarsePointerDevice = () => {
     try {
-      return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+      return Boolean(win?.matchMedia?.('(pointer: coarse)')?.matches);
     } catch (_) {
       return false;
     }
@@ -292,13 +291,13 @@ export function FootyDropdown(cfg) {
 
   function cancelScheduledPosition() {
     if (positionRafId === null) return;
-    if (typeof window !== 'undefined') window.cancelAnimationFrame?.(positionRafId);
+    win?.cancelAnimationFrame?.(positionRafId);
     positionRafId = null;
   }
 
   const readVv = () => {
-    const ih = window.innerHeight || 0;
-    const vv = window.visualViewport;
+    const ih = win?.innerHeight || 0;
+    const vv = win?.visualViewport;
     const h = vv?.height > 0 ? vv.height : ih;
     return [ih, vv, h, ih > 0 && h < ih - 100];
   };
@@ -373,9 +372,8 @@ export function FootyDropdown(cfg) {
       setStyle(k, v);
   }
 
-  let dlBufPrevPrev = new Int32Array(64);
-  let dlBufPrev = new Int32Array(64);
-  let dlBufCurr = new Int32Array(64);
+  const mkDlBufs = (n) => [new Int32Array(n), new Int32Array(n), new Int32Array(n)];
+  let [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(64);
 
   function boundedDamerauLevenshtein(a, b, maxDist) {
     const m = a.length;
@@ -386,10 +384,7 @@ export function FootyDropdown(cfg) {
     if (a === b) return 0;
 
     if (n + 1 > dlBufCurr.length) {
-      const nextLen = Math.max(n + 1, dlBufCurr.length * 2);
-      dlBufPrevPrev = new Int32Array(nextLen);
-      dlBufPrev = new Int32Array(nextLen);
-      dlBufCurr = new Int32Array(nextLen);
+      [dlBufPrevPrev, dlBufPrev, dlBufCurr] = mkDlBufs(Math.max(n + 1, dlBufCurr.length * 2));
     }
 
     let prevPrev = dlBufPrevPrev;
@@ -983,26 +978,27 @@ export function FootyDropdown(cfg) {
     let prevSpace = true;
 
     for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
       const c = text.charCodeAt(i);
       let chunk = '';
       if (c >= 65 && c <= 90) {
         chunk = String.fromCharCode(c + 32);
         prevSpace = false;
-      } else if (" \t-._'".includes(text[i])) {
+      } else if (" \t-._'".includes(ch)) {
         if (!prevSpace) {
           chunk = ' ';
           prevSpace = true;
         }
       } else if (c > 127) {
         chunk =
-          FAST_DIACRITIC_MAP[text[i]] ||
-          text[i]
+          FAST_DIACRITIC_MAP[ch] ||
+          ch
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
             .toLowerCase();
         if (chunk) prevSpace = false;
       } else {
-        chunk = text[i];
+        chunk = ch;
         prevSpace = false;
       }
 
@@ -1117,24 +1113,28 @@ export function FootyDropdown(cfg) {
       appendHighlightedLabel(label, itemLabel, activeQuery);
       row.appendChild(label);
 
-      if (effectiveBadgeFn) {
-        const badgeText = effectiveBadgeFn(item);
-        const isAllAlias =
+      const badgeText = effectiveBadgeFn?.(item);
+      if (
+        badgeText &&
+        !(
           item &&
           (ALL_SUFFIX_RE.test(itemLabel) ||
             (isObj(item) &&
-              (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
-                (!getPos(item) && !getNat(item)))));
-        if (badgeText && !isAllAlias) {
-          const disambig = isObj(item)
-            ? String(item.Disambiguator || item.disambiguator || '').trim()
-            : '';
-          const fullBadgeText =
+              (ALL_SUFFIX_RE.test(getName(item)) || (!getPos(item) && !getNat(item)))))
+        )
+      ) {
+        const disambig = isObj(item)
+          ? String(item.Disambiguator || item.disambiguator || '').trim()
+          : '';
+        row.appendChild(
+          mkEl(
+            'span',
+            'fa-row-badge',
             disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
               ? `${badgeText} · ${disambig}`
-              : badgeText;
-          row.appendChild(mkEl('span', 'fa-row-badge', fullBadgeText));
-        }
+              : badgeText
+          )
+        );
       }
 
       if (used) {
@@ -1208,10 +1208,7 @@ export function FootyDropdown(cfg) {
     getSelected: () => selectedItem,
     hasFetchError: () => lastFetchError,
     reportSubmitError: (opts) =>
-      reportCatalogError(
-        this,
-        Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts)
-      ),
+      reportCatalogError(this, { entity: isClubDropdown ? 'clubs' : 'players', ...opts }),
     setData: (newData) => {
       cfg.data = newData;
       rebuildIndex();
@@ -1409,9 +1406,9 @@ export function FootyDropdown(cfg) {
 
   const handleViewportScroll = () => {
     if (!list || isHidden(list)) return;
-    if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+    if (win?.requestAnimationFrame) {
       if (positionRafId !== null) return;
-      positionRafId = window.requestAnimationFrame(() => {
+      positionRafId = win.requestAnimationFrame(() => {
         if (positionRafId === null) return;
         positionRafId = null;
         positionList();
@@ -1429,16 +1426,16 @@ export function FootyDropdown(cfg) {
     lastVvHeight = vvH;
     handleViewportScroll();
   };
-  const vv = typeof window !== 'undefined' && window.visualViewport;
+  const vv = win?.visualViewport;
   const toggleViewportListeners = (on) => {
     const m = on ? 'addEventListener' : 'removeEventListener';
     if (vv?.addEventListener) {
       vv[m]?.('resize', handleViewportResize);
       vv[m]?.('scroll', handleViewportScroll);
     } else {
-      window?.[m]?.('resize', handleViewportResize);
+      win?.[m]?.('resize', handleViewportResize);
     }
-    window?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
+    win?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
     document[m]?.('click', handleDocumentClick);
   };
 
