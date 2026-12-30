@@ -41,6 +41,7 @@ class TestReducedMotion(unittest.TestCase):
             ".star-anim",
             ".card-locked .lock-icon",
             ".card-current .card-locked",
+            ".animate-shake",
             ".glass-card:hover",
             ".fa-suggestion-card:hover",
             ".fa-feedback-trigger:hover",
@@ -67,6 +68,34 @@ class TestReducedMotion(unittest.TestCase):
         self.assertIn(".fa-toast-item", block)
         self.assertIn("animation: none !important", block)
         self.assertIn("transition: none !important", block)
+
+    def test_gameplay_deferred_css_fa_shake_and_reduced_motion_rules(self):
+        import re
+
+        gameplay_css_path = os.path.join(self.root_dir, "games", "footy-gameplay-deferred.css")
+        with open(gameplay_css_path, encoding="utf-8") as f:
+            css = f.read()
+
+        self.assertIn("@keyframes fa-shake", css)
+        self.assertIn("translate3d(", css)
+        shake_match = re.search(r"\.animate-shake\s*\{([^}]+)\}", css)
+        self.assertIsNotNone(shake_match, "Missing .animate-shake rule in gameplay deferred CSS")
+        shake_rule = shake_match.group(1)
+        self.assertIn("fa-shake", shake_rule)
+        self.assertNotIn("infinite", shake_rule)
+
+        reduced_match = re.search(
+            r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}",
+            css,
+        )
+        self.assertIsNotNone(
+            reduced_match,
+            "Missing @media (prefers-reduced-motion: reduce) block in games/footy-gameplay-deferred.css",
+        )
+        reduced_block = reduced_match.group(1)
+        self.assertIn(".animate-shake", reduced_block)
+        self.assertIn("animation: none !important", reduced_block)
+        self.assertIn("border-color: var(--fa-error-hex)", reduced_block)
 
     def test_no_raw_smooth_scroll_in_templates(self):
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
