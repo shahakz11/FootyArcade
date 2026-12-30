@@ -92,9 +92,8 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
     const needle = resolvedTrigger || activeBefore;
     prevIndex = preList.indexOf(needle);
-    if (prevIndex < 0 && activeBefore && activeBefore !== needle)
-      prevIndex = preList.indexOf(activeBefore);
-    if (prevIndex < 0 && needle) prevIndex = preList.findIndex((item) => item.contains?.(needle));
+    if (prevIndex < 0 && activeBefore) prevIndex = preList.indexOf(activeBefore);
+    if (prevIndex < 0 && needle) prevIndex = preList.findIndex((i) => i.contains?.(needle));
     if (prevIndex >= 0) {
       nextSiblingEl = preList[prevIndex + 1];
       prevSiblingEl = preList[prevIndex - 1];
@@ -119,15 +118,14 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
 
   const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
   if (postContainer) {
-    const trySib = (el) => el && el !== resolvedTrigger && tryFocus(el);
+    const trySib = (el) => el !== resolvedTrigger && tryFocus(el);
     if (trySib(nextSiblingEl)) return result;
     const postList = queryContainerFocusables(postContainer, opts.itemSelector);
     if (
-      postList.length &&
-      tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0])
+      tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0]) ||
+      trySib(prevSiblingEl)
     )
       return result;
-    if (trySib(prevSiblingEl)) return result;
   }
 
   moveFocusSafely(null, opts.fallbackSelectors);

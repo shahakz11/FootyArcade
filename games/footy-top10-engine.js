@@ -42,18 +42,18 @@
         $(`${p}${i}`)?.style.setProperty('display', 'none')
       );
     };
+    const mk = (tag, cls, txt) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (txt != null) el.textContent = txt;
+      return el;
+    };
     const setRowPlayerName = (el, name, isVar) => {
       if (isVar) {
         el.textContent = '';
-        const wrap = document.createElement('span');
-        wrap.className = 'inline-flex items-center gap-2';
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = name;
-        const badge = document.createElement('span');
-        badge.className = 'var-approved-badge';
-        badge.textContent = 'VAR';
-        wrap.appendChild(nameSpan);
-        wrap.appendChild(badge);
+        const wrap = mk('span', 'inline-flex items-center gap-2');
+        wrap.appendChild(mk('span', '', name));
+        wrap.appendChild(mk('span', 'var-approved-badge', 'VAR'));
         el.appendChild(wrap);
       } else {
         el.textContent = name;
@@ -82,12 +82,6 @@
       return { insertedIndex, droppedItem, maxListLength };
     };
 
-    const mk = (tag, cls, txt) => {
-      const el = document.createElement(tag);
-      if (cls) el.className = cls;
-      if (txt != null) el.textContent = txt;
-      return el;
-    };
     const showResultModal = (opts) => {
       const extraFields = config.getExtraModalFields?.(activeGameData) || {};
       modal.show({
@@ -941,21 +935,21 @@
         saveCurrentProgress();
       } else {
         wrongGuesses.add(matched);
+        FootyUI.shakeElement?.('fa-guess-panel');
+        const wrongMsg = FootyI18n.tr(
+          'top10_incorrect_msg',
+          `${matched.Name} is not on the list. Lost 1 life.`,
+          { name: matched.Name }
+        );
         if (pnpMode) {
-          FootyUI.toast(
-            FootyI18n.tr(
-              'top10_incorrect_msg',
-              `${matched.Name} is not on the list. Lost 1 life.`,
-              { name: matched.Name }
-            ),
-            'error'
-          );
+          FootyUI.toast(wrongMsg, 'error');
           global.FootyEngineKit?.onGuessResult?.({
             isCorrect: false,
             guessName: matched.Name,
           });
           return;
         }
+        const pid = matched?.player_id ?? null;
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: matched.Name,
@@ -970,11 +964,7 @@
           action: 'guess',
           outcome: 'wrong',
           label: matched.Name,
-          context: pickLoc(
-            `Not in top ${items.length} (${score}/${items.length})`,
-            `Fuera del top ${items.length} (${score}/${items.length})`,
-            `Fora do top ${items.length} (${score}/${items.length})`
-          ),
+          context: `${pickLoc('Not in', 'Fuera del', 'Fora do')} top ${items.length} (${score}/${items.length})`,
           livesLeft: remainingLives,
           clueNum: score,
           totalClues: items.length,
@@ -983,7 +973,7 @@
           varLifecycle.handleLifeLoss({
             livesCtrl,
             guessName: matched.Name,
-            player_id: matched && matched.player_id != null ? matched.player_id : null,
+            player_id: pid,
             onEndGame: () => endGame(false),
             delayMs: 5800,
           });
@@ -998,13 +988,9 @@
           ...(varPayload && typeof varPayload === 'object' ? varPayload : {}),
           isCorrect: false,
           title: FootyI18n.tr('top10_incorrect_title', 'INCORRECT!'),
-          message: FootyI18n.tr(
-            'top10_incorrect_msg',
-            `${matched.Name} is not on the list. Lost 1 life.`,
-            { name: matched.Name }
-          ),
+          message: wrongMsg,
           guess: matched.Name,
-          player_id: matched && matched.player_id != null ? matched.player_id : null,
+          player_id: pid,
           gameId: GAME_ID,
           puzzleNum: puzzleNum,
           puzzleId: puzzleId,
