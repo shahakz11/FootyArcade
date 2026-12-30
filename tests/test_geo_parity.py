@@ -142,6 +142,11 @@ class TestGeoParity(unittest.TestCase):
             10240,
             f"llms.txt must stay strictly under 10,240 bytes (got {len(content.encode('utf-8'))})",
         )
+        self.assertLessEqual(
+            len(content.encode("utf-8")),
+            7500,
+            f"llms.txt must keep >=2,740 bytes of headroom (<= 7,500 bytes, got {len(content.encode('utf-8'))})",
+        )
         for pt_support in (
             f"{SITE_URL}/pt/about.html",
             f"{SITE_URL}/pt/contact.html",
@@ -153,6 +158,11 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn(f"{SITE_URL}/contact.html", content)
         self.assertIn(f"{SITE_URL}/es/contact.html", content)
         self.assertIn("June 2026", content)
+        self.assertIn("junio de 2026", content)
+        self.assertIn("junho de 2026", content)
+        self.assertIn("December 2026", content)
+        self.assertIn("diciembre de 2026", content)
+        self.assertIn("dezembro de 2026", content)
         self.assertIn("Transfermarkt", content)
         self.assertIn("00:00 UTC", content)
         self.assertIn("7-day", content)
@@ -162,24 +172,42 @@ class TestGeoParity(unittest.TestCase):
                 forbidden, content.lower(), f"llms.txt contains forbidden phrase: {forbidden}"
             )
 
+        with open(os.path.join(ROOT_DIR, "data", "locales.json"), encoding="utf-8") as f:
+            locales_reg = json.load(f)
+        pt_game_names = {}
+        for loc in locales_reg.get("locales", ()):
+            code = loc["code"]
+            url_prefix = loc.get("urlPrefix", "")
+            prefix_token = "`/`" if not url_prefix else f"`{url_prefix}`"
+            self.assertIn(f"| `{code}` | {prefix_token} |", content)
+            self.assertIn(f"`{url_prefix}/games/<id>.html`", content)
+            if code == "pt":
+                pt_game_names = loc.get("llms", {}).get("gameNames", {})
+
         for g in self.live_games:
             gid = g["id"]
-            en_url = f"{SITE_URL}/games/{gid}.html"
-            es_url = f"{SITE_URL}/es/games/{gid}.html"
-            self.assertIn(en_url, content, f"llms.txt missing EN URL: {en_url}")
-            self.assertIn(es_url, content, f"llms.txt missing ES URL: {es_url}")
+            game_path = f"`/games/{gid}.html`"
+            self.assertIn(
+                game_path, content, f"llms.txt missing consolidated game path: {game_path}"
+            )
 
-            # Verify row matches canonical lives label
-            en_row = [line for line in content.splitlines() if en_url in line]
-            es_row = [line for line in content.splitlines() if es_url in line]
-            self.assertEqual(len(en_row), 1, f"Expected 1 EN row for {gid} in llms.txt")
-            self.assertEqual(len(es_row), 1, f"Expected 1 ES row for {gid} in llms.txt")
-            self.assertIn(
-                format_lives_label(g, lang="en"), en_row[0], f"llms.txt EN lives mismatch for {gid}"
+            # Verify single consolidated row carries EN/ES/PT-BR titles and canonical lives label
+            game_rows = [line for line in content.splitlines() if game_path in line]
+            self.assertEqual(
+                len(game_rows), 1, f"Expected 1 consolidated row for {gid} in llms.txt"
             )
+            row = game_rows[0]
+            self.assertIn(g["name"], row, f"llms.txt missing EN title for {gid}")
+            self.assertIn(g["name_es"], row, f"llms.txt missing ES title for {gid}")
+            if gid in pt_game_names:
+                self.assertIn(pt_game_names[gid], row, f"llms.txt missing PT-BR title for {gid}")
             self.assertIn(
-                format_lives_label(g, lang="es"), es_row[0], f"llms.txt ES lives mismatch for {gid}"
+                format_lives_label(g, lang="en"), row, f"llms.txt EN lives mismatch for {gid}"
             )
+            if g.get("initialLives", 5) == 0:
+                self.assertIn(
+                    format_lives_label(g, lang="es"), row, f"llms.txt ES lives mismatch for {gid}"
+                )
 
     def test_llms_full_txt_completeness_and_parity(self):
         llms_full_path = os.path.join(ROOT_DIR, "llms-full.txt")
@@ -191,6 +219,8 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("Transfermarkt", content)
         self.assertIn("June 2026", content)
         self.assertIn("00:00 UTC", content)
+        self.assertNotIn("Piloto em Português", content)
+        self.assertIn("Registros verificados do Transfermarkt até junho de 2026", content)
         for forbidden in FORBIDDEN_GLOBAL_PHRASES:
             self.assertNotIn(
                 forbidden,
@@ -2120,10 +2150,11 @@ class TestGeoParity(unittest.TestCase):
             f"llms-full.txt missing canonical sitemap URLs: {missing_from_llms_full}",
         )
 
-        # llms.txt must retain all 24 core EN/ES game URLs, primary hubs, play modifier hubs, and directory pointers
+        # llms.txt must retain primary hubs, play modifier hubs, directory pointers, locale prefix matrix, and all 12 consolidated game paths
         required_llms_urls = [
             f"{SITE_URL}/",
             f"{SITE_URL}/es/",
+            f"{SITE_URL}/pt/",
             f"{SITE_URL}/about.html",
             f"{SITE_URL}/es/about.html",
             f"{SITE_URL}/marketing.html",
@@ -2147,15 +2178,28 @@ class TestGeoParity(unittest.TestCase):
             f"{SITE_URL}/play/practice/",
             f"{SITE_URL}/es/jugar/practica/",
         ]
-        for g in self.live_games:
-            required_llms_urls.append(f"{SITE_URL}/games/{g['id']}.html")
-            required_llms_urls.append(f"{SITE_URL}/es/games/{g['id']}.html")
         missing_from_llms = [u for u in required_llms_urls if u not in llms_urls]
         self.assertEqual(
             missing_from_llms,
             [],
             f"llms.txt missing required core or directory URLs: {missing_from_llms}",
         )
+        for prefix_pattern in (
+            "`/games/<id>.html`",
+            "`/es/games/<id>.html`",
+            "`/pt/games/<id>.html`",
+        ):
+            self.assertIn(
+                prefix_pattern,
+                llms_txt,
+                f"llms.txt missing locale game URL pattern: {prefix_pattern}",
+            )
+        for g in self.live_games:
+            self.assertIn(
+                f"`/games/{g['id']}.html`",
+                llms_txt,
+                f"llms.txt missing consolidated game path for {g['id']}",
+            )
 
         # Explicitly confirm all curated league-mode URLs are present in llms-full.txt
         for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:

@@ -521,13 +521,16 @@ def read_sitemap_urls(root_dir=None):
 
 def render_llms_txt(games, root_dir=None, build_date=None):
     live_games = get_live_games(games)
-    cadence = get_daily_cadence_time()
-    freshness_en = get_dataset_cutoff(lang="en")
-    freshness_es = get_dataset_cutoff(lang="es")
-    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
-    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
-    review_en = get_editorial_review_date(lang="en")
-    review_es = get_editorial_review_date(lang="es")
+    cadence = get_daily_cadence_time(root_dir=root_dir)
+    freshness_en = get_dataset_cutoff(lang="en", root_dir=root_dir)
+    freshness_es = get_dataset_cutoff(lang="es", root_dir=root_dir)
+    freshness_pt = get_dataset_cutoff(lang="pt", root_dir=root_dir)
+    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less", root_dir=root_dir)
+    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less", root_dir=root_dir)
+    mol_freshness_pt = get_dataset_cutoff(lang="pt", game_id="more_or_less", root_dir=root_dir)
+    review_en = get_editorial_review_date(lang="en", root_dir=root_dir)
+    review_es = get_editorial_review_date(lang="es", root_dir=root_dir)
+    review_pt = get_editorial_review_date(lang="pt", root_dir=root_dir)
     dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
     pnp_modes_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
 
@@ -554,17 +557,14 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         ),
         "",
         "## Hubs, Directories & Sitemaps",
-        f"- **Primary Hubs:** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
-        f"- **LatAm Hubs:** {SITE_URL}/leagues/brasileirao/ | {SITE_URL}/es/ligas/brasileirao/ | {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/leagues/copa-libertadores/ | {SITE_URL}/es/ligas/copa-libertadores/ | {SITE_URL}/pt/ligas/copa-libertadores/",
-        f"- **Lusophone Hubs:** {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
-        f"- **About / Contact / Press:** {SITE_URL}/about.html | {SITE_URL}/es/about.html | {SITE_URL}/pt/about.html | {SITE_URL}/contact.html | {SITE_URL}/es/contact.html | {SITE_URL}/pt/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/marketing.html",
-        f"- **Report Bug / Privacy / Terms:** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/terms.html | {SITE_URL}/es/terms.html | {SITE_URL}/pt/terms.html",
-        f"- **Leagues & {len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages (EN/ES/PT):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/ | {SITE_URL}/pt/ligas/",
-        f"- **League Hubs (LaLiga / La Liga, EN/ES/PT):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/ | {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/leagues/europa-league/ | {SITE_URL}/es/ligas/europa-league/ | {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/ | {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/ | {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/ | {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/ | {SITE_URL}/pt/ligas/copa-do-mundo/",
+        f"- **Primary Hubs (EN/ES/PT-BR):** {SITE_URL}/ | {SITE_URL}/es/ | {SITE_URL}/pt/",
+        f"- **LatAm & Lusophone Hubs:** {SITE_URL}/pt/ligas/brasileirao/ | {SITE_URL}/pt/ligas/copa-libertadores/ | `/leagues/{{brasileirao,copa-libertadores}}/` | `/es/ligas/{{brasileirao,copa-libertadores}}/` | `/pt/selecoes/{{brasil,portugal}}/` | `/pt/clubes/{{flamengo,palmeiras,benfica,porto,sporting-cp}}/`",
+        f"- **Support & Legal (EN/ES/PT-BR):** {SITE_URL}/about.html | {SITE_URL}/contact.html | {SITE_URL}/marketing.html | {SITE_URL}/es/about.html | {SITE_URL}/es/contact.html | {SITE_URL}/es/marketing.html | {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html (also `/{{,es/}}{{report-bug,privacy,terms}}.html`, `/pt/marketing.html`)",
+        f"- **Leagues ({len(CURATED_LEAGUE_MODE_ROUTES) * 2} League x Mode Pages, EN/ES/PT; incl. LaLiga / La Liga):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/ | {SITE_URL}/pt/ligas/ | {SITE_URL}/pt/ligas/premier-league/ | {SITE_URL}/pt/ligas/la-liga/ | {SITE_URL}/pt/ligas/champions-league/ | {SITE_URL}/pt/ligas/copa-do-mundo/ — `/leagues/premier-league/`, `/es/ligas/premier-league/`, `/leagues/la-liga/`, `/es/ligas/la-liga/`, `/leagues/champions-league/`, `/es/ligas/champions-league/`, `/leagues/europa-league/`, `/es/ligas/europa-league/`, `/leagues/serie-a/`, `/es/ligas/serie-a/`, `/leagues/bundesliga/`, `/es/ligas/bundesliga/`, `/leagues/ligue-1/`, `/es/ligas/ligue-1/`, `/leagues/world-cup/`, `/es/ligas/mundial/`",
         f"- **Directories ({len(LLMS_FULL_ENTITY_HUBS) * 2} Hubs, EN/ES/PT):** {curated_entity_dir_urls} | {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/",
         f"- **Honours & Awards (EN/ES):** {SITE_URL}/awards/ballon-dor/ | {SITE_URL}/es/premios/balon-de-oro/ | {SITE_URL}/awards/champions-league-winners/ | {SITE_URL}/es/premios/ganadores-champions-league/ | {SITE_URL}/awards/world-cup-winners/ | {SITE_URL}/es/premios/ganadores-mundial/",
         f"- **Modifier Hubs & World Cup Packs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} EN/{len(LLMS_FULL_PLAY_MODIFIER_HUBS)} ES):** {curated_play_modifier_urls}",
-        f"- **Guides (EN/ES/PT):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/ | {SITE_URL}/pt/guias/ | {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/ | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/ | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/ | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+        f"- **Guides (EN/ES/PT):** `/guides/` | `/es/guias/` | {SITE_URL}/pt/guias/ | `/guides/football-wordle-games/` | `/es/guias/juegos-wordle-futbol/` | {SITE_URL}/pt/guias/jogos-wordle-futebol/ | `/guides/how-to-play/` | `/es/guias/como-jugar/` | {SITE_URL}/pt/guias/como-jogar/ | {SITE_URL}/pt/guias/alternativas-trivia-futebol-diaria/ | `/guides/transfer-trivia-fact-check/` | `/es/guias/verificacion-datos-fichajes/` | {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
         f"- **Trivia & Archives ({len(dated_archive_dates)}d EN/ES/PT):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/ | {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/ | {SITE_URL}/pt/respostas/",
         f"- **Catalog & Sitemaps:** {SITE_URL}/llms-full.txt | {SITE_URL}/sitemap.xml | {SITE_URL}/sitemap-core.xml | {SITE_URL}/sitemap-archive.xml",
     ]
@@ -578,36 +578,64 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         if root_dir and os.path.exists(os.path.join(root_dir, "data", "locales.json"))
         else load_locales_registry()
     )
-    games_by_id = {g["id"]: g for g in live_games}
+    locales_list = locales_reg.get("locales", ())
+    locales_by_code = {loc["code"]: loc for loc in locales_list}
 
-    for loc_entry in locales_reg.get("locales", ()):
+    lines.extend(
+        [
+            "",
+            "## Locales & URL Prefixes",
+            "",
+            "| Locale | Code | Prefix | Hub URL | Game URL Pattern |",
+            "|---|:---:|:---:|---|---|",
+        ]
+    )
+    for loc_entry in locales_list:
         loc_code = loc_entry["code"]
-        llms_cfg = loc_entry.get("llms", {})
+        loc_name = loc_entry.get("name") or loc_code.upper()
+        native_name = loc_entry.get("nativeName") or loc_name
+        display_name = loc_name if native_name == loc_name else f"{loc_name} ({native_name})"
         url_prefix = loc_entry.get("urlPrefix", "")
-        active_ids = set(loc_entry.get("activeGames", ()))
-        game_names = llms_cfg.get("gameNames", {})
-        section_heading = llms_cfg.get(
-            "sectionHeading", f"## Daily Game Modes ({loc_code.upper()})"
+        prefix_display = "`/`" if not url_prefix else f"`{url_prefix}`"
+        hub_url = f"{SITE_URL}{url_prefix}/"
+        game_pattern = f"`{url_prefix}/games/<id>.html`"
+        lines.append(
+            f"| {display_name} | `{loc_code}` | {prefix_display} | {hub_url} | {game_pattern} |"
         )
-        mode_col = llms_cfg.get("modeColumn", "Game Mode")
-        lives_col = llms_cfg.get("livesColumn", "Lives")
-        url_col = llms_cfg.get("urlColumn", "Direct URL")
-        lines.extend(
-            [
-                "",
-                section_heading,
-                "",
-                f"| {mode_col} | {lives_col} | {url_col} |",
-                "|---|:---:|---|",
-            ]
-        )
-        ordered_gids = [g["id"] for g in live_games if g["id"] in active_ids]
-        for gid in ordered_gids:
-            g = games_by_id[gid]
-            gname = game_names.get(gid) or get_game_locale_field(g, "name", loc_code)
-            lives_str = format_lives_label(g, lang=loc_code)
-            lines.append(f"| **{gname}** | {lives_str} | {SITE_URL}{url_prefix}/games/{gid}.html |")
 
+    en_game_names = locales_by_code.get("en", {}).get("llms", {}).get("gameNames", {})
+    es_game_names = locales_by_code.get("es", {}).get("llms", {}).get("gameNames", {})
+    pt_game_names = locales_by_code.get("pt", {}).get("llms", {}).get("gameNames", {})
+
+    lines.extend(
+        [
+            "",
+            f"## Daily Game Modes ({len(live_games)} Live Modes — EN / ES / PT-BR)",
+            "",
+            "| Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | Game Path |",
+            "|---|---|---|:---:|---|",
+        ]
+    )
+    for g in live_games:
+        gid = g["id"]
+        name_en = en_game_names.get(gid) or get_game_locale_field(g, "name", "en")
+        name_es = es_game_names.get(gid) or get_game_locale_field(g, "name", "es")
+        name_pt = pt_game_names.get(gid) or get_game_locale_field(g, "name", "pt")
+        lives_en = format_lives_label(g, lang="en")
+        if g.get("initialLives", 5) == 0:
+            lives_es = format_lives_label(g, lang="es")
+            lives_str = f"{lives_en} / {lives_es}"
+        else:
+            lives_str = lives_en
+        lines.append(
+            f"| **{name_en}** | {name_es} | {name_pt} | {lives_str} | `/games/{gid}.html` |"
+        )
+
+    has_mol_override = (
+        mol_freshness_en != freshness_en
+        or mol_freshness_es != freshness_es
+        or mol_freshness_pt != freshness_pt
+    )
     lines.extend(
         [
             "",
@@ -616,13 +644,14 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                 "- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals "
                 "since 1990 through "
                 + (
-                    f"{freshness_en} ({freshness_es}) for {len(live_games) - 1} modes and {mol_freshness_en} ({mol_freshness_es}) "
-                    f"for More or Less / Más o Menos "
-                    if (mol_freshness_en != freshness_en or mol_freshness_es != freshness_es)
-                    else f"{freshness_en} ({freshness_es}) across all {len(live_games)} modes "
+                    f"{freshness_en} ({freshness_es} / {freshness_pt}) for {len(live_games) - 1} modes and "
+                    f"{mol_freshness_en} ({mol_freshness_es} / {mol_freshness_pt}) "
+                    f"for More or Less / Más o Menos / Mais ou Menos "
+                    if has_mol_override
+                    else f"{freshness_en} ({freshness_es} / {freshness_pt}) across all {len(live_games)} modes "
                 )
                 + "(plus official UEFA/FIFA/league sheets for Lin'em Up). "
-                f"Review: {review_en} ({review_es}). Built-in VAR appeals."
+                f"Review: {review_en} ({review_es} / {review_pt}). Built-in VAR appeals."
             ),
             "- **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.",
             (
@@ -1627,13 +1656,14 @@ LLMS_FULL_ENTITY_HUBS = [
 def render_llms_full_txt(games, root_dir=None, build_date=None):
     """Deterministically renders the comprehensive /llms-full.txt digest from games.json and generated hub/guide metadata."""
     live_games = get_live_games(games)
-    cadence = get_daily_cadence_time()
-    freshness_en = get_dataset_cutoff(lang="en")
-    freshness_es = get_dataset_cutoff(lang="es")
-    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
-    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
-    review_en = get_editorial_review_date(lang="en")
-    review_es = get_editorial_review_date(lang="es")
+    cadence = get_daily_cadence_time(root_dir=root_dir)
+    freshness_en = get_dataset_cutoff(lang="en", root_dir=root_dir)
+    freshness_es = get_dataset_cutoff(lang="es", root_dir=root_dir)
+    freshness_pt = get_dataset_cutoff(lang="pt", root_dir=root_dir)
+    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less", root_dir=root_dir)
+    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less", root_dir=root_dir)
+    review_en = get_editorial_review_date(lang="en", root_dir=root_dir)
+    review_es = get_editorial_review_date(lang="es", root_dir=root_dir)
     mode_count = len(live_games)
     total_urls, core_urls, dated_archive_urls = compute_canonical_sitemap_counts(
         games, root_dir=root_dir, build_date=build_date
