@@ -212,7 +212,9 @@
         "/pt/ligas/*/$",
         "/pt/guias/$",
         "/pt/guias/*/$",
+        "/pt/clubes/$",
         "/pt/clubes/*/$",
+        "/pt/selecoes/$",
         "/pt/selecoes/*/$",
         "/pt/jogar/*/$"
       ],
@@ -221,7 +223,9 @@
         "/pt/ligas/*/$",
         "/pt/guias/$",
         "/pt/guias/*/$",
+        "/pt/clubes/$",
         "/pt/clubes/*/$",
+        "/pt/selecoes/$",
         "/pt/selecoes/*/$",
         "/pt/jogar/*/$"
       ],

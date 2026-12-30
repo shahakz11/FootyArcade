@@ -2067,6 +2067,8 @@ def _verify_pt_pilot_and_latam_hubs(
     trilingual_groups: list[tuple[str, str, str]] = [
         ("/", "/es/", "/pt/"),
         ("/leagues/", "/es/ligas/", "/pt/ligas/"),
+        ("/clubs/", "/es/clubes/", "/pt/clubes/"),
+        ("/nations/", "/es/selecciones/", "/pt/selecoes/"),
         ("/guides/", "/es/guias/", "/pt/guias/"),
         (
             "/guides/football-wordle-games/",
