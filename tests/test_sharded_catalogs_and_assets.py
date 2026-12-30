@@ -488,6 +488,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "daily-scorecard-share",
             "modal",
             "onboarding",
+            "pwa",
             "settings",
             "share",
             "shell-i18n",
@@ -538,7 +539,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "challenge",
             "leaderboard",
             "feedback",
-            "pwa",
             "scorecard-image",
         ):
             self.assertFalse(

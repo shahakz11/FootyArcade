@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "183"
+ASSET_VERSION = "184"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -2423,6 +2423,7 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "daily-scorecard-share",
     "modal",
     "onboarding",
+    "pwa",
     "settings",
     "share",
     "shell-i18n",
