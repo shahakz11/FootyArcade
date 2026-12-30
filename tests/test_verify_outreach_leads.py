@@ -349,6 +349,46 @@ class TestVerifyOutreachLeadsOffline(unittest.TestCase):
         self.assertTrue(ok_report.ok, f"Live checks failed for NEEDS_FALLBACK: {ok_report.errors}")
         self.assertNotIn("Culture Football Weekly", "\n".join(ok_report.warnings))
 
+    def test_warns_on_personal_staff_emails_on_non_webmail_domains_without_failing(self):
+        personal_dot = _make_valid_row("Staff Dot Media", "santiago.villi@staffdot.example")
+        personal_underscore = _make_valid_row(
+            "Staff Underscore Media", "maria_gomez@staffunder.example"
+        )
+        webmail_personal = _make_valid_row("Creator Gmail", "alex.smith@gmail.com")
+        role_underscore = _make_valid_row("Relevo Desk", "redaccion_rel@relevo.example")
+        role_dot = _make_valid_row("Editorial Desk", "editorial.desk@editorialdesk.example")
+        role_plain = _make_valid_row("LevelUp Clone", "contacto@levelupclone.example")
+        fallback_personal = _make_valid_row("Fallback Staff", "jane.doe@fallbackstaff.example")
+        fallback_personal["Status"] = "NEEDS_FALLBACK"
+
+        es = [_make_valid_row("Medio Valido", "redaccion@mediovalido.example", is_spanish=True)]
+
+        report = verifier.validate_offline_rows(
+            [
+                personal_dot,
+                personal_underscore,
+                webmail_personal,
+                role_underscore,
+                role_dot,
+                role_plain,
+                fallback_personal,
+            ],
+            es,
+            min_en=1,
+            min_es=1,
+        )
+        self.assertTrue(
+            report.ok, f"Personal staff emails must be non-fatal warnings, got: {report.errors}"
+        )
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn("santiago.villi@staffdot.example", joined_warnings)
+        self.assertIn("maria_gomez@staffunder.example", joined_warnings)
+        self.assertNotIn("alex.smith@gmail.com", joined_warnings)
+        self.assertNotIn("redaccion_rel@relevo.example", joined_warnings)
+        self.assertNotIn("editorial.desk@editorialdesk.example", joined_warnings)
+        self.assertNotIn("contacto@levelupclone.example", joined_warnings)
+        self.assertNotIn("jane.doe@fallbackstaff.example", joined_warnings)
+
 
 class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
     def test_doh_mx_handles_ok_nxdomain_null_mx_and_dig_fallback(self):
