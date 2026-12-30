@@ -246,6 +246,21 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                                 ),
                                 f"world-cup/this_and_that references non-qualifier nation: {combined!r}",
                             )
+                        for pt_field, en_field in (
+                            ("statement_a_pt", "statement_a"),
+                            ("statement_b_pt", "statement_b"),
+                        ):
+                            pt_val = str(data.get(pt_field, "")).strip()
+                            en_val = str(data.get(en_field, "")).strip()
+                            self.assertTrue(
+                                pt_val,
+                                f"{slug}/this_and_that puzzle {entry.get('puzzle_num')} missing non-empty {pt_field}",
+                            )
+                            self.assertNotEqual(
+                                pt_val,
+                                en_val,
+                                f"{slug}/this_and_that puzzle {entry.get('puzzle_num')} {pt_field} was not localized from {en_field}: {en_val!r}",
+                            )
                         self.assertGreater(len(data.get("answer_names", [])), 0)
                 elif mode == "passport_fc":
                     self.assertLessEqual(
@@ -2221,6 +2236,64 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                         html_text,
                         f"{hub_file} must not render card for empty mode {empty_mode}",
                     )
+
+    def test_this_and_that_pack_loader_prefers_csv_pt_overrides_and_falls_back(self):
+        import csv
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "daily_this_and_that_games.csv"
+            fieldnames = [
+                "game_day",
+                "category",
+                "statement_a",
+                "statement_b",
+                "statement_a_es",
+                "statement_b_es",
+                "statement_a_pt",
+                "statement_b_pt",
+                "answer_names",
+                "answer_details",
+                "valid_player_ids",
+            ]
+            with csv_path.open("w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": "1",
+                        "category": "club_club",
+                        "statement_a": "Played for Arsenal",
+                        "statement_b": "Played for Chelsea",
+                        "statement_a_es": "Jugó en el Arsenal",
+                        "statement_b_es": "Jugó en el Chelsea",
+                        "statement_a_pt": "Atuou pelo Arsenal (override)",
+                        "statement_b_pt": "",
+                        "answer_names": json.dumps(["Ashley Cole"]),
+                        "answer_details": json.dumps([{"name": "Ashley Cole"}]),
+                        "valid_player_ids": json.dumps([]),
+                    }
+                )
+            cfg = [
+                {
+                    "slug": "premier-league",
+                    "hub_type": "domestic",
+                    "transfer_clubs": ["Arsenal", "Chelsea"],
+                }
+            ]
+            alias_map: dict[str, str] = {}
+            matcher = build_league_packs._build_club_matcher(["Arsenal", "Chelsea"], alias_map)
+            packs = build_league_packs._load_this_and_that_packs(
+                tmpdir,
+                cfg,
+                alias_map,
+                {"premier-league": matcher},
+                max_per_league=10,
+            )
+            self.assertEqual(len(packs["premier-league"]), 1)
+            data = packs["premier-league"][0]["data"]
+            self.assertEqual(data["statement_a_pt"], "Atuou pelo Arsenal (override)")
+            self.assertEqual(data["statement_b_pt"], "Jogou pelo Chelsea")
 
 
 if __name__ == "__main__":
