@@ -3713,26 +3713,26 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     )
     if mode_guide:
         g_href, g_label = mode_guide
-        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append('        <span aria-hidden="true">·</span>')
         guide_back_lines.append(
             f'        <a href="{g_href}" class="{target_link_classes}">{_escape_text(g_label)}</a>'
         )
     if is_pt:
-        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append('        <span aria-hidden="true">·</span>')
         guide_back_lines.append(
             f'        <a href="/pt/ligas/brasileirao/" class="{target_link_classes}">Brasileirão Série A</a>'
         )
-        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append('        <span aria-hidden="true">·</span>')
         guide_back_lines.append(
             f'        <a href="/pt/ligas/copa-libertadores/" class="{target_link_classes}">Copa Libertadores</a>'
         )
     else:
         wordle_href, wordle_label = (
-            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol Diarios")
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol")
             if is_es
-            else ("/guides/football-wordle-games/", "Play Daily Football Wordle Hub")
+            else ("/guides/football-wordle-games/", "Football Wordle Guide")
         )
-        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append('        <span aria-hidden="true">·</span>')
         guide_back_lines.append(
             f'        <a href="{wordle_href}" class="{target_link_classes}">{_escape_text(wordle_label)}</a>'
         )
@@ -3741,7 +3741,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             if is_es
             else ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives")
         )
-        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append('        <span aria-hidden="true">·</span>')
         guide_back_lines.append(
             f'        <a href="{alt_href}" class="{target_link_classes}">{_escape_text(alt_label)}</a>'
         )
