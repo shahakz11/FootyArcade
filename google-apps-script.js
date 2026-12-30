@@ -6456,11 +6456,13 @@ function handleMarkReviewApplied(payload) {
       ) {
         return { error: 'Row gameId mismatch at row ' + rowIndex };
       }
-      if (
-        reqPayload.puzzleNum &&
-        parseInt(rowValues[puzzleNumIdx], 10) !== parseInt(reqPayload.puzzleNum, 10)
-      ) {
-        return { error: 'Row puzzleNum mismatch at row ' + rowIndex };
+      const expectedPuzzleId = normalizeOverridePuzzleId_(
+        reqPayload.puzzleId,
+        reqPayload.puzzleNum
+      );
+      const rowPuzzleId = normalizeOverridePuzzleId_(rowValues[puzzleNumIdx], '');
+      if (expectedPuzzleId && rowPuzzleId !== expectedPuzzleId) {
+        return { error: 'Row puzzleId mismatch at row ' + rowIndex };
       }
       return null;
     },
@@ -6726,11 +6728,17 @@ function handleGetApprovedReviews() {
       return ctx.appliedIdx < row.length ? row[ctx.appliedIdx] : '';
     },
     mapRow(row, rowIndex, ctx) {
+      const rawPuzzleCell = row[ctx.puzzleNumIdx];
+      const puzzleId =
+        rawPuzzleCell !== undefined && rawPuzzleCell !== null ? String(rawPuzzleCell).trim() : '';
+      const parsedNum = /^\d+$/.test(puzzleId) ? parseInt(puzzleId, 10) : NaN;
+      const puzzleNum = !isNaN(parsedNum) && parsedNum > 0 ? parsedNum : null;
       return {
         rowIndex: rowIndex, // 1-indexed for sheet
         targetDate: row[ctx.targetDateIdx],
         gameId: row[ctx.gameIdIdx],
-        puzzleNum: parseInt(row[ctx.puzzleNumIdx], 10),
+        puzzleId: puzzleId,
+        puzzleNum: puzzleNum,
         field: row[ctx.fieldIdx],
         current: row[ctx.currentIdx],
         correct: row[ctx.correctIdx],

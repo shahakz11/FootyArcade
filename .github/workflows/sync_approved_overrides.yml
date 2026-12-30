@@ -117,6 +117,7 @@ jobs:
         run: |
           # Keep the PR focused solely on updated daily CSVs, league packs, shared pools, and override ledger files
           git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true
+          git add -- data/approved_league_review_ledger.json 2>/dev/null || true
 
           python3 - <<'PY'
           import json
@@ -148,8 +149,9 @@ jobs:
           if review_entries:
               lines.append("### Applied Reviews")
               for entry in review_entries:
+                  review_puzzle_id = entry.get("puzzleId") or entry.get("puzzleNum")
                   lines.append(
-                      f"- `{entry.get('gameId')}` puzzle `#{entry.get('puzzleNum')}` `{entry.get('field')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('correct')}**"
+                      f"- `{entry.get('gameId')}` puzzle `#{review_puzzle_id}` `{entry.get('field')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('correct')}**"
                   )
               lines.append("")
           if not override_entries and not review_entries:
