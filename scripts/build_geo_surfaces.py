@@ -613,46 +613,46 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             "",
             "## Key Facts, Social Features & Verification",
             (
-                "- **Data & Freshness:** Official senior club appearances, transfers, and goalscoring "
-                "records since 1990 from verified Transfermarkt snapshots through "
+                "- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals "
+                "since 1990 through "
                 + (
                     f"{freshness_en} ({freshness_es}) for {len(live_games) - 1} modes and {mol_freshness_en} ({mol_freshness_es}) "
                     f"for More or Less / Más o Menos "
                     if (mol_freshness_en != freshness_en or mol_freshness_es != freshness_es)
                     else f"{freshness_en} ({freshness_es}) across all {len(live_games)} modes "
                 )
-                + "(plus official UEFA, FIFA, and domestic league records for Lin'em Up). "
-                f"Editorial review: {review_en} ({review_es}). Built-in VAR appeal workflow validates disputed records."
+                + "(plus official UEFA/FIFA/league sheets for Lin'em Up). "
+                f"Review: {review_en} ({review_es}). Built-in VAR appeals."
             ),
             (
-                "- **Access & Privacy:** 100% free with zero sign-up or paywalls; streaks, stats, and progress stay in browser localStorage."
+                "- **Access & Privacy:** 100% free, zero sign-up or paywalls; streaks and stats stay in localStorage."
             ),
             (
-                "- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily "
-                f"and Weekly Leaderboard combines normalized scores across all {len(live_games)} daily modes "
-                "(up to 1,200 points/day). Daily Community Benchmarks show today's community win rate, average score, and Top X% percentile."
+                "- **Leaderboard & Community Benchmarks:** Global Daily & Weekly Leaderboard across all "
+                f"{len(live_games)} modes (up to 1,200 pts/day), plus Daily Community Benchmarks "
+                "(win rate, average score, Top X% percentile)."
             ),
             (
-                "- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, "
-                "`?league=CODE` invite links, and daily or weekly standings."
+                "- **Private Friend Leagues:** Zero-sign-up groups with 6-char join codes, "
+                "`?league=CODE` invites, and daily/weekly standings."
             ),
             (
-                "- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and tiers "
-                "(Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) vs. live community picks."
+                "- **Live Pick Rarity:** Real-time per-slot pick rarity % badges and tiers "
+                "(Unicorn to Household Name) vs. community picks."
             ),
             (
-                "- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges across 5 categories "
-                "(Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer)."
+                "- **18 Milestone Badges & Trophy Shelf:** 18 localStorage badges across 5 categories "
+                "(Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer)."
             ),
             (
-                "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
-                f"(Pasar y Jugar) across all {len(pnp_modes_en)} modes with configurable lives (3/5/7), "
-                "optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, session series counter, "
-                "Turn-by-Turn timeline recap, and cross-game switcher. Open Challenge supports live group leaderboards up to 200 entries."
+                "- **2-Player Pass & Play & Open Challenge:** Local 2-Player Pass & Play "
+                f"(Pasar y Jugar) across all {len(pnp_modes_en)} modes with 3/5/7 lives, "
+                "turn shot clock (Off/15s/30s/45s), tie-breakers, series counter, "
+                "Turn-by-Turn recap, and cross-game switcher; Open Challenge supports 200-entry live leaderboards."
             ),
             (
-                "- **Reminders, Scorecards & Archives:** Recurring RFC 5545 `.ics` / Google Calendar reminders, "
-                "Canvas 2D PNG scorecards, synchronized 00:00 UTC daily resets, a playable 7-day game archive, "
+                "- **Reminders, Scorecards & Archives:** Recurring `.ics` / Google Calendar reminders, "
+                "PNG scorecards, 00:00 UTC daily resets, playable 7-day archive, "
                 f"and {len(dated_archive_dates)} EN/ES/PT dated answer archives in {SITE_URL}/sitemap-archive.xml."
             ),
             "",
@@ -1870,6 +1870,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
     pt_league_mode_urls_str = " | ".join(
         f"{SITE_URL}{pt_p}" for pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.values()
     )
+    freshness_pt = get_dataset_cutoff(lang="pt", root_dir=root_dir)
     lines.extend(
         [
             "## Português (PT-BR) & Hubs da América Latina",
@@ -1884,8 +1885,8 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"- **Seleções & Clubes Lusófonos (PT-BR):** {SITE_URL}/pt/clubes/ | {SITE_URL}/pt/selecoes/ | {SITE_URL}/pt/selecoes/brasil/ | {SITE_URL}/pt/selecoes/portugal/ | {SITE_URL}/pt/clubes/flamengo/ | {SITE_URL}/pt/clubes/palmeiras/ | {SITE_URL}/pt/clubes/benfica/ | {SITE_URL}/pt/clubes/porto/ | {SITE_URL}/pt/clubes/sporting-cp/",
             f"- **12 Modos Diários PT-BR:** {SITE_URL}/pt/games/top_transfers.html | {SITE_URL}/pt/games/transfer_destination.html | {SITE_URL}/pt/games/top_scorers.html | {SITE_URL}/pt/games/club_connect.html | {SITE_URL}/pt/games/player_chain.html | {SITE_URL}/pt/games/played_with.html | {SITE_URL}/pt/games/passport_fc.html | {SITE_URL}/pt/games/this_and_that.html | {SITE_URL}/pt/games/anyone_but.html | {SITE_URL}/pt/games/linem_up.html | {SITE_URL}/pt/games/teammates.html | {SITE_URL}/pt/games/more_or_less.html",
             f"- **95 Pacotes Jogáveis Liga × Modo PT-BR:** {pt_league_mode_urls_str}",
-            f"- **Suporte & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
-            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_en} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
+            f"- **Suporte, Imprensa & Páginas Legais PT-BR:** {SITE_URL}/pt/about.html | {SITE_URL}/pt/contact.html | {SITE_URL}/pt/marketing.html | {SITE_URL}/pt/report-bug.html | {SITE_URL}/pt/privacy.html | {SITE_URL}/pt/terms.html",
+            f"- **Cobertura de Dados Verificados:** Registros verificados do Transfermarkt até {freshness_pt} (Brasileirão Série A `BRA1`, Copa Libertadores `CLI`, clubes lusófonos e seleções Brasil/Portugal).",
             "",
         ]
     )
