@@ -81,6 +81,8 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'consent.css',
   'below-the-fold-reflow.css',
   'suggestions.css',
+  'rollover-banner.css',
+  'support-status.css',
 ];
 
 const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['streak-risk-banner.css', 'lobby-secondary.css'];

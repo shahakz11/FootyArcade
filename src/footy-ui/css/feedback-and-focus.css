@@ -70,13 +70,8 @@
 @media (max-width: 640px), (pointer: coarse) {
   .fa-header-report-btn {
     min-width: 44px;
-    min-height: 44px;
     padding: 10px;
   }
-}
-.fa-header-report-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
-  outline-offset: 2px;
 }
 
 /* ── Shared high-contrast guess input borders (WCAG 2.2 SC 1.4.11 / G209) ── */
@@ -96,11 +91,7 @@ input#guess-input::placeholder {
 
 /* ── Shared high-contrast keyboard focus outlines (WCAG 2.2 G195) ────────── */
 input#guess-input:focus-visible,
-input.fa-feedback-input:focus-visible,
-select.fa-feedback-input:focus-visible,
-textarea.fa-feedback-input:focus-visible,
-textarea.fa-manual-copy-textarea:focus-visible,
-.fa-feedback-input:focus-visible {
+textarea.fa-manual-copy-textarea:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
@@ -109,11 +100,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
     0 0 12px var(--fa-accent-glow, rgba(13, 122, 58, 0.18));
 }
 :root[data-theme='dark'] input#guess-input:focus-visible,
-:root[data-theme='dark'] input.fa-feedback-input:focus-visible,
-:root[data-theme='dark'] select.fa-feedback-input:focus-visible,
-:root[data-theme='dark'] textarea.fa-feedback-input:focus-visible,
-:root[data-theme='dark'] textarea.fa-manual-copy-textarea:focus-visible,
-:root[data-theme='dark'] .fa-feedback-input:focus-visible {
+:root[data-theme='dark'] textarea.fa-manual-copy-textarea:focus-visible {
   box-shadow:
     0 0 0 2px #0b0d0e,
     0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
@@ -128,22 +115,10 @@ textarea.fa-manual-copy-textarea:focus-visible,
     color 0.2s ease;
 }
 .fa-icon-action-btn:hover {
-  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   background-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.15);
 }
+.fa-header-report-btn:focus-visible,
 .fa-icon-action-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
-}
-
-/* ── Semantic support form status banners (WCAG 2.2 SC 1.4.3 / G18) ─────── */
-.fa-support-status--ok {
-  background-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
-  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
-  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
-}
-.fa-support-status--error {
-  background-color: var(--fa-error-banner-bg);
-  border-color: var(--fa-error-banner-border);
-  color: var(--fa-error-banner-text);
 }

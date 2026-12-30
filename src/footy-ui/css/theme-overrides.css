@@ -4,26 +4,6 @@
   box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);
 }
 
-:root[data-contrast='high'] #btn-more {
-  border-color: rgb(var(--fa-positive-border-rgb));
-}
-
-:root[data-contrast='high'] #btn-less {
-  border-color: rgb(var(--fa-negative-border-rgb));
-}
-
-:root[data-contrast='high'] .fa-outcome-badge--solved {
-  border-color: rgba(var(--fa-positive-border-rgb), 0.85);
-}
-
-:root[data-contrast='high'] .fa-outcome-badge--revealed {
-  border-color: rgba(var(--fa-negative-border-rgb), 0.85);
-}
-
-:root[data-contrast='high'] .fa-outcome-badge--missed {
-  border-color: rgba(var(--fa-error-rgb), 0.85);
-}
-
 /* ── Editorial Light Native Tailwind Utility & Header Bridges ────────── */
 :root:not([data-theme='dark']) header {
   background-color: rgba(255, 255, 255, 0.94) !important;
