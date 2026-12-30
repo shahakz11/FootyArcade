@@ -1405,6 +1405,124 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertEqual(res_401_2["status"], "error")
         self.assertIn("provider unhealthy", res_401_2["reason"])
 
+    def test_free_tier_model_order_rpm_pacing_and_plan_billing_429_handling(self):
+        from scripts.llm_verify_utils import (
+            DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
+            ModelHealthTracker,
+            ProviderRateLimiter,
+            extract_retry_delay_sec,
+            is_rpm_rate_limit,
+        )
+
+        self.assertEqual(DEFAULT_GEMINI_MODELS[0], "gemini-2.5-flash-lite")
+        self.assertGreaterEqual(DEFAULT_PROVIDER_MIN_INTERVAL_SEC, 6.5)
+
+        with patch.dict(os.environ, {"GEMINI_MIN_INTERVAL_SEC": "8.2"}, clear=False):
+            self.assertEqual(ProviderRateLimiter().min_interval_sec, 8.2)
+        self.assertEqual(ProviderRateLimiter(min_interval_sec=0.0).min_interval_sec, 0.0)
+
+        err_429 = urllib.error.HTTPError(
+            "https://example.com", 429, "Too Many Requests", Message(), None
+        )
+        plan_billing_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "You exceeded your current quota, please check your plan and billing details.",
+                }
+            }
+        )
+        rpm_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "message": "You exceeded your current quota, please check your plan and billing details. Please retry in 7.39s.",
+                    "details": [
+                        {
+                            "violations": [
+                                {
+                                    "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                                    "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                                    "quotaValue": "10",
+                                }
+                            ]
+                        }
+                    ],
+                }
+            }
+        )
+        self.assertTrue(is_daily_quota_exhausted(err_429, plan_billing_body))
+        self.assertFalse(is_rpm_rate_limit(err_429, plan_billing_body))
+        self.assertFalse(is_daily_quota_exhausted(err_429, rpm_body))
+        self.assertTrue(is_rpm_rate_limit(err_429, rpm_body))
+        self.assertAlmostEqual(extract_retry_delay_sec(rpm_body), 7.39, places=2)
+
+        # RPM 429 must NOT blacklist the sole working model, even across consecutive calls
+        tracker = ModelHealthTracker(max_consecutive_429=2)
+        sleeps = []
+        attempts = []
+
+        def fake_rpm_then_ok(req, timeout=25):
+            attempts.append(req.full_url)
+            if len(attempts) <= 2:
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    429,
+                    "Too Many Requests",
+                    Message(),
+                    io.BytesIO(rpm_body.encode("utf-8")),
+                )
+            return _FakeResponse('{"ok": true}')
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_rpm_then_ok),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            r1 = call_gemini(
+                "sys",
+                "usr1",
+                api_key="KEY",
+                models=["gemini-2.5-flash-lite"],
+                max_attempts=2,
+                health_tracker=tracker,
+                sleep_fn=sleeps.append,
+            )
+            r2 = call_gemini(
+                "sys",
+                "usr2",
+                api_key="KEY",
+                models=["gemini-2.5-flash-lite"],
+                max_attempts=2,
+                health_tracker=tracker,
+                sleep_fn=sleeps.append,
+            )
+
+        self.assertEqual(r1["status"], "error")
+        self.assertFalse(tracker.is_unhealthy("gemini", "gemini-2.5-flash-lite"))
+        self.assertEqual(r2["ok"], True)
+        self.assertEqual(r2["model_used"], "gemini-2.5-flash-lite")
+        self.assertIn(7.39, sleeps)
+
+        # Request body uses native systemInstruction with raw-JSON reminder when grounded
+        captured_bodies = []
+
+        def capture_ok(req, timeout=25):
+            captured_bodies.append(json.loads(req.data.decode("utf-8")))
+            return _FakeResponse('{"ok": true}')
+
+        with patch("urllib.request.urlopen", side_effect=capture_ok):
+            call_gemini("my sys", "my usr", use_search=True, api_key="KEY")
+
+        self.assertEqual(
+            captured_bodies[0]["contents"], [{"role": "user", "parts": [{"text": "my usr"}]}]
+        )
+        self.assertIn("my sys", captured_bodies[0]["systemInstruction"]["parts"][0]["text"])
+        self.assertIn(
+            "Return ONLY raw valid JSON",
+            captured_bodies[0]["systemInstruction"]["parts"][0]["text"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

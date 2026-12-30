@@ -549,4 +549,112 @@ console.log('Running GAS handlePuzzleAudit deduplication tests...');
   );
 }
 
+// 4. Pool review fields include suggested/correct player in dedupe key so multiple missing players survive
+{
+  const auditSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Puzzle Number',
+      'Status',
+      'Games Audited',
+      'Issues Detected',
+      'Auto-Fixes Applied',
+      'Execution Time (s)',
+      'Details / Summary',
+    ],
+  ]);
+  const reviewSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Game ID',
+      'Puzzle #',
+      'Field / Player',
+      'Current Value',
+      'Suggested / Correct',
+      'Reason / Note',
+      'Status (Action)',
+      'Applied Date',
+    ],
+  ]);
+  const cacheStore = new Map([['approved_reviews_v1', '[]']]);
+  const { sandbox } = loadGasSandbox({
+    sheets: {
+      'Puzzle Audits': auditSheet,
+      'Puzzle Review': reviewSheet,
+    },
+    cacheStore,
+  });
+
+  const poolRes = postPuzzleAudit(sandbox, [
+    {
+      game_id: 'anyone_but',
+      puzzle_num: 12,
+      field: 'answers (Table 1)',
+      current: 'Missing from Table 1',
+      correct: 'Joe Cole',
+      reason: 'Candidate 1',
+    },
+    {
+      game_id: 'anyone_but',
+      puzzle_num: 12,
+      field: 'answers (Table 1)',
+      current: 'Missing from Table 1',
+      correct: 'Michael Ballack',
+      reason: 'Candidate 2',
+    },
+    {
+      game_id: 'anyone_but',
+      puzzle_num: 12,
+      field: 'answers (Table 1)',
+      current: 'Missing from Table 1',
+      correct: '  joe  cole ',
+      reason: 'Duplicate of Candidate 1',
+    },
+    {
+      game_id: 'player_chain',
+      puzzle_num: 20,
+      field: 'valid_players (Step 2)',
+      current: 'Missing from Step 2',
+      correct: 'Player A',
+      reason: 'Step 2 A',
+    },
+    {
+      game_id: 'player_chain',
+      puzzle_num: 20,
+      field: 'valid_players (Step 2)',
+      current: 'Missing from Step 2',
+      correct: 'Player B',
+      reason: 'Step 2 B',
+    },
+    {
+      game_id: 'this_and_that',
+      puzzle_num: 7,
+      field: 'answer_names',
+      current: 'Missing from This & That pool',
+      correct: 'Ronaldinho',
+      reason: 'Pool A',
+    },
+    {
+      game_id: 'this_and_that',
+      puzzle_num: 7,
+      field: 'answer_names',
+      current: 'Missing from This & That pool',
+      correct: 'Deco',
+      reason: 'Pool B',
+    },
+  ]);
+
+  assert.strictEqual(poolRes.status, 'success');
+  assert.strictEqual(
+    reviewSheet._rows.length,
+    7,
+    'Expected header + 6 distinct pool player rows (no collision, duplicate Joe Cole dropped)'
+  );
+  console.log(
+    '  ✓ Pool review fields (answers/valid_players/answer_names) deduplicate per suggested player'
+  );
+}
+
 console.log('✅ All GAS handlePuzzleAudit deduplication tests passed!');

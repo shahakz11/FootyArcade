@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildVideoAnalysisPrompt } from './src/gemini_video.mjs';
+import { buildVideoAnalysisPrompt, runVideoInteractionWithFallback } from './src/gemini_video.mjs';
 import { createAppServer } from './src/server.mjs';
 import { extractYouTubeVideoId, parseIsoDurationSeconds } from './src/youtube_client.mjs';
 
@@ -56,6 +56,27 @@ test('Gemini video analysis prompt includes Playmaker context and focus', () => 
   assert.match(prompt, /Playmaker/);
   assert.match(prompt, /0-3s hook/);
   assert.match(prompt, /Check caption safe zones/);
+});
+
+test('Gemini video interaction falls back across models on quota errors', async () => {
+  const attempted = [];
+  const fakeClient = {
+    interactions: {
+      async create({ model }) {
+        attempted.push(model);
+        if (model === 'model-a') {
+          const err = new Error('HTTP 429 RESOURCE_EXHAUSTED');
+          err.status = 429;
+          throw err;
+        }
+        return { output_text: 'ok-analysis' };
+      },
+    },
+  };
+  const res = await runVideoInteractionWithFallback(fakeClient, [], ['model-a', 'model-b']);
+  assert.deepEqual(attempted, ['model-a', 'model-b']);
+  assert.equal(res.model, 'model-b');
+  assert.equal(res.interaction.output_text, 'ok-analysis');
 });
 
 test('HTTP server health, Bearer auth, and MCP tools/list for YouTube and Instagram', async () => {
