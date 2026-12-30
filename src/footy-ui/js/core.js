@@ -113,10 +113,8 @@ export const getLocale = (l) => {
     g;
   if (isSupportedLocale(p)) return p;
   try {
-    for (const k of ['playmaker_lang', 'footy_lang']) {
-      const s = _nl(localStorage.getItem(k));
-      if (isSupportedLocale(s)) return s;
-    }
+    const s = _nl(localStorage.getItem('playmaker_lang') || localStorage.getItem('footy_lang'));
+    if (isSupportedLocale(s)) return s;
   } catch {}
   return 'en';
 };

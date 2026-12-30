@@ -83,7 +83,7 @@
       .trim()
       .toLowerCase();
     if (!s) return '';
-    return s === 'mundial' ? 'world-cup' : s;
+    return s === 'mundial' || s === 'copa-do-mundo' ? 'world-cup' : s;
   };
   const resolveLeagueId = () => {
     const fromMeta = normalizeSlug(window.FootyUI?.getActiveGameMetadata?.()?.league_id);

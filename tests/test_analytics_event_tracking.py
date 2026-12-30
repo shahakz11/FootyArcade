@@ -3792,7 +3792,9 @@ console.log('URL_SCRUBBING_AND_PRE_CONSENT_PROTECTION_OK');
                 continue
             for entry in os.listdir(full_dir):
                 if os.path.isdir(os.path.join(full_dir, entry)):
-                    shipped_league_dirs.add("world-cup" if entry == "mundial" else entry)
+                    shipped_league_dirs.add(
+                        "world-cup" if entry in {"mundial", "copa-do-mundo"} else entry
+                    )
 
         self.assertIn("brasileirao", shipped_league_dirs)
         self.assertIn("copa-libertadores", shipped_league_dirs)
@@ -3829,11 +3831,11 @@ console.log('URL_SCRUBBING_AND_PRE_CONSENT_PROTECTION_OK');
             )
         )
         gas_league_set = {a or b for a, b in gas_leagues}
-        expected_url_leagues = client_leagues | {"mundial"}
+        expected_url_leagues = client_leagues | {"mundial", "copa-do-mundo"}
         self.assertEqual(
             gas_league_set,
             expected_url_leagues,
-            "google-apps-script.js PUBLIC_EVENT_URL_LEAGUE_SLUGS_ drifted from LEAGUE_SLUGS + mundial",
+            "google-apps-script.js PUBLIC_EVENT_URL_LEAGUE_SLUGS_ drifted from LEAGUE_SLUGS + mundial + copa-do-mundo",
         )
 
         # 4. Verify games/footy-consent-init.js pre-gtag sanitizer accepts every public league slug and rejects private/unknown codes
