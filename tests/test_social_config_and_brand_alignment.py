@@ -217,7 +217,7 @@ class TestPlatformCommentReplies(unittest.TestCase):
                     self,
                     urls[0],
                     expected_source="youtube",
-                    expected_medium="comment_reply",
+                    expected_medium="organic_social",
                 )
             self.assertTrue(has_mode_count, "Expected YouTube templates to report live mode count")
 
@@ -245,7 +245,7 @@ class TestPlatformCommentReplies(unittest.TestCase):
             self,
             urls[0],
             expected_source="youtube",
-            expected_medium="comment_reply",
+            expected_medium="organic_social",
             expected_path="/games/player_chain.html",
         )
 
@@ -735,7 +735,7 @@ class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
                     self,
                     urls[0],
                     expected_source="youtube",
-                    expected_medium="comment_reply",
+                    expected_medium="organic_social",
                     expected_path=f"/es/games/{game_id}.html",
                 )
                 self.assertEqual(qs.get("utm_content"), ["es"])
@@ -832,7 +832,7 @@ class TestPortugueseSocialConfigAndCaptions(unittest.TestCase):
                     self,
                     urls[0],
                     expected_source="youtube",
-                    expected_medium="comment_reply",
+                    expected_medium="organic_social",
                     expected_path=f"/pt/games/{game_id}.html",
                 )
                 self.assertEqual(qs.get("utm_content"), ["pt"])

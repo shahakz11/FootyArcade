@@ -442,84 +442,6 @@ footer div:has(> .fa-social-link) {
   }
 }
 
-/* ── Outcome Status Badges (WCAG 2.2 SC 1.4.1 / G14 / G182 / G205) ── */
-.fa-outcome-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  border: 1px solid transparent;
-  font-family:
-    'Plus Jakarta Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: normal;
-  text-align: center;
-  vertical-align: middle;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.fa-outcome-badge__icon {
-  font-size: 13px !important;
-  line-height: 1 !important;
-  flex-shrink: 0;
-}
-
-.fa-outcome-badge__label {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  white-space: normal;
-  min-width: 0;
-}
-
-.fa-outcome-badge--solved {
-  background: rgba(var(--fa-positive-rgb), 0.16);
-  border-color: rgba(var(--fa-positive-border-rgb), 0.55);
-  color: var(--fa-positive-text);
-}
-
-.fa-outcome-badge--revealed {
-  background: rgba(var(--fa-negative-rgb), 0.15);
-  border-color: rgba(var(--fa-negative-border-rgb), 0.55);
-  color: var(--fa-negative-text);
-}
-
-.fa-outcome-badge--missed {
-  background: rgba(var(--fa-error-rgb), 0.16);
-  border-color: rgba(var(--fa-error-rgb), 0.55);
-  color: var(--fa-error-text);
-}
-
-.fa-outcome-badge--compact {
-  padding: 1.5px 5px;
-  gap: 2.5px;
-  font-size: 0.525rem;
-  letter-spacing: 0.03em;
-}
-
-.fa-outcome-badge--compact .fa-outcome-badge__icon {
-  font-size: 10.5px !important;
-}
-
-@media (min-width: 640px) {
-  .fa-outcome-badge--compact {
-    padding: 2px 7px;
-    gap: 3px;
-    font-size: 0.575rem;
-    letter-spacing: 0.04em;
-  }
-
-  .fa-outcome-badge--compact .fa-outcome-badge__icon {
-    font-size: 11.5px !important;
-  }
-}
-
 /* ── Shared Scrollable Table Region Focus Indicator (WCAG 2.2 SC 2.1.1 / SC 2.4.7 / G195 / C40) ── */
 .fa-scroll-region:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
@@ -561,13 +483,6 @@ footer div:has(> .fa-social-link) {
 
   .fa-icon-action-btn {
     color: ButtonText;
-  }
-
-  .fa-outcome-badge {
-    border: 1px solid CanvasText;
-    background: Canvas;
-    color: CanvasText;
-    forced-color-adjust: auto;
   }
 
   .fa-skip-link:focus-visible {

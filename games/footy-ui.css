@@ -46,54 +46,54 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700.woff2?v=192) format("woff2");
+  src: url(./fonts/barlow-condensed-700.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 400 700;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-700-italic.woff2?v=192) format("woff2");
+  src: url(./fonts/barlow-condensed-700-italic.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: normal;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800.woff2?v=192) format("woff2");
+  src: url(./fonts/barlow-condensed-800.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Barlow Condensed";
   font-style: italic;
   font-weight: 800;
   font-display: optional;
-  src: url(./fonts/barlow-condensed-800-italic.woff2?v=192) format("woff2");
+  src: url(./fonts/barlow-condensed-800-italic.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 400;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-400.woff2?v=192) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-400.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 600;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-600.woff2?v=192) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-600.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Plus Jakarta Sans";
   font-style: normal;
   font-weight: 700;
   font-display: optional;
-  src: url(./fonts/plus-jakarta-sans-700.woff2?v=192) format("woff2");
+  src: url(./fonts/plus-jakarta-sans-700.woff2?v=193) format("woff2");
 }
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=192) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=193) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1279,226 +1279,6 @@ html[data-contrast=high] .fa-oc-lobby-btn {
     min-height: 116px;
   }
 }
-.fa-offline-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  margin-left: auto;
-  padding: 0.125rem 0.5rem;
-  min-width: 7.5rem;
-  border-radius: 9999px;
-  background: var(--fa-surface-subtle-bg);
-  border: 1px solid var(--fa-border-default);
-  color: var(--fa-text-primary);
-  font-family: var(--fa-font-mono);
-  font-size: 0.625rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  line-height: 1.3;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-.fa-offline-pill.is-ready {
-  background: var(--fa-badge-solved-bg);
-  border-color: var(--fa-badge-solved-border);
-  color: var(--fa-badge-solved-text);
-}
-.fa-offline-pill:disabled {
-  opacity: 0.85;
-  cursor: default;
-}
-html[lang=es] .fa-offline-pill,
-html[lang^=pt] .fa-offline-pill {
-  min-width: 8.5rem;
-}
-@media (max-width: 639px), (pointer: coarse) {
-  .fa-offline-pill {
-    gap: 0.2rem;
-    min-width: 7.25rem;
-    min-height: 44px;
-    padding: 0.5rem 0.65rem;
-    font-size: 0.5625rem;
-    letter-spacing: 0.02em;
-    box-sizing: border-box;
-  }
-}
-[data-contrast=high] .fa-offline-pill.is-ready {
-  background: rgba(var(--fa-correct-rgb), 0.18);
-  border-color: var(--fa-correct-hex);
-  color: var(--fa-correct-hex);
-}
-[data-contrast=high] .fa-offline-pill:not(.is-ready) {
-  border-color: var(--fa-border-strong);
-  color: var(--fa-text-strong);
-}
-.fa-rollover-banner {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0.85rem auto 0;
-  padding: 0.7rem 0.95rem;
-  border-radius: 0.85rem;
-  border: 1px solid rgba(5, 150, 105, 0.45);
-  border-left: 4px solid #059669;
-  background: rgba(5, 150, 105, 0.1);
-  color: var(--fa-text-strong);
-}
-.fa-rollover-banner-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-.fa-rollover-banner-title {
-  font-family: var(--fa-font-display, "Barlow Condensed", sans-serif);
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  line-height: 1.2;
-  color: #065f46;
-}
-.fa-rollover-banner-desc {
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  color: var(--fa-text-primary);
-}
-.fa-rollover-banner-actions {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 0.4rem;
-}
-.fa-rollover-banner-cta,
-.fa-rollover-banner-dismiss {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-.fa-rollover-banner-cta {
-  gap: 0.4rem;
-  padding: 0.5rem 0.9rem;
-  border-radius: 0.65rem;
-  border: 1px solid #065f46;
-  background: #047857;
-  color: #ffffff;
-  font-family: var(--fa-font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    transform 0.12s ease;
-}
-.fa-rollover-banner-cta:hover {
-  background: #065f46;
-  border-color: #065f46;
-}
-.fa-rollover-banner-cta:active {
-  transform: scale(0.98);
-}
-.fa-rollover-banner-dismiss {
-  min-width: 44px;
-  border-radius: 0.55rem;
-  border: 0;
-  background: transparent;
-  color: var(--fa-text-muted);
-}
-.fa-rollover-banner-dismiss:hover {
-  color: var(--fa-text-strong);
-  background: var(--fa-surface-subtle-hover-bg);
-}
-.fa-rollover-banner-cta:focus-visible,
-.fa-rollover-banner-dismiss:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 5, 150, 105));
-  outline-offset: 2px;
-}
-:root[data-theme=dark] .fa-rollover-banner {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.5);
-  border-left-color: #10b981;
-}
-:root[data-theme=dark] .fa-rollover-banner-title {
-  color: #6ee7b7;
-}
-:root[data-theme=dark] .fa-rollover-banner-cta {
-  border-color: #10b981;
-  background: #10b981;
-  color: #022c22;
-}
-:root[data-contrast=high] .fa-rollover-banner {
-  border-width: 2px;
-  border-left-width: 5px;
-}
-:root[data-contrast=high]:not([data-theme=dark]) .fa-rollover-banner-cta {
-  border-color: #065f46;
-  background: #065f46;
-  color: #ffffff;
-}
-@media (max-width: 639px) {
-  .fa-rollover-banner {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0.4rem auto;
-    padding: 0.35rem 0.5rem;
-  }
-  .fa-rollover-banner-copy {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  .fa-rollover-banner-title {
-    font-size: 0.875rem;
-    line-height: 1.15;
-  }
-  .fa-rollover-banner-desc {
-    display: none;
-  }
-  .fa-rollover-banner-actions {
-    gap: 0.25rem;
-  }
-  .fa-rollover-banner-cta {
-    min-width: 44px;
-    max-width: 132px;
-    padding: 0.35rem 0.55rem;
-    gap: 0.3rem;
-    font-size: 0.6875rem;
-    line-height: 1.15;
-    letter-spacing: 0.02em;
-    white-space: normal;
-    text-align: center;
-  }
-}
-@media (max-width: 359px) {
-  .fa-rollover-banner {
-    flex-wrap: wrap;
-  }
-  .fa-rollover-banner-copy {
-    flex: 1 1 100%;
-  }
-  .fa-rollover-banner-actions {
-    flex: 1 1 100%;
-    justify-content: flex-end;
-  }
-  .fa-rollover-banner-cta {
-    flex: 1 1 auto;
-    max-width: none;
-  }
-}
 
 /* src/footy-ui/css/feedback-and-focus.css */
 .fa-feedback-dock {
@@ -1570,13 +1350,8 @@ html[lang^=pt] .fa-offline-pill {
 @media (max-width: 640px), (pointer: coarse) {
   .fa-header-report-btn {
     min-width: 44px;
-    min-height: 44px;
     padding: 10px;
   }
-}
-.fa-header-report-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
-  outline-offset: 2px;
 }
 input#guess-input {
   border-color: var(--fa-input-border-resting, #8a8a8a);
@@ -1592,22 +1367,14 @@ input#guess-input::placeholder {
   opacity: 1;
 }
 input#guess-input:focus-visible,
-input.fa-feedback-input:focus-visible,
-select.fa-feedback-input:focus-visible,
-textarea.fa-feedback-input:focus-visible,
-textarea.fa-manual-copy-textarea:focus-visible,
-.fa-feedback-input:focus-visible {
+textarea.fa-manual-copy-textarea:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
   border-color: rgb(var(--fa-accent-rgb, 56, 189, 248));
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner), 0 0 12px var(--fa-accent-glow, rgba(13, 122, 58, 0.18));
 }
 :root[data-theme=dark] input#guess-input:focus-visible,
-:root[data-theme=dark] input.fa-feedback-input:focus-visible,
-:root[data-theme=dark] select.fa-feedback-input:focus-visible,
-:root[data-theme=dark] textarea.fa-feedback-input:focus-visible,
-:root[data-theme=dark] textarea.fa-manual-copy-textarea:focus-visible,
-:root[data-theme=dark] .fa-feedback-input:focus-visible {
+:root[data-theme=dark] textarea.fa-manual-copy-textarea:focus-visible {
   box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(56, 189, 248, 0.2));
 }
 .fa-icon-action-btn {
@@ -1616,22 +1383,12 @@ textarea.fa-manual-copy-textarea:focus-visible,
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 .fa-icon-action-btn:hover {
-  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   background-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.15);
 }
+.fa-header-report-btn:focus-visible,
 .fa-icon-action-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
-}
-.fa-support-status--ok {
-  background-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
-  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
-  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
-}
-.fa-support-status--error {
-  background-color: var(--fa-error-banner-bg);
-  border-color: var(--fa-error-banner-border);
-  color: var(--fa-error-banner-text);
 }
 
 /* src/footy-ui/css/accessibility-and-reflow.css */
@@ -1997,79 +1754,6 @@ footer div:has(> .fa-social-link) {
     display: flex;
   }
 }
-.fa-outcome-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  border: 1px solid transparent;
-  font-family:
-    "Plus Jakarta Sans",
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
-  font-size: 0.65rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: normal;
-  text-align: center;
-  vertical-align: middle;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-.fa-outcome-badge__icon {
-  font-size: 13px !important;
-  line-height: 1 !important;
-  flex-shrink: 0;
-}
-.fa-outcome-badge__label {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  white-space: normal;
-  min-width: 0;
-}
-.fa-outcome-badge--solved {
-  background: rgba(var(--fa-positive-rgb), 0.16);
-  border-color: rgba(var(--fa-positive-border-rgb), 0.55);
-  color: var(--fa-positive-text);
-}
-.fa-outcome-badge--revealed {
-  background: rgba(var(--fa-negative-rgb), 0.15);
-  border-color: rgba(var(--fa-negative-border-rgb), 0.55);
-  color: var(--fa-negative-text);
-}
-.fa-outcome-badge--missed {
-  background: rgba(var(--fa-error-rgb), 0.16);
-  border-color: rgba(var(--fa-error-rgb), 0.55);
-  color: var(--fa-error-text);
-}
-.fa-outcome-badge--compact {
-  padding: 1.5px 5px;
-  gap: 2.5px;
-  font-size: 0.525rem;
-  letter-spacing: 0.03em;
-}
-.fa-outcome-badge--compact .fa-outcome-badge__icon {
-  font-size: 10.5px !important;
-}
-@media (min-width: 640px) {
-  .fa-outcome-badge--compact {
-    padding: 2px 7px;
-    gap: 3px;
-    font-size: 0.575rem;
-    letter-spacing: 0.04em;
-  }
-  .fa-outcome-badge--compact .fa-outcome-badge__icon {
-    font-size: 11.5px !important;
-  }
-}
 .fa-scroll-region:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 56, 189, 248));
   outline-offset: 2px;
@@ -2097,12 +1781,6 @@ footer div:has(> .fa-social-link) {
   }
   .fa-icon-action-btn {
     color: ButtonText;
-  }
-  .fa-outcome-badge {
-    border: 1px solid CanvasText;
-    background: Canvas;
-    color: CanvasText;
-    forced-color-adjust: auto;
   }
   .fa-skip-link:focus-visible {
     background: Canvas;
@@ -2229,21 +1907,6 @@ footer div:has(> .fa-social-link) {
 :root[data-contrast=high] .glass-card:hover {
   border-color: var(--fa-correct-hex);
   box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);
-}
-:root[data-contrast=high] #btn-more {
-  border-color: rgb(var(--fa-positive-border-rgb));
-}
-:root[data-contrast=high] #btn-less {
-  border-color: rgb(var(--fa-negative-border-rgb));
-}
-:root[data-contrast=high] .fa-outcome-badge--solved {
-  border-color: rgba(var(--fa-positive-border-rgb), 0.85);
-}
-:root[data-contrast=high] .fa-outcome-badge--revealed {
-  border-color: rgba(var(--fa-negative-border-rgb), 0.85);
-}
-:root[data-contrast=high] .fa-outcome-badge--missed {
-  border-color: rgba(var(--fa-error-rgb), 0.85);
 }
 :root:not([data-theme=dark]) header {
   background-color: rgba(255, 255, 255, 0.94) !important;

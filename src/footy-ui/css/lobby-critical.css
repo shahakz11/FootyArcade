@@ -136,6 +136,9 @@
 }
 .fa-filter-chip,
 .fa-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 9999px;
   border: 1px solid var(--fa-border-default);
   background: var(--fa-surface-elevated-bg);
@@ -143,6 +146,7 @@
   font-weight: 500;
   line-height: 1.25;
   cursor: pointer;
+  box-sizing: border-box;
   transition:
     border-color 0.2s,
     background-color 0.2s,
@@ -151,29 +155,21 @@
 }
 .fa-filter-chip {
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   min-height: 36px;
   padding: 8px 14px;
   font-size: 0.78rem;
 }
 .fa-filter-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 6px;
   min-height: 36px;
   padding: 5px 12px;
   font-size: 0.74rem;
-  box-sizing: border-box;
 }
 @media (max-width: 640px), (pointer: coarse) {
   .fa-filter-chip,
   .fa-filter-toggle {
     min-width: 44px;
     min-height: 44px;
-    box-sizing: border-box;
   }
 }
 .fa-filter-chip:hover,
@@ -576,6 +572,63 @@ html[data-theme='dark'] .fa-2p-badge {
 
 #games-grid {
   min-height: 2160px;
+}
+
+/* ── Hub Offline Pack Pill (Single-line stable sizing across EN/ES/PT states) ── */
+.fa-offline-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0.125rem 0.5rem;
+  min-width: 7.5rem;
+  border-radius: 9999px;
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-default);
+  color: var(--fa-text-primary);
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.fa-offline-pill.is-ready {
+  background: var(--fa-badge-solved-bg);
+  border-color: var(--fa-badge-solved-border);
+  color: var(--fa-badge-solved-text);
+}
+.fa-offline-pill:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+html[lang='es'] .fa-offline-pill,
+html[lang^='pt'] .fa-offline-pill {
+  min-width: 8.5rem;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .fa-offline-pill {
+    gap: 0.2rem;
+    min-width: 7.25rem;
+    min-height: 44px;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.5625rem;
+    letter-spacing: 0.02em;
+  }
+}
+[data-contrast='high'] .fa-offline-pill.is-ready {
+  background: rgba(var(--fa-correct-rgb), 0.18);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
+[data-contrast='high'] .fa-offline-pill:not(.is-ready) {
+  border-color: var(--fa-border-strong);
+  color: var(--fa-text-strong);
 }
 
 @media (max-width: 639px) {

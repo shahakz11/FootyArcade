@@ -2794,13 +2794,13 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             )
 
         with open(
-            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-and-focus.css"),
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"),
             encoding="utf-8",
         ) as f:
-            feedback_css = f.read()
-        self.assertIn(".fa-support-status--ok", feedback_css)
-        self.assertIn(".fa-support-status--error", feedback_css)
-        self.assertIn("var(--fa-error-banner-text)", feedback_css)
+            deferred_css = f.read()
+        self.assertIn(".fa-support-status--ok", deferred_css)
+        self.assertIn(".fa-support-status--error", deferred_css)
+        self.assertIn("var(--fa-error-banner-text)", deferred_css)
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "theme-overrides.css"),

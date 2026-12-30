@@ -473,8 +473,8 @@ async function runTests() {
     'footy-ui.css must style #guess-input:focus-visible'
   );
   assert(
-    css.includes('.fa-feedback-input:focus-visible'),
-    'footy-ui.css must style .fa-feedback-input:focus-visible'
+    feedbackModalCss.includes('.fa-feedback-input:focus-visible'),
+    'feedback-modal.css must style .fa-feedback-input:focus-visible'
   );
   assert(
     gameplayDeferredCss.includes('.fa-dropdown-retry-btn:focus-visible'),
@@ -522,8 +522,8 @@ async function runTests() {
   );
   for (const tag of ['input', 'select', 'textarea']) {
     assert(
-      css.includes(`${tag}.fa-feedback-input:focus-visible`),
-      `footy-ui.css must include ${tag}.fa-feedback-input:focus-visible to outrank @tailwindcss/forms [type="email"]:focus`
+      feedbackModalCss.includes(`${tag}.fa-feedback-input:focus-visible`),
+      `feedback-modal.css must include ${tag}.fa-feedback-input:focus-visible to outrank @tailwindcss/forms [type="email"]:focus`
     );
   }
   const activeRowBlock = gameplayDeferredCss.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);

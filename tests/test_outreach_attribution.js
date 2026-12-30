@@ -2181,6 +2181,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     "'Events'!AF2:AF",
     "'Events'!AG2:AG",
     "'Events'!AT2:AT",
+    "'Events'!S2:S",
   ]);
 
   // 14b: Fallback without Sheets v4 uses column-scoped getRange and matches v4 totals identically
@@ -2197,8 +2198,8 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   );
   assert.strictEqual(
     fallbackEnv.sheets.Events._getRangeReadCalls.length,
-    6,
-    'Fallback must read only the 6 required columns via column-scoped getRange'
+    7,
+    'Fallback must read only the 7 required columns via column-scoped getRange'
   );
   for (const call of fallbackEnv.sheets.Events._getRangeReadCalls) {
     assert.strictEqual(call.row, 2);
@@ -2469,7 +2470,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
       .getContent()
   );
   const coldCells = mockV4.getBatchGetCellsRead() + v4Env.sheets.Events._cellsRead;
-  assert.strictEqual(coldCells, NUM_ROWS * 6, 'Cold rollup must read exactly 60,000 Events cells');
+  assert.strictEqual(coldCells, NUM_ROWS * 7, 'Cold rollup must read exactly 70,000 Events cells');
   assert.strictEqual(v4Env.sheets.Events._getDataRangeCalls, 0);
 
   const v4Warm = JSON.parse(
@@ -2495,7 +2496,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     { enableCache: true, initialCache: { sheet_headers_v17_events: JSON.stringify(fullHeaders) } }
   );
   const fbRollup = fbEnv.ctx.computeOutreachAttributionRollup();
-  assert.strictEqual(fbEnv.sheets.Events._cellsRead, NUM_ROWS * 6);
+  assert.strictEqual(fbEnv.sheets.Events._cellsRead, NUM_ROWS * 7);
   assert.strictEqual(fbEnv.sheets.Events._getDataRangeCalls, 0);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(fbRollup.totals)), v4Cold.totals);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(fbRollup.byPartner)), v4Cold.byPartner);
@@ -3189,30 +3190,50 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     .map((m) => m[1])
     .sort();
 
-  // Extract mediums from src/footy-ui/js/runtime-bootstrap.js regex
-  const bootstrapRegexMatch = bootstrapSrc.match(/(\/[^\n]*utm_medium=[^\n]*\/([a-z]*))\.test\(/);
-  assert.ok(bootstrapRegexMatch, 'runtime-bootstrap.js must define utm_medium regex gate');
-  const rawPattern = bootstrapRegexMatch[1];
-  const flags = bootstrapRegexMatch[2];
-  const patternBody = rawPattern.slice(1, rawPattern.lastIndexOf('/'));
-  const bootstrapRe = new RegExp(patternBody, flags);
-
-  const groupMatch = patternBody.match(/utm_medium=\(\?:([^)]*\([^)]*\)[^)]*|[^)]+)\)/);
-  assert.ok(groupMatch, 'runtime-bootstrap.js utm_medium regex must list supported mediums');
+  // Extract mediums from src/footy-ui/js/runtime-bootstrap.js regexes (legacy/unscoped + generic standard)
+  const bootstrapRegexMatches = [
+    ...bootstrapSrc.matchAll(/(\/[^\n]*utm_medium=[^\n]*\/([a-z]*))\.test\(/g),
+  ];
+  assert.strictEqual(
+    bootstrapRegexMatches.length,
+    2,
+    'runtime-bootstrap.js must define both unscoped and generic-standard utm_medium regex gates'
+  );
   const expandedBootstrapMediums = [];
-  const rawGroup = groupMatch[1];
-  const outreachSub = rawGroup.match(/outreach_\(\?:([^)]+)\)/);
-  if (outreachSub) {
-    for (const suffix of outreachSub[1].split('|')) {
-      expandedBootstrapMediums.push(`outreach_${suffix}`);
+  const bootstrapRegexes = [];
+  for (const m of bootstrapRegexMatches) {
+    const rawPattern = m[1];
+    const flags = m[2];
+    const patternBody = rawPattern.slice(1, rawPattern.lastIndexOf('/'));
+    bootstrapRegexes.push(new RegExp(patternBody, flags));
+
+    const groupMatch = patternBody.match(/utm_medium=\(\?:([^)]*\([^)]*\)[^)]*|[^)]+)\)/);
+    assert.ok(groupMatch, 'runtime-bootstrap.js utm_medium regex must list supported mediums');
+    const rawGroup = groupMatch[1];
+    const outreachSub = rawGroup.match(/outreach_\(\?:([^)]+)\)/);
+    if (outreachSub) {
+      for (const suffix of outreachSub[1].split('|')) {
+        expandedBootstrapMediums.push(`outreach_${suffix}`);
+      }
+    }
+    const remainder = rawGroup.replace(/outreach_\(\?:[^)]+\)/g, '');
+    for (const token of remainder.split('|')) {
+      const cleaned = token.trim();
+      if (cleaned) expandedBootstrapMediums.push(cleaned);
     }
   }
-  const remainder = rawGroup.replace(/outreach_\(\?:[^)]+\)/g, '');
-  for (const token of remainder.split('|')) {
-    const cleaned = token.trim();
-    if (cleaned) expandedBootstrapMediums.push(cleaned);
-  }
   expandedBootstrapMediums.sort();
+
+  const campaignRegexMatch = bootstrapSrc.match(/(\/[^\n]*utm_campaign=[^\n]*\/([a-z]*))\.test\(/);
+  assert.ok(
+    campaignRegexMatch,
+    'runtime-bootstrap.js must define utm_campaign scope regex for generic standard mediums'
+  );
+  const rawCampPattern = campaignRegexMatch[1];
+  const bootstrapCampaignRe = new RegExp(
+    rawCampPattern.slice(1, rawCampPattern.lastIndexOf('/')),
+    campaignRegexMatch[2]
+  );
 
   // Extract mediums from google-apps-script.js
   const gasMatch = gasSrc.match(/const\s+OUTREACH_UTM_MEDIUMS\s*=\s*\{([\s\S]*?)\};/);
@@ -3220,10 +3241,15 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const gasMediums = [...gasMatch[1].matchAll(/([a-z0-9_]+)\s*:\s*true/g)].map((m) => m[1]).sort();
 
   const expectedMediums = [
+    'comment_reply',
+    'email',
+    'organic_social',
+    'organic_video',
     'outreach_email',
     'outreach_social_dm',
     'outreach_web_form',
     'reels',
+    'referral',
     'shorts',
     'social',
   ];
@@ -3231,17 +3257,17 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   assert.deepStrictEqual(
     referralMediums,
     expectedMediums,
-    'outreach-referral.js OUTREACH_UTM_MEDIUMS must contain the exact six mediums'
+    'outreach-referral.js OUTREACH_UTM_MEDIUMS must contain all 11 standard + legacy mediums'
   );
   assert.deepStrictEqual(
     gasMediums,
     expectedMediums,
-    'google-apps-script.js OUTREACH_UTM_MEDIUMS must contain the exact six mediums'
+    'google-apps-script.js OUTREACH_UTM_MEDIUMS must contain all 11 standard + legacy mediums'
   );
   assert.deepStrictEqual(
     expandedBootstrapMediums,
     expectedMediums,
-    'runtime-bootstrap.js utm_medium matcher must contain the exact six mediums'
+    'runtime-bootstrap.js utm_medium matchers must contain all 11 standard + legacy mediums'
   );
   assert.deepStrictEqual(
     referralMediums,
@@ -3254,24 +3280,69 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     'runtime-bootstrap.js and outreach-referral.js mediums must be identical'
   );
 
-  // Verify the compiled bootstrap regex matches all six mediums and rejects unsupported ones
-  for (const m of expectedMediums) {
-    assert.strictEqual(bootstrapRe.test(`?utm_medium=${m}`), true, `Regex must match ${m}`);
+  // Verify the compiled bootstrap regexes match all 11 mediums and enforce campaign scoping on generic mediums
+  const [unscopedRe, genericRe] = bootstrapRegexes;
+  const matchesBootstrapGate = (qs) =>
+    unscopedRe.test(qs) || (genericRe.test(qs) && bootstrapCampaignRe.test(qs));
+
+  for (const m of [
+    'outreach_email',
+    'outreach_social_dm',
+    'outreach_web_form',
+    'shorts',
+    'reels',
+    'comment_reply',
+    'social',
+  ]) {
     assert.strictEqual(
-      bootstrapRe.test(`?utm_source=test&utm_medium=${m.toUpperCase()}&utm_campaign=c`),
+      matchesBootstrapGate(`?utm_medium=${m}`),
       true,
-      `Regex must match uppercase ${m}`
+      `Gate must match legacy ${m}`
+    );
+    assert.strictEqual(
+      matchesBootstrapGate(`?utm_source=test&utm_medium=${m.toUpperCase()}&utm_campaign=c`),
+      true,
+      `Gate must match uppercase ${m}`
+    );
+  }
+  for (const m of ['email', 'organic_social', 'organic_video', 'referral']) {
+    assert.strictEqual(
+      matchesBootstrapGate(`?utm_source=partner&utm_medium=${m}&utm_campaign=partner_outreach_en`),
+      true,
+      `Gate must match generic ${m} with partner_outreach_en`
+    );
+    assert.strictEqual(
+      matchesBootstrapGate(`?utm_source=youtube&utm_medium=${m}&utm_campaign=top_transfers_daily`),
+      true,
+      `Gate must match generic ${m} with *_daily`
+    );
+    assert.strictEqual(
+      matchesBootstrapGate(`?utm_source=youtube&utm_medium=${m}&utm_campaign=linem_up_reply`),
+      true,
+      `Gate must match generic ${m} with *_reply`
+    );
+    assert.strictEqual(
+      matchesBootstrapGate(`?utm_source=blog&utm_medium=${m}`),
+      false,
+      `Gate must reject generic ${m} without scoped campaign`
+    );
+    assert.strictEqual(
+      matchesBootstrapGate(`?utm_source=blog&utm_medium=${m}&utm_campaign=unrelated_promo`),
+      false,
+      `Gate must reject generic ${m} with unrelated campaign`
     );
   }
   for (const unsupported of ['organic', 'cpc', 'social_share', 'shorts_extra', 'reels2']) {
     assert.strictEqual(
-      bootstrapRe.test(`?utm_source=test&utm_medium=${unsupported}`),
+      matchesBootstrapGate(
+        `?utm_source=test&utm_medium=${unsupported}&utm_campaign=partner_outreach_en`
+      ),
       false,
-      `Regex must reject unsupported medium ${unsupported}`
+      `Gate must reject unsupported medium ${unsupported}`
     );
   }
 
-  // Verify Python uploader scripts emit mediums in the supported set
+  // Verify Python uploader & social config scripts emit GA4-standard mediums in the supported set
   const supportedSet = new Set(expectedMediums);
   const ytUploaderSrc = fs.readFileSync(
     path.join(REPO_ROOT, 'scripts', 'youtube_uploader.py'),
@@ -3285,21 +3356,34 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     path.join(REPO_ROOT, 'scripts', 'instagram_uploader.py'),
     'utf8'
   );
+  const socialConfigSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'scripts', 'social_config.py'),
+    'utf8'
+  );
 
   assert.ok(
-    /medium\s*=\s*["']shorts["']/.test(ytUploaderSrc),
-    'scripts/youtube_uploader.py must emit medium="shorts"'
+    /medium\s*=\s*["']organic_video["']/.test(ytUploaderSrc),
+    'scripts/youtube_uploader.py must emit medium="organic_video"'
   );
   assert.ok(
-    /medium\s*=\s*["']shorts["']/.test(dailyShortsSrc),
-    'scripts/upload_daily_shorts.py must emit medium="shorts"'
+    /medium\s*=\s*["']organic_video["']/.test(dailyShortsSrc),
+    'scripts/upload_daily_shorts.py must emit medium="organic_video"'
   );
   assert.ok(
-    /medium\s*=\s*["']reels["']/.test(igUploaderSrc),
-    'scripts/instagram_uploader.py must emit medium="reels"'
+    /medium\s*=\s*["']organic_video["']/.test(igUploaderSrc),
+    'scripts/instagram_uploader.py must emit medium="organic_video"'
   );
-  assert.ok(supportedSet.has('shorts'), 'Supported set must include shorts from YouTube uploaders');
-  assert.ok(supportedSet.has('reels'), 'Supported set must include reels from Instagram uploader');
+  assert.ok(
+    /medium\s*=\s*["']organic_social["']/.test(socialConfigSrc),
+    'scripts/social_config.py must emit medium="organic_social"'
+  );
+  assert.ok(supportedSet.has('organic_video'), 'Supported set must include organic_video');
+  assert.ok(supportedSet.has('organic_social'), 'Supported set must include organic_social');
+  assert.ok(supportedSet.has('email'), 'Supported set must include email');
+  assert.ok(supportedSet.has('referral'), 'Supported set must include referral');
+  assert.ok(supportedSet.has('shorts'), 'Supported set must retain legacy shorts');
+  assert.ok(supportedSet.has('reels'), 'Supported set must retain legacy reels');
+  assert.ok(supportedSet.has('comment_reply'), 'Supported set must retain legacy comment_reply');
 
   console.log(
     '  ✓ Cross-file OUTREACH_UTM_MEDIUMS parity verified across client, Apps Script, and Python uploaders'
@@ -4066,6 +4150,353 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
 
   console.log(
     '  ✓ Server rollup filters 10s multi-content bursts and 60s post-send scanner rows into filtered_bot_landings without deleting raw rows'
+  );
+}
+
+// ── 26. GA4-standard mediums + campaign scope guard across client & server + email scanner filter ──
+{
+  // 26a. Client outreach-referral.js accepts GA4-standard mediums with scoped campaigns
+  for (const [medium, campaign] of [
+    ['email', 'partner_outreach_en'],
+    ['referral', 'partner_outreach_es'],
+    ['organic_social', 'partner_outreach_pt'],
+    ['organic_video', 'top_transfers_daily'],
+    ['organic_social', 'linem_up_reply'],
+    ['organic_social', 'comment_reply'],
+  ]) {
+    const env = createMockBrowser(
+      `https://playmaker.best/?utm_source=test_partner&utm_medium=${medium}&utm_campaign=${campaign}`,
+      { consent: null, bundle: 'games/footy-ui.js', visibilityState: 'visible' }
+    );
+    env.flushAnimationFrames();
+    env.advanceTime(1500);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      1,
+      `Client must send 1 cookieless ping for ${medium} + ${campaign}`
+    );
+    const body = JSON.parse(env.fetchCalls[0].opts.body);
+    assert.strictEqual(body.utm_medium, medium);
+    assert.strictEqual(body.utm_campaign, campaign);
+  }
+
+  // 26b. Client ignores unrelated generic standard mediums (e.g., utm_medium=referral without outreach campaign)
+  for (const url of [
+    'https://playmaker.best/?utm_source=random_blog&utm_medium=referral',
+    'https://playmaker.best/?utm_source=random_blog&utm_medium=referral&utm_campaign=spring_promo',
+    'https://playmaker.best/?utm_source=newsletter&utm_medium=email&utm_campaign=weekly_digest',
+    'https://playmaker.best/?utm_source=youtube&utm_medium=organic_video&utm_campaign=brand_trailer',
+  ]) {
+    const env = createMockBrowser(url, {
+      consent: null,
+      bundle: 'games/footy-ui.js',
+      visibilityState: 'visible',
+    });
+    env.flushAnimationFrames();
+    env.advanceTime(2000);
+    assert.strictEqual(
+      env.fetchCalls.length,
+      0,
+      `Client must ignore unrelated generic medium URL: ${url}`
+    );
+  }
+
+  // 26c. Server handleOutreachReferral enforces campaign scope guard on generic standard mediums
+  const { ctx } = loadAnalyticsGas({});
+  const postReferral = (payload) =>
+    JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'outreach_referral',
+              host: 'playmaker.best',
+              path: '/',
+              ...payload,
+            }),
+          },
+        })
+        .getContent()
+    );
+
+  assert.strictEqual(
+    postReferral({
+      utm_source: 'men_in_blazers',
+      utm_medium: 'email',
+      utm_campaign: 'partner_outreach_en',
+    }).status,
+    'success',
+    'handleOutreachReferral must accept email + partner_outreach_en'
+  );
+  assert.strictEqual(
+    postReferral({
+      utm_source: 'random_blog',
+      utm_medium: 'referral',
+      utm_campaign: 'unrelated_link',
+    }).status,
+    'ignored',
+    'handleOutreachReferral must ignore referral without outreach campaign'
+  );
+  assert.strictEqual(
+    postReferral({
+      utm_source: 'legacy_partner',
+      utm_medium: 'outreach_email',
+      utm_campaign: '',
+    }).status,
+    'success',
+    'handleOutreachReferral must continue accepting legacy outreach_email'
+  );
+
+  // 26d. Email scanner burst filter also applies to standardized utm_medium='email'
+  const refHeaders = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const emailScannerEnv = loadAnalyticsGas({
+    Outreach_Referrals: [
+      refHeaders,
+      [
+        '2026-12-28',
+        'std_burst_partner',
+        'email',
+        'partner_outreach_en',
+        'game_link',
+        'en',
+        '/',
+        1,
+        '2026-12-28T10:00:00.000Z',
+      ],
+      [
+        '2026-12-28',
+        'std_burst_partner',
+        'email',
+        'partner_outreach_en',
+        'press_kit',
+        'en',
+        '/marketing.html',
+        1,
+        '2026-12-28T10:00:02.000Z',
+      ],
+      // Unrelated referral row in Outreach_Referrals must be ignored by rollup
+      [
+        '2026-12-28',
+        'random_blog',
+        'referral',
+        'unrelated_promo',
+        'sidebar',
+        'en',
+        '/',
+        5,
+        '2026-12-28T10:05:00.000Z',
+      ],
+    ],
+  });
+  const emailScannerRollup = emailScannerEnv.ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(emailScannerRollup.byPartner.std_burst_partner.cookieless_landings, 0);
+  assert.strictEqual(emailScannerRollup.byPartner.std_burst_partner.filtered_bot_landings, 2);
+  assert.strictEqual(
+    emailScannerRollup.byPartner.random_blog,
+    undefined,
+    'Unrelated referral row must not appear in outreach rollup'
+  );
+
+  console.log(
+    '  ✓ GA4-standard mediums + campaign scope guard verified across client, server ingestion, and email scanner filter'
+  );
+}
+
+// ── 27. 7-day Visitor ID cross-session attribution & incremental touchpoint persistence ──
+{
+  const evHeaders = [
+    'Timestamp',
+    'Event Name',
+    'Visitor ID',
+    'URL Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+  ];
+
+  // 27a. Men in Blazers real-world scenario: outreach page_view -> 40 min later game_start with empty UTMs
+  const mibVisitor = 'e920666d-38ba-4945-83f4-03e3df8e75a7';
+  const expiredVisitor = '11111111-2222-3333-4444-555555555555';
+  const lastTouchVisitor = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+  const eventsRows = [
+    evHeaders,
+    // 1. Men in Blazers legacy outreach_email landing
+    [
+      '2026-12-27T11:44:16.000Z',
+      'page_view',
+      mibVisitor,
+      'men_in_blazers',
+      'outreach_email',
+      'partner_outreach_en',
+      'game_more_or_less',
+    ],
+    // 2. Same visitor returns 40 minutes later in a new tab -> empty UTMs -> page_view (should NOT inflate consented_visits)
+    ['2026-12-27T12:24:00.000Z', 'page_view', mibVisitor, '', '', '', ''],
+    // 3. Same visitor starts more_or_less game -> MUST increment game_starts for men_in_blazers
+    ['2026-12-27T12:24:16.000Z', 'game_start', mibVisitor, '', '', '', ''],
+    // 4. Same visitor downloads press kit 2 hours later -> MUST increment press_kit_downloads
+    ['2026-12-27T14:00:00.000Z', 'press_kit_download', mibVisitor, '', '', '', ''],
+    // 5. Blank Visitor ID game_start -> MUST NOT be attributed
+    ['2026-12-27T12:30:00.000Z', 'game_start', '', '', '', '', ''],
+    // 6. Unrelated generic referral page_view (not outreach-scoped) -> MUST NOT create touchpoint or count
+    ['2026-12-27T12:31:00.000Z', 'page_view', 'non-outreach-v', 'blog', 'referral', 'promo', ''],
+    ['2026-12-27T12:35:00.000Z', 'game_start', 'non-outreach-v', '', '', '', ''],
+    // 7. Expired (> 7 days) touchpoint -> game_start at +8 days MUST NOT be attributed
+    [
+      '2026-12-18T10:00:00.000Z',
+      'page_view',
+      expiredVisitor,
+      'old_partner',
+      'email',
+      'partner_outreach_en',
+      'hero',
+    ],
+    ['2026-12-26T10:00:01.000Z', 'game_start', expiredVisitor, '', '', '', ''],
+    // 8. Last-touch precedence: visitor clicks partner_a, then partner_b, then starts game -> attributed to partner_b
+    [
+      '2026-12-27T09:00:00.000Z',
+      'page_view',
+      lastTouchVisitor,
+      'partner_a',
+      'email',
+      'partner_outreach_en',
+      'hero_a',
+    ],
+    [
+      '2026-12-27T10:00:00.000Z',
+      'page_view',
+      lastTouchVisitor,
+      'partner_b',
+      'organic_video',
+      'top_transfers_daily',
+      'es',
+    ],
+    ['2026-12-27T10:30:00.000Z', 'game_start', lastTouchVisitor, '', '', '', ''],
+  ];
+
+  const env = loadAnalyticsGas({ Events: eventsRows });
+  const rollup = env.ctx.computeOutreachAttributionRollup();
+
+  assert.strictEqual(rollup.byPartner.men_in_blazers.consented_visits, 1);
+  assert.strictEqual(
+    rollup.byPartner.men_in_blazers.game_starts,
+    1,
+    'Cross-session game_start 40 min later must increment game_starts for men_in_blazers'
+  );
+  assert.strictEqual(
+    rollup.byPartner.men_in_blazers.press_kit_downloads,
+    1,
+    'Cross-session press_kit_download must increment press_kit_downloads for men_in_blazers'
+  );
+  const mibSeg = rollup.bySegment.find(
+    (s) =>
+      s.utm_source === 'men_in_blazers' &&
+      s.utm_campaign === 'partner_outreach_en' &&
+      s.utm_content === 'game_more_or_less'
+  );
+  assert.ok(mibSeg, 'men_in_blazers segment must exist');
+  assert.strictEqual(mibSeg.game_starts, 1);
+  assert.strictEqual(mibSeg.press_kit_downloads, 1);
+
+  assert.strictEqual(
+    rollup.byPartner.old_partner.game_starts,
+    0,
+    'Events outside the 7-day attribution window must NOT be attributed'
+  );
+  assert.strictEqual(
+    rollup.byPartner.partner_a.game_starts,
+    0,
+    'Earlier touchpoint must not receive conversion after later touchpoint'
+  );
+  assert.strictEqual(
+    rollup.byPartner.partner_b.game_starts,
+    1,
+    'Most recent outreach touchpoint (last-touch) must receive cross-session game_start'
+  );
+  assert.strictEqual(
+    rollup.byPartner.blog,
+    undefined,
+    'Unrelated referral without outreach campaign must not appear in rollup'
+  );
+
+  // 27b. Incremental rollup persists active visitor touchpoints and joins delta game_start rows
+  const incEnv = loadAnalyticsGas({
+    Events: [
+      evHeaders,
+      [
+        '2026-12-27T11:44:16.000Z',
+        'page_view',
+        mibVisitor,
+        'men_in_blazers',
+        'email',
+        'partner_outreach_en',
+        'hero',
+      ],
+      [
+        '2026-12-10T10:00:00.000Z',
+        'page_view',
+        expiredVisitor,
+        'ancient_partner',
+        'outreach_email',
+        'partner_outreach_en',
+        'old',
+      ],
+    ],
+  });
+  const run1 = incEnv.ctx.runOutreachAttributionRollup();
+  assert.strictEqual(run1.totals.consented_visits, 2);
+  assert.strictEqual(run1.totals.game_starts, 0);
+
+  const savedMeta = JSON.parse(
+    incEnv.ctx.PropertiesService.getScriptProperties().getProperty('OUTREACH_ROLLUP_WATERMARK_V1')
+  );
+  assert.strictEqual(savedMeta.schemaVersion, 2);
+  assert.ok(
+    savedMeta.vt && savedMeta.vt[mibVisitor],
+    'Active visitor touchpoint must be persisted in watermark metadata'
+  );
+  assert.strictEqual(
+    savedMeta.vt[expiredVisitor],
+    undefined,
+    'Expired (>7d) visitor touchpoint must be pruned from persisted metadata'
+  );
+
+  // Append a cross-session game_start in a later delta batch and run incremental rollup
+  incEnv.sheets.Events._rows.push([
+    '2026-12-28T11:44:16.000Z',
+    'game_start',
+    mibVisitor,
+    '',
+    '',
+    '',
+    '',
+  ]);
+  const run2Rollup = incEnv.ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(run2Rollup.incremental, true, 'Second run must execute incrementally');
+  assert.strictEqual(
+    run2Rollup.byPartner.men_in_blazers.game_starts,
+    1,
+    'Incremental rollup must join delta game_start using persisted Visitor ID touchpoints'
+  );
+
+  // Force full scan must match incremental totals identically
+  const fullBackfill = incEnv.ctx.computeOutreachAttributionRollup(null, { forceFullScan: true });
+  assert.strictEqual(fullBackfill.incremental, false);
+  assert.strictEqual(fullBackfill.byPartner.men_in_blazers.game_starts, 1);
+
+  console.log(
+    '  ✓ 7-day Visitor ID cross-session attribution, window bounds, last-touch precedence, and incremental touchpoint persistence verified'
   );
 }
 
