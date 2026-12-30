@@ -9220,6 +9220,159 @@ async function runSupportFormTests() {
     assert.ok(replayedLegacy, 'Legacy pre-consent queue entry without url/locale must still flush');
     assert.strictEqual(replayedLegacy.body.url, 'https://playmaker.best/games/top_transfers.html');
     assert.strictEqual(replayedLegacy.body.locale, 'en');
+    assert.strictEqual(replayedLegacy.body.referrer, '');
+    assert.strictEqual(replayedLegacy.body.league_id, undefined);
+    assert.strictEqual(replayedLegacy.body.is_replay, undefined);
+
+    // 33c-4. League + replay visitor navigates to a daily game before consenting -> preserves league_id, is_replay, and sanitized referrer on replayed prior events while omitting them on destination daily events
+    const leagueToDailyLS = {};
+    const leagueToDailySS = {};
+    const leagueReplayUrl =
+      'https://playmaker.best/games/top_transfers.html?league=premier-league&replay=1';
+    const rawExternalRef =
+      'https://www.google.com/search?q=playmaker&gclid=drop_gclid&fbclid=drop_fbclid&c=secret_ch&league=priv999';
+    const cleanExternalRef = 'https://www.google.com/search?q=playmaker';
+    const dailyDestUrl = 'https://playmaker.best/games/linem_up.html';
+    const leaguePageEnv = createRuntimeEnv({
+      url: leagueReplayUrl,
+      referrer: rawExternalRef,
+      consent: null,
+      sharedLocalStorage: leagueToDailyLS,
+      sharedSessionStorage: leagueToDailySS,
+    });
+    leaguePageEnv.FootyUI.trackEvent('game_end', {
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 5,
+      maxScore: 5,
+    });
+    assert.ok(
+      leagueToDailySS.fa_pre_consent_queue,
+      'League/replay pre-consent events must persist to sessionStorage'
+    );
+    assert.ok(
+      !leagueToDailySS.fa_pre_consent_queue.includes('drop_gclid') &&
+        !leagueToDailySS.fa_pre_consent_queue.includes('drop_fbclid') &&
+        !leagueToDailySS.fa_pre_consent_queue.includes('secret_ch') &&
+        !leagueToDailySS.fa_pre_consent_queue.includes('priv999'),
+      'Pre-consent queue must scrub click IDs, challenge payloads, and private league codes from snapshotted referrer before writing to sessionStorage'
+    );
+    const dailyDestEnv = createRuntimeEnv({
+      url: dailyDestUrl,
+      referrer: leagueReplayUrl,
+      consent: null,
+      sharedLocalStorage: leagueToDailyLS,
+      sharedSessionStorage: leagueToDailySS,
+    });
+    dailyDestEnv.FootyUI.FootyConsent.setConsent('granted');
+    const replayedLeaguePv = dailyDestEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'page_view' && c.body.gameId === 'top_transfers'
+    );
+    const replayedLeagueEnd = dailyDestEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'game_end' && c.body.gameId === 'top_transfers'
+    );
+    const destDailyPv = dailyDestEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'page_view' && c.body.gameId === 'linem_up'
+    );
+    assert.ok(replayedLeaguePv, 'Prior league/replay page_view must replay on consent grant');
+    assert.strictEqual(replayedLeaguePv.body.league_id, 'premier-league');
+    assert.strictEqual(replayedLeaguePv.body.is_replay, true);
+    assert.strictEqual(replayedLeaguePv.body.referrer, cleanExternalRef);
+    assert.ok(replayedLeagueEnd, 'Prior league/replay game_end must replay on consent grant');
+    assert.strictEqual(replayedLeagueEnd.body.league_id, 'premier-league');
+    assert.strictEqual(replayedLeagueEnd.body.is_replay, true);
+    assert.strictEqual(replayedLeagueEnd.body.referrer, cleanExternalRef);
+    const gtagReplayedLeagueEnd = dailyDestEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'game_end' && c[2]?.game_id === 'top_transfers'
+    );
+    assert.ok(gtagReplayedLeagueEnd, 'Replayed league/replay game_end must forward to GA4');
+    assert.strictEqual(gtagReplayedLeagueEnd[2].league_id, 'premier-league');
+    assert.strictEqual(gtagReplayedLeagueEnd[2].is_replay, true);
+    assert.ok(destDailyPv, 'Destination daily page_view must emit on consent grant');
+    assert.strictEqual(destDailyPv.body.league_id, undefined);
+    assert.strictEqual(destDailyPv.body.is_replay, undefined);
+    assert.strictEqual(destDailyPv.body.referrer, leagueReplayUrl);
+
+    // 33c-5. External landing visitor navigates to a league/replay page before consenting -> landing event keeps sanitized external referrer and omits destination league_id/is_replay, while legacy queue entries also stay isolated
+    const dailyToLeagueLS = {};
+    const dailyToLeagueSS = {};
+    const extLandingUrl = 'https://playmaker.best/';
+    const extLandingRef = 'https://t.co/abc123?fbclid=scrub_me&league=secret_code';
+    const extLandingCleanRef = 'https://t.co/abc123';
+    const destLeagueReplayUrl =
+      'https://playmaker.best/games/more_or_less.html?league=la-liga&replay=1';
+    const extLandingEnv = createRuntimeEnv({
+      url: extLandingUrl,
+      referrer: extLandingRef,
+      consent: null,
+      sharedLocalStorage: dailyToLeagueLS,
+      sharedSessionStorage: dailyToLeagueSS,
+    });
+    assert.strictEqual(extLandingEnv.fetchCalls.length, 0);
+    // Also inject a legacy tuple missing url, locale, referrer, league_id, and is_replay
+    const mixedQueue = JSON.parse(dailyToLeagueSS.fa_pre_consent_queue);
+    mixedQueue.push(['how_to_play_open', { gameId: 'lobby' }, '2026-12-20T12:05:00.000Z']);
+    dailyToLeagueSS.fa_pre_consent_queue = JSON.stringify(mixedQueue);
+
+    const destLeagueEnv = createRuntimeEnv({
+      url: destLeagueReplayUrl,
+      referrer: extLandingUrl,
+      consent: null,
+      sharedLocalStorage: dailyToLeagueLS,
+      sharedSessionStorage: dailyToLeagueSS,
+    });
+    destLeagueEnv.FootyUI.FootyConsent.setConsent('granted');
+    const replayedLandingPv = destLeagueEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'page_view' && c.body.gameId === 'lobby'
+    );
+    const replayedLegacyOnLeague = destLeagueEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'how_to_play_open'
+    );
+    const destLeaguePv = destLeagueEnv.fetchCalls.find(
+      (c) => c.body.eventName === 'page_view' && c.body.gameId === 'more_or_less'
+    );
+    assert.ok(replayedLandingPv, 'Prior landing page_view must replay on consent grant');
+    assert.strictEqual(replayedLandingPv.body.referrer, extLandingCleanRef);
+    assert.strictEqual(
+      replayedLandingPv.body.league_id,
+      undefined,
+      'Destination league_id must not leak onto prior landing page_view'
+    );
+    assert.strictEqual(
+      replayedLandingPv.body.is_replay,
+      undefined,
+      'Destination is_replay must not leak onto prior landing page_view'
+    );
+    assert.ok(replayedLegacyOnLeague, 'Legacy queue entry must flush safely on league destination');
+    assert.strictEqual(
+      replayedLegacyOnLeague.body.referrer,
+      '',
+      'Legacy queue entry must not inherit destination referrer'
+    );
+    assert.strictEqual(
+      replayedLegacyOnLeague.body.league_id,
+      undefined,
+      'Legacy queue entry must not inherit destination league_id'
+    );
+    assert.strictEqual(
+      replayedLegacyOnLeague.body.is_replay,
+      undefined,
+      'Legacy queue entry must not inherit destination is_replay'
+    );
+    const gtagLegacyOnLeague = destLeagueEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'how_to_play_open'
+    );
+    assert.ok(
+      gtagLegacyOnLeague,
+      'Legacy queue entry must forward to GA4 without destination leaks'
+    );
+    assert.strictEqual(gtagLegacyOnLeague[2].league_id, undefined);
+    assert.strictEqual(gtagLegacyOnLeague[2].is_replay, undefined);
+    assert.ok(destLeaguePv, 'Destination league/replay page_view must emit on consent grant');
+    assert.strictEqual(destLeaguePv.body.league_id, 'la-liga');
+    assert.strictEqual(destLeaguePv.body.is_replay, true);
+    assert.strictEqual(destLeaguePv.body.referrer, extLandingUrl);
 
     // 33d. Consent denial immediately clears persisted sessionStorage pre-consent queue
     const denySS = {};

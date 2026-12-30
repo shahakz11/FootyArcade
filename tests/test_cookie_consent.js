@@ -951,15 +951,25 @@ console.log(
   // 13b. First-time visitor navigates before accepting cookies -> backfills 2 webhook page_view events (landing + destination) with distinct URLs, preserved UTMs, and 0 manual GA4 page_view
   const landingUrl =
     'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers&utm_content=reel_2&utm_term=football_quiz';
-  const destinationUrl = 'https://playmaker.best/games/top_transfers.html';
+  const externalLandingRef =
+    'https://www.tiktok.com/@playmaker/video/123?fbclid=strip_fbclid&league=priv_secret';
+  const cleanExternalLandingRef = 'https://www.tiktok.com/@playmaker/video/123';
+  const destinationUrl = 'https://playmaker.best/games/top_transfers.html?league=la-liga&replay=1';
   const sharedSS = {};
   const sharedLS = {};
   const landingEnv = createConsentAttributionEnv({
     url: landingUrl,
+    referrer: externalLandingRef,
     sharedSessionStorage: sharedSS,
     sharedLocalStorage: sharedLS,
   });
   assert.strictEqual(landingEnv.fetchCalls.length, 0);
+  assert.ok(
+    sharedSS.fa_pre_consent_queue &&
+      !sharedSS.fa_pre_consent_queue.includes('strip_fbclid') &&
+      !sharedSS.fa_pre_consent_queue.includes('priv_secret'),
+    'Pre-consent queue must sanitize snapshotted referrer before storing in sessionStorage'
+  );
 
   const gameEnv = createConsentAttributionEnv({
     url: destinationUrl,
@@ -988,6 +998,9 @@ console.log(
   );
   assert.strictEqual(webhookPageViews[0].body.url, landingUrl);
   assert.strictEqual(webhookPageViews[0].body.gameId, 'lobby');
+  assert.strictEqual(webhookPageViews[0].body.referrer, cleanExternalLandingRef);
+  assert.strictEqual(webhookPageViews[0].body.league_id, undefined);
+  assert.strictEqual(webhookPageViews[0].body.is_replay, undefined);
   assert.strictEqual(webhookPageViews[0].body.urlSource, 'tiktok');
   assert.strictEqual(webhookPageViews[0].body.utmMedium, 'social_share');
   assert.strictEqual(webhookPageViews[0].body.utmCampaign, 'top_transfers');
@@ -995,11 +1008,47 @@ console.log(
   assert.strictEqual(webhookPageViews[0].body.utmTerm, 'football_quiz');
   assert.strictEqual(webhookPageViews[1].body.url, destinationUrl);
   assert.strictEqual(webhookPageViews[1].body.gameId, 'top_transfers');
+  assert.strictEqual(webhookPageViews[1].body.referrer, landingUrl);
+  assert.strictEqual(webhookPageViews[1].body.league_id, 'la-liga');
+  assert.strictEqual(webhookPageViews[1].body.is_replay, true);
   assert.strictEqual(webhookPageViews[1].body.urlSource, 'tiktok');
   assert.strictEqual(webhookPageViews[1].body.utmMedium, 'social_share');
   assert.strictEqual(webhookPageViews[1].body.utmCampaign, 'top_transfers');
   assert.strictEqual(webhookPageViews[1].body.utmContent, 'reel_2');
   assert.strictEqual(webhookPageViews[1].body.utmTerm, 'football_quiz');
+
+  // 13c. League/replay visitor navigates to a daily game before consenting -> prior league_id and is_replay persist while destination daily omits them
+  const l2dSS = {};
+  const l2dLS = {};
+  const leagueStartUrl =
+    'https://playmaker.best/games/more_or_less.html?league=premier-league&replay=1';
+  const dailyEndUrl = 'https://playmaker.best/games/top_transfers.html';
+  const leagueStartEnv = createConsentAttributionEnv({
+    url: leagueStartUrl,
+    referrer: 'https://www.google.com/?gclid=drop_me&q=premier',
+    sharedSessionStorage: l2dSS,
+    sharedLocalStorage: l2dLS,
+  });
+  assert.strictEqual(leagueStartEnv.fetchCalls.length, 0);
+  const dailyEndEnv = createConsentAttributionEnv({
+    url: dailyEndUrl,
+    referrer: leagueStartUrl,
+    sharedSessionStorage: l2dSS,
+    sharedLocalStorage: l2dLS,
+  });
+  dailyEndEnv.FootyUI.FootyConsent.setConsent('granted');
+  const l2dPageViews = dailyEndEnv.fetchCalls.filter(
+    (c) => c.body && c.body.eventName === 'page_view'
+  );
+  assert.strictEqual(l2dPageViews.length, 2);
+  assert.strictEqual(l2dPageViews[0].body.url, leagueStartUrl);
+  assert.strictEqual(l2dPageViews[0].body.league_id, 'premier-league');
+  assert.strictEqual(l2dPageViews[0].body.is_replay, true);
+  assert.strictEqual(l2dPageViews[0].body.referrer, 'https://www.google.com/?q=premier');
+  assert.strictEqual(l2dPageViews[1].body.url, dailyEndUrl);
+  assert.strictEqual(l2dPageViews[1].body.league_id, undefined);
+  assert.strictEqual(l2dPageViews[1].body.is_replay, undefined);
+  assert.strictEqual(l2dPageViews[1].body.referrer, leagueStartUrl);
 
   // Calling setConsent('granted') a second time on the same page must not double-fire page_view
   gameEnv.FootyUI.FootyConsent.setConsent('granted');
