@@ -27,6 +27,13 @@ function makeMockEl(id = '', tag = 'div') {
     parentElement: null,
     parentNode: null,
     children,
+    get nextSibling() {
+      if (!el.parentElement) return null;
+      const idx = el.parentElement.children.indexOf(el);
+      return idx >= 0 && idx + 1 < el.parentElement.children.length
+        ? el.parentElement.children[idx + 1]
+        : null;
+    },
     classList: {
       add: (...c) => c.forEach((x) => classes.add(x)),
       remove: (...c) => c.forEach((x) => classes.delete(x)),
@@ -390,6 +397,73 @@ async function run() {
       'X share must emit confirmation toast'
     );
 
+    // Rapid repeated clicks on #modal-copy-btn must reset timer cleanly without corrupting default HTML
+    env.advanceTime(700);
+    copyBtn.onclick({ preventDefault: () => {} });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(copyBtn.classList.contains('is-copied'), true);
+    assert.strictEqual(copyBtn.getAttribute('data-copied'), 'true');
+    env.advanceTime(700);
+    copyBtn.onclick({ preventDefault: () => {} });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(copyBtn.classList.contains('is-copied'), true);
+    env.flushTimers(0);
+    assert.strictEqual(copyBtn.classList.contains('is-copied'), false);
+    assert.strictEqual(copyBtn.getAttribute('data-copied'), null);
+    assert.strictEqual(
+      copyBtn.innerHTML,
+      defaultCopyHtml,
+      'Rapid repeated clicks on #modal-copy-btn must still restore original default HTML'
+    );
+
+    // Daily scorecard share with triggerEl must share identical is-copied, data-copied, SFX, and rapid-click revert behavior
+    const hubShareBtn = makeMockEl('fa-hub-share-scorecard-btn', 'button');
+    const defaultHubHtml = '<span>SHARE SCORECARD</span>';
+    hubShareBtn.innerHTML = defaultHubHtml;
+    const sfxBeforeHub = env.sfxCalls.length;
+    await env.win.FootyUI.shareDailyScorecard({
+      lang,
+      forceClipboard: true,
+      triggerEl: hubShareBtn,
+      snapshot: { completed: 2, total: 12, games: [{ id: 'passport_fc', status: 'won' }] },
+      arcadeStreak: 3,
+    });
+    assert.strictEqual(
+      hubShareBtn.classList.contains('is-copied'),
+      true,
+      'shareDailyScorecard with triggerEl must add is-copied'
+    );
+    assert.strictEqual(
+      hubShareBtn.getAttribute('data-copied'),
+      'true',
+      'shareDailyScorecard with triggerEl must set data-copied="true"'
+    );
+    assert.ok(
+      hubShareBtn.innerHTML.includes(lang === 'es' ? 'COPIADO ✓' : 'COPIED ✓'),
+      `shareDailyScorecard triggerEl must show localized COPIED ✓ for ${lang}`
+    );
+    assert.ok(
+      env.sfxCalls.slice(sfxBeforeHub).includes('shareCopy'),
+      'shareDailyScorecard clipboard copy must trigger shareCopy SFX cue'
+    );
+    // Rapid second click on triggerEl must not corrupt stored default HTML
+    await env.win.FootyUI.shareDailyScorecard({
+      lang,
+      forceClipboard: true,
+      triggerEl: hubShareBtn,
+      snapshot: { completed: 2, total: 12, games: [{ id: 'passport_fc', status: 'won' }] },
+      arcadeStreak: 3,
+    });
+    assert.strictEqual(hubShareBtn.classList.contains('is-copied'), true);
+    env.flushTimers(0);
+    assert.strictEqual(hubShareBtn.classList.contains('is-copied'), false);
+    assert.strictEqual(hubShareBtn.getAttribute('data-copied'), null);
+    assert.strictEqual(
+      hubShareBtn.innerHTML,
+      defaultHubHtml,
+      'shareDailyScorecard triggerEl must restore original HTML after 2000ms even after rapid clicks'
+    );
+
     // Inline PNG preview sheet opens from #modal-image-btn and exposes Save/Share/Close
     let saveCalled = false;
     let shareCalled = false;
@@ -410,6 +484,20 @@ async function run() {
     const sheet = env.byId.get('fa-png-preview-sheet');
     assert.ok(sheet, '#modal-image-btn must create #fa-png-preview-sheet');
     assert.strictEqual(sheet.classList.contains('hidden'), false);
+    // Sheet must stay anchored directly after shareActionRow (not relocated below emojiPreviewEl)
+    const sheetAnchorRow = imageBtn.parentElement;
+    assert.strictEqual(
+      sheet.parentElement,
+      sheetAnchorRow.parentElement,
+      '#fa-png-preview-sheet must share parent with shareActionRow'
+    );
+    const shareRowIdx = sheetAnchorRow.parentElement.children.indexOf(sheetAnchorRow);
+    const sheetIdx = sheetAnchorRow.parentElement.children.indexOf(sheet);
+    assert.strictEqual(
+      sheetIdx,
+      shareRowIdx + 1,
+      '#fa-png-preview-sheet must be anchored directly after shareActionRow'
+    );
     await new Promise((r) => setImmediate(r));
     assert.strictEqual(sheet.getAttribute('aria-busy'), 'false');
     assert.ok(
@@ -422,6 +510,23 @@ async function run() {
     assert.ok(sheet.innerHTML.includes('fa-png-close-btn'));
     assert.strictEqual(saveCalled, false);
     assert.strictEqual(shareCalled, false);
+
+    // Second click on #modal-image-btn hides #fa-png-preview-sheet and returns focus
+    let imageBtnFocused = false;
+    imageBtn.focus = () => {
+      imageBtnFocused = true;
+    };
+    imageBtn.onclick({ preventDefault: () => {} });
+    assert.strictEqual(
+      sheet.classList.contains('hidden'),
+      true,
+      'Second click on #modal-image-btn must hide #fa-png-preview-sheet'
+    );
+    assert.strictEqual(
+      imageBtnFocused,
+      true,
+      'Toggling #fa-png-preview-sheet closed must return focus to #modal-image-btn'
+    );
   }
 
   // 3. Verify critical CSS stays within the 57000 B budget (after co-locating above-the-fold CLS rules) and deferred CSS contains new tactile motion rules
@@ -445,10 +550,17 @@ async function run() {
       'fa-seg-reveal',
       'fa-card-reveal-in',
       'prefers-reduced-motion: reduce',
+      '.fa-daily-strip-share-btn.is-copied',
     ]) {
       assert.ok(lobbyDefCss.includes(token), `Lobby deferred CSS missing expected token: ${token}`);
     }
-    for (const token of ['#modal-copy-btn.is-copied', '#modal-x-btn', '.fa-png-preview-sheet']) {
+    for (const token of [
+      '#modal-copy-btn.is-copied',
+      '#fa-modal-share-scorecard-btn.is-copied',
+      '#modal-x-btn',
+      '.fa-png-preview-sheet',
+      'max-height: min(220px, 30vh)',
+    ]) {
       assert.ok(
         modalProgressCss.includes(token),
         `Lazy modal-daily-progress.css missing expected token: ${token}`

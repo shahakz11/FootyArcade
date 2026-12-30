@@ -333,23 +333,23 @@ bootstrapFootyRuntime(
       if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
       if (id !== 'fa-feedback-btn') e.preventDefault?.();
       const isTrophy = action === 'open-trophy-shelf';
-      const isLobbyStats = id === 'lobby-stats-btn' || action === 'open-lobby-stats' || isTrophy;
+      const isLobbyBtn = id === 'lobby-stats-btn';
+      const isLobbyStats = isLobbyBtn || action === 'open-lobby-stats' || isTrophy;
       _openWithOverride(isLobbyStats ? loadStats : loadFeedback, (m, b, o) => {
         if (!m.openStatsModal) return m.openFeedback(b, o);
         const ds = b.dataset;
-        const view = isTrophy ? 'trophies' : ds?.view || undefined;
-        const entrySource =
-          ds?.entrySource ||
-          b.getAttribute?.('data-entry-source') ||
-          (isTrophy
-            ? 'trophy_shelf_trigger'
-            : id === 'lobby-stats-btn'
-              ? 'lobby_stats_btn'
-              : 'lobby_stats_trigger');
+        const view = isTrophy ? 'trophies' : ds?.view;
         return m.openStatsModal('lobby', b, {
           ...ds,
-          ...(view ? { view } : {}),
-          entrySource,
+          ...(view && { view }),
+          entrySource:
+            ds?.entrySource ||
+            b.getAttribute?.('data-entry-source') ||
+            (isTrophy
+              ? 'trophy_shelf_trigger'
+              : isLobbyBtn
+                ? 'lobby_stats_btn'
+                : 'lobby_stats_trigger'),
           ...o,
         });
       })(el);

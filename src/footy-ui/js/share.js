@@ -37,6 +37,7 @@ import {
   copyTextViaExecCommand,
   executeWebShareOrCopy,
   isMobileOrTouchDevice,
+  triggerCopyButtonConfirmation,
 } from './share-transport.js';
 
 const _PLAYMAKER_ORIGIN = 'https://playmaker.best';
@@ -627,27 +628,15 @@ function _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum) {
   );
 }
 
-let _copyBtnRevertTimer = null;
-
 function _triggerCopyBtnConfirmation() {
   const b = $id('modal-copy-btn');
   if (!b) return;
-  const cl = b.classList;
-  if (!cl?.contains?.('is-copied')) b._faDefaultHtml = b.innerHTML;
-  cl?.add?.('is-copied');
-  b.setAttribute?.('data-copied', 'true');
-  b.innerHTML =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
-    ` <span>${_tKey('copied_btn', getLocale() === 'en' ? 'COPIED ✓' : 'COPIADO ✓')}</span>`;
-  if (_copyBtnRevertTimer) clearTimeout(_copyBtnRevertTimer);
-  _copyBtnRevertTimer = setTimeout(() => {
-    _copyBtnRevertTimer = null;
-    const btn = $id('modal-copy-btn');
-    if (!btn) return;
-    btn.classList?.remove?.('is-copied');
-    btn.removeAttribute?.('data-copied');
-    if (typeof btn._faDefaultHtml === 'string') btn.innerHTML = btn._faDefaultHtml;
-  }, 2000);
+  const lang = getLocale();
+  triggerCopyButtonConfirmation(b, {
+    label: _tKey('copied_btn', lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓'),
+    lang,
+    resolveBtn: () => $id('modal-copy-btn'),
+  });
 }
 
 function _finishClipboardShare(copied, text, shareSource, shareUrl, resolvedGameId, opts) {
