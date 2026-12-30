@@ -515,7 +515,13 @@ def render_pt_leagues_index(hubs_mod, games, records_by_league, date_modified=No
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">CLUBES E SELEÇÕES EM PORTUGUÊS</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">CLUBES E SELEÇÕES EM PORTUGUÊS</h2>
+                <div class="flex flex-wrap items-center gap-4">
+                    <a href="/pt/clubes/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Todos os clubes →</a>
+                    <a href="/pt/selecoes/" class="inline-flex items-center min-h-[44px] font-mono text-xs text-accent hover:underline">Todas as seleções →</a>
+                </div>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 {entities_html}
             </div>
