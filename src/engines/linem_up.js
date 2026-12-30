@@ -1232,6 +1232,7 @@ FootyUI.bootGamePermalink(
           : guessName;
       wrongGuessesSet.add(wrongEntry);
       wrongGuessesCtrl.add(matchedPlayer);
+      FootyUI.shakeElement?.('fa-guess-panel');
       if (pnpActive) {
         const pnpRes = FootyEngineKit.onGuessResult({
           isCorrect: false,

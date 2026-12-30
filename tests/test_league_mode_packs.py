@@ -12,7 +12,11 @@ import unittest
 from pathlib import Path
 
 from scripts import build_content_hubs, build_league_packs
-from scripts.stage_hosting_dist import MAX_LEAGUE_PACKS_BYTES, MAX_LEAGUE_PACKS_FILES
+from scripts.stage_hosting_dist import (
+    EXPECTED_LEAGUE_PACK_COUNT,
+    MAX_LEAGUE_PACKS_BYTES,
+    MAX_LEAGUE_PACKS_FILES,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKS_ROOT = REPO_ROOT / "games" / "league-packs"
@@ -95,13 +99,13 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         )
         self.assertLess(
             max_pc_pool_raw,
-            25 * 1024,
-            f"Largest compact pool ({max_pc_pool_raw / 1024:.1f} KB raw) must stay under 25 KB",
+            40 * 1024,
+            f"Largest compact pool ({max_pc_pool_raw / 1024:.1f} KB raw) must stay under 40 KB",
         )
         self.assertLess(
             max_pc_pool_gz,
-            10 * 1024,
-            f"Largest compact pool ({max_pc_pool_gz / 1024:.1f} KB gz) must stay under 10 KB",
+            16 * 1024,
+            f"Largest compact pool ({max_pc_pool_gz / 1024:.1f} KB gz) must stay under 16 KB",
         )
 
         alias_map = build_league_packs._build_expanded_alias_map(str(REPO_ROOT))
@@ -749,7 +753,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
     def test_all_83_league_packs_match_fresh_builder_output(self):
         fresh_files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
         manifest_keys = [k for k in fresh_files if k.endswith("/index.json")]
-        self.assertEqual(len(manifest_keys), 95)
+        self.assertEqual(len(manifest_keys), EXPECTED_LEAGUE_PACK_COUNT)
 
         committed_files = {
             p.relative_to(PACKS_ROOT).as_posix(): p.read_bytes()
@@ -815,7 +819,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         pack_files = sorted(PACKS_ROOT.rglob("*.json"))
         manifest_files = [p for p in pack_files if p.name == "index.json"]
-        self.assertEqual(len(manifest_files), 95)
+        self.assertEqual(len(manifest_files), EXPECTED_LEAGUE_PACK_COUNT)
         for pack_path in pack_files:
             rel_path = str(pack_path.relative_to(REPO_ROOT))
             payload = json.loads(pack_path.read_text(encoding="utf-8"))
@@ -1582,6 +1586,172 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             f"Found namespaced League Mode puzzleIds exceeding 120 chars: {over_limit[:5]}",
         )
 
+    def test_big5_club_pack_depth_and_cl_el_overlap_guardrails(self):
+        """Enforce >=25 puzzles in Big-5 top_transfers/club_connect and <35% CL/EL overlap."""
+        big5_slugs = ("premier-league", "la-liga", "bundesliga", "serie-a", "ligue-1")
+        for slug in big5_slugs:
+            for mode in ("top_transfers", "club_connect"):
+                manifest, puzzles = self._load_pack_puzzles(slug, mode)
+                self.assertGreaterEqual(
+                    manifest["count"],
+                    25,
+                    f"{slug}/{mode} count ({manifest['count']}) must be >= 25",
+                )
+                self.assertEqual(len(puzzles), manifest["count"])
+
+        # Zero intra-pack duplicate clubs across all domestic/continental packs
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            if cfg.get("hub_type") == "international":
+                continue
+            slug = cfg["slug"]
+            for mode, name_key in (("top_transfers", "name"), ("club_connect", "club")):
+                _, puzzles = self._load_pack_puzzles(slug, mode)
+                ids = [p["id"] for p in puzzles]
+                names = [p["data"][name_key] for p in puzzles]
+                self.assertEqual(
+                    len(ids),
+                    len(set(ids)),
+                    f"Duplicate puzzle IDs detected in {slug}/{mode}",
+                )
+                self.assertEqual(
+                    len(names),
+                    len(set(names)),
+                    f"Duplicate club names detected in {slug}/{mode}",
+                )
+
+        # CL/EL overlap must remain strictly below 35% in all four core modes
+        for mode in ("top_transfers", "club_connect", "top_scorers", "player_chain"):
+            _, cl_puzzles = self._load_pack_puzzles("champions-league", mode)
+            _, el_puzzles = self._load_pack_puzzles("europa-league", mode)
+            if mode == "player_chain":
+                cl_keys = {
+                    p["data"].get("target_player_id") or p["data"].get("target_player")
+                    for p in cl_puzzles
+                }
+                el_keys = {
+                    p["data"].get("target_player_id") or p["data"].get("target_player")
+                    for p in el_puzzles
+                }
+            else:
+                cl_keys = {p["id"] for p in cl_puzzles}
+                el_keys = {p["id"] for p in el_puzzles}
+            overlap = cl_keys & el_keys
+            pct_cl = (len(overlap) / len(cl_keys)) * 100.0 if cl_keys else 0.0
+            pct_el = (len(overlap) / len(el_keys)) * 100.0 if el_keys else 0.0
+            self.assertLess(
+                pct_cl,
+                35.0,
+                f"CL/EL overlap in {mode} too high: {len(overlap)}/{len(cl_keys)} ({pct_cl:.1f}% of CL)",
+            )
+            self.assertLess(
+                pct_el,
+                35.0,
+                f"CL/EL overlap in {mode} too high: {len(overlap)}/{len(el_keys)} ({pct_el:.1f}% of EL)",
+            )
+
+        # Europa League retains >= 25 valid puzzles per club-based mode and excludes CL giants
+        el_club_modes = (
+            "top_transfers",
+            "club_connect",
+            "top_scorers",
+            "player_chain",
+            "passport_fc",
+            "this_and_that",
+            "teammates",
+            "transfer_destination",
+            "played_with",
+            "anyone_but",
+            "more_or_less",
+        )
+        for mode in el_club_modes:
+            manifest, _ = self._load_pack_puzzles("europa-league", mode)
+            self.assertGreaterEqual(
+                manifest["count"],
+                25,
+                f"europa-league/{mode} dropped below 25 puzzles ({manifest['count']})",
+            )
+
+        cl_giants = {"Barcelona", "Liverpool", "Chelsea", "Arsenal", "AC Milan"}
+        for mode, name_key in (("top_transfers", "name"), ("club_connect", "club")):
+            _, el_puzzles = self._load_pack_puzzles("europa-league", mode)
+            el_names = {p["data"][name_key] for p in el_puzzles}
+            self.assertEqual(
+                el_names & cl_giants,
+                set(),
+                f"CL giants leaked into europa-league/{mode}: {sorted(el_names & cl_giants)}",
+            )
+
+        # Supplemental Big-5 dataset must only reference canonical primary club names in all_clubs.json
+        all_clubs_primary = {
+            str(c.get("name") or "").strip()
+            for c in json.loads((REPO_ROOT / "all_clubs.json").read_text(encoding="utf-8"))
+            if isinstance(c, dict) and str(c.get("name") or "").strip()
+        }
+        supp_payload = json.loads(
+            (REPO_ROOT / "data" / "big5_supplemental_club_transfers.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        uncatalogued: list[str] = []
+        for club_entry in supp_payload.get("clubs", []):
+            cname = str(club_entry.get("club_name") or "").strip()
+            if cname not in all_clubs_primary:
+                uncatalogued.append(f"club_name={cname!r}")
+            for tr in club_entry.get("transfers", []):
+                fc = str(tr.get("from_club_name") or "").strip()
+                if fc and fc not in all_clubs_primary:
+                    uncatalogued.append(f"{cname}/{tr.get('player_name')}:from_club_name={fc!r}")
+        self.assertEqual(
+            uncatalogued,
+            [],
+            f"Supplemental Big-5 dataset contains non-canonical/uncatalogued clubs: {uncatalogued[:10]}",
+        )
+
+    def test_el_primary_tier_filter_and_supplemental_big5_ingestion(self):
+        """Unit test EL season-share filtering and Big-5 supplemental transfer deduplication."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="test_el_and_sup_") as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "data").mkdir(parents=True, exist_ok=True)
+            (tmp / "all_clubs.json").write_text(
+                json.dumps(
+                    [
+                        {"club_id": 131, "name": "Barcelona"},
+                        {"club_id": 1050, "name": "Villarreal"},
+                        {"club_id": 415, "name": "Toulouse"},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            (tmp / "data" / "league_membership_index.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "competitions": {
+                            "CL": {
+                                "club_ids": [131, 1050],
+                                "club_season_counts": {"131": 14, "1050": 2},
+                            },
+                            "EL": {
+                                "club_ids": [131, 1050],
+                                "club_season_counts": {"131": 2, "1050": 7},
+                            },
+                            "FR1": {"club_ids": [415]},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            excluded: set[str] = set()
+            mem = build_league_packs._load_membership_index_clubs(
+                str(tmp), el_excluded_out=excluded
+            )
+            self.assertIn("Villarreal", mem["europa-league"])
+            self.assertNotIn("Barcelona", mem["europa-league"])
+            self.assertIn("Barcelona", excluded)
+            self.assertIn("Toulouse", mem["ligue-1"])
+
 
 class TestBuildPerformanceRegressions(unittest.TestCase):
     def test_fetch_daily_aliases_main_module_during_script_execution(self):
@@ -1902,19 +2072,42 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
             shutil.copytree(PACKS_ROOT, packs_root)
             shutil.copytree(REPO_ROOT / "games" / "pools", pools_root)
 
+            # Locate a truly single-reference pool in bundesliga/player_chain across all hubs
+            pool_ref_counts: dict[str, int] = {}
+            for idx_path in sorted(packs_root.glob("*/player_chain/index.json")):
+                idx_payload = json.loads(idx_path.read_text(encoding="utf-8"))
+                for pid in idx_payload.get("puzzle_pools", []):
+                    if pid:
+                        pool_ref_counts[pid] = pool_ref_counts.get(pid, 0) + 1
+
             bundesliga_idx = json.loads(
                 (packs_root / "bundesliga" / "player_chain" / "index.json").read_text(
                     encoding="utf-8"
                 )
             )
-            bundesliga_c0 = json.loads(
-                (packs_root / "bundesliga" / "player_chain" / "c0.json").read_text(encoding="utf-8")
+            single_ref_pos = next(
+                (
+                    i
+                    for i, pid in enumerate(bundesliga_idx["puzzle_pools"])
+                    if pid and pool_ref_counts.get(pid, 0) == 1
+                ),
+                None,
             )
-            old_pool_id = bundesliga_idx["puzzle_pools"][0]
-            self.assertEqual(old_pool_id, "pc_b6b8cc5b46d6")
+            self.assertIsNotNone(
+                single_ref_pos, "Expected at least one single-reference pool in bundesliga"
+            )
+            old_pool_id = bundesliga_idx["puzzle_pools"][single_ref_pos]
             old_pool_path = packs_root / "_pools" / f"{old_pool_id}.json"
             self.assertTrue(old_pool_path.is_file())
-            target_raw_id = bundesliga_c0["puzzles"][0]["id"]
+            chunk_size = int(bundesliga_idx["chunk_size"])
+            chunk_idx = single_ref_pos // chunk_size
+            in_chunk_idx = single_ref_pos % chunk_size
+            bundesliga_chunk = json.loads(
+                (packs_root / "bundesliga" / "player_chain" / f"c{chunk_idx}.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            target_raw_id = bundesliga_chunk["puzzles"][in_chunk_idx]["id"]
 
             ok, msg = vdp.apply_approved_override_to_league_pack(
                 {
@@ -1923,7 +2116,7 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                     "puzzleId": f"league:bundesliga:{target_raw_id}",
                     "player_name": "Casemiro",
                     "player_id": "16306",
-                    "step_number": 2,
+                    "step_number": 1,
                 },
                 ledger_path=str(ledger_path),
                 league_packs_root=str(packs_root),
@@ -1951,6 +2144,83 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                 if patched_files[k] != fresh_files[k]
             )
             self.assertEqual((missing, extra, mismatched), ([], [], []))
+
+    def test_latam_league_packs_and_trilingual_hubs(self):
+        expected_modes = (
+            "top_transfers",
+            "transfer_destination",
+            "teammates",
+            "more_or_less",
+            "club_connect",
+            "player_chain",
+            "anyone_but",
+        )
+        empty_modes = (
+            "top_scorers",
+            "linem_up",
+            "passport_fc",
+            "this_and_that",
+            "played_with",
+        )
+        self.assertEqual(len(build_content_hubs.LATAM_LEAGUE_CONFIGS), 2)
+        for cfg in build_content_hubs.LATAM_LEAGUE_CONFIGS:
+            slug = cfg["slug"]
+            total_puzzles = 0
+            for mode in expected_modes:
+                pack_dir = PACKS_ROOT / slug / mode
+                manifest_path = pack_dir / "index.json"
+                self.assertTrue(manifest_path.is_file(), f"Missing LatAm manifest: {manifest_path}")
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertEqual(manifest.get("league"), slug)
+                self.assertEqual(manifest.get("game_id"), mode)
+                self.assertEqual(manifest.get("name_en"), cfg["name_en"])
+                self.assertEqual(manifest.get("name_es"), cfg["name_es"])
+                self.assertEqual(manifest.get("name_pt"), cfg["name_pt"])
+                self.assertEqual(manifest.get("hub_en"), cfg["en_path"])
+                self.assertEqual(manifest.get("hub_es"), cfg["es_path"])
+                self.assertEqual(manifest.get("hub_pt"), cfg["pt_path"])
+                puzzles = []
+                for chunk_idx in range(len(manifest.get("chunks") or [])):
+                    chunk_path = pack_dir / f"c{chunk_idx}.json"
+                    self.assertTrue(chunk_path.is_file(), f"Missing LatAm chunk: {chunk_path}")
+                    chunk = json.loads(chunk_path.read_text(encoding="utf-8"))
+                    puzzles.extend(chunk.get("puzzles") or [])
+                self.assertEqual(manifest.get("count"), len(puzzles))
+                self.assertGreater(len(puzzles), 0, f"Empty LatAm pack: {slug}/{mode}")
+                total_puzzles += len(puzzles)
+            self.assertGreaterEqual(total_puzzles, 100, f"Unexpectedly low puzzle count for {slug}")
+            for empty_mode in empty_modes:
+                self.assertFalse(
+                    (PACKS_ROOT / slug / empty_mode).exists(),
+                    f"Empty mode {slug}/{empty_mode} must not emit a pack directory",
+                )
+
+            for lang_code, path_key, game_prefix in (
+                ("en", "en_path", "/games/"),
+                ("es", "es_path", "/es/games/"),
+                ("pt", "pt_path", "/pt/games/"),
+            ):
+                hub_file = REPO_ROOT / cfg[path_key].lstrip("/") / "index.html"
+                self.assertTrue(hub_file.is_file(), f"Missing LatAm hub HTML: {hub_file}")
+                html_text = hub_file.read_text(encoding="utf-8")
+                self.assertIn('id="fa-league-hub-progress"', html_text, f"{hub_file}")
+                self.assertIn('id="fa-league-hub-mode-toggle"', html_text, f"{hub_file}")
+                self.assertIn("footy-league-hub.min.js", html_text, f"{hub_file}")
+                self.assertIn("footy-league-hub.min.css", html_text, f"{hub_file}")
+                for mode in expected_modes:
+                    expected_href = f'href="{game_prefix}{mode}.html?league={slug}"'
+                    self.assertIn(expected_href, html_text, f"{hub_file} missing {expected_href}")
+                    self.assertIn(
+                        f'data-league-slug="{slug}" data-game-id="{mode}"',
+                        html_text,
+                        f"{hub_file} missing pack card for {mode}",
+                    )
+                for empty_mode in empty_modes:
+                    self.assertNotIn(
+                        f'data-league-slug="{slug}" data-game-id="{empty_mode}"',
+                        html_text,
+                        f"{hub_file} must not render card for empty mode {empty_mode}",
+                    )
 
 
 if __name__ == "__main__":

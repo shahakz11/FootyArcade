@@ -1,11 +1,23 @@
 // Shared 12-game Daily Scorecard text + lazy PNG sharing module
 import { runtimeState } from './state.js';
-import { todayStr, remapEmojiGrid, getDisplayPrefs, getLocale, getLocalePrefix } from './core.js';
+import {
+  todayStr,
+  remapEmojiGrid,
+  getDisplayPrefs,
+  getLocale,
+  getLocalePrefix,
+  playSfx,
+} from './core.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 import { getArcadeStreakState } from './streak-core.js';
-import { appendSocialUtm, copyTextWithFallback, executeWebShareOrCopy } from './share-transport.js';
+import {
+  appendSocialUtm,
+  copyTextWithFallback,
+  executeWebShareOrCopy,
+  triggerCopyButtonConfirmation,
+} from './share-transport.js';
 
 const _ui = () =>
   typeof window !== 'undefined' && window.FootyUI
@@ -176,6 +188,19 @@ export async function shareDailyScorecard(opts) {
       return { method: 'cancelled' };
     }
     if (res.copied) {
+      if (cfg.triggerEl) {
+        const copiedBtnLabel = _scTr(
+          'copied_btn',
+          lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓',
+          null,
+          lang
+        );
+        triggerCopyButtonConfirmation(cfg.triggerEl, {
+          label: copiedBtnLabel,
+          lang,
+        });
+      }
+      (_ui()?.playSfx || playSfx)?.('shareCopy');
       (_ui()?.toast || toast)?.(copiedMsg, 'success');
       trackShare('clipboard', 'clipboard', res.url);
       return { method: 'clipboard', copied: true, text: res.text };

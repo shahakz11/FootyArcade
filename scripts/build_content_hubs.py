@@ -2983,6 +2983,7 @@ def _format_league_pack_badge(game_id, pack_total, is_es=False, is_intl=False, l
         if game_id == "linem_up":
             return f"{pack_total} JOGO" if pack_total == 1 else f"{pack_total} JOGOS"
         return f"{pack_total} DESAFIO" if pack_total == 1 else f"{pack_total} DESAFIOS"
+    is_es = resolved_lang == "es"
     if game_id == "top_scorers":
         if is_intl:
             if is_es:
@@ -3142,6 +3143,7 @@ def _build_league_hub_challenges(
 
     resolved_lang = lang or ("es" if is_es else "en")
     is_pt = resolved_lang == "pt"
+    is_es = resolved_lang == "es"
     ordered_modes = (
         build_league_packs.INTERNATIONAL_MODES if is_intl else build_league_packs.DOMESTIC_MODES
     )
@@ -9260,70 +9262,62 @@ def render_latam_competition_hub(
     faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in cfg[f"faqs_{lang}"]]
     editorial = [(h.format(**fmt_ctx), p.format(**fmt_ctx)) for h, p in cfg[f"editorial_{lang}"]]
 
-    pilot_cards = [
-        (
-            "top_transfers",
-            "Top Transferências" if is_pt else ("Top Fichajes" if is_es else "Top Transfers"),
-            "Adivinhe as 10 maiores contratações de clubes como Flamengo, Palmeiras e Botafogo."
-            if is_pt
-            else (
-                "Adivina los 10 fichajes récord de clubes como Flamengo, Palmeiras y River Plate."
-                if is_es
-                else "Guess the top 10 record signings for clubs like Flamengo, Palmeiras & River Plate."
-            ),
-            "#0ea5e9",
-        ),
-        (
-            "transfer_destination",
-            "Destino da Transferência"
-            if is_pt
-            else ("Destino de Fichaje" if is_es else "Transfer Destination"),
-            "Trace a carreira completa de craques sul-americanos e europeus passo a passo."
-            if is_pt
-            else (
-                "Recorre paso a paso la trayectoria de figuras sudamericanas y europeas."
-                if is_es
-                else "Trace the reverse-chronological career path of South American & global stars."
-            ),
-            "#059669",
-        ),
-        (
-            "passport_fc",
-            "Passaporte FC" if is_pt else ("Pasaporte FC" if is_es else "Passport FC"),
-            "Desbloqueie 4 selos progressivos de nacionalidade por clube, até unicórnios raros."
-            if is_pt
-            else (
-                "Desbloquea 4 sellos progresivos de nacionalidad por club, hasta unicornios únicos."
-                if is_es
-                else "Unlock 4 progressive nationality stamps per club — down to rare 1-player unicorns."
-            ),
-            "#10b981",
-        ),
-        (
-            "more_or_less",
-            "Mais ou Menos" if is_pt else ("Más o Menos" if is_es else "More or Less"),
-            "Compare gols, jogos, valores de mercado e transferências verificadas."
-            if is_pt
-            else (
-                "Compara goles, partidos, valores de mercado y fichajes verificados."
-                if is_es
-                else "Compare verified goals, appearances, market values & transfer fees."
-            ),
-            "#f59e0b",
-        ),
-    ]
+    if games is None:
+        games = _load_live_games_fallback()
+    games_by_id = {g["id"]: g for g in games}
+    league_slug = cfg["slug"]
+    league_qs = f"?league={league_slug}"
     game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
-    play_cta_label = "Jogar Agora →" if is_pt else ("Jugar Ahora →" if is_es else "Play Now →")
-    cards_html = "\n".join(
-        f"""                <a href="{game_prefix}{gid}.html" data-game-id="{gid}" class="group glass-card rounded-2xl border border-white/10 p-5 hover:border-accent/50 transition-all flex flex-col justify-between gap-3">
+    challenges = _build_league_hub_challenges(
+        league_slug=league_slug,
+        league_name=name,
+        award_name="",
+        game_prefix=game_prefix,
+        league_qs=league_qs,
+        games_by_id=games_by_id,
+        is_es=is_es,
+        is_intl=False,
+        lang=lang,
+    )
+    cta_label = "JOGAR DESAFIO" if is_pt else ("JUGAR RETO" if is_es else "PLAY CHALLENGE")
+    challenge_cards_html = []
+    for c in challenges:
+        col = c["color"]
+        hue = accent_hue_from_hex(col)
+        pack_total = c.get("pack_total") or _get_league_pack_total(league_slug, c["id"])
+        rel_attr = ' rel="nofollow"' if "?" in c["href"] else ""
+        challenge_cards_html.append(f"""                <a href="{c["href"]}"{rel_attr} data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="text-xs font-mono uppercase tracking-widest mb-1" style="color:{accent}">{"DESAFIO DIÁRIO" if is_pt else ("RETO DIARIO" if is_es else "DAILY CHALLENGE")}</div>
-                        <h3 class="font-headline text-xl font-extrabold uppercase italic text-on-background group-hover:text-accent transition-colors">{esc(gname)}</h3>
-                        <p class="text-sm text-on-surface-variant mt-1.5 leading-relaxed">{esc(gdesc)}</p>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-{hue}">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{c["icon"]}</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-{hue}">{esc(c["badge"])}</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-{hue}">{esc(c["title"])}</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">{esc(c["desc"])}</p>
                     </div>
-                    <span class="font-mono text-xs font-bold text-accent">{play_cta_label}</span>
-                </a>"""
-        for gid, gname, gdesc, accent in pilot_cards
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-{hue}">
+                        <span data-lm-cta-label>{cta_label}</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>""")
+    cards_html = "\n".join(challenge_cards_html)
+    modes_pill = (
+        f"{len(challenges)} MODOS INSTANTÂNEOS"
+        if is_pt
+        else (
+            f"{len(challenges)} MODOS INSTANTÁNEOS"
+            if is_es
+            else f"{len(challenges)} INSTANT-PLAY MODES"
+        )
+    )
+    progress_aria = (
+        "Progresso da Liga" if is_pt else ("Progreso de Liga" if is_es else "League Progress")
+    )
+    mode_toggle_aria = "Modo de jogo" if is_pt else ("Modo de juego" if is_es else "Play mode")
+    pnp_toggle_label = (
+        "2P Passar e Jogar" if is_pt else ("2P Pasa y Juega" if is_es else "2P Pass & Play")
     )
 
     tx_rows_html = "\n".join(
@@ -9407,7 +9401,7 @@ def render_latam_competition_hub(
             ),
             build_item_list_node(
                 f"{name} Trivia Games",
-                [(gname, f"{SITE_URL}{game_prefix}{gid}.html") for gid, gname, _, _ in pilot_cards],
+                [(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
                 node_id=itemlist_id,
             ),
             build_dataset_node(lang=lang, date_modified=date_modified, canonical_url=canonical_url),
@@ -9425,11 +9419,12 @@ def render_latam_competition_hub(
         pt_path=pt_path,
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld,
+        extra_stylesheets=[f"{asset_prefix}games/footy-league-hub.min.css?v={ASSET_VERSION}"],
         og_image_url=og_image_url,
         og_image_alt=f"Playmaker — {name}",
     )
     header_html = render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
-    footer_html = render_footer(lang, asset_prefix)
+    footer_html = render_footer(lang, asset_prefix, extra_scripts=["games/footy-league-hub.min.js"])
 
     kicker = (
         "HUB DE COMPETIÇÃO VERIFICADO · TRANSFERMARKT JUNHO 2026"
@@ -9490,31 +9485,49 @@ def render_latam_competition_hub(
     return f"""{head_html}
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col hub-hero-glow">
 {header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-12 space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
-        <section class="space-y-4">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
-            <h1 class="font-headline text-4xl sm:text-5xl font-extrabold uppercase italic tracking-tight text-on-background">{esc(name)}</h1>
-            <p class="text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_clubs_lbl}</div>
-                    <div class="font-headline text-3xl font-extrabold text-accent mt-1">{records["club_count"]}</div>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12 space-y-4 sm:space-y-10" data-league-hub="true" data-league-slug="{esc(cfg["slug"])}" data-league-name="{esc(name)}">
+        <section class="space-y-1.5 sm:space-y-4">
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-accent/10 border border-accent/30 font-mono text-[10px] sm:text-[11px] text-accent tracking-wider uppercase">{kicker}</div>
+            <h1 class="font-headline text-[32px] leading-[1.05] sm:text-5xl sm:leading-tight font-extrabold uppercase italic tracking-tight text-on-background">{esc(name)}</h1>
+            <p class="text-xs leading-snug sm:text-lg sm:leading-relaxed text-on-surface-variant max-w-3xl">{esc(hero_sub)}</p>
+        </section>
+
+        <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(name)}" class="min-h-[136px] sm:min-h-[76px]" aria-label="{progress_aria}"></section>
+
+        <section class="space-y-3 sm:space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-white/10 pb-2 sm:pb-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(play_section_title)}</h2>
+                    <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
                 </div>
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_players_lbl}</div>
-                    <div class="font-headline text-3xl font-extrabold text-on-background mt-1">{records["player_count"]}</div>
+                <div id="fa-league-hub-mode-toggle" class="fa-lm-mode-toggle" role="group" aria-label="{mode_toggle_aria}">
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="solo" aria-pressed="true">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <span>Solo</span>
+                    </button>
+                    <button type="button" class="fa-lm-mode-btn" data-lm-mode="pass-and-play" aria-pressed="false">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">group</span>
+                        <span>{pnp_toggle_label}</span>
+                    </button>
                 </div>
-                <div class="glass-card rounded-xl border border-white/10 p-4">
-                    <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_top_lbl}</div>
-                    <div class="font-headline text-xl font-extrabold text-on-background mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
-                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+{cards_html}
             </div>
         </section>
 
-        <section class="space-y-4">
-            <h2 class="font-headline text-2xl sm:text-3xl font-extrabold uppercase italic text-on-background">{esc(play_section_title)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-{cards_html}
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_clubs_lbl}</div>
+                <div class="font-headline text-3xl font-extrabold text-accent mt-1">{records["club_count"]}</div>
+            </div>
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_players_lbl}</div>
+                <div class="font-headline text-3xl font-extrabold text-on-background mt-1">{records["player_count"]}</div>
+            </div>
+            <div class="glass-card rounded-xl border border-white/10 p-4">
+                <div class="text-xs font-mono uppercase text-on-surface-variant">{stat_top_lbl}</div>
+                <div class="font-headline text-xl font-extrabold text-on-background mt-1">{esc(top_tx["player"])} <span class="text-accent">{esc(top_tx["fee_display"])}</span></div>
             </div>
         </section>
 

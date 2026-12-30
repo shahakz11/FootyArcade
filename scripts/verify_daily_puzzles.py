@@ -10211,6 +10211,8 @@ STANDARD_LEAGUE_PACKS = (
     "serie-a",
     "bundesliga",
     "ligue-1",
+    "brasileirao",
+    "copa-libertadores",
 )
 HIGH_DISPUTE_LEAGUE_WEIGHT = 2
 STANDARD_LEAGUE_WEIGHT = 1
@@ -14303,7 +14305,10 @@ def _serialize_compact_pack_json(obj):
 def _get_valid_league_slugs():
     from scripts import build_content_hubs
 
-    return {cfg["slug"] for cfg in build_content_hubs.LEAGUE_CONFIGS}
+    return {
+        cfg["slug"]
+        for cfg in (*build_content_hubs.LEAGUE_CONFIGS, *build_content_hubs.LATAM_LEAGUE_CONFIGS)
+    }
 
 
 def _dedupe_pack_pool_list(existing_names, existing_ids, add_name, add_pid, *, sort_pairs=False):
