@@ -1770,7 +1770,19 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     if contrast_mode == "default":
                         page.locator("#btn-more").focus()
                         page.keyboard.press("Enter")
-                        page.wait_for_timeout(350)
+                        page.wait_for_function(
+                            """() => {
+                                const bar = document.getElementById('round-progress-bar');
+                                const btn = document.getElementById('btn-more');
+                                return Boolean(
+                                    bar &&
+                                    Number(bar.getAttribute('aria-valuenow')) >= 2 &&
+                                    btn &&
+                                    !btn.disabled
+                                );
+                            }""",
+                            timeout=5000,
+                        )
                         active_id = page.evaluate(
                             "() => document.activeElement && document.activeElement.id"
                         )
