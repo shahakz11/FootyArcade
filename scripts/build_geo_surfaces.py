@@ -3539,7 +3539,7 @@ def render_homepage_footer_links(games, lang="en", indent="        "):
 
 
 def _sync_mode_count_copy(content, mode_count, lang="en"):
-    """Keeps static mode-count copy in homepage and about pages synchronized with games.json."""
+    """Keeps static mode-count copy in homepage, about, and marketing pages synchronized with games.json."""
     if lang == "es":
         patterns = [
             (r"(Juega gratis a )\d+( juegos diarios)", rf"\g<1>{mode_count}\2"),
@@ -3551,6 +3551,24 @@ def _sync_mode_count_copy(content, mode_count, lang="en"):
             (r"(en los )\d+( modos activos)", rf"\g<1>{mode_count}\2"),
             (r"(Los )\d+( modos diarios)", rf"\g<1>{mode_count}\2"),
             (r"(Los )\d+( modos de juego diarios)", rf"\g<1>{mode_count}\2"),
+        ]
+    elif lang == "pt":
+        patterns = [
+            (r"(Central de Imprensa do Playmaker: )\d+( jogos diários)", rf"\g<1>{mode_count}\2"),
+            (r"(Com )\d+( modos diários)", rf"\g<1>{mode_count}\2"),
+            (r"(nos )\d+( modos\b)", rf"\g<1>{mode_count}\2"),
+            (r"(Os )\d+( modos diários)", rf"\g<1>{mode_count}\2"),
+            (r"(Todos os )\d+( modos diários)", rf"\g<1>{mode_count}\2"),
+            (r"(Todos os )\d+( desafios)", rf"\g<1>{mode_count}\2"),
+            (r"(reúne )\d+( modos diários)", rf"\g<1>{mode_count}\2"),
+            (r"(com )\d+( modos de jogo)", rf"\g<1>{mode_count}\2"),
+            (r"(com )\d+( modos no navegador)", rf"\g<1>{mode_count}\2"),
+            (r"(com )\d+( jogos grátis)", rf"\g<1>{mode_count}\2"),
+            (r"(oferece )\d+( desafios diários)", rf"\g<1>{mode_count}\2"),
+            (r"(em todos os )\d+( modos\b)", rf"\g<1>{mode_count}\2"),
+            (r"(>)\d+( MODOS DIÁRIOS EM PORTUGUÊS)", rf"\g<1>{mode_count}\2"),
+            (r"(>)\d+( Jogos Diários Grátis)", rf"\g<1>{mode_count}\2"),
+            (r"(de )\d+( Modos Passa e Joga)", rf"\g<1>{mode_count}\2"),
         ]
     else:
         patterns = [
@@ -4089,6 +4107,17 @@ def generate_all_geo_surfaces(games, root_dir, build_date=None):
             outputs[rel_path] = sync_legal_footer(
                 games, trust_path, lang=lang, root_dir=root_dir, build_date=build_date
             )
+    pt_marketing_path = os.path.join(root_dir, "pt", "marketing.html")
+    if os.path.exists(pt_marketing_path):
+        with open(pt_marketing_path, encoding="utf-8") as f:
+            pt_marketing_html = f.read()
+        updated_pt_marketing = _sync_mode_count_copy(
+            pt_marketing_html, len(get_live_games(games)), lang="pt"
+        )
+        if updated_pt_marketing != pt_marketing_html:
+            with open(pt_marketing_path, "w", encoding="utf-8") as f:
+                f.write(updated_pt_marketing)
+        outputs["pt/marketing.html"] = pt_marketing_path
     return outputs
 
 
