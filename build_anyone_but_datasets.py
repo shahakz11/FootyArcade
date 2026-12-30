@@ -88,15 +88,9 @@ def _clean_display_name(name):
 
 
 # ── Nationality demonyms (delegated to shared data/nationality_taxonomy.json) ──
-# Verified career goal counts for historical legends predating Kaggle/Salimt coverage
-HISTORICAL_LEGEND_GOALS = {
-    "Alan Shearer": {"goals": 409, "nationality": "England"},
-    "Gary Lineker": {"goals": 330, "nationality": "England"},
-    "Henrik Larsson": {"goals": 471, "nationality": "Sweden"},
-    "Michel Platini": {"goals": 353, "nationality": "France"},
-    "Pelé": {"goals": 757, "nationality": "Brazil"},
-    "Sergej Barbarez": {"goals": 148, "nationality": "Bosnia and Herzegovina"},
-}
+# Legacy compatibility alias: historical legend goal counts now live in
+# data/historical_career_goals.json (keyed by canonical player_id).
+HISTORICAL_LEGEND_GOALS = {}
 
 
 # ── Major clubs (canonical names matching club_to_entities) ──────────────
@@ -456,7 +450,28 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
                 pid_key, canon_name, canon_nat = resolved
                 _record_id_goals(id_goals, pid_key, canon_name, canon_nat, g)
 
-    # 4. Verified historical legend goal counts
+    # 4. Verified historical career-goals registry (keyed by canonical player_id)
+    hist_goals_path = os.path.join(ROOT_DIR, "data", "historical_career_goals.json")
+    if os.path.exists(hist_goals_path):
+        hist_players = load_json_cached(hist_goals_path).get("players", {})
+        if isinstance(hist_players, dict):
+            for pid_str, rec in hist_players.items():
+                if not isinstance(rec, dict):
+                    continue
+                raw_pid = rec.get("player_id", pid_str)
+                raw_name = (rec.get("name") or "").strip()
+                raw_nat = rec.get("nationality", "")
+                g = int(rec.get("career_goals", 0) or 0)
+                if g <= 0:
+                    continue
+                resolved = _resolve_whitelisted_player(
+                    raw_pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat
+                )
+                if resolved:
+                    pid_key, canon_name, canon_nat = resolved
+                    _record_id_goals(id_goals, pid_key, canon_name, canon_nat, g)
+
+    # 5. Legacy compatibility hook if callers inject entries into HISTORICAL_LEGEND_GOALS
     for lname, meta in HISTORICAL_LEGEND_GOALS.items():
         if isinstance(meta, dict):
             lg = int(meta.get("goals", 0) or 0)
@@ -1542,6 +1557,26 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                     break
             if not fixed_unique:
                 break
+
+        total_unique = len(set().union(*(p["answers"] for p in processed)))
+        if not (MIN_TOTAL_UNIQUE <= total_unique <= MAX_TOTAL_UNIQUE) and processed:
+            excluded = processed[0]["row"]["excluded_player"]
+            excl_pid = processed[0]["excl_pid"]
+            combo = best_puzzle_for(
+                excluded, players, p_clubs, player_goals, index, excluded_pid=excl_pid
+            )
+            if combo is not None and len(combo) == len(processed):
+                print(
+                    f"  Day {gday} ({excluded}): regenerated full 3-table combo to bound unique "
+                    f"{total_unique} -> {len(set().union(*(c[2] for c in combo)))} in "
+                    f"[{MIN_TOTAL_UNIQUE}, {MAX_TOTAL_UNIQUE}]"
+                )
+                for item, (_, new_lbl, new_ans, new_pids) in zip(processed, combo):
+                    item["label"] = new_lbl
+                    item["answers"] = new_ans
+                    item["answer_player_ids"] = new_pids
+                    item["valid_for_excluded"] = True
+                rebound_count += len(processed)
 
         # Keep same-nationality nat_goals tables in ascending threshold order within a puzzle
         nat_goal_slots = []
