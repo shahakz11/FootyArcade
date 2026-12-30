@@ -4089,8 +4089,10 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(res.dryRun, true);
     assert.deepStrictEqual(res.stepOrder, [
       'spanishRepair',
-      'dirtyProspectCleanup',
+      'englishSetup',
+      'spanishSetup',
       'portugueseSetup',
+      'dirtyProspectCleanup',
       'fallbackQueueRefresh',
     ]);
     assert.strictEqual(res.steps.spanishRepair.headerMigrated, true);
@@ -4098,6 +4100,10 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(res.steps.spanishRepair.reconciledDuplicates, 1);
     assert.strictEqual(res.steps.dirtyProspectCleanup.repaired, 1);
     assert.strictEqual(res.steps.dirtyProspectCleanup.protectedSkipped, 3);
+    assert.strictEqual(res.steps.englishSetup.tabCreated, false);
+    assert.ok(res.steps.englishSetup.added > 0);
+    assert.strictEqual(res.steps.spanishSetup.tabCreated, false);
+    assert.ok(res.steps.spanishSetup.added > 0);
     assert.strictEqual(res.steps.portugueseSetup.tabCreated, true);
     assert.ok(res.steps.portugueseSetup.added > 0);
     assert.strictEqual(res.steps.fallbackQueueRefresh.written, false);
@@ -4112,9 +4118,84 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(env.lockEvents.length, 0);
   }
 
-  // 3. Live apply runs all 4 steps in deterministic order under a single ScriptLock, then is idempotent
+  // 3. Live apply runs all 6 steps in deterministic order under a single ScriptLock, then is idempotent
   {
     const env = makeReconcileSandbox();
+    // Seed live READY rows that should be downgraded to NEEDS_FALLBACK via EN/ES catalog sync
+    // plus a READY catalog row with a corrupted freemail/generic company name.
+    env.sheets['Outreach - English']._rows.push(
+      [
+        'READY',
+        'Sidemen',
+        'Creator',
+        'enquiries@sidemen-ent.com',
+        'YouTube / TikTok',
+        'https://www.youtube.com/@Sidemen',
+        'Old Subject',
+        'Old Body with 8 League Hubs',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Gmail',
+        'Podcast',
+        'hello@thesetpieces.com',
+        'Web Contact',
+        'https://thesetpieces.com/contact-us/',
+        'Old Subject',
+        'Old Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Live Radio',
+        'Media',
+        'radio@footyfm.example',
+        'Web Contact',
+        'https://footyfm.example/contact',
+        'Old Subject',
+        'Old Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Gmail',
+        'Podcast',
+        'scarvesandspikes@gmail.com',
+        '',
+        '',
+        'Old Subject',
+        'Old Body',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ]
+    );
+    env.sheets['Outreach - Spanish']._rows.push([
+      'READY',
+      'Live Radio',
+      'Media',
+      'advertise@impremedia.com',
+      'Propuesta Playmaker',
+      'Hola equipo,\n\nPropuesta antigua.',
+      '',
+      '',
+    ]);
+
     const first = callDoPost(env, {
       action: 'reconcile_live_outreach_sheets',
       token: 'reconcile-secret-token',
@@ -4124,26 +4205,84 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(first.dryRun, false);
     assert.deepStrictEqual(first.stepOrder, [
       'spanishRepair',
-      'dirtyProspectCleanup',
+      'englishSetup',
+      'spanishSetup',
       'portugueseSetup',
+      'dirtyProspectCleanup',
       'fallbackQueueRefresh',
     ]);
-    // Exactly one ScriptLock acquisition & release across all 4 steps
+    // Exactly one ScriptLock acquisition & release across all 6 steps
     const acquires = env.lockEvents.filter((e) => e.action === 'tryLock');
     const releases = env.lockEvents.filter((e) => e.action === 'releaseLock');
     assert.strictEqual(acquires.length, 1, 'Expected single outer ScriptLock acquisition');
     assert.strictEqual(releases.length, 1, 'Expected single outer ScriptLock release');
 
     assert.strictEqual(first.steps.spanishRepair.headerMigrated, true);
-    assert.strictEqual(first.steps.spanishRepair.shiftedRows, 3);
+    assert.strictEqual(first.steps.spanishRepair.shiftedRows, 4);
     assert.strictEqual(first.steps.spanishRepair.reconciledDuplicates, 1);
-    assert.strictEqual(first.steps.dirtyProspectCleanup.repaired, 1);
+    assert.ok(first.steps.dirtyProspectCleanup.repaired >= 1);
     // 1 SENT + 1 SKIP (reconciled in step 1) on Spanish + 1 SENT + 1 BOUNCED on English
     assert.strictEqual(first.steps.dirtyProspectCleanup.protectedSkipped, 4);
+    assert.ok(
+      first.steps.englishSetup.updated >= 2,
+      'EN setup must update Sidemen & The Set Pieces'
+    );
+    assert.ok(first.steps.spanishSetup.updated >= 1, 'ES setup must update La Opinión');
     assert.strictEqual(first.steps.portugueseSetup.tabCreated, true);
     assert.ok(first.steps.portugueseSetup.added > 0);
     assert.strictEqual(first.steps.fallbackQueueRefresh.written, true);
-    assert.ok(first.steps.fallbackQueueRefresh.total >= 2);
+    assert.ok(first.steps.fallbackQueueRefresh.total >= 6);
+
+    // EN/ES NEEDS_FALLBACK downgrades and companyCol repairs persisted to live sheets
+    const sidemenRow = env.sheets['Outreach - English']._rows.find(
+      (r) => r[3] === 'enquiries@sidemen-ent.com'
+    );
+    assert.ok(sidemenRow, 'Sidemen row must exist on English sheet');
+    assert.strictEqual(sidemenRow[0], 'NEEDS_FALLBACK');
+    assert.ok(!/8\s+League\s+Hubs/i.test(sidemenRow[7]), 'Sidemen body must be refreshed');
+
+    const setPiecesRow = env.sheets['Outreach - English']._rows.find(
+      (r) => r[3] === 'hello@thesetpieces.com'
+    );
+    assert.ok(setPiecesRow, 'The Set Pieces row must exist on English sheet');
+    assert.strictEqual(setPiecesRow[0], 'NEEDS_FALLBACK');
+    assert.strictEqual(setPiecesRow[1], 'The Set Pieces');
+
+    const laOpinionRow = env.sheets['Outreach - Spanish']._rows.find(
+      (r) => r[3] === 'advertise@impremedia.com'
+    );
+    assert.ok(laOpinionRow, 'La Opinión row must exist on Spanish sheet');
+    assert.strictEqual(laOpinionRow[0], 'NEEDS_FALLBACK');
+    assert.strictEqual(laOpinionRow[1], 'La Opinión (US Hispanic)');
+
+    // Fallback Queue must contain Sidemen, The Set Pieces, La Opinión, and Diario Depor
+    const fallbackCompanies = new Set(
+      env.sheets['Fallback Queue']._rows.slice(1).map((r) => String(r[3] || '').trim())
+    );
+    for (const expectedCompany of [
+      'Sidemen',
+      'The Set Pieces',
+      'La Opinión (US Hispanic)',
+      'Diario Depor (Perú)',
+    ]) {
+      assert.ok(
+        fallbackCompanies.has(expectedCompany),
+        `Expected ${expectedCompany} to appear in Fallback Queue`
+      );
+    }
+
+    // Non-catalog dirty rows cleaned by dirtyProspectCleanup
+    const liveRadioRow = env.sheets['Outreach - English']._rows.find(
+      (r) => r[3] === 'radio@footyfm.example'
+    );
+    assert.strictEqual(liveRadioRow[0], 'READY');
+    assert.strictEqual(liveRadioRow[1], 'Footyfm');
+
+    const freemailRow = env.sheets['Outreach - English']._rows.find(
+      (r) => r[3] === 'scarvesandspikes@gmail.com'
+    );
+    assert.strictEqual(freemailRow[0], 'PENDING_REVIEW');
+    assert.strictEqual(freemailRow[1], 'Partner');
 
     // Protected SENT row on English sheet must be completely untouched
     const bbcRow = env.sheets['Outreach - English']._rows[2];
@@ -4174,6 +4313,10 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(second.steps.dirtyProspectCleanup.repaired, 0);
     assert.strictEqual(second.steps.dirtyProspectCleanup.reclassified, 0);
     assert.strictEqual(second.steps.dirtyProspectCleanup.removed, 0);
+    assert.strictEqual(second.steps.englishSetup.added, 0);
+    assert.strictEqual(second.steps.englishSetup.updated, 0);
+    assert.strictEqual(second.steps.spanishSetup.added, 0);
+    assert.strictEqual(second.steps.spanishSetup.updated, 0);
     assert.strictEqual(second.steps.portugueseSetup.tabCreated, false);
     assert.strictEqual(second.steps.portugueseSetup.added, 0);
     assert.strictEqual(second.steps.portugueseSetup.updated, 0);
