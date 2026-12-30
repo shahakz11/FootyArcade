@@ -2336,6 +2336,7 @@ const EAGER_GAMEPLAY_KEYS = new Set([
   'searching',
   'share_success_toast',
   'copied_btn',
+  'oc_title',
   'oc_btn_aria',
   'oc_copy_failed',
   'oc_create_failed',
@@ -2347,6 +2348,12 @@ const EAGER_GAMEPLAY_KEYS = new Set([
   'img_ok',
   'img_err',
   'share',
+  'daily_scorecard_title',
+  'daily_scorecard_completed',
+  'daily_scorecard_streak',
+  'daily_scorecard_streak_one',
+  'daily_scorecard_copied',
+  'daily_scorecard_copy_failed',
 ]);
 
 const GAMEPLAY_MODAL_ONLY_KEYS = new Set([
@@ -2365,7 +2372,6 @@ const GAMEPLAY_MODAL_ONLY_KEYS = new Set([
   'modal_league_action_zone_label',
   'x_btn',
   'oc_modal_create_cta',
-  'daily_scorecard_copy_failed',
 ]);
 
 function extractI18nKeysFromFiles(filePaths, bilingualKeys) {
