@@ -59,6 +59,14 @@ function makeElement(id, initialClasses = []) {
       listeners[type] = listeners[type] || [];
       listeners[type].push(fn);
     },
+    removeEventListener(type, fn) {
+      if (!listeners[type]) return;
+      listeners[type] = listeners[type].filter((f) => f !== fn);
+    },
+    dispatchEvent(evt) {
+      const list = (listeners[evt.type] || []).slice();
+      list.forEach((fn) => fn(evt));
+    },
     click() {
       (listeners.click || []).forEach((fn) => fn({ target: this }));
     },
@@ -279,6 +287,50 @@ console.log('▶ Running FootyUI Shell Helpers Unit Tests...');
   assert.strictEqual(elements['fa-guess-panel'].classList.contains('animate-shake'), true);
   timeouts.filter((t) => !t.cleared && t.ms === 400).forEach((t) => t.fn());
   assert.strictEqual(elements['fa-guess-panel'].classList.contains('animate-shake'), false);
+
+  // Rapid consecutive calls cancel the prior timer, force reflow, and keep .animate-shake active
+  let reflowReads = 0;
+  Object.defineProperty(elements['fa-guess-panel'], 'offsetWidth', {
+    get() {
+      reflowReads++;
+      return 360;
+    },
+    configurable: true,
+  });
+  const beforeRapid = timeouts.length;
+  FootyUI.shakeElement('fa-guess-panel', 400);
+  const firstTimer = timeouts[beforeRapid];
+  assert.strictEqual(firstTimer.cleared, false);
+  assert.strictEqual(elements['fa-guess-panel'].classList.contains('animate-shake'), true);
+
+  FootyUI.shakeElement('fa-guess-panel', 400);
+  const secondTimer = timeouts[beforeRapid + 1];
+  assert.strictEqual(
+    firstTimer.cleared,
+    true,
+    'First shake timeout must be cancelled on re-trigger'
+  );
+  assert.strictEqual(secondTimer.cleared, false);
+  assert.strictEqual(reflowReads, 2, 'Each shakeElement call must force reflow via offsetWidth');
+  assert.strictEqual(elements['fa-guess-panel'].classList.contains('animate-shake'), true);
+
+  // Child animationend must not clear parent shake
+  elements['fa-guess-panel'].dispatchEvent({
+    type: 'animationend',
+    target: { id: 'child-badge' },
+    animationName: 'fa-wrong-in',
+  });
+  assert.strictEqual(elements['fa-guess-panel'].classList.contains('animate-shake'), true);
+  assert.strictEqual(secondTimer.cleared, false);
+
+  // Matching animationend on element removes .animate-shake and clears fallback timeout
+  elements['fa-guess-panel'].dispatchEvent({
+    type: 'animationend',
+    target: elements['fa-guess-panel'],
+    animationName: 'fa-shake',
+  });
+  assert.strictEqual(elements['fa-guess-panel'].classList.contains('animate-shake'), false);
+  assert.strictEqual(secondTimer.cleared, true);
 
   let cleared = 0;
   let fetchErr = false;
