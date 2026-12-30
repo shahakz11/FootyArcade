@@ -42,6 +42,10 @@ EXPECTED_FONT_FACES = (
 
 LOCALIZED_FIXTURES = {
     "en": {
+        "html_lang": "en",
+        "connector_and": "&",
+        "reveal_label": "REVEAL",
+        "locked_nat": "🔒 NAT",
         "header_prompt": "CAN YOU NAME THE PLAYERS WHO MATCH BOTH?",
         "crit_sub_a": "PLAYED FOR",
         "crit_main_a": "Paris Saint-Germain",
@@ -51,6 +55,10 @@ LOCALIZED_FIXTURES = {
         "footer_btn_text": "PLAY FULL PUZZLE AT PLAYMAKER.BEST ⚽",
     },
     "es": {
+        "html_lang": "es",
+        "connector_and": "Y",
+        "reveal_label": "SOLUCIÓN",
+        "locked_nat": "🔒 PAÍS",
         "header_prompt": "¿PUEDES NOMBRAR A LOS JUGADORES QUE CUMPLEN AMBAS?",
         "crit_sub_a": "JUGÓ EN",
         "crit_main_a": "Paris Saint-Germain",
@@ -59,21 +67,78 @@ LOCALIZED_FIXTURES = {
         "footer_cta_text": "💬 ¿NOMBRAS A LOS 4 QUE FALTAN? COMENTA 👇",
         "footer_btn_text": "JUEGA EL RETO EN PLAYMAKER.BEST ⚽",
     },
+    "pt": {
+        "html_lang": "pt-BR",
+        "connector_and": "E",
+        "reveal_label": "RESPOSTA",
+        "locked_nat": "🔒 PAÍS",
+        "header_prompt": "CONSEGUE CITAR OS JOGADORES QUE CUMPREM AS DUAS?",
+        "crit_sub_a": "JOGOU NO",
+        "crit_main_a": "Paris Saint-Germain",
+        "crit_sub_b": "SELEÇÃO",
+        "crit_main_b": "Costa do Marfim",
+        "footer_cta_text": "💬 CITA OS OUTROS 4? COMENTE 👇",
+        "footer_btn_text": "JOGUE O DESAFIO EM PLAYMAKER.BEST/PT ⚽",
+    },
 }
+
+
+def _boxes_overlap(a: dict, b: dict) -> bool:
+    return (
+        a["x"] < b["x"] + b["width"]
+        and a["x"] + a["width"] > b["x"]
+        and a["y"] < b["y"] + b["height"]
+        and a["y"] + a["height"] > b["y"]
+    )
 
 
 def _build_temp_html(lang: str) -> str:
     template = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
     base_uri = REPO_ROOT.as_uri().rstrip("/") + "/"
-    html = template.replace("<head>", f'<head>\n<base href="{base_uri}">', 1)
-    html = html.replace("{html_lang}", lang)
-    html = html.replace('<html lang="en">', f'<html lang="{lang}">', 1)
-    html = html.replace("{connector_and}", "Y" if lang == "es" else "&")
     fixture = LOCALIZED_FIXTURES[lang]
+    html = template.replace("<head>", f'<head>\n<base href="{base_uri}">', 1)
+    html = html.replace("{html_lang}", fixture["html_lang"])
+    html = html.replace('<html lang="en">', f'<html lang="{fixture["html_lang"]}">', 1)
+    html = html.replace("{connector_and}", fixture["connector_and"])
     html = html.replace("{card_icon_a}", '<div class="crit-emoji">⚽</div>')
     html = html.replace("{card_icon_b}", '<div class="crit-emoji">🏆</div>')
-    for key, val in fixture.items():
-        html = html.replace("{" + key + "}", val)
+    for key in (
+        "header_prompt",
+        "crit_sub_a",
+        "crit_main_a",
+        "crit_sub_b",
+        "crit_main_b",
+        "footer_cta_text",
+        "footer_btn_text",
+    ):
+        html = html.replace("{" + key + "}", fixture[key])
+    # Simulate post-countdown reveal state with localized reveal pill, 0% bar, and locked labels
+    html = html.replace("🔒 NAT", fixture["locked_nat"])
+    html = html.replace(
+        '<div class="countdown-hud" id="countdown-hud">',
+        '<div class="countdown-hud" id="countdown-hud" style="opacity: 1;">',
+        1,
+    )
+    html = html.replace(
+        '<div class="countdown-fill" id="countdown-fill"></div>',
+        '<div class="countdown-fill" id="countdown-fill" style="width: 0%;"></div>',
+        1,
+    )
+    html = html.replace(
+        '<div class="countdown-pill" id="countdown-pill">3</div>',
+        f'<div class="countdown-pill is-reveal" id="countdown-pill">{fixture["reveal_label"]}</div>',
+        1,
+    )
+    html = html.replace(
+        '<div class="nameplate">???</div>',
+        '<div class="nameplate revealed">PHILIPPE COUTINHO</div>',
+        1,
+    )
+    html = html.replace(
+        '<div class="nameplate">???</div>',
+        '<div class="nameplate revealed">ROBERT LEWANDOWSKI</div>',
+        1,
+    )
     return html
 
 
@@ -88,7 +153,7 @@ class TestThisAndThatFontsAndSafeZoneE2E(unittest.TestCase):
         with sync_playwright() as p:
             browser = p.chromium.launch(**launch_kwargs)
             try:
-                for lang in ("en", "es"):
+                for lang in ("en", "es", "pt"):
                     with self.subTest(lang=lang), tempfile.TemporaryDirectory() as td:
                         temp_html = Path(td) / "index.html"
                         temp_html.write_text(_build_temp_html(lang), encoding="utf-8")
@@ -125,6 +190,13 @@ class TestThisAndThatFontsAndSafeZoneE2E(unittest.TestCase):
                                     loaded,
                                     f"Expected bundled font {pair} to be loaded in {lang}; got {fonts_status}",
                                 )
+
+                            viewport_box = page.locator(".stadium-viewport").bounding_box()
+                            self.assertIsNotNone(viewport_box)
+                            self.assertEqual(viewport_box["x"], 0)
+                            self.assertEqual(viewport_box["y"], 0)
+                            self.assertEqual(viewport_box["width"], FRAME_WIDTH)
+                            self.assertEqual(viewport_box["height"], FRAME_HEIGHT)
 
                             header_box = page.locator(".broadcast-header").bounding_box()
                             footer_box = page.locator(".broadcast-footer").bounding_box()
@@ -163,6 +235,56 @@ class TestThisAndThatFontsAndSafeZoneE2E(unittest.TestCase):
                                 is_rect_in_safe_zone(fx0, fy0, fx1, fy1),
                                 f"Footer box out of safe zone for {lang}: {footer_box}",
                             )
+
+                            # Reveal pill displays localized reveal label and drained 0% bar
+                            fixture = LOCALIZED_FIXTURES[lang]
+                            pill_text = page.locator("#countdown-pill").inner_text().strip()
+                            self.assertEqual(pill_text, fixture["reveal_label"])
+                            fill_width = page.evaluate(
+                                "document.getElementById('countdown-fill').style.width"
+                            )
+                            self.assertEqual(fill_width, "0%")
+
+                            # Locked badges carry localized clue-type labels (never bare padlock)
+                            expected_locked = {"🔒 POS", fixture["locked_nat"]}
+                            locked_texts = [
+                                txt.strip()
+                                for txt in page.locator(".badge-locked").all_inner_texts()
+                            ]
+                            self.assertEqual(len(locked_texts), 4)
+                            for txt in locked_texts:
+                                self.assertIn(txt, expected_locked)
+                                self.assertNotEqual(txt, "🔒")
+
+                            # All 6 player slots stay within safe zone and never overlap
+                            slots = page.locator(".player-slot")
+                            self.assertEqual(slots.count(), 6)
+                            slot_boxes = []
+                            for idx in range(6):
+                                sbox = slots.nth(idx).bounding_box()
+                                self.assertIsNotNone(sbox)
+                                sx0 = sbox["x"]
+                                sy0 = sbox["y"]
+                                sx1 = sx0 + sbox["width"]
+                                sy1 = sy0 + sbox["height"]
+                                self.assertTrue(
+                                    is_rect_in_safe_zone(sx0, sy0, sx1, sy1),
+                                    f"Slot {idx} out of safe zone for {lang}: {sbox}",
+                                )
+                                self.assertFalse(
+                                    _boxes_overlap(sbox, header_box),
+                                    f"Slot {idx} overlaps header in {lang}: {sbox} vs {header_box}",
+                                )
+                                self.assertFalse(
+                                    _boxes_overlap(sbox, footer_box),
+                                    f"Slot {idx} overlaps footer in {lang}: {sbox} vs {footer_box}",
+                                )
+                                for prev_idx, prev_box in enumerate(slot_boxes):
+                                    self.assertFalse(
+                                        _boxes_overlap(sbox, prev_box),
+                                        f"Slot {idx} overlaps slot {prev_idx} in {lang}: {sbox} vs {prev_box}",
+                                    )
+                                slot_boxes.append(sbox)
 
                             guard.assert_no_errors(f"this_and_that_fonts {lang}")
                         finally:
