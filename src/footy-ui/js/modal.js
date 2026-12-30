@@ -2094,6 +2094,7 @@ export function FootyModal(cfg, facade) {
             if (!alreadyViewedToday) {
               trackEvent('streak_risk_banner_view', {
                 surface: 'end_modal',
+                reason: 'repair_available',
                 arcade_streak: metrics.recoverableStreak,
                 streak_freezes_remaining: freezes,
                 date_key: todayKey,
@@ -2106,6 +2107,8 @@ export function FootyModal(cfg, facade) {
               repairCtaEl.addEventListener?.('click', () => {
                 trackEvent('streak_repair_cta_click', {
                   surface: 'end_modal',
+                  reason: 'repair_available',
+                  useBeacon: true,
                   arcade_streak: metrics.recoverableStreak,
                   to_game: repairTarget.gameId || '',
                   locale: lang,

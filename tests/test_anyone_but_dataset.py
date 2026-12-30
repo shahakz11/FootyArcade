@@ -344,6 +344,7 @@ class TestAnyoneButDataset(unittest.TestCase):
                 "Nationality": "Brazil",
                 "Position": "Midfield",
                 "MarketValue": 2_000_000,
+                "peak_market_value": 2_000_000,
             },
             {
                 "player_id": 57229,
@@ -650,6 +651,233 @@ class TestAnyoneButDataset(unittest.TestCase):
         self.assertEqual(
             errors, [], f"Expected 0 errors on repaired Anyone But days, got: {errors}"
         )
+
+    def test_synthetic_fame_floors_never_qualify_for_peak_mv_tables_or_verifier(self):
+        """Synthetic €80M-€180M MarketValue/autocomplete_weight floors never qualify in PlayerIndex, _get_anyone_but_pid_peak_mv, audit_anyone_but, or audit_master_entities."""
+        from unittest.mock import patch
+        from build_anyone_but_datasets import PlayerIndex, load_player_whitelist_with_lookups
+        from scripts.verify_daily_puzzles import PuzzleVerifier, _get_anyone_but_pid_peak_mv
+
+        synthetic_catalog = [
+            {
+                "player_id": 50143,
+                "Name": "Jonas",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 80_000_000,
+                "autocomplete_weight": 80_000_000,
+                "peak_market_value": 12_000_000,
+            },
+            {
+                "player_id": "custom:player:pele-brazil-attack",
+                "Name": "Pelé",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 180_000_000,
+                "autocomplete_weight": 180_000_000,
+                "peak_market_value": None,
+            },
+            {
+                "player_id": 258004,
+                "Name": "Rúben Dias",
+                "Nationality": "Portugal",
+                "Position": "Defender",
+                "MarketValue": 80_000_000,
+                "autocomplete_weight": 80_000_000,
+                "peak_market_value": 80_000_000,
+            },
+            {
+                "player_id": 241641,
+                "Name": "Bernardo Silva",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "MarketValue": 100_000_000,
+                "autocomplete_weight": 100_000_000,
+                "peak_market_value": 100_000_000,
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = os.path.join(tmp_dir, "all_players.json")
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(synthetic_catalog, f)
+            players, by_id, by_norm_nat = load_player_whitelist_with_lookups(
+                whitelist_file=tmp_path
+            )
+
+        club_to_entities = {
+            "Benfica": {50143, "custom:player:pele-brazil-attack", 258004, 241641},
+        }
+        entity_name = {
+            50143: "Jonas",
+            "custom:player:pele-brazil-attack": "Pelé",
+            258004: "Rúben Dias",
+            241641: "Bernardo Silva",
+        }
+        entity_clubs = {
+            50143: {"Benfica"},
+            "custom:player:pele-brazil-attack": {"Benfica"},
+            258004: {"Benfica"},
+            241641: {"Benfica"},
+        }
+        index = PlayerIndex(
+            players,
+            {},
+            club_to_entities,
+            entity_name,
+            entity_clubs,
+            {},
+            dc_market_values={},
+            by_id=by_id,
+            by_norm_name_nat=by_norm_nat,
+            stats_market_values={"50143": 12_000_000.0, "258004": 80_000_000.0},
+        )
+
+        # Synthetic MarketValue/autocomplete_weight floors must NEVER override verified peaks
+        self.assertEqual(index.get_player_peak_value("Jonas", player_id=50143), 12_000_000.0)
+        self.assertEqual(
+            index.get_player_peak_value("Pelé", player_id="custom:player:pele-brazil-attack"),
+            0.0,
+        )
+        self.assertEqual(index.get_player_peak_value("Rúben Dias", player_id=258004), 80_000_000.0)
+
+        _, cv_ans, cv_pids = index.crit_club_value(
+            "Benfica", 80_000_000, "Bernardo Silva", excluded_pid=241641
+        )
+        self.assertEqual(cv_ans, ["Rúben Dias"])
+        self.assertEqual(cv_pids, [258004])
+
+        # _get_anyone_but_pid_peak_mv must ignore catalog market_value fame floors
+        fake_ref = {
+            "by_id": by_id,
+            "stats_mv_by_pid": {"50143": 12_000_000.0},
+        }
+        self.assertEqual(_get_anyone_but_pid_peak_mv("50143", fake_ref), 12_000_000.0)
+        self.assertEqual(
+            _get_anyone_but_pid_peak_mv("custom:player:pele-brazil-attack", fake_ref), 0.0
+        )
+
+        # PuzzleVerifier.audit_anyone_but must fail deterministically on synthetic €80M MarketValue floor on €12M Jonas
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        fake_game = {
+            "excluded_player": "Bernardo Silva",
+            "excluded_player_id": 241641,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Played for Benfica (peak market value ≥ €80M)",
+                    "answers": ["Jonas", "Rúben Dias"],
+                    "answer_player_ids": [50143, 258004],
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, {})):
+            verifier.audit_anyone_but(996)
+        ab_errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Jonas" in msg and "below €80M threshold" in msg for msg in ab_errors),
+            f"Expected Jonas peak MV rejection error, got: {ab_errors}",
+        )
+
+        # PuzzleVerifier.audit_master_entities must fail if peak_market_value contradicts stats summary or carries unprofiled €80M+ floor
+        cat_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        cat_verifier.all_players = [
+            {
+                "player_id": 50143,
+                "Name": "Jonas",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 80_000_000,
+                "autocomplete_weight": 80_000_000,
+                "peak_market_value": 80_000_000,
+            },
+            {
+                "player_id": "custom:player:pele-brazil-attack",
+                "Name": "Pelé",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 180_000_000,
+                "autocomplete_weight": 180_000_000,
+                "peak_market_value": 180_000_000,
+            },
+        ]
+        cat_verifier.all_clubs = []
+        cat_verifier.audit_master_entities()
+        cat_errors = [i["message"] for i in cat_verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "Jonas" in msg and "contradicts verified Transfermarkt" in msg for msg in cat_errors
+            ),
+            f"Expected Jonas catalog peak_market_value contradiction error, got: {cat_errors}",
+        )
+        self.assertTrue(
+            any("Pelé" in msg and "unprofiled synthetic legend-tier" in msg for msg in cat_errors),
+            f"Expected Pelé unprofiled synthetic peak_market_value error, got: {cat_errors}",
+        )
+
+    def test_catalog_peak_market_value_and_daily_csv_strict_integrity(self):
+        """Real all_players.json and daily_anyone_but_games.csv have zero peak_market_value contradictions or unprofiled peak-MV slots."""
+        import re
+
+        root_dir = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(root_dir, "all_players.json"), encoding="utf-8") as f:
+            all_players = json.load(f)
+        with open(
+            os.path.join(root_dir, "data", "player_career_stats_summary.json"), encoding="utf-8"
+        ) as f:
+            profiles = json.load(f)["profiles"]
+
+        stats_pmv_by_pid = {
+            str(prof.get("player_id", pid_s)): int(prof.get("peak_market_value") or 0)
+            for pid_s, prof in profiles.items()
+        }
+        ap_by_id = {}
+        for p in all_players:
+            self.assertIn("autocomplete_weight", p)
+            self.assertIn("peak_market_value", p)
+            pid_s = str(p.get("player_id", ""))
+            ap_by_id[pid_s] = p
+            pmv = p.get("peak_market_value")
+            if pid_s in stats_pmv_by_pid and pmv is not None:
+                self.assertLessEqual(
+                    int(pmv),
+                    stats_pmv_by_pid[pid_s],
+                    f"{p.get('Name')} ({pid_s}) peak_market_value {pmv} exceeds stats summary {stats_pmv_by_pid[pid_s]}",
+                )
+
+        # Historical pre-Transfermarkt legends keep fame autocomplete_weight with peak_market_value=None
+        pele = ap_by_id.get("custom:player:pele-brazil-attack")
+        maradona = ap_by_id.get("custom:player:diego-maradona-argentina-attack")
+        self.assertIsNotNone(pele)
+        self.assertIsNotNone(maradona)
+        self.assertGreaterEqual(pele["autocomplete_weight"], 160_000_000)
+        self.assertIsNone(pele["peak_market_value"])
+        self.assertGreaterEqual(maradona["autocomplete_weight"], 160_000_000)
+        self.assertIsNone(maradona["peak_market_value"])
+
+        # Zero contradicted/unprofiled answers or excluded players across all 360 days of daily_anyone_but_games.csv
+        cv_re = re.compile(r"^Played for (.+?)\s*\(peak market value\s*[≥>=]+\s*€(\d+)M\)$")
+        with open(CSV_PATH, encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        for r in rows:
+            m = cv_re.match(r["table_label"])
+            if not m:
+                continue
+            thresh = int(m.group(2)) * 1_000_000
+            ex_pid = str(r["excluded_player_id"])
+            self.assertGreaterEqual(
+                stats_pmv_by_pid.get(ex_pid, 0),
+                thresh,
+                f"Day {r['game_day']} T{r['table_number']}: excluded {r['excluded_player']} ({ex_pid}) below €{thresh // 1_000_000}M",
+            )
+            for ans_name, ans_pid in zip(
+                json.loads(r["answers"]), json.loads(r["answer_player_ids"])
+            ):
+                apmv = stats_pmv_by_pid.get(str(ans_pid), 0)
+                self.assertGreaterEqual(
+                    apmv,
+                    thresh,
+                    f"Day {r['game_day']} T{r['table_number']}: answer {ans_name} ({ans_pid}) peak {apmv} below €{thresh // 1_000_000}M",
+                )
 
 
 if __name__ == "__main__":

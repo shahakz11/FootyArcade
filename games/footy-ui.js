@@ -9193,7 +9193,7 @@
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
     csv(
-      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,daily_return_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click'
+      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,daily_return_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click,daily_reminder_push_click,streak_repair_cta_click'
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
@@ -20299,6 +20299,7 @@
         trackEvent('daily_reminder_push_click', {
           method: 'web_push',
           entry_source: 'push_notification',
+          useBeacon: true,
         });
       }
 
@@ -33528,6 +33529,7 @@
               if (!alreadyViewedToday) {
                 trackEvent('streak_risk_banner_view', {
                   surface: 'end_modal',
+                  reason: 'repair_available',
                   arcade_streak: metrics.recoverableStreak,
                   streak_freezes_remaining: freezes,
                   date_key: todayKey,
@@ -33540,6 +33542,8 @@
                 repairCtaEl.addEventListener?.('click', () => {
                   trackEvent('streak_repair_cta_click', {
                     surface: 'end_modal',
+                    reason: 'repair_available',
+                    useBeacon: true,
                     arcade_streak: metrics.recoverableStreak,
                     to_game: repairTarget.gameId || '',
                     locale: lang,
