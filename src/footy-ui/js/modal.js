@@ -518,7 +518,7 @@ function isCleanSheetWin(opts, isWin) {
 import { runtimeState } from './state.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { FootyDialog, setFieldInvalid } from './dialog.js';
-import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
+import { GAMES_REGISTRY, getGamePuzzleNum, getMinArchivePuzzleNum } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
   STREAK_MILESTONES,
@@ -750,8 +750,9 @@ export function FootyModal(cfg, facade) {
     const todayNum =
       getGamePuzzleNum(activeGameId) ||
       (dayOffset > 0 && validCurNum > 0 ? validCurNum + dayOffset : 0);
+    const minArchiveNum = getMinArchivePuzzleNum(todayNum);
     const maxArchiveNum = todayNum - 1;
-    if (maxArchiveNum < 1) return null;
+    if (maxArchiveNum < minArchiveNum) return null;
 
     const isPlayed = (p) => Boolean(st.getPuzzleResult(p, true) || st.getPuzzleResult(p, false));
     const findFirstUnplayed = (from, to) => {
@@ -762,9 +763,11 @@ export function FootyModal(cfg, facade) {
     };
 
     const nextArchiveNum = isArchivePath
-      ? findFirstUnplayed(validCurNum > 1 ? Math.min(validCurNum - 1, maxArchiveNum) : 0, 1) ||
-        findFirstUnplayed(maxArchiveNum, Math.max(1, validCurNum + 1))
-      : findFirstUnplayed(maxArchiveNum, 1);
+      ? findFirstUnplayed(
+          validCurNum > minArchiveNum ? Math.min(validCurNum - 1, maxArchiveNum) : 0,
+          minArchiveNum
+        ) || findFirstUnplayed(maxArchiveNum, Math.max(minArchiveNum, validCurNum + 1))
+      : findFirstUnplayed(maxArchiveNum, minArchiveNum);
 
     if (!nextArchiveNum) return null;
     return {
