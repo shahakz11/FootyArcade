@@ -30,15 +30,51 @@ In addition to the Worker's in-isolate rate limiter, `Origin` + `Sec-Fetch-Site`
    - **For duration**: `10 seconds` (Free plan mitigation timeout)
 3. Deploy the rule and verify with repeated `POST` requests to `https://push.playmaker.best/api/push/played` that requests beyond the threshold receive edge HTTP `429` before reaching the Worker.
 
+## Production Activation Checklist
+
+Follow these steps in order to provision Cloudflare D1, deploy `push.playmaker.best`, and activate production Web Push reminders on Firebase Hosting. Until step 6 is complete, `.github/workflows/deploy.yml` runs safely in **degraded calendar-only mode** (emits a CI warning and step summary, hides the Web Push toggle in Settings, and keeps `.ics` and Google Calendar reminders active).
+
+1. **Generate a production VAPID key pair** (never use the public Google Web Push Codelab dummy key and never commit private keys):
+   ```bash
+   npx --yes web-push generate-vapid-keys
+   ```
+   Save the generated **Public Key** (`VAPID_PUBLIC_KEY`) and **Private Key** (`VAPID_PRIVATE_KEY`).
+
+2. **Provision the Cloudflare D1 database** (one-time setup):
+   ```bash
+   cd workers/push-reminders
+   npx wrangler d1 create playmaker-push-reminders
+   ```
+   Record the returned `database_id` (UUID) for `CLOUDFLARE_D1_DATABASE_ID` and your Cloudflare Account ID for `CLOUDFLARE_ACCOUNT_ID`. Create a scoped Cloudflare API token (`CLOUDFLARE_API_TOKEN`) with **Workers Scripts: Edit**, **D1: Edit**, and **Zone / Custom Domains** permissions for `playmaker.best`.
+
+3. **Configure GitHub Actions repository secrets** in **Settings → Secrets and variables → Actions → Secrets**:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+   - `CLOUDFLARE_D1_DATABASE_ID`
+   - `VAPID_PUBLIC_KEY`
+   - `VAPID_PRIVATE_KEY`
+
+4. **Configure Cloudflare Edge WAF Rate Limiting** on the `playmaker.best` zone using the rule parameters in [Edge WAF Rate Limiting (Cloudflare Free Plan)](#edge-waf-rate-limiting-cloudflare-free-plan) above so per-IP floods against `https://push.playmaker.best/api/push/*` are blocked at the edge before invoking the Worker or writing to D1.
+
+5. **Verify secrets, deploy the Worker, and confirm live endpoints**:
+   - Run **Actions → Deploy Push Reminders Worker (Cloudflare D1) → Run workflow** with `verify_only: true` to validate all five secrets and `workers/push-reminders/wrangler.toml` bindings without running migrations or deploying.
+   - Once `verify_only` passes, re-run the workflow with `verify_only: false`. The workflow will apply D1 migrations, sync `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to the Worker, deploy to `https://push.playmaker.best`, and run post-deploy smoke tests against:
+     - `GET https://push.playmaker.best/api/push/health` (expects HTTP `200` and `{ "ok": true, "service": "playmaker-push-reminders" }`)
+     - `GET https://push.playmaker.best/api/push/config` (expects HTTP `200` and `{ "ok": true, "vapidPublicKey": "<VAPID_PUBLIC_KEY>" }`)
+   - Optionally verify manually from a terminal:
+     ```bash
+     curl -fsS https://push.playmaker.best/api/push/health
+     curl -fsS https://push.playmaker.best/api/push/config
+     ```
+
+6. **Activate production Web Push on Firebase Hosting**:
+   - In GitHub **Settings → Secrets and variables → Actions → Variables**, create repository variable:
+     - `WEB_PUSH_ENABLED` = `true`
+   - Trigger **Actions → Deploy Playmaker → Run workflow** (or merge to `main`). With `vars.WEB_PUSH_ENABLED == 'true'`, `compile_and_stage` injects `secrets.VAPID_PUBLIC_KEY` into `games/footy-ui.js` and `games/footy-shell.js` and enforces `node scripts/verify_push_config.js --require-vapid-key` on every non-PR production deploy.
+
 ## Deployment
 
-Automated deployment runs via `.github/workflows/deploy_push_worker.yml` using repository secrets:
-
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID`
-- `CLOUDFLARE_D1_DATABASE_ID`
-- `VAPID_PUBLIC_KEY`
-- `VAPID_PRIVATE_KEY`
+Automated deployment runs via `.github/workflows/deploy_push_worker.yml` using the five repository secrets listed above (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and supports a `verify_only` `workflow_dispatch` input for dry-run readiness checks.
 
 ### Manual Provisioning
 
