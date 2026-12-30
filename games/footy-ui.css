@@ -1833,6 +1833,7 @@ footer div:has(> .fa-social-link) {
   }
   #fa-lives-bar > div:first-child {
     gap: 6px;
+    flex-wrap: wrap;
   }
   #fa-lives-bar > div:last-child {
     flex: 1 0 100%;
