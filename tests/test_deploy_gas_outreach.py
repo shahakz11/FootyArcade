@@ -1126,8 +1126,10 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
             "dryRun": dry_run,
             "stepOrder": [
                 "spanishRepair",
-                "dirtyProspectCleanup",
+                "englishSetup",
+                "spanishSetup",
                 "portugueseSetup",
+                "dirtyProspectCleanup",
                 "fallbackQueueRefresh",
             ],
             "steps": {
@@ -1147,6 +1149,22 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
                     "reclassified": 0,
                     "removed": 0,
                     "unchanged": 150,
+                },
+                "englishSetup": {
+                    "tabName": "Outreach - English",
+                    "tabCreated": False,
+                    "totalLeads": 66,
+                    "added": 0,
+                    "updated": 2,
+                    "preserved": 64,
+                },
+                "spanishSetup": {
+                    "tabName": "Outreach - Spanish",
+                    "tabCreated": False,
+                    "totalLeads": 70,
+                    "added": 0,
+                    "updated": 2,
+                    "preserved": 68,
                 },
                 "portugueseSetup": {
                     "tabName": "Outreach - Portuguese",
