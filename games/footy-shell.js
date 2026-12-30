@@ -863,6 +863,37 @@
   const DAILY_BENCHMARK_CACHE_TTL_MS = 5 * 60 * 1000;
   const DAILY_BENCHMARK_TIMEOUT_MS = 4500;
   const DAILY_BENCHMARK_MIN_SAMPLE = 20;
+  const DAILY_BENCHMARK_PARTICIPANT_KEY = 'fa_oc_participant_id';
+  const PARTICIPANT_ID_PATTERN = /^[a-zA-Z0-9_-]{6,64}$/;
+  let fallbackSessionParticipantId = '';
+
+  function getBenchmarkParticipantId(explicitParticipantId) {
+    if (typeof explicitParticipantId === 'string') {
+      const trimmed = explicitParticipantId.trim();
+      if (PARTICIPANT_ID_PATTERN.test(trimmed)) return trimmed;
+    }
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage?.getItem) {
+        const existing = localStorage.getItem(DAILY_BENCHMARK_PARTICIPANT_KEY);
+        if (existing && PARTICIPANT_ID_PATTERN.test(existing)) return existing;
+      }
+    } catch (_) {}
+    if (fallbackSessionParticipantId) {
+      return fallbackSessionParticipantId;
+    }
+    const generated =
+      'p_' +
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
+    fallbackSessionParticipantId = generated;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage?.setItem) {
+        localStorage.setItem(DAILY_BENCHMARK_PARTICIPANT_KEY, generated);
+      }
+    } catch (_) {}
+    return generated;
+  }
 
   function computeScorePercentile(score, scoreHistogram, opts = {}) {
     const playerScore = Number(score);
@@ -934,7 +965,8 @@
       return Promise.resolve(null);
     }
 
-    const url = `${FEEDBACK_WEBHOOK_URL}?action=get_daily_benchmarks&gameId=${encodeURIComponent(gid)}&puzzleNum=${encodeURIComponent(String(pNum))}`;
+    const participantId = getBenchmarkParticipantId(opts.participantId);
+    const url = `${FEEDBACK_WEBHOOK_URL}?action=get_daily_benchmarks&gameId=${encodeURIComponent(gid)}&puzzleNum=${encodeURIComponent(String(pNum))}&participantId=${encodeURIComponent(participantId)}`;
     const timeoutMs =
       Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DAILY_BENCHMARK_TIMEOUT_MS;
 
