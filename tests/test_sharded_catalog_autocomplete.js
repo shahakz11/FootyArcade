@@ -439,8 +439,9 @@ async function runTests() {
   );
   console.log('✓ Test 9 passed: Retry recovers from failed fetch without clearing input');
 
-  // 10. Partial offline results render cached/local matches in listbox plus compact offline footer in sibling feedback
+  // 10. Partial offline results (with cached seed/shard) render merged matches in listbox plus compact offline footer in sibling feedback
   FootyUI.FootyCatalog.clearCache();
+  await FootyUI.FootyCatalog.loadSeedResult('players');
   offlineMode = true;
   pInput.value = 'Custom Offline';
   pInput.dispatchEvent({ type: 'input' });
@@ -453,7 +454,7 @@ async function runTests() {
   assert.strictEqual(
     playerDropdown.getCurrentItems().length,
     1,
-    'Partial offline search must still render local match'
+    'Partial offline search must still render local match when seed catalog is cached'
   );
   assert.strictEqual(
     pInput.getAttribute('aria-expanded'),
@@ -994,6 +995,173 @@ async function runTests() {
   );
   console.log(
     '✓ Test 21 passed: Large shard fran.json indexes cleanly and keeps dropdown results intact'
+  );
+
+  // 22. Offline shard failure auto-loads _seed.json once (deduplicated across rapid keystrokes),
+  //     hydrates seedCache, and renders merged seed + local matches with fetchError: true
+  const baseFetch = global.fetch;
+  FootyUI.FootyCatalog.clearCache();
+  let seedFetchCount = 0;
+  let shardFailCount = 0;
+  global.fetch = async (url) => {
+    const cleanUrl = url.split('?')[0];
+    if (cleanUrl.endsWith('/_seed.json')) {
+      seedFetchCount += 1;
+      await new Promise((r) => setTimeout(r, 25));
+      const rel = cleanUrl.replace(/^.*\/catalog\//, '');
+      const data = JSON.parse(fs.readFileSync(path.join(CATALOG_ROOT, rel), 'utf8'));
+      return { ok: true, status: 200, json: async () => data };
+    }
+    shardFailCount += 1;
+    return { ok: false, status: 503, json: async () => ({ error: 'offline' }) };
+  };
+
+  // Rapid concurrent offline queries on player dropdown with local puzzle entry + cached seed
+  playerDropdown.reset();
+  const [r1, r2] = await Promise.all([
+    FootyUI.FootyCatalog.loadSeedResult('players'),
+    FootyUI.FootyCatalog.loadSeedResult('players'),
+  ]);
+  assert.strictEqual(r1.ok, true, 'First concurrent loadSeedResult must succeed');
+  assert.strictEqual(r2.ok, true, 'Second concurrent loadSeedResult must succeed');
+  assert.strictEqual(
+    seedFetchCount,
+    1,
+    `Concurrent loadSeedResult calls must be deduplicated via seedInflight, got ${seedFetchCount}`
+  );
+
+  // Now test full dropdown runQuery() flow from a cold cache with shard 503 + cached _seed.json
+  FootyUI.FootyCatalog.clearCache();
+  seedFetchCount = 0;
+  shardFailCount = 0;
+  pInput.value = 'Messi';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 260));
+  assert(shardFailCount >= 1, 'Offline shard query should attempt shard fetch first');
+  assert.strictEqual(
+    seedFetchCount,
+    1,
+    `Failed loadQueryResult must invoke loadSeedResult("players") once, got ${seedFetchCount}`
+  );
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    true,
+    'Offline seed fallback must preserve fetchError: true'
+  );
+  assert(
+    playerDropdown.getCurrentItems().some((p) => /Lionel Messi/i.test(p.Name)),
+    'Offline seed fallback must render Lionel Messi from cached players/_seed.json'
+  );
+  assert(
+    pFeedback.children.some((c) => c.getAttribute('data-fa-dropdown-error') === 'partial'),
+    'Offline seed fallback must render partial-offline banner'
+  );
+
+  // Subsequent offline query reuses hydrated seedCache without any additional _seed.json fetch
+  pInput.value = 'Custom Offline';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 260));
+  assert.strictEqual(
+    seedFetchCount,
+    1,
+    'Second offline query must reuse hydrated seedCache with 0 extra _seed.json reads'
+  );
+  assert(
+    playerDropdown.getCurrentItems().some((p) => p.Name === 'Custom Offline Answer'),
+    'Merged seed + local fallback must still include local puzzle entries'
+  );
+  console.log(
+    '✓ Test 22 passed: Offline shard failure auto-loads _seed.json once (deduplicated), hydrates seedCache, and merges seed + local results with partial-offline banner'
+  );
+
+  // 23. When both loadQueryResult() and loadSeedResult() fail, runQuery() suppresses cfg.data alone
+  //     (no spoiler leak) and renders the offline connection error row
+  FootyUI.FootyCatalog.clearCache();
+  global.fetch = async () => ({ ok: false, status: 503, json: async () => ({ error: 'offline' }) });
+  pInput.value = 'Custom Offline';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 260));
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    true,
+    'Double offline failure must set hasFetchError() === true'
+  );
+  assert.strictEqual(
+    playerDropdown.getCurrentItems().length,
+    0,
+    'When both shard and seed fail, cfg.data must NOT be rendered alone as a spoiler list'
+  );
+  assert.strictEqual(
+    pListbox.classList.contains('hidden'),
+    true,
+    'Listbox must stay hidden when both shard and seed fail'
+  );
+  assert(
+    pFeedback.children.some((c) => c.getAttribute('data-fa-dropdown-error') === 'empty'),
+    'Offline connection error row must render when both shard and seed fail'
+  );
+  console.log(
+    '✓ Test 23 passed: Double offline failure suppresses spoiler-only cfg.data and renders offline connection error row'
+  );
+
+  // 24. Offline resolveMatch() hydrates _seed.json and resolves exact matches in both player and club dropdowns
+  FootyUI.FootyCatalog.clearCache();
+  let playerSeedLoads = 0;
+  let clubSeedLoads = 0;
+  global.fetch = async (url) => {
+    const cleanUrl = url.split('?')[0];
+    if (cleanUrl.endsWith('/players/_seed.json')) {
+      playerSeedLoads += 1;
+      const data = JSON.parse(
+        fs.readFileSync(path.join(CATALOG_ROOT, 'players', '_seed.json'), 'utf8')
+      );
+      return { ok: true, status: 200, json: async () => data };
+    }
+    if (cleanUrl.endsWith('/clubs/_seed.json')) {
+      clubSeedLoads += 1;
+      const data = JSON.parse(
+        fs.readFileSync(path.join(CATALOG_ROOT, 'clubs', '_seed.json'), 'utf8')
+      );
+      return { ok: true, status: 200, json: async () => data };
+    }
+    return { ok: false, status: 503, json: async () => ({ error: 'offline' }) };
+  };
+
+  const offlineSeedPlayer = await playerDropdown.resolveMatch('Lionel Messi', { exactOnly: true });
+  assert(
+    offlineSeedPlayer && offlineSeedPlayer.Name === 'Lionel Messi',
+    `Expected Lionel Messi from offline seed resolveMatch, got ${offlineSeedPlayer?.Name}`
+  );
+  assert.strictEqual(
+    playerSeedLoads,
+    1,
+    'Offline player resolveMatch must load players/_seed.json once'
+  );
+  assert.strictEqual(playerDropdown.hasFetchError(), true);
+
+  const offlineSeedClub = await clubDropdown.resolveMatch('Barcelona', { exactOnly: true });
+  assert(
+    offlineSeedClub && offlineSeedClub.name === 'Barcelona',
+    `Expected Barcelona from offline seed resolveMatch, got ${offlineSeedClub?.name}`
+  );
+  assert.strictEqual(clubSeedLoads, 1, 'Offline club resolveMatch must load clubs/_seed.json once');
+  assert.strictEqual(clubDropdown.hasFetchError(), true);
+
+  // Fuzzy match against hydrated seed pool also succeeds
+  const offlineFuzzyPlayer = await playerDropdown.resolveMatch('Messi');
+  assert(
+    offlineFuzzyPlayer && /Messi/i.test(offlineFuzzyPlayer.Name),
+    `Expected fuzzy Messi match from hydrated seed pool, got ${offlineFuzzyPlayer?.Name}`
+  );
+  assert.strictEqual(
+    playerSeedLoads,
+    1,
+    'Subsequent offline resolveMatch must reuse hydrated players seedCache'
+  );
+
+  global.fetch = baseFetch;
+  console.log(
+    '✓ Test 24 passed: Offline resolveMatch hydrates _seed.json for exact and fuzzy matches in both player and club dropdowns'
   );
 
   console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');

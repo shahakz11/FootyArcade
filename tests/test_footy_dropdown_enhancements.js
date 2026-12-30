@@ -859,6 +859,10 @@ async function runTests() {
     'Distinct Rodri homonym player_id must NOT be locked out'
   );
 
+  const prevFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => [] });
+  FootyUI.FootyCatalog.clearCache();
+
   const homonymSelected = [];
   new FootyUI.FootyDropdown({
     catalogType: 'players',
@@ -902,6 +906,7 @@ async function runTests() {
   homonymInput.value = 'Rodri';
   homonymInput._dispatch('input');
   await wait(220);
+  global.fetch = prevFetch;
 
   const esRow0Badges = homonymListbox.children[0].children.filter((c) =>
     c.classList.contains('fa-row-badge')

@@ -715,8 +715,15 @@ async function runTests() {
   resolveSlowFetch();
   await new Promise((r) => setTimeout(r, 50));
 
-  // Partial offline state with cached local data: options in listbox, compact Retry footer in sibling feedback
-  global.fetch = async () => {
+  // Partial offline state with cached seed + local data: options in listbox, compact Retry footer in sibling feedback
+  global.fetch = async (url) => {
+    if (String(url).includes('/_seed.json')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [['Lionel Messi', 'Argentina', 'Attack', 100000000, 28003]],
+      };
+    }
     throw new Error('Network down');
   };
   FootyUI.FootyCatalog.clearCache();
