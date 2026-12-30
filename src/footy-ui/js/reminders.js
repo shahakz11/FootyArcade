@@ -1020,6 +1020,7 @@ export function trackPushLanding(global = typeof window !== 'undefined' ? window
       trackEvent('daily_reminder_push_click', {
         method: 'web_push',
         entry_source: 'push_notification',
+        useBeacon: true,
       });
     }
 

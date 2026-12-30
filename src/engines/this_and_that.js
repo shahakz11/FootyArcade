@@ -984,12 +984,20 @@ FootyUI.bootGamePermalink(
       const applyApproval = () => {
         if (!res || typeof res !== 'object' || res.accepted === false) return false;
         const reason = String(res.reason || '').trim();
+        const reasonEn = String(res.reason_en || '').trim();
+        const canonicalReason = reasonEn || reason;
+        const genericDefaults = [
+          'Appeal accepted after VAR review!',
+          '¡Apelación aceptada tras la revisión del VAR!',
+          'Recurso aceito após revisão do VAR!',
+        ];
         const stmtAEv = String(res.statement_a_evidence || '').trim();
         const stmtBEv = String(res.statement_b_evidence || '').trim();
         if (
-          !reason ||
-          reason.length < 12 ||
-          reason === 'Appeal accepted after VAR review!' ||
+          !canonicalReason ||
+          canonicalReason.length < 12 ||
+          genericDefaults.includes(canonicalReason) ||
+          genericDefaults.includes(reason) ||
           stmtAEv.length < 8 ||
           stmtBEv.length < 8
         ) {
