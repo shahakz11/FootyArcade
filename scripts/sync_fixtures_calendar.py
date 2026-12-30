@@ -40,10 +40,17 @@ DEFAULT_LEDGER_FILE = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.jso
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
 REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL", "EL", "ECL")
 DOMESTIC_CUP_COMPETITIONS = ("FAC", "CDR", "DFB", "CIT", "CDF")
+LATAM_COMPETITIONS = ("BSA", "LIB", "ARG")
+OPTIONAL_COMPETITIONS = (*DOMESTIC_CUP_COMPETITIONS, *LATAM_COMPETITIONS)
 UEFA_SINGLE_GIANT_COMPETITIONS = frozenset({"CL", "EL", "ECL"})
-SINGLE_GIANT_COMPETITIONS = UEFA_SINGLE_GIANT_COMPETITIONS | frozenset(DOMESTIC_CUP_COMPETITIONS)
-DOMESTIC_LEAGUE_COMPETITIONS = frozenset({"PL", "PD", "SA", "BL1", "FL1"})
-ESPN_ONLY_COMPETITIONS = frozenset({"EL", "ECL", "FAC", "CDR", "DFB", "CIT", "CDF"})
+CONTINENTAL_SINGLE_GIANT_COMPETITIONS = UEFA_SINGLE_GIANT_COMPETITIONS | frozenset({"LIB"})
+SINGLE_GIANT_COMPETITIONS = CONTINENTAL_SINGLE_GIANT_COMPETITIONS | frozenset(
+    DOMESTIC_CUP_COMPETITIONS
+)
+DOMESTIC_LEAGUE_COMPETITIONS = frozenset({"PL", "PD", "SA", "BL1", "FL1", "BSA", "ARG"})
+ESPN_ONLY_COMPETITIONS = frozenset(
+    {"EL", "ECL", "FAC", "CDR", "DFB", "CIT", "CDF", "BSA", "LIB", "ARG"}
+)
 ESPN_COMPETITION_SLUGS = {
     "PL": "eng.1",
     "PD": "esp.1",
@@ -58,6 +65,9 @@ ESPN_COMPETITION_SLUGS = {
     "DFB": "ger.dfb_pokal",
     "CIT": "ita.coppa_italia",
     "CDF": "fra.coupe_de_france",
+    "BSA": "bra.1",
+    "LIB": "conmebol.libertadores",
+    "ARG": "arg.1",
 }
 COMP_NAMES = {
     "PL": "Premier League",
@@ -73,7 +83,11 @@ COMP_NAMES = {
     "DFB": "DFB-Pokal",
     "CIT": "Coppa Italia",
     "CDF": "Coupe de France",
+    "BSA": "Brasileirão",
+    "LIB": "Copa Libertadores",
+    "ARG": "Argentine Primera División",
 }
+EUROPEAN_CLUB_COMPETITION_NAMES = frozenset(COMP_NAMES[c] for c in REQUIRED_COMPETITIONS)
 NAMED_DERBY_ALLOWLIST = frozenset(
     {
         frozenset({"Liverpool", "Everton"}),  # Merseyside Derby
@@ -98,7 +112,7 @@ ESPN_STATUS_MAP = {
     "STATUS_SUSPENDED": "SUSPENDED",
 }
 NON_PLAYABLE_STATUSES = frozenset({"POSTPONED", "CANCELLED", "SUSPENDED"})
-TOP_TEAMS = {
+EUROPEAN_TOP_TEAMS = {
     "Real Madrid",
     "Barcelona",
     "Arsenal",
@@ -143,7 +157,33 @@ TOP_TEAMS = {
     "PSV Eindhoven",
     "Ajax",
 }
-INTERNATIONAL_COMPETITIONS = frozenset({"UEFA Nations League", "Nations League", "International"})
+SOUTH_AMERICAN_TOP_TEAMS = {
+    "Flamengo",
+    "Palmeiras",
+    "River Plate",
+    "Boca Juniors",
+    "São Paulo",
+    "Corinthians",
+    "Atlético-MG",
+    "Grêmio",
+    "Internacional",
+    "Santos",
+    "Botafogo",
+    "Fluminense",
+    "Cruzeiro",
+    "Vasco Da Gama",
+    "Racing Club",
+    "Independiente",
+    "San Lorenzo",
+}
+TOP_TEAMS = EUROPEAN_TOP_TEAMS | SOUTH_AMERICAN_TOP_TEAMS
+FIFA_WINDOW_INTERNATIONAL_COMPETITIONS = frozenset(
+    {"UEFA Nations League", "Nations League", "International"}
+)
+CONTINENTAL_TOURNAMENT_COMPETITIONS = frozenset({"AFC Asian Cup", "CONCACAF Gold Cup", "AFCON"})
+INTERNATIONAL_COMPETITIONS = (
+    FIFA_WINDOW_INTERNATIONAL_COMPETITIONS | CONTINENTAL_TOURNAMENT_COMPETITIONS
+)
 DEDUP_WINDOW_DAYS = 2
 DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
 API_MAX_RETRIES = 3
@@ -180,9 +220,9 @@ def should_include_fixture(comp_code, home_club, away_club, canonical_clubs=None
     """
     Tiered competition inclusion gate for raw fixture ingestion:
     - Both clubs must be non-empty and resolve to canonical entries in all_clubs.json.
-    - CL / EL / ECL and domestic cups (FAC, CDR, DFB, CIT, CDF):
+    - CL / EL / ECL, Copa Libertadores (LIB), and domestic cups (FAC, CDR, DFB, CIT, CDF):
       admit any canonical match where at least one club is in TOP_TEAMS.
-    - Domestic leagues (PL, PD, SA, BL1, FL1):
+    - Domestic leagues (PL, PD, SA, BL1, FL1, BSA, ARG):
       admit if both clubs are in TOP_TEAMS or the club pair is in NAMED_DERBY_ALLOWLIST.
     - Any other competition: require both clubs in TOP_TEAMS.
     """
@@ -292,6 +332,17 @@ def _get_club_canonical_lookup():
         ("KuPS Kuopio", "KuPS"),
         ("Lincoln Red Imps", "Lincoln"),
         ("Sint-Truidense", "Sint-Truidense VV"),
+        # South American ESPN display-name & ASCII overrides -> canonical all_clubs.json names
+        ("Atletico Mineiro", "Atlético-MG"),
+        ("Atlético Mineiro", "Atlético-MG"),
+        ("Clube Atlético Mineiro", "Atlético-MG"),
+        ("Sao Paulo", "São Paulo"),
+        ("Gremio", "Grêmio"),
+        ("Vasco da Gama", "Vasco Da Gama"),
+        ("Liga de Quito", "LDU Quito"),
+        ("Melgar", "FBC Melgar"),
+        ("Penarol", "Peñarol"),
+        ("Velez Sarsfield", "Vélez Sarsfield"),
     ):
         t_norm = normalize_search_text(target)
         t_canon = canonicalize_club_key(target)
@@ -465,6 +516,22 @@ HOOK_ES_MAP = {
     "🌍 NATIONS LEAGUE SHOWDOWN!": "🌍 ¡DUELO DE NATIONS LEAGUE!",
     "🌍 EURO 2028 QUALIFIER!": "🌍 ¡CLASIFICATORIO EURO 2028!",
     "🌍 INTERNATIONAL SHOWDOWN!": "🌍 ¡DUELO INTERNACIONAL!",
+    "⚔️ SUPERCLÁSICO SPECIAL!": "⚔️ ¡ESPECIAL DEL SUPERCLÁSICO!",
+    "⚔️ FLA-FLU DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO FLA-FLU!",
+    "⚔️ DERBY PAULISTA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI PAULISTA!",
+    "⚔️ BRASILEIRÃO TITANS CLASH!": "⚔️ ¡CHOQUE DE TITANES EN EL BRASILEIRÃO!",
+    "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!",
+    "⚔️ GRE-NAL DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO GRE-NAL!",
+    "⚔️ CLÁSSICO DOS MILHÕES SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSSICO DOS MILHÕES!",
+    "⚔️ MAJESTOSO DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO MAJESTOSO!",
+    "⚔️ CHOQUE-REI DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CHOQUE-REI!",
+    "⚔️ CLÁSICO DE AVELLANEDA SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO DE AVELLANEDA!",
+    "⚔️ CLÁSSICO MINEIRO SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSSICO MINEIRO!",
+    "🏆 COPA LIBERTADORES NIGHT!": "🏆 ¡NOCHE DE COPA LIBERTADORES!",
+    "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!",
+    "🌍 AFC ASIAN CUP MATCHDAY SPECIAL!": "🌍 ¡ESPECIAL DE LA COPA ASIÁTICA!",
+    "🌍 CONCACAF GOLD CUP MATCHDAY SPECIAL!": "🌍 ¡ESPECIAL DE LA COPA ORO!",
+    "🌍 AFCON MATCHDAY SPECIAL!": "🌍 ¡ESPECIAL DE LA COPA AFRICANA!",
     "🏆 COPA DEL REY FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA COPA DEL REY!",
     "🏆 COPPA ITALIA FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA COPPA ITALIA!",
     "🏆 FA CUP FINAL SPECIAL!": "🏆 ¡ESPECIAL FINAL DE LA FA CUP!",
@@ -487,6 +554,18 @@ def generate_hook_es(hook, clash_name="", competition=""):
         return "⭐ ¡NOCHE DE EUROPA LEAGUE!"
     if "conference league" in comp_lower:
         return "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+    if "libertadores" in comp_lower:
+        return "🏆 ¡NOCHE DE COPA LIBERTADORES!"
+    if "brasileir" in comp_lower:
+        return "⚔️ ¡ESPECIAL DE JORNADA DEL BRASILEIRÃO!"
+    if "argentine" in comp_lower or "primera divisi" in comp_lower:
+        return "⚔️ ¡ESPECIAL DE LA PRIMERA DIVISIÓN ARGENTINA!"
+    if "asian cup" in comp_lower:
+        return "🌍 ¡ESPECIAL DE LA COPA ASIÁTICA!"
+    if "gold cup" in comp_lower:
+        return "🌍 ¡ESPECIAL DE LA COPA ORO!"
+    if "afcon" in comp_lower:
+        return "🌍 ¡ESPECIAL DE LA COPA AFRICANA!"
     if "nations league" in comp_lower:
         return "🌍 ¡DUELO DE NATIONS LEAGUE!"
     if "international" in comp_lower:
@@ -494,6 +573,150 @@ def generate_hook_es(hook, clash_name="", competition=""):
     if comp_clean:
         return f"⚔️ ¡ESPECIAL DE JORNADA DE {comp_clean.upper()}!"
     return "⚔️ ¡ESPECIAL DE JORNADA!"
+
+
+HOOK_PT_MAP = {
+    "⚔️ BUNDESLIGA MATCHDAY SPECIAL!": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
+    "⚔️ BUNDESLIGA TITANS CLASH!": "⚔️ DUELO DE TITÃS NA BUNDESLIGA!",
+    "⚔️ COPA DEL REY MATCHDAY SPECIAL!": "⚔️ ESPECIAL DA COPA DO REI!",
+    "⚔️ COPPA ITALIA MATCHDAY SPECIAL!": "⚔️ ESPECIAL DA COPA DA ITÁLIA!",
+    "⚔️ COUPE DE FRANCE MATCHDAY SPECIAL!": "⚔️ ESPECIAL DA COPA DA FRANÇA!",
+    "⚔️ DER KLASSIKER SPECIAL!": "⚔️ ESPECIAL DO DER KLASSIKER!",
+    "⚔️ DERBI BARCELONÍ SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE BARCELONA!",
+    "⚔️ DERBY D'ITALIA SPECIAL!": "⚔️ ESPECIAL DO DERBY D'ITALIA!",
+    "⚔️ DERBY DEL SOLE SPECIAL!": "⚔️ ESPECIAL DO DERBY DEL SOLE!",
+    "⚔️ DERBY DELLA CAPITALE SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DA CAPITAL!",
+    "⚔️ DERBY DELLA MADONNINA SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE MILÃO!",
+    "⚔️ DERBY DELLA MOLE SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE TURIM!",
+    "⚔️ DFB-POKAL MATCHDAY SPECIAL!": "⚔️ ESPECIAL DA COPA DA ALEMANHA!",
+    "⚔️ EL CLÁSICO SPECIAL!": "⚔️ ESPECIAL DO EL CLÁSICO!",
+    "⚔️ FA CUP MATCHDAY SPECIAL!": "⚔️ ESPECIAL DA FA CUP!",
+    "⚔️ LA LIGA MATCHDAY SPECIAL!": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
+    "⚔️ LA LIGA TITANS SHOWDOWN!": "⚔️ DUELO DE TITÃS EM LA LIGA!",
+    "⚔️ LE CLASSIQUE SPECIAL!": "⚔️ ESPECIAL DO LE CLASSIQUE!",
+    "⚔️ LIGUE 1 GIANTS SHOWDOWN!": "⚔️ DUELO DE GIGANTES NA LIGUE 1!",
+    "⚔️ LIGUE 1 MATCHDAY SPECIAL!": "⚔️ ESPECIAL DE RODADA DA LIGUE 1!",
+    "⚔️ LONDON DERBY CLASH!": "⚔️ CHOQUE NO DÉRBI DE LONDRES!",
+    "⚔️ LONDON DERBY SHOWDOWN!": "⚔️ DUELO NO DÉRBI DE LONDRES!",
+    "⚔️ MADRID DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE MADRI!",
+    "⚔️ MANCHESTER DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE MANCHESTER!",
+    "⚔️ MERSEYSIDE DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE MERSEYSIDE!",
+    "⚔️ NORTH LONDON DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DO NORTE DE LONDRES!",
+    "⚔️ NORTH WEST DERBY SPECIAL!": "⚔️ ESPECIAL DO CLÁSSICO DO NOROESTE!",
+    "⚔️ OLYMPICO SPECIAL!": "⚔️ ESPECIAL DO OLYMPICO!",
+    "⚔️ PREMIER LEAGUE BLOCKBUSTER!": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!": "⚔️ ESPECIAL DE RIVALIDADE NA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE TITANS CLASH!": "⚔️ DUELO DE TITÃS NA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!": "⚔️ DUELO PELO TÍTULO DA PREMIER LEAGUE!",
+    "⚔️ SERIE A CLASSIC SHOWDOWN!": "⚔️ CLÁSSICO DA SERIE A!",
+    "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!": "⚔️ DUELO DE GIGANTES NA SERIE A!",
+    "⚔️ SERIE A MATCHDAY SPECIAL!": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
+    "⚔️ SERIE A TITLE CLASH!": "⚔️ DUELO PELO TÍTULO DA SERIE A!",
+    "⚔️ WEST LONDON DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DO OESTE DE LONDRES!",
+    "⚔️ SEVILLE DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE SEVILHA!",
+    "⚔️ BASQUE DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI BASCO!",
+    "⚔️ VALENCIAN DERBY SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE VALÊNCIA!",
+    "⚔️ O CLÁSSICO SPECIAL!": "⚔️ ESPECIAL DE O CLÁSSICO!",
+    "⚔️ DERBY DE LISBOA SPECIAL!": "⚔️ ESPECIAL DO DÉRBI DE LISBOA!",
+    "⚔️ DUTCH TITANS CLASH!": "⚔️ DUELO DE TITÃS NA HOLANDA!",
+    "⭐ BRITISH SHOWDOWN IN EUROPE!": "⭐ DUELO BRITÂNICO NA EUROPA!",
+    "⭐ CHAMPIONS LEAGUE NIGHT!": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE SHOWDOWN!": "⭐ DUELO DE CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE KNOCKOUT NIGHT!": "⭐ NOITE DE MATA-MATA DA CHAMPIONS!",
+    "⭐ CHAMPIONS LEAGUE DECIDER NIGHT!": "⭐ NOITE DECISIVA DE CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE ROUND OF 16!": "⭐ OITAVAS DE FINAL DA CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE ROUND OF 16 DECIDER!": "⭐ VOLTA DAS OITAVAS DA CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE QUARTER-FINALS!": "⭐ QUARTAS DE FINAL DA CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE QUARTER-FINAL DECIDER!": "⭐ VOLTA DAS QUARTAS DA CHAMPIONS LEAGUE!",
+    "⭐ EUROPA LEAGUE BLOCKBUSTER!": "⭐ JOGAÇO DA EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE CLASH!": "⭐ CONFRONTO DA EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE GIANTS CLASH!": "⭐ DUELO DE GIGANTES NA EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE NIGHT!": "⭐ NOITE DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE SHOWDOWN!": "⭐ DUELO DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE KNOCKOUT NIGHT!": "⭐ NOITE DE MATA-MATA DA EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE ROUND OF 16!": "⭐ OITAVAS DE FINAL DA EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE QUARTER-FINALS!": "⭐ QUARTAS DE FINAL DA EUROPA LEAGUE!",
+    "⭐ CONFERENCE LEAGUE NIGHT!": "⭐ NOITE DE CONFERENCE LEAGUE!",
+    "⭐ CONFERENCE LEAGUE SHOWDOWN!": "⭐ DUELO DE CONFERENCE LEAGUE!",
+    "⭐ CONFERENCE LEAGUE KNOCKOUT NIGHT!": "⭐ NOITE DE MATA-MATA DA CONFERENCE LEAGUE!",
+    "⭐ CONFERENCE LEAGUE ROUND OF 16!": "⭐ OITAVAS DE FINAL DA CONFERENCE LEAGUE!",
+    "⭐ CONFERENCE LEAGUE QUARTER-FINALS!": "⭐ QUARTAS DE FINAL DA CONFERENCE LEAGUE!",
+    "🏆 CHAMPIONS LEAGUE SEMI-FINALS!": "🏆 SEMIFINAIS DA CHAMPIONS LEAGUE!",
+    "🏆 EUROPA LEAGUE SEMI-FINALS!": "🏆 SEMIFINAIS DA EUROPA LEAGUE!",
+    "🏆 ROAD TO MADRID — UCL SEMI-FINALS!": "🏆 RUMO A MADRI — SEMIFINAIS DA CHAMPIONS!",
+    "🏆 CONFERENCE LEAGUE SEMI-FINALS!": "🏆 SEMIFINAIS DA CONFERENCE LEAGUE!",
+    "🏆 EUROPA LEAGUE FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA EUROPA LEAGUE!",
+    "🏆 CONFERENCE LEAGUE FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA CONFERENCE LEAGUE!",
+    "🏆 CHAMPIONS LEAGUE FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA CHAMPIONS LEAGUE!",
+    "🏆 UEFA SUPER CUP SPECIAL!": "🏆 ESPECIAL SUPERCOPA DA UEFA!",
+    "🌍 NATIONS LEAGUE BLOCKBUSTER!": "🌍 JOGAÇO DA NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE CLASH!": "🌍 CONFRONTO DA NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE HEAVYWEIGHT CLASH!": "🌍 DUELO DE GIGANTES NA NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE NIGHT!": "🌍 NOITE DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE QUARTER-FINAL!": "🌍 QUARTAS DE FINAL DA NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE SHOWDOWN!": "🌍 DUELO DA NATIONS LEAGUE!",
+    "🌍 EURO 2028 QUALIFIER!": "🌍 ELIMINATÓRIAS DA EURO 2028!",
+    "🌍 INTERNATIONAL BLOCKBUSTER!": "🌍 JOGAÇO INTERNACIONAL!",
+    "🌍 INTERNATIONAL RIVALRY SPECIAL!": "🌍 CLÁSSICO INTERNACIONAL!",
+    "🌍 INTERNATIONAL SHOWDOWN!": "🌍 DUELO INTERNACIONAL!",
+    "🏆 COPA DEL REY FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DO REI!",
+    "🏆 COPPA ITALIA FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DA ITÁLIA!",
+    "🏆 FA CUP FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA FA CUP!",
+    "🏆 DFB-POKAL FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DA ALEMANHA!",
+    "🏆 COUPE DE FRANCE FINAL SPECIAL!": "🏆 ESPECIAL FINAL DA COPA DA FRANÇA!",
+    "⚔️ SUPERCLÁSICO SPECIAL!": "⚔️ ESPECIAL DO SUPERCLÁSICO!",
+    "⚔️ FLA-FLU DERBY SPECIAL!": "⚔️ ESPECIAL DO CLÁSSICO FLA-FLU!",
+    "⚔️ DERBY PAULISTA SPECIAL!": "⚔️ ESPECIAL DO DÉRBI PAULISTA!",
+    "⚔️ BRASILEIRÃO TITANS CLASH!": "⚔️ DUELO DE TITÃS NO BRASILEIRÃO!",
+    "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!": "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!",
+    "⚔️ GRE-NAL DERBY SPECIAL!": "⚔️ ESPECIAL DO CLÁSSICO GRE-NAL!",
+    "⚔️ CLÁSSICO DOS MILHÕES SPECIAL!": "⚔️ ESPECIAL DO CLÁSSICO DOS MILHÕES!",
+    "⚔️ MAJESTOSO DERBY SPECIAL!": "⚔️ ESPECIAL DO CLÁSSICO MAJESTOSO!",
+    "⚔️ CHOQUE-REI DERBY SPECIAL!": "⚔️ ESPECIAL DO CHOQUE-REI!",
+    "⚔️ CLÁSICO DE AVELLANEDA SPECIAL!": "⚔️ ESPECIAL DO CLÁSICO DE AVELLANEDA!",
+    "⚔️ CLÁSSICO MINEIRO SPECIAL!": "⚔️ ESPECIAL DO CLÁSSICO MINEIRO!",
+    "🏆 COPA LIBERTADORES NIGHT!": "🏆 NOITE DE COPA LIBERTADORES!",
+    "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!": "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!",
+    "🌍 AFC ASIAN CUP MATCHDAY SPECIAL!": "🌍 ESPECIAL DA COPA DA ÁSIA!",
+    "🌍 CONCACAF GOLD CUP MATCHDAY SPECIAL!": "🌍 ESPECIAL DA COPA OURO!",
+    "🌍 AFCON MATCHDAY SPECIAL!": "🌍 ESPECIAL DA COPA AFRICANA!",
+}
+
+
+def generate_hook_pt(hook, clash_name="", competition=""):
+    """Return an idiomatic Brazilian Portuguese social hook distinct from the English hook."""
+    hook_clean = str(hook or "").strip()
+    if hook_clean in HOOK_PT_MAP:
+        return HOOK_PT_MAP[hook_clean]
+
+    comp_clean = str(competition or "").strip()
+    comp_lower = comp_clean.lower()
+    if "champions league" in comp_lower:
+        return "⭐ NOITE DE CHAMPIONS LEAGUE!"
+    if "europa league" in comp_lower:
+        return "⭐ NOITE DE EUROPA LEAGUE!"
+    if "conference league" in comp_lower:
+        return "⭐ NOITE DE CONFERENCE LEAGUE!"
+    if "libertadores" in comp_lower:
+        return "🏆 NOITE DE COPA LIBERTADORES!"
+    if "brasileir" in comp_lower:
+        return "⚔️ ESPECIAL DE RODADA DO BRASILEIRÃO!"
+    if "argentine" in comp_lower or "primera divisi" in comp_lower:
+        return "⚔️ ESPECIAL DA PRIMERA DIVISIÓN ARGENTINA!"
+    if "asian cup" in comp_lower:
+        return "🌍 ESPECIAL DA COPA DA ÁSIA!"
+    if "gold cup" in comp_lower:
+        return "🌍 ESPECIAL DA COPA OURO!"
+    if "afcon" in comp_lower:
+        return "🌍 ESPECIAL DA COPA AFRICANA!"
+    if "nations league" in comp_lower:
+        return "🌍 DUELO DA NATIONS LEAGUE!"
+    if "international" in comp_lower:
+        return "🌍 DUELO INTERNACIONAL!"
+    if comp_clean:
+        return f"⚔️ ESPECIAL DE RODADA — {comp_clean.upper()}!"
+    return "⚔️ ESPECIAL DE RODADA!"
 
 
 def _fixture_dedup_key(event):
@@ -537,6 +760,16 @@ def _canonical_comp_key(comp):
         "coppa-italia": "coppa italia",
         "coupe de france": "coupe de france",
         "coupe-de-france": "coupe de france",
+        "brasileirao": "brasileirao",
+        "brasileirão": "brasileirao",
+        "copa libertadores": "copa libertadores",
+        "conmebol libertadores": "copa libertadores",
+        "libertadores": "copa libertadores",
+        "argentine primera division": "argentine primera division",
+        "argentine primera división": "argentine primera division",
+        "afc asian cup": "afc asian cup",
+        "concacaf gold cup": "concacaf gold cup",
+        "afcon": "afcon",
     }
     return aliases.get(norm, norm)
 
@@ -653,6 +886,8 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
                 target["hook"] = ev["hook"]
             if ev.get("hook_es"):
                 target["hook_es"] = ev["hook_es"]
+            if ev.get("hook_pt"):
+                target["hook_pt"] = ev["hook_pt"]
             if ev.get("hashtags"):
                 target["hashtags"] = list(ev["hashtags"])
             continue
@@ -739,7 +974,7 @@ def _load_raw_api_club_match_dates(raw_cache_path):
     if not isinstance(raw_data, dict):
         return club_dates
     for comp_code, comp_data in raw_data.items():
-        if comp_code in DOMESTIC_CUP_COMPETITIONS or not isinstance(comp_data, dict):
+        if comp_code not in REQUIRED_COMPETITIONS or not isinstance(comp_data, dict):
             continue
         matches = comp_data.get("matches")
         if not isinstance(matches, list):
@@ -942,10 +1177,16 @@ def validate_fixtures(
                 )
                 break
 
-    # Check curated international dates colliding with real club fixtures (calendar or raw API)
+    # Check curated FIFA-window international dates colliding with real European club fixtures
     raw_club_dates = _load_raw_api_club_match_dates(raw_cache_path)
     for date_str, intl_ev in intl_fixtures:
-        cal_clubs = club_dates_in_cal.get(date_str, [])
+        if intl_ev.get("competition") not in FIFA_WINDOW_INTERNATIONAL_COMPETITIONS:
+            continue
+        cal_clubs = [
+            c
+            for c in club_dates_in_cal.get(date_str, [])
+            if c.get("competition") in EUROPEAN_CLUB_COMPETITION_NAMES
+        ]
         raw_clubs = raw_club_dates.get(date_str, [])
         if cal_clubs:
             sample = ", ".join(
@@ -1008,6 +1249,7 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
         hashtags = hashtags or gen_tags
 
     hook_es = generate_hook_es(hook, clash_name=clash_name, competition=competition)
+    hook_pt = generate_hook_pt(hook, clash_name=clash_name, competition=competition)
 
     # Check if matching fixture exists on date
     updated = False
@@ -1020,6 +1262,7 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
             f["away_club"] = away_club
             f["hook"] = hook
             f["hook_es"] = hook_es
+            f["hook_pt"] = hook_pt
             f["hashtags"] = hashtags
             updated = True
             print(f"🔄 Updated existing fixture on {date_str}: {clash_name}")
@@ -1036,6 +1279,7 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
                 "hashtags": hashtags,
                 "hook": hook,
                 "hook_es": hook_es,
+                "hook_pt": hook_pt,
             }
         )
         print(f"➕ Added new fixture on {date_str}: {clash_name}")
@@ -1286,6 +1530,67 @@ def get_derby_metadata(home, away, comp):
             "⚔️ SERIE A HEAVYWEIGHT SHOWDOWN!",
             ["#JuveNapoli", "#Juventus", "#Napoli", comp_tag],
         )
+    # Marquee South American rivalries
+    if pair == {"River Plate", "Boca Juniors"}:
+        return (
+            "Superclásico",
+            "⚔️ SUPERCLÁSICO SPECIAL!",
+            ["#Superclasico", "#RiverPlate", "#BocaJuniors", comp_tag],
+        )
+    if pair == {"Flamengo", "Fluminense"}:
+        return (
+            "Fla-Flu",
+            "⚔️ FLA-FLU DERBY SPECIAL!",
+            ["#FlaFlu", "#Flamengo", "#Fluminense", comp_tag],
+        )
+    if pair == {"Palmeiras", "Corinthians"}:
+        return (
+            "Derby Paulista",
+            "⚔️ DERBY PAULISTA SPECIAL!",
+            ["#DerbyPaulista", "#Palmeiras", "#Corinthians", comp_tag],
+        )
+    if pair == {"Flamengo", "Palmeiras"}:
+        return (
+            f"{home} vs {away}",
+            "⚔️ BRASILEIRÃO TITANS CLASH!",
+            ["#FLAPAL", "#Flamengo", "#Palmeiras", comp_tag],
+        )
+    if pair == {"Grêmio", "Internacional"}:
+        return (
+            "Gre-Nal",
+            "⚔️ GRE-NAL DERBY SPECIAL!",
+            ["#GreNal", "#Gremio", "#Internacional", comp_tag],
+        )
+    if pair == {"Flamengo", "Vasco Da Gama"}:
+        return (
+            "Clássico dos Milhões",
+            "⚔️ CLÁSSICO DOS MILHÕES SPECIAL!",
+            ["#ClassicoDosMilhoes", "#Flamengo", "#Vasco", comp_tag],
+        )
+    if pair == {"São Paulo", "Corinthians"}:
+        return (
+            "Majestoso",
+            "⚔️ MAJESTOSO DERBY SPECIAL!",
+            ["#Majestoso", "#SaoPaulo", "#Corinthians", comp_tag],
+        )
+    if pair == {"São Paulo", "Palmeiras"}:
+        return (
+            "Choque-Rei",
+            "⚔️ CHOQUE-REI DERBY SPECIAL!",
+            ["#ChoqueRei", "#SaoPaulo", "#Palmeiras", comp_tag],
+        )
+    if pair == {"Racing Club", "Independiente"}:
+        return (
+            "Clásico de Avellaneda",
+            "⚔️ CLÁSICO DE AVELLANEDA SPECIAL!",
+            ["#ClasicoDeAvellaneda", "#RacingClub", "#Independiente", comp_tag],
+        )
+    if pair == {"Atlético-MG", "Cruzeiro"}:
+        return (
+            "Clássico Mineiro",
+            "⚔️ CLÁSSICO MINEIRO SPECIAL!",
+            ["#ClassicoMineiro", "#AtleticoMG", "#Cruzeiro", comp_tag],
+        )
 
     th = "#" + home.replace(" ", "")
     ta = "#" + away.replace(" ", "")
@@ -1303,8 +1608,40 @@ def get_derby_metadata(home, away, comp):
             "⭐ CONFERENCE LEAGUE NIGHT!",
             ["#UECL", "#ConferenceLeague", th, ta],
         )
+    if comp == "Copa Libertadores":
+        return (
+            f"{home} vs {away}",
+            "🏆 COPA LIBERTADORES NIGHT!",
+            ["#Libertadores", "#CopaLibertadores", th, ta],
+        )
+    if comp == "Brasileirão":
+        return (
+            f"{home} vs {away}",
+            "⚔️ BRASILEIRÃO MATCHDAY SPECIAL!",
+            ["#Brasileirao", th, ta],
+        )
+    if comp == "Argentine Primera División":
+        return (
+            f"{home} vs {away}",
+            "⚔️ PRIMERA DIVISIÓN MATCHDAY SPECIAL!",
+            ["#LigaProfesional", th, ta],
+        )
     if comp in ["UEFA Nations League", "Nations League"]:
         return f"{home} vs {away}", "🌍 NATIONS LEAGUE NIGHT!", ["#NationsLeague", th, ta]
+    if comp == "AFC Asian Cup":
+        return (
+            f"{home} vs {away}",
+            "🌍 AFC ASIAN CUP MATCHDAY SPECIAL!",
+            ["#AsianCup2027", th, ta],
+        )
+    if comp == "CONCACAF Gold Cup":
+        return (
+            f"{home} vs {away}",
+            "🌍 CONCACAF GOLD CUP MATCHDAY SPECIAL!",
+            ["#GoldCup2027", th, ta],
+        )
+    if comp == "AFCON":
+        return f"{home} vs {away}", "🌍 AFCON MATCHDAY SPECIAL!", ["#AFCON2027", th, ta]
     return (
         f"{home} vs {away}",
         f"⚔️ {comp.upper()} MATCHDAY SPECIAL!",
@@ -1705,7 +2042,374 @@ CURATED_TOURNAMENT_FIXTURES = [
         "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
         "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
     },
+    # Verified 2027 AFC Asian Cup (Saudi Arabia, Jan 7 – Feb 5, 2027)
+    {
+        "date": "2027-01-08",
+        "clash_name": "AFC Asian Cup 2027 Opening Match",
+        "competition": "AFC Asian Cup",
+        "home_club": "Saudi Arabia",
+        "away_club": "Japan",
+        "hashtags": ["#AsianCup2027", "#SaudiArabia", "#Japan"],
+        "hook": "🌍 AFC ASIAN CUP 2027 OPENER!",
+        "hook_es": "🌍 ¡INAUGURACIÓN DE LA COPA ASIÁTICA 2027!",
+    },
+    {
+        "date": "2027-01-12",
+        "clash_name": "Japan vs South Korea",
+        "competition": "AFC Asian Cup",
+        "home_club": "Japan",
+        "away_club": "South Korea",
+        "hashtags": ["#AsianCup2027", "#Japan", "#SouthKorea"],
+        "hook": "🌍 AFC ASIAN CUP RIVALRY CLASH!",
+        "hook_es": "🌍 ¡CLÁSICO ASIÁTICO EN LA COPA ASIÁTICA!",
+    },
+    {
+        "date": "2027-01-18",
+        "clash_name": "AFC Asian Cup 2027 Group Stage Deciders",
+        "competition": "AFC Asian Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AsianCup2027", "#AsianCup"],
+        "hook": "🌍 AFC ASIAN CUP GROUP DECIDERS!",
+        "hook_es": "🌍 ¡JORNADA DECISIVA DE LA COPA ASIÁTICA!",
+    },
+    {
+        "date": "2027-01-25",
+        "clash_name": "AFC Asian Cup 2027 Quarter-Finals",
+        "competition": "AFC Asian Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AsianCup2027", "#AsianCupQF"],
+        "hook": "🌍 AFC ASIAN CUP QUARTER-FINALS!",
+        "hook_es": "🌍 ¡CUARTOS DE FINAL DE LA COPA ASIÁTICA!",
+    },
+    {
+        "date": "2027-02-01",
+        "clash_name": "AFC Asian Cup 2027 Semi-Finals",
+        "competition": "AFC Asian Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AsianCup2027", "#AsianCupSF"],
+        "hook": "🏆 AFC ASIAN CUP SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE LA COPA ASIÁTICA!",
+    },
+    {
+        "date": "2027-02-05",
+        "clash_name": "AFC Asian Cup 2027 Final (Riyadh)",
+        "competition": "AFC Asian Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AsianCup2027", "#AsianCupFinal"],
+        "hook": "🏆 AFC ASIAN CUP 2027 FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA ASIÁTICA 2027!",
+    },
+    # Verified 2027 UEFA Nations League Finals (June 9–13, 2027)
+    {
+        "date": "2027-06-09",
+        "clash_name": "UEFA Nations League 2027 Semi-Finals",
+        "competition": "UEFA Nations League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#NationsLeague", "#UNLFinals"],
+        "hook": "🏆 NATIONS LEAGUE FINALS SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE LA FINAL FOUR DE NATIONS LEAGUE!",
+    },
+    {
+        "date": "2027-06-13",
+        "clash_name": "UEFA Nations League 2027 Final",
+        "competition": "UEFA Nations League",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#NationsLeague", "#UNLFinal"],
+        "hook": "🏆 UEFA NATIONS LEAGUE 2027 FINAL!",
+        "hook_es": "🏆 ¡FINAL DE LA UEFA NATIONS LEAGUE 2027!",
+    },
+    # Verified 2027 CONCACAF Gold Cup (June–July 2027)
+    {
+        "date": "2027-06-15",
+        "clash_name": "United States vs Canada",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "United States",
+        "away_club": "Canada",
+        "hashtags": ["#GoldCup2027", "#USMNT", "#CANMNT"],
+        "hook": "🌍 CONCACAF GOLD CUP BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO DE LA COPA ORO!",
+    },
+    {
+        "date": "2027-06-18",
+        "clash_name": "Mexico vs Costa Rica",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "Mexico",
+        "away_club": "Costa Rica",
+        "hashtags": ["#GoldCup2027", "#Mexico", "#CostaRica"],
+        "hook": "🌍 CONCACAF GOLD CUP CLASH!",
+        "hook_es": "🌍 ¡CHOQUE DE LA COPA ORO!",
+    },
+    {
+        "date": "2027-06-22",
+        "clash_name": "CONCACAF Gold Cup 2027 Group Stage Matchday 2",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#GoldCup2027", "#GoldCup"],
+        "hook": "🌍 CONCACAF GOLD CUP MATCHDAY SPECIAL!",
+        "hook_es": "🌍 ¡ESPECIAL DE LA COPA ORO!",
+    },
+    {
+        "date": "2027-06-26",
+        "clash_name": "CONCACAF Gold Cup 2027 Group Stage Deciders",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#GoldCup2027", "#GoldCup"],
+        "hook": "🌍 CONCACAF GOLD CUP GROUP DECIDERS!",
+        "hook_es": "🌍 ¡JORNADA DECISIVA DE LA COPA ORO!",
+    },
+    {
+        "date": "2027-07-02",
+        "clash_name": "CONCACAF Gold Cup 2027 Quarter-Finals",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#GoldCup2027", "#GoldCupQF"],
+        "hook": "🌍 CONCACAF GOLD CUP QUARTER-FINALS!",
+        "hook_es": "🌍 ¡CUARTOS DE FINAL DE LA COPA ORO!",
+    },
+    {
+        "date": "2027-07-07",
+        "clash_name": "CONCACAF Gold Cup 2027 Semi-Finals",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#GoldCup2027", "#GoldCupSF"],
+        "hook": "🏆 CONCACAF GOLD CUP SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE LA COPA ORO!",
+    },
+    {
+        "date": "2027-07-11",
+        "clash_name": "CONCACAF Gold Cup 2027 Final",
+        "competition": "CONCACAF Gold Cup",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#GoldCup2027", "#GoldCupFinal"],
+        "hook": "🏆 CONCACAF GOLD CUP 2027 FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA ORO 2027!",
+    },
+    # Verified 2027 AFCON (Kenya, Tanzania & Uganda, June 19 – July 18, 2027)
+    {
+        "date": "2027-06-19",
+        "clash_name": "Morocco vs Senegal",
+        "competition": "AFCON",
+        "home_club": "Morocco",
+        "away_club": "Senegal",
+        "hashtags": ["#AFCON2027", "#Morocco", "#Senegal"],
+        "hook": "🌍 AFCON 2027 TITANS CLASH!",
+        "hook_es": "🌍 ¡CHOQUE DE TITANES EN LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-06-20",
+        "clash_name": "Egypt vs Nigeria",
+        "competition": "AFCON",
+        "home_club": "Egypt",
+        "away_club": "Nigeria",
+        "hashtags": ["#AFCON2027", "#Egypt", "#Nigeria"],
+        "hook": "🌍 AFCON 2027 BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO DE LA COPA AFRICANA 2027!",
+    },
+    {
+        "date": "2027-06-23",
+        "clash_name": "Ivory Coast vs Cameroon",
+        "competition": "AFCON",
+        "home_club": "Ivory Coast",
+        "away_club": "Cameroon",
+        "hashtags": ["#AFCON2027", "#IvoryCoast", "#Cameroon"],
+        "hook": "🌍 AFCON 2027 RIVALRY CLASH!",
+        "hook_es": "🌍 ¡CLÁSICO AFRICANO EN LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-06-24",
+        "clash_name": "Algeria vs Ghana",
+        "competition": "AFCON",
+        "home_club": "Algeria",
+        "away_club": "Ghana",
+        "hashtags": ["#AFCON2027", "#Algeria", "#Ghana"],
+        "hook": "🌍 AFCON 2027 HEAVYWEIGHT SHOWDOWN!",
+        "hook_es": "🌍 ¡DUELO DE GIGANTES EN LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-06-27",
+        "clash_name": "Cameroon vs Ghana",
+        "competition": "AFCON",
+        "home_club": "Cameroon",
+        "away_club": "Ghana",
+        "hashtags": ["#AFCON2027", "#Cameroon", "#Ghana"],
+        "hook": "🌍 AFCON 2027 CLASSIC SHOWDOWN!",
+        "hook_es": "🌍 ¡DUELO CLÁSICO EN LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-06-28",
+        "clash_name": "Senegal vs Nigeria",
+        "competition": "AFCON",
+        "home_club": "Senegal",
+        "away_club": "Nigeria",
+        "hashtags": ["#AFCON2027", "#Senegal", "#Nigeria"],
+        "hook": "🌍 AFCON 2027 WEST AFRICAN CLASH!",
+        "hook_es": "🌍 ¡CHOQUE DE POTENCIAS EN LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-06-30",
+        "clash_name": "Ivory Coast vs Mali",
+        "competition": "AFCON",
+        "home_club": "Ivory Coast",
+        "away_club": "Mali",
+        "hashtags": ["#AFCON2027", "#IvoryCoast", "#Mali"],
+        "hook": "🌍 AFCON 2027 GROUP DECIDER!",
+        "hook_es": "🌍 ¡JORNADA DECISIVA DE LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-07-04",
+        "clash_name": "AFCON 2027 Round of 16",
+        "competition": "AFCON",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AFCON2027", "#AFCONR16"],
+        "hook": "🌍 AFCON 2027 ROUND OF 16!",
+        "hook_es": "🌍 ¡OCTAVOS DE FINAL DE LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-07-09",
+        "clash_name": "AFCON 2027 Quarter-Finals",
+        "competition": "AFCON",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AFCON2027", "#AFCONQF"],
+        "hook": "🌍 AFCON 2027 QUARTER-FINALS!",
+        "hook_es": "🌍 ¡CUARTOS DE FINAL DE LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-07-14",
+        "clash_name": "AFCON 2027 Semi-Finals",
+        "competition": "AFCON",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AFCON2027", "#AFCONSF"],
+        "hook": "🏆 AFCON 2027 SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE LA COPA AFRICANA!",
+    },
+    {
+        "date": "2027-07-17",
+        "clash_name": "AFCON 2027 Final Weekend",
+        "competition": "AFCON",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#AFCON2027", "#AFCONFinal"],
+        "hook": "🏆 AFCON 2027 FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPA AFRICANA 2027!",
+    },
+    # Verified 2027 Copa Libertadores Knockout Milestones (auto-superseded once ESPN publishes official draws)
+    {
+        "date": "2027-08-18",
+        "clash_name": "Copa Libertadores 2027 Round of 16",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#CopaLibertadores"],
+        "hook": "🏆 COPA LIBERTADORES ROUND OF 16!",
+        "hook_es": "🏆 ¡OCTAVOS DE FINAL DE COPA LIBERTADORES!",
+    },
+    {
+        "date": "2027-08-26",
+        "clash_name": "Copa Libertadores 2027 Round of 16 (2nd Leg)",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#CopaLibertadores"],
+        "hook": "🏆 COPA LIBERTADORES R16 DECIDER!",
+        "hook_es": "🏆 ¡VUELTA DE OCTAVOS DE LIBERTADORES!",
+    },
+    {
+        "date": "2027-09-15",
+        "clash_name": "Copa Libertadores 2027 Quarter-Finals",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#CopaLibertadores"],
+        "hook": "🏆 COPA LIBERTADORES QUARTER-FINALS!",
+        "hook_es": "🏆 ¡CUARTOS DE FINAL DE COPA LIBERTADORES!",
+    },
+    {
+        "date": "2027-09-22",
+        "clash_name": "Copa Libertadores 2027 Quarter-Finals (2nd Leg)",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#CopaLibertadores"],
+        "hook": "🏆 COPA LIBERTADORES QF DECIDER!",
+        "hook_es": "🏆 ¡VUELTA DE CUARTOS DE LIBERTADORES!",
+    },
+    {
+        "date": "2027-10-20",
+        "clash_name": "Copa Libertadores 2027 Semi-Finals",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#CopaLibertadores"],
+        "hook": "🏆 COPA LIBERTADORES SEMI-FINALS!",
+        "hook_es": "🏆 ¡SEMIFINALES DE COPA LIBERTADORES!",
+    },
+    {
+        "date": "2027-10-28",
+        "clash_name": "Copa Libertadores 2027 Semi-Finals (2nd Leg)",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#CopaLibertadores"],
+        "hook": "🏆 COPA LIBERTADORES SF DECIDER!",
+        "hook_es": "🏆 ¡VUELTA DE SEMIFINALES DE LIBERTADORES!",
+    },
+    {
+        "date": "2027-11-29",
+        "clash_name": "Copa Libertadores 2027 Final",
+        "competition": "Copa Libertadores",
+        "home_club": "",
+        "away_club": "",
+        "milestone": True,
+        "hashtags": ["#Libertadores", "#LibertadoresFinal"],
+        "hook": "🏆 COPA LIBERTADORES 2027 FINAL SPECIAL!",
+        "hook_es": "🏆 ¡ESPECIAL FINAL DE COPA LIBERTADORES 2027!",
+    },
 ]
+
+for _curated_fx in CURATED_TOURNAMENT_FIXTURES:
+    _curated_fx.setdefault(
+        "hook_pt",
+        generate_hook_pt(
+            _curated_fx.get("hook", ""),
+            clash_name=_curated_fx.get("clash_name", ""),
+            competition=_curated_fx.get("competition", ""),
+        ),
+    )
 
 
 def _parse_iso_utc(timestamp_str):
@@ -1844,7 +2548,7 @@ def _fetch_competition_matches(
     )
 
 
-def _normalize_espn_event(event):
+def _normalize_espn_event(event, comp=None):
     """Normalize a single ESPN Soccer scoreboard event into football_data_raw.json match schema."""
     if not isinstance(event, dict):
         return None
@@ -1863,6 +2567,8 @@ def _normalize_espn_event(event):
         display_name = str(team.get("displayName") or team.get("name") or "").strip()
         if not display_name:
             continue
+        if comp == "LIB" and display_name == "Liverpool":
+            display_name = "Liverpool Montevideo"
         side = str(item.get("homeAway") or "").lower()
         if side == "home":
             home_name = display_name
@@ -1940,7 +2646,7 @@ def _fetch_espn_competition_matches(
                 continue
             return None
         for ev in payload.get("events") or []:
-            match = _normalize_espn_event(ev)
+            match = _normalize_espn_event(ev, comp=comp)
             if not match:
                 continue
             utc_date = match["utcDate"]
@@ -1996,7 +2702,18 @@ def sync_football_data_api(
         except Exception as e:
             print(f"⚠️ Could not read cache: {e}")
 
-    comps = ["CL", "EL", "ECL", "PD", "SA", "BL1", "PL", "FL1", *DOMESTIC_CUP_COMPETITIONS]
+    comps = [
+        "CL",
+        "EL",
+        "ECL",
+        "PD",
+        "SA",
+        "BL1",
+        "PL",
+        "FL1",
+        *DOMESTIC_CUP_COMPETITIONS,
+        *LATAM_COMPETITIONS,
+    ]
     canonical_clubs = _get_canonical_club_names()
     now_utc = datetime.datetime.now(datetime.UTC)
     if refresh:
@@ -2056,9 +2773,9 @@ def sync_football_data_api(
                     )
 
             if _has_non_empty_matches(data):
-                if comp in DOMESTIC_CUP_COMPETITIONS and canonical_clubs:
+                if comp in OPTIONAL_COMPETITIONS and canonical_clubs:
                     # Retain only matches whose clubs resolve to canonical all_clubs.json entries
-                    # so amateur/lower-tier cup ties never pollute the raw cache.
+                    # so amateur/lower-tier/TBD ties never pollute the raw cache.
                     filtered_matches = [
                         m
                         for m in data.get("matches", [])
@@ -2085,7 +2802,7 @@ def sync_football_data_api(
         optional_failed_comps = [c for c in failed_comps if c not in REQUIRED_COMPETITIONS]
         if optional_failed_comps:
             print(
-                "⚠️ Optional domestic cup feed(s) returned no matches or failed "
+                "⚠️ Optional competition feed(s) returned no matches or failed "
                 f"(degrading gracefully): {', '.join(optional_failed_comps)}"
             )
         if strict_sync and required_failed_comps:
@@ -2133,6 +2850,9 @@ def sync_football_data_api(
                         "hook_es": generate_hook_es(
                             hook, clash_name=clash_name, competition=comp_name
                         ),
+                        "hook_pt": generate_hook_pt(
+                            hook, clash_name=clash_name, competition=comp_name
+                        ),
                     }
                 )
 
@@ -2144,7 +2864,7 @@ def sync_football_data_api(
 
     def match_priority(e):
         c = e["clash_name"].lower()
-        if any(
+        is_derby = any(
             k in c
             for k in [
                 "clásico",
@@ -2169,10 +2889,23 @@ def sync_football_data_api(
                 "west london derby",
                 "derby del sole",
                 "olympico",
+                "superclásico",
+                "superclasico",
+                "fla-flu",
+                "derby paulista",
+                "gre-nal",
+                "clássico dos milhões",
+                "majestoso",
+                "choque-rei",
+                "avellaneda",
+                "clássico mineiro",
             ]
-        ):
+        )
+        if e["competition"] in ["Brasileirão", "Argentine Primera División"]:
+            return 5 if is_derby else 6
+        if is_derby:
             return 1
-        if e["competition"] in ["Champions League", "UEFA Super Cup"]:
+        if e["competition"] in ["Champions League", "UEFA Super Cup", "Copa Libertadores"]:
             return 2
         if e["competition"] in [
             "UEFA Europa League",
@@ -2182,6 +2915,9 @@ def sync_football_data_api(
             "UEFA Nations League",
             "Nations League",
             "International",
+            "AFC Asian Cup",
+            "CONCACAF Gold Cup",
+            "AFCON",
             "FA Cup",
             "Copa del Rey",
             "DFB-Pokal",

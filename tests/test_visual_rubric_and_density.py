@@ -2458,6 +2458,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "cls_desktop": 0.0,
                                 "cls_desktop_sources": [],
                             }
+
                     finally:
                         ctx.close()
                 finally:
@@ -2469,22 +2470,13 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "screenshots": local_screenshots,
             }
 
-        def _run_overlays_and_theme_passes(base_url: str) -> dict[str, Any]:
+        def _run_overlay_and_theme_passes(base_url: str) -> dict[str, Any]:
             local_celebration: dict[str, Any] = {}
             local_editorial_dark: dict[str, dict[str, Any]] = {}
-            local_post_rollover: dict[str, Any] = {"routes": {}, "themes": {}}
-            club_connect_date = _get_embedded_puzzle_utc_date(
-                "club_connect", "games/club_connect.html"
-            )
-            post_rollover_clock_iso = (
-                f"{(date.fromisoformat(club_connect_date) + timedelta(days=1)).isoformat()}"
-                "T00:05:00Z"
-            )
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
                 try:
-                    # Pass 3: Interactive overlays (core modals/dropdowns at 390x844 & 320x568)
                     ctx = browser.new_context(
                         viewport=MOBILE_VIEWPORT,
                         service_workers="block",
@@ -2499,6 +2491,8 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
                         ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
                         page, guard = open_guarded_page(ctx)
+
+                        # Pass 3: Interactive overlays (core modals/dropdowns at 390x844 & 320x568)
                         overlay_min_px = int(
                             cls.baseline.get("interactive_overlays", {}).get("min_size_px", 44)
                         )
@@ -2853,7 +2847,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                     finally:
                         motion_ctx.close()
 
-                    # Pass 2: Dark-mode editorial & neon-leak parity check on 5 representative routes
+                    # Pass 2: Dark-mode editorial & neon-leak parity check on representative routes
                     dark_ctx = browser.new_context(
                         viewport=MOBILE_VIEWPORT,
                         service_workers="block",
@@ -2917,6 +2911,75 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 hc_guard.assert_no_errors(f"high_contrast:{hc_theme}:{route}")
                         finally:
                             hc_ctx.close()
+                finally:
+                    browser.close()
+
+            return {
+                "celebration": local_celebration,
+                "editorial_dark": local_editorial_dark,
+            }
+
+        def _run_narrow_pass(base_url: str) -> dict[str, Any]:
+            local_narrow: dict[str, dict[str, Any]] = {}
+            local_post_rollover: dict[str, Any] = {"routes": {}, "themes": {}}
+            club_connect_date = _get_embedded_puzzle_utc_date(
+                "club_connect", "games/club_connect.html"
+            )
+            post_rollover_clock_iso = (
+                f"{(date.fromisoformat(club_connect_date) + timedelta(days=1)).isoformat()}"
+                "T00:05:00Z"
+            )
+
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(**launch_kwargs)
+                try:
+                    # Pass 2: All routes at narrow (320x568) cold load for CLS, overflow, & clipping
+                    narrow_ctx = browser.new_context(
+                        viewport=NARROW_VIEWPORT,
+                        service_workers="block",
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        narrow_ctx.clock.install(time=embedded_puzzle_clock_iso)
+                        install_external_route_blocker(narrow_ctx)
+                        narrow_ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                        )
+                        narrow_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
+                        narrow_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                        narrow_page, narrow_guard = open_guarded_page(narrow_ctx)
+
+                        for route in ALL_ROUTES:
+                            narrow_guard.clear()
+                            rkind = route_fold_kind(route)
+                            narrow_page.goto(f"{base_url}{route}", wait_until="load")
+                            narrow_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
+                            if rkind != "content":
+                                narrow_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            narrow_cls = narrow_page.evaluate(_READ_CLS_JS)
+                            narrow_page.evaluate(_DISMISS_HTP_JS)
+                            narrow_metrics = narrow_page.evaluate(
+                                _MEASURE_MOBILE_JS,
+                                {
+                                    "routeKind": rkind,
+                                    "foldHeight": NARROW_VIEWPORT["height"],
+                                    "minTouchPx": min_touch_px,
+                                },
+                            )
+                            narrow_guard.assert_no_errors(f"narrow:{route}")
+                            local_narrow[route] = {
+                                "overflow_320_px": narrow_metrics["overflowPx"],
+                                "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
+                                "clipped_320_controls": narrow_metrics["clippedControls"],
+                                "below_fold_clipped_320_controls": narrow_metrics[
+                                    "belowFoldClippedControls"
+                                ],
+                                "cls_narrow": narrow_cls["cls"],
+                                "cls_narrow_sources": narrow_cls["sources"],
+                            }
+                    finally:
+                        narrow_ctx.close()
 
                     # Pass 6: Post-rollover (PUZZLE_DATE + 1 day @ 00:05:00Z) Club Connect fold,
                     # compact mobile bar footprint, touch targets, overflow, and 4-theme contrast
@@ -3010,69 +3073,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 finally:
                     browser.close()
 
-            return {
-                "celebration": local_celebration,
-                "editorial_dark": local_editorial_dark,
-                "post_rollover": local_post_rollover,
-            }
-
-        def _run_narrow_pass(base_url: str) -> dict[str, Any]:
-            local_narrow: dict[str, dict[str, Any]] = {}
-
-            with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(**launch_kwargs)
-                try:
-                    # Pass 2: All routes at narrow (320x568) cold load for CLS, overflow, & clipping
-                    narrow_ctx = browser.new_context(
-                        viewport=NARROW_VIEWPORT,
-                        service_workers="block",
-                        reduced_motion="reduce",
-                    )
-                    try:
-                        narrow_ctx.clock.install(time=embedded_puzzle_clock_iso)
-                        install_external_route_blocker(narrow_ctx)
-                        narrow_ctx.add_init_script(
-                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
-                        )
-                        narrow_ctx.add_init_script(f"({_INSTALL_CLS_OBSERVER_JS})();")
-                        narrow_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
-                        narrow_page, narrow_guard = open_guarded_page(narrow_ctx)
-
-                        for route in ALL_ROUTES:
-                            narrow_guard.clear()
-                            rkind = route_fold_kind(route)
-                            narrow_page.goto(f"{base_url}{route}", wait_until="load")
-                            narrow_page.evaluate(_WAIT_DEFERRED_STYLES_JS)
-                            if rkind != "content":
-                                narrow_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                            narrow_cls = narrow_page.evaluate(_READ_CLS_JS)
-                            narrow_page.evaluate(_DISMISS_HTP_JS)
-                            narrow_metrics = narrow_page.evaluate(
-                                _MEASURE_MOBILE_JS,
-                                {
-                                    "routeKind": rkind,
-                                    "foldHeight": NARROW_VIEWPORT["height"],
-                                    "minTouchPx": min_touch_px,
-                                },
-                            )
-                            narrow_guard.assert_no_errors(f"narrow:{route}")
-                            local_narrow[route] = {
-                                "overflow_320_px": narrow_metrics["overflowPx"],
-                                "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
-                                "clipped_320_controls": narrow_metrics["clippedControls"],
-                                "below_fold_clipped_320_controls": narrow_metrics[
-                                    "belowFoldClippedControls"
-                                ],
-                                "cls_narrow": narrow_cls["cls"],
-                                "cls_narrow_sources": narrow_cls["sources"],
-                            }
-                    finally:
-                        narrow_ctx.close()
-                finally:
-                    browser.close()
-
-            return {"narrow": local_narrow}
+            return {"narrow": local_narrow, "post_rollover": local_post_rollover}
 
         def _run_desktop_pass(base_url: str) -> dict[str, Any]:
             local_desktop_cls: dict[str, dict[str, Any]] = {}
@@ -3131,26 +3132,26 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             mobile_future = executor.submit(_run_mobile_pass, server.base_url)
             narrow_future = executor.submit(_run_narrow_pass, server.base_url)
             desktop_future = executor.submit(_run_desktop_pass, server.base_url)
-            overlays_future = executor.submit(_run_overlays_and_theme_passes, server.base_url)
+            overlay_theme_future = executor.submit(_run_overlay_and_theme_passes, server.base_url)
             mobile_result = mobile_future.result()
             narrow_result = narrow_future.result()
             desktop_result = desktop_future.result()
-            overlays_result = overlays_future.result()
+            overlay_theme_result = overlay_theme_future.result()
 
         routes_data.update(mobile_result["routes"])
         for route, narrow_fields in narrow_result["narrow"].items():
             routes_data[route].update(narrow_fields)
-        post_rollover_data = overlays_result["post_rollover"]
+        post_rollover_data = narrow_result["post_rollover"]
         for route, cls_fields in desktop_result["desktop_cls"].items():
             routes_data[route]["cls_desktop"] = cls_fields["cls_desktop"]
             routes_data[route]["cls_desktop_sources"] = cls_fields["cls_desktop_sources"]
         editorial_data["default"].update(mobile_result["editorial_default"])
-        editorial_data["dark"].update(overlays_result["editorial_dark"])
+        editorial_data["dark"].update(overlay_theme_result["editorial_dark"])
         for route, shot_entry in mobile_result["screenshots"].items():
             screenshot_manifest[route] = dict(shot_entry)
         for route, desktop_shot in desktop_result["desktop_screenshots"].items():
             screenshot_manifest.setdefault(route, {})["desktop"] = desktop_shot
-        default_motion_celebration = overlays_result["celebration"]
+        default_motion_celebration = overlay_theme_result["celebration"]
 
         elapsed_seconds = round(time.monotonic() - started, 2)
         cls.audit_report = {
@@ -3217,12 +3218,10 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         self.assertEqual(
             self.audit_report["non_core_route_count"], len(NON_CORE_REPRESENTATIVE_ROUTES)
         )
-        # Budget accounts for 71 routes x 3 cold-load passes + screenshots + overlay/theme/rollover
-        # passes running concurrently with 3 sibling Playwright suites in the gameplay-e2e shard.
         self.assertLessEqual(
             self.audit_report["elapsed_seconds"],
-            180.0,
-            f"Visual rubric audit took {self.audit_report['elapsed_seconds']}s (budget <= 180s)",
+            120.0,
+            f"Visual rubric audit took {self.audit_report['elapsed_seconds']}s (budget <= 120s)",
         )
 
     def test_zero_horizontal_overflow_mobile_viewports(self) -> None:
