@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import json
 import re
 import sys
@@ -271,6 +272,158 @@ class TestEntityMicroTriviaAndHonoursHubs(unittest.TestCase):
         self.assertIsNotNone(rodri_es)
         self.assertIn("Ballon d&#x27;Or · World Cup · UCL", rodri_en.group(0))
         self.assertIn("Balón de Oro · Mundial · UCL", rodri_es.group(0))
+
+    def test_honours_hubs_dom_html_budgets_and_progressive_shards(self) -> None:
+        """All 4 UCL & World Cup hubs stay <100 KiB HTML, <1,000 DOM elements, <=50 initial rows, and emit valid <100 KiB JSON shards."""
+
+        class _HonoursDomInspector(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__()
+                self.total_elements = 0
+                self.tbody_row_counts: list[int] = []
+                self.honours_tbody_rows = 0
+                self.honours_src: str | None = None
+                self._in_tbody = False
+                self._in_honours_tbody = False
+                self._current_tbody_rows = 0
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                self.total_elements += 1
+                attr_map = dict(attrs)
+                if tag == "tbody":
+                    self._in_tbody = True
+                    self._current_tbody_rows = 0
+                    if "data-honours-tbody" in attr_map:
+                        self._in_honours_tbody = True
+                        self.honours_src = attr_map.get("data-honours-src")
+                elif tag == "tr" and self._in_tbody:
+                    self._current_tbody_rows += 1
+                    if self._in_honours_tbody:
+                        self.honours_tbody_rows += 1
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag == "tbody" and self._in_tbody:
+                    self.tbody_row_counts.append(self._current_tbody_rows)
+                    self._in_tbody = False
+                    self._in_honours_tbody = False
+
+        progressive_hubs = (
+            (
+                "awards/champions-league-winners/index.html",
+                "/awards/data/ucl-winners.json",
+                "Show 50 more",
+            ),
+            (
+                "es/premios/ganadores-champions-league/index.html",
+                "/awards/data/ucl-winners.json",
+                "Mostrar 50 más",
+            ),
+            (
+                "awards/world-cup-winners/index.html",
+                "/awards/data/world-cup-winners.json",
+                "Show 50 more",
+            ),
+            (
+                "es/premios/ganadores-mundial/index.html",
+                "/awards/data/world-cup-winners.json",
+                "Mostrar 50 más",
+            ),
+        )
+
+        for rel_path, expected_src, expected_load_more in progressive_hubs:
+            fpath = REPO_ROOT / rel_path
+            self.assertTrue(fpath.is_file(), f"Missing honours hub: {rel_path}")
+            raw_bytes = fpath.stat().st_size
+            self.assertLess(
+                raw_bytes,
+                100 * 1024,
+                f"{rel_path} exceeded 100 KiB HTML budget ({raw_bytes} bytes)",
+            )
+            html = fpath.read_text(encoding="utf-8")
+            inspector = _HonoursDomInspector()
+            inspector.feed(html)
+
+            self.assertLess(
+                inspector.total_elements,
+                1000,
+                f"{rel_path} exceeded 1,000 DOM element budget ({inspector.total_elements})",
+            )
+            self.assertEqual(
+                inspector.honours_tbody_rows,
+                50,
+                f"{rel_path} must render exactly 50 initial honours rows, got {inspector.honours_tbody_rows}",
+            )
+            for count in inspector.tbody_row_counts:
+                self.assertLessEqual(
+                    count,
+                    60,
+                    f"{rel_path} has a <tbody> exceeding 60 direct rows ({count})",
+                )
+            self.assertEqual(inspector.honours_src, expected_src)
+            self.assertIn(expected_load_more, html, f"{rel_path} missing localized Load More CTA")
+            self.assertIn('class="fa-honours-table-wrap"', html)
+            self.assertIn('data-honours-load-more="', html)
+
+            # No internal filenames or QID jargon in user-facing copy or FAQs
+            self.assertNotIn(
+                "honours_registry.json", html, f"{rel_path} leaked honours_registry.json"
+            )
+            self.assertNotIn("Wikidata QIDs", html, f"{rel_path} leaked Wikidata QIDs jargon")
+            faq_text = " ".join(
+                json.dumps(n, ensure_ascii=False)
+                for n in _extract_jsonld_nodes(html)
+                if n.get("@type") == "FAQPage"
+            )
+            self.assertNotIn("awards/data/", faq_text, f"{rel_path} leaked shard path in FAQPage")
+
+        # Validate both compact canonical JSON shards and combined < 100 KiB budget
+        shard_specs = (
+            ("awards/data/ucl-winners.json", 525),
+            ("awards/data/world-cup-winners.json", 249),
+        )
+        combined_shard_bytes = 0
+        for shard_rel, expected_count in shard_specs:
+            shard_path = REPO_ROOT / shard_rel
+            self.assertTrue(shard_path.is_file(), f"Missing honours JSON shard: {shard_rel}")
+            combined_shard_bytes += shard_path.stat().st_size
+            payload = json.loads(shard_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload.get("v"), 1)
+            self.assertEqual(payload.get("count"), expected_count)
+            items = payload.get("items", [])
+            self.assertEqual(len(items), expected_count)
+            sample = items[0]
+            self.assertTrue(sample.get("n"))
+            self.assertTrue(sample.get("nat"))
+            self.assertTrue(sample.get("natEs"))
+            self.assertIsInstance(sample.get("c"), list)
+            self.assertIsInstance(sample.get("h"), str)
+
+        self.assertLess(
+            combined_shard_bytes,
+            100 * 1024,
+            f"Combined honours JSON shards exceeded 100 KiB ({combined_shard_bytes} bytes)",
+        )
+
+        # Verify firebase.json sets Cache-Control for /awards/data/*.json after /awards/**
+        fb = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
+        headers_rules = fb["hosting"]["headers"]
+        awards_idx = next(
+            (i for i, r in enumerate(headers_rules) if r.get("source") == "/awards/**"), -1
+        )
+        data_idx = next(
+            (i for i, r in enumerate(headers_rules) if r.get("source") == "/awards/data/*.json"),
+            -1,
+        )
+        self.assertGreater(data_idx, awards_idx, "/awards/data/*.json rule must follow /awards/**")
+        data_cc = {h["key"]: h["value"] for h in headers_rules[data_idx]["headers"]}.get(
+            "Cache-Control"
+        )
+        self.assertEqual(data_cc, "public, max-age=3600, stale-while-revalidate=86400")
+
+        # Verify Ballon d'Or hubs remain unaltered and healthy
+        for bdo_rel in ("awards/ballon-dor/index.html", "es/premios/balon-de-oro/index.html"):
+            bdo_html = (REPO_ROOT / bdo_rel).read_text(encoding="utf-8")
+            self.assertNotIn("data-honours-src", bdo_html)
 
 
 if __name__ == "__main__":
