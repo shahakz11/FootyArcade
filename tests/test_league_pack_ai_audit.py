@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -390,6 +392,459 @@ class TestLeaguePackAiAuditSampling(unittest.TestCase):
                 resolved,
                 ["Player Ten", "Player Fifteen", "Player OneFifteen", "Pelé", "Legacy Star"],
             )
+
+
+class TestLeaguePackReviewSyncAndPatching(unittest.TestCase):
+    """Regression tests for league-pack Puzzle Review sync, 12-mode patching, rollback, and manifest stamping."""
+
+    def _copy_mode_fixture(self, tmpdir, slug, mode):
+        src_dir = REPO_ROOT / "games" / "league-packs" / slug / mode
+        packs_root = Path(tmpdir) / "league-packs"
+        pools_root = Path(tmpdir) / "pools"
+        dst_dir = packs_root / slug / mode
+        shutil.copytree(src_dir, dst_dir)
+        pools_root.mkdir(parents=True, exist_ok=True)
+        if mode == "player_chain":
+            src_pools = REPO_ROOT / "games" / "league-packs" / "_pools"
+            dst_pools = packs_root / "_pools"
+            dst_pools.mkdir(parents=True, exist_ok=True)
+            manifest = json.loads((dst_dir / "index.json").read_text(encoding="utf-8"))
+            for pool_id in (manifest.get("pools") or {}).keys():
+                src_pool = src_pools / f"{pool_id}.json"
+                if src_pool.is_file():
+                    shutil.copy2(src_pool, dst_pools / f"{pool_id}.json")
+                    p_obj = json.loads(src_pool.read_text(encoding="utf-8"))
+                    n_id = (p_obj.get("valid_names_pool") or {}).get("id")
+                    if n_id:
+                        src_np = REPO_ROOT / "games" / "pools" / f"{n_id}.json"
+                        if src_np.is_file():
+                            shutil.copy2(src_np, pools_root / f"{n_id}.json")
+        return packs_root, pools_root, dst_dir
+
+    def test_apply_approved_review_to_league_pack_all_12_modes(self):
+        """Approved reviews patch chunk JSON and recompute index.json hashes across all 12 LEAGUE_PACK_GAME_MODES."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for mode in vdp.LEAGUE_PACK_GAME_MODES:
+                mode_tmp = Path(tmpdir) / mode
+                packs_root, pools_root, dst_dir = self._copy_mode_fixture(
+                    mode_tmp, "premier-league", mode
+                )
+                c0_path = dst_dir / "c0.json"
+                manifest_path = dst_dir / "index.json"
+                orig_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                c0 = json.loads(c0_path.read_text(encoding="utf-8"))
+                puzzle = c0["puzzles"][0]
+                raw_id = str(puzzle.get("id") or puzzle.get("puzzle_num"))
+                lp_id = f"league:premier-league:{raw_id}"
+                pdata = puzzle["data"]
+
+                if mode == "top_transfers":
+                    tr0 = pdata["transfers"][0]
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "transfer_fee",
+                        "current": str(tr0["transfer_fee"]),
+                        "correct": str(int(float(tr0["transfer_fee"]) + 1000000)),
+                    }
+                elif mode == "transfer_destination":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "accepted_clubs (Step 1)",
+                        "current": "",
+                        "correct": "Arsenal",
+                    }
+                elif mode == "top_scorers":
+                    sc0 = pdata["scorers"][0]
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "goals",
+                        "current": str(sc0["goals"]),
+                        "correct": str(int(sc0["goals"]) + 1),
+                    }
+                elif mode == "club_connect":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "accepted_clubs",
+                        "current": "",
+                        "correct": "Arsenal",
+                    }
+                elif mode == "player_chain":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "valid_players (Step 1)",
+                        "current": "Missing from Step 1",
+                        "correct": "Cristiano Ronaldo",
+                    }
+                elif mode == "passport_fc":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "valid_players (Step 1)",
+                        "current": "Missing from Step 1",
+                        "correct": "Lionel Messi",
+                    }
+                elif mode == "anyone_but":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "answers (Table 1)",
+                        "current": "Missing from Table 1",
+                        "correct": "Lionel Messi",
+                    }
+                elif mode == "played_with":
+                    st0 = pdata["steps"][0]
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "appearances_together (Step 1)",
+                        "current": str(st0["appearances_together"]),
+                        "correct": str(int(st0["appearances_together"]) + 1),
+                    }
+                elif mode == "this_and_that":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "statement_a",
+                        "current": pdata["statement_a"],
+                        "correct": pdata["statement_a"] + " FC",
+                    }
+                elif mode == "linem_up":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "stadium",
+                        "current": pdata["stadium"],
+                        "correct": pdata["stadium"] + " Arena",
+                    }
+                elif mode == "teammates":
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": "position",
+                        "current": pdata["main_player"]["position"],
+                        "correct": "Midfield",
+                    }
+                elif mode == "more_or_less":
+                    n0 = pdata["chain"][0]
+                    item = {
+                        "gameId": mode,
+                        "puzzleId": lp_id,
+                        "field": f"{n0['stat_key']} (Step 1)",
+                        "current": str(n0["stat_value"]),
+                        "correct": str(int(n0["stat_value"]) + 1),
+                    }
+                else:
+                    self.fail(f"Unhandled mode {mode}")
+
+                ok, msg = vdp.apply_approved_review_to_league_pack(
+                    item,
+                    league_packs_root=str(packs_root),
+                    name_pools_dir=str(pools_root),
+                )
+                self.assertTrue(ok, f"Mode {mode} failed: {msg}")
+                self.assertIn("Updated", msg)
+
+                new_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertNotEqual(
+                    new_manifest["chunks"][0],
+                    orig_manifest["chunks"][0],
+                    f"Chunk hash should change for {mode}",
+                )
+                self.assertNotEqual(
+                    new_manifest["version"],
+                    orig_manifest["version"],
+                    f"Manifest version should change for {mode}",
+                )
+
+                # For player_chain, verify shared _pools and games/pools files were created and referenced
+                if mode == "player_chain":
+                    patched_c0 = json.loads(c0_path.read_text(encoding="utf-8"))
+                    new_pool_ref = patched_c0["puzzles"][0]["data"]["steps"][0][
+                        "valid_players_pool"
+                    ]
+                    self.assertTrue(
+                        (packs_root / "_pools" / f"{new_pool_ref['id']}.json").is_file()
+                    )
+                    self.assertEqual(new_manifest["puzzle_pools"][0], new_pool_ref["id"])
+                    self.assertEqual(new_manifest["pools"][new_pool_ref["id"]], new_pool_ref["v"])
+                    pool_obj = json.loads(
+                        (packs_root / "_pools" / f"{new_pool_ref['id']}.json").read_text(
+                            encoding="utf-8"
+                        )
+                    )
+                    np_id = pool_obj["valid_names_pool"]["id"]
+                    self.assertTrue((pools_root / f"{np_id}.json").is_file())
+                    names_list = json.loads(
+                        (pools_root / f"{np_id}.json").read_text(encoding="utf-8")
+                    )
+                    self.assertIn("Cristiano Ronaldo", names_list)
+
+                # Re-running validation directly must return zero errors
+                val_errors = vdp.validate_patched_league_pack_entry(
+                    mode,
+                    "premier-league",
+                    raw_id,
+                    str(c0_path),
+                    str(manifest_path),
+                    0,
+                    0,
+                    0,
+                    league_packs_root=str(packs_root),
+                    name_pools_dir=str(pools_root),
+                    skip_override_player_check=True,
+                )
+                self.assertEqual(val_errors, [], f"Validation errors for {mode}: {val_errors}")
+
+    def test_apply_approved_review_to_league_pack_rolls_back_atomically_on_validation_failure(self):
+        """Invalid replacements that fail deterministic validation roll back chunk and manifest bytes."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1) Non-positive transfer fee in top_transfers
+            t_dir = Path(tmpdir) / "tt"
+            packs_root, pools_root, dst_dir = self._copy_mode_fixture(
+                t_dir, "premier-league", "top_transfers"
+            )
+            c0_path = dst_dir / "c0.json"
+            manifest_path = dst_dir / "index.json"
+            orig_c0_bytes = c0_path.read_bytes()
+            orig_manifest_bytes = manifest_path.read_bytes()
+
+            c0 = json.loads(orig_c0_bytes.decode("utf-8"))
+            raw_id = str(c0["puzzles"][0]["id"])
+            tr0 = c0["puzzles"][0]["data"]["transfers"][0]
+            ok, msg = vdp.apply_approved_review_to_league_pack(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": f"league:premier-league:{raw_id}",
+                    "field": "transfer_fee",
+                    "current": str(tr0["transfer_fee"]),
+                    "correct": "-500",
+                },
+                league_packs_root=str(packs_root),
+                name_pools_dir=str(pools_root),
+            )
+            self.assertFalse(ok)
+            self.assertIn("rolled back", msg.lower())
+            self.assertEqual(c0_path.read_bytes(), orig_c0_bytes)
+            self.assertEqual(manifest_path.read_bytes(), orig_manifest_bytes)
+
+            # 2) Excluded player injected into anyone_but answers
+            ab_dir = Path(tmpdir) / "ab"
+            ab_packs, ab_pools, ab_dst = self._copy_mode_fixture(
+                ab_dir, "premier-league", "anyone_but"
+            )
+            ab_c0_path = ab_dst / "c0.json"
+            ab_manifest_path = ab_dst / "index.json"
+            orig_ab_c0 = ab_c0_path.read_bytes()
+            orig_ab_manifest = ab_manifest_path.read_bytes()
+            ab_c0 = json.loads(orig_ab_c0.decode("utf-8"))
+            ab_raw_id = str(ab_c0["puzzles"][0]["id"])
+            excluded_name = ab_c0["puzzles"][0]["data"]["excluded_player"]
+
+            ok_ab, msg_ab = vdp.apply_approved_review_to_league_pack(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": f"league:premier-league:{ab_raw_id}",
+                    "field": "answers (Table 1)",
+                    "current": "Missing from Table 1",
+                    "correct": excluded_name,
+                },
+                league_packs_root=str(ab_packs),
+                name_pools_dir=str(ab_pools),
+            )
+            self.assertFalse(ok_ab)
+            self.assertIn("rolled back", msg_ab.lower())
+            self.assertEqual(ab_c0_path.read_bytes(), orig_ab_c0)
+            self.assertEqual(ab_manifest_path.read_bytes(), orig_ab_manifest)
+
+    def test_apply_approved_review_to_league_pack_rejects_invalid_inputs_before_writing(self):
+        cases = [
+            (
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "league:unknown-slug:arsenal-2025-26",
+                    "field": "goals",
+                    "current": "10",
+                    "correct": "11",
+                },
+                "Unknown league slug",
+            ),
+            (
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "league:premier-league:premier-league-2025-26",
+                    "field": "totally_unknown_field",
+                    "current": "10",
+                    "correct": "11",
+                },
+                "Unknown field",
+            ),
+            (
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "league:premier-league:premier-league-2025-26",
+                    "field": "goals",
+                    "current": "10",
+                    "correct": "   ",
+                },
+                "Empty replacement",
+            ),
+            (
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "arsenal-2025-26",
+                    "field": "goals",
+                    "current": "10",
+                    "correct": "11",
+                },
+                "Invalid League Mode puzzleId",
+            ),
+        ]
+        for item, expected_err in cases:
+            ok, msg = vdp.apply_approved_review_to_league_pack(item)
+            self.assertFalse(ok, f"Expected failure for {item}")
+            self.assertIn(expected_err, msg)
+
+    def test_sync_approved_reviews_routes_mixed_daily_and_league_pack_batch(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            manifest_path = Path(tmpdir) / "applied_reviews.json"
+            approved_rows = [
+                {
+                    "rowIndex": 2,
+                    "gameId": "top_scorers",
+                    "puzzleId": "league:premier-league:arsenal-2025-26",
+                    "puzzleNum": None,
+                    "field": "goals",
+                    "current": "18",
+                    "correct": "19",
+                },
+                {
+                    "rowIndex": 3,
+                    "gameId": "anyone_but",
+                    "puzzleId": "7",
+                    "puzzleNum": 7,
+                    "field": "answers (Table 1)",
+                    "current": "Missing from Table 1",
+                    "correct": "Kevin De Bruyne",
+                },
+                {
+                    "rowIndex": 4,
+                    "gameId": "top_scorers",
+                    "puzzleId": "unscoped-bad-id",
+                    "puzzleNum": None,
+                    "field": "goals",
+                    "current": "10",
+                    "correct": "11",
+                },
+            ]
+            with (
+                patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-token"}, clear=False),
+                patch.object(
+                    vdp,
+                    "post_gas_json",
+                    return_value={"status": "success", "approved": approved_rows},
+                ),
+                patch.object(
+                    vdp,
+                    "apply_approved_review_to_league_pack",
+                    return_value=(
+                        True,
+                        "Updated c0.json [top_scorers league:premier-league:arsenal-2025-26] goals",
+                    ),
+                ) as mock_lp,
+                patch.object(
+                    vdp,
+                    "apply_approved_review_to_csv",
+                    side_effect=lambda item, **_kw: (
+                        (True, "Updated daily_anyone_but_games.csv [anyone_but #7] answers")
+                        if item.get("puzzleNum") == 7
+                        else (False, f"Invalid puzzleNum '{item.get('puzzleNum')}'")
+                    ),
+                ) as mock_csv,
+                patch.object(vdp, "mark_review_applied", return_value=True) as mock_mark,
+            ):
+                applied = vdp.sync_approved_reviews(
+                    recompile=False,
+                    mark_applied=False,
+                    manifest_path=str(manifest_path),
+                )
+
+            self.assertEqual(applied, 2)
+            mock_lp.assert_called_once()
+            self.assertEqual(mock_csv.call_count, 2)
+            mock_mark.assert_not_called()
+
+            written = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(written), 2)
+            self.assertEqual(written[0]["puzzleId"], "league:premier-league:arsenal-2025-26")
+            self.assertIsNone(written[0]["puzzleNum"])
+            self.assertEqual(written[1]["puzzleId"], "7")
+            self.assertEqual(written[1]["puzzleNum"], 7)
+
+    def test_pr_body_manifest_extraction_and_mark_reviews_applied_mixed_ids(self):
+        raw_manifest = [
+            {
+                "rowIndex": 2,
+                "gameId": "top_scorers",
+                "puzzleId": "league:premier-league:arsenal-2025-26",
+                "puzzleNum": None,
+                "field": "goals",
+                "correct": "19",
+            },
+            {
+                "rowIndex": 3,
+                "gameId": "anyone_but",
+                "puzzleId": "7",
+                "puzzleNum": 7,
+                "field": "answers (Table 1)",
+                "correct": "Kevin De Bruyne",
+            },
+            {
+                "rowIndex": 4,
+                "gameId": "top_scorers",
+                "puzzleId": "unscoped-invalid-id",
+                "puzzleNum": None,
+                "field": "goals",
+                "correct": "99",
+            },
+        ]
+        pr_body = (
+            "Summary\n<!-- REVIEW_SYNC_MANIFEST_START\n"
+            + json.dumps(raw_manifest)
+            + "\nREVIEW_SYNC_MANIFEST_END -->\n"
+        )
+        extracted = vdp.extract_applied_reviews_manifest_from_pr_body(pr_body)
+        self.assertEqual(len(extracted), 2)
+        self.assertEqual(extracted[0]["puzzleId"], "league:premier-league:arsenal-2025-26")
+        self.assertIsNone(extracted[0]["puzzleNum"])
+        self.assertEqual(extracted[1]["puzzleId"], "7")
+        self.assertEqual(extracted[1]["puzzleNum"], 7)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            m_path = Path(tmpdir) / "applied_reviews.json"
+            m_path.write_text(json.dumps(extracted), encoding="utf-8")
+            with patch.object(vdp, "mark_review_applied", return_value=True) as mock_mark:
+                marked, failed = vdp.mark_reviews_applied_from_manifest(
+                    str(m_path), require_non_empty=True
+                )
+            self.assertEqual((marked, failed), (2, 0))
+            self.assertEqual(mock_mark.call_count, 2)
+            mock_mark.assert_any_call(
+                2,
+                "top_scorers",
+                None,
+                puzzle_id="league:premier-league:arsenal-2025-26",
+            )
+            mock_mark.assert_any_call(3, "anyone_but", 7)
+
+    def test_sync_approved_overrides_workflow_formats_review_puzzle_id(self):
+        wf_path = REPO_ROOT / ".github" / "workflows" / "sync_approved_overrides.yml"
+        wf_text = wf_path.read_text(encoding="utf-8")
+        self.assertIn('entry.get("puzzleId") or entry.get("puzzleNum")', wf_text)
 
 
 if __name__ == "__main__":
