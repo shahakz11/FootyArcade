@@ -486,6 +486,8 @@ _LEAGUE_SLUG_TO_MEMBERSHIP_COMP: dict[str, str] = {
     "ligue-1": "FR1",
     "champions-league": "CL",
     "europa-league": "EL",
+    "brasileirao": "BRA1",
+    "copa-libertadores": "CLI",
 }
 
 # Minimum Europa League season share (EL / (CL + EL)) required for a club to be
@@ -2710,7 +2712,10 @@ def build_all_league_pack_files(
         else get_canonical_player_resolver(root_dir=root_dir)
     )
     club_index = fetch_daily._get_club_catalog_index()
-    league_configs = build_content_hubs.LEAGUE_CONFIGS
+    league_configs = [
+        *build_content_hubs.LEAGUE_CONFIGS,
+        *build_content_hubs.LATAM_LEAGUE_CONFIGS,
+    ]
     alias_map = _build_expanded_alias_map(root_dir)
     league_matchers = _build_league_club_matchers(root_dir, league_configs, alias_map)
 
@@ -2794,7 +2799,7 @@ def build_all_league_pack_files(
             }
 
         for game_id, raw_puzzles in mode_map.items():
-            if game_id == "linem_up" and not raw_puzzles:
+            if not raw_puzzles:
                 continue
             for entry in raw_puzzles:
                 if isinstance(entry, dict):
@@ -2880,7 +2885,10 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
     # Remove stale legacy monolithic files and recreate pack / pool directories cleanly
     from scripts import build_content_hubs
 
-    for cfg in build_content_hubs.LEAGUE_CONFIGS:
+    for cfg in (
+        *build_content_hubs.LEAGUE_CONFIGS,
+        *build_content_hubs.LATAM_LEAGUE_CONFIGS,
+    ):
         league_dir = os.path.join(out_root, cfg["slug"])
         os.makedirs(league_dir, exist_ok=True)
         for existing_name in os.listdir(league_dir):

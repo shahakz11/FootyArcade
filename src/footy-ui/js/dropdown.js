@@ -667,36 +667,23 @@ export function FootyDropdown(cfg) {
     const tier3 = [];
     const tier4 = [];
 
-    const unpackItem = (item, rank) => {
-      const obj = isObj(item);
-      if (obj && !item._fi) item = indexItem(item, rank);
-      const rawLabel = obj ? item._rl : getItemLabel(item);
-      const normCleanLabel = obj ? item._nc : normalizeStr(rawLabel);
-      return [
-        item,
-        obj,
-        rawLabel,
-        normCleanLabel,
-        obj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [],
-        obj ? item._a : null,
-        obj && typeof item._r === 'number' ? item._r : rank,
-      ];
+    const matchTier = (norm, ws) => {
+      if (norm === normQ) return 1;
+      let pre = norm.startsWith(normQ);
+      for (let w = 0; w < ws.length; w++) {
+        if (ws[w] === normQ) return 1;
+        if (!pre && ws[w].startsWith(normQ)) pre = true;
+      }
+      return pre ? 2 : norm.includes(normQ) ? 3 : 99;
     };
 
     function evaluateItem(item, rank) {
-      const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(item, rank);
-      const normLabel = obj ? it._nl : normCleanLabel;
+      const obj = isObj(item);
+      if (obj && !item._fi) item = indexItem(item, rank);
+      const nc = obj ? item._nc : normalizeStr(getItemLabel(item));
+      const nl = obj ? item._nl : nc;
+      const aliases = obj ? item._a : null;
 
-      const matchTier = (norm, ws) =>
-        norm === normQ || ws.indexOf(normQ) !== -1
-          ? 1
-          : norm.startsWith(normQ) || ws.some((w) => w.startsWith(normQ))
-            ? 2
-            : norm.includes(normQ)
-              ? 3
-              : 99;
-
-      let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
       let matchedAlias = null;
       let bestAliasTier = 99;
 
@@ -704,30 +691,33 @@ export function FootyDropdown(cfg) {
         for (let j = 0; j < aliases.length; j++) {
           const al = aliases[j];
           const t = matchTier(al.norm, al.words);
-          if (t < 99) {
-            matches = true;
-            if (t < bestAliasTier) {
-              bestAliasTier = t;
-              matchedAlias = al.raw;
-            }
+          if (t < bestAliasTier) {
+            bestAliasTier = t;
+            matchedAlias = al.raw;
           }
         }
       }
 
-      if (!matches && cfg.filterFn) matches = cfg.filterFn(it, query);
-      if (!matches) return;
+      if (
+        bestAliasTier === 99 &&
+        !nc.includes(normQ) &&
+        (nl === nc || !nl.includes(normQ)) &&
+        !(cfg.filterFn && cfg.filterFn(item, query))
+      ) {
+        return;
+      }
 
-      const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-      const entry = {
-        item: it,
-        v: obj ? it._v : 0,
-        n: normCleanLabel.length,
-        r: itemRank,
-        nl: normCleanLabel,
-        l: rawLabel,
+      const words = obj ? item._w : nc ? nc.split(' ') : [];
+      const tier = Math.min(matchTier(nc, words), bestAliasTier);
+      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
+        item,
+        v: obj ? item._v : 0,
+        n: nc.length,
+        r: obj && typeof item._r === 'number' ? item._r : rank,
+        nl: nc,
+        l: obj ? item._rl : getItemLabel(item),
         ma: matchedAlias,
-      };
-      (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
+      });
     }
 
     const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
@@ -844,10 +834,11 @@ export function FootyDropdown(cfg) {
 
       const evalFuzzyItem = (item, rank) => {
         if (!item || matchedItemsSet.has(item)) return;
-        const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
-          item,
-          rank
-        );
+        const obj = isObj(item);
+        if (obj && !item._fi) item = indexItem(item, rank);
+        const nc = obj ? item._nc : normalizeStr(getItemLabel(item));
+        const words = obj ? item._w : nc ? nc.split(' ') : [];
+        const aliases = obj ? item._a : null;
 
         let bestDist = maxDist + 1;
         let matchedAlias = null;
@@ -864,7 +855,7 @@ export function FootyDropdown(cfg) {
           for (let w = 0; w < listW.length && bestDist > 1; w++) tryWord(listW[w], aliasRaw);
         };
 
-        tryWord(normCleanLabel);
+        tryWord(nc);
         tryWords(words);
         if (bestDist > 1 && aliases) {
           for (let j = 0; j < aliases.length && bestDist > 1; j++) {
@@ -875,15 +866,15 @@ export function FootyDropdown(cfg) {
         }
 
         if (bestDist <= maxDist) {
-          matchedItemsSet.add(it);
+          matchedItemsSet.add(item);
           tier4.push({
-            item: it,
+            item,
             ed: bestDist,
-            v: obj ? it._v : 0,
-            n: normCleanLabel.length,
-            r: itemRank,
-            nl: normCleanLabel,
-            l: rawLabel,
+            v: obj ? item._v : 0,
+            n: nc.length,
+            r: obj && typeof item._r === 'number' ? item._r : rank,
+            nl: nc,
+            l: obj ? item._rl : getItemLabel(item),
             ma: matchedAlias,
           });
         }
