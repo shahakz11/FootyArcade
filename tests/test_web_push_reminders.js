@@ -58,6 +58,8 @@ const VALID_TEST_AUTH = makeValidAuth(22);
 
 function createMockD1() {
   const rows = new Map();
+  const selectQueries = [];
+  const batchCalls = [];
   const metrics = {
     reads: 0,
     writes: 0,
@@ -210,6 +212,7 @@ function createMockD1() {
         norm
       )
     ) {
+      selectQueries.push({ sql: norm, params: [...params] });
       const [nowIso, limit] = params;
       const eligible = Array.from(rows.values())
         .map((r) => ({
@@ -234,6 +237,8 @@ function createMockD1() {
 
   return {
     rows,
+    selectQueries,
+    batchCalls,
     metrics,
     prepare(sql) {
       return {
@@ -255,6 +260,7 @@ function createMockD1() {
       };
     },
     async batch(statements) {
+      batchCalls.push(statements.length);
       const results = [];
       for (const stmt of statements) {
         results.push(await stmt.run());
@@ -1843,7 +1849,7 @@ async function runTests() {
     assert.strictEqual(db.rows.size, 1);
   });
 
-  await test('Cloudflare Worker batches 100 due subscriptions at <= 40 per tick (< 50 subrequests) and drains across ticks', async () => {
+  await test('Cloudflare Worker batches 100 due subscriptions at <= 20 per tick (< 50 subrequests) and drains across ticks', async () => {
     const workerUrl = pathToFileURL(
       path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
     ).href;
@@ -1870,6 +1876,8 @@ async function runTests() {
         time_zone: 'UTC',
         locale: i % 3 === 0 ? 'pt' : i % 3 === 1 ? 'es' : 'en',
         last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
         updated_at: `2026-12-26T00:00:${String(i % 60).padStart(2, '0')}.${String(i).padStart(3, '0')}Z`,
       });
     }
@@ -1884,31 +1892,34 @@ async function runTests() {
           return { ok: true, status: 201 };
         },
       });
-      assert.ok(subrequests <= 40, `Tick ${isoTime} exceeded 40 dispatches: ${subrequests}`);
+      assert.ok(
+        subrequests <= worker.MAX_DISPATCHES_PER_TICK,
+        `Tick ${isoTime} exceeded ${worker.MAX_DISPATCHES_PER_TICK} dispatches: ${subrequests}`
+      );
       assert.ok(subrequests < 50, `Tick ${isoTime} must stay under 50 subrequests: ${subrequests}`);
       return { stats, subrequests };
     };
 
-    const t1 = await runTick('2026-12-27T09:00:00Z');
-    assert.strictEqual(t1.stats.sent, 40);
-    assert.strictEqual(t1.subrequests, 40);
+    for (const isoTime of [
+      '2026-12-27T09:00:00Z',
+      '2026-12-27T09:15:00Z',
+      '2026-12-27T09:30:00Z',
+      '2026-12-27T09:45:00Z',
+      '2026-12-27T10:00:00Z',
+    ]) {
+      const tick = await runTick(isoTime);
+      assert.strictEqual(tick.stats.sent, 20);
+      assert.strictEqual(tick.subrequests, 20);
+    }
 
-    const t2 = await runTick('2026-12-27T09:05:00Z');
-    assert.strictEqual(t2.stats.sent, 40);
-    assert.strictEqual(t2.subrequests, 40);
-
-    const t3 = await runTick('2026-12-27T09:10:00Z');
-    assert.strictEqual(t3.stats.sent, 20);
-    assert.strictEqual(t3.subrequests, 20);
-
-    const t4 = await runTick('2026-12-27T09:15:00Z');
-    assert.strictEqual(t4.stats.sent, 0);
-    assert.strictEqual(t4.subrequests, 0);
+    const tDone = await runTick('2026-12-27T10:15:00Z');
+    assert.strictEqual(tDone.stats.sent, 0);
+    assert.strictEqual(tDone.subrequests, 0);
 
     assert.strictEqual(
       deliveredEndpoints.size,
       100,
-      'All 100 unique subscribers must be drained across ticks within the catch-up window'
+      'All 100 unique subscribers must be drained across ticks within the 90-minute catch-up window'
     );
   });
 
@@ -3202,7 +3213,7 @@ async function runTests() {
       '/api/push/played must advance next_due_at to the next UTC puzzle day'
     );
 
-    // handleScheduled on 2026-12-28 skips the row without even scanning it
+    // handleScheduled on 2026-12-28 skips the row without even scanning it via next_due_at index
     let sendCalls = 0;
     const statsSuppressed = await worker.handleScheduled(
       { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
@@ -3221,6 +3232,25 @@ async function runTests() {
     );
     assert.strictEqual(statsSuppressed.sent, 0);
     assert.strictEqual(sendCalls, 0);
+
+    // Stale next_due_at row with matching last_played_utc_date is still suppressed in-worker
+    db.rows.get(hash).time = '00:00';
+    db.rows.get(hash).next_due_at = '2026-12-28T00:00:00.000Z';
+    const statsRolloverSuppressed = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T00:05:00Z') },
+      env,
+      {
+        sendPush: async () => {
+          sendCalls += 1;
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+    assert.strictEqual(statsRolloverSuppressed.suppressed, 1);
+    assert.strictEqual(statsRolloverSuppressed.sent, 0);
+    assert.strictEqual(sendCalls, 0);
+    db.rows.get(hash).time = '09:00';
+    db.rows.get(hash).next_due_at = '2026-12-29T09:00:00.000Z';
 
     // Next UTC day (2026-12-29) is NOT suppressed
     const statsNextDay = await worker.handleScheduled(
@@ -3375,6 +3405,499 @@ async function runTests() {
     );
   });
 
+  await test('Cloudflare Worker memoizes Intl.DateTimeFormat per timezone within a scheduled run', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const timeZones = ['UTC', 'America/New_York'];
+    for (let i = 0; i < 20; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/tz-cache-${i}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '14:00',
+        time_zone: timeZones[i % timeZones.length],
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-27T14:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: `2026-12-26T00:00:${String(i).padStart(2, '0')}.000Z`,
+      });
+    }
+
+    const OrigDateTimeFormat = Intl.DateTimeFormat;
+    let constructorCalls = 0;
+    let formatToPartsCalls = 0;
+    Intl.DateTimeFormat = function WrappedDateTimeFormat(...args) {
+      constructorCalls += 1;
+      const instance = new OrigDateTimeFormat(...args);
+      const origFormatToParts = instance.formatToParts.bind(instance);
+      instance.formatToParts = (d) => {
+        formatToPartsCalls += 1;
+        return origFormatToParts(d);
+      };
+      return instance;
+    };
+
+    try {
+      const stats = await worker.handleScheduled(
+        { scheduledTime: Date.parse('2026-12-27T14:05:00Z') },
+        env,
+        { sendPush: async () => ({ ok: true, status: 201 }) }
+      );
+      assert.strictEqual(stats.checked, 20);
+      assert.strictEqual(stats.sent, 10, '10 UTC rows should be due at 14:05 UTC');
+      assert.strictEqual(
+        constructorCalls,
+        2,
+        `Expected 1 Intl.DateTimeFormat per unique timezone (2), got ${constructorCalls}`
+      );
+      assert.ok(
+        formatToPartsCalls <= 20,
+        `Expected memoized formatToParts across 20 rows (<= 20 calls including computeNextDueAt), got ${formatToPartsCalls}`
+      );
+    } finally {
+      Intl.DateTimeFormat = OrigDateTimeFormat;
+    }
+  });
+
+  await test('Cloudflare Worker imports VAPID key once per run and reuses one JWT per push service origin', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const vapidUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'vapid.js')
+    ).href;
+    const worker = await import(workerUrl);
+    const vapidMod = await import(vapidUrl);
+
+    const vapidPair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const vapidJwk = await crypto.subtle.exportKey('jwk', vapidPair.privateKey);
+    const vapidRawPub = new Uint8Array(await crypto.subtle.exportKey('raw', vapidPair.publicKey));
+    const vapidPublicKey = vapidMod.base64UrlEncode(vapidRawPub);
+
+    const subPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+      'deriveBits',
+    ]);
+    const subRawPub = new Uint8Array(await crypto.subtle.exportKey('raw', subPair.publicKey));
+    const realP256dh = vapidMod.base64UrlEncode(subRawPub);
+    const realAuth = vapidMod.base64UrlEncode(crypto.getRandomValues(new Uint8Array(16)));
+
+    const db = createMockD1();
+    const env = {
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: vapidPublicKey,
+      VAPID_PRIVATE_KEY: vapidJwk.d,
+      PUSH_DB: db,
+    };
+
+    const endpoints = [
+      'https://fcm.googleapis.com/fcm/send/reuse-1',
+      'https://fcm.googleapis.com/fcm/send/reuse-2',
+      'https://fcm.googleapis.com/fcm/send/reuse-3',
+      'https://fcm.googleapis.com/fcm/send/reuse-4',
+      'https://updates.push.services.mozilla.com/wpush/v2/reuse-5',
+      'https://updates.push.services.mozilla.com/wpush/v2/reuse-6',
+    ];
+    for (let i = 0; i < endpoints.length; i++) {
+      const hash = await worker.hashPushEndpoint(endpoints[i]);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint: endpoints[i],
+        p256dh: realP256dh,
+        auth: realAuth,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-27T09:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: `2026-12-26T00:00:0${i}.000Z`,
+      });
+    }
+
+    const origImportKey = crypto.subtle.importKey.bind(crypto.subtle);
+    const origSign = crypto.subtle.sign.bind(crypto.subtle);
+    let ecdsaImports = 0;
+    let ecdsaSigns = 0;
+    crypto.subtle.importKey = (...args) => {
+      if (args[0] === 'jwk' && args[2]?.name === 'ECDSA') ecdsaImports += 1;
+      return origImportKey(...args);
+    };
+    crypto.subtle.sign = (...args) => {
+      if (args[0]?.name === 'ECDSA') ecdsaSigns += 1;
+      return origSign(...args);
+    };
+
+    const seenHeaders = new Map();
+    try {
+      const stats = await worker.handleScheduled(
+        { scheduledTime: Date.parse('2026-12-27T09:05:00Z') },
+        env,
+        {
+          concurrency: 3,
+          sendPush: (args) =>
+            vapidMod.sendWebPushNotification({
+              ...args,
+              fetchImpl: async (url, init) => {
+                const origin = new URL(url).origin;
+                if (!seenHeaders.has(origin)) seenHeaders.set(origin, new Set());
+                seenHeaders.get(origin).add(init.headers.Authorization);
+                return { ok: true, status: 201 };
+              },
+            }),
+        }
+      );
+
+      assert.strictEqual(stats.sent, 6);
+      assert.strictEqual(ecdsaImports, 1, 'ECDSA VAPID signing key must be imported once per run');
+      assert.strictEqual(
+        ecdsaSigns,
+        2,
+        'ECDSA VAPID JWT must be signed once per unique push service origin (2)'
+      );
+      assert.strictEqual(
+        seenHeaders.get('https://fcm.googleapis.com').size,
+        1,
+        'All 4 FCM requests must share the exact same signed Authorization header'
+      );
+      assert.strictEqual(
+        seenHeaders.get('https://updates.push.services.mozilla.com').size,
+        1,
+        'Both Mozilla requests must share the exact same signed Authorization header'
+      );
+      const [fcmHeader] = seenHeaders.get('https://fcm.googleapis.com');
+      const [mozHeader] = seenHeaders.get('https://updates.push.services.mozilla.com');
+      assert.notStrictEqual(fcmHeader, mozHeader, 'Different origins must get distinct JWT aud');
+    } finally {
+      crypto.subtle.importKey = origImportKey;
+      crypto.subtle.sign = origSign;
+    }
+  });
+
+  await test('sendWebPushNotification passes AbortSignal timeout and aborts hanging endpoints without blocking other micro-batches', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const vapidUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'vapid.js')
+    ).href;
+    const worker = await import(workerUrl);
+    const vapidMod = await import(vapidUrl);
+
+    const vapidPair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const vapidJwk = await crypto.subtle.exportKey('jwk', vapidPair.privateKey);
+    const vapidRawPub = new Uint8Array(await crypto.subtle.exportKey('raw', vapidPair.publicKey));
+    const vapidPublicKey = vapidMod.base64UrlEncode(vapidRawPub);
+
+    const subPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+      'deriveBits',
+    ]);
+    const subRawPub = new Uint8Array(await crypto.subtle.exportKey('raw', subPair.publicKey));
+    const realP256dh = vapidMod.base64UrlEncode(subRawPub);
+    const realAuth = vapidMod.base64UrlEncode(crypto.getRandomValues(new Uint8Array(16)));
+
+    const db = createMockD1();
+    const env = {
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: vapidPublicKey,
+      VAPID_PRIVATE_KEY: vapidJwk.d,
+      PUSH_DB: db,
+    };
+
+    const endpoints = [
+      'https://fcm.googleapis.com/fcm/send/hang-sub',
+      'https://fcm.googleapis.com/fcm/send/fast-sub-1',
+      'https://fcm.googleapis.com/fcm/send/fast-sub-2',
+      'https://fcm.googleapis.com/fcm/send/fast-sub-3',
+    ];
+    for (let i = 0; i < endpoints.length; i++) {
+      const hash = await worker.hashPushEndpoint(endpoints[i]);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint: endpoints[i],
+        p256dh: realP256dh,
+        auth: realAuth,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-27T09:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: `2026-12-26T00:00:0${i}.000Z`,
+      });
+    }
+
+    const signalsSeen = [];
+    const errorLogs = [];
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:05:00Z') },
+      env,
+      {
+        concurrency: 2,
+        pushTimeoutMs: 30,
+        logger: { error: (msg) => errorLogs.push(String(msg)) },
+        sendPush: (args) =>
+          vapidMod.sendWebPushNotification({
+            ...args,
+            fetchImpl: (url, init) => {
+              signalsSeen.push(Boolean(init && init.signal));
+              if (url.endsWith('/hang-sub')) {
+                return new Promise((_resolve, reject) => {
+                  init.signal.addEventListener('abort', () => {
+                    reject(
+                      init.signal.reason ||
+                        Object.assign(new Error('Aborted'), { name: 'AbortError' })
+                    );
+                  });
+                });
+              }
+              return Promise.resolve({ ok: true, status: 201 });
+            },
+          }),
+      }
+    );
+
+    assert.strictEqual(signalsSeen.length, 4);
+    assert.ok(signalsSeen.every(Boolean), 'Every outbound fetch must receive an AbortSignal');
+    assert.strictEqual(stats.failed, 1, 'Hanging endpoint must fail on AbortSignal timeout');
+    assert.strictEqual(
+      stats.sent,
+      3,
+      'All non-hanging endpoints across micro-batches must succeed'
+    );
+    assert.strictEqual(errorLogs.length, 1);
+    const parsedErr = JSON.parse(errorLogs[0]);
+    assert.strictEqual(parsedErr.event, 'push_dispatch_error');
+    assert.strictEqual(parsedErr.error, 'TimeoutError');
+    assert.ok(!errorLogs[0].includes('hang-sub'), 'Timeout log must never include raw endpoint');
+  });
+
+  await test('Cloudflare Worker checkpoints D1 batch after each micro-batch so mid-run abort preserves earlier tracking', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const hashes = [];
+    for (let i = 0; i < 12; i++) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/checkpoint-${String(i).padStart(2, '0')}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      hashes.push(hash);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: `2026-12-27T09:00:${String(i).padStart(2, '0')}.000Z`,
+        consecutive_failures: 0,
+        updated_at: `2026-12-26T00:00:${String(i).padStart(2, '0')}.000Z`,
+      });
+    }
+
+    // Verify micro-batch 1 is already persisted in D1 before micro-batch 2 starts
+    let persistedBeforeChunk2 = 0;
+    let dispatchCount = 0;
+    const stats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-27T09:05:00Z') },
+      env,
+      {
+        concurrency: 5,
+        sendPush: async () => {
+          dispatchCount += 1;
+          if (dispatchCount === 6) {
+            for (let j = 0; j < 5; j++) {
+              if (db.rows.get(hashes[j]).last_sent_utc_date === '2026-12-27') {
+                persistedBeforeChunk2 += 1;
+              }
+            }
+          }
+          return { ok: true, status: 201 };
+        },
+      }
+    );
+
+    assert.strictEqual(stats.sent, 12);
+    assert.deepStrictEqual(
+      db.batchCalls,
+      [5, 5, 2],
+      'D1 batch must execute once per micro-batch (5, 5, 2)'
+    );
+    assert.strictEqual(
+      persistedBeforeChunk2,
+      5,
+      'All 5 rows from micro-batch 1 must already have last_sent_utc_date persisted before micro-batch 2 runs'
+    );
+
+    // Simulate a D1 batch failure on micro-batch 2: micro-batch 1 stays persisted and error is logged structurally
+    for (let i = 0; i < hashes.length; i++) {
+      const row = db.rows.get(hashes[i]);
+      row.last_sent_date = null;
+      row.last_sent_utc_date = null;
+      row.next_due_at = `2026-12-28T09:00:${String(i).padStart(2, '0')}.000Z`;
+      row.updated_at = `2026-12-26T00:00:${String(i).padStart(2, '0')}.000Z`;
+    }
+    const checkpointErrors = [];
+    let batchInvocation = 0;
+    const flakyDb = {
+      ...db,
+      async batch(statements) {
+        batchInvocation += 1;
+        if (batchInvocation === 2) {
+          const err = new Error('D1 transient write error');
+          err.name = 'D1Error';
+          throw err;
+        }
+        return db.batch(statements);
+      },
+    };
+    const flakyStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
+      { ...env, PUSH_DB: flakyDb },
+      {
+        concurrency: 5,
+        logger: { error: (msg) => checkpointErrors.push(String(msg)) },
+        sendPush: async () => ({ ok: true, status: 201 }),
+      }
+    );
+    assert.strictEqual(flakyStats.sent, 12);
+    assert.strictEqual(checkpointErrors.length, 1);
+    const parsedCheckpointErr = JSON.parse(checkpointErrors[0]);
+    assert.strictEqual(parsedCheckpointErr.event, 'push_db_checkpoint_error');
+    assert.strictEqual(parsedCheckpointErr.batch_size, 5);
+    assert.strictEqual(parsedCheckpointErr.error, 'D1Error');
+    // Micro-batch 1 (0..4) and micro-batch 3 (10..11) persisted cleanly despite micro-batch 2 D1 error
+    for (let j = 0; j < 5; j++) {
+      assert.strictEqual(db.rows.get(hashes[j]).last_sent_utc_date, '2026-12-28');
+    }
+    assert.strictEqual(db.rows.get(hashes[10]).last_sent_utc_date, '2026-12-28');
+    assert.strictEqual(db.rows.get(hashes[11]).last_sent_utc_date, '2026-12-28');
+  });
+
+  await test('Cloudflare Worker skips future next_due_at rows via D1 index and preserves midnight rollover catch-up', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+
+    const db = createMockD1();
+    const env = {
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const seed = async (suffix, overrides = {}) => {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/prefilter-${suffix}`;
+      const hash = await worker.hashPushEndpoint(endpoint);
+      db.rows.set(hash, {
+        endpoint_hash: hash,
+        endpoint,
+        p256dh: VALID_TEST_P256DH,
+        auth: VALID_TEST_AUTH,
+        time: '09:00',
+        time_zone: 'UTC',
+        locale: 'en',
+        last_sent_date: null,
+        last_sent_utc_date: null,
+        last_played_utc_date: null,
+        next_due_at: '2026-12-28T09:00:00.000Z',
+        consecutive_failures: 0,
+        updated_at: '2026-12-26T00:00:00.000Z',
+        ...overrides,
+      });
+      return hash;
+    };
+
+    await seed('already-sent', {
+      last_sent_utc_date: '2026-12-28',
+      last_sent_date: '2026-12-28',
+      next_due_at: '2026-12-29T09:00:00.000Z',
+    });
+    await seed('already-played', {
+      last_played_utc_date: '2026-12-28',
+      next_due_at: '2026-12-29T09:00:00.000Z',
+    });
+    await seed('eligible');
+
+    // Indexed WHERE next_due_at <= ? scans only the 1 eligible due row
+    const outsideStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      outsideStats.checked,
+      1,
+      'D1 indexed next_due_at query must skip already-sent and already-played rows'
+    );
+    assert.strictEqual(outsideStats.sent, 1);
+    assert.ok(
+      /\bWHERE next_due_at <= \?/i.test(db.selectQueries[db.selectQueries.length - 1].sql),
+      'Scheduled query must use indexed WHERE next_due_at <= ?'
+    );
+
+    // Inside midnight rollover edge (00:05 UTC): 23:55 UTC yesterday still fires even if 2026-12-28 was played
+    db.rows.clear();
+    await seed('midnight-wrap', {
+      time: '23:55',
+      last_played_utc_date: '2026-12-28',
+      next_due_at: '2026-12-27T23:55:00.000Z',
+    });
+    const rolloverStats = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T00:05:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      rolloverStats.sent,
+      1,
+      'Midnight-wrap reminder for 2026-12-27 must still fire'
+    );
+  });
+
   await test('40 failing subscriptions (429, 500, 403, thrown error) back off out of the queue so healthy subscribers still receive reminders', async () => {
     const workerUrl = pathToFileURL(
       path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
@@ -3473,23 +3996,32 @@ async function runTests() {
       return { ok: true, status: 201, retryAfterSeconds: null };
     };
 
-    // Tick 1 at 09:01 UTC: processes the 40 failing rows and moves all 40 forward via backoff
-    db.metrics.rowsRead = 0;
-    const tick1 = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-28T09:01:00Z') },
-      env,
-      { sendPush, logger: { error() {} } }
-    );
-    assert.strictEqual(tick1.checked, 40, 'Indexed query must read at most 40 due rows');
-    assert.strictEqual(db.metrics.rowsRead, 40, 'Must never scan the 500 future non-due rows');
-    assert.strictEqual(tick1.failed, 40);
-    assert.strictEqual(tick1.sent, 0);
+    // Ticks 1 & 2 at 09:01 and 09:02 UTC: process 20 failing rows each (40 total) and move them forward via backoff
+    for (const iso of ['2026-12-28T09:01:00Z', '2026-12-28T09:02:00Z']) {
+      db.metrics.rowsRead = 0;
+      const tick = await worker.handleScheduled({ scheduledTime: Date.parse(iso) }, env, {
+        sendPush,
+        logger: { error() {} },
+      });
+      assert.strictEqual(
+        tick.checked,
+        worker.MAX_DISPATCHES_PER_TICK,
+        `Indexed query must read at most ${worker.MAX_DISPATCHES_PER_TICK} due rows`
+      );
+      assert.strictEqual(
+        db.metrics.rowsRead,
+        worker.MAX_DISPATCHES_PER_TICK,
+        'Must never scan the 500 future non-due rows'
+      );
+      assert.strictEqual(tick.failed, worker.MAX_DISPATCHES_PER_TICK);
+      assert.strictEqual(tick.sent, 0);
+    }
 
-    // Tick 2 at 09:02 UTC (1 minute later): failing rows are backed off, so all 5 healthy rows are delivered!
+    // Tick 3 at 09:03 UTC: all 40 failing rows are backed off, so all 5 healthy rows are delivered!
     db.metrics.rowsRead = 0;
     const delivered = [];
-    const tick2 = await worker.handleScheduled(
-      { scheduledTime: Date.parse('2026-12-28T09:02:00Z') },
+    const tick3 = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:03:00Z') },
       env,
       {
         logger: { error() {} },
@@ -3499,9 +4031,9 @@ async function runTests() {
         },
       }
     );
-    assert.strictEqual(db.metrics.rowsRead, 5, 'Tick 2 must read only the 5 remaining due rows');
+    assert.strictEqual(db.metrics.rowsRead, 5, 'Tick 3 must read only the 5 remaining due rows');
     assert.strictEqual(
-      tick2.sent,
+      tick3.sent,
       5,
       'All 5 healthy subscribers must be delivered without starvation'
     );
