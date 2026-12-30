@@ -1735,6 +1735,38 @@
   }
 
   /**
+   * Rolling retention window (in days) for staged games/puzzles/{gameId}/p{N}.json files.
+   * Matches `PUZZLE_ARCHIVE_RETENTION_DAYS` in `scripts/stage_hosting_dist.py`.
+   */
+  const PUZZLE_ARCHIVE_RETENTION_DAYS = 90;
+
+  /**
+   * Returns the minimum retained 1-based puzzle number for a game's rolling archive window.
+   * Matches `_compute_puzzle_retention_min` in `scripts/stage_hosting_dist.py`.
+   */
+  function getMinArchivePuzzleNum(
+    gameOrTodayNum,
+    targetDate,
+    retentionDays = PUZZLE_ARCHIVE_RETENTION_DAYS
+  ) {
+    const todayNum =
+      typeof gameOrTodayNum === 'number'
+        ? Number.isFinite(gameOrTodayNum)
+          ? Math.floor(gameOrTodayNum)
+          : 0
+        : getGamePuzzleNum(gameOrTodayNum, targetDate);
+    if (
+      todayNum < 1 ||
+      typeof retentionDays !== 'number' ||
+      !Number.isFinite(retentionDays) ||
+      retentionDays <= 0
+    ) {
+      return 1;
+    }
+    return Math.max(1, todayNum - Math.floor(retentionDays));
+  }
+
+  /**
    * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
    * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
    */
@@ -17898,6 +17930,8 @@
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,
+        PUZZLE_ARCHIVE_RETENTION_DAYS,
+        getMinArchivePuzzleNum,
         prefersReducedMotion,
         scrollToElement,
         FootyConsent,
