@@ -317,6 +317,41 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             self.assertIn(f"'./games/footy-lobby-deferred.min.css?v={next_v}'", sw_updated)
             self.assertIn(f"'/games/footy-lobby-deferred.min.css?v={next_v}'", sw_updated)
 
+    def test_inject_asset_version_bumps_font_preloads_on_static_pages(self):
+        expected_v = fetch_daily.ASSET_VERSION
+        next_v = str(int(expected_v) + 1)
+        font_re = re.compile(
+            r'href=["\'](?:\.\./|/)*games/(fonts/[a-z0-9_-]+\.woff2)(\?v=[^"\']*)?["\']'
+        )
+        registry = fetch_daily.load_locales_registry()
+        static_pages = [
+            os.path.join(ROOT_DIR, *page.split("/"))
+            for entry in registry.get("locales", ())
+            for page in entry.get("staticPages", ())
+        ]
+        self.assertTrue(static_pages, "Expected staticPages entries in locales registry")
+        for path in static_pages:
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            rel = os.path.relpath(path, ROOT_DIR)
+            matches = font_re.findall(html)
+            self.assertTrue(matches, f"Expected font preload links in {rel}")
+            for font_asset, qs in matches:
+                self.assertEqual(
+                    qs,
+                    f"?v={expected_v}",
+                    f"Font preload {font_asset} in {rel} has {qs!r}, expected '?v={expected_v}'",
+                )
+            bumped = fetch_daily.inject_asset_version(html, version=next_v)
+            for font_asset, qs in font_re.findall(bumped):
+                self.assertEqual(
+                    qs,
+                    f"?v={next_v}",
+                    f"Font preload {font_asset} in {rel} was not bumped to ?v={next_v}: got {qs!r}",
+                )
+
     def test_service_worker_and_firebase_caching(self):
         expected_v = fetch_daily.ASSET_VERSION
         with open(os.path.join(ROOT_DIR, "sw.js"), encoding="utf-8") as f:

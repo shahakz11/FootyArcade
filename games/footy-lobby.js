@@ -290,6 +290,8 @@
   const LOCALE_STRINGS = {
     en: {
       newBadge: 'New',
+      matchdayBadge: 'Matchday',
+      matchdayBadgeTitle: "Aligned with today's featured matchday fixture",
       playCta: 'PLAY CHALLENGE',
       play2pCta: 'PLAY 2P PASS & PLAY',
       playOcCta: 'CREATE OPEN CHALLENGE',
@@ -327,6 +329,8 @@
     },
     es: {
       newBadge: 'Nuevo',
+      matchdayBadge: 'Jornada',
+      matchdayBadgeTitle: 'Alineado con el partido destacado de hoy',
       playCta: 'JUGAR RETO',
       play2pCta: 'JUGAR 2J PASAR Y JUGAR',
       playOcCta: 'CREAR RETO ABIERTO',
@@ -364,6 +368,8 @@
     },
     pt: {
       newBadge: 'Novo',
+      matchdayBadge: 'Rodada',
+      matchdayBadgeTitle: 'Alinhado ao grande jogo de hoje',
       playCta: 'JOGAR DESAFIO',
       play2pCta: 'JOGAR 2J PASSA E JOGA',
       playOcCta: 'CRIAR DESAFIO ABERTO',
@@ -2401,17 +2407,37 @@
     return { completed, total, daysAgo, href };
   }
 
-  function buildGameCard(game, lang, copy) {
+  function getMatchdayAlignedGames() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') {
+      return new Set();
+    }
+    const banner = document.getElementById('fa-matchday-banner');
+    const raw = banner?.getAttribute?.('data-matchday-games') || '';
+    if (!raw.trim()) return new Set();
+    return new Set(
+      raw
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+    );
+  }
+
+  function buildGameCard(game, lang, copy, matchdayGames) {
     const hue = resolveAccentHue(game.accentHex || '#059669');
     const isComingSoon = game.status === 'coming_soon';
     const todayStatus = game.todayStatus || { status: 'unplayed' };
     const stats = game.stats || { streak: 0 };
     const isNew =
       !isComingSoon && (typeof game.isNew === 'boolean' ? game.isNew : isNewGameFn(game));
+    const alignedSet = matchdayGames instanceof Set ? matchdayGames : getMatchdayAlignedGames();
+    const isMatchdayAligned = !isComingSoon && Boolean(game.id) && alignedSet.has(game.id);
     const metaCue = formatCardMeta(game, lang, copy);
 
     const renderBadge = (cls, icon, label, iconCls) =>
       `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
+    const matchdayBadgeHtml = isMatchdayAligned
+      ? `<span class="fa-matchday-card-badge font-mono text-[10px] font-bold border px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm" data-matchday-badge="true" title="${copy.matchdayBadgeTitle}"><span class="material-symbols-outlined" style="font-size:11px" aria-hidden="true">sports_soccer</span> ${copy.matchdayBadge}</span>`
+      : '';
     const pnpBadgeHtml =
       !isComingSoon && game.supportsPassAndPlay
         ? `<span class="fa-2p-badge font-mono text-[10px] font-bold rounded-full uppercase tracking-wider px-2.5 py-1 shadow-sm" data-pnp-badge="true" title="${copy.badge2pTitle}">2P</span>`
@@ -2503,7 +2529,7 @@
 
     const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
     const ctaCls = `text-xs font-mono uppercase tracking-wider font-bold${ctaColorClass ? ' ' + ctaColorClass : ''}`;
-    const cardBodyHtml = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${pnpBadgeHtml}${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-wrap-card-copy fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}" data-card-cta="true"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+    const cardBodyHtml = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${matchdayBadgeHtml}${pnpBadgeHtml}${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-wrap-card-copy fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}" data-card-cta="true"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
     if (isComingSoon) {
       card.innerHTML = `<div class="p-6 flex flex-col justify-between flex-1">${cardBodyHtml}</div>`;
     } else {

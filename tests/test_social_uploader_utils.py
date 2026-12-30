@@ -728,6 +728,145 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         self.assertIn("isso e aquilo", GAME_DEDUP_PATTERNS["this_and_that"])
         self.assertIn("contratação #1", GAME_DEDUP_PATTERNS["top_transfers"])
 
+    def test_resolve_matchday_hook_and_metadata_pt_br(self):
+        ctx = {
+            "clash_name": "El Clásico",
+            "competition": "La Liga",
+            "hook": "⚔️ EL CLASICO SPECIAL!",
+            "hook_es": "⚔️ ¡ESPECIAL EL CLÁSICO!",
+            "hook_pt": "⚔️ ESPECIAL EL CLÁSICO!",
+            "hashtags": ["#ElClasico", "#LaLiga"],
+        }
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook(ctx, lang="pt"),
+            "⚔️ ESPECIAL EL CLÁSICO!",
+        )
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook(ctx, lang="pt-BR"),
+            "⚔️ ESPECIAL EL CLÁSICO!",
+        )
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook(ctx, lang="es"),
+            "⚔️ ¡ESPECIAL EL CLÁSICO!",
+        )
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook(ctx, lang="en"),
+            "⚔️ EL CLASICO SPECIAL!",
+        )
+
+        # Fallback when hook_pt is missing, blank, or ctx is None
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook({}, lang="pt"),
+            "⚔️ ESPECIAL DE RODADA!",
+        )
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook({"hook_pt": "   "}, lang="pt"),
+            "⚔️ ESPECIAL DE RODADA!",
+        )
+        self.assertEqual(
+            social_uploader_utils.resolve_matchday_hook(None, lang="pt"),
+            "⚔️ ESPECIAL DE RODADA!",
+        )
+
+        decorated = apply_matchday_metadata(
+            yt_title="Quem Sou Eu? #42",
+            yt_desc="Jogue em playmaker.futbol",
+            yt_tags=["Futebol"],
+            ig_caption="Quem Sou Eu? #42",
+            tt_caption="Quem Sou Eu? #42",
+            matchday_context=ctx,
+            is_matched=True,
+            lang="pt",
+        )
+        self.assertTrue(decorated["yt_title"].startswith("⚔️ ESPECIAL EL CLÁSICO!"))
+        self.assertIn("⚔️ Especial de Rodada: El Clásico (La Liga)", decorated["yt_desc"])
+        self.assertIn("ElClasico", decorated["yt_tags"])
+        self.assertTrue(decorated["ig_caption"].startswith("⚔️ ESPECIAL EL CLÁSICO!"))
+        self.assertTrue(decorated["tt_caption"].startswith("⚔️ ESPECIAL EL CLÁSICO!"))
+
+    def test_web_matchday_banner_and_game_pill_injection(self):
+        import fetch_daily
+
+        ctx = {
+            "clash_name": "Derbi Barceloní",
+            "competition": "La Liga",
+            "hook": "⚔️ DERBI BARCELONI SPECIAL!",
+            "hook_es": "⚔️ ¡ESPECIAL DERBI BARCELONÍ!",
+            "hook_pt": "⚔️ ESPECIAL DERBI BARCELONÍ!",
+            "context_matched_games": ["played_with", "top_scorers"],
+        }
+        lobby_template = (
+            "<html><body><!-- MATCHDAY_BANNER_START --><!-- MATCHDAY_BANNER_END -->"
+            "<!-- Daily Progress Strip --></body></html>"
+        )
+
+        # Localized lobby banners on matchday
+        for lang, expected_hook in (
+            ("en", "⚔️ DERBI BARCELONI SPECIAL!"),
+            ("es", "⚔️ ¡ESPECIAL DERBI BARCELONÍ!"),
+            ("pt", "⚔️ ESPECIAL DERBI BARCELONÍ!"),
+        ):
+            with self.subTest(lang=lang):
+                rendered = fetch_daily.inject_lobby_matchday_banner(lobby_template, ctx, lang=lang)
+                self.assertIn('id="fa-matchday-banner"', rendered)
+                self.assertIn(expected_hook, rendered)
+                self.assertIn("Derbi Barceloní", rendered)
+                self.assertIn('data-matchday-games="played_with,top_scorers"', rendered)
+                # Idempotent on second pass
+                self.assertEqual(
+                    fetch_daily.inject_lobby_matchday_banner(rendered, ctx, lang=lang),
+                    rendered,
+                )
+                # Cleanly removed on non-matchday
+                cleared = fetch_daily.inject_lobby_matchday_banner(rendered, None, lang=lang)
+                self.assertNotIn("fa-matchday-banner", cleared)
+
+        # Game page matchday pill: aligned vs unaligned vs non-matchday
+        game_html = "<html><body><main class='game'><h1>Game</h1></main></body></html>"
+        aligned_pt = fetch_daily.inject_game_matchday_pill(game_html, ctx, "played_with", lang="pt")
+        self.assertIn('id="fa-game-matchday-pill"', aligned_pt)
+        self.assertIn("⚔️ ESPECIAL DERBI BARCELONÍ!", aligned_pt)
+        self.assertIn("Derbi Barceloní", aligned_pt)
+        # Idempotent
+        self.assertEqual(
+            fetch_daily.inject_game_matchday_pill(aligned_pt, ctx, "played_with", lang="pt"),
+            aligned_pt,
+        )
+        # Unaligned game gets no pill
+        unaligned = fetch_daily.inject_game_matchday_pill(game_html, ctx, "club_connect", lang="en")
+        self.assertNotIn("fa-game-matchday-pill", unaligned)
+        # Non-matchday strips any existing pill
+        non_md = fetch_daily.inject_game_matchday_pill(aligned_pt, None, "played_with", lang="pt")
+        self.assertNotIn("fa-game-matchday-pill", non_md)
+
+    def test_league_mode_page_strips_daily_matchday_pill(self):
+        """Static League x Mode pages must strip daily matchday pills inherited from game templates."""
+        import fetch_daily
+        from scripts import build_league_mode_pages
+
+        ctx = {
+            "clash_name": "Aston Villa vs Liverpool",
+            "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
+            "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+            "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER!",
+            "context_matched_games": ["player_chain"],
+        }
+        base_html = "<html><body><main class='game'><section>Board</section></main></body></html>"
+        formatted_with_pill = fetch_daily.inject_game_matchday_pill(
+            base_html, ctx, "player_chain", lang="es"
+        )
+        self.assertIn('id="fa-game-matchday-pill"', formatted_with_pill)
+        stripped_formatted = build_league_mode_pages._strip_daily_matchday_pill(formatted_with_pill)
+        self.assertNotIn("fa-game-matchday-pill", stripped_formatted)
+        self.assertNotIn("Aston Villa vs Liverpool", stripped_formatted)
+        self.assertEqual(stripped_formatted, base_html)
+
+        # Minified single-line HTML (as produced on disk by fetch_daily.py)
+        minified_with_pill = formatted_with_pill.replace("\n        ", "")
+        stripped_minified = build_league_mode_pages._strip_daily_matchday_pill(minified_with_pill)
+        self.assertNotIn("fa-game-matchday-pill", stripped_minified)
+        self.assertEqual(stripped_minified, base_html)
+
 
 if __name__ == "__main__":
     unittest.main()
