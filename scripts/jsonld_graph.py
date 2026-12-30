@@ -715,13 +715,13 @@ def build_org_description(games=None, lang="en", root_dir=None):
         mol_clause = f" ({mol_cutoff} para Más o Menos)" if has_mol_override else ""
         return (
             f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
-            f"en navegador en español e inglés; nuevos retos diarios a las {cadence}, basado en registros "
+            f"en navegador en español, inglés y portugués; nuevos retos diarios a las {cadence}, basado en registros "
             f"verificados de Transfermarkt hasta {cutoff}{mol_clause}."
         )
     mol_clause = f" ({mol_cutoff} for More or Less)" if has_mol_override else ""
     return (
         f"Independent free daily football trivia arcade with {mode_count} browser game modes "
-        f"in English and Spanish; fresh daily puzzles reset at {cadence}, grounded in verified "
+        f"in English, Spanish, and Portuguese; fresh daily puzzles reset at {cadence}, grounded in verified "
         f"Transfermarkt records through {cutoff}{mol_clause}."
     )
 
