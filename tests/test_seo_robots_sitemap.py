@@ -3194,6 +3194,50 @@ class TestSocialSharePngHelper(unittest.TestCase):
                 "Helper must not write an invalid/oversized file when PNG compression cannot meet max_bytes",
             )
 
+    def test_pt_br_aliases_redirects_and_llms_pointers(self):
+        """Verify firebase.json 301 alias redirects for PT-BR routes and llms.txt PT-BR pointers."""
+        fb_path = os.path.join(self.root_dir, "firebase.json")
+        with open(fb_path, encoding="utf-8") as f:
+            fb_cfg = json.load(f)
+        redirects = {
+            r.get("source"): (r.get("destination"), r.get("type"))
+            for r in fb_cfg.get("hosting", {}).get("redirects", [])
+        }
+        expected_redirects = {
+            "/pt/ligas/world-cup": ("/pt/ligas/copa-do-mundo/", 301),
+            "/pt/ligas/world-cup/": ("/pt/ligas/copa-do-mundo/", 301),
+            "/pt/guias/alternativas-futebol-11": (
+                "/pt/guias/alternativas-trivia-futebol-diaria/",
+                301,
+            ),
+            "/pt/guias/alternativas-futebol-11/": (
+                "/pt/guias/alternativas-trivia-futebol-diaria/",
+                301,
+            ),
+        }
+        for src, expected in expected_redirects.items():
+            self.assertEqual(
+                redirects.get(src),
+                expected,
+                f"firebase.json missing or mismatched 301 redirect for {src}",
+            )
+
+        llms_text = open(os.path.join(self.root_dir, "llms.txt"), encoding="utf-8").read()
+        for ptr in (
+            "https://playmaker.best/pt/ligas/",
+            "https://playmaker.best/pt/clubes/",
+            "https://playmaker.best/pt/selecoes/",
+            "https://playmaker.best/pt/guias/",
+            "https://playmaker.best/pt/ligas/copa-do-mundo/",
+            "https://playmaker.best/pt/ligas/champions-league/",
+            "https://playmaker.best/pt/ligas/premier-league/",
+            "https://playmaker.best/pt/ligas/la-liga/",
+            "https://playmaker.best/pt/guias/jogos-wordle-futebol/",
+            "https://playmaker.best/pt/guias/como-jogar/",
+            "https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/",
+        ):
+            self.assertIn(ptr, llms_text, f"llms.txt missing PT-BR pointer: {ptr}")
+
 
 if __name__ == "__main__":
     unittest.main()

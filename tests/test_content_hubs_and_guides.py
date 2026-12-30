@@ -3170,6 +3170,154 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                         f"{rel_path} ({lang}) missing {required} in #daily-game-data stub",
                     )
 
+    def test_pt_br_core_hubs_latam_depth_and_guides_expansion(self):
+        """Verify LatAm hubs (EN/ES/PT), PT-BR international league hubs, PT-BR cornerstone guides, and pt/index.html."""
+        import html as html_lib
+
+        def _audit_page(rel_path: str):
+            raw = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            articles = re.findall(r"<article\b[^>]*>(.*?)</article>", raw, flags=re.DOTALL)
+            article_text = re.sub(r"<[^>]+>", " ", " ".join(articles))
+            article_words = len(re.findall(r"\S+", article_text))
+            ld_blocks = re.findall(
+                r'<script type="application/ld\+json">(.*?)</script>', raw, flags=re.DOTALL
+            )
+            faq_questions = []
+            quiz_count = 0
+            itemlist_name = ""
+            breadcrumb_items = []
+            for block in ld_blocks:
+                data = json.loads(block)
+                nodes = data.get("@graph", [data]) if isinstance(data, dict) else data
+                for node in nodes:
+                    if not isinstance(node, dict):
+                        continue
+                    ntype = node.get("@type")
+                    if ntype == "FAQPage":
+                        faq_questions = [q.get("name", "") for q in node.get("mainEntity", [])]
+                    elif ntype == "Quiz":
+                        quiz_count = len(node.get("hasPart", []))
+                    elif ntype == "ItemList":
+                        itemlist_name = str(node.get("name", ""))
+                    elif ntype == "BreadcrumbList":
+                        breadcrumb_items = node.get("itemListElement", [])
+            summaries = [
+                html_lib.unescape(re.sub(r"<[^>]+>", "", s)).strip()
+                for s in re.findall(r"<summary[^>]*>(.*?)</summary>", raw, flags=re.DOTALL)
+            ]
+            matched_faqs = sum(1 for q in faq_questions if any(q in s for s in summaries))
+            return {
+                "raw": raw,
+                "article_words": article_words,
+                "faq_count": len(faq_questions),
+                "matched_faqs": matched_faqs,
+                "quiz_count": quiz_count,
+                "itemlist_name": itemlist_name,
+                "breadcrumb_items": breadcrumb_items,
+            }
+
+        # 1. LatAm hubs across EN/ES/PT: >=600 words, 5 FAQs, 15-Q Quiz, localized ItemList.name, level-2 breadcrumb
+        latam_cases = [
+            ("leagues/brasileirao/index.html", "en", "/leagues/"),
+            ("es/ligas/brasileirao/index.html", "es", "/es/ligas/"),
+            ("pt/ligas/brasileirao/index.html", "pt", "/pt/ligas/"),
+            ("leagues/copa-libertadores/index.html", "en", "/leagues/"),
+            ("es/ligas/copa-libertadores/index.html", "es", "/es/ligas/"),
+            ("pt/ligas/copa-libertadores/index.html", "pt", "/pt/ligas/"),
+        ]
+        for rel_path, lang, expected_crumb in latam_cases:
+            info = _audit_page(rel_path)
+            self.assertGreaterEqual(
+                info["article_words"],
+                600,
+                f"{rel_path} article word count below 600 ({info['article_words']})",
+            )
+            self.assertEqual(info["faq_count"], 5, f"{rel_path} must emit 5 FAQPage entries")
+            self.assertEqual(
+                info["matched_faqs"], 5, f"{rel_path} FAQs must match visible <summary>"
+            )
+            self.assertEqual(
+                info["quiz_count"], 15, f"{rel_path} must emit 15-question Quiz schema"
+            )
+            self.assertIn(
+                "league-quiz.min.js", info["raw"], f"{rel_path} missing league-quiz.min.js"
+            )
+            if lang in ("es", "pt"):
+                self.assertNotIn(
+                    "Trivia Games",
+                    info["itemlist_name"],
+                    f"{rel_path} ItemList.name leaked English 'Trivia Games': {info['itemlist_name']}",
+                )
+            crumb_urls = [str(item.get("item", "")) for item in info["breadcrumb_items"]]
+            self.assertTrue(
+                any(u.endswith(expected_crumb) for u in crumb_urls),
+                f"{rel_path} BreadcrumbList missing level-2 {expected_crumb}: {crumb_urls}",
+            )
+
+        # 2. PT-BR international league hubs: >=600 words, 5 FAQs, 15-Q Quiz
+        for slug in ("copa-do-mundo", "champions-league", "premier-league", "la-liga"):
+            rel_path = f"pt/ligas/{slug}/index.html"
+            info = _audit_page(rel_path)
+            self.assertGreaterEqual(
+                info["article_words"],
+                600,
+                f"{rel_path} article word count below 600 ({info['article_words']})",
+            )
+            self.assertEqual(info["faq_count"], 5, f"{rel_path} must emit 5 FAQPage entries")
+            self.assertEqual(
+                info["matched_faqs"], 5, f"{rel_path} FAQs must match visible <summary>"
+            )
+            self.assertEqual(
+                info["quiz_count"], 15, f"{rel_path} must emit 15-question Quiz schema"
+            )
+
+        # 3. Cornerstone PT-BR guides: >=600 words, 5 FAQs, links to all 12 /pt/games/*.html modes
+        from scripts.i18n_pt import PT_PILOT_GAME_IDS
+
+        for slug in (
+            "como-jogar",
+            "jogos-wordle-futebol",
+            "alternativas-trivia-futebol-diaria",
+        ):
+            rel_path = f"pt/guias/{slug}/index.html"
+            info = _audit_page(rel_path)
+            self.assertGreaterEqual(
+                info["article_words"],
+                600,
+                f"{rel_path} article word count below 600 ({info['article_words']})",
+            )
+            self.assertEqual(info["faq_count"], 5, f"{rel_path} must emit 5 FAQPage entries")
+            self.assertEqual(
+                info["matched_faqs"], 5, f"{rel_path} FAQs must match visible <summary>"
+            )
+            for gid in PT_PILOT_GAME_IDS:
+                self.assertIn(
+                    f"/pt/games/{gid}.html",
+                    info["raw"],
+                    f"{rel_path} missing direct link to /pt/games/{gid}.html",
+                )
+
+        # 4. pt/index.html internal links and natural Portuguese "wordle de futebol" copy
+        pt_home = (REPO_ROOT / "pt" / "index.html").read_text(encoding="utf-8")
+        for req_href in (
+            "/pt/ligas/",
+            "/pt/clubes/",
+            "/pt/selecoes/",
+            "/pt/guias/",
+            "/pt/ligas/copa-do-mundo/",
+            "/pt/ligas/champions-league/",
+            "/pt/ligas/premier-league/",
+            "/pt/ligas/la-liga/",
+        ):
+            self.assertIn(
+                f'href="{req_href}"', pt_home, f"pt/index.html missing link to {req_href}"
+            )
+        self.assertIn(
+            "wordle de futebol",
+            pt_home.lower(),
+            "pt/index.html missing natural Portuguese 'wordle de futebol' copy",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
