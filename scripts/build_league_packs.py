@@ -2700,6 +2700,112 @@ def _replay_league_mode_overrides_for_pack(
     return replayed
 
 
+def _load_league_mode_review_ledger_entries(
+    root_dir: str,
+    review_ledger_path: str | None = None,
+) -> dict[tuple[str, str, str], list[dict]]:
+    """Load League Mode review entries from data/approved_league_review_ledger.json grouped by (slug, game_id, raw_id)."""
+    path = review_ledger_path or os.path.join(
+        root_dir, "data", "approved_league_review_ledger.json"
+    )
+    if not path or not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    entries = data.get("entries") if isinstance(data, dict) else None
+    if not isinstance(entries, list) or not entries:
+        return {}
+
+    from scripts.verify_daily_puzzles import (
+        LEAGUE_PACK_GAME_MODES,
+        parse_league_mode_puzzle_id,
+    )
+
+    grouped: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        gid = str(entry.get("gameId") or "").strip()
+        if gid not in LEAGUE_PACK_GAME_MODES:
+            continue
+        raw_pid = str(entry.get("puzzleId") or "").strip()
+        slug, raw_id = parse_league_mode_puzzle_id(raw_pid)
+        if slug is None or raw_id is None:
+            continue
+        grouped[(slug, gid, raw_id)].append(entry)
+    return grouped
+
+
+def _replay_league_mode_reviews_for_pack(
+    slug: str,
+    game_id: str,
+    raw_puzzles: list[dict],
+    review_ledger_by_target: dict[tuple[str, str, str], list[dict]],
+) -> list[dict]:
+    """Replay approved League Mode review ledger entries onto canonicalized pack puzzles."""
+    if not review_ledger_by_target:
+        return raw_puzzles
+
+    from scripts.verify_daily_puzzles import (
+        _apply_review_to_league_puzzle_data,
+        _parse_scoped_review_field,
+    )
+
+    replayed: list[dict] = []
+    for entry in raw_puzzles:
+        if not isinstance(entry, dict):
+            replayed.append(entry)
+            continue
+        raw_id = str(entry.get("id") or entry.get("puzzle_num") or "").strip()
+        matching = review_ledger_by_target.get((slug, game_id, raw_id))
+        if not matching:
+            replayed.append(entry)
+            continue
+
+        cloned = copy.deepcopy(entry)
+        pdata = cloned.get("data")
+        if isinstance(pdata, dict):
+            full_pid = f"league:{slug}:{raw_id}"
+            for r_entry in matching:
+                raw_field = str(r_entry.get("field") or "").strip()
+                field, parsed_step, parsed_table, parsed_player = _parse_scoped_review_field(
+                    raw_field
+                )
+                step_filter = parsed_step if parsed_step is not None else r_entry.get("stepNumber")
+                table_filter = (
+                    parsed_table if parsed_table is not None else r_entry.get("tableNumber")
+                )
+                effective_entry = r_entry
+                if (
+                    parsed_player
+                    and not str(
+                        r_entry.get("playerName") or r_entry.get("player_name") or ""
+                    ).strip()
+                ):
+                    effective_entry = dict(r_entry)
+                    effective_entry["playerName"] = parsed_player
+                curr = "" if r_entry.get("current") is None else str(r_entry.get("current")).strip()
+                corr = "" if r_entry.get("correct") is None else str(r_entry.get("correct")).strip()
+                if not corr:
+                    continue
+                _apply_review_to_league_puzzle_data(
+                    game_id,
+                    pdata,
+                    effective_entry,
+                    field=field,
+                    step_filter=step_filter,
+                    table_filter=table_filter,
+                    curr=curr,
+                    corr=corr,
+                    puzzle_id=full_pid,
+                )
+        replayed.append(cloned)
+    return replayed
+
+
 def build_all_league_pack_files(
     root_dir: str = _ROOT_DIR,
     *,
@@ -2765,6 +2871,7 @@ def build_all_league_pack_files(
         object, tuple[str, str, bytes, str | None, str | None, bytes | None]
     ] = {}
     ledger_by_target = _load_league_mode_override_ledger_entries(root_dir, ledger_path=ledger_path)
+    review_ledger_by_target = _load_league_mode_review_ledger_entries(root_dir)
     override_ledger_index = None
     if ledger_by_target:
         from scripts.verify_daily_puzzles import load_approved_override_index
@@ -2826,6 +2933,13 @@ def build_all_league_pack_files(
                     raw_puzzles,
                     ledger_by_target,
                     override_ledger_index=override_ledger_index,
+                )
+            if review_ledger_by_target:
+                raw_puzzles = _replay_league_mode_reviews_for_pack(
+                    slug,
+                    game_id,
+                    raw_puzzles,
+                    review_ledger_by_target,
                 )
 
             used_pools: dict[str, str] = {}
