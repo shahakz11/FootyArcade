@@ -24,7 +24,14 @@ import {
   applyDisplayPrefs,
   remapEmojiGrid,
 } from './core.js';
-import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum, getGamePuzzleDate } from './registry.js';
+import {
+  GAMES_REGISTRY,
+  isNewGame,
+  getGamePuzzleNum,
+  getGamePuzzleDate,
+  PUZZLE_ARCHIVE_RETENTION_DAYS,
+  getMinArchivePuzzleNum,
+} from './registry.js';
 import { FootyAnnouncer, FootyDialogProxy, initBypassAndLandmarks } from './accessibility.js';
 import { toast, notifyLoadError, _bindLazy } from './notifications.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -105,6 +112,8 @@ export function bootstrapFootyRuntime(
       isNewGame,
       getGamePuzzleNum,
       getGamePuzzleDate,
+      PUZZLE_ARCHIVE_RETENTION_DAYS,
+      getMinArchivePuzzleNum,
       prefersReducedMotion,
       scrollToElement,
       FootyConsent,
