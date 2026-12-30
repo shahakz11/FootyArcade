@@ -839,6 +839,34 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         non_md = fetch_daily.inject_game_matchday_pill(aligned_pt, None, "played_with", lang="pt")
         self.assertNotIn("fa-game-matchday-pill", non_md)
 
+    def test_league_mode_page_strips_daily_matchday_pill(self):
+        """Static League x Mode pages must strip daily matchday pills inherited from game templates."""
+        import fetch_daily
+        from scripts import build_league_mode_pages
+
+        ctx = {
+            "clash_name": "Aston Villa vs Liverpool",
+            "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
+            "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+            "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER!",
+            "context_matched_games": ["player_chain"],
+        }
+        base_html = "<html><body><main class='game'><section>Board</section></main></body></html>"
+        formatted_with_pill = fetch_daily.inject_game_matchday_pill(
+            base_html, ctx, "player_chain", lang="es"
+        )
+        self.assertIn('id="fa-game-matchday-pill"', formatted_with_pill)
+        stripped_formatted = build_league_mode_pages._strip_daily_matchday_pill(formatted_with_pill)
+        self.assertNotIn("fa-game-matchday-pill", stripped_formatted)
+        self.assertNotIn("Aston Villa vs Liverpool", stripped_formatted)
+        self.assertEqual(stripped_formatted, base_html)
+
+        # Minified single-line HTML (as produced on disk by fetch_daily.py)
+        minified_with_pill = formatted_with_pill.replace("\n        ", "")
+        stripped_minified = build_league_mode_pages._strip_daily_matchday_pill(minified_with_pill)
+        self.assertNotIn("fa-game-matchday-pill", stripped_minified)
+        self.assertEqual(stripped_minified, base_html)
+
 
 if __name__ == "__main__":
     unittest.main()
