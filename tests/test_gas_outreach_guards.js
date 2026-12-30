@@ -1148,6 +1148,157 @@ function runTests() {
     assert.ok(reclassRow);
     assert.strictEqual(reclassRow[0], 'PENDING_REVIEW');
 
+    // Verify freemail ("Gmail") and generic ("Live Radio") brand rejection + stale "8 League Hubs" / "8 hubs" copy refresh
+    assert.strictEqual(cleanEnv.sandbox.formatDomainAsCompanyName('gmail.com'), 'Partner');
+    assert.strictEqual(cleanEnv.sandbox.formatDomainAsCompanyName('hotmail.es'), 'Partner');
+    assert.strictEqual(
+      cleanEnv.sandbox.sanitizeProspectCompanyName('Gmail', 'gmail.com'),
+      'Partner'
+    );
+    assert.strictEqual(
+      cleanEnv.sandbox.sanitizeProspectCompanyName('Gmail', 'scarvesandspikes.com'),
+      'Scarvesandspikes'
+    );
+    assert.strictEqual(
+      cleanEnv.sandbox.sanitizeProspectCompanyName('Live Radio', 'talksport.com'),
+      'Talksport'
+    );
+
+    const hygieneEnSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      [
+        'SENT',
+        'Sent Stale Partner',
+        'Media',
+        'sent@stale.example',
+        '',
+        'https://stale.example',
+        'Old Subject',
+        'Includes 8 League Hubs copy that must not be touched on SENT',
+        '2026-10-01',
+        '',
+      ],
+      [
+        'READY',
+        'Gmail',
+        'Podcast',
+        'scarvesandspikes@gmail.com',
+        '',
+        '',
+        'Old Subject',
+        'Old Body',
+        '',
+        'Auto',
+      ],
+      [
+        'READY',
+        'Gmail',
+        'Podcast',
+        'editor@gmail.com',
+        'Web Contact',
+        'https://scarvesandspikes.com/contact',
+        'Old Subject',
+        'Old Body',
+        '',
+        'Auto',
+      ],
+      [
+        'READY',
+        'Live Radio',
+        'Media',
+        'radio@footyfm.example',
+        'Web Contact',
+        'https://footyfm.example/contact',
+        'Old Subject',
+        'Old Body',
+        '',
+        'Auto',
+      ],
+      [
+        'READY',
+        'Stale Hub Gazette',
+        'Media',
+        'news@stalehub.example',
+        'Web Contact',
+        'https://stalehub.example/contact',
+        'Daily quiz with 8 League Hubs',
+        'Play across our 8 League Hubs today.',
+        '',
+        'Auto',
+      ],
+    ]);
+    const hygieneEsSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      [
+        'READY',
+        'Diario Viejo',
+        'Medio',
+        'redaccion@diarioviejo.example',
+        'Web Contacto',
+        'https://diarioviejo.example/contacto',
+        'Retos diarios',
+        'Explora nuestros 8 hubs de liga gratis.',
+        '',
+        'Auto',
+      ],
+    ]);
+    const hygieneEnv = loadSandbox({
+      sheets: {
+        'Outreach - English': hygieneEnSheet,
+        'Outreach - Spanish': hygieneEsSheet,
+      },
+    });
+
+    const hygieneDry = hygieneEnv.sandbox.cleanupDirtyProspectRows({ dryRun: true });
+    assert.strictEqual(hygieneDry.protectedSkipped, 1);
+    assert.strictEqual(hygieneDry.reclassified.length, 1);
+    assert.strictEqual(hygieneDry.repaired.length, 4);
+    assert.strictEqual(hygieneEnSheet._rows[2][0], 'READY');
+    assert.strictEqual(hygieneEnSheet._rows[2][1], 'Gmail');
+
+    const hygieneApply = hygieneEnv.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(hygieneApply.protectedSkipped, 1);
+    assert.strictEqual(hygieneApply.reclassified.length, 1);
+    assert.strictEqual(hygieneApply.repaired.length, 4);
+
+    // Protected SENT row with stale copy remains completely untouched
+    assert.strictEqual(hygieneEnSheet._rows[1][0], 'SENT');
+    assert.ok(hygieneEnSheet._rows[1][7].includes('8 League Hubs'));
+
+    // Freemail row without fallback URL moves to PENDING_REVIEW and never uses Gmail
+    const freemailNoFallback = hygieneEnSheet._rows.find(
+      (r) => r[3] === 'scarvesandspikes@gmail.com'
+    );
+    assert.strictEqual(freemailNoFallback[0], 'PENDING_REVIEW');
+    assert.strictEqual(freemailNoFallback[1], 'Partner');
+    assert.ok(!/\bGmail\b/i.test(freemailNoFallback[6]));
+
+    // Freemail row with non-freemail fallback URL derives brand from fallback URL
+    const freemailWithFallback = hygieneEnSheet._rows.find((r) => r[3] === 'editor@gmail.com');
+    assert.strictEqual(freemailWithFallback[0], 'READY');
+    assert.strictEqual(freemailWithFallback[1], 'Scarvesandspikes');
+
+    // Generic Live Radio title repaired from domain
+    const liveRadioRow = hygieneEnSheet._rows.find((r) => r[3] === 'radio@footyfm.example');
+    assert.strictEqual(liveRadioRow[0], 'READY');
+    assert.strictEqual(liveRadioRow[1], 'Footyfm');
+
+    // Stale 8 League Hubs (EN) and 8 hubs (ES) copy refreshed on READY rows
+    const staleEnRow = hygieneEnSheet._rows.find((r) => r[3] === 'news@stalehub.example');
+    assert.strictEqual(staleEnRow[1], 'Stale Hub Gazette');
+    assert.ok(!/8\s+League\s+Hubs/i.test(staleEnRow[6]));
+    assert.ok(!/8\s+League\s+Hubs/i.test(staleEnRow[7]));
+
+    const staleEsRow = hygieneEsSheet._rows.find((r) => r[3] === 'redaccion@diarioviejo.example');
+    assert.strictEqual(staleEsRow[1], 'Diario Viejo');
+    assert.ok(!/8\s+hubs/i.test(staleEsRow[7]));
+
+    // Second apply pass is completely idempotent
+    const hygieneSecond = hygieneEnv.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(hygieneSecond.repaired.length, 0);
+    assert.strictEqual(hygieneSecond.reclassified.length, 0);
+    assert.strictEqual(hygieneSecond.removed.length, 0);
+
     console.log(
       '  ✓ ingestVerifiedProspects & cleanupDirtyProspectRows enforce brand sanitization, competitor blocklist, no-email gating, and sent-history protection'
     );
