@@ -1063,6 +1063,7 @@ export function FootyModal(cfg, facade) {
         pill: formatLeftLabel(snapshot.remaining),
         isResume,
         gameId: nextGame.id,
+        recReason: nextGame.recReason || 'daily_rotation',
         snapshot,
         eventName: 'next_game_cta_click',
         toGame: nextGame.id,
@@ -1163,6 +1164,7 @@ export function FootyModal(cfg, facade) {
         daily_completed: cta.snapshot?.completed,
         locale: cta.snapshot?.locale || lang,
         surface,
+        ...(cta.recReason ? { rec_reason: cta.recReason } : {}),
       });
     }
   }
@@ -4477,6 +4479,7 @@ export function FootyModal(cfg, facade) {
                 cta_slot: 'primary',
                 pick_rank: 1,
                 target_status: primaryStatus,
+                rec_reason: snapshot.nextGame?.recReason || dailyCta.recReason || 'daily_rotation',
               });
               quickPicks.forEach((chip, idx) => {
                 const pickRank = idx + 2;
@@ -4484,6 +4487,7 @@ export function FootyModal(cfg, facade) {
                   cta_slot: 'quick_pick',
                   pick_rank: pickRank,
                   target_status: chip.status || 'unplayed',
+                  rec_reason: chip.recReason || 'daily_rotation',
                 });
               });
             } else if (

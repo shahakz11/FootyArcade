@@ -792,8 +792,13 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
         const ids = cards.map((card) => card.getAttribute('data-game-id'));
         assert.strictEqual(
           ids[0],
-          snapshot.nextGame.id,
-          `${lang} lobby (${c.status}): first card must match PLAY NEXT (${snapshot.nextGame.id})`
+          'top_transfers',
+          `${lang} lobby (${c.status}): first card must be top_transfers after completed new games move down`
+        );
+        assert.ok(
+          snapshot.nextGame &&
+            !['more_or_less', 'teammates', 'linem_up'].includes(snapshot.nextGame.id),
+          `${lang} lobby (${c.status}): PLAY NEXT (${snapshot.nextGame?.id}) must pick an unplayed game`
         );
         assert.strictEqual(
           ids[ids.length - 3],

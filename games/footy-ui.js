@@ -2690,6 +2690,8 @@
       defaultTagline: 'Guess the record signings',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2702,6 +2704,8 @@
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'club_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2714,6 +2718,8 @@
       defaultTagline: 'Name the top goalscorers',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 6,
       lowerIsBetter: false,
@@ -2726,6 +2732,8 @@
       defaultTagline: '5 players, 1 club signed them all',
       launchDate: '2026-07-31',
       cycleDays: 360,
+      mechanic: 'club_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 3,
       lowerIsBetter: true,
@@ -2738,6 +2746,8 @@
       defaultTagline: 'Connect consecutive clubs through shared teammates',
       launchDate: '2026-09-11',
       cycleDays: 360,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2750,6 +2760,8 @@
       defaultTagline: '5 teammates revealed by appearances together',
       launchDate: '2026-09-27',
       cycleDays: 365,
+      mechanic: 'player_search',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2762,6 +2774,8 @@
       defaultTagline: 'Collect nationality stamps for a mystery club',
       launchDate: '2026-09-14',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2774,6 +2788,8 @@
       defaultTagline: 'Name footballers who match BOTH statements',
       launchDate: '2026-11-02',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'low',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2786,6 +2802,8 @@
       defaultTagline: 'Inverse trivia: guess anyone except the star',
       launchDate: '2026-10-31',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: true,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2798,6 +2816,8 @@
       defaultTagline: 'Guess the missing 6 starters from historic matches',
       launchDate: '2026-11-23',
       cycleDays: 360,
+      mechanic: 'grid_lineup',
+      friction: 'standard',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -2810,6 +2830,8 @@
       defaultTagline: 'Identify 10 teammates from photos and shared clubs',
       launchDate: '2026-12-16',
       cycleDays: 365,
+      mechanic: 'quick_tap',
+      friction: 'low',
       supportsVar: false,
       initialLives: 0,
       lowerIsBetter: false,
@@ -2822,6 +2844,8 @@
       defaultTagline: 'Compare career stats across a sliding chain of stars',
       launchDate: '2026-12-19',
       cycleDays: 365,
+      mechanic: 'quick_tap',
+      friction: 'low',
       supportsVar: false,
       initialLives: 5,
       lowerIsBetter: false,
@@ -9900,7 +9924,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -13094,6 +13118,155 @@
         : `${prefix}/`;
     }
 
+    const REGISTRY_BY_ID = new Map(GAMES_REGISTRY.map((g) => [g.id, g]));
+
+    const readMapOrObj = (container, key) =>
+      container?.get?.(key) ?? (container && Object.hasOwn(container, key) ? container[key] : null);
+
+    const computeAffinityScore = (stats) => {
+      if (!stats || typeof stats !== 'object') return 0;
+      const played = Math.max(0, Math.floor(Number(stats.played) || 0));
+      const won = Math.max(0, Math.floor(Number(stats.won) || 0));
+      const streak = Math.max(0, Math.floor(Number(stats.streak) || 0));
+      return played * 2 + won * 3 + streak * 4;
+    };
+
+    const resolveDayNumber = (targetDate) => {
+      const iso =
+        targetDate instanceof Date
+          ? utcDay(targetDate)
+          : typeof targetDate === 'string' && parseUtcDate(targetDate) !== null
+            ? targetDate
+            : todayStr();
+      const utcMs = parseUtcDate(iso);
+      return Math.floor((utcMs !== null ? utcMs : Date.now()) / 864e5);
+    };
+
+    function selectNextCandidates(enriched, { excludeGameId, excludedMechanic, dayNum }) {
+      const pool = enriched.filter((g) => !g.isCompleted && g.id !== excludeGameId);
+      if (!pool.length) return [];
+
+      // Assign deterministic daily rotation order within each friction tier
+      // so consecutive UTC days rotate the top cold-start pick and never lock
+      // onto static GAMES_REGISTRY order.
+      const lowIds = pool.filter((g) => g.friction === 'low').map((g) => g.id);
+      const stdIds = pool.filter((g) => g.friction !== 'low').map((g) => g.id);
+      const dailyRankById = new Map();
+      const assignRotatedRanks = (ids) => {
+        const n = ids.length;
+        if (!n) return;
+        const offset = ((dayNum % n) + n) % n;
+        ids.forEach((id, idx) => {
+          dailyRankById.set(id, (idx - offset + n) % n);
+        });
+      };
+      assignRotatedRanks(lowIds);
+      assignRotatedRanks(stdIds);
+
+      const getTier = (g) => {
+        if (g.status === 'in_progress') return 0;
+        if (g.isNewBoost) return 1;
+        if (g.affinityScore > 0) return 2;
+        return 3;
+      };
+
+      const baseCompare = (a, b) => {
+        const tierDiff = getTier(a) - getTier(b);
+        if (tierDiff) return tierDiff;
+        const tier = getTier(a);
+        if (tier === 0) {
+          return (
+            !!b.isNewBoost - !!a.isNewBoost ||
+            b.affinityScore - a.affinityScore ||
+            (dailyRankById.get(a.id) ?? a.originalIndex) -
+              (dailyRankById.get(b.id) ?? b.originalIndex)
+          );
+        }
+        if (tier === 1) {
+          return (
+            a.puzzleNum - b.puzzleNum ||
+            b.affinityScore - a.affinityScore ||
+            (dailyRankById.get(a.id) ?? a.originalIndex) -
+              (dailyRankById.get(b.id) ?? b.originalIndex)
+          );
+        }
+        if (tier === 2) {
+          return (
+            b.affinityScore - a.affinityScore ||
+            (a.friction !== 'low') - (b.friction !== 'low') ||
+            (dailyRankById.get(a.id) ?? a.originalIndex) -
+              (dailyRankById.get(b.id) ?? b.originalIndex)
+          );
+        }
+        return (
+          (a.friction !== 'low') - (b.friction !== 'low') ||
+          (dailyRankById.get(a.id) ?? a.originalIndex) -
+            (dailyRankById.get(b.id) ?? b.originalIndex)
+        );
+      };
+
+      const remaining = pool.slice().sort(baseCompare);
+      const picked = [];
+      const pickedMechanics = new Set();
+
+      const deriveReason = (cand, usedDiversity) => {
+        if (cand.status === 'in_progress') return 'resume';
+        if (cand.isNewBoost) return 'new_launch';
+        if (cand.affinityScore > 0) return 'affinity';
+        if (usedDiversity) return 'diverse_pair';
+        return 'daily_rotation';
+      };
+
+      while (picked.length < 3 && remaining.length > 0) {
+        const top = remaining[0];
+        const topTier = getTier(top);
+        let chosenIdx = 0;
+        let usedDiversity = false;
+
+        if (picked.length === 0) {
+          // Primary pick: apply mechanic diversity within the top tier when excludeGameId is present
+          // (except resume, where the paused puzzle always wins first).
+          if (excludedMechanic && topTier > 0 && top.mechanic === excludedMechanic) {
+            const altIdx = remaining.findIndex(
+              (g) => getTier(g) === topTier && g.mechanic !== excludedMechanic
+            );
+            if (altIdx >= 0) {
+              chosenIdx = altIdx;
+              usedDiversity = true;
+            }
+          } else if (excludedMechanic && topTier === 3 && top.mechanic !== excludedMechanic) {
+            usedDiversity = true;
+          }
+        } else if (topTier > 0) {
+          // Quick picks: prefer a mechanic not yet represented among already-picked candidates
+          // within the same tier (or across cold-start standard/low tiers if all picked share one mechanic).
+          if (pickedMechanics.has(top.mechanic)) {
+            let altIdx = remaining.findIndex(
+              (g) =>
+                getTier(g) === topTier &&
+                g.friction === top.friction &&
+                !pickedMechanics.has(g.mechanic)
+            );
+            if (altIdx < 0 && topTier === 3) {
+              altIdx = remaining.findIndex(
+                (g) => getTier(g) === topTier && !pickedMechanics.has(g.mechanic)
+              );
+            }
+            if (altIdx >= 0) {
+              chosenIdx = altIdx;
+              usedDiversity = true;
+            }
+          }
+        }
+
+        const [chosen] = remaining.splice(chosenIdx, 1);
+        pickedMechanics.add(chosen.mechanic);
+        picked.push({ ...chosen, recReason: deriveReason(chosen, usedDiversity) });
+      }
+
+      return picked;
+    }
+
     function getSnapshot(opts = {}) {
       const lang = resolveLocale(opts);
       const context = inferContext(opts);
@@ -13106,21 +13279,30 @@
           g && g.status !== 'coming_soon' && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
       );
       const statusByGameId = opts.statusByGameId;
+      const statsByGameId = opts.statsByGameId;
       const targetDate = opts.targetDate;
       const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
       let completed = 0;
       const enriched = liveGames.map((game, originalIndex) => {
-        let todayStatus =
-          statusByGameId?.get?.(game.id) ??
-          (statusByGameId && Object.hasOwn(statusByGameId, game.id)
-            ? statusByGameId[game.id]
-            : null);
-        if (!todayStatus) {
+        let todayStatus = readMapOrObj(statusByGameId, game.id);
+        let stats = readMapOrObj(statsByGameId, game.id);
+        if (!todayStatus || !stats) {
           try {
-            todayStatus = new FootyStorage(game.id, storageOpts).getTodayStatus();
+            const storage = new FootyStorage(game.id, storageOpts);
+            if (!todayStatus && !stats && typeof storage.getLobbyState === 'function') {
+              const state = storage.getLobbyState();
+              todayStatus = state.todayStatus;
+              stats = state.stats;
+            } else {
+              if (!todayStatus) todayStatus = storage.getTodayStatus();
+              if (!stats && typeof storage.getStats === 'function') stats = storage.getStats();
+            }
           } catch (_) {}
         }
+        const regEntry = REGISTRY_BY_ID.get(game.id);
+        const mechanic = game.mechanic || regEntry?.mechanic || 'player_search';
+        const friction = game.friction || regEntry?.friction || 'standard';
         const status = todayStatus?.status || 'unplayed';
         const fallbackTitle = game.defaultName || game.name || game.id || '';
         const title =
@@ -13146,19 +13328,23 @@
           isNew: isNewGame(game, targetDate),
           isNewBoost: isNewGame(game, targetDate, 7),
           puzzleNum: getGamePuzzleNum(game, targetDate),
+          mechanic,
+          friction,
+          affinityScore: computeAffinityScore(stats),
           originalIndex,
         };
       });
 
       const total = enriched.length;
       const remaining = total - completed;
-      const nextCandidates = enriched
-        .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .sort(
-          (a, b) =>
-            (a.status !== 'unplayed') - (b.status !== 'unplayed') || cmpNewOrder(a, b, 'isNewBoost')
-        )
-        .slice(0, 3);
+      const excludedEntry = excludeGameId
+        ? enriched.find((g) => g.id === excludeGameId) || REGISTRY_BY_ID.get(excludeGameId)
+        : null;
+      const nextCandidates = selectNextCandidates(enriched, {
+        excludeGameId,
+        excludedMechanic: excludedEntry?.mechanic || '',
+        dayNum: resolveDayNumber(targetDate),
+      });
 
       return {
         completed,
@@ -33039,6 +33225,7 @@
           pill: formatLeftLabel(snapshot.remaining),
           isResume,
           gameId: nextGame.id,
+          recReason: nextGame.recReason || 'daily_rotation',
           snapshot,
           eventName: 'next_game_cta_click',
           toGame: nextGame.id,
@@ -33139,6 +33326,7 @@
           daily_completed: cta.snapshot?.completed,
           locale: cta.snapshot?.locale || lang,
           surface,
+          ...(cta.recReason ? { rec_reason: cta.recReason } : {}),
         });
       }
     }
@@ -36493,6 +36681,8 @@
                   cta_slot: 'primary',
                   pick_rank: 1,
                   target_status: primaryStatus,
+                  rec_reason:
+                    snapshot.nextGame?.recReason || dailyCta.recReason || 'daily_rotation',
                 });
                 quickPicks.forEach((chip, idx) => {
                   const pickRank = idx + 2;
@@ -36500,6 +36690,7 @@
                     cta_slot: 'quick_pick',
                     pick_rank: pickRank,
                     target_status: chip.status || 'unplayed',
+                    rec_reason: chip.recReason || 'daily_rotation',
                   });
                 });
               } else if (

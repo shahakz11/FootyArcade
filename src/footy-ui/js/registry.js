@@ -14,6 +14,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Guess the record signings',
     launchDate: '2026-07-27',
     cycleDays: 360,
+    mechanic: 'player_search',
+    friction: 'standard',
   },
   {
     id: 'transfer_destination',
@@ -23,6 +25,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: "Guess a player's career path",
     launchDate: '2026-07-27',
     cycleDays: 360,
+    mechanic: 'club_search',
+    friction: 'standard',
   },
   {
     id: 'top_scorers',
@@ -32,6 +36,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Name the top goalscorers',
     launchDate: '2026-07-27',
     cycleDays: 360,
+    mechanic: 'player_search',
+    friction: 'standard',
   },
   {
     id: 'club_connect',
@@ -41,6 +47,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: '5 players, 1 club signed them all',
     launchDate: '2026-07-31',
     cycleDays: 360,
+    mechanic: 'club_search',
+    friction: 'standard',
   },
   {
     id: 'player_chain',
@@ -50,6 +58,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Connect consecutive clubs through shared teammates',
     launchDate: '2026-09-11',
     cycleDays: 360,
+    mechanic: 'player_search',
+    friction: 'standard',
   },
   {
     id: 'played_with',
@@ -59,6 +69,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: '5 teammates revealed by appearances together',
     launchDate: '2026-09-27',
     cycleDays: 365,
+    mechanic: 'player_search',
+    friction: 'standard',
   },
   {
     id: 'passport_fc',
@@ -68,6 +80,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Collect nationality stamps for a mystery club',
     launchDate: '2026-09-14',
     cycleDays: 360,
+    mechanic: 'grid_lineup',
+    friction: 'standard',
   },
   {
     id: 'this_and_that',
@@ -77,6 +91,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Name footballers who match BOTH statements',
     launchDate: '2026-11-02',
     cycleDays: 360,
+    mechanic: 'grid_lineup',
+    friction: 'low',
   },
   {
     id: 'anyone_but',
@@ -86,6 +102,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Inverse trivia: guess anyone except the star',
     launchDate: '2026-10-31',
     cycleDays: 360,
+    mechanic: 'grid_lineup',
+    friction: 'standard',
   },
   {
     id: 'linem_up',
@@ -95,6 +113,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Guess the missing 6 starters from historic matches',
     launchDate: '2026-11-23',
     cycleDays: 360,
+    mechanic: 'grid_lineup',
+    friction: 'standard',
   },
   {
     id: 'teammates',
@@ -104,6 +124,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Identify 10 teammates from photos and shared clubs',
     launchDate: '2026-12-16',
     cycleDays: 365,
+    mechanic: 'quick_tap',
+    friction: 'low',
   },
   {
     id: 'more_or_less',
@@ -113,6 +135,8 @@ export const GAMES_REGISTRY = [
     defaultTagline: 'Compare career stats across a sliding chain of stars',
     launchDate: '2026-12-19',
     cycleDays: 365,
+    mechanic: 'quick_tap',
+    friction: 'low',
   },
 ];
 GAMES_REGISTRY.forEach((g) => {
