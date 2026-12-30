@@ -1026,14 +1026,21 @@ export function trackPushLanding(global = typeof window !== 'undefined' ? window
     if (sp.get('next_unplayed') === '1') {
       const pathname = String(global?.location?.pathname || '/');
       const isLobbyPath = /^\/(?:(?:es|pt)(?:\/(?:index\.html)?)?|index\.html)?$/i.test(pathname);
-      const progressApi =
-        typeof FootyDailyProgress !== 'undefined'
-          ? FootyDailyProgress
-          : global?.FootyUI?.FootyDailyProgress;
-      if (isLobbyPath && progressApi && typeof progressApi.getSnapshot === 'function') {
-        const snapshot = progressApi.getSnapshot({ lang: getLocale(), context: 'hub' });
+      if (isLobbyPath) {
+        const isOffline = global?.navigator?.onLine === false;
+        const progressApi =
+          typeof FootyDailyProgress !== 'undefined'
+            ? FootyDailyProgress
+            : global?.FootyUI?.FootyDailyProgress;
+        const hasProgressApi = Boolean(
+          progressApi && typeof progressApi.getSnapshot === 'function'
+        );
+        const snapshot =
+          !isOffline && hasProgressApi
+            ? progressApi.getSnapshot({ lang: getLocale(), context: 'hub' })
+            : null;
         const nextUrl = !snapshot?.allCompleted && snapshot?.nextGame?.url;
-        if (nextUrl && global?.location) {
+        if (!isOffline && nextUrl && global?.location) {
           const target = new URL(nextUrl, global.location.origin || 'https://playmaker.best');
           for (const utmKey of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
             const val = sp.get(utmKey);
@@ -1047,7 +1054,10 @@ export function trackPushLanding(global = typeof window !== 'undefined' ? window
           } else {
             global.location.href = resolved;
           }
-        } else if (typeof global?.history?.replaceState === 'function') {
+        } else if (
+          (isOffline || hasProgressApi) &&
+          typeof global?.history?.replaceState === 'function'
+        ) {
           sp.delete('next_unplayed');
           const cleanQs = sp.toString();
           global.history.replaceState(
