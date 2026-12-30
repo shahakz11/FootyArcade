@@ -69,8 +69,11 @@ const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
 const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v17_events';
+const SHEET_MAINTENANCE_WRITE_FREEZE_CACHE_KEY_SUFFIX = '_maintenance_write_freeze_v1';
+const SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS = 360; // 6-minute bounded safety TTL
+const SHEET_MAINTENANCE_WRITE_FREEZE_DRAIN_MS = 1000; // Brief drain pause so in-flight lock-free v4 appends finish
 const EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY = 'events_maintenance_write_freeze_v1';
-const EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS = 360; // 6-minute bounded safety TTL
+const EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS = SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS; // Backwards-compatible alias
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -115,7 +118,11 @@ const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
 const OUTREACH_SCANNER_BURST_WINDOW_MS = 10 * 1000; // 10-second multi-content cross-link burst window
 const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 60 * 1000; // 60-second post-send scanner proximity window
-const OUTREACH_PROSPECT_TAB_NAMES = ['Outreach - English', 'Outreach - Spanish'];
+const OUTREACH_PROSPECT_TAB_NAMES = [
+  'Outreach - English',
+  'Outreach - Spanish',
+  'Outreach - Portuguese',
+];
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
@@ -3337,20 +3344,52 @@ function isValidProductionAnalyticsUrl_(rawUrl) {
 }
 
 /**
- * Sets a bounded ScriptCache maintenance write-freeze flag for the Events sheet so
- * lock-free Sheets v4 appends fall back to the locked SpreadsheetApp path while
- * in-place maintenance (column deduplication or synthetic row cleanup) is running.
+ * Normalizes a sheet name into a safe lowercase key segment for ScriptCache
+ * per-sheet maintenance write-freeze flags.
  */
-function setEventsMaintenanceWriteFreeze_(reason, ttlSeconds) {
+function normalizeMaintenanceWriteFreezeSheetKey_(sheetName) {
+  const normalized = String(sheetName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return normalized || 'unknown';
+}
+
+/**
+ * Returns the ScriptCache key used to store the maintenance write-freeze flag
+ * for a given sheet tab. Preserves the legacy key for 'Events'.
+ */
+function getSheetMaintenanceWriteFreezeCacheKey_(sheetName) {
+  const normalized = normalizeMaintenanceWriteFreezeSheetKey_(sheetName);
+  if (normalized === 'events') {
+    return EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY;
+  }
+  return normalized + SHEET_MAINTENANCE_WRITE_FREEZE_CACHE_KEY_SUFFIX;
+}
+
+/**
+ * Sets a bounded ScriptCache maintenance write-freeze flag for the target sheet so
+ * lock-free Sheets v4 appends fall back to the locked SpreadsheetApp path while
+ * in-place maintenance (retention pruning, compaction, or cleanup) is running.
+ */
+function setSheetMaintenanceWriteFreeze_(sheetName, reason, ttlSeconds, nowMsOverride) {
+  if (!sheetName) {
+    return false;
+  }
   const ttl =
     typeof ttlSeconds === 'number' && Number.isFinite(ttlSeconds) && ttlSeconds > 0
-      ? Math.min(Math.floor(ttlSeconds), EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS)
-      : EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS;
-  const nowMs = Date.now();
+      ? Math.min(Math.floor(ttlSeconds), SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS)
+      : SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS;
+  const nowMs =
+    typeof nowMsOverride === 'number' && Number.isFinite(nowMsOverride)
+      ? nowMsOverride
+      : Date.now();
   return safeCachePutJson_(
-    EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY,
+    getSheetMaintenanceWriteFreezeCacheKey_(sheetName),
     {
       active: true,
+      sheetName: String(sheetName),
       reason: String(reason || 'maintenance'),
       startedAtMs: nowMs,
       expiresAtMs: nowMs + ttl * 1000,
@@ -3360,17 +3399,23 @@ function setEventsMaintenanceWriteFreeze_(reason, ttlSeconds) {
 }
 
 /**
- * Clears the Events maintenance write-freeze flag from ScriptCache.
+ * Clears the per-sheet maintenance write-freeze flag from ScriptCache.
  */
-function clearEventsMaintenanceWriteFreeze_() {
-  safeCacheRemoveKeys_([EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY]);
+function clearSheetMaintenanceWriteFreeze_(sheetName) {
+  if (!sheetName) {
+    return;
+  }
+  safeCacheRemoveKeys_([getSheetMaintenanceWriteFreezeCacheKey_(sheetName)]);
 }
 
 /**
- * Returns true when a non-expired Events maintenance write-freeze flag is active.
+ * Returns true when a non-expired maintenance write-freeze flag is active for sheetName.
  */
-function isEventsMaintenanceWriteFreezeActive_() {
-  const freeze = safeCacheGetJson_(EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY);
+function isSheetMaintenanceWriteFreezeActive_(sheetName) {
+  if (!sheetName) {
+    return false;
+  }
+  const freeze = safeCacheGetJson_(getSheetMaintenanceWriteFreezeCacheKey_(sheetName));
   if (!freeze || typeof freeze !== 'object' || freeze.active !== true) {
     return false;
   }
@@ -3385,13 +3430,92 @@ function isEventsMaintenanceWriteFreezeActive_() {
 }
 
 /**
+ * Runs a maintenance callback while holding an active per-sheet ScriptCache
+ * write-freeze (bounded 360s TTL), waiting a short configurable drain delay so
+ * in-flight lock-free Sheets v4 appends settle before snapshot reads, flushing
+ * SpreadsheetApp via safeSpreadsheetFlush_, and always clearing the freeze in
+ * finally before DocumentLock is released.
+ *
+ * @param {string} sheetName
+ * @param {Function} workFn
+ * @param {{
+ *   reason?: string,
+ *   ttlSeconds?: number,
+ *   drainMs?: number,
+ *   sleepFn?: Function,
+ *   timer?: { isExpired?: Function, remainingMs?: Function },
+ *   flushLabel?: string
+ * }=} options
+ */
+function withSheetMaintenanceWriteFreeze_(sheetName, workFn, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const reason = opts.reason || 'sheet_maintenance';
+  const ttlSeconds = opts.ttlSeconds;
+  const drainMs =
+    typeof opts.drainMs === 'number' && Number.isFinite(opts.drainMs) && opts.drainMs >= 0
+      ? Math.floor(opts.drainMs)
+      : SHEET_MAINTENANCE_WRITE_FREEZE_DRAIN_MS;
+  const sleepFn =
+    typeof opts.sleepFn === 'function'
+      ? opts.sleepFn
+      : typeof Utilities !== 'undefined' && Utilities && typeof Utilities.sleep === 'function'
+        ? (ms) => Utilities.sleep(ms)
+        : null;
+  const flushLabel = opts.flushLabel || String(sheetName || 'Sheet') + ' maintenance';
+
+  const freezeNowMs = Date.now();
+  setSheetMaintenanceWriteFreeze_(sheetName, reason, ttlSeconds, freezeNowMs);
+  try {
+    let effectiveDrainMs = drainMs;
+    if (opts.timer) {
+      if (
+        typeof opts.timer.startedAt === 'number' &&
+        typeof opts.timer.maxMs === 'number' &&
+        Number.isFinite(opts.timer.startedAt) &&
+        Number.isFinite(opts.timer.maxMs)
+      ) {
+        const remaining = Math.max(0, opts.timer.maxMs - (freezeNowMs - opts.timer.startedAt));
+        effectiveDrainMs = Math.min(effectiveDrainMs, Math.floor(remaining));
+      } else if (typeof opts.timer.isExpired === 'function' && opts.timer.isExpired()) {
+        effectiveDrainMs = 0;
+      }
+    }
+    if (effectiveDrainMs > 0 && sleepFn) {
+      sleepFn(effectiveDrainMs);
+    }
+    return workFn();
+  } finally {
+    try {
+      safeSpreadsheetFlush_(flushLabel);
+    } finally {
+      clearSheetMaintenanceWriteFreeze_(sheetName);
+    }
+  }
+}
+
+/**
+ * Backwards-compatible Events-specific maintenance write-freeze aliases.
+ */
+function setEventsMaintenanceWriteFreeze_(reason, ttlSeconds) {
+  return setSheetMaintenanceWriteFreeze_('Events', reason, ttlSeconds);
+}
+
+function clearEventsMaintenanceWriteFreeze_() {
+  return clearSheetMaintenanceWriteFreeze_('Events');
+}
+
+function isEventsMaintenanceWriteFreezeActive_() {
+  return isSheetMaintenanceWriteFreezeActive_('Events');
+}
+
+/**
  * Shared lock-free Sheets API v4 append helper with cold-cache Row 1 header warming
  * and schema validation against headerConfig.expectedCols.
  * Returns { ok: true, written } on success, or { ok: false, written: 0 } so callers
  * can fall back to SpreadsheetApp + ensure*Headers() without dropping rows.
  */
 function tryAppendRowsViaSheetsV4_(sheetName, headerConfig, buildRowsFn, logLabel) {
-  if (sheetName === 'Events' && isEventsMaintenanceWriteFreezeActive_()) {
+  if (isSheetMaintenanceWriteFreezeActive_(sheetName)) {
     return { ok: false, written: 0 };
   }
   if (!hasSheetsValuesMethod_('append')) {
@@ -5647,7 +5771,11 @@ function handleVarCheck(payload) {
     );
     let spreadsheetId = getPersistedSpreadsheetId_();
     let appendedVarReviewFast = false;
-    if (hasSheetsValuesAppend && spreadsheetId) {
+    if (
+      hasSheetsValuesAppend &&
+      spreadsheetId &&
+      !isSheetMaintenanceWriteFreezeActive_('VAR Reviews')
+    ) {
       let cachedVarHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
       if (
         (!Array.isArray(cachedVarHeaders) || cachedVarHeaders.length < 24) &&
@@ -10802,8 +10930,8 @@ function parsePreciseTimestampMs_(val, sheetTz) {
 }
 
 /**
- * Reads partner Sent Timestamp values from Outreach - English and Outreach - Spanish
- * when those tabs exist in the workbook. Gracefully returns {} when absent.
+ * Reads partner Sent Timestamp values from Outreach - English, Outreach - Spanish,
+ * and Outreach - Portuguese when those tabs exist in the workbook. Gracefully returns {} when absent.
  */
 function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
   const sentByPartner = {};
@@ -11471,14 +11599,14 @@ function normalizeOutreachReferralDateCell_(val, sheetTz) {
  * locale, path), sums numeric landings, and retains the maximum lastUpdated ISO timestamp.
  * Skips rewriting when no row reduction occurs.
  */
-function compactOutreachReferralsSheet_(doc, sheetTz) {
+function compactOutreachReferralsSheet_(doc, sheetTz, options) {
   const referralsSheet = doc ? doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME) : null;
   if (!referralsSheet) {
     return { compacted: false, rowsBefore: 0, rowsAfter: 0, rowsRemoved: 0 };
   }
-  const lastRow = referralsSheet.getLastRow();
-  if (lastRow <= 2) {
-    const existingRows = Math.max(0, lastRow - 1);
+  const initialLastRow = referralsSheet.getLastRow();
+  if (initialLastRow <= 2) {
+    const existingRows = Math.max(0, initialLastRow - 1);
     return {
       compacted: false,
       rowsBefore: existingRows,
@@ -11487,133 +11615,159 @@ function compactOutreachReferralsSheet_(doc, sheetTz) {
     };
   }
 
-  const tz = sheetTz || getSpreadsheetTimeZoneSafe_(doc);
-  const refData = referralsSheet.getDataRange().getValues();
-  const headerRow =
-    Array.isArray(refData[0]) && refData[0].length > 0 ? refData[0] : OUTREACH_REFERRALS_HEADERS;
-  const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
-  const refHeaders = buildHeaderIndexMap_(headerRow);
+  const opts = options && typeof options === 'object' ? options : {};
+  return withSheetMaintenanceWriteFreeze_(
+    OUTREACH_REFERRALS_SHEET_NAME,
+    () => {
+      const tz = sheetTz || getSpreadsheetTimeZoneSafe_(doc);
+      const refData = referralsSheet.getDataRange().getValues();
+      const headerRow =
+        Array.isArray(refData[0]) && refData[0].length > 0
+          ? refData[0]
+          : OUTREACH_REFERRALS_HEADERS;
+      const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
+      const refHeaders = buildHeaderIndexMap_(headerRow);
 
-  const dateIdx =
-    refHeaders['utc date'] !== undefined
-      ? refHeaders['utc date']
-      : refHeaders['utc_date'] !== undefined
-        ? refHeaders['utc_date']
-        : 0;
-  const sourceIdx =
-    refHeaders['utm source'] !== undefined
-      ? refHeaders['utm source']
-      : refHeaders['utm_source'] !== undefined
-        ? refHeaders['utm_source']
-        : 1;
-  const mediumIdx =
-    refHeaders['utm medium'] !== undefined
-      ? refHeaders['utm medium']
-      : refHeaders['utm_medium'] !== undefined
-        ? refHeaders['utm_medium']
-        : 2;
-  const campaignIdx =
-    refHeaders['utm campaign'] !== undefined
-      ? refHeaders['utm campaign']
-      : refHeaders['utm_campaign'] !== undefined
-        ? refHeaders['utm_campaign']
-        : 3;
-  const contentIdx =
-    refHeaders['utm content'] !== undefined
-      ? refHeaders['utm content']
-      : refHeaders['utm_content'] !== undefined
-        ? refHeaders['utm_content']
-        : 4;
-  const localeIdx = refHeaders['locale'] !== undefined ? refHeaders['locale'] : 5;
-  const pathIdx = refHeaders['path'] !== undefined ? refHeaders['path'] : 6;
-  const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
-  const updatedIdx =
-    refHeaders['last updated'] !== undefined
-      ? refHeaders['last updated']
-      : refHeaders['last_updated'] !== undefined
-        ? refHeaders['last_updated']
-        : 8;
+      const dateIdx =
+        refHeaders['utc date'] !== undefined
+          ? refHeaders['utc date']
+          : refHeaders['utc_date'] !== undefined
+            ? refHeaders['utc_date']
+            : 0;
+      const sourceIdx =
+        refHeaders['utm source'] !== undefined
+          ? refHeaders['utm source']
+          : refHeaders['utm_source'] !== undefined
+            ? refHeaders['utm_source']
+            : 1;
+      const mediumIdx =
+        refHeaders['utm medium'] !== undefined
+          ? refHeaders['utm medium']
+          : refHeaders['utm_medium'] !== undefined
+            ? refHeaders['utm_medium']
+            : 2;
+      const campaignIdx =
+        refHeaders['utm campaign'] !== undefined
+          ? refHeaders['utm campaign']
+          : refHeaders['utm_campaign'] !== undefined
+            ? refHeaders['utm_campaign']
+            : 3;
+      const contentIdx =
+        refHeaders['utm content'] !== undefined
+          ? refHeaders['utm content']
+          : refHeaders['utm_content'] !== undefined
+            ? refHeaders['utm_content']
+            : 4;
+      const localeIdx = refHeaders['locale'] !== undefined ? refHeaders['locale'] : 5;
+      const pathIdx = refHeaders['path'] !== undefined ? refHeaders['path'] : 6;
+      const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
+      const updatedIdx =
+        refHeaders['last updated'] !== undefined
+          ? refHeaders['last updated']
+          : refHeaders['last_updated'] !== undefined
+            ? refHeaders['last_updated']
+            : 8;
 
-  const groupedByKey = {};
-  const orderedEntries = [];
-  const rowsBefore = refData.length - 1;
+      const groupedByKey = {};
+      const orderedEntries = [];
+      const rowsBefore = refData.length - 1;
 
-  for (let i = 1; i < refData.length; i++) {
-    const row = refData[i] || [];
-    const utmSource = normalizeOutreachSlug_(row[sourceIdx]);
-    if (!utmSource) {
-      orderedEntries.push({ rawRow: row });
-      continue;
-    }
+      for (let i = 1; i < refData.length; i++) {
+        const row = refData[i] || [];
+        const utmSource = normalizeOutreachSlug_(row[sourceIdx]);
+        if (!utmSource) {
+          orderedEntries.push({ rawRow: row });
+          continue;
+        }
 
-    const utcDate = normalizeOutreachReferralDateCell_(row[dateIdx], tz);
-    const utmMedium = String(row[mediumIdx] || '')
-      .trim()
-      .toLowerCase();
-    const utmCampaign = normalizeOutreachSlug_(row[campaignIdx]);
-    const utmContent = normalizeOutreachSlug_(row[contentIdx]);
-    const locale = String(row[localeIdx] || '')
-      .trim()
-      .toLowerCase()
-      .slice(0, 8);
-    const routePath = normalizeOutreachPath_(row[pathIdx]);
-    const landings = parseInt(row[landingsIdx], 10) || 0;
-    const lastUpdated = toIsoTimestampCellString_(row[updatedIdx], tz);
+        const utcDate = normalizeOutreachReferralDateCell_(row[dateIdx], tz);
+        const utmMedium = String(row[mediumIdx] || '')
+          .trim()
+          .toLowerCase();
+        const utmCampaign = normalizeOutreachSlug_(row[campaignIdx]);
+        const utmContent = normalizeOutreachSlug_(row[contentIdx]);
+        const locale = String(row[localeIdx] || '')
+          .trim()
+          .toLowerCase()
+          .slice(0, 8);
+        const routePath = normalizeOutreachPath_(row[pathIdx]);
+        const landings = parseInt(row[landingsIdx], 10) || 0;
+        const lastUpdated = toIsoTimestampCellString_(row[updatedIdx], tz);
 
-    const key = [utcDate, utmSource, utmMedium, utmCampaign, utmContent, locale, routePath].join(
-      '\u0000'
-    );
-    if (!Object.prototype.hasOwnProperty.call(groupedByKey, key)) {
-      const entry = {
-        fields: {
-          utcDate: utcDate,
-          utmSource: utmSource,
-          utmMedium: utmMedium,
-          utmCampaign: utmCampaign,
-          utmContent: utmContent,
-          locale: locale,
-          routePath: routePath,
-          landings: landings,
-          lastUpdated: lastUpdated,
-        },
-      };
-      groupedByKey[key] = entry;
-      orderedEntries.push(entry);
-    } else {
-      const existing = groupedByKey[key].fields;
-      existing.landings += landings;
-      if (lastUpdated && (!existing.lastUpdated || lastUpdated > existing.lastUpdated)) {
-        existing.lastUpdated = lastUpdated;
+        const key = [
+          utcDate,
+          utmSource,
+          utmMedium,
+          utmCampaign,
+          utmContent,
+          locale,
+          routePath,
+        ].join('\u0000');
+        if (!Object.prototype.hasOwnProperty.call(groupedByKey, key)) {
+          const entry = {
+            fields: {
+              utcDate: utcDate,
+              utmSource: utmSource,
+              utmMedium: utmMedium,
+              utmCampaign: utmCampaign,
+              utmContent: utmContent,
+              locale: locale,
+              routePath: routePath,
+              landings: landings,
+              lastUpdated: lastUpdated,
+            },
+          };
+          groupedByKey[key] = entry;
+          orderedEntries.push(entry);
+        } else {
+          const existing = groupedByKey[key].fields;
+          existing.landings += landings;
+          if (lastUpdated && (!existing.lastUpdated || lastUpdated > existing.lastUpdated)) {
+            existing.lastUpdated = lastUpdated;
+          }
+        }
       }
+
+      const rowsAfter = orderedEntries.length;
+      const rowsRemoved = rowsBefore - rowsAfter;
+      if (rowsRemoved <= 0) {
+        return {
+          compacted: false,
+          rowsBefore: rowsBefore,
+          rowsAfter: rowsBefore,
+          rowsRemoved: 0,
+        };
+      }
+
+      const compactedRows = orderedEntries.map((entry) => {
+        if (entry.rawRow) {
+          const padded = entry.rawRow.slice(0, numCols);
+          while (padded.length < numCols) padded.push('');
+          return sanitizeRow(padded);
+        }
+        return sanitizeRow(buildOutreachReferralRow_(headerRow, entry.fields));
+      });
+
+      if (compactedRows.length > 0) {
+        referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
+      }
+      referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
+
+      return {
+        compacted: true,
+        rowsBefore: rowsBefore,
+        rowsAfter: rowsAfter,
+        rowsRemoved: rowsRemoved,
+      };
+    },
+    {
+      reason: 'compactOutreachReferralsSheet_',
+      timer: opts.timer,
+      drainMs: opts.drainMs,
+      sleepFn: opts.sleepFn,
+      flushLabel: 'Outreach_Referrals compaction',
     }
-  }
-
-  const rowsAfter = orderedEntries.length;
-  const rowsRemoved = rowsBefore - rowsAfter;
-  if (rowsRemoved <= 0) {
-    return { compacted: false, rowsBefore: rowsBefore, rowsAfter: rowsBefore, rowsRemoved: 0 };
-  }
-
-  const compactedRows = orderedEntries.map((entry) => {
-    if (entry.rawRow) {
-      const padded = entry.rawRow.slice(0, numCols);
-      while (padded.length < numCols) padded.push('');
-      return sanitizeRow(padded);
-    }
-    return sanitizeRow(buildOutreachReferralRow_(headerRow, entry.fields));
-  });
-
-  if (compactedRows.length > 0) {
-    referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
-  }
-  referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
-
-  return {
-    compacted: true,
-    rowsBefore: rowsBefore,
-    rowsAfter: rowsAfter,
-    rowsRemoved: rowsRemoved,
-  };
+  );
 }
 
 /**
@@ -11858,7 +12012,9 @@ function runOutreachAttributionRollup() {
       }
 
       if (!rollup.partial && !timer.isExpired()) {
-        compactionResult = compactOutreachReferralsSheet_(doc, getSpreadsheetTimeZoneSafe_(doc));
+        compactionResult = compactOutreachReferralsSheet_(doc, getSpreadsheetTimeZoneSafe_(doc), {
+          timer: timer,
+        });
       }
 
       const rows = rollup.bySegment.map((seg) => [
@@ -14026,18 +14182,6 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
     };
   }
   try {
-    const lastRow = sheet.getLastRow();
-    if (lastRow < 2) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-
     const benchmarkWatermark = readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
     const outreachWatermark = readEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
     if (benchmarkWatermark === null || outreachWatermark === null) {
@@ -14045,133 +14189,155 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
         tab: 'Events',
         ttlDays: ttlDays,
         prunedRows: 0,
-        remainingRows: lastRow - 1,
+        remainingRows: Math.max(0, sheet.getLastRow() - 1),
         skipped: true,
         partial: false,
         reason: 'missing_rollup_watermark',
       };
     }
 
-    const safeMaxPrunableRow = Math.min(benchmarkWatermark, outreachWatermark, lastRow);
-    if (safeMaxPrunableRow < 2) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: lastRow - 1,
-        skipped: false,
-        partial: false,
-        benchmarkWatermark: benchmarkWatermark,
-        outreachWatermark: outreachWatermark,
-      };
-    }
+    return withSheetMaintenanceWriteFreeze_(
+      'Events',
+      () => {
+        const lastRow = sheet.getLastRow();
+        if (lastRow < 2) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: 0,
+            skipped: false,
+            partial: false,
+          };
+        }
 
-    const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 1;
-    const headerRow = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [] : [];
-    const headerMap = buildHeaderIndexMap_(headerRow);
-    const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+        const safeMaxPrunableRow = Math.min(benchmarkWatermark, outreachWatermark, lastRow);
+        if (safeMaxPrunableRow < 2) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: lastRow - 1,
+            skipped: false,
+            partial: false,
+            benchmarkWatermark: benchmarkWatermark,
+            outreachWatermark: outreachWatermark,
+          };
+        }
 
-    const candidateCount = safeMaxPrunableRow - 1;
-    const tsValues = sheet.getRange(2, tsColIdx + 1, candidateCount, 1).getValues();
-    const expiredFlags = new Array(candidateCount);
-    let expiredCount = 0;
-    let sawKept = false;
-    let isContiguousPrefix = true;
+        const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 1;
+        const headerRow = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [] : [];
+        const headerMap = buildHeaderIndexMap_(headerRow);
+        const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
 
-    for (let i = 0; i < candidateCount; i++) {
-      if (timer && timer.isExpired()) {
+        const candidateCount = safeMaxPrunableRow - 1;
+        const tsValues = sheet.getRange(2, tsColIdx + 1, candidateCount, 1).getValues();
+        const expiredFlags = new Array(candidateCount);
+        let expiredCount = 0;
+        let sawKept = false;
+        let isContiguousPrefix = true;
+
+        for (let i = 0; i < candidateCount; i++) {
+          if (timer && timer.isExpired()) {
+            return {
+              tab: 'Events',
+              ttlDays: ttlDays,
+              prunedRows: 0,
+              remainingRows: lastRow - 1,
+              skipped: true,
+              partial: true,
+              reason: 'time_budget_exceeded',
+              benchmarkWatermark: benchmarkWatermark,
+              outreachWatermark: outreachWatermark,
+            };
+          }
+          const rawTs = tsValues[i] ? tsValues[i][0] : '';
+          const tsMs = parseSheetTimestampMs_(rawTs);
+          const isExpired = Number.isFinite(tsMs) && tsMs < cutoffMs;
+          expiredFlags[i] = isExpired;
+          if (isExpired) {
+            expiredCount += 1;
+            if (sawKept) {
+              isContiguousPrefix = false;
+            }
+          } else {
+            sawKept = true;
+          }
+        }
+
+        if (expiredCount === 0) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: lastRow - 1,
+            skipped: false,
+            partial: false,
+            benchmarkWatermark: benchmarkWatermark,
+            outreachWatermark: outreachWatermark,
+          };
+        }
+
+        if (timer && timer.isExpired()) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: lastRow - 1,
+            skipped: true,
+            partial: true,
+            reason: 'time_budget_exceeded',
+            benchmarkWatermark: benchmarkWatermark,
+            outreachWatermark: outreachWatermark,
+          };
+        }
+
+        const deletedRowNumbers = [];
+        for (let i = 0; i < candidateCount; i++) {
+          if (expiredFlags[i]) {
+            deletedRowNumbers.push(i + 2);
+          }
+        }
+
+        let keptRows = null;
+        if (!isContiguousPrefix) {
+          const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
+          keptRows = [];
+          for (let i = 0; i < candidateCount; i++) {
+            if (!expiredFlags[i]) {
+              keptRows.push(candidateRows[i]);
+            }
+          }
+        }
+
+        const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
+          headerMap: headerMap,
+          numCols: lastCol,
+          deletedRowNumbers: deletedRowNumbers,
+          keptRows: keptRows,
+          isContiguousPrefix: isContiguousPrefix,
+          flushLabel: 'Events retention prune',
+          benchmarkWatermark: benchmarkWatermark,
+          outreachWatermark: outreachWatermark,
+        });
+
         return {
           tab: 'Events',
           ttlDays: ttlDays,
-          prunedRows: 0,
-          remainingRows: lastRow - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
-          benchmarkWatermark: benchmarkWatermark,
-          outreachWatermark: outreachWatermark,
+          prunedRows: deletionResult.deletedCount,
+          remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
+          skipped: false,
+          partial: false,
+          benchmarkWatermark: deletionResult.benchmarkWatermark,
+          outreachWatermark: deletionResult.outreachWatermark,
         };
+      },
+      {
+        reason: 'pruneEventsRetentionTab_',
+        timer: timer,
+        flushLabel: 'Events retention prune',
       }
-      const rawTs = tsValues[i] ? tsValues[i][0] : '';
-      const tsMs = parseSheetTimestampMs_(rawTs);
-      const isExpired = Number.isFinite(tsMs) && tsMs < cutoffMs;
-      expiredFlags[i] = isExpired;
-      if (isExpired) {
-        expiredCount += 1;
-        if (sawKept) {
-          isContiguousPrefix = false;
-        }
-      } else {
-        sawKept = true;
-      }
-    }
-
-    if (expiredCount === 0) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: lastRow - 1,
-        skipped: false,
-        partial: false,
-        benchmarkWatermark: benchmarkWatermark,
-        outreachWatermark: outreachWatermark,
-      };
-    }
-
-    if (timer && timer.isExpired()) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: lastRow - 1,
-        skipped: true,
-        partial: true,
-        reason: 'time_budget_exceeded',
-        benchmarkWatermark: benchmarkWatermark,
-        outreachWatermark: outreachWatermark,
-      };
-    }
-
-    const deletedRowNumbers = [];
-    for (let i = 0; i < candidateCount; i++) {
-      if (expiredFlags[i]) {
-        deletedRowNumbers.push(i + 2);
-      }
-    }
-
-    let keptRows = null;
-    if (!isContiguousPrefix) {
-      const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
-      keptRows = [];
-      for (let i = 0; i < candidateCount; i++) {
-        if (!expiredFlags[i]) {
-          keptRows.push(candidateRows[i]);
-        }
-      }
-    }
-
-    const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
-      headerMap: headerMap,
-      numCols: lastCol,
-      deletedRowNumbers: deletedRowNumbers,
-      keptRows: keptRows,
-      isContiguousPrefix: isContiguousPrefix,
-      flushLabel: 'Events retention prune',
-      benchmarkWatermark: benchmarkWatermark,
-      outreachWatermark: outreachWatermark,
-    });
-
-    return {
-      tab: 'Events',
-      ttlDays: ttlDays,
-      prunedRows: deletionResult.deletedCount,
-      remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
-      skipped: false,
-      partial: false,
-      benchmarkWatermark: deletionResult.benchmarkWatermark,
-      outreachWatermark: deletionResult.outreachWatermark,
-    };
+    );
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Events retention prune');
   }
@@ -14220,81 +14386,91 @@ function pruneSimpleTimestampRetentionTab_(doc, tabName, propKey, defaultTtlDays
     };
   }
   try {
-    if (sheet.getLastRow() < 2) {
-      return {
-        tab: tabName,
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-    const data = sheet.getDataRange().getValues();
-    if (!Array.isArray(data) || data.length <= 1) {
-      return {
-        tab: tabName,
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-    const headerRow = data[0] || [];
-    const numCols = headerRow.length || 1;
-    const headerMap = buildHeaderIndexMap_(headerRow);
-    const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+    return withSheetMaintenanceWriteFreeze_(
+      tabName,
+      () => {
+        if (sheet.getLastRow() < 2) {
+          return {
+            tab: tabName,
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: 0,
+            skipped: false,
+            partial: false,
+          };
+        }
+        const data = sheet.getDataRange().getValues();
+        if (!Array.isArray(data) || data.length <= 1) {
+          return {
+            tab: tabName,
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: 0,
+            skipped: false,
+            partial: false,
+          };
+        }
+        const headerRow = data[0] || [];
+        const numCols = headerRow.length || 1;
+        const headerMap = buildHeaderIndexMap_(headerRow);
+        const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
 
-    const keptRows = [];
-    let prunedRows = 0;
-    for (let i = 1; i < data.length; i++) {
-      if (timer && timer.isExpired()) {
+        const keptRows = [];
+        let prunedRows = 0;
+        for (let i = 1; i < data.length; i++) {
+          if (timer && timer.isExpired()) {
+            return {
+              tab: tabName,
+              ttlDays: ttlDays,
+              prunedRows: 0,
+              remainingRows: data.length - 1,
+              skipped: true,
+              partial: true,
+              reason: 'time_budget_exceeded',
+            };
+          }
+          const row = data[i];
+          const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
+          if (Number.isFinite(tsMs) && tsMs < cutoffMs) {
+            prunedRows += 1;
+          } else {
+            keptRows.push(row);
+          }
+        }
+
+        if (prunedRows > 0) {
+          if (timer && timer.isExpired()) {
+            return {
+              tab: tabName,
+              ttlDays: ttlDays,
+              prunedRows: 0,
+              remainingRows: data.length - 1,
+              skipped: true,
+              partial: true,
+              reason: 'time_budget_exceeded',
+            };
+          }
+          if (keptRows.length > 0) {
+            sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
+          }
+          sheet.deleteRows(2 + keptRows.length, prunedRows);
+        }
+
         return {
           tab: tabName,
           ttlDays: ttlDays,
-          prunedRows: 0,
-          remainingRows: data.length - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
+          prunedRows: prunedRows,
+          remainingRows: keptRows.length,
+          skipped: false,
+          partial: false,
         };
+      },
+      {
+        reason: 'pruneSimpleTimestampRetentionTab_',
+        timer: timer,
+        flushLabel: tabName + ' retention prune',
       }
-      const row = data[i];
-      const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
-      if (Number.isFinite(tsMs) && tsMs < cutoffMs) {
-        prunedRows += 1;
-      } else {
-        keptRows.push(row);
-      }
-    }
-
-    if (prunedRows > 0) {
-      if (timer && timer.isExpired()) {
-        return {
-          tab: tabName,
-          ttlDays: ttlDays,
-          prunedRows: 0,
-          remainingRows: data.length - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
-        };
-      }
-      if (keptRows.length > 0) {
-        sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
-      }
-      sheet.deleteRows(2 + keptRows.length, prunedRows);
-    }
-
-    return {
-      tab: tabName,
-      ttlDays: ttlDays,
-      prunedRows: prunedRows,
-      remainingRows: keptRows.length,
-      skipped: false,
-      partial: false,
-    };
+    );
   } finally {
     releaseSheetWriteLock_(lockHandle, tabName + ' retention prune');
   }
