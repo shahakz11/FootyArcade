@@ -3013,11 +3013,13 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             self.assertIn("18 insignias", lower, f"{rel} missing 18 insignias copy")
             self.assertIn("vitrina de trofeos", lower, f"{rel} missing Vitrina de Trofeos copy")
 
-        # GEO-ANALYSIS.md live 612-URL canonical inventory parity
+        # GEO-ANALYSIS.md live 836-URL canonical inventory parity
         geo_analysis = open(os.path.join(ROOT_DIR, "GEO-ANALYSIS.md"), encoding="utf-8").read()
-        self.assertIn("612", geo_analysis)
-        self.assertIn("432", geo_analysis)
-        self.assertIn("180", geo_analysis)
+        self.assertIn("836", geo_analysis)
+        self.assertIn("566", geo_analysis)
+        self.assertIn("270", geo_analysis)
+        self.assertNotIn("612 canonical URLs", geo_analysis)
+        self.assertNotIn("612-URL", geo_analysis)
         self.assertNotIn("516 canonical URLs", geo_analysis)
         self.assertNotIn("516-URL", geo_analysis)
         self.assertNotIn("222 canonical URLs", geo_analysis)
@@ -3143,6 +3145,30 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         self.assertNotIn("passar e jugar", pt_marketing_html.lower())
         self.assertNotIn("corrente de jogadores", pt_marketing_html.lower())
         self.assertNotIn("player_puzzle.html", pt_marketing_html.lower())
+
+    def test_trilingual_org_description_pt_llms_full_and_llms_txt_headroom(self):
+        """Verify trilingual Organization.description, clean PT llms-full.txt metadata, and >=300B headroom under 10,240B in llms.txt."""
+        org_en = jsonld_graph.build_org_description(lang="en")
+        org_es = jsonld_graph.build_org_description(lang="es")
+        org_pt = jsonld_graph.build_org_description(lang="pt")
+        self.assertIn("English, Spanish, and Portuguese", org_en)
+        self.assertIn("español, inglés y portugués", org_es)
+        self.assertIn("português, inglês e espanhol", org_pt)
+
+        llms_full = open(os.path.join(ROOT_DIR, "llms-full.txt"), encoding="utf-8").read()
+        self.assertNotIn("## Piloto em Português", llms_full)
+        self.assertIn("## Português (PT-BR) & Hubs da América Latina", llms_full)
+        pt_section = llms_full.split("## Português (PT-BR) & Hubs da América Latina", 1)[1]
+        self.assertIn(f"{SITE_URL}/pt/marketing.html", pt_section)
+        self.assertIn(jsonld_graph.get_dataset_cutoff(lang="pt", root_dir=ROOT_DIR), pt_section)
+        self.assertNotIn("June 2026", pt_section)
+
+        llms_bytes = len(open(os.path.join(ROOT_DIR, "llms.txt"), "rb").read())
+        self.assertLessEqual(
+            llms_bytes,
+            9940,
+            f"llms.txt should retain >=300B headroom below 10,240B cap (got {llms_bytes}B)",
+        )
 
 
 if __name__ == "__main__":

@@ -9566,7 +9566,11 @@ def render_latam_competition_hub(
                 breadcrumb_id=breadcrumb_id,
             ),
             build_item_list_node(
-                f"{name} Trivia Games",
+                (
+                    f"Desafios de Trivia — {name}"
+                    if is_pt
+                    else (f"Retos de Trivia de {name}" if is_es else f"{name} Trivia Games")
+                ),
                 [(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
                 node_id=itemlist_id,
             ),
