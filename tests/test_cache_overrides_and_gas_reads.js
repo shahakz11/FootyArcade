@@ -206,6 +206,9 @@ function createTrackedSheet(initialRows = []) {
       },
     }),
     getRange: (r, c, nr = 1, nc = 1) => makeRange(r, c, nr, nc),
+    deleteRows: (startRow, numRows = 1) => {
+      rows.splice(startRow - 1, numRows);
+    },
     setFrozenRows: () => {},
   };
 }
@@ -270,6 +273,7 @@ function loadGasSandbox({
   sheets = {},
   cache = null,
   cacheService = null,
+  lockService = null,
   urlFetchHandler = null,
   urlFetchAllHandler = null,
   utilities = null,
@@ -302,7 +306,7 @@ function loadGasSandbox({
     CacheService: cacheService || {
       getScriptCache: () => mockCache,
     },
-    LockService: {
+    LockService: lockService || {
       getScriptLock: () => ({
         tryLock: () => true,
         releaseLock: () => {},
@@ -3042,6 +3046,433 @@ async function runTests() {
 
     console.log(
       '  ✓ Sharded cache indexes keep >95 KiB OVERRIDE_KEYS_CACHE_KEY warm across Sheets v4 & SpreadsheetApp with 0 full-sheet reads'
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 8b. Sharded cache concurrency, locking, and membership read fencing
+  // ------------------------------------------------------------------
+  {
+    const toHostLookup = (r) => ({
+      hit: r.hit,
+      found: r.found,
+      value: Array.isArray(r.value) ? Array.from(r.value) : r.value,
+    });
+
+    // 1. Same-millisecond multi-sandbox version uniqueness (both Math.random & Utilities.getUuid)
+    const sharedCache = createMockCache();
+    const bigMap = {};
+    for (let i = 0; i < 2200; i++) {
+      bigMap[`member_${String(i).padStart(4, '0')}_abcdefghijk1234567890`] = ['LGA111'];
+    }
+    const fixedNow = 1700000000000;
+    const sbA = loadGasSandbox({ cache: sharedCache });
+    const sbB = loadGasSandbox({ cache: sharedCache });
+    vm.runInContext(`Date.now = () => ${fixedNow};`, sbA.sandbox);
+    vm.runInContext(`Date.now = () => ${fixedNow};`, sbB.sandbox);
+
+    assert.strictEqual(sbA.sandbox.putShardedCacheIndex_('concurrent_idx_rand', bigMap, 300), true);
+    const manifestA = JSON.parse(sharedCache.store.get('concurrent_idx_rand'));
+    assert.strictEqual(sbB.sandbox.putShardedCacheIndex_('concurrent_idx_rand', bigMap, 300), true);
+    const manifestB = JSON.parse(sharedCache.store.get('concurrent_idx_rand'));
+    assert.notStrictEqual(
+      manifestA.v,
+      manifestB.v,
+      'Independent executions in the same millisecond must generate distinct shard versions'
+    );
+    for (let b = 0; b < manifestA.b; b++) {
+      const keyA = `concurrent_idx_rand_s_${manifestA.v}_${b}`;
+      const keyB = `concurrent_idx_rand_s_${manifestB.v}_${b}`;
+      assert.notStrictEqual(keyA, keyB, 'Shard keys must not collide across sandboxes');
+      assert(keyA.length < 100 && keyB.length < 100, 'Shard keys must remain compact');
+      assert(sharedCache.store.has(keyA), `Sandbox A shard ${b} must remain intact`);
+      assert(sharedCache.store.has(keyB), `Sandbox B shard ${b} must exist`);
+    }
+
+    // Also verify Utilities.getUuid() entropy path
+    let uuidSeq = 0;
+    const sbUuidA = loadGasSandbox({
+      cache: sharedCache,
+      utilities: {
+        getUuid: () => `1111111${++uuidSeq}-aaaa-4bbb-8ccc-000000000001`,
+      },
+    });
+    const sbUuidB = loadGasSandbox({
+      cache: sharedCache,
+      utilities: {
+        getUuid: () => `2222222${++uuidSeq}-dddd-4eee-8fff-000000000002`,
+      },
+    });
+    vm.runInContext(`Date.now = () => ${fixedNow};`, sbUuidA.sandbox);
+    vm.runInContext(`Date.now = () => ${fixedNow};`, sbUuidB.sandbox);
+    const vUuidA = sbUuidA.sandbox.nextShardedCacheIndexVersion_();
+    const vUuidB = sbUuidB.sandbox.nextShardedCacheIndexVersion_();
+    assert.notStrictEqual(vUuidA, vUuidB, 'Utilities.getUuid() must produce unique versions');
+    assert(vUuidA.length <= 24 && vUuidB.length <= 24, 'UUID-backed version must stay compact');
+
+    // 2. Unlocked updateShardedCacheIndexEntry_ acquires DocumentLock, avoids nesting, and invalidates on busy lock
+    let docTryLockCalls = 0;
+    let docReleaseLockCalls = 0;
+    let docLockBusy = false;
+    const trackedLockService = {
+      getDocumentLock: () => ({
+        tryLock: () => {
+          docTryLockCalls += 1;
+          return !docLockBusy;
+        },
+        releaseLock: () => {
+          docReleaseLockCalls += 1;
+        },
+      }),
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    };
+    const lockEnv = loadGasSandbox({ lockService: trackedLockService });
+    assert.strictEqual(lockEnv.sandbox.putShardedCacheIndex_('locked_idx_test', bigMap, 300), true);
+
+    // 2a. Unlocked call acquires and releases DocumentLock
+    assert.strictEqual(
+      lockEnv.sandbox.updateShardedCacheIndexEntry_(
+        'locked_idx_test',
+        'member_new_1',
+        ['LGA111'],
+        300
+      ),
+      true
+    );
+    assert.strictEqual(docTryLockCalls, 1, 'Unlocked shard update must acquire DocumentLock');
+    assert.strictEqual(docReleaseLockCalls, 1, 'Unlocked shard update must release DocumentLock');
+    assert.deepStrictEqual(
+      toHostLookup(lockEnv.sandbox.getShardedCacheIndexEntry_('locked_idx_test', 'member_new_1')),
+      { hit: true, found: true, value: ['LGA111'] }
+    );
+
+    // 2b. Caller already holding DocumentLock avoids nested tryLock/releaseLock
+    const outerLock = lockEnv.sandbox.acquireSheetWriteLock_(5000);
+    assert.strictEqual(outerLock.acquired, true);
+    const tryBeforeNested = docTryLockCalls;
+    const releaseBeforeNested = docReleaseLockCalls;
+    assert.strictEqual(
+      lockEnv.sandbox.updateShardedCacheIndexEntry_(
+        'locked_idx_test',
+        'member_new_2',
+        ['LGB222'],
+        300
+      ),
+      true
+    );
+    assert.strictEqual(
+      docTryLockCalls,
+      tryBeforeNested,
+      'Nested shard update inside DocumentLock must not call tryLock again'
+    );
+    assert.strictEqual(
+      docReleaseLockCalls,
+      releaseBeforeNested,
+      'Nested shard update inside DocumentLock must not call releaseLock'
+    );
+    lockEnv.sandbox.releaseSheetWriteLock_(outerLock, 'Outer Test Lock');
+    assert.strictEqual(docReleaseLockCalls, releaseBeforeNested + 1);
+
+    // 2c. Busy DocumentLock invalidates baseKey and returns false
+    docLockBusy = true;
+    assert.strictEqual(
+      lockEnv.sandbox.updateShardedCacheIndexEntry_(
+        'locked_idx_test',
+        'member_new_3',
+        ['LGC333'],
+        300
+      ),
+      false,
+      'Busy DocumentLock must fail closed on unlocked shard update'
+    );
+    assert.strictEqual(
+      lockEnv.mockCache.store.has('locked_idx_test'),
+      false,
+      'Busy DocumentLock fallback must remove baseKey manifest from cache'
+    );
+
+    // 3. Private league mutations update membership cache & bump generation inside DocumentLock,
+    //    and preloaded snapshot builds skip redundant post-lock membership rewrites
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const pidA = 'participant_alpha_0001';
+    const pidB = 'participant_bravo_0002';
+    const leaguesHeader = [
+      'League Code',
+      'League Name',
+      'Created By',
+      'Created At',
+      'Last Active At',
+    ];
+    const membersHeader = ['League Code', 'Participant ID', 'Player Name', 'Joined At', 'Status'];
+    const lbHeader = [
+      'UTC Date',
+      'Participant ID',
+      'Player Name',
+      'Game ID',
+      'Raw Score',
+      'Max Score',
+      'Normalized Points',
+      'Updated At',
+    ];
+    const sharedSheets = {
+      Private_Leagues: createTrackedSheet([leaguesHeader]),
+      Private_League_Members: createTrackedSheet([membersHeader]),
+      Daily_Leaderboard_Entries: createTrackedSheet([lbHeader]),
+    };
+    const plCache = createMockCache();
+    let genAtRelease = null;
+    let membersCacheAtRelease = null;
+    let onNextRelease = null;
+    const plLockService = {
+      getDocumentLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {
+          genAtRelease = plCache.store.get('priv_league_v1_active_members_gen') || null;
+          membersCacheAtRelease = plCache.store.get('priv_league_v1_active_members') || null;
+          if (typeof onNextRelease === 'function') {
+            const cb = onNextRelease;
+            onNextRelease = null;
+            cb();
+          }
+        },
+      }),
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    };
+    const plEnv = loadGasSandbox({
+      sheets: sharedSheets,
+      cache: plCache,
+      lockService: plLockService,
+    });
+
+    // 3a. Create league with includeSnapshotPeriod='daily': cache updated before releaseLock,
+    //     and post-lock preloaded snapshot does not overwrite a newer cache state
+    const createRes = JSON.parse(
+      plEnv.sandbox
+        .handleCreatePrivateLeague_({
+          participantId: pidA,
+          nickname: 'Alpha',
+          leagueName: 'Concurrency FC',
+          utcDate: todayUtc,
+          includeSnapshotPeriod: 'daily',
+        })
+        .getContent()
+    );
+    assert.strictEqual(createRes.status, 'success');
+    const createdCode = createRes.league.code;
+    assert(genAtRelease !== null, 'Create must bump generation token inside DocumentLock');
+    assert(
+      membersCacheAtRelease !== null &&
+        JSON.parse(membersCacheAtRelease)[pidA].includes(createdCode),
+      'Create must update active members cache inside DocumentLock before releaseLock'
+    );
+    const genAfterCreate = plCache.store.get('priv_league_v1_active_members_gen');
+
+    // 3b. Join league with includeSnapshotPeriod='daily': verify locked update + preloaded snapshot skips rewrite
+    const sentinelGen = JSON.stringify('sentinel_gen_after_release');
+    const sentinelMap = JSON.stringify({ sentinel_user: ['ZZZ999'] });
+    onNextRelease = () => {
+      // Simulate another locked mutation completing immediately after join releases DocumentLock
+      plCache.store.set('priv_league_v1_active_members_gen', sentinelGen);
+      plCache.store.set('priv_league_v1_active_members', sentinelMap);
+    };
+    const joinRes = JSON.parse(
+      plEnv.sandbox
+        .handleJoinPrivateLeague_({
+          participantId: pidB,
+          nickname: 'Bravo',
+          leagueCode: createdCode,
+          utcDate: todayUtc,
+          includeSnapshotPeriod: 'daily',
+        })
+        .getContent()
+    );
+    assert.strictEqual(joinRes.status, 'success');
+    assert.notStrictEqual(
+      genAtRelease,
+      genAfterCreate,
+      'Join must bump generation token inside DocumentLock'
+    );
+    assert(
+      JSON.parse(membersCacheAtRelease)[pidB].includes(createdCode),
+      'Join must update active members cache inside DocumentLock before releaseLock'
+    );
+    assert.strictEqual(
+      plCache.store.get('priv_league_v1_active_members'),
+      sentinelMap,
+      'buildAndCachePrivateLeagueSnapshot_ with preloaded rows must not overwrite active members cache after lock release'
+    );
+
+    // 3c. Leave league updates membership cache & bumps generation inside DocumentLock
+    const leaveRes = JSON.parse(
+      plEnv.sandbox
+        .handleLeavePrivateLeague_({
+          participantId: pidB,
+          leagueCode: createdCode,
+        })
+        .getContent()
+    );
+    assert.strictEqual(leaveRes.status, 'success');
+    assert.notStrictEqual(
+      genAtRelease,
+      sentinelGen,
+      'Leave must bump generation token inside DocumentLock'
+    );
+    assert.strictEqual(
+      JSON.parse(membersCacheAtRelease)[pidB],
+      undefined,
+      'Leave must remove participant from active members cache inside DocumentLock'
+    );
+
+    // 4. Stale lock-free leaderboard read is fenced against concurrent join and leave mutations
+    const writerEnv = loadGasSandbox({
+      sheets: sharedSheets,
+      cache: plCache,
+    });
+    const origMembersGetRange = sharedSheets.Private_League_Members.getRange;
+    let onMembersReadOnce = null;
+    sharedSheets.Private_League_Members.getRange = (r, c, nr, nc) => {
+      const range = origMembersGetRange(r, c, nr, nc);
+      const origGetValues = range.getValues;
+      return {
+        ...range,
+        getValues: () => {
+          const snapshotBeforeMutation = origGetValues();
+          if (typeof onMembersReadOnce === 'function') {
+            const cb = onMembersReadOnce;
+            onMembersReadOnce = null;
+            cb();
+          }
+          return snapshotBeforeMutation;
+        },
+      };
+    };
+
+    // 4a. Leaderboard cache miss overlaps concurrent join of pidB -> stale read must NOT clobber pidB
+    plCache.store.delete(plEnv.sandbox.getPrivateLeagueCacheKey_(createdCode, 'daily', todayUtc));
+    onMembersReadOnce = () => {
+      const concurrentJoin = JSON.parse(
+        writerEnv.sandbox
+          .handleJoinPrivateLeague_({
+            participantId: pidB,
+            nickname: 'Bravo',
+            leagueCode: createdCode,
+            utcDate: todayUtc,
+          })
+          .getContent()
+      );
+      assert.strictEqual(concurrentJoin.status, 'success');
+    };
+    const staleJoinLbRes = JSON.parse(
+      plEnv.sandbox
+        .handleGetPrivateLeagueLeaderboard_(createdCode, 'daily', pidA, todayUtc)
+        .getContent()
+    );
+    assert.strictEqual(staleJoinLbRes.status, 'success');
+    assert.deepStrictEqual(
+      toHostLookup(plEnv.sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', pidB)),
+      { hit: true, found: true, value: [createdCode] },
+      'Stale leaderboard read must not overwrite concurrent join in active members cache'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(plCache.store.get(`priv_league_v1_member_${pidB}`)),
+      [createdCode],
+      'Stale leaderboard read must not overwrite concurrent join in per-participant cache'
+    );
+
+    // 4b. Leaderboard cache miss overlaps concurrent leave of pidB -> stale read must NOT resurrect pidB
+    plCache.store.delete(plEnv.sandbox.getPrivateLeagueCacheKey_(createdCode, 'daily', todayUtc));
+    onMembersReadOnce = () => {
+      const concurrentLeave = JSON.parse(
+        writerEnv.sandbox
+          .handleLeavePrivateLeague_({
+            participantId: pidB,
+            leagueCode: createdCode,
+          })
+          .getContent()
+      );
+      assert.strictEqual(concurrentLeave.status, 'success');
+    };
+    const staleLeaveLbRes = JSON.parse(
+      plEnv.sandbox
+        .handleGetPrivateLeagueLeaderboard_(createdCode, 'daily', pidA, todayUtc)
+        .getContent()
+    );
+    assert.strictEqual(staleLeaveLbRes.status, 'success');
+    assert.deepStrictEqual(
+      toHostLookup(plEnv.sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', pidB)),
+      { hit: true, found: false, value: undefined },
+      'Stale leaderboard read must not resurrect concurrent leave in active members cache'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(plCache.store.get(`priv_league_v1_member_${pidB}`)),
+      [],
+      'Stale leaderboard read must not overwrite concurrent leave in per-participant cache'
+    );
+
+    // 4c. touchPrivateLeaguesLastActiveForParticipant_ cold rebuild overlaps concurrent join -> fenced
+    plCache.store.delete('priv_league_v1_active_members');
+    plCache.store.delete(`priv_league_v1_member_${pidB}`);
+    onMembersReadOnce = () => {
+      const concurrentRejoin = JSON.parse(
+        writerEnv.sandbox
+          .handleJoinPrivateLeague_({
+            participantId: pidB,
+            nickname: 'Bravo',
+            leagueCode: createdCode,
+            utcDate: todayUtc,
+          })
+          .getContent()
+      );
+      assert.strictEqual(concurrentRejoin.status, 'success');
+    };
+    plEnv.sandbox.touchPrivateLeaguesLastActiveForParticipant_(
+      null,
+      '',
+      pidB,
+      todayUtc,
+      new Date().toISOString()
+    );
+    assert.deepStrictEqual(
+      toHostLookup(plEnv.sandbox.getShardedCacheIndexEntry_('priv_league_v1_active_members', pidB)),
+      { hit: true, found: true, value: [createdCode] },
+      'Stale Last Active At touch must not overwrite concurrent join in active members cache'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(plCache.store.get(`priv_league_v1_member_${pidB}`)),
+      [createdCode],
+      'Stale Last Active At touch must not overwrite concurrent join in per-participant cache'
+    );
+
+    // 4d. pruneInactivePrivateLeaguesInDoc_ bumps generation token and clears active members cache
+    const genBeforePrune = plCache.store.get('priv_league_v1_active_members_gen');
+    const oldIso = '2020-01-01T00:00:00.000Z';
+    sharedSheets.Private_Leagues.appendRow(["'OLD999", 'Ancient League', pidA, oldIso, oldIso]);
+    sharedSheets.Private_League_Members.appendRow(["'OLD999", pidA, 'Alpha', oldIso, 'active']);
+    const pruneResult = plEnv.sandbox.pruneInactivePrivateLeaguesInDoc_(
+      plEnv.sandbox.SpreadsheetApp.getActiveSpreadsheet(),
+      Date.now(),
+      null
+    );
+    assert.strictEqual(pruneResult.prunedLeagues, 1);
+    assert.strictEqual(
+      plCache.store.has('priv_league_v1_active_members'),
+      false,
+      'Prune must clear active members cache'
+    );
+    assert.notStrictEqual(
+      plCache.store.get('priv_league_v1_active_members_gen'),
+      genBeforePrune,
+      'Prune must bump generation token to fence in-flight lock-free reads'
+    );
+
+    console.log(
+      '  ✓ Sharded cache versions are unique same-ms, incremental updates guard DocumentLock, and stale reads are fenced'
     );
   }
 
