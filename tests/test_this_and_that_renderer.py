@@ -130,13 +130,18 @@ class TestThisAndThatLocalizationAndHtml(unittest.TestCase):
     def test_prepare_stadium_html_localizes_copy_and_preserves_3d_perspective(self):
         template = (Path(BASE_DIR) / "tight_header_stadium.html").read_text(encoding="utf-8")
         self.assertIn("perspective: 1200px", template)
-        self.assertIn("rotateX(34deg)", template)
+        self.assertIn("rotateX(18deg)", template)
+        self.assertIn("top: 0;", template)
+        self.assertIn("height: 1920px;", template)
         self.assertNotIn("fonts.googleapis.com", template)
 
-        for lang, expected_prompt, expected_btn in [
-            ("en", tat.UI_COPY["en"]["header_prompt"], tat.UI_COPY["en"]["footer_btn_text"]),
-            ("es", tat.UI_COPY["es"]["header_prompt"], tat.UI_COPY["es"]["footer_btn_text"]),
+        for lang, expected_html_lang, expected_reveal, expected_locked_nat in [
+            ("en", "en", "REVEAL", "🔒 NAT"),
+            ("es", "es", "SOLUCIÓN", "🔒 PAÍS"),
+            ("pt", "pt-BR", "RESPOSTA", "🔒 PAÍS"),
         ]:
+            expected_prompt = tat.UI_COPY[lang]["header_prompt"]
+            expected_btn = tat.UI_COPY[lang]["footer_btn_text"]
             rendered = tat.prepare_stadium_html(
                 template,
                 card_icon_a='<div class="crit-emoji">⚽</div>',
@@ -149,9 +154,18 @@ class TestThisAndThatLocalizationAndHtml(unittest.TestCase):
                 base_dir=BASE_DIR,
             )
             self.assertIn("<base href=", rendered)
-            self.assertIn(f'<html lang="{lang}">', rendered)
+            self.assertIn(f'<html lang="{expected_html_lang}">', rendered)
             self.assertIn(expected_prompt, rendered)
             self.assertIn(expected_btn, rendered)
+            self.assertIn(f"const revealLabel = {tat.json.dumps(expected_reveal)};", rendered)
+            self.assertIn(f"const lockedPosLabel = {tat.json.dumps('🔒 POS')};", rendered)
+            self.assertIn(
+                f"const lockedNatLabel = {tat.json.dumps(expected_locked_nat)};", rendered
+            )
+            self.assertIn("countdownFill.style.width = '0%';", rendered)
+            self.assertNotIn("countdownFill.style.width = '100%';", rendered)
+            for legacy_go in ('"GO!"', '"¡YA!"', '"VAI!"'):
+                self.assertNotIn(legacy_go, rendered)
             self.assertNotIn("{html_lang}", rendered)
             self.assertNotIn("{connector_and}", rendered)
             self.assertNotIn("{header_prompt}", rendered)
@@ -169,15 +183,15 @@ class TestThisAndThatTimelineAndDuration(unittest.TestCase):
         self.assertEqual(
             tat.DEFAULT_SOUND_EVENTS,
             [
-                ("whoosh", 0.15),
-                ("whoosh", 1.05),
-                ("whoosh", 1.95),
-                ("tick_3", 2.6),
-                ("tick_2", 3.6),
-                ("tick_1", 4.6),
-                ("tick_go", 5.6),
-                ("correct", 5.6),
-                ("correct", 6.8),
+                ("whoosh", 0.10),
+                ("whoosh", 0.45),
+                ("whoosh", 0.80),
+                ("tick_3", 1.2),
+                ("tick_2", 2.2),
+                ("tick_1", 3.2),
+                ("tick_go", 4.2),
+                ("correct", 4.2),
+                ("correct", 5.4),
             ],
         )
 
@@ -192,68 +206,70 @@ class TestThisAndThatTimelineAndDuration(unittest.TestCase):
             for i in range(6)
         ]
 
-        # Opening empty hold ends at 0.15s (frame 5 = 0.167s has pair 0 visible)
+        # Opening empty hold ends at 0.10s
         drops_0, cd_0, rev_0, pulse_0 = tat.compute_frame_visual_state(0, players)
         self.assertEqual(drops_0[0][0], "0")
         self.assertEqual(cd_0, ("hidden", 0))
         self.assertEqual(rev_0, ("hidden",) * 6)
         self.assertEqual(pulse_0, -1)
 
+        # At 0.5s: pair 0 landed (0.10 + 0.30 = 0.40s), pair 1 mid-drop (0.45s), pair 2 hidden (0.80s)
         drops_05, cd_05, rev_05, _ = tat.compute_frame_visual_state(int(0.5 * tat.FPS), players)
         self.assertEqual(drops_05[0], ("1", "1.000"))
         self.assertEqual(drops_05[1], ("1", "1.000"))
-        self.assertEqual(drops_05[2][0], "0")
+        self.assertEqual(drops_05[2][0], "1")
+        self.assertEqual(drops_05[4][0], "0")
         self.assertEqual(cd_05, ("hidden", 0))
         self.assertEqual(rev_05, ("hidden",) * 6)
 
-        # All 6 slots landed by 2.30s
-        drops_23, _, _, _ = tat.compute_frame_visual_state(int(2.3 * tat.FPS), players)
-        self.assertTrue(all(d == ("1", "1.000") for d in drops_23))
+        # All 6 slots landed by 1.20s (pair 2 finishes at 0.80 + 0.30 = 1.10s)
+        drops_12, _, _, _ = tat.compute_frame_visual_state(round(1.2 * tat.FPS), players)
+        self.assertTrue(all(d == ("1", "1.000") for d in drops_12))
 
-        # Synced 3-2-1 countdown during 2.6s..5.6s
-        _, cd_26, _, _ = tat.compute_frame_visual_state(round(2.6 * tat.FPS), players)
-        _, cd_36, _, _ = tat.compute_frame_visual_state(round(3.6 * tat.FPS), players)
-        _, cd_46, _, _ = tat.compute_frame_visual_state(round(4.6 * tat.FPS), players)
-        self.assertEqual(cd_26[0], "3")
-        self.assertEqual(cd_36[0], "2")
-        self.assertEqual(cd_46[0], "1")
-        self.assertGreater(cd_26[1], cd_36[1])
-        self.assertGreater(cd_36[1], cd_46[1])
+        # Synced 3-2-1 countdown during 1.2s..4.2s
+        _, cd_12, _, _ = tat.compute_frame_visual_state(round(1.2 * tat.FPS), players)
+        _, cd_22, _, _ = tat.compute_frame_visual_state(round(2.2 * tat.FPS), players)
+        _, cd_32, _, _ = tat.compute_frame_visual_state(round(3.2 * tat.FPS), players)
+        self.assertEqual(cd_12[0], "3")
+        self.assertEqual(cd_22[0], "2")
+        self.assertEqual(cd_32[0], "1")
+        self.assertGreater(cd_12[1], cd_22[1])
+        self.assertGreater(cd_22[1], cd_32[1])
 
-        # First reveal at 5.6s (flipping -> revealed by 6.0s), second reveal at 6.8s
-        _, cd_56, rev_56, pulse_56 = tat.compute_frame_visual_state(round(5.6 * tat.FPS), players)
-        self.assertEqual(cd_56, ("go", 0))
-        self.assertTrue(rev_56[0].startswith("flip:"))
-        self.assertEqual(rev_56[1], "hidden")
-        self.assertGreaterEqual(pulse_56, 0)
+        # First reveal at 4.2s (flipping -> revealed by 4.5s), second reveal at 5.4s
+        _, cd_42, rev_42, pulse_42 = tat.compute_frame_visual_state(round(4.2 * tat.FPS), players)
+        self.assertEqual(cd_42, ("reveal", 0))
+        self.assertTrue(rev_42[0].startswith("flip:"))
+        self.assertEqual(rev_42[1], "hidden")
+        self.assertGreaterEqual(pulse_42, 0)
 
-        _, _, rev_60, _ = tat.compute_frame_visual_state(round(6.0 * tat.FPS), players)
-        self.assertEqual(rev_60[0], "revealed")
-        self.assertEqual(rev_60[1], "hidden")
+        _, _, rev_45, _ = tat.compute_frame_visual_state(round(4.5 * tat.FPS), players)
+        self.assertEqual(rev_45[0], "revealed")
+        self.assertEqual(rev_45[1], "hidden")
 
-        _, _, rev_72, pulse_72 = tat.compute_frame_visual_state(round(7.2 * tat.FPS), players)
-        self.assertEqual(rev_72[0], "revealed")
-        self.assertEqual(rev_72[1], "revealed")
-        self.assertEqual(rev_72[2:], ("hidden", "hidden", "hidden", "hidden"))
+        _, _, rev_58, pulse_58 = tat.compute_frame_visual_state(round(5.8 * tat.FPS), players)
+        self.assertEqual(rev_58[0], "revealed")
+        self.assertEqual(rev_58[1], "revealed")
+        self.assertEqual(rev_58[2:], ("hidden", "hidden", "hidden", "hidden"))
 
-        # Pulse phase progresses during 5.6s..9.0s so unrevealed slots never freeze
+        # Pulse phase progresses during 4.2s..9.0s so unrevealed slots never freeze
         pulse_phases = {
             tat.compute_frame_visual_state(f, players)[3]
-            for f in range(int(5.6 * tat.FPS), tat.TOTAL_FRAMES)
+            for f in range(round(4.2 * tat.FPS), tat.TOTAL_FRAMES)
         }
         self.assertEqual(pulse_phases, set(range(tat.PULSE_PHASE_BINS)))
-        self.assertIn(pulse_72, pulse_phases)
+        self.assertIn(pulse_58, pulse_phases)
 
     def test_safe_fallback_when_player_count_under_three(self):
         self.assertEqual(tat.get_reveal_schedule(0), {})
-        self.assertEqual(tat.get_reveal_schedule(1), {0: 5.6})
-        self.assertEqual(tat.get_reveal_schedule(2), {0: 5.6})
-        self.assertEqual(tat.get_reveal_schedule(3), {0: 5.6, 1: 6.8})
+        self.assertEqual(tat.get_reveal_schedule(1), {0: 4.2})
+        self.assertEqual(tat.get_reveal_schedule(2), {0: 4.2})
+        self.assertEqual(tat.get_reveal_schedule(3), {0: 4.2, 1: 5.4})
 
         timeline_2, dur_2 = tat.build_this_and_that_timeline(player_count=2)
         self.assertEqual(dur_2, tat.DURATION_SEC)
         correct_events = [ts for ev, ts in timeline_2 if ev == "correct"]
-        self.assertEqual(correct_events, [5.6])
+        self.assertEqual(correct_events, [4.2])
 
         players_2 = [{"idx": i, "pair_group": i // 2} for i in range(2)]
         _, _, rev_80, _ = tat.compute_frame_visual_state(int(8.0 * tat.FPS), players_2)
