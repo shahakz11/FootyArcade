@@ -9961,7 +9961,7 @@ def render_latam_competition_hub(
     header_html = render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
     footer_extra = ["games/footy-league-hub.min.js"]
     if quiz_questions:
-        footer_extra.append("games/league-quiz.min.js")
+        footer_extra.append("games/league-quiz.js")
     footer_html = render_footer(lang, asset_prefix, extra_scripts=footer_extra)
 
     kicker = (

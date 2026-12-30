@@ -3240,7 +3240,12 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                 info["quiz_count"], 15, f"{rel_path} must emit 15-question Quiz schema"
             )
             self.assertIn(
-                "league-quiz.min.js", info["raw"], f"{rel_path} missing league-quiz.min.js"
+                "games/league-quiz.js", info["raw"], f"{rel_path} missing games/league-quiz.js"
+            )
+            self.assertNotIn(
+                "league-quiz.min.js",
+                info["raw"],
+                f"{rel_path} references missing league-quiz.min.js",
             )
             if lang in ("es", "pt"):
                 self.assertNotIn(
