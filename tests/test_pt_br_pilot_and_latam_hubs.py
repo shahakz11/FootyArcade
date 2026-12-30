@@ -1107,6 +1107,81 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
                 f"Expected '{rule}' in both User-agent: * and AI crawler blocks of robots.txt",
             )
 
+    def test_latam_itemlist_localized_pt_quiz_lang_and_pt_marketing_links(self):
+        """Verify localized LatAm ItemList.name, pt-BR Quiz.inLanguage on all 7 PT entity hubs, and zero 404 internal links on pt/marketing.html."""
+
+        def _graph_nodes(html_text: str):
+            m = re.search(
+                r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html_text, re.S
+            )
+            self.assertIsNotNone(m, "Missing JSON-LD script block")
+            data = json.loads(m.group(1))
+            return data.get("@graph", [data]) if isinstance(data, dict) else []
+
+        # 1. Localized ItemList.name on non-English LatAm hubs (zero English 'Trivia Games' bleed)
+        latam_expectations = {
+            "leagues/brasileirao/index.html": ("Brasileirão Série A Trivia Games", False),
+            "es/ligas/brasileirao/index.html": ("Retos de Trivia de Brasileirão Série A", True),
+            "pt/ligas/brasileirao/index.html": ("Desafios de Trivia — Brasileirão Série A", True),
+            "leagues/copa-libertadores/index.html": ("Copa Libertadores Trivia Games", False),
+            "es/ligas/copa-libertadores/index.html": ("Retos de Trivia de Copa Libertadores", True),
+            "pt/ligas/copa-libertadores/index.html": (
+                "Desafios de Trivia — Copa Libertadores",
+                True,
+            ),
+        }
+        for rel, (expected_name, forbid_en_suffix) in latam_expectations.items():
+            html_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            nodes = _graph_nodes(html_text)
+            item_lists = [n for n in nodes if n.get("@type") == "ItemList"]
+            self.assertTrue(item_lists, f"{rel} missing ItemList JSON-LD node")
+            actual_name = item_lists[0].get("name", "")
+            self.assertEqual(actual_name, expected_name, f"{rel} ItemList.name mismatch")
+            if forbid_en_suffix:
+                self.assertNotIn("Trivia Games", actual_name, f"{rel} leaked English ItemList.name")
+
+        # 2. All 7 Portuguese entity hubs emit inLanguage='pt-BR' on Quiz JSON-LD
+        pt_entity_hubs = [
+            "pt/clubes/benfica/index.html",
+            "pt/clubes/flamengo/index.html",
+            "pt/clubes/palmeiras/index.html",
+            "pt/clubes/porto/index.html",
+            "pt/clubes/sporting-cp/index.html",
+            "pt/selecoes/brasil/index.html",
+            "pt/selecoes/portugal/index.html",
+        ]
+        for rel in pt_entity_hubs:
+            html_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            quiz_nodes = [n for n in _graph_nodes(html_text) if n.get("@type") == "Quiz"]
+            self.assertTrue(quiz_nodes, f"{rel} missing Quiz JSON-LD node")
+            self.assertEqual(
+                quiz_nodes[0].get("inLanguage"), "pt-BR", f"{rel} Quiz.inLanguage != pt-BR"
+            )
+
+        # 3. Zero 404 internal links on pt/marketing.html and games/anyone_but.html present
+        pt_mkt = (REPO_ROOT / "pt" / "marketing.html").read_text(encoding="utf-8")
+        self.assertIn('href="games/anyone_but.html"', pt_mkt)
+        self.assertNotIn("games/player_puzzle.html", pt_mkt)
+        broken_links = []
+        for href in re.findall(r'href="([^"]+)"', pt_mkt):
+            if href.startswith(("http://", "https://", "mailto:", "#", "javascript:")):
+                continue
+            clean = href.split("#")[0].split("?")[0]
+            if not clean:
+                continue
+            target = (
+                (REPO_ROOT / clean.lstrip("/"))
+                if clean.startswith("/")
+                else (REPO_ROOT / "pt" / clean)
+            )
+            if target.is_dir():
+                target = target / "index.html"
+            if not target.exists():
+                broken_links.append((href, str(target)))
+        self.assertEqual(
+            broken_links, [], f"Broken internal links in pt/marketing.html: {broken_links}"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
