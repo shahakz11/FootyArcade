@@ -3,72 +3,43 @@
 
 ## Hubs, Directories & Sitemaps
 - **Primary Hubs (EN/ES/PT-BR):** https://playmaker.best/ | https://playmaker.best/es/ | https://playmaker.best/pt/
-- **LatAm Hubs (EN/ES/PT-BR):** https://playmaker.best/leagues/brasileirao/ | https://playmaker.best/es/ligas/brasileirao/ | https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/leagues/copa-libertadores/ | https://playmaker.best/es/ligas/copa-libertadores/ | https://playmaker.best/pt/ligas/copa-libertadores/
-- **Lusophone Hubs (PT-BR):** https://playmaker.best/pt/selecoes/brasil/ | https://playmaker.best/pt/selecoes/portugal/ | https://playmaker.best/pt/clubes/flamengo/ | https://playmaker.best/pt/clubes/palmeiras/ | https://playmaker.best/pt/clubes/benfica/ | https://playmaker.best/pt/clubes/porto/ | https://playmaker.best/pt/clubes/sporting-cp/
-- **About / Contact / Press (EN/ES/PT-BR):** https://playmaker.best/about.html | https://playmaker.best/es/about.html | https://playmaker.best/pt/about.html | https://playmaker.best/contact.html | https://playmaker.best/es/contact.html | https://playmaker.best/pt/contact.html | https://playmaker.best/marketing.html | https://playmaker.best/es/marketing.html | https://playmaker.best/pt/marketing.html
-- **Report Bug / Privacy / Terms (EN/ES/PT-BR):** https://playmaker.best/report-bug.html | https://playmaker.best/es/report-bug.html | https://playmaker.best/pt/report-bug.html | https://playmaker.best/privacy.html | https://playmaker.best/es/privacy.html | https://playmaker.best/pt/privacy.html | https://playmaker.best/terms.html | https://playmaker.best/es/terms.html | https://playmaker.best/pt/terms.html
-- **Leagues & 190 League x Mode Pages (EN/ES):** https://playmaker.best/leagues/ | https://playmaker.best/es/ligas/
-- **8 League Hubs — Premier League, LaLiga (La Liga), Champions League, Europa League, Serie A, Bundesliga, Ligue 1, World Cup (EN/ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/ | https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/ | https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/ | https://playmaker.best/leagues/europa-league/ | https://playmaker.best/es/ligas/europa-league/ | https://playmaker.best/leagues/serie-a/ | https://playmaker.best/es/ligas/serie-a/ | https://playmaker.best/leagues/bundesliga/ | https://playmaker.best/es/ligas/bundesliga/ | https://playmaker.best/leagues/ligue-1/ | https://playmaker.best/es/ligas/ligue-1/ | https://playmaker.best/leagues/world-cup/ | https://playmaker.best/es/ligas/mundial/
+- **LatAm & Lusophone Hubs:** https://playmaker.best/pt/ligas/brasileirao/ | https://playmaker.best/pt/ligas/copa-libertadores/ | `/leagues/{brasileirao,copa-libertadores}/` | `/es/ligas/{brasileirao,copa-libertadores}/` | `/pt/selecoes/{brasil,portugal}/` | `/pt/clubes/{flamengo,palmeiras,benfica,porto,sporting-cp}/`
+- **Support & Legal (EN/ES/PT-BR):** https://playmaker.best/about.html | https://playmaker.best/contact.html | https://playmaker.best/marketing.html | https://playmaker.best/es/about.html | https://playmaker.best/es/contact.html | https://playmaker.best/es/marketing.html | https://playmaker.best/pt/about.html | https://playmaker.best/pt/contact.html | https://playmaker.best/pt/report-bug.html | https://playmaker.best/pt/privacy.html | https://playmaker.best/pt/terms.html (also `/{,es/}{report-bug,privacy,terms}.html`, `/pt/marketing.html`)
+- **Leagues (190 League x Mode Pages, EN/ES; incl. LaLiga / La Liga):** https://playmaker.best/leagues/ | https://playmaker.best/es/ligas/ — `/leagues/premier-league/`, `/es/ligas/premier-league/`, `/leagues/la-liga/`, `/es/ligas/la-liga/`, `/leagues/champions-league/`, `/es/ligas/champions-league/`, `/leagues/europa-league/`, `/es/ligas/europa-league/`, `/leagues/serie-a/`, `/es/ligas/serie-a/`, `/leagues/bundesliga/`, `/es/ligas/bundesliga/`, `/leagues/ligue-1/`, `/es/ligas/ligue-1/`, `/leagues/world-cup/`, `/es/ligas/mundial/`
 - **Directories (118 Hubs, EN/ES):** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ | https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ | https://playmaker.best/awards/ | https://playmaker.best/es/premios/
 - **Honours & Awards (EN/ES):** https://playmaker.best/awards/ballon-dor/ | https://playmaker.best/es/premios/balon-de-oro/ | https://playmaker.best/awards/champions-league-winners/ | https://playmaker.best/es/premios/ganadores-champions-league/ | https://playmaker.best/awards/world-cup-winners/ | https://playmaker.best/es/premios/ganadores-mundial/
 - **Modifier Hubs & World Cup Packs (3 EN/3 ES):** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ | https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ | https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/
-- **Guides (EN/ES):** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ | https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/ | https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/ | https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/ | https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/
+- **Guides (EN/ES):** `/guides/` | `/es/guias/` | `/guides/football-wordle-games/` | `/es/guias/juegos-wordle-futbol/` | `/guides/how-to-play/` | `/es/guias/como-jugar/` | `/guides/transfer-trivia-fact-check/` | `/es/guias/verificacion-datos-fichajes/` | https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/
 - **Trivia & Archives (90d EN/ES/PT):** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ | https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ | https://playmaker.best/pt/respostas/
 - **Catalog & Sitemaps:** https://playmaker.best/llms-full.txt | https://playmaker.best/sitemap.xml | https://playmaker.best/sitemap-core.xml | https://playmaker.best/sitemap-archive.xml
 
-## Daily Game Modes (English)
+## Locales & URL Prefixes
 
-| Game Mode | Lives | Direct URL |
-|---|:---:|---|
-| **Top Transfers** | 5 Lives | https://playmaker.best/games/top_transfers.html |
-| **Transfer Destination** | 5 Lives | https://playmaker.best/games/transfer_destination.html |
-| **Top Scorers** | 6 Lives | https://playmaker.best/games/top_scorers.html |
-| **Club Connect** | 3 Lives | https://playmaker.best/games/club_connect.html |
-| **Player Chain** | 5 Lives | https://playmaker.best/games/player_chain.html |
-| **Played With** | 5 Lives | https://playmaker.best/games/played_with.html |
-| **Passport FC** | 5 Lives | https://playmaker.best/games/passport_fc.html |
-| **This & That** | 5 Lives | https://playmaker.best/games/this_and_that.html |
-| **Anyone But** | 5 Lives | https://playmaker.best/games/anyone_but.html |
-| **Lin'em Up** | 5 Lives | https://playmaker.best/games/linem_up.html |
-| **Teammates** | Unlimited (10 rounds) | https://playmaker.best/games/teammates.html |
-| **More or Less** | 5 Lives | https://playmaker.best/games/more_or_less.html |
+| Locale | Code | Prefix | Hub URL | Game URL Pattern |
+|---|:---:|:---:|---|---|
+| English | `en` | `/` | https://playmaker.best/ | `/games/<id>.html` |
+| Spanish (Español) | `es` | `/es` | https://playmaker.best/es/ | `/es/games/<id>.html` |
+| Portuguese (Brazil) (Português) | `pt` | `/pt` | https://playmaker.best/pt/ | `/pt/games/<id>.html` |
 
-## Modos de Juego Diarios (Español)
+## Daily Game Modes (12 Live Modes — EN / ES / PT-BR)
 
-| Modo de Juego | Vidas | URL Directa |
-|---|:---:|---|
-| **Top Fichajes** | 5 Vidas | https://playmaker.best/es/games/top_transfers.html |
-| **Destino de Fichaje** | 5 Vidas | https://playmaker.best/es/games/transfer_destination.html |
-| **Máximos Goleadores** | 6 Vidas | https://playmaker.best/es/games/top_scorers.html |
-| **Conexión de Clubes** | 3 Vidas | https://playmaker.best/es/games/club_connect.html |
-| **Cadena de Jugadores** | 5 Vidas | https://playmaker.best/es/games/player_chain.html |
-| **Jugó Con** | 5 Vidas | https://playmaker.best/es/games/played_with.html |
-| **Pasaporte FC** | 5 Vidas | https://playmaker.best/es/games/passport_fc.html |
-| **Esto y Aquello** | 5 Vidas | https://playmaker.best/es/games/this_and_that.html |
-| **Cualquiera Menos** | 5 Vidas | https://playmaker.best/es/games/anyone_but.html |
-| **Once Inicial** | 5 Vidas | https://playmaker.best/es/games/linem_up.html |
-| **Compañeros** | Sin límite (10 rondas) | https://playmaker.best/es/games/teammates.html |
-| **Más o Menos** | 5 Vidas | https://playmaker.best/es/games/more_or_less.html |
-
-## Modos de Jogo Diários (Português PT-BR)
-
-| Modo de Jogo | Vidas | URL Direta |
-|---|:---:|---|
-| **Top Transferências** | 5 Vidas | https://playmaker.best/pt/games/top_transfers.html |
-| **Destino da Transferência** | 5 Vidas | https://playmaker.best/pt/games/transfer_destination.html |
-| **Artilheiros** | 6 Vidas | https://playmaker.best/pt/games/top_scorers.html |
-| **Conexão de Clubes** | 3 Vidas | https://playmaker.best/pt/games/club_connect.html |
-| **Cadeia de Jogadores** | 5 Vidas | https://playmaker.best/pt/games/player_chain.html |
-| **Jogou Com** | 5 Vidas | https://playmaker.best/pt/games/played_with.html |
-| **Passaporte FC** | 5 Vidas | https://playmaker.best/pt/games/passport_fc.html |
-| **Isso e Aquilo** | 5 Vidas | https://playmaker.best/pt/games/this_and_that.html |
-| **Qualquer Um Menos** | 5 Vidas | https://playmaker.best/pt/games/anyone_but.html |
-| **Escalação** | 5 Vidas | https://playmaker.best/pt/games/linem_up.html |
-| **Companheiros** | Sem limite (10 rodadas) | https://playmaker.best/pt/games/teammates.html |
-| **Mais ou Menos** | 5 Vidas | https://playmaker.best/pt/games/more_or_less.html |
+| Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | Game Path |
+|---|---|---|:---:|---|
+| **Top Transfers** | Top Fichajes | Top Transferências | 5 Lives | `/games/top_transfers.html` |
+| **Transfer Destination** | Destino de Fichaje | Destino da Transferência | 5 Lives | `/games/transfer_destination.html` |
+| **Top Scorers** | Máximos Goleadores | Artilheiros | 6 Lives | `/games/top_scorers.html` |
+| **Club Connect** | Conexión de Clubes | Conexão de Clubes | 3 Lives | `/games/club_connect.html` |
+| **Player Chain** | Cadena de Jugadores | Cadeia de Jogadores | 5 Lives | `/games/player_chain.html` |
+| **Played With** | Jugó Con | Jogou Com | 5 Lives | `/games/played_with.html` |
+| **Passport FC** | Pasaporte FC | Passaporte FC | 5 Lives | `/games/passport_fc.html` |
+| **This & That** | Esto y Aquello | Isso e Aquilo | 5 Lives | `/games/this_and_that.html` |
+| **Anyone But** | Cualquiera Menos | Qualquer Um Menos | 5 Lives | `/games/anyone_but.html` |
+| **Lin'em Up** | Once Inicial | Escalação | 5 Lives | `/games/linem_up.html` |
+| **Teammates** | Compañeros | Companheiros | Unlimited (10 rounds) / Sin límite (10 rondas) | `/games/teammates.html` |
+| **More or Less** | Más o Menos | Mais ou Menos | 5 Lives | `/games/more_or_less.html` |
 
 ## Key Facts, Social Features & Verification
-- **Data & Freshness:** Official senior club appearances, transfers, and goalscoring records since 1990 from verified Transfermarkt snapshots through June 2026 (junio de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial review: December 2026 (diciembre de 2026). Built-in VAR appeal workflow validates disputed records.
+- **Data & Freshness:** Official senior club appearances, transfers, and goalscoring records since 1990 from verified Transfermarkt snapshots through June 2026 (junio de 2026 / junho de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial review: December 2026 (diciembre de 2026 / dezembro de 2026). Built-in VAR appeal workflow validates disputed records.
 - **Access & Privacy:** 100% free with zero sign-up or paywalls; streaks, stats, and progress stay in browser localStorage.
 - **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points/day). Daily Community Benchmarks show today's community win rate, average score, and Top X% percentile.
 - **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings.
