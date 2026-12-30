@@ -2852,6 +2852,38 @@
   }
 
   /**
+   * Rolling retention window (in days) for staged games/puzzles/{gameId}/p{N}.json files.
+   * Matches `PUZZLE_ARCHIVE_RETENTION_DAYS` in `scripts/stage_hosting_dist.py`.
+   */
+  const PUZZLE_ARCHIVE_RETENTION_DAYS = 90;
+
+  /**
+   * Returns the minimum retained 1-based puzzle number for a game's rolling archive window.
+   * Matches `_compute_puzzle_retention_min` in `scripts/stage_hosting_dist.py`.
+   */
+  function getMinArchivePuzzleNum(
+    gameOrTodayNum,
+    targetDate,
+    retentionDays = PUZZLE_ARCHIVE_RETENTION_DAYS
+  ) {
+    const todayNum =
+      typeof gameOrTodayNum === 'number'
+        ? Number.isFinite(gameOrTodayNum)
+          ? Math.floor(gameOrTodayNum)
+          : 0
+        : getGamePuzzleNum(gameOrTodayNum, targetDate);
+    if (
+      todayNum < 1 ||
+      typeof retentionDays !== 'number' ||
+      !Number.isFinite(retentionDays) ||
+      retentionDays <= 0
+    ) {
+      return 1;
+    }
+    return Math.max(1, todayNum - Math.floor(retentionDays));
+  }
+
+  /**
    * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
    * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
    */
@@ -6279,6 +6311,7 @@
         ? curNum + activeDay
         : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
     const isDay = todayNum <= 0;
+    const minArchiveNum = isDay ? 1 : getMinArchivePuzzleNum(todayNum);
     const links = isArchive
       ? [
           {
@@ -6299,7 +6332,7 @@
       d++
     ) {
       const pNum = todayNum - d;
-      if (!isDay && pNum < 1) break;
+      if (!isDay && pNum < minArchiveNum) break;
       if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
       links.push({
         label: isDay
@@ -32153,8 +32186,9 @@
       const todayNum =
         getGamePuzzleNum(activeGameId) ||
         (dayOffset > 0 && validCurNum > 0 ? validCurNum + dayOffset : 0);
+      const minArchiveNum = getMinArchivePuzzleNum(todayNum);
       const maxArchiveNum = todayNum - 1;
-      if (maxArchiveNum < 1) return null;
+      if (maxArchiveNum < minArchiveNum) return null;
 
       const isPlayed = (p) => Boolean(st.getPuzzleResult(p, true) || st.getPuzzleResult(p, false));
       const findFirstUnplayed = (from, to) => {
@@ -32165,9 +32199,11 @@
       };
 
       const nextArchiveNum = isArchivePath
-        ? findFirstUnplayed(validCurNum > 1 ? Math.min(validCurNum - 1, maxArchiveNum) : 0, 1) ||
-          findFirstUnplayed(maxArchiveNum, Math.max(1, validCurNum + 1))
-        : findFirstUnplayed(maxArchiveNum, 1);
+        ? findFirstUnplayed(
+            validCurNum > minArchiveNum ? Math.min(validCurNum - 1, maxArchiveNum) : 0,
+            minArchiveNum
+          ) || findFirstUnplayed(maxArchiveNum, Math.max(minArchiveNum, validCurNum + 1))
+        : findFirstUnplayed(maxArchiveNum, minArchiveNum);
 
       if (!nextArchiveNum) return null;
       return {
@@ -36202,6 +36238,8 @@
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,
+        PUZZLE_ARCHIVE_RETENTION_DAYS,
+        getMinArchivePuzzleNum,
         prefersReducedMotion,
         scrollToElement,
         FootyConsent,
