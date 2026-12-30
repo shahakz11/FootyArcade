@@ -4885,23 +4885,24 @@
         ];
       };
 
+      const matchTier = (norm, ws) => {
+        if (norm === normQ) return 1;
+        let pre = norm.startsWith(normQ);
+        for (let w = 0; w < ws.length; w++) {
+          if (ws[w] === normQ) return 1;
+          if (!pre && ws[w].startsWith(normQ)) pre = true;
+        }
+        return pre ? 2 : norm.includes(normQ) ? 3 : 99;
+      };
+
       function evaluateItem(item, rank) {
-        const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
-          item,
-          rank
-        );
-        const normLabel = obj ? it._nl : normCleanLabel;
+        const obj = isObj(item);
+        if (obj && !item._fi) item = indexItem(item, rank);
+        const nc = obj ? item._nc : normalizeStr(getItemLabel(item));
+        const nl = obj ? item._nl : nc;
+        const aliases = obj ? item._a : null;
 
-        const matchTier = (norm, ws) =>
-          norm === normQ || ws.indexOf(normQ) !== -1
-            ? 1
-            : norm.startsWith(normQ) || ws.some((w) => w.startsWith(normQ))
-              ? 2
-              : norm.includes(normQ)
-                ? 3
-                : 99;
-
-        let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
+        let matches = nc.includes(normQ) || (nl !== nc && nl.includes(normQ));
         let matchedAlias = null;
         let bestAliasTier = 99;
 
@@ -4919,20 +4920,20 @@
           }
         }
 
-        if (!matches && cfg.filterFn) matches = cfg.filterFn(it, query);
+        if (!matches && cfg.filterFn) matches = cfg.filterFn(item, query);
         if (!matches) return;
 
-        const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-        const entry = {
-          item: it,
-          v: obj ? it._v : 0,
-          n: normCleanLabel.length,
-          r: itemRank,
-          nl: normCleanLabel,
-          l: rawLabel,
+        const words = obj ? item._w : nc ? nc.split(' ') : [];
+        const tier = Math.min(matchTier(nc, words), bestAliasTier, 4);
+        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
+          item,
+          v: obj ? item._v : 0,
+          n: nc.length,
+          r: obj && typeof item._r === 'number' ? item._r : rank,
+          nl: nc,
+          l: obj ? item._rl : getItemLabel(item),
           ma: matchedAlias,
-        };
-        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
+        });
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
