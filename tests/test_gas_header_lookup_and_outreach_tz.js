@@ -763,7 +763,8 @@ test('GAS Open_Challenges & Open_Challenge_Entries: reordered headers, extra col
   assert.strictEqual(chSheet._rows[1][nextChIdx], round2.challenge.id);
   assert.strictEqual(chSheet._rows[1][1], 'vip-challenge');
 
-  // Prune with future timestamp past the 30-day TTL removes expired challenges & their entries using header-resolved Created At & Challenge ID
+  // Prune with future timestamp strictly past OPEN_CHALLENGE_TTL_DAYS (30d) so both challenges
+  // (including round2 created in the same millisecond) and all entries are deterministically pruned
   const pruneRes = sandbox.pruneExpiredOpenChallenges(Date.now() + 31 * 86400 * 1000);
   assert.strictEqual(pruneRes.prunedChallenges, 2);
   assert.strictEqual(pruneRes.prunedEntries, 3);
