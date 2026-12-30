@@ -13262,6 +13262,40 @@
     return { method: copied ? 'clipboard' : 'failed', copied, text: clipText, url: clipUrl };
   }
 
+  const _copyBtnTimers = new WeakMap();
+  const _copyBtnDefaultHtml = new WeakMap();
+
+  function triggerCopyButtonConfirmation(btn, opts) {
+    if (!btn) return;
+    const cfg = opts || {};
+    const label = cfg.label || (cfg.lang === 'es' || cfg.lang === 'pt' ? 'COPIADO ✓' : 'COPIED ✓');
+    const durationMs = Number(cfg.durationMs) > 0 ? Number(cfg.durationMs) : 2000;
+    const cl = btn.classList;
+    if (!cl?.contains?.('is-copied')) {
+      _copyBtnDefaultHtml.set(btn, btn.innerHTML);
+    }
+    cl?.add?.('is-copied');
+    btn.setAttribute?.('data-copied', 'true');
+    btn.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+      ` <span>${label}</span>`;
+    const prevTimer = _copyBtnTimers.get(btn);
+    if (prevTimer) clearTimeout(prevTimer);
+    const timerId = setTimeout(() => {
+      _copyBtnTimers.delete(btn);
+      const target = typeof cfg.resolveBtn === 'function' ? cfg.resolveBtn() : btn;
+      if (!target) return;
+      target.classList?.remove?.('is-copied');
+      target.removeAttribute?.('data-copied');
+      const defaultHtml = _copyBtnDefaultHtml.get(btn);
+      if (typeof defaultHtml === 'string') {
+        target.innerHTML = defaultHtml;
+      }
+      _copyBtnDefaultHtml.delete(btn);
+    }, durationMs);
+    _copyBtnTimers.set(btn, timerId);
+  }
+
   // ── Module: src/footy-ui/js/daily-scorecard-share.js ──
   // Shared 12-game Daily Scorecard text + lazy PNG sharing module
 
@@ -13435,6 +13469,19 @@
         return { method: 'cancelled' };
       }
       if (res.copied) {
+        if (cfg.triggerEl) {
+          const copiedBtnLabel = _scTr(
+            'copied_btn',
+            lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓',
+            null,
+            lang
+          );
+          triggerCopyButtonConfirmation(cfg.triggerEl, {
+            label: copiedBtnLabel,
+            lang,
+          });
+        }
+        (_ui()?.playSfx || playSfx)?.('shareCopy');
         (_ui()?.toast || toast)?.(copiedMsg, 'success');
         trackShare('clipboard', 'clipboard', res.url);
         return { method: 'clipboard', copied: true, text: res.text };
@@ -30246,27 +30293,15 @@
     );
   }
 
-  let _copyBtnRevertTimer = null;
-
   function _triggerCopyBtnConfirmation() {
     const b = $id('modal-copy-btn');
     if (!b) return;
-    const cl = b.classList;
-    if (!cl?.contains?.('is-copied')) b._faDefaultHtml = b.innerHTML;
-    cl?.add?.('is-copied');
-    b.setAttribute?.('data-copied', 'true');
-    b.innerHTML =
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
-      ` <span>${_tKey('copied_btn', getLocale() === 'en' ? 'COPIED ✓' : 'COPIADO ✓')}</span>`;
-    if (_copyBtnRevertTimer) clearTimeout(_copyBtnRevertTimer);
-    _copyBtnRevertTimer = setTimeout(() => {
-      _copyBtnRevertTimer = null;
-      const btn = $id('modal-copy-btn');
-      if (!btn) return;
-      btn.classList?.remove?.('is-copied');
-      btn.removeAttribute?.('data-copied');
-      if (typeof btn._faDefaultHtml === 'string') btn.innerHTML = btn._faDefaultHtml;
-    }, 2000);
+    const lang = getLocale();
+    triggerCopyButtonConfirmation(b, {
+      label: _tKey('copied_btn', lang === 'en' ? 'COPIED ✓' : 'COPIADO ✓'),
+      lang,
+      resolveBtn: () => $id('modal-copy-btn'),
+    });
   }
 
   function _finishClipboardShare(copied, text, shareSource, shareUrl, resolvedGameId, opts) {
@@ -34946,15 +34981,58 @@
         }
 
         if (!sheet) {
-          sheet = ensureBox(
-            'fa-png-preview-sheet',
-            'fa-png-preview-sheet',
-            inCard(shareActionRow) ? shareActionRow : null
-          );
+          sheet = $el('div');
+          sheet.id = 'fa-png-preview-sheet';
+          sheet.className = 'fa-png-preview-sheet';
         }
-        if (modalCard.insertBefore && inCard(emojiPreviewEl)) {
-          modalCard.insertBefore(sheet, emojiPreviewEl.nextSibling || null);
+        const shareAnchorParent = shareActionRow?.parentElement;
+        if (shareAnchorParent?.insertBefore) {
+          if (sheet.parentElement && sheet.parentElement !== shareAnchorParent) {
+            sheet.remove?.();
+          }
+          placeAfter(shareAnchorParent, sheet, shareActionRow);
+        } else if (!sheet.parentElement) {
+          modalCard.appendChild?.(sheet);
         }
+
+        const revealPngPreviewSheet = (expectedSeq) => {
+          if (refresh) return;
+          if (expectedSeq !== undefined && expectedSeq !== pngPreviewSeq) return;
+          if (sheet.classList?.contains?.('hidden')) return;
+          const behavior = suppressMotion || prefersReducedMotion() ? 'auto' : 'smooth';
+          if (
+            typeof modalCard.getBoundingClientRect === 'function' &&
+            typeof sheet.getBoundingClientRect === 'function'
+          ) {
+            const cardRect = modalCard.getBoundingClientRect();
+            const sheetRect = sheet.getBoundingClientRect();
+            if (cardRect.height > 0 && sheetRect.height > 0) {
+              const winH =
+                typeof window !== 'undefined' && window.innerHeight
+                  ? window.innerHeight
+                  : cardRect.bottom;
+              const visibleBottom = Math.min(cardRect.bottom, winH);
+              const pad = 12;
+              let targetScrollTop = null;
+              if (sheetRect.bottom > visibleBottom - 4) {
+                targetScrollTop = modalCard.scrollTop + (sheetRect.bottom - visibleBottom) + pad;
+              } else if (sheetRect.top < cardRect.top + 4) {
+                targetScrollTop = modalCard.scrollTop - (cardRect.top - sheetRect.top) - pad;
+              }
+              if (targetScrollTop !== null) {
+                const clampedTop = Math.max(0, targetScrollTop);
+                if (typeof modalCard.scrollTo === 'function') {
+                  modalCard.scrollTo({ top: clampedTop, behavior });
+                } else {
+                  modalCard.scrollTop = clampedTop;
+                }
+                return;
+              }
+              return;
+            }
+          }
+          scrollToElement(sheet, { behavior, block: 'nearest' });
+        };
 
         sheet.classList?.remove?.('hidden');
         sheet.setAttribute?.('role', 'region');
@@ -34972,12 +35050,7 @@
           `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
           `</div>` +
           `</div>`;
-        if (!refresh) {
-          scrollToElement(sheet, {
-            behavior: suppressMotion ? 'auto' : 'smooth',
-            block: 'nearest',
-          });
-        }
+        revealPngPreviewSheet();
 
         const closeBtn = qId(sheet, 'fa-png-close-btn');
         if (closeBtn) {
@@ -35031,6 +35104,18 @@
             if (stage) {
               const imgAlt = preview.title || previewTitle;
               stage.innerHTML = `<img class="fa-png-preview-img" src="${preview.dataUrl}" alt="${escapeStatsHtml(imgAlt)}" />`;
+              const previewImgEl = stage.querySelector?.('.fa-png-preview-img');
+              const scheduleReveal = () => {
+                if (typeof requestAnimationFrame === 'function') {
+                  requestAnimationFrame(() => revealPngPreviewSheet(myPreviewSeq));
+                } else {
+                  revealPngPreviewSheet(myPreviewSeq);
+                }
+              };
+              if (previewImgEl && previewImgEl.complete === false) {
+                previewImgEl.addEventListener?.('load', scheduleReveal, { once: true });
+              }
+              scheduleReveal();
             }
             if (saveBtn) {
               saveBtn.disabled = false;
@@ -35707,6 +35792,7 @@
                       arcadeStreak: resolveSweepStreak(),
                       lang,
                       shareSurface: 'modal_daily_sweep_scorecard',
+                      triggerEl: sweepShareBtn,
                     });
                   });
 

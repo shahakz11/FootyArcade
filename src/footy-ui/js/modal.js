@@ -3613,15 +3613,58 @@ export function FootyModal(cfg, facade) {
       }
 
       if (!sheet) {
-        sheet = ensureBox(
-          'fa-png-preview-sheet',
-          'fa-png-preview-sheet',
-          inCard(shareActionRow) ? shareActionRow : null
-        );
+        sheet = $el('div');
+        sheet.id = 'fa-png-preview-sheet';
+        sheet.className = 'fa-png-preview-sheet';
       }
-      if (modalCard.insertBefore && inCard(emojiPreviewEl)) {
-        modalCard.insertBefore(sheet, emojiPreviewEl.nextSibling || null);
+      const shareAnchorParent = shareActionRow?.parentElement;
+      if (shareAnchorParent?.insertBefore) {
+        if (sheet.parentElement && sheet.parentElement !== shareAnchorParent) {
+          sheet.remove?.();
+        }
+        placeAfter(shareAnchorParent, sheet, shareActionRow);
+      } else if (!sheet.parentElement) {
+        modalCard.appendChild?.(sheet);
       }
+
+      const revealPngPreviewSheet = (expectedSeq) => {
+        if (refresh) return;
+        if (expectedSeq !== undefined && expectedSeq !== pngPreviewSeq) return;
+        if (sheet.classList?.contains?.('hidden')) return;
+        const behavior = suppressMotion || prefersReducedMotion() ? 'auto' : 'smooth';
+        if (
+          typeof modalCard.getBoundingClientRect === 'function' &&
+          typeof sheet.getBoundingClientRect === 'function'
+        ) {
+          const cardRect = modalCard.getBoundingClientRect();
+          const sheetRect = sheet.getBoundingClientRect();
+          if (cardRect.height > 0 && sheetRect.height > 0) {
+            const winH =
+              typeof window !== 'undefined' && window.innerHeight
+                ? window.innerHeight
+                : cardRect.bottom;
+            const visibleBottom = Math.min(cardRect.bottom, winH);
+            const pad = 12;
+            let targetScrollTop = null;
+            if (sheetRect.bottom > visibleBottom - 4) {
+              targetScrollTop = modalCard.scrollTop + (sheetRect.bottom - visibleBottom) + pad;
+            } else if (sheetRect.top < cardRect.top + 4) {
+              targetScrollTop = modalCard.scrollTop - (cardRect.top - sheetRect.top) - pad;
+            }
+            if (targetScrollTop !== null) {
+              const clampedTop = Math.max(0, targetScrollTop);
+              if (typeof modalCard.scrollTo === 'function') {
+                modalCard.scrollTo({ top: clampedTop, behavior });
+              } else {
+                modalCard.scrollTop = clampedTop;
+              }
+              return;
+            }
+            return;
+          }
+        }
+        scrollToElement(sheet, { behavior, block: 'nearest' });
+      };
 
       sheet.classList?.remove?.('hidden');
       sheet.setAttribute?.('role', 'region');
@@ -3639,12 +3682,7 @@ export function FootyModal(cfg, facade) {
         `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
         `</div>` +
         `</div>`;
-      if (!refresh) {
-        scrollToElement(sheet, {
-          behavior: suppressMotion ? 'auto' : 'smooth',
-          block: 'nearest',
-        });
-      }
+      revealPngPreviewSheet();
 
       const closeBtn = qId(sheet, 'fa-png-close-btn');
       if (closeBtn) {
@@ -3698,6 +3736,18 @@ export function FootyModal(cfg, facade) {
           if (stage) {
             const imgAlt = preview.title || previewTitle;
             stage.innerHTML = `<img class="fa-png-preview-img" src="${preview.dataUrl}" alt="${escapeStatsHtml(imgAlt)}" />`;
+            const previewImgEl = stage.querySelector?.('.fa-png-preview-img');
+            const scheduleReveal = () => {
+              if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => revealPngPreviewSheet(myPreviewSeq));
+              } else {
+                revealPngPreviewSheet(myPreviewSeq);
+              }
+            };
+            if (previewImgEl && previewImgEl.complete === false) {
+              previewImgEl.addEventListener?.('load', scheduleReveal, { once: true });
+            }
+            scheduleReveal();
           }
           if (saveBtn) {
             saveBtn.disabled = false;
@@ -4372,6 +4422,7 @@ export function FootyModal(cfg, facade) {
                     arcadeStreak: resolveSweepStreak(),
                     lang,
                     shareSurface: 'modal_daily_sweep_scorecard',
+                    triggerEl: sweepShareBtn,
                   });
                 });
 

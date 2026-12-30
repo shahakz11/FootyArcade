@@ -899,7 +899,8 @@
   background: var(--fa-surface-subtle-hover-bg) !important;
 }
 
-.fa-modal-share-actions > #modal-copy-btn.is-copied {
+.fa-modal-share-actions > #modal-copy-btn.is-copied,
+#fa-modal-share-scorecard-btn.is-copied {
   background: #15803d !important;
   border-color: transparent !important;
   color: #ffffff !important;
@@ -907,19 +908,22 @@
   box-shadow: 0 4px 12px rgba(21, 128, 61, 0.25) !important;
 }
 
-html[data-theme='dark'] .fa-modal-share-actions > #modal-copy-btn.is-copied {
+html[data-theme='dark'] .fa-modal-share-actions > #modal-copy-btn.is-copied,
+html[data-theme='dark'] #fa-modal-share-scorecard-btn.is-copied {
   background: #10b981 !important;
   color: #020617 !important;
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28) !important;
 }
 
-html[data-contrast='high'] .fa-modal-share-actions > #modal-copy-btn.is-copied {
+html[data-contrast='high'] .fa-modal-share-actions > #modal-copy-btn.is-copied,
+html[data-contrast='high'] #fa-modal-share-scorecard-btn.is-copied {
   background: #c2410c !important;
   border-color: #0f172a !important;
   color: #ffffff !important;
 }
 
-html[data-theme='dark'][data-contrast='high'] .fa-modal-share-actions > #modal-copy-btn.is-copied {
+html[data-theme='dark'][data-contrast='high'] .fa-modal-share-actions > #modal-copy-btn.is-copied,
+html[data-theme='dark'][data-contrast='high'] #fa-modal-share-scorecard-btn.is-copied {
   background: #f97316 !important;
   border-color: #ffffff !important;
   color: #04070a !important;
@@ -1054,7 +1058,7 @@ html[data-theme='dark'] .fa-png-preview-sheet {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 140px;
+  min-height: 120px;
 }
 
 .fa-png-preview-loading {
@@ -1069,7 +1073,7 @@ html[data-theme='dark'] .fa-png-preview-sheet {
 .fa-png-preview-img {
   display: block;
   width: 100%;
-  max-height: 260px;
+  max-height: min(220px, 30vh);
   object-fit: contain;
   border-radius: 0.65rem;
 }
