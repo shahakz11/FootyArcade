@@ -587,7 +587,7 @@
     'share-322ETNUU.js',
     'shell-i18n-ENXVETB2.js',
     'stats-PYYHYF5O.js',
-    'var-F6SS4XUS.js',
+    'var-DREZPVGD.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
