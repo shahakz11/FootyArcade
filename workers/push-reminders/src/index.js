@@ -302,6 +302,7 @@ export function computeNextDueAt({
   lastSentDate = null,
   lastPlayedUtcDate = null,
   windowMinutes = CATCHUP_WINDOW_MINUTES,
+  strictFuture = false,
   timeZoneCache = null,
 }) {
   const nowDate = now instanceof Date ? now : new Date(now);
@@ -329,7 +330,7 @@ export function computeNextDueAt({
       continue;
     }
 
-    if (dueMs >= nowMs || nowMs - dueMs <= windowMs) {
+    if (strictFuture ? dueMs > nowMs : dueMs >= nowMs || nowMs - dueMs <= windowMs) {
       return new Date(dueMs).toISOString();
     }
   }
@@ -359,55 +360,35 @@ export function isDueInWindow(
   timeZoneCache = null
 ) {
   const nowDate = now instanceof Date ? now : new Date(now);
+  const nowMs = nowDate.getTime();
   const utcDate = getUtcDateKey(nowDate);
   if (typeof recordTime !== 'string' || !HHMM_RE.test(recordTime)) {
     return { due: false, dateKey: null, utcDate };
   }
-  const [targetH, targetM] = recordTime.split(':').map(Number);
-  const targetMinutes = targetH * 60 + targetM;
-  const current = getLocalTimeParts(nowDate, timeZone, timeZoneCache);
-  const utcMinutesOfDay = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
+  const todayLocal = getLocalTimeParts(nowDate, timeZone, timeZoneCache).dateKey;
+  const windowMs = Math.max(0, Number(windowMinutes) || 0) * 60_000;
 
-  // UTC+ early-morning guard: if local calendar date is ahead of the active UTC puzzle day,
-  // wait until the 00:00 UTC puzzle rollover before firing the new day's reminder.
-  if (current.dateKey > utcDate) {
-    return { due: false, dateKey: current.dateKey, utcDate };
-  }
+  for (const deltaDays of [0, -1]) {
+    const candidateDate = shiftDateKey(todayLocal, deltaDays);
+    const {
+      dueMs,
+      dateKey: deliveryDateKey,
+      utcDate: deliveryUtcDate,
+    } = getDueInstantForLocalDate(candidateDate, recordTime, timeZone, timeZoneCache);
 
-  let deltaMinutes = current.minutesOfDay - targetMinutes;
-  let deliveryDateKey = current.dateKey;
-  let deliveryUtcDate = utcDate;
-
-  if (deltaMinutes < 0) {
-    const wrappedDelta = 1440 - targetMinutes + current.minutesOfDay;
-    if (wrappedDelta <= windowMinutes) {
-      deltaMinutes = wrappedDelta;
-      // Reminder belonged to the previous local/UTC date before midnight rollover
-      const prevDate = new Date(nowDate.getTime() - (wrappedDelta + 1) * 60_000);
-      deliveryDateKey = getLocalTimeParts(prevDate, timeZone, timeZoneCache).dateKey;
-      deliveryUtcDate = getUtcDateKey(prevDate);
-    } else {
-      return { due: false, dateKey: current.dateKey, utcDate };
+    if (dueMs <= nowMs && nowMs - dueMs <= windowMs) {
+      if (lastSentUtcDate) {
+        if (lastSentUtcDate === deliveryUtcDate) {
+          return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
+        }
+      } else if (lastSentDate && lastSentDate === deliveryDateKey) {
+        return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
+      }
+      return { due: true, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
     }
   }
 
-  const isInStandardWindow = deltaMinutes >= 0 && deltaMinutes <= windowMinutes;
-  // Right after 00:00 UTC rollover, catch up UTC+ early-morning reminders whose target time
-  // already passed earlier the same local morning before the new UTC puzzle went live.
-  const isUtcPlusRolloverCatchup =
-    deltaMinutes >= 0 && current.dateKey === utcDate && utcMinutesOfDay <= windowMinutes;
-
-  if (!isInStandardWindow && !isUtcPlusRolloverCatchup) {
-    return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
-  }
-  if (lastSentUtcDate) {
-    if (lastSentUtcDate === deliveryUtcDate) {
-      return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
-    }
-  } else if (lastSentDate && lastSentDate === deliveryDateKey) {
-    return { due: false, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
-  }
-  return { due: true, dateKey: deliveryDateKey, utcDate: deliveryUtcDate };
+  return { due: false, dateKey: todayLocal, utcDate };
 }
 
 const NOTIFICATION_PAYLOADS = {
@@ -573,6 +554,17 @@ export async function handleFetch(request, env, deps = {}) {
   }
 
   const nowMs = typeof deps.now === 'function' ? deps.now() : Date.now();
+  const logger = deps.logger || console;
+  const dbErrorResponse = (err) => {
+    logger.error(
+      JSON.stringify({
+        event: 'push_db_error',
+        route: url.pathname,
+        error: err?.name || 'Error',
+      })
+    );
+    return jsonResponse({ ok: false, error: 'db_error' }, 503, corsHeaders);
+  };
 
   if (
     request.method === 'POST' &&
@@ -627,26 +619,43 @@ export async function handleFetch(request, env, deps = {}) {
     const endpointHash = await hashPushEndpoint(endpoint);
     const nowDate = new Date(nowMs);
     const updatedAt = nowDate.toISOString();
-    const nextDueAt = computeNextDueAt({ now: nowDate, time, timeZone });
 
-    // Store strictly anonymous subscription fields (zero PII), preserving existing delivery/play dates on updates.
-    await env.PUSH_DB.prepare(
-      `INSERT INTO push_subscriptions
-        (endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, next_due_at, consecutive_failures, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?)
-       ON CONFLICT(endpoint_hash) DO UPDATE SET
-        endpoint = excluded.endpoint,
-        p256dh = excluded.p256dh,
-        auth = excluded.auth,
-        time = excluded.time,
-        time_zone = excluded.time_zone,
-        locale = excluded.locale,
-        next_due_at = excluded.next_due_at,
-        consecutive_failures = 0,
-        updated_at = excluded.updated_at`
-    )
-      .bind(endpointHash, endpoint, p256dh, auth, time, timeZone, locale, nextDueAt, updatedAt)
-      .run();
+    try {
+      const existing = await env.PUSH_DB.prepare(
+        'SELECT last_sent_date, last_sent_utc_date, last_played_utc_date FROM push_subscriptions WHERE endpoint_hash = ?'
+      )
+        .bind(endpointHash)
+        .first();
+      const nextDueAt = computeNextDueAt({
+        now: nowDate,
+        time,
+        timeZone,
+        lastSentUtcDate: existing?.last_sent_utc_date || null,
+        lastSentDate: existing?.last_sent_date || null,
+        lastPlayedUtcDate: existing?.last_played_utc_date || null,
+      });
+
+      // Store strictly anonymous subscription fields (zero PII), preserving existing delivery/play dates on updates.
+      await env.PUSH_DB.prepare(
+        `INSERT INTO push_subscriptions
+          (endpoint_hash, endpoint, p256dh, auth, time, time_zone, locale, last_sent_date, next_due_at, consecutive_failures, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, ?)
+         ON CONFLICT(endpoint_hash) DO UPDATE SET
+          endpoint = excluded.endpoint,
+          p256dh = excluded.p256dh,
+          auth = excluded.auth,
+          time = excluded.time,
+          time_zone = excluded.time_zone,
+          locale = excluded.locale,
+          next_due_at = excluded.next_due_at,
+          consecutive_failures = 0,
+          updated_at = excluded.updated_at`
+      )
+        .bind(endpointHash, endpoint, p256dh, auth, time, timeZone, locale, nextDueAt, updatedAt)
+        .run();
+    } catch (err) {
+      return dbErrorResponse(err);
+    }
 
     return jsonResponse({ ok: true, time, timeZone, locale }, 200, corsHeaders);
   }
@@ -665,9 +674,13 @@ export async function handleFetch(request, env, deps = {}) {
     }
 
     const endpointHash = await hashPushEndpoint(endpoint);
-    await env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?')
-      .bind(endpointHash)
-      .run();
+    try {
+      await env.PUSH_DB.prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = ?')
+        .bind(endpointHash)
+        .run();
+    } catch (err) {
+      return dbErrorResponse(err);
+    }
 
     return jsonResponse({ ok: true }, 200, corsHeaders);
   }
@@ -706,35 +719,42 @@ export async function handleFetch(request, env, deps = {}) {
 
     const nowDate = new Date(nowMs);
     const updatedAt = nowDate.toISOString();
-    const existing = await env.PUSH_DB.prepare(
-      'SELECT time, time_zone, last_sent_date, last_sent_utc_date FROM push_subscriptions WHERE endpoint_hash = ?'
-    )
-      .bind(endpointHash)
-      .first();
+    let updated = false;
+    try {
+      const existing = await env.PUSH_DB.prepare(
+        'SELECT time, time_zone, last_sent_date, last_sent_utc_date FROM push_subscriptions WHERE endpoint_hash = ?'
+      )
+        .bind(endpointHash)
+        .first();
 
-    if (existing && HHMM_RE.test(existing.time) && isValidTimeZone(existing.time_zone)) {
-      const nextDueAt = computeNextDueAt({
-        now: nowDate,
-        time: existing.time,
-        timeZone: existing.time_zone,
-        lastSentUtcDate: existing.last_sent_utc_date || null,
-        lastSentDate: existing.last_sent_date || null,
-        lastPlayedUtcDate: utcDate,
-      });
-      await env.PUSH_DB.prepare(
-        'UPDATE push_subscriptions SET last_played_utc_date = ?, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
-      )
-        .bind(utcDate, nextDueAt, updatedAt, endpointHash)
-        .run();
-    } else if (existing) {
-      await env.PUSH_DB.prepare(
-        'UPDATE push_subscriptions SET last_played_utc_date = ?, updated_at = ? WHERE endpoint_hash = ?'
-      )
-        .bind(utcDate, updatedAt, endpointHash)
-        .run();
+      if (existing && HHMM_RE.test(existing.time) && isValidTimeZone(existing.time_zone)) {
+        const nextDueAt = computeNextDueAt({
+          now: nowDate,
+          time: existing.time,
+          timeZone: existing.time_zone,
+          lastSentUtcDate: existing.last_sent_utc_date || null,
+          lastSentDate: existing.last_sent_date || null,
+          lastPlayedUtcDate: utcDate,
+        });
+        const result = await env.PUSH_DB.prepare(
+          'UPDATE push_subscriptions SET last_played_utc_date = ?, next_due_at = ?, updated_at = ? WHERE endpoint_hash = ?'
+        )
+          .bind(utcDate, nextDueAt, updatedAt, endpointHash)
+          .run();
+        updated = result?.success !== false;
+      } else if (existing) {
+        const result = await env.PUSH_DB.prepare(
+          'UPDATE push_subscriptions SET last_played_utc_date = ?, updated_at = ? WHERE endpoint_hash = ?'
+        )
+          .bind(utcDate, updatedAt, endpointHash)
+          .run();
+        updated = result?.success !== false;
+      }
+    } catch (err) {
+      return dbErrorResponse(err);
     }
 
-    if (playedCache && typeof playedCache.put === 'function') {
+    if (updated && playedCache && typeof playedCache.put === 'function') {
       try {
         await playedCache.put(
           cacheKey,
@@ -905,6 +925,7 @@ export async function handleScheduled(event, env, deps = {}) {
         lastSentDate,
         lastPlayedUtcDate: row.last_played_utc_date || null,
         windowMinutes,
+        strictFuture: true,
         timeZoneCache,
       });
       preDispatchStatements.push(

@@ -81,6 +81,10 @@ export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
 
 export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
   if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
+  if (!showLobbyBtn) {
+    const stale = $id('fa-oc-lobby-btn');
+    stale?.remove ? stale.remove() : stale?.parentNode?.removeChild?.(stale);
+  }
   const label = _tKey('oc_title', 'Open Challenge') || 'Open Challenge';
   for (const [anchor, id, cls, aria] of [
     [
@@ -92,11 +96,28 @@ export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
     [showLobbyBtn && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
   ]) {
     const p = anchor?.parentNode;
-    if (!p || $id(id)) continue;
+    if (!p) continue;
     const s = cls ? 'header_btn' : 'lobby_btn';
+    const existing = $id(id);
+    if (existing) {
+      if (existing._faOcBound) continue;
+      existing._faOcBound = 1;
+      existing.type = 'button';
+      existing.setAttribute?.('aria-label', aria || label);
+      existing.title = label;
+      existing.addEventListener?.('click', () =>
+        onOpen({
+          triggerEl: existing,
+          shareSurface: s,
+          entrySource: existing._faEntrySourceOverride || s,
+        })
+      );
+      continue;
+    }
     const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
       onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s })
     );
+    b._faOcBound = 1;
     if (!cls) {
       b.className = `fa-filter-chip ${id}`;
       b.innerHTML += `<span>${label}</span>`;
