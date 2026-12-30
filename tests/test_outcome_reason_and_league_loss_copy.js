@@ -575,15 +575,19 @@ for (const lang of ['en', 'es']) {
   assert.strictEqual(restoredModal.message, liveModal.message);
 
   // Archive _p route must NOT use League Mode loss copy even if FootyLeagueMode.active exists
+  const ccArchiveNum = Math.max(
+    1,
+    (env2.sandbox.FootyUI?.getGamePuzzleNum?.('club_connect') || 2) - 1
+  );
   const envArchive = createBaseSandbox({
-    url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/club_connect_p1.html`,
+    url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/club_connect_p${ccArchiveNum}.html`,
     lang,
     leagueActive,
     extraGlobals: {
       DAILY_CLUBCONNECT_GAME: CC_GAME,
       ALL_CLUBS: ['Liverpool', 'Arsenal'],
-      PUZZLE_NUMBER: 1,
-      PUZZLE_ID: 1,
+      PUZZLE_NUMBER: ccArchiveNum,
+      PUZZLE_ID: ccArchiveNum,
       IS_BACK_IN_TIME: true,
       MAX_BACK_DAYS: 7,
       DAY_OFFSET: 1,

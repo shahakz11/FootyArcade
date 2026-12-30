@@ -24,7 +24,7 @@ import {
   safeTry,
   trimLow,
 } from './analytics.js';
-import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
+import { getGamePuzzleNum, getMinArchivePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 const isBool = (v) => !!(isAnalyticsFn(v) ? v() : v);
 const isArr = Array.isArray;
@@ -568,6 +568,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       ? curNum + activeDay
       : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
   const isDay = todayNum <= 0;
+  const minArchiveNum = isDay ? 1 : getMinArchivePuzzleNum(todayNum);
   const links = isArchive
     ? [
         {
@@ -588,7 +589,7 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
     d++
   ) {
     const pNum = todayNum - d;
-    if (!isDay && pNum < 1) break;
+    if (!isDay && pNum < minArchiveNum) break;
     if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
     links.push({
       label: isDay
