@@ -6,35 +6,27 @@ import { focusSafely } from './accessibility.js';
 const FOCUSABLE_SELECTOR =
   'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
 
-const isHiddenCss = (s) => s?.display === 'none' || s?.visibility === 'hidden';
 const getDoc = () => (typeof document < 'u' ? document : null);
+const isHiddenStyle = (s) => s?.display === 'none' || s?.visibility === 'hidden';
 
 function isElementVisible(el, boundary) {
   if (!el || el.disabled) return false;
+  const gcs = typeof window < 'u' && window.getComputedStyle;
   for (let cur = el; cur && cur !== boundary; cur = cur.parentNode) {
     if (
       cur.classList?.contains?.('hidden') ||
       cur.hasAttribute?.('hidden') ||
       cur.getAttribute?.('aria-hidden') === 'true' ||
-      isHiddenCss(cur.style) ||
-      (typeof HTMLElement < 'u' &&
-        cur instanceof HTMLElement &&
-        typeof window < 'u' &&
-        isHiddenCss(window.getComputedStyle?.(cur)))
-    ) {
+      isHiddenStyle(cur.style) ||
+      (gcs && typeof HTMLElement < 'u' && cur instanceof HTMLElement && isHiddenStyle(gcs(cur)))
+    )
       return false;
-    }
   }
   return true;
 }
 
 function isElementFocusableTarget(el) {
-  return !!(
-    el?.focus &&
-    el.isConnected !== false &&
-    !el.disabled &&
-    isElementVisible(el, getDoc()?.body || null)
-  );
+  return !!(el?.focus && el.isConnected !== false && isElementVisible(el, getDoc()?.body || null));
 }
 
 function resolveFocusElement(candidate) {
@@ -53,7 +45,7 @@ function queryContainerFocusables(container, itemSelector) {
       (el) =>
         el &&
         !el.disabled &&
-        el.isConnected !== false &&
+        (!itemSelector || el.isConnected !== false) &&
         el.getAttribute?.('tabindex') !== '-1' &&
         isElementVisible(el, container)
     );
@@ -78,24 +70,23 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   const resolvedTrigger = resolveFocusElement(triggerEl);
   const resolvedContainer = resolveFocusElement(opts.container);
   const activeBefore = doc?.activeElement || null;
-  const tryFocus = (el) => !!(el && moveFocusSafely(el, []));
-  const isNonRoot = (el) => !!(el && el !== doc.body && el !== doc.documentElement);
+  const tryFocus = (el) => el && moveFocusSafely(el, []);
+  const isNonRoot = (el) => el && el !== doc.body && el !== doc.documentElement;
 
-  const triggerHeldFocus = !!(
-    resolvedTrigger &&
-    activeBefore &&
-    (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
-  );
-  const containerHeldFocus = !!(
-    resolvedContainer &&
-    isNonRoot(activeBefore) &&
-    resolvedContainer.contains?.(activeBefore)
-  );
-  if (!opts.force && !triggerHeldFocus && !containerHeldFocus) return mutationFn();
+  if (
+    !opts.force &&
+    !(
+      resolvedTrigger &&
+      activeBefore &&
+      (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
+    ) &&
+    !(resolvedContainer && isNonRoot(activeBefore) && resolvedContainer.contains?.(activeBefore))
+  )
+    return mutationFn();
 
   let prevIndex = -1;
-  let nextSiblingEl = null;
-  let prevSiblingEl = null;
+  let nextSiblingEl;
+  let prevSiblingEl;
 
   if (resolvedContainer) {
     const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
@@ -104,8 +95,8 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     if (prevIndex < 0 && activeBefore) prevIndex = preList.indexOf(activeBefore);
     if (prevIndex < 0 && needle) prevIndex = preList.findIndex((i) => i.contains?.(needle));
     if (prevIndex >= 0) {
-      nextSiblingEl = preList[prevIndex + 1] || null;
-      prevSiblingEl = preList[prevIndex - 1] || null;
+      nextSiblingEl = preList[prevIndex + 1];
+      prevSiblingEl = preList[prevIndex - 1];
     }
   }
 
@@ -119,15 +110,11 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     activeAfter !== resolvedTrigger &&
     activeAfter !== activeBefore &&
     isElementFocusableTarget(activeAfter)
-  ) {
+  )
     return result;
-  }
 
-  if (opts.preferredTarget) {
-    const preferred =
-      typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
-    if (tryFocus(preferred)) return result;
-  }
+  const pref = opts.preferredTarget;
+  if (pref && tryFocus(typeof pref === 'function' ? pref() : pref)) return result;
 
   const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
   if (postContainer) {

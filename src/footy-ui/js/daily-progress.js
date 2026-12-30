@@ -7,21 +7,17 @@ import { parseUtcDate } from './date-utils.js';
 
 const win = () => (typeof window < 'u' ? window : null);
 
-function getActiveLeagueContext() {
+const getActiveLeagueContext = () => {
   const lm = win()?.FootyLeagueMode;
   const slug = lm?.active?.slug;
-  if (!slug) return null;
-  const modes = lm.LEAGUE_MODES?.[slug];
-  return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
-}
+  const modes = slug && lm.LEAGUE_MODES?.[slug];
+  return slug
+    ? { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null }
+    : null;
+};
 
-export function cmpNewOrder(a, b, key = 'isNew') {
-  const aNew = !!a[key];
-  if (aNew !== !!b[key]) return aNew ? -1 : 1;
-  return aNew && a.puzzleNum !== b.puzzleNum
-    ? a.puzzleNum - b.puzzleNum
-    : a.originalIndex - b.originalIndex;
-}
+export const cmpNewOrder = (a, b, k = 'isNew') =>
+  !!b[k] - !!a[k] || (a[k] && a.puzzleNum - b.puzzleNum) || a.originalIndex - b.originalIndex;
 
 export const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
 
@@ -32,22 +28,23 @@ export function isLiveDailyGameRoute() {
   const { pathname = '', search = '' } = w.location || {};
   return (
     `${pathname}`.includes('/games/') &&
-    !/_d\d+\.html$/i.test(pathname) &&
+    !/_[dp]\d+\.html$/i.test(pathname) &&
     w.IS_BACK_IN_TIME !== true &&
-    !(typeof IS_BACK_IN_TIME < 'u' && IS_BACK_IN_TIME === true) &&
+    (typeof IS_BACK_IN_TIME > 'u' || IS_BACK_IN_TIME !== true) &&
     !w.FootyLeagueMode?.active &&
     !w.FootyPassAndPlay?.active &&
     !/[?&](?:league=|mode=pass-and-play\b)/i.test(search)
   );
 }
 
-const isIsoDate = (v) => parseUtcDate(v) !== null;
-
-export const readStampedPuzzleDate = (explicitDate) =>
-  [explicitDate, win()?.PUZZLE_DATE, typeof PUZZLE_DATE < 'u' && PUZZLE_DATE].find(isIsoDate) || '';
+export const readStampedPuzzleDate = (d) =>
+  [d, win()?.PUZZLE_DATE, typeof PUZZLE_DATE < 'u' && PUZZLE_DATE].find(
+    (v) => parseUtcDate(v) !== null
+  ) || '';
 
 const noop = () => {};
 const isFn = (v) => typeof v === 'function';
+export const toggleEv = (t, on, ev, fn) => t?.[`${on ? 'add' : 'remove'}EventListener`]?.(ev, fn);
 
 // ────────────────────────────────────────────────────────
 // Shared Daily Progress & UTC Midnight Countdown Helper
@@ -106,9 +103,8 @@ export const FootyDailyProgress = (() => {
   function setLifecycleListeners(on) {
     if (listenersBound === on) return;
     listenersBound = on;
-    const fn = `${on ? 'add' : 'remove'}EventListener`;
-    if (typeof document < 'u') document[fn]?.('visibilitychange', handleVisibilityChange);
-    win()?.[fn]?.('pageshow', checkRollover);
+    if (typeof document < 'u') toggleEv(document, on, 'visibilitychange', handleVisibilityChange);
+    toggleEv(win(), on, 'pageshow', checkRollover);
   }
 
   function subscribeRollover(cb, opts = {}) {
@@ -164,7 +160,7 @@ export const FootyDailyProgress = (() => {
       if (stopped) return;
       stopped = 1;
       clearInterval?.(timerId);
-      if (activeCountdownCount) activeCountdownCount--;
+      activeCountdownCount && activeCountdownCount--;
       syncMonitor();
     };
   }
@@ -230,6 +226,7 @@ export const FootyDailyProgress = (() => {
     const targetDate = opts.targetDate;
     const storageOpts = leagueCtx ? undefined : { dailyOnly: true };
 
+    let completed = 0;
     const enriched = liveGames.map((game, originalIndex) => {
       let todayStatus =
         statusByGameId?.get?.(game.id) ??
@@ -247,6 +244,8 @@ export const FootyDailyProgress = (() => {
           : game.nameKey
             ? _tKey(game.nameKey, fallbackTitle, {}, lang)
             : fallbackTitle;
+      const isCompleted = (STATUS_PRIORITY[status] || 0) > 2;
+      if (isCompleted) completed++;
       return {
         id: game.id,
         title,
@@ -256,7 +255,7 @@ export const FootyDailyProgress = (() => {
         url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
         status,
         todayStatus: todayStatus || { status },
-        isCompleted: (STATUS_PRIORITY[status] || 0) > 2,
+        isCompleted,
         isNew: isNewGame(game, targetDate),
         isNewBoost: isNewGame(game, targetDate, 7),
         puzzleNum: getGamePuzzleNum(game, targetDate),
@@ -265,7 +264,6 @@ export const FootyDailyProgress = (() => {
     });
 
     const total = enriched.length;
-    const completed = enriched.filter((g) => g.isCompleted).length;
     const remaining = total - completed;
     const nextCandidates = enriched
       .filter((g) => !g.isCompleted && g.id !== excludeGameId)

@@ -18,6 +18,7 @@ import {
   cmpNewOrder,
   isLiveDailyGameRoute,
   readStampedPuzzleDate,
+  toggleEv,
 } from './daily-progress.js';
 
 const _dpWin = () => (typeof window < 'u' ? window : null);
@@ -32,7 +33,9 @@ export function initDailyRolloverBanner(opts = {}) {
     stopDailyRolloverMonitor?.();
   } catch (_) {}
   stopDailyRolloverMonitor = null;
-  if (typeof document > 'u' || !_dpWin()) return _dpNoop;
+  const w = _dpWin();
+  if (typeof document > 'u' || !w) return _dpNoop;
+  const isOffline = () => w.navigator?.onLine === false;
   const removeBanner = () => {
     const el = $id(B_ID);
     el?.remove ? el.remove() : el?.parentNode?.removeChild?.(el);
@@ -61,14 +64,15 @@ export function initDailyRolloverBanner(opts = {}) {
       `<div class="fa-rollover-banner-actions"><button type="button" id="fa-rollover-refresh-btn" class="fa-rollover-banner-cta">${faIconSvg(ICON_REFRESH, 15, 'shrink-0')}<span>${escapeStatsHtml(uiT('rollover_cta', "Play Today's Puzzle"))}</span></button>` +
       `<button type="button" id="fa-rollover-dismiss-btn" class="fa-rollover-banner-dismiss" aria-label="${escapeStatsHtml(uiT('rollover_dismiss', 'Dismiss'))}">${faIconSvg(ICON_CLOSE, 16, 'shrink-0')}</button></div>`;
 
-    const on = (sel, fn) => b.querySelector?.(sel)?.addEventListener?.('click', fn);
+    const on = (sel, fn) => toggleEv(b.querySelector?.(sel), 1, 'click', fn);
     on('#fa-rollover-refresh-btn', () => {
+      if (isOffline()) return removeBanner();
       trackEvent('daily_rollover_banner_refresh', {
         date_key: stampedDate,
         extraDetails: `stamped_date: ${stampedDate} | live_date: ${liveDate}`,
         locale: getLocale(),
       });
-      opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : _dpWin()?.location?.reload?.();
+      opts.onRefresh ? opts.onRefresh(liveDate, stampedDate) : w.location?.reload?.();
     });
     on('#fa-rollover-dismiss-btn', () => {
       dismissedForDate = liveDate;
@@ -79,7 +83,7 @@ export function initDailyRolloverBanner(opts = {}) {
   };
 
   const checkRollover = () => {
-    if (!opts.force && !isLiveDailyGameRoute()) return removeBanner();
+    if ((!opts.force && !isLiveDailyGameRoute()) || isOffline()) return removeBanner();
     const liveDate = todayStr();
     if (liveDate > stampedDate && dismissedForDate !== liveDate) renderBanner(liveDate);
   };
@@ -89,9 +93,15 @@ export function initDailyRolloverBanner(opts = {}) {
   const unsubscribeRollover = FootyDailyProgress.subscribeRollover(checkRollover, {
     puzzleDate: stampedDate,
   });
+  const bindNet = (on) => {
+    toggleEv(w, on, 'online', checkRollover);
+    toggleEv(w, on, 'offline', removeBanner);
+  };
+  bindNet(1);
 
   const stop = () => {
     unsubscribeRollover?.();
+    bindNet();
     if (stopDailyRolloverMonitor === stop) stopDailyRolloverMonitor = null;
   };
   return (stopDailyRolloverMonitor = stop);
@@ -139,8 +149,8 @@ export function initGameSuggestions(opts = {}) {
       const sb = statusBadges[game.status];
       return (
         `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${!!game.isNew}">` +
-        `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
-        `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${uiT(game.nameKey, game.defaultName)}</span>` +
+        `<div class="fa-suggestion-icon-wrap" style="color:${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+        `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color:${game.color}">${uiT(game.nameKey, game.defaultName)}</span>` +
         `<div class="fa-suggestion-badges">${game.isNew ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>` : ''}${sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : ''}</div></div><p class="fa-suggestion-tagline">${uiT(game.taglineKey, game.defaultTagline)}</p></div></a>`
       );
     })
@@ -153,7 +163,7 @@ export function initGameSuggestions(opts = {}) {
     `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back mt-4 text-center"><a href="${homeUrl}" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">${uiT('back_to_playmaker', '← Back to Playmaker')}</a></div></section>`;
 
   container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
-    card.addEventListener('click', () => {
+    toggleEv(card, 1, 'click', () => {
       trackEvent('game_suggestion_click', {
         from_game: resolvedCurrentGame,
         to_game: card.getAttribute('data-game-id'),
