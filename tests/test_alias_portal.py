@@ -47,14 +47,39 @@ from scripts.alias_portal import (
 class TestAliasPortal(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from scripts.alias_utils import get_config_path
         import scripts.alias_portal as ap
+        import scripts.alias_utils as au
 
-        cls.cfg_path = get_config_path()
+        orig_get_config_path = au.get_config_path
+        real_cfg_path = orig_get_config_path()
         cls.original_content = None
-        if os.path.exists(cls.cfg_path):
-            with open(cls.cfg_path, encoding="utf-8") as f:
+        if os.path.exists(real_cfg_path):
+            with open(real_cfg_path, encoding="utf-8") as f:
                 cls.original_content = f.read()
+
+        # Isolate all default/ROOT_DIR config reads & writes to a per-worker temp directory
+        # so parallel test shards (and sibling tests reading data/aliases_config.json) never race.
+        cls._tmp_config_dir = tempfile.TemporaryDirectory(prefix="test_alias_portal_")
+        isolated_data_dir = os.path.join(cls._tmp_config_dir.name, "data")
+        os.makedirs(isolated_data_dir, exist_ok=True)
+        cls.cfg_path = os.path.join(isolated_data_dir, "aliases_config.json")
+        if cls.original_content is not None:
+            with open(cls.cfg_path, "w", encoding="utf-8") as f:
+                f.write(cls.original_content)
+
+        repo_root_abs = os.path.abspath(ROOT_DIR)
+
+        def _isolated_get_config_path(root_dir=None, for_writing=False):
+            if root_dir is None or os.path.abspath(root_dir) == repo_root_abs:
+                return cls.cfg_path
+            return orig_get_config_path(root_dir, for_writing=for_writing)
+
+        cls._cfg_path_patchers = [
+            patch.object(au, "get_config_path", side_effect=_isolated_get_config_path),
+            patch.object(ap, "get_config_path", side_effect=_isolated_get_config_path),
+        ]
+        for p in cls._cfg_path_patchers:
+            p.start()
 
         # Seed test catalog with curated test fixtures for sub-second test runs
         test_catalog = []
@@ -94,16 +119,21 @@ class TestAliasPortal(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        if cls.original_content is not None and os.path.exists(cls.cfg_path):
-            with open(cls.cfg_path, "w", encoding="utf-8") as f:
-                f.write(cls.original_content)
+        for p in reversed(getattr(cls, "_cfg_path_patchers", [])):
+            p.stop()
+        tmp_dir = getattr(cls, "_tmp_config_dir", None)
+        if tmp_dir is not None:
+            tmp_dir.cleanup()
 
     def setUp(self):
+        from scripts.player_catalog_cache import evict_json_cache_path
+
         app.config["TESTING"] = True
         self.client = app.test_client()
         if self.original_content is not None and os.path.exists(self.cfg_path):
             with open(self.cfg_path, "w", encoding="utf-8") as f:
                 f.write(self.original_content)
+            evict_json_cache_path(self.cfg_path)
 
     def _post_headers(self, origin="http://localhost", token=None):
         headers = {"Origin": origin}
