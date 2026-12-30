@@ -9,11 +9,15 @@
  *     (`games/footy-ui*.js`, `games/footy-shell*.js`) never ship the public
  *     Google Web Push Codelab dummy VAPID key as `PUSH_VAPID_PUBLIC_KEY`.
  *  2. `firebase.json` CSP `connect-src` retains `https://push.playmaker.best`.
- *  3. With `--require-vapid-key` (used on non-PR production builds before
- *     packaging `compiled-site.tar.gz`), `PLAYMAKER_VAPID_PUBLIC_KEY` and the
+ *  3. Any non-empty `PLAYMAKER_VAPID_PUBLIC_KEY` must be a valid, non-dummy
+ *     base64url VAPID public key and must match the injected value in
+ *     `games/footy-ui.js` and `games/footy-shell.js`, even when
+ *     `--require-vapid-key` is omitted.
+ *  4. With `--require-vapid-key` (used on non-PR production builds when
+ *     `vars.WEB_PUSH_ENABLED == 'true'`), `PLAYMAKER_VAPID_PUBLIC_KEY` and the
  *     compiled bundles (`games/footy-ui.js`, `games/footy-shell.js`) must
  *     contain a valid, non-empty, non-dummy base64url VAPID public key.
- *  4. With `--require-worker-provisioned` (used before deploying the Cloudflare
+ *  5. With `--require-worker-provisioned` (used before deploying the Cloudflare
  *     Worker), `workers/push-reminders/wrangler.toml` must declare the D1
  *     database binding (`[[d1_databases]]` + `binding = "PUSH_DB"`), must not
  *     contain unprovisioned KV/D1 placeholders, and must bind
@@ -51,20 +55,19 @@ function checkPushConfig({
 
   const envVapidKey =
     typeof env.PLAYMAKER_VAPID_PUBLIC_KEY === 'string' ? env.PLAYMAKER_VAPID_PUBLIC_KEY.trim() : '';
-  if (envVapidKey && envVapidKey === DUMMY_CODELAB_VAPID_KEY) {
+  const hasEnvVapidKey = Boolean(envVapidKey);
+  if (hasEnvVapidKey && envVapidKey === DUMMY_CODELAB_VAPID_KEY) {
     errors.push(
       'PLAYMAKER_VAPID_PUBLIC_KEY environment variable must not be the public Web Push Codelab dummy key.'
     );
-  } else if (requireVapidKey) {
-    if (!envVapidKey) {
-      errors.push(
-        'PLAYMAKER_VAPID_PUBLIC_KEY environment variable is required for production builds and must be non-empty.'
-      );
-    } else if (!isValidVapidPublicKey(envVapidKey)) {
-      errors.push(
-        'PLAYMAKER_VAPID_PUBLIC_KEY environment variable must be a valid base64url VAPID public key.'
-      );
-    }
+  } else if (hasEnvVapidKey && !isValidVapidPublicKey(envVapidKey)) {
+    errors.push(
+      'PLAYMAKER_VAPID_PUBLIC_KEY environment variable must be a valid base64url VAPID public key.'
+    );
+  } else if (requireVapidKey && !hasEnvVapidKey) {
+    errors.push(
+      'PLAYMAKER_VAPID_PUBLIC_KEY environment variable is required for production builds and must be non-empty.'
+    );
   }
 
   const remindersPath = path.join(repoRoot, 'src', 'footy-ui', 'js', 'reminders.js');
@@ -82,10 +85,12 @@ function checkPushConfig({
     path.join(repoRoot, 'games', 'footy-ui.js'),
     path.join(repoRoot, 'games', 'footy-shell.js'),
   ];
+  const shouldVerifyBundleMatch =
+    requireVapidKey || (hasEnvVapidKey && isValidVapidPublicKey(envVapidKey));
   for (const bundlePath of compatBundles) {
     const relBundlePath = path.relative(repoRoot, bundlePath);
     if (!fs.existsSync(bundlePath)) {
-      if (requireVapidKey) {
+      if (shouldVerifyBundleMatch) {
         errors.push(
           `${relBundlePath} is missing; run \`npm run build:runtime\` with PLAYMAKER_VAPID_PUBLIC_KEY set.`
         );
@@ -99,18 +104,22 @@ function checkPushConfig({
       errors.push(
         `${relBundlePath} ships PUSH_VAPID_PUBLIC_KEY set to the dummy codelab VAPID key.`
       );
-    } else if (requireVapidKey) {
+    } else if (bundleKey && !isValidVapidPublicKey(bundleKey)) {
+      errors.push(
+        `${relBundlePath} ships an invalid PUSH_VAPID_PUBLIC_KEY value; expected a valid base64url VAPID public key.`
+      );
+    } else if (shouldVerifyBundleMatch) {
       if (!match) {
         errors.push(`${relBundlePath} is missing a PUSH_VAPID_PUBLIC_KEY declaration.`);
       } else if (!bundleKey) {
         errors.push(
           `${relBundlePath} ships an empty PUSH_VAPID_PUBLIC_KEY. Inject PLAYMAKER_VAPID_PUBLIC_KEY before building production assets.`
         );
-      } else if (!isValidVapidPublicKey(bundleKey)) {
-        errors.push(
-          `${relBundlePath} ships an invalid PUSH_VAPID_PUBLIC_KEY value; expected a valid base64url VAPID public key.`
-        );
-      } else if (envVapidKey && isValidVapidPublicKey(envVapidKey) && bundleKey !== envVapidKey) {
+      } else if (
+        hasEnvVapidKey &&
+        isValidVapidPublicKey(envVapidKey) &&
+        bundleKey !== envVapidKey
+      ) {
         errors.push(
           `${relBundlePath} PUSH_VAPID_PUBLIC_KEY does not match PLAYMAKER_VAPID_PUBLIC_KEY. Re-run \`npm run build:runtime\`.`
         );

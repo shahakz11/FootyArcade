@@ -68,8 +68,11 @@ const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
 const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v17_events';
+const SHEET_MAINTENANCE_WRITE_FREEZE_CACHE_KEY_SUFFIX = '_maintenance_write_freeze_v1';
+const SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS = 360; // 6-minute bounded safety TTL
+const SHEET_MAINTENANCE_WRITE_FREEZE_DRAIN_MS = 1000; // Brief drain pause so in-flight lock-free v4 appends finish
 const EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY = 'events_maintenance_write_freeze_v1';
-const EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS = 360; // 6-minute bounded safety TTL
+const EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS = SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS; // Backwards-compatible alias
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -114,7 +117,11 @@ const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
 const OUTREACH_SCANNER_BURST_WINDOW_MS = 10 * 1000; // 10-second multi-content cross-link burst window
 const OUTREACH_SCANNER_POST_SEND_WINDOW_MS = 60 * 1000; // 60-second post-send scanner proximity window
-const OUTREACH_PROSPECT_TAB_NAMES = ['Outreach - English', 'Outreach - Spanish'];
+const OUTREACH_PROSPECT_TAB_NAMES = [
+  'Outreach - English',
+  'Outreach - Spanish',
+  'Outreach - Portuguese',
+];
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
@@ -2914,14 +2921,313 @@ function normalizeVarPromptFieldForCache_(value) {
 }
 
 /**
+ * Normalizes a requested VAR locale ('en', 'es', 'pt') from payload.lang / payload.locale,
+ * supporting regional tags such as 'es-ES' or 'pt-BR' and defaulting safely to 'en'.
+ */
+function normalizeVarLocale_(rawLocale) {
+  if (typeof rawLocale !== 'string') {
+    return 'en';
+  }
+  const primary = rawLocale.trim().toLowerCase().replace(/_/g, '-').split('-')[0];
+  if (primary === 'es' || primary === 'pt') {
+    return primary;
+  }
+  return 'en';
+}
+
+const VAR_REASON_TEMPLATES_ = {
+  service_unavailable: {
+    en: 'VAR review service is temporarily unavailable. Please try again shortly.',
+    es: 'El servicio de revisión del VAR no está disponible temporalmente. Inténtalo de nuevo en unos instantes.',
+    pt: 'O serviço de revisão do VAR está temporariamente indisponível. Tente novamente em breve.',
+  },
+  rate_limit_window: {
+    en: 'Too many VAR appeals in a short period. Please wait a minute and try again.',
+    es: 'Demasiadas apelaciones al VAR en poco tiempo. Espera un minuto e inténtalo de nuevo.',
+    pt: 'Muitos recursos ao VAR em um curto período. Aguarde um minuto e tente novamente.',
+  },
+  rate_limit_daily: {
+    en: 'Daily VAR review limit reached. Please try again tomorrow.',
+    es: 'Se alcanzó el límite diario de revisiones del VAR. Inténtalo de nuevo mañana.',
+    pt: 'Limite diário de revisões do VAR atingido. Tente novamente amanhã.',
+  },
+  var_incomplete: {
+    en: 'VAR check could not be completed.',
+    es: 'No se pudo completar la revisión del VAR.',
+    pt: 'Não foi possível concluir a revisão do VAR.',
+  },
+  missing_api_key: {
+    en: 'VAR review service error: GEMINI_API_KEY is not configured in Script Properties.',
+    es: 'Error del servicio de revisión del VAR: GEMINI_API_KEY no está configurada en Script Properties.',
+    pt: 'Erro no serviço de revisão do VAR: GEMINI_API_KEY não está configurada em Script Properties.',
+  },
+  default_accepted: {
+    en: 'Appeal accepted after VAR review!',
+    es: '¡Apelación aceptada tras la revisión del VAR!',
+    pt: 'Recurso aceito após revisão do VAR!',
+  },
+  default_rejected: {
+    en: 'The VAR challenge was rejected and the on-pitch ruling stands.',
+    es: 'La apelación al VAR fue rechazada y se mantiene la decisión en el campo.',
+    pt: 'O recurso ao VAR foi rejeitado e a decisão de campo foi mantida.',
+  },
+  tt_no_cutoff: {
+    en: 'Unable to verify transfer cutoff threshold from puzzle context.',
+    es: 'No se pudo verificar el monto mínimo de traspaso desde el contexto del reto.',
+    pt: 'Não foi possível verificar o valor mínimo de transferência a partir do contexto do desafio.',
+  },
+  tt_no_mode: {
+    en: 'Unable to verify top transfers puzzle mode (club or nationality) from context.',
+    es: 'No se pudo verificar el modo del reto de traspasos (club o nacionalidad) desde el contexto.',
+    pt: 'Não foi possível verificar o modo do desafio de transferências (clube ou nacionalidade) a partir do contexto.',
+  },
+  tt_no_fee: {
+    en: 'Unable to verify an official transfer fee for {guess}.',
+    es: 'No se pudo verificar una cifra oficial de traspaso para {guess}.',
+    pt: 'Não foi possível verificar um valor oficial de transferência para {guess}.',
+  },
+  tt_fee_ceiling: {
+    en: 'Transfer fee of {fee} for {guess} exceeds the maximum valid transfer fee ceiling (€250M).',
+    es: 'La cifra de traspaso de {fee} para {guess} supera el límite máximo válido (€250M).',
+    pt: 'O valor de transferência de {fee} para {guess} excede o teto máximo válido (€250M).',
+  },
+  tt_fee_below_cutoff: {
+    en: 'Transfer fee of {fee} for {guess} is below the 10th-place cutoff fee of {cutoff}.',
+    es: 'La cifra de traspaso de {fee} para {guess} está por debajo del corte del 10.º puesto ({cutoff}).',
+    pt: 'O valor de transferência de {fee} para {guess} está abaixo do corte do 10.º lugar ({cutoff}).',
+  },
+  tt_missing_clubs: {
+    en: 'Unable to verify both selling and buying clubs for {guess}.',
+    es: 'No se pudieron verificar tanto el club vendedor como el club comprador de {guess}.',
+    pt: 'Não foi possível verificar tanto o clube vendedor quanto o clube comprador de {guess}.',
+  },
+  tt_self_transfer: {
+    en: 'Self-transfer between {fromClub} and {toClub} is not valid.',
+    es: 'Un traspaso dentro del mismo club entre {fromClub} y {toClub} no es válido.',
+    pt: 'Uma transferência dentro do mesmo clube entre {fromClub} e {toClub} não é válida.',
+  },
+  tt_dest_mismatch: {
+    en: 'Transfer destination club does not match {theme} (club mode requires an incoming signing).',
+    es: 'El club de destino no coincide con {theme} (el modo club requiere un fichaje entrante).',
+    pt: 'O clube de destino não corresponde a {theme} (o modo clube exige uma contratação de chegada).',
+  },
+  tt_nat_mismatch: {
+    en: 'VAR could not verify that {guess} represents {theme} internationally.',
+    es: 'El VAR no pudo verificar que {guess} represente internacionalmente a {theme}.',
+    pt: 'O VAR não pôde verificar que {guess} representa {theme} internacionalmente.',
+  },
+  tt_outgoing_invalid: {
+    en: 'Outgoing transfers from {theme} are not valid in club mode.',
+    es: 'Las salidas desde {theme} no son válidas en el modo club.',
+    pt: 'Transferências de saída do {theme} não são válidas no modo clube.',
+  },
+  tt_contradictory_clubs: {
+    en: 'VAR detected contradictory transfer clubs in the ruling for {guess}.',
+    es: 'El VAR detectó clubes de traspaso contradictorios en el dictamen para {guess}.',
+    pt: 'O VAR detectou clubes de transferência contraditórios na decisão para {guess}.',
+  },
+  ts_no_cutoff: {
+    en: 'Unable to verify goalscorer cutoff threshold from puzzle context.',
+    es: 'No se pudo verificar el mínimo de goles desde el contexto del reto.',
+    pt: 'Não foi possível verificar o mínimo de gols a partir do contexto do desafio.',
+  },
+  ts_no_goals: {
+    en: 'Unable to verify a valid goal tally for {guess}.',
+    es: 'No se pudo verificar una cifra válida de goles para {guess}.',
+    pt: 'Não foi possível verificar uma marca válida de gols para {guess}.',
+  },
+  ts_ucl_ceiling: {
+    en: '{goals} goals exceeds the single-season Champions League record (17 goals).',
+    es: '{goals} goles superan el récord de una sola temporada de la Champions League (17 goles).',
+    pt: '{goals} gols superam o recorde de uma única temporada da Champions League (17 gols).',
+  },
+  ts_goals_below_cutoff: {
+    en: '{guess} scored {goals} goals, which is below the 10th-place cutoff of {cutoff} goals.',
+    es: '{guess} anotó {goals} goles, por debajo del corte del 10.º puesto de {cutoff} goles.',
+    pt: '{guess} marcou {goals} gols, abaixo do corte do 10.º lugar de {cutoff} gols.',
+  },
+  ts_club_mismatch: {
+    en: 'VAR could not verify that {guess} scored those goals for {club}.',
+    es: 'El VAR no pudo verificar que {guess} anotara esos goles con {club}.',
+    pt: 'O VAR não pôde verificar que {guess} marcou esses gols pelo {club}.',
+  },
+  ts_excluded_comp: {
+    en: '{comp} goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+    es: 'Los goles en {comp} no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
+    pt: 'Gols na {comp} não contam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League qualificam).',
+  },
+  ts_all_comp: {
+    en: 'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
+    es: 'Los totales en todas las competiciones no cuentan para Máximos Goleadores por etapa en club (solo cuentan las 5 grandes ligas de primera división, la UEFA Champions League y la fase principal de la UEFA Europa League).',
+    pt: 'Totais em todas as competições não qualificam para Artilheiros por período no clube (apenas as 5 grandes ligas da primeira divisão, a UEFA Champions League e a fase principal da UEFA Europa League contam).',
+  },
+  ts_invalid_window: {
+    en: 'Unable to verify valid puzzle year window.',
+    es: 'No se pudo verificar un rango de años válido para el reto.',
+    pt: 'Não foi possível verificar uma janela de anos válida para o desafio.',
+  },
+  ts_missing_year: {
+    en: 'VAR response is missing a verifiable scoring year within {startY}–{endY}.',
+    es: 'A la respuesta del VAR le falta un año goleador verificable dentro de {startY}–{endY}.',
+    pt: 'A resposta do VAR não traz um ano verificável de gols entre {startY}–{endY}.',
+  },
+  ts_year_outside: {
+    en: 'Reported scoring year ({year}) falls outside the {startY}–{endY} window.',
+    es: 'El año goleador indicado ({year}) queda fuera del período {startY}–{endY}.',
+    pt: 'O ano de gols informado ({year}) fica fora da janela {startY}–{endY}.',
+  },
+  ts_ungrounded_missing_evidence: {
+    en: 'Ungrounded VAR response is missing qualifying competition and in-window season evidence for {startY}–{endY}.',
+    es: 'La respuesta del VAR sin búsqueda carece de evidencia de competición válida y temporadas dentro de {startY}–{endY}.',
+    pt: 'A resposta do VAR sem busca não apresenta evidência de competição válida e temporadas dentro de {startY}–{endY}.',
+  },
+  ts_full_career: {
+    en: 'Cited full-career total lacks an explicit post-{startY} subtotal in qualifying competitions.',
+    es: 'El total de toda la carrera citado carece de un subtotal explícito posterior a {startY} en competiciones válidas.',
+    pt: 'O total de carreira citado não traz um subtotal explícito pós-{startY} em competições válidas.',
+  },
+  ts_span_outside: {
+    en: 'Cited scoring span ({spStart}–{spEnd}) falls outside the {startY}–{endY} window.',
+    es: 'El período goleador citado ({spStart}–{spEnd}) queda fuera de la ventana {startY}–{endY}.',
+    pt: 'O período de gols citado ({spStart}–{spEnd}) fica fora da janela {startY}–{endY}.',
+  },
+  ts_span_before: {
+    en: 'Cited career span ({spStart}–{spEnd}) begins before {startY} without an explicit in-window subtotal.',
+    es: 'La etapa citada ({spStart}–{spEnd}) comienza antes de {startY} sin un subtotal explícito dentro del período.',
+    pt: 'O período citado ({spStart}–{spEnd}) começa antes de {startY} sem um subtotal explícito dentro da janela.',
+  },
+  ts_span_beyond: {
+    en: 'Cited scoring span ({spStart}–{spEnd}) extends beyond {endY}.',
+    es: 'El período goleador citado ({spStart}–{spEnd}) se extiende más allá de {endY}.',
+    pt: 'O período de gols citado ({spStart}–{spEnd}) vai além de {endY}.',
+  },
+  ts_pre_start_tenure: {
+    en: 'Cited pre-{startY} tenure ({earliest}) without an explicit post-{startY} subtotal or per-season split.',
+    es: 'Se citó una etapa anterior a {startY} ({earliest}) sin un subtotal explícito posterior a {startY} ni desglose por temporada.',
+    pt: 'Foi citado um período anterior a {startY} ({earliest}) sem um subtotal explícito pós-{startY} ou divisão por temporada.',
+  },
+  ts_ungrounded_no_comp: {
+    en: 'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
+    es: 'La respuesta del VAR sin búsqueda debe citar explícitamente ligas Big-5 de primera división o competiciones UEFA válidas.',
+    pt: 'A resposta do VAR sem busca deve citar explicitamente ligas Big-5 da primeira divisão ou competições UEFA válidas.',
+  },
+  ts_ungrounded_no_span: {
+    en: 'Ungrounded VAR response must include an explicit post-{startY} span or per-season split within {startY}–{endY}.',
+    es: 'La respuesta del VAR sin búsqueda debe incluir un período explícito posterior a {startY} o desglose por temporada dentro de {startY}–{endY}.',
+    pt: 'A resposta do VAR sem busca deve incluir um período explícito pós-{startY} ou divisão por temporada dentro de {startY}–{endY}.',
+  },
+  ts_span_fallback: {
+    en: 'VAR could not verify that {guess} scored those goals within {startY}–{endY}.',
+    es: 'El VAR no pudo verificar que {guess} anotara esos goles entre {startY} y {endY}.',
+    pt: 'O VAR não pôde verificar que {guess} marcou esses gols entre {startY} e {endY}.',
+  },
+  ab_excluded_player: {
+    en: '{guess} is the excluded player for this puzzle and cannot be accepted.',
+    es: '{guess} es el jugador excluido de este reto y no puede ser aceptado.',
+    pt: '{guess} é o jogador excluído deste desafio e não pode ser aceito.',
+  },
+  ab_invalid_table: {
+    en: 'VAR could not verify a valid qualifying table (1-3) for {guess}.',
+    es: 'El VAR no pudo verificar una tabla válida (1-3) para {guess}.',
+    pt: 'O VAR não pôde verificar uma tabela válida (1-3) para {guess}.',
+  },
+  pf_mismatch: {
+    en: 'VAR could not verify both the required club and nationality for {guess}.',
+    es: 'El VAR no pudo verificar tanto el club como la nacionalidad requeridos para {guess}.',
+    pt: 'O VAR não pôde verificar tanto o clube quanto a nacionalidade exigidos para {guess}.',
+  },
+  pc_mismatch: {
+    en: 'VAR could not verify all required club and nationality appearances for {guess}.',
+    es: 'El VAR no pudo verificar todas las apariciones requeridas en clubes y selección para {guess}.',
+    pt: 'O VAR não pôde verificar todas as passagens exigidas por clubes e seleção para {guess}.',
+  },
+  cc_need_5_players: {
+    en: 'VAR requires all 5 puzzle players to verify a Club Connect appeal.',
+    es: 'El VAR requiere los 5 jugadores del reto para verificar una apelación de Club Connect.',
+    pt: 'O VAR exige todos os 5 jogadores do desafio para verificar um recurso de Club Connect.',
+  },
+  cc_club_mismatch: {
+    en: 'VAR could not verify that {guess} matches all 5 puzzle players.',
+    es: 'El VAR no pudo verificar que {guess} coincida con los 5 jugadores del reto.',
+    pt: 'O VAR não pôde verificar que {guess} corresponde aos 5 jogadores do desafio.',
+  },
+  cc_not_all_verified: {
+    en: 'Not all 5 puzzle players could be verified for {guess}.',
+    es: 'No se pudieron verificar los 5 jugadores del reto para {guess}.',
+    pt: 'Não foi possível verificar todos os 5 jogadores do desafio para {guess}.',
+  },
+  td_club_mismatch: {
+    en: 'VAR could not verify the transfer from {guess} to {destClub}.',
+    es: 'El VAR no pudo verificar el traspaso de {guess} a {destClub}.',
+    pt: 'O VAR não pôde verificar a transferência de {guess} para {destClub}.',
+  },
+  td_self_transfer: {
+    en: 'Self-transfers within the same club are not valid in Transfer Destination.',
+    es: 'Los traspasos dentro del mismo club no son válidos en Destino de Traspaso.',
+    pt: 'Transferências dentro do mesmo clube não são válidas em Destino da Transferência.',
+  },
+  td_year_mismatch: {
+    en: 'VAR could not verify that the transfer occurred in {year}.',
+    es: 'El VAR no pudo verificar que el traspaso ocurriera en {year}.',
+    pt: 'O VAR não pôde verificar que a transferência ocorreu em {year}.',
+  },
+  td_loan_or_free: {
+    en: 'Only paid permanent senior transfers qualify in Transfer Destination (loans and free transfers are excluded).',
+    es: 'Solo cuentan traspasos definitivos con coste del primer equipo en Destino de Traspaso (se excluyen cesiones y fichajes libres).',
+    pt: 'Apenas transferências definitivas pagas no profissional qualificam em Destino da Transferência (empréstimos e transferências livres são excluídos).',
+  },
+  tat_missing_evidence: {
+    en: 'VAR could not verify factual career evidence for both statements.',
+    es: 'El VAR no pudo verificar evidencia factual de carrera para ambas afirmaciones.',
+    pt: 'O VAR não pôde verificar evidências factuais de carreira para ambas as afirmações.',
+  },
+};
+
+/**
+ * Formats a deterministic VAR guard/error/fallback reason in the requested locale ('en', 'es', 'pt').
+ */
+function formatVarReason_(locale, code, params) {
+  const loc = normalizeVarLocale_(locale);
+  const entry = VAR_REASON_TEMPLATES_[code];
+  if (!entry) {
+    return '';
+  }
+  let template = entry[loc] || entry.en || '';
+  if (params && typeof params === 'object') {
+    for (const key in params) {
+      if (Object.prototype.hasOwnProperty.call(params, key)) {
+        const val = params[key] !== undefined && params[key] !== null ? String(params[key]) : '';
+        template = template.split('{' + key + '}').join(val);
+      }
+    }
+  }
+  return template;
+}
+
+/**
+ * Sets both localized varResult.reason and canonical English varResult.reason_en from a reason code.
+ */
+function setVarGuardReason_(varResult, locale, code, params) {
+  varResult.reason = formatVarReason_(locale, code, params);
+  varResult.reason_en = formatVarReason_('en', code, params);
+}
+
+/**
  * Builds a CacheService key for deduplicating repeated VAR appeals on the same
- * (gameId, puzzleId, normalizedGuess, normalizedTheme, normalizedContext).
- * Binds theme and context via a truncated SHA-256 digest of a JSON-serialized
- * tuple so differing prompt inputs never collide in shared ScriptCache while
+ * (locale, gameId, puzzleId, normalizedGuess, normalizedTheme, normalizedContext).
+ * Binds locale, theme, and context via a truncated SHA-256 digest of a JSON-serialized
+ * tuple so differing prompt inputs or locales never collide in shared ScriptCache while
  * staying safely below Apps Script's 250-character key limit.
  * Returns null if gameId is empty, puzzleId is absent/zero, or guess is empty.
  */
-function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, structuredOpts) {
+function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, structuredOpts, locale) {
+  const varLocale = normalizeVarLocale_(
+    locale !== undefined
+      ? locale
+      : structuredOpts && typeof structuredOpts === 'object'
+        ? structuredOpts.locale
+        : 'en'
+  );
   const cleanGameId =
     typeof gameId === 'string'
       ? gameId
@@ -2949,6 +3255,7 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
     return null;
   }
   const promptFields = [
+    varLocale,
     normalizeVarPromptFieldForCache_(theme),
     normalizeVarPromptFieldForCache_(context),
   ];
@@ -2997,7 +3304,18 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
   }
   const canonicalPromptInput = JSON.stringify(promptFields);
   const promptHash = computeSha256Hex_(canonicalPromptInput).slice(0, 32);
-  return 'var_ruling_v2_' + cleanGameId + '_' + puzzleKey + '_' + normGuess + '_' + promptHash;
+  return (
+    'var_ruling_v3_' +
+    varLocale +
+    '_' +
+    cleanGameId +
+    '_' +
+    puzzleKey +
+    '_' +
+    normGuess +
+    '_' +
+    promptHash
+  );
 }
 
 /**
@@ -3303,20 +3621,52 @@ function isValidProductionAnalyticsUrl_(rawUrl) {
 }
 
 /**
- * Sets a bounded ScriptCache maintenance write-freeze flag for the Events sheet so
- * lock-free Sheets v4 appends fall back to the locked SpreadsheetApp path while
- * in-place maintenance (column deduplication or synthetic row cleanup) is running.
+ * Normalizes a sheet name into a safe lowercase key segment for ScriptCache
+ * per-sheet maintenance write-freeze flags.
  */
-function setEventsMaintenanceWriteFreeze_(reason, ttlSeconds) {
+function normalizeMaintenanceWriteFreezeSheetKey_(sheetName) {
+  const normalized = String(sheetName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return normalized || 'unknown';
+}
+
+/**
+ * Returns the ScriptCache key used to store the maintenance write-freeze flag
+ * for a given sheet tab. Preserves the legacy key for 'Events'.
+ */
+function getSheetMaintenanceWriteFreezeCacheKey_(sheetName) {
+  const normalized = normalizeMaintenanceWriteFreezeSheetKey_(sheetName);
+  if (normalized === 'events') {
+    return EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY;
+  }
+  return normalized + SHEET_MAINTENANCE_WRITE_FREEZE_CACHE_KEY_SUFFIX;
+}
+
+/**
+ * Sets a bounded ScriptCache maintenance write-freeze flag for the target sheet so
+ * lock-free Sheets v4 appends fall back to the locked SpreadsheetApp path while
+ * in-place maintenance (retention pruning, compaction, or cleanup) is running.
+ */
+function setSheetMaintenanceWriteFreeze_(sheetName, reason, ttlSeconds, nowMsOverride) {
+  if (!sheetName) {
+    return false;
+  }
   const ttl =
     typeof ttlSeconds === 'number' && Number.isFinite(ttlSeconds) && ttlSeconds > 0
-      ? Math.min(Math.floor(ttlSeconds), EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS)
-      : EVENTS_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS;
-  const nowMs = Date.now();
+      ? Math.min(Math.floor(ttlSeconds), SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS)
+      : SHEET_MAINTENANCE_WRITE_FREEZE_TTL_SECONDS;
+  const nowMs =
+    typeof nowMsOverride === 'number' && Number.isFinite(nowMsOverride)
+      ? nowMsOverride
+      : Date.now();
   return safeCachePutJson_(
-    EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY,
+    getSheetMaintenanceWriteFreezeCacheKey_(sheetName),
     {
       active: true,
+      sheetName: String(sheetName),
       reason: String(reason || 'maintenance'),
       startedAtMs: nowMs,
       expiresAtMs: nowMs + ttl * 1000,
@@ -3326,17 +3676,23 @@ function setEventsMaintenanceWriteFreeze_(reason, ttlSeconds) {
 }
 
 /**
- * Clears the Events maintenance write-freeze flag from ScriptCache.
+ * Clears the per-sheet maintenance write-freeze flag from ScriptCache.
  */
-function clearEventsMaintenanceWriteFreeze_() {
-  safeCacheRemoveKeys_([EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY]);
+function clearSheetMaintenanceWriteFreeze_(sheetName) {
+  if (!sheetName) {
+    return;
+  }
+  safeCacheRemoveKeys_([getSheetMaintenanceWriteFreezeCacheKey_(sheetName)]);
 }
 
 /**
- * Returns true when a non-expired Events maintenance write-freeze flag is active.
+ * Returns true when a non-expired maintenance write-freeze flag is active for sheetName.
  */
-function isEventsMaintenanceWriteFreezeActive_() {
-  const freeze = safeCacheGetJson_(EVENTS_MAINTENANCE_WRITE_FREEZE_CACHE_KEY);
+function isSheetMaintenanceWriteFreezeActive_(sheetName) {
+  if (!sheetName) {
+    return false;
+  }
+  const freeze = safeCacheGetJson_(getSheetMaintenanceWriteFreezeCacheKey_(sheetName));
   if (!freeze || typeof freeze !== 'object' || freeze.active !== true) {
     return false;
   }
@@ -3351,13 +3707,92 @@ function isEventsMaintenanceWriteFreezeActive_() {
 }
 
 /**
+ * Runs a maintenance callback while holding an active per-sheet ScriptCache
+ * write-freeze (bounded 360s TTL), waiting a short configurable drain delay so
+ * in-flight lock-free Sheets v4 appends settle before snapshot reads, flushing
+ * SpreadsheetApp via safeSpreadsheetFlush_, and always clearing the freeze in
+ * finally before DocumentLock is released.
+ *
+ * @param {string} sheetName
+ * @param {Function} workFn
+ * @param {{
+ *   reason?: string,
+ *   ttlSeconds?: number,
+ *   drainMs?: number,
+ *   sleepFn?: Function,
+ *   timer?: { isExpired?: Function, remainingMs?: Function },
+ *   flushLabel?: string
+ * }=} options
+ */
+function withSheetMaintenanceWriteFreeze_(sheetName, workFn, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const reason = opts.reason || 'sheet_maintenance';
+  const ttlSeconds = opts.ttlSeconds;
+  const drainMs =
+    typeof opts.drainMs === 'number' && Number.isFinite(opts.drainMs) && opts.drainMs >= 0
+      ? Math.floor(opts.drainMs)
+      : SHEET_MAINTENANCE_WRITE_FREEZE_DRAIN_MS;
+  const sleepFn =
+    typeof opts.sleepFn === 'function'
+      ? opts.sleepFn
+      : typeof Utilities !== 'undefined' && Utilities && typeof Utilities.sleep === 'function'
+        ? (ms) => Utilities.sleep(ms)
+        : null;
+  const flushLabel = opts.flushLabel || String(sheetName || 'Sheet') + ' maintenance';
+
+  const freezeNowMs = Date.now();
+  setSheetMaintenanceWriteFreeze_(sheetName, reason, ttlSeconds, freezeNowMs);
+  try {
+    let effectiveDrainMs = drainMs;
+    if (opts.timer) {
+      if (
+        typeof opts.timer.startedAt === 'number' &&
+        typeof opts.timer.maxMs === 'number' &&
+        Number.isFinite(opts.timer.startedAt) &&
+        Number.isFinite(opts.timer.maxMs)
+      ) {
+        const remaining = Math.max(0, opts.timer.maxMs - (freezeNowMs - opts.timer.startedAt));
+        effectiveDrainMs = Math.min(effectiveDrainMs, Math.floor(remaining));
+      } else if (typeof opts.timer.isExpired === 'function' && opts.timer.isExpired()) {
+        effectiveDrainMs = 0;
+      }
+    }
+    if (effectiveDrainMs > 0 && sleepFn) {
+      sleepFn(effectiveDrainMs);
+    }
+    return workFn();
+  } finally {
+    try {
+      safeSpreadsheetFlush_(flushLabel);
+    } finally {
+      clearSheetMaintenanceWriteFreeze_(sheetName);
+    }
+  }
+}
+
+/**
+ * Backwards-compatible Events-specific maintenance write-freeze aliases.
+ */
+function setEventsMaintenanceWriteFreeze_(reason, ttlSeconds) {
+  return setSheetMaintenanceWriteFreeze_('Events', reason, ttlSeconds);
+}
+
+function clearEventsMaintenanceWriteFreeze_() {
+  return clearSheetMaintenanceWriteFreeze_('Events');
+}
+
+function isEventsMaintenanceWriteFreezeActive_() {
+  return isSheetMaintenanceWriteFreezeActive_('Events');
+}
+
+/**
  * Shared lock-free Sheets API v4 append helper with cold-cache Row 1 header warming
  * and schema validation against headerConfig.expectedCols.
  * Returns { ok: true, written } on success, or { ok: false, written: 0 } so callers
  * can fall back to SpreadsheetApp + ensure*Headers() without dropping rows.
  */
 function tryAppendRowsViaSheetsV4_(sheetName, headerConfig, buildRowsFn, logLabel) {
-  if (sheetName === 'Events' && isEventsMaintenanceWriteFreezeActive_()) {
+  if (isSheetMaintenanceWriteFreezeActive_(sheetName)) {
     return { ok: false, written: 0 };
   }
   if (!hasSheetsValuesMethod_('append')) {
@@ -4199,7 +4634,20 @@ function getVarGameCriteria_(gameId, theme, guess) {
  * Builds the VAR referee prompt scoped strictly to the active gameId while preserving
  * shared anti-hallucination rules and the exact JSON output schema.
  */
-function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
+function buildVarPrompt(gameId, theme, guess, context, structuredOpts, locale) {
+  const varLocale = normalizeVarLocale_(locale);
+  const reasonLangName =
+    varLocale === 'es' ? 'Spanish' : varLocale === 'pt' ? 'Brazilian Portuguese' : 'English';
+  const reasonFieldDesc =
+    varLocale === 'en'
+      ? '1 concise factual sentence in English explaining the referee ruling and exact historical record'
+      : '1 concise factual sentence in ' +
+        reasonLangName +
+        ' explaining the referee ruling and exact historical record';
+  const reasonEnFieldDesc =
+    varLocale === 'en'
+      ? 'Same 1 concise factual sentence in English'
+      : 'Exact English translation of reason (keep structured fields canonical in English)';
   let structuredLines = '';
   if (structuredOpts && typeof structuredOpts === 'object') {
     if (Array.isArray(structuredOpts.players) && structuredOpts.players.length > 0) {
@@ -4278,10 +4726,17 @@ function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
     getVarGameCriteria_(gameId, theme, guess) +
     '\n\n' +
     'OUTPUT SCHEMA:\n' +
-    'Return ONLY a valid JSON object matching this schema:\n' +
+    'Return ONLY a valid JSON object matching this schema (write "reason" in ' +
+    reasonLangName +
+    '; write "reason_en" and all structured fields in canonical English):\n' +
     '{\n' +
     '  "accepted": true,\n' +
-    '  "reason": "1 concise factual sentence explaining the referee ruling and exact historical record",\n' +
+    '  "reason": "' +
+    reasonFieldDesc +
+    '",\n' +
+    '  "reason_en": "' +
+    reasonEnFieldDesc +
+    '",\n' +
     '  "stat": "Short stat label (e.g. \'€35.0M Transfer\' or \'8 Goals\')",\n' +
     '  "fee_amount": 35000000,\n' +
     '  "year": "2021",\n' +
@@ -4782,6 +5237,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
  */
 function handleVarCheck(payload) {
   const requestStartMs = Date.now();
+  const locale = normalizeVarLocale_(payload && (payload.lang || payload.locale));
   const validationError = validateVarPayload(payload);
   if (validationError) {
     return jsonResponse_({
@@ -4790,6 +5246,7 @@ function handleVarCheck(payload) {
       isError: true,
       message: validationError,
       reason: validationError,
+      reason_en: validationError,
     });
   }
 
@@ -4860,7 +5317,7 @@ function handleVarCheck(payload) {
     cutoff_fee: payloadCutoffFee,
   };
 
-  // Deduplicate repeated identical (gameId, puzzleId, guess, theme, context, structuredOpts) appeals from
+  // Deduplicate repeated identical (locale, gameId, puzzleId, guess, theme, context, structuredOpts) appeals from
   // CacheService before charging rate-limit budget or upstream Gemini API calls.
   const rulingCacheKey = buildVarRulingCacheKey_(
     gameId,
@@ -4868,7 +5325,8 @@ function handleVarCheck(payload) {
     guess,
     theme,
     context,
-    structuredOpts
+    structuredOpts,
+    locale
   );
   if (rulingCacheKey) {
     const cachedRuling = safeCacheGetJson_(rulingCacheKey);
@@ -4878,10 +5336,13 @@ function handleVarCheck(payload) {
       typeof cachedRuling.accepted === 'boolean' &&
       cachedRuling.isError !== true
     ) {
+      const cachedReason = sanitizeVarText(cachedRuling.reason || '', 400);
+      const cachedReasonEn = sanitizeVarText(cachedRuling.reason_en || cachedReason || '', 400);
       return jsonResponse_({
         status: 'success',
         accepted: cachedRuling.accepted === true,
-        reason: sanitizeVarText(cachedRuling.reason || '', 400),
+        reason: cachedReason,
+        reason_en: cachedReasonEn,
         stat: sanitizeVarText(cachedRuling.stat || '', 120),
         fee_amount: Number(cachedRuling.fee_amount) || 0,
         year: sanitizeVarText(cachedRuling.year || '', 32),
@@ -4921,20 +5382,20 @@ function handleVarCheck(payload) {
         status: 'error',
         accepted: false,
         isError: true,
-        message: 'VAR review service is temporarily unavailable. Please try again shortly.',
-        reason: 'VAR review service is temporarily unavailable. Please try again shortly.',
+        message: formatVarReason_('en', 'service_unavailable'),
+        reason: formatVarReason_(locale, 'service_unavailable'),
+        reason_en: formatVarReason_('en', 'service_unavailable'),
       });
     }
   }
 
   const rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken);
   if (!rateLimitResult.allowed) {
-    let rateLimitReason =
-      'Too many VAR appeals in a short period. Please wait a minute and try again.';
+    let rateLimitCode = 'rate_limit_window';
     if (rateLimitResult.scope === 'daily') {
-      rateLimitReason = 'Daily VAR review limit reached. Please try again tomorrow.';
+      rateLimitCode = 'rate_limit_daily';
     } else if (rateLimitResult.scope === 'error') {
-      rateLimitReason = 'VAR review service is temporarily unavailable. Please try again shortly.';
+      rateLimitCode = 'service_unavailable';
     }
     return jsonResponse_({
       status: 'error',
@@ -4945,7 +5406,8 @@ function handleVarCheck(payload) {
       retryAfterSec:
         typeof rateLimitResult.retryAfterSec === 'number' ? rateLimitResult.retryAfterSec : 0,
       message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
-      reason: rateLimitReason,
+      reason: formatVarReason_(locale, rateLimitCode),
+      reason_en: formatVarReason_('en', rateLimitCode),
     });
   }
 
@@ -4953,7 +5415,8 @@ function handleVarCheck(payload) {
 
   const varResult = {
     accepted: false,
-    reason: 'VAR check could not be completed.',
+    reason: formatVarReason_(locale, 'var_incomplete'),
+    reason_en: formatVarReason_('en', 'var_incomplete'),
     stat: '',
     fee_amount: 0,
     year: '',
@@ -4973,19 +5436,19 @@ function handleVarCheck(payload) {
   let modelUsed = '';
   let rawResponse = '';
   let rawParsedReason = '';
+  let rawParsedReasonEn = '';
   let errorDetails = '';
   let prompt = '';
   let tierUsed = 0;
   const llmStartMs = Date.now();
 
   if (!geminiApiKey) {
-    varResult.reason =
-      'VAR review service error: GEMINI_API_KEY is not configured in Script Properties.';
+    setVarGuardReason_(varResult, locale, 'missing_api_key');
     varResult.isError = true;
     errorDetails = 'Missing GEMINI_API_KEY in Script Properties';
   } else {
     try {
-      prompt = buildVarPrompt(gameId, theme, guess, context, structuredOpts);
+      prompt = buildVarPrompt(gameId, theme, guess, context, structuredOpts, locale);
 
       // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
       // generateContent on active free-tier models when Search Grounding is unavailable.
@@ -5046,14 +5509,13 @@ function handleVarCheck(payload) {
         modelUsed = tierOutcome.modelUsed;
         usedSearchGrounding = tierOutcome.usedSearch === true;
         varResult.accepted = parsed.accepted === true;
+        const defaultReasonCode = varResult.accepted ? 'default_accepted' : 'default_rejected';
         rawParsedReason = sanitizeVarText(parsed.reason || '', 400);
-        varResult.reason = sanitizeVarText(
-          parsed.reason ||
-            (varResult.accepted
-              ? 'Appeal accepted after VAR review!'
-              : 'The VAR challenge was rejected and the on-pitch ruling stands.'),
-          400
-        );
+        rawParsedReasonEn = sanitizeVarText(parsed.reason_en || '', 400);
+        varResult.reason = rawParsedReason || formatVarReason_(locale, defaultReasonCode);
+        varResult.reason_en =
+          rawParsedReasonEn ||
+          (rawParsedReason ? rawParsedReason : formatVarReason_('en', defaultReasonCode));
         varResult.stat = sanitizeVarText(parsed.stat || '', 120);
         varResult.fee_amount = parseNumericFee(parsed.fee_amount, parsed.stat || '');
         varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
@@ -5096,9 +5558,9 @@ function handleVarCheck(payload) {
         success = true;
       }
 
+      const canonicalParsedReason = rawParsedReasonEn || rawParsedReason;
       if (!success) {
-        varResult.reason =
-          'VAR review service is temporarily unavailable. Please try again shortly.';
+        setVarGuardReason_(varResult, locale, 'service_unavailable');
         varResult.isError = true;
       } else if (varResult.accepted && !varResult.isError) {
         // Deterministic Programmatic Threshold & Anti-Hallucination Guards (Fail-Closed)
@@ -5119,62 +5581,53 @@ function handleVarCheck(payload) {
 
           if (!Number.isFinite(cutoffFee) || cutoffFee <= 0) {
             varResult.accepted = false;
-            varResult.reason = 'Unable to verify transfer cutoff threshold from puzzle context.';
+            setVarGuardReason_(varResult, locale, 'tt_no_cutoff');
           } else if (!isClubMode && !isNationalityMode) {
             varResult.accepted = false;
-            varResult.reason =
-              'Unable to verify top transfers puzzle mode (club or nationality) from context.';
+            setVarGuardReason_(varResult, locale, 'tt_no_mode');
           } else if (!Number.isFinite(actualFee) || actualFee <= 0) {
             varResult.accepted = false;
-            varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'tt_no_fee', { guess: guess });
           } else if (actualFee > 250000000) {
             varResult.accepted = false;
-            varResult.reason =
-              'Transfer fee of ' +
-              formatFeeForReason_(actualFee) +
-              ' for ' +
-              guess +
-              ' exceeds the maximum valid transfer fee ceiling (€250M).';
+            setVarGuardReason_(varResult, locale, 'tt_fee_ceiling', {
+              fee: formatFeeForReason_(actualFee),
+              guess: guess,
+            });
           } else if (actualFee < cutoffFee) {
             varResult.accepted = false;
-            varResult.reason =
-              'Transfer fee of ' +
-              formatFeeForReason_(actualFee) +
-              ' for ' +
-              guess +
-              ' is below the 10th-place cutoff fee of ' +
-              formatFeeForReason_(cutoffFee) +
-              '.';
+            setVarGuardReason_(varResult, locale, 'tt_fee_below_cutoff', {
+              fee: formatFeeForReason_(actualFee),
+              guess: guess,
+              cutoff: formatFeeForReason_(cutoffFee),
+            });
           } else if (
             !String(varResult.from_club || '').trim() ||
             !String(varResult.to_club || '').trim()
           ) {
             varResult.accepted = false;
-            varResult.reason = 'Unable to verify both selling and buying clubs for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'tt_missing_clubs', { guess: guess });
           } else if (clubMatchesTheme_(varResult.from_club, varResult.to_club)) {
             varResult.accepted = false;
-            varResult.reason =
-              'Self-transfer between ' +
-              varResult.from_club +
-              ' and ' +
-              varResult.to_club +
-              ' is not valid.';
+            setVarGuardReason_(varResult, locale, 'tt_self_transfer', {
+              fromClub: varResult.from_club,
+              toClub: varResult.to_club,
+            });
           } else if (
             isClubMode &&
             (!varResult.to_club || !clubMatchesTheme_(varResult.to_club, theme))
           ) {
             varResult.accepted = false;
-            varResult.reason =
-              'Transfer destination club does not match ' +
-              theme +
-              ' (club mode requires an incoming signing).';
+            setVarGuardReason_(varResult, locale, 'tt_dest_mismatch', { theme: theme });
           } else if (
             isNationalityMode &&
             (!varResult.nationality || !nationalityMatches_(varResult.nationality, theme))
           ) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify that ' + guess + ' represents ' + theme + ' internationally.';
+            setVarGuardReason_(varResult, locale, 'tt_nat_mismatch', {
+              guess: guess,
+              theme: theme,
+            });
           } else if (
             !isNationalityMode &&
             varResult.from_club &&
@@ -5182,17 +5635,16 @@ function handleVarCheck(payload) {
             clubMatchesTheme_(varResult.from_club, theme)
           ) {
             varResult.accepted = false;
-            varResult.reason = 'Outgoing transfers from ' + theme + ' are not valid in club mode.';
+            setVarGuardReason_(varResult, locale, 'tt_outgoing_invalid', { theme: theme });
           } else if (
             hasContradictoryTransferClubsInReason_(
-              rawParsedReason,
+              canonicalParsedReason,
               varResult.from_club,
               varResult.to_club
             )
           ) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR detected contradictory transfer clubs in the ruling for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'tt_contradictory_clubs', { guess: guess });
           }
         } else if (gameId === 'top_scorers') {
           const parsedTheme = parseTopScorersTheme_(theme);
@@ -5211,47 +5663,47 @@ function handleVarCheck(payload) {
 
           if (cutoffGoals <= 0) {
             varResult.accepted = false;
-            varResult.reason = 'Unable to verify goalscorer cutoff threshold from puzzle context.';
+            setVarGuardReason_(varResult, locale, 'ts_no_cutoff');
           } else if (actualGoals <= 0) {
             varResult.accepted = false;
-            varResult.reason = 'Unable to verify a valid goal tally for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'ts_no_goals', { guess: guess });
           } else if (isUclSingleSeason && actualGoals > 17) {
             varResult.accepted = false;
-            varResult.reason =
-              actualGoals + ' goals exceeds the single-season Champions League record (17 goals).';
+            setVarGuardReason_(varResult, locale, 'ts_ucl_ceiling', { goals: actualGoals });
           } else if (actualGoals < cutoffGoals) {
             varResult.accepted = false;
-            varResult.reason =
-              guess +
-              ' scored ' +
-              actualGoals +
-              ' goals, which is below the 10th-place cutoff of ' +
-              cutoffGoals +
-              ' goals.';
+            setVarGuardReason_(varResult, locale, 'ts_goals_below_cutoff', {
+              guess: guess,
+              goals: actualGoals,
+              cutoff: cutoffGoals,
+            });
           } else if (
             parsedTheme.mode === 'club_span' &&
             (!String(varResult.club || '').trim() ||
               !clubMatchesTheme_(varResult.club, parsedTheme.club))
           ) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify that ' +
-              guess +
-              ' scored those goals for ' +
-              parsedTheme.club +
-              '.';
+            setVarGuardReason_(varResult, locale, 'ts_club_mismatch', {
+              guess: guess,
+              club: parsedTheme.club,
+            });
           } else if (parsedTheme.mode === 'club_span') {
             const compScopeCheck = validateClubSpanCompetitionScope_(
               varResult.stat,
-              rawParsedReason
+              canonicalParsedReason
             );
             if (!compScopeCheck.valid) {
               varResult.accepted = false;
-              varResult.reason = compScopeCheck.reason;
+              if (compScopeCheck.code) {
+                setVarGuardReason_(varResult, locale, compScopeCheck.code, compScopeCheck.params);
+              } else {
+                varResult.reason = compScopeCheck.reason;
+                varResult.reason_en = compScopeCheck.reason;
+              }
             } else {
               const spanCheck = validateClubSpanYearWindow_(
                 varResult.year,
-                rawParsedReason,
+                canonicalParsedReason,
                 parsedTheme.startYear,
                 parsedTheme.endYear,
                 {
@@ -5261,15 +5713,15 @@ function handleVarCheck(payload) {
               );
               if (!spanCheck.valid) {
                 varResult.accepted = false;
-                varResult.reason =
-                  spanCheck.reason ||
-                  'VAR could not verify that ' +
-                    guess +
-                    ' scored those goals within ' +
-                    parsedTheme.startYear +
-                    '–' +
-                    parsedTheme.endYear +
-                    '.';
+                if (spanCheck.code) {
+                  setVarGuardReason_(varResult, locale, spanCheck.code, spanCheck.params);
+                } else {
+                  setVarGuardReason_(varResult, locale, 'ts_span_fallback', {
+                    guess: guess,
+                    startY: parsedTheme.startYear,
+                    endY: parsedTheme.endYear,
+                  });
+                }
               }
             }
           }
@@ -5292,12 +5744,10 @@ function handleVarCheck(payload) {
 
           if (excludedName && normalizeVarText_(guess) === normalizeVarText_(excludedName)) {
             varResult.accepted = false;
-            varResult.reason =
-              guess + ' is the excluded player for this puzzle and cannot be accepted.';
+            setVarGuardReason_(varResult, locale, 'ab_excluded_player', { guess: guess });
           } else if (validTables.length === 0) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify a valid qualifying table (1-3) for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'ab_invalid_table', { guess: guess });
           }
         } else if (gameId === 'passport_fc') {
           let requiredClub = String(theme || '')
@@ -5327,8 +5777,7 @@ function handleVarCheck(payload) {
             !nationalityMatches_(returnedNat, requiredNat)
           ) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify both the required club and nationality for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'pf_mismatch', { guess: guess });
           }
         } else if (gameId === 'player_chain') {
           const requiredClubs =
@@ -5339,6 +5788,7 @@ function handleVarCheck(payload) {
             varResult.to_club || '',
             varResult.stat || '',
             rawParsedReason || '',
+            rawParsedReasonEn || '',
           ].join(' ');
           const chainEvidence = [clubEvidence, varResult.nationality || ''].join(' ');
           let allClubsMatched = requiredClubs.length > 0;
@@ -5370,10 +5820,7 @@ function handleVarCheck(payload) {
           }
           if (!allClubsMatched) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify all required club and nationality appearances for ' +
-              guess +
-              '.';
+            setVarGuardReason_(varResult, locale, 'pc_mismatch', { guess: guess });
           }
         } else if (gameId === 'club_connect') {
           const requiredPlayers =
@@ -5404,14 +5851,13 @@ function handleVarCheck(payload) {
           }
           if (requiredPlayers.length < 5) {
             varResult.accepted = false;
-            varResult.reason = 'VAR requires all 5 puzzle players to verify a Club Connect appeal.';
+            setVarGuardReason_(varResult, locale, 'cc_need_5_players');
           } else if (!varResult.club || !clubMatchesTheme_(varResult.club, guess)) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify that ' + guess + ' matches all 5 puzzle players.';
+            setVarGuardReason_(varResult, locale, 'cc_club_mismatch', { guess: guess });
           } else if (!allFiveVerified) {
             varResult.accepted = false;
-            varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
+            setVarGuardReason_(varResult, locale, 'cc_not_all_verified', { guess: guess });
           }
         } else if (gameId === 'transfer_destination') {
           const requiredDestClub =
@@ -5432,48 +5878,50 @@ function handleVarCheck(payload) {
           const requiredYear = reqYearMatch ? reqYearMatch[1] : '';
           const returnedYearMatch =
             String(varResult.year || '').match(/\b((?:19|20)\d{2})\b/) ||
-            (!varResult.year ? String(rawParsedReason || '').match(/\b((?:19|20)\d{2})\b/) : null);
+            (!varResult.year
+              ? String(canonicalParsedReason || '').match(/\b((?:19|20)\d{2})\b/) ||
+                String(rawParsedReason || '').match(/\b((?:19|20)\d{2})\b/)
+              : null);
           const returnedYear = returnedYearMatch ? returnedYearMatch[1] : '';
           const yearMismatch = Boolean(
             requiredYear && (!returnedYear || returnedYear !== requiredYear)
           );
-          const transferEvidenceText = [varResult.stat || '', rawParsedReason || ''].join(' ');
+          const transferEvidenceText = [
+            varResult.stat || '',
+            canonicalParsedReason || '',
+            rawParsedReason || '',
+          ].join(' ');
           const isLoanOrFreeTransfer =
             /\b(?:loan(?:ed|s)?|free\s+transfer|free\s+agent|on\s+a\s+free|for\s+free)\b/i.test(
               transferEvidenceText
             );
           if (!requiredDestClub || !fromMatchesGuess || !toMatchesDest) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify the transfer from ' +
-              guess +
-              ' to ' +
-              (requiredDestClub || 'the destination club') +
-              '.';
+            setVarGuardReason_(varResult, locale, 'td_club_mismatch', {
+              guess: guess,
+              destClub: requiredDestClub || 'the destination club',
+            });
           } else if (isSelfTransfer) {
             varResult.accepted = false;
-            varResult.reason =
-              'Self-transfers within the same club are not valid in Transfer Destination.';
+            setVarGuardReason_(varResult, locale, 'td_self_transfer');
           } else if (yearMismatch) {
             varResult.accepted = false;
-            varResult.reason =
-              'VAR could not verify that the transfer occurred in ' + requiredYear + '.';
+            setVarGuardReason_(varResult, locale, 'td_year_mismatch', { year: requiredYear });
           } else if (isLoanOrFreeTransfer) {
             varResult.accepted = false;
-            varResult.reason =
-              'Only paid permanent senior transfers qualify in Transfer Destination (loans and free transfers are excluded).';
+            setVarGuardReason_(varResult, locale, 'td_loan_or_free');
           }
         } else if (gameId === 'this_and_that') {
           const stmtAEv = String(varResult.statement_a_evidence || '').trim();
           const stmtBEv = String(varResult.statement_b_evidence || '').trim();
           if (
-            !rawParsedReason ||
-            rawParsedReason.length < 12 ||
+            !canonicalParsedReason ||
+            canonicalParsedReason.length < 12 ||
             stmtAEv.length < 8 ||
             stmtBEv.length < 8
           ) {
             varResult.accepted = false;
-            varResult.reason = 'VAR could not verify factual career evidence for both statements.';
+            setVarGuardReason_(varResult, locale, 'tat_missing_evidence');
           }
         }
       }
@@ -5486,8 +5934,10 @@ function handleVarCheck(payload) {
         payloadRevealedCount > 0 &&
         payloadRevealedCount < payloadPlayers.length
       ) {
-        const normReason = normalizeVarText_(varResult.reason || '');
-        const paddedNormReason = ' ' + normReason + ' ';
+        const reasonCandidates = [
+          normalizeVarText_(varResult.reason || ''),
+          normalizeVarText_(varResult.reason_en || ''),
+        ].filter(Boolean);
         const hiddenPlayers = payloadPlayers.slice(payloadRevealedCount);
         const ignoredSpoilerParticles = {
           de: true,
@@ -5517,31 +5967,35 @@ function handleVarCheck(payload) {
           saint: true,
         };
         let leakedHiddenPlayer = false;
-        for (let hi = 0; hi < hiddenPlayers.length; hi++) {
-          const normHidden = normalizeVarText_(hiddenPlayers[hi]);
-          if (!normHidden) continue;
-          if (normReason.includes(normHidden)) {
-            leakedHiddenPlayer = true;
-            break;
-          }
-          const hiddenTokens = normHidden.split(' ');
-          for (let ti = 0; ti < hiddenTokens.length; ti++) {
-            const tok = hiddenTokens[ti];
-            if (tok.length >= 3 && !ignoredSpoilerParticles[tok]) {
-              if (paddedNormReason.includes(' ' + tok + ' ')) {
-                leakedHiddenPlayer = true;
-                break;
+        for (let ci = 0; ci < reasonCandidates.length && !leakedHiddenPlayer; ci++) {
+          const normReason = reasonCandidates[ci];
+          const paddedNormReason = ' ' + normReason + ' ';
+          for (let hi = 0; hi < hiddenPlayers.length; hi++) {
+            const normHidden = normalizeVarText_(hiddenPlayers[hi]);
+            if (!normHidden) continue;
+            if (normReason.includes(normHidden)) {
+              leakedHiddenPlayer = true;
+              break;
+            }
+            const hiddenTokens = normHidden.split(' ');
+            for (let ti = 0; ti < hiddenTokens.length; ti++) {
+              const tok = hiddenTokens[ti];
+              if (tok.length >= 3 && !ignoredSpoilerParticles[tok]) {
+                if (paddedNormReason.includes(' ' + tok + ' ')) {
+                  leakedHiddenPlayer = true;
+                  break;
+                }
               }
             }
+            if (leakedHiddenPlayer) break;
           }
-          if (leakedHiddenPlayer) break;
         }
         if (leakedHiddenPlayer) {
-          varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
+          setVarGuardReason_(varResult, locale, 'cc_not_all_verified', { guess: guess });
         }
       }
     } catch (apiErr) {
-      varResult.reason = 'VAR review service is temporarily unavailable. Please try again shortly.';
+      setVarGuardReason_(varResult, locale, 'service_unavailable');
       varResult.isError = true;
       errorDetails = (errorDetails ? errorDetails + ' | ' : '') + apiErr.toString();
     }
@@ -5584,7 +6038,7 @@ function handleVarCheck(payload) {
         : varResult.accepted
           ? 'ACCEPTED (OVERRULED)'
           : 'REJECTED (STANDS)',
-      reason: varResult.reason,
+      reason: varResult.reason_en || varResult.reason,
       stat: varResult.stat,
       fee_amount: varResult.fee_amount,
       year: varResult.year,
@@ -5613,7 +6067,11 @@ function handleVarCheck(payload) {
     );
     let spreadsheetId = getPersistedSpreadsheetId_();
     let appendedVarReviewFast = false;
-    if (hasSheetsValuesAppend && spreadsheetId) {
+    if (
+      hasSheetsValuesAppend &&
+      spreadsheetId &&
+      !isSheetMaintenanceWriteFreezeActive_('VAR Reviews')
+    ) {
       let cachedVarHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
       if (
         (!Array.isArray(cachedVarHeaders) || cachedVarHeaders.length < 24) &&
@@ -5783,7 +6241,7 @@ function handleVarCheck(payload) {
           'from club': sanitizeVarText(varResult.from_club || '', 120),
           'to club': sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
           goals: parseInt(varResult.goals, 10) || 0,
-          reason: sanitizeVarText(varResult.reason || '', 400),
+          reason: sanitizeVarText(varResult.reason_en || varResult.reason || '', 400),
           status: 'Pending',
           'puzzle id': resolvedOverridePuzzleId,
           'table number': resolvedTableNumber,
@@ -6037,10 +6495,13 @@ function handleVarCheck(payload) {
     );
   }
 
+  const finalReason = sanitizeVarText(varResult.reason, 400);
+  const finalReasonEn = sanitizeVarText(varResult.reason_en || varResult.reason, 400);
   const responsePayload = {
     status: 'success',
     accepted: varResult.accepted,
-    reason: sanitizeVarText(varResult.reason, 400),
+    reason: finalReason,
+    reason_en: finalReasonEn,
     stat: sanitizeVarText(varResult.stat, 120),
     fee_amount: Number(varResult.fee_amount) || 0,
     year: sanitizeVarText(varResult.year, 32),
@@ -9515,21 +9976,23 @@ function validateClubSpanCompetitionScope_(statStr, reasonStr) {
 
   const statExcludedMatch = statText.match(excludedCompRe);
   if (statExcludedMatch) {
+    const params = { comp: statExcludedMatch[0] };
     return {
       valid: false,
-      reason:
-        statExcludedMatch[0] +
-        ' goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+      code: 'ts_excluded_comp',
+      params: params,
+      reason: formatVarReason_('en', 'ts_excluded_comp', params),
     };
   }
 
   const reasonExcludedMatch = reasonText.match(excludedCompRe);
   if (reasonExcludedMatch) {
+    const params = { comp: reasonExcludedMatch[0] };
     return {
       valid: false,
-      reason:
-        reasonExcludedMatch[0] +
-        ' goals do not count for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals qualify).',
+      code: 'ts_excluded_comp',
+      params: params,
+      reason: formatVarReason_('en', 'ts_excluded_comp', params),
     };
   }
 
@@ -9538,8 +10001,9 @@ function validateClubSpanCompetitionScope_(statStr, reasonStr) {
   if (allCompRe.test(statText) || allCompRe.test(reasonText)) {
     return {
       valid: false,
-      reason:
-        'All-competition goal totals do not qualify for club-span Top Scorers (only Big-5 top-flight leagues, UEFA Champions League, and UEFA Europa League main-tournament goals count).',
+      code: 'ts_all_comp',
+      params: {},
+      reason: formatVarReason_('en', 'ts_all_comp'),
     };
   }
 
@@ -9557,7 +10021,12 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
   const startY = parseInt(startYearStr, 10);
   const endY = parseInt(endYearStr, 10);
   if (!Number.isFinite(startY) || !Number.isFinite(endY) || startY > endY) {
-    return { valid: false, reason: 'Unable to verify valid puzzle year window.' };
+    return {
+      valid: false,
+      code: 'ts_invalid_window',
+      params: {},
+      reason: formatVarReason_('en', 'ts_invalid_window'),
+    };
   }
 
   const opts = options && typeof options === 'object' ? options : {};
@@ -9566,25 +10035,23 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
 
   const yearMatches = String(yearStr || '').match(/\b(?:19|20)\d{2}\b/g);
   if (!yearMatches || yearMatches.length === 0) {
+    const params = { startY: startY, endY: endY };
     return {
       valid: false,
-      reason:
-        'VAR response is missing a verifiable scoring year within ' + startY + '–' + endY + '.',
+      code: 'ts_missing_year',
+      params: params,
+      reason: formatVarReason_('en', 'ts_missing_year', params),
     };
   }
   for (let i = 0; i < yearMatches.length; i++) {
     const y = parseInt(yearMatches[i], 10);
     if (!Number.isFinite(y) || y < startY || y > endY) {
+      const params = { year: yearMatches[i], startY: startY, endY: endY };
       return {
         valid: false,
-        reason:
-          'Reported scoring year (' +
-          yearMatches[i] +
-          ') falls outside the ' +
-          startY +
-          '–' +
-          endY +
-          ' window.',
+        code: 'ts_year_outside',
+        params: params,
+        reason: formatVarReason_('en', 'ts_year_outside', params),
       };
     }
   }
@@ -9592,14 +10059,12 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
   const reason = String(reasonStr || '').trim();
   if (!reason) {
     if (isUngrounded) {
+      const params = { startY: startY, endY: endY };
       return {
         valid: false,
-        reason:
-          'Ungrounded VAR response is missing qualifying competition and in-window season evidence for ' +
-          startY +
-          '–' +
-          endY +
-          '.',
+        code: 'ts_ungrounded_missing_evidence',
+        params: params,
+        reason: formatVarReason_('en', 'ts_ungrounded_missing_evidence', params),
       };
     }
     return { valid: true, reason: '' };
@@ -9653,49 +10118,42 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     );
 
   if (hasFullCareerLanguage && !hasExplicitInWindowSubtotal) {
+    const params = { startY: startY };
     return {
       valid: false,
-      reason:
-        'Cited full-career total lacks an explicit post-' +
-        startY +
-        ' subtotal in qualifying competitions.',
+      code: 'ts_full_career',
+      params: params,
+      reason: formatVarReason_('en', 'ts_full_career', params),
     };
   }
 
   for (let i = 0; i < spans.length; i++) {
     const sp = spans[i];
     if (sp.end < startY || sp.start > endY) {
+      const params = { spStart: sp.start, spEnd: sp.end, startY: startY, endY: endY };
       return {
         valid: false,
-        reason:
-          'Cited scoring span (' +
-          sp.start +
-          '–' +
-          sp.end +
-          ') falls outside the ' +
-          startY +
-          '–' +
-          endY +
-          ' window.',
+        code: 'ts_span_outside',
+        params: params,
+        reason: formatVarReason_('en', 'ts_span_outside', params),
       };
     }
     if (sp.start < startY && !hasExplicitInWindowSubtotal) {
+      const params = { spStart: sp.start, spEnd: sp.end, startY: startY };
       return {
         valid: false,
-        reason:
-          'Cited career span (' +
-          sp.start +
-          '–' +
-          sp.end +
-          ') begins before ' +
-          startY +
-          ' without an explicit in-window subtotal.',
+        code: 'ts_span_before',
+        params: params,
+        reason: formatVarReason_('en', 'ts_span_before', params),
       };
     }
     if (sp.end > endY && !hasExplicitInWindowSubtotal) {
+      const params = { spStart: sp.start, spEnd: sp.end, endY: endY };
       return {
         valid: false,
-        reason: 'Cited scoring span (' + sp.start + '–' + sp.end + ') extends beyond ' + endY + '.',
+        code: 'ts_span_beyond',
+        params: params,
+        reason: formatVarReason_('en', 'ts_span_beyond', params),
       };
     }
   }
@@ -9712,16 +10170,12 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     }
   }
   if (earliestPreStartYear !== null && !hasExplicitInWindowSubtotal) {
+    const params = { startY: startY, earliest: earliestPreStartYear };
     return {
       valid: false,
-      reason:
-        'Cited pre-' +
-        startY +
-        ' tenure (' +
-        earliestPreStartYear +
-        ') without an explicit post-' +
-        startY +
-        ' subtotal or per-season split.',
+      code: 'ts_pre_start_tenure',
+      params: params,
+      reason: formatVarReason_('en', 'ts_pre_start_tenure', params),
     };
   }
 
@@ -9729,21 +10183,18 @@ function validateClubSpanYearWindow_(yearStr, reasonStr, startYearStr, endYearSt
     if (!hasQualifyingCompetitionEvidence) {
       return {
         valid: false,
-        reason:
-          'Ungrounded VAR response must explicitly cite qualifying Big-5 top-flight or UEFA competitions.',
+        code: 'ts_ungrounded_no_comp',
+        params: {},
+        reason: formatVarReason_('en', 'ts_ungrounded_no_comp'),
       };
     }
     if (!hasExplicitInWindowSpan) {
+      const params = { startY: startY, endY: endY };
       return {
         valid: false,
-        reason:
-          'Ungrounded VAR response must include an explicit post-' +
-          startY +
-          ' span or per-season split within ' +
-          startY +
-          '–' +
-          endY +
-          '.',
+        code: 'ts_ungrounded_no_span',
+        params: params,
+        reason: formatVarReason_('en', 'ts_ungrounded_no_span', params),
       };
     }
   }
@@ -10761,8 +11212,8 @@ function parsePreciseTimestampMs_(val, sheetTz) {
 }
 
 /**
- * Reads partner Sent Timestamp values from Outreach - English and Outreach - Spanish
- * when those tabs exist in the workbook. Gracefully returns {} when absent.
+ * Reads partner Sent Timestamp values from Outreach - English, Outreach - Spanish,
+ * and Outreach - Portuguese when those tabs exist in the workbook. Gracefully returns {} when absent.
  */
 function readOutreachSentTimestampsByPartner_(spreadsheet, sheetTz) {
   const sentByPartner = {};
@@ -11430,14 +11881,14 @@ function normalizeOutreachReferralDateCell_(val, sheetTz) {
  * locale, path), sums numeric landings, and retains the maximum lastUpdated ISO timestamp.
  * Skips rewriting when no row reduction occurs.
  */
-function compactOutreachReferralsSheet_(doc, sheetTz) {
+function compactOutreachReferralsSheet_(doc, sheetTz, options) {
   const referralsSheet = doc ? doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME) : null;
   if (!referralsSheet) {
     return { compacted: false, rowsBefore: 0, rowsAfter: 0, rowsRemoved: 0 };
   }
-  const lastRow = referralsSheet.getLastRow();
-  if (lastRow <= 2) {
-    const existingRows = Math.max(0, lastRow - 1);
+  const initialLastRow = referralsSheet.getLastRow();
+  if (initialLastRow <= 2) {
+    const existingRows = Math.max(0, initialLastRow - 1);
     return {
       compacted: false,
       rowsBefore: existingRows,
@@ -11446,133 +11897,159 @@ function compactOutreachReferralsSheet_(doc, sheetTz) {
     };
   }
 
-  const tz = sheetTz || getSpreadsheetTimeZoneSafe_(doc);
-  const refData = referralsSheet.getDataRange().getValues();
-  const headerRow =
-    Array.isArray(refData[0]) && refData[0].length > 0 ? refData[0] : OUTREACH_REFERRALS_HEADERS;
-  const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
-  const refHeaders = buildHeaderIndexMap_(headerRow);
+  const opts = options && typeof options === 'object' ? options : {};
+  return withSheetMaintenanceWriteFreeze_(
+    OUTREACH_REFERRALS_SHEET_NAME,
+    () => {
+      const tz = sheetTz || getSpreadsheetTimeZoneSafe_(doc);
+      const refData = referralsSheet.getDataRange().getValues();
+      const headerRow =
+        Array.isArray(refData[0]) && refData[0].length > 0
+          ? refData[0]
+          : OUTREACH_REFERRALS_HEADERS;
+      const numCols = headerRow.length || OUTREACH_REFERRALS_HEADERS.length;
+      const refHeaders = buildHeaderIndexMap_(headerRow);
 
-  const dateIdx =
-    refHeaders['utc date'] !== undefined
-      ? refHeaders['utc date']
-      : refHeaders['utc_date'] !== undefined
-        ? refHeaders['utc_date']
-        : 0;
-  const sourceIdx =
-    refHeaders['utm source'] !== undefined
-      ? refHeaders['utm source']
-      : refHeaders['utm_source'] !== undefined
-        ? refHeaders['utm_source']
-        : 1;
-  const mediumIdx =
-    refHeaders['utm medium'] !== undefined
-      ? refHeaders['utm medium']
-      : refHeaders['utm_medium'] !== undefined
-        ? refHeaders['utm_medium']
-        : 2;
-  const campaignIdx =
-    refHeaders['utm campaign'] !== undefined
-      ? refHeaders['utm campaign']
-      : refHeaders['utm_campaign'] !== undefined
-        ? refHeaders['utm_campaign']
-        : 3;
-  const contentIdx =
-    refHeaders['utm content'] !== undefined
-      ? refHeaders['utm content']
-      : refHeaders['utm_content'] !== undefined
-        ? refHeaders['utm_content']
-        : 4;
-  const localeIdx = refHeaders['locale'] !== undefined ? refHeaders['locale'] : 5;
-  const pathIdx = refHeaders['path'] !== undefined ? refHeaders['path'] : 6;
-  const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
-  const updatedIdx =
-    refHeaders['last updated'] !== undefined
-      ? refHeaders['last updated']
-      : refHeaders['last_updated'] !== undefined
-        ? refHeaders['last_updated']
-        : 8;
+      const dateIdx =
+        refHeaders['utc date'] !== undefined
+          ? refHeaders['utc date']
+          : refHeaders['utc_date'] !== undefined
+            ? refHeaders['utc_date']
+            : 0;
+      const sourceIdx =
+        refHeaders['utm source'] !== undefined
+          ? refHeaders['utm source']
+          : refHeaders['utm_source'] !== undefined
+            ? refHeaders['utm_source']
+            : 1;
+      const mediumIdx =
+        refHeaders['utm medium'] !== undefined
+          ? refHeaders['utm medium']
+          : refHeaders['utm_medium'] !== undefined
+            ? refHeaders['utm_medium']
+            : 2;
+      const campaignIdx =
+        refHeaders['utm campaign'] !== undefined
+          ? refHeaders['utm campaign']
+          : refHeaders['utm_campaign'] !== undefined
+            ? refHeaders['utm_campaign']
+            : 3;
+      const contentIdx =
+        refHeaders['utm content'] !== undefined
+          ? refHeaders['utm content']
+          : refHeaders['utm_content'] !== undefined
+            ? refHeaders['utm_content']
+            : 4;
+      const localeIdx = refHeaders['locale'] !== undefined ? refHeaders['locale'] : 5;
+      const pathIdx = refHeaders['path'] !== undefined ? refHeaders['path'] : 6;
+      const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
+      const updatedIdx =
+        refHeaders['last updated'] !== undefined
+          ? refHeaders['last updated']
+          : refHeaders['last_updated'] !== undefined
+            ? refHeaders['last_updated']
+            : 8;
 
-  const groupedByKey = {};
-  const orderedEntries = [];
-  const rowsBefore = refData.length - 1;
+      const groupedByKey = {};
+      const orderedEntries = [];
+      const rowsBefore = refData.length - 1;
 
-  for (let i = 1; i < refData.length; i++) {
-    const row = refData[i] || [];
-    const utmSource = normalizeOutreachSlug_(row[sourceIdx]);
-    if (!utmSource) {
-      orderedEntries.push({ rawRow: row });
-      continue;
-    }
+      for (let i = 1; i < refData.length; i++) {
+        const row = refData[i] || [];
+        const utmSource = normalizeOutreachSlug_(row[sourceIdx]);
+        if (!utmSource) {
+          orderedEntries.push({ rawRow: row });
+          continue;
+        }
 
-    const utcDate = normalizeOutreachReferralDateCell_(row[dateIdx], tz);
-    const utmMedium = String(row[mediumIdx] || '')
-      .trim()
-      .toLowerCase();
-    const utmCampaign = normalizeOutreachSlug_(row[campaignIdx]);
-    const utmContent = normalizeOutreachSlug_(row[contentIdx]);
-    const locale = String(row[localeIdx] || '')
-      .trim()
-      .toLowerCase()
-      .slice(0, 8);
-    const routePath = normalizeOutreachPath_(row[pathIdx]);
-    const landings = parseInt(row[landingsIdx], 10) || 0;
-    const lastUpdated = toIsoTimestampCellString_(row[updatedIdx], tz);
+        const utcDate = normalizeOutreachReferralDateCell_(row[dateIdx], tz);
+        const utmMedium = String(row[mediumIdx] || '')
+          .trim()
+          .toLowerCase();
+        const utmCampaign = normalizeOutreachSlug_(row[campaignIdx]);
+        const utmContent = normalizeOutreachSlug_(row[contentIdx]);
+        const locale = String(row[localeIdx] || '')
+          .trim()
+          .toLowerCase()
+          .slice(0, 8);
+        const routePath = normalizeOutreachPath_(row[pathIdx]);
+        const landings = parseInt(row[landingsIdx], 10) || 0;
+        const lastUpdated = toIsoTimestampCellString_(row[updatedIdx], tz);
 
-    const key = [utcDate, utmSource, utmMedium, utmCampaign, utmContent, locale, routePath].join(
-      '\u0000'
-    );
-    if (!Object.prototype.hasOwnProperty.call(groupedByKey, key)) {
-      const entry = {
-        fields: {
-          utcDate: utcDate,
-          utmSource: utmSource,
-          utmMedium: utmMedium,
-          utmCampaign: utmCampaign,
-          utmContent: utmContent,
-          locale: locale,
-          routePath: routePath,
-          landings: landings,
-          lastUpdated: lastUpdated,
-        },
-      };
-      groupedByKey[key] = entry;
-      orderedEntries.push(entry);
-    } else {
-      const existing = groupedByKey[key].fields;
-      existing.landings += landings;
-      if (lastUpdated && (!existing.lastUpdated || lastUpdated > existing.lastUpdated)) {
-        existing.lastUpdated = lastUpdated;
+        const key = [
+          utcDate,
+          utmSource,
+          utmMedium,
+          utmCampaign,
+          utmContent,
+          locale,
+          routePath,
+        ].join('\u0000');
+        if (!Object.prototype.hasOwnProperty.call(groupedByKey, key)) {
+          const entry = {
+            fields: {
+              utcDate: utcDate,
+              utmSource: utmSource,
+              utmMedium: utmMedium,
+              utmCampaign: utmCampaign,
+              utmContent: utmContent,
+              locale: locale,
+              routePath: routePath,
+              landings: landings,
+              lastUpdated: lastUpdated,
+            },
+          };
+          groupedByKey[key] = entry;
+          orderedEntries.push(entry);
+        } else {
+          const existing = groupedByKey[key].fields;
+          existing.landings += landings;
+          if (lastUpdated && (!existing.lastUpdated || lastUpdated > existing.lastUpdated)) {
+            existing.lastUpdated = lastUpdated;
+          }
+        }
       }
+
+      const rowsAfter = orderedEntries.length;
+      const rowsRemoved = rowsBefore - rowsAfter;
+      if (rowsRemoved <= 0) {
+        return {
+          compacted: false,
+          rowsBefore: rowsBefore,
+          rowsAfter: rowsBefore,
+          rowsRemoved: 0,
+        };
+      }
+
+      const compactedRows = orderedEntries.map((entry) => {
+        if (entry.rawRow) {
+          const padded = entry.rawRow.slice(0, numCols);
+          while (padded.length < numCols) padded.push('');
+          return sanitizeRow(padded);
+        }
+        return sanitizeRow(buildOutreachReferralRow_(headerRow, entry.fields));
+      });
+
+      if (compactedRows.length > 0) {
+        referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
+      }
+      referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
+
+      return {
+        compacted: true,
+        rowsBefore: rowsBefore,
+        rowsAfter: rowsAfter,
+        rowsRemoved: rowsRemoved,
+      };
+    },
+    {
+      reason: 'compactOutreachReferralsSheet_',
+      timer: opts.timer,
+      drainMs: opts.drainMs,
+      sleepFn: opts.sleepFn,
+      flushLabel: 'Outreach_Referrals compaction',
     }
-  }
-
-  const rowsAfter = orderedEntries.length;
-  const rowsRemoved = rowsBefore - rowsAfter;
-  if (rowsRemoved <= 0) {
-    return { compacted: false, rowsBefore: rowsBefore, rowsAfter: rowsBefore, rowsRemoved: 0 };
-  }
-
-  const compactedRows = orderedEntries.map((entry) => {
-    if (entry.rawRow) {
-      const padded = entry.rawRow.slice(0, numCols);
-      while (padded.length < numCols) padded.push('');
-      return sanitizeRow(padded);
-    }
-    return sanitizeRow(buildOutreachReferralRow_(headerRow, entry.fields));
-  });
-
-  if (compactedRows.length > 0) {
-    referralsSheet.getRange(2, 1, compactedRows.length, numCols).setValues(compactedRows);
-  }
-  referralsSheet.deleteRows(2 + compactedRows.length, rowsRemoved);
-
-  return {
-    compacted: true,
-    rowsBefore: rowsBefore,
-    rowsAfter: rowsAfter,
-    rowsRemoved: rowsRemoved,
-  };
+  );
 }
 
 /**
@@ -11817,7 +12294,9 @@ function runOutreachAttributionRollup() {
       }
 
       if (!rollup.partial && !timer.isExpired()) {
-        compactionResult = compactOutreachReferralsSheet_(doc, getSpreadsheetTimeZoneSafe_(doc));
+        compactionResult = compactOutreachReferralsSheet_(doc, getSpreadsheetTimeZoneSafe_(doc), {
+          timer: timer,
+        });
       }
 
       const rows = rollup.bySegment.map((seg) => [
@@ -13985,18 +14464,6 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
     };
   }
   try {
-    const lastRow = sheet.getLastRow();
-    if (lastRow < 2) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-
     const benchmarkWatermark = readEventsWatermark_(BENCHMARK_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
     const outreachWatermark = readEventsWatermark_(OUTREACH_ROLLUP_EVENTS_WATERMARK_PROP_KEY);
     if (benchmarkWatermark === null || outreachWatermark === null) {
@@ -14004,133 +14471,155 @@ function pruneEventsRetentionTab_(doc, nowMs, timer) {
         tab: 'Events',
         ttlDays: ttlDays,
         prunedRows: 0,
-        remainingRows: lastRow - 1,
+        remainingRows: Math.max(0, sheet.getLastRow() - 1),
         skipped: true,
         partial: false,
         reason: 'missing_rollup_watermark',
       };
     }
 
-    const safeMaxPrunableRow = Math.min(benchmarkWatermark, outreachWatermark, lastRow);
-    if (safeMaxPrunableRow < 2) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: lastRow - 1,
-        skipped: false,
-        partial: false,
-        benchmarkWatermark: benchmarkWatermark,
-        outreachWatermark: outreachWatermark,
-      };
-    }
+    return withSheetMaintenanceWriteFreeze_(
+      'Events',
+      () => {
+        const lastRow = sheet.getLastRow();
+        if (lastRow < 2) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: 0,
+            skipped: false,
+            partial: false,
+          };
+        }
 
-    const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 1;
-    const headerRow = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [] : [];
-    const headerMap = buildHeaderIndexMap_(headerRow);
-    const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+        const safeMaxPrunableRow = Math.min(benchmarkWatermark, outreachWatermark, lastRow);
+        if (safeMaxPrunableRow < 2) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: lastRow - 1,
+            skipped: false,
+            partial: false,
+            benchmarkWatermark: benchmarkWatermark,
+            outreachWatermark: outreachWatermark,
+          };
+        }
 
-    const candidateCount = safeMaxPrunableRow - 1;
-    const tsValues = sheet.getRange(2, tsColIdx + 1, candidateCount, 1).getValues();
-    const expiredFlags = new Array(candidateCount);
-    let expiredCount = 0;
-    let sawKept = false;
-    let isContiguousPrefix = true;
+        const lastCol = typeof sheet.getLastColumn === 'function' ? sheet.getLastColumn() : 1;
+        const headerRow = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [] : [];
+        const headerMap = buildHeaderIndexMap_(headerRow);
+        const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
 
-    for (let i = 0; i < candidateCount; i++) {
-      if (timer && timer.isExpired()) {
+        const candidateCount = safeMaxPrunableRow - 1;
+        const tsValues = sheet.getRange(2, tsColIdx + 1, candidateCount, 1).getValues();
+        const expiredFlags = new Array(candidateCount);
+        let expiredCount = 0;
+        let sawKept = false;
+        let isContiguousPrefix = true;
+
+        for (let i = 0; i < candidateCount; i++) {
+          if (timer && timer.isExpired()) {
+            return {
+              tab: 'Events',
+              ttlDays: ttlDays,
+              prunedRows: 0,
+              remainingRows: lastRow - 1,
+              skipped: true,
+              partial: true,
+              reason: 'time_budget_exceeded',
+              benchmarkWatermark: benchmarkWatermark,
+              outreachWatermark: outreachWatermark,
+            };
+          }
+          const rawTs = tsValues[i] ? tsValues[i][0] : '';
+          const tsMs = parseSheetTimestampMs_(rawTs);
+          const isExpired = Number.isFinite(tsMs) && tsMs < cutoffMs;
+          expiredFlags[i] = isExpired;
+          if (isExpired) {
+            expiredCount += 1;
+            if (sawKept) {
+              isContiguousPrefix = false;
+            }
+          } else {
+            sawKept = true;
+          }
+        }
+
+        if (expiredCount === 0) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: lastRow - 1,
+            skipped: false,
+            partial: false,
+            benchmarkWatermark: benchmarkWatermark,
+            outreachWatermark: outreachWatermark,
+          };
+        }
+
+        if (timer && timer.isExpired()) {
+          return {
+            tab: 'Events',
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: lastRow - 1,
+            skipped: true,
+            partial: true,
+            reason: 'time_budget_exceeded',
+            benchmarkWatermark: benchmarkWatermark,
+            outreachWatermark: outreachWatermark,
+          };
+        }
+
+        const deletedRowNumbers = [];
+        for (let i = 0; i < candidateCount; i++) {
+          if (expiredFlags[i]) {
+            deletedRowNumbers.push(i + 2);
+          }
+        }
+
+        let keptRows = null;
+        if (!isContiguousPrefix) {
+          const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
+          keptRows = [];
+          for (let i = 0; i < candidateCount; i++) {
+            if (!expiredFlags[i]) {
+              keptRows.push(candidateRows[i]);
+            }
+          }
+        }
+
+        const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
+          headerMap: headerMap,
+          numCols: lastCol,
+          deletedRowNumbers: deletedRowNumbers,
+          keptRows: keptRows,
+          isContiguousPrefix: isContiguousPrefix,
+          flushLabel: 'Events retention prune',
+          benchmarkWatermark: benchmarkWatermark,
+          outreachWatermark: outreachWatermark,
+        });
+
         return {
           tab: 'Events',
           ttlDays: ttlDays,
-          prunedRows: 0,
-          remainingRows: lastRow - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
-          benchmarkWatermark: benchmarkWatermark,
-          outreachWatermark: outreachWatermark,
+          prunedRows: deletionResult.deletedCount,
+          remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
+          skipped: false,
+          partial: false,
+          benchmarkWatermark: deletionResult.benchmarkWatermark,
+          outreachWatermark: deletionResult.outreachWatermark,
         };
+      },
+      {
+        reason: 'pruneEventsRetentionTab_',
+        timer: timer,
+        flushLabel: 'Events retention prune',
       }
-      const rawTs = tsValues[i] ? tsValues[i][0] : '';
-      const tsMs = parseSheetTimestampMs_(rawTs);
-      const isExpired = Number.isFinite(tsMs) && tsMs < cutoffMs;
-      expiredFlags[i] = isExpired;
-      if (isExpired) {
-        expiredCount += 1;
-        if (sawKept) {
-          isContiguousPrefix = false;
-        }
-      } else {
-        sawKept = true;
-      }
-    }
-
-    if (expiredCount === 0) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: lastRow - 1,
-        skipped: false,
-        partial: false,
-        benchmarkWatermark: benchmarkWatermark,
-        outreachWatermark: outreachWatermark,
-      };
-    }
-
-    if (timer && timer.isExpired()) {
-      return {
-        tab: 'Events',
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: lastRow - 1,
-        skipped: true,
-        partial: true,
-        reason: 'time_budget_exceeded',
-        benchmarkWatermark: benchmarkWatermark,
-        outreachWatermark: outreachWatermark,
-      };
-    }
-
-    const deletedRowNumbers = [];
-    for (let i = 0; i < candidateCount; i++) {
-      if (expiredFlags[i]) {
-        deletedRowNumbers.push(i + 2);
-      }
-    }
-
-    let keptRows = null;
-    if (!isContiguousPrefix) {
-      const candidateRows = sheet.getRange(2, 1, candidateCount, lastCol).getValues();
-      keptRows = [];
-      for (let i = 0; i < candidateCount; i++) {
-        if (!expiredFlags[i]) {
-          keptRows.push(candidateRows[i]);
-        }
-      }
-    }
-
-    const deletionResult = compactAndDeleteEventsRowsWithWatermarkShift_(doc, sheet, {
-      headerMap: headerMap,
-      numCols: lastCol,
-      deletedRowNumbers: deletedRowNumbers,
-      keptRows: keptRows,
-      isContiguousPrefix: isContiguousPrefix,
-      flushLabel: 'Events retention prune',
-      benchmarkWatermark: benchmarkWatermark,
-      outreachWatermark: outreachWatermark,
-    });
-
-    return {
-      tab: 'Events',
-      ttlDays: ttlDays,
-      prunedRows: deletionResult.deletedCount,
-      remainingRows: Math.max(0, lastRow - 1 - deletionResult.deletedCount),
-      skipped: false,
-      partial: false,
-      benchmarkWatermark: deletionResult.benchmarkWatermark,
-      outreachWatermark: deletionResult.outreachWatermark,
-    };
+    );
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Events retention prune');
   }
@@ -14179,81 +14668,91 @@ function pruneSimpleTimestampRetentionTab_(doc, tabName, propKey, defaultTtlDays
     };
   }
   try {
-    if (sheet.getLastRow() < 2) {
-      return {
-        tab: tabName,
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-    const data = sheet.getDataRange().getValues();
-    if (!Array.isArray(data) || data.length <= 1) {
-      return {
-        tab: tabName,
-        ttlDays: ttlDays,
-        prunedRows: 0,
-        remainingRows: 0,
-        skipped: false,
-        partial: false,
-      };
-    }
-    const headerRow = data[0] || [];
-    const numCols = headerRow.length || 1;
-    const headerMap = buildHeaderIndexMap_(headerRow);
-    const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
+    return withSheetMaintenanceWriteFreeze_(
+      tabName,
+      () => {
+        if (sheet.getLastRow() < 2) {
+          return {
+            tab: tabName,
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: 0,
+            skipped: false,
+            partial: false,
+          };
+        }
+        const data = sheet.getDataRange().getValues();
+        if (!Array.isArray(data) || data.length <= 1) {
+          return {
+            tab: tabName,
+            ttlDays: ttlDays,
+            prunedRows: 0,
+            remainingRows: 0,
+            skipped: false,
+            partial: false,
+          };
+        }
+        const headerRow = data[0] || [];
+        const numCols = headerRow.length || 1;
+        const headerMap = buildHeaderIndexMap_(headerRow);
+        const tsColIdx = headerMap['timestamp'] !== undefined ? headerMap['timestamp'] : 0;
 
-    const keptRows = [];
-    let prunedRows = 0;
-    for (let i = 1; i < data.length; i++) {
-      if (timer && timer.isExpired()) {
+        const keptRows = [];
+        let prunedRows = 0;
+        for (let i = 1; i < data.length; i++) {
+          if (timer && timer.isExpired()) {
+            return {
+              tab: tabName,
+              ttlDays: ttlDays,
+              prunedRows: 0,
+              remainingRows: data.length - 1,
+              skipped: true,
+              partial: true,
+              reason: 'time_budget_exceeded',
+            };
+          }
+          const row = data[i];
+          const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
+          if (Number.isFinite(tsMs) && tsMs < cutoffMs) {
+            prunedRows += 1;
+          } else {
+            keptRows.push(row);
+          }
+        }
+
+        if (prunedRows > 0) {
+          if (timer && timer.isExpired()) {
+            return {
+              tab: tabName,
+              ttlDays: ttlDays,
+              prunedRows: 0,
+              remainingRows: data.length - 1,
+              skipped: true,
+              partial: true,
+              reason: 'time_budget_exceeded',
+            };
+          }
+          if (keptRows.length > 0) {
+            sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
+          }
+          sheet.deleteRows(2 + keptRows.length, prunedRows);
+        }
+
         return {
           tab: tabName,
           ttlDays: ttlDays,
-          prunedRows: 0,
-          remainingRows: data.length - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
+          prunedRows: prunedRows,
+          remainingRows: keptRows.length,
+          skipped: false,
+          partial: false,
         };
+      },
+      {
+        reason: 'pruneSimpleTimestampRetentionTab_',
+        timer: timer,
+        flushLabel: tabName + ' retention prune',
       }
-      const row = data[i];
-      const tsMs = parseSheetTimestampMs_(row[tsColIdx]);
-      if (Number.isFinite(tsMs) && tsMs < cutoffMs) {
-        prunedRows += 1;
-      } else {
-        keptRows.push(row);
-      }
-    }
-
-    if (prunedRows > 0) {
-      if (timer && timer.isExpired()) {
-        return {
-          tab: tabName,
-          ttlDays: ttlDays,
-          prunedRows: 0,
-          remainingRows: data.length - 1,
-          skipped: true,
-          partial: true,
-          reason: 'time_budget_exceeded',
-        };
-      }
-      if (keptRows.length > 0) {
-        sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
-      }
-      sheet.deleteRows(2 + keptRows.length, prunedRows);
-    }
-
-    return {
-      tab: tabName,
-      ttlDays: ttlDays,
-      prunedRows: prunedRows,
-      remainingRows: keptRows.length,
-      skipped: false,
-      partial: false,
-    };
+    );
   } finally {
     releaseSheetWriteLock_(lockHandle, tabName + ' retention prune');
   }

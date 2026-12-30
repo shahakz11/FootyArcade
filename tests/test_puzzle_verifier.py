@@ -7621,7 +7621,12 @@ class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestC
 
         v = PuzzleVerifier(fix_mode=False, dry_run=True)
         v.all_players = [
-            {"Name": "Low Value Player", "player_id": 500, "MarketValue": 975_000},
+            {
+                "Name": "Low Value Player",
+                "player_id": 500,
+                "MarketValue": 975_000,
+                "peak_market_value": 975_000,
+            },
             {"Name": "Low Goals Player", "player_id": 501, "MarketValue": 50_000_000},
             {"Name": "High Goals Player", "player_id": 502, "MarketValue": 50_000_000},
             {"Name": "Absent Stats Player", "player_id": 503, "MarketValue": 50_000_000},
