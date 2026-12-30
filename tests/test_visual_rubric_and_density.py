@@ -2369,16 +2369,15 @@ class TestVisualRubricAndDensity(unittest.TestCase):
         )
         embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
 
-        def _run_mobile_and_overlay_passes(base_url: str) -> dict[str, Any]:
+        def _run_mobile_pass(base_url: str) -> dict[str, Any]:
             local_routes: dict[str, dict[str, Any]] = {}
             local_editorial_default: dict[str, dict[str, Any]] = {}
             local_screenshots: dict[str, dict[str, Any]] = {}
-            local_celebration: dict[str, Any] = {}
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
                 try:
-                    # Pass 1: All routes at mobile (390x844) and narrow (320x568)
+                    # Pass 1: All routes at mobile (390x844)
                     ctx = browser.new_context(
                         viewport=MOBILE_VIEWPORT,
                         service_workers="block",
@@ -2398,7 +2397,6 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         for route in ALL_ROUTES:
                             guard.clear()
                             rkind = route_fold_kind(route)
-                            page.set_viewport_size(MOBILE_VIEWPORT)
                             page.goto(f"{base_url}{route}", wait_until="load")
                             page.evaluate(_WAIT_DEFERRED_STYLES_JS)
                             if rkind != "content":
@@ -2460,6 +2458,39 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                                 "cls_desktop": 0.0,
                                 "cls_desktop_sources": [],
                             }
+
+                    finally:
+                        ctx.close()
+                finally:
+                    browser.close()
+
+            return {
+                "routes": local_routes,
+                "editorial_default": local_editorial_default,
+                "screenshots": local_screenshots,
+            }
+
+        def _run_overlay_and_theme_passes(base_url: str) -> dict[str, Any]:
+            local_celebration: dict[str, Any] = {}
+            local_editorial_dark: dict[str, dict[str, Any]] = {}
+
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(**launch_kwargs)
+                try:
+                    ctx = browser.new_context(
+                        viewport=MOBILE_VIEWPORT,
+                        service_workers="block",
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        ctx.clock.install(time=embedded_puzzle_clock_iso)
+                        install_external_route_blocker(ctx)
+                        ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_consent', 'accepted');" + htp_seen_init_js
+                        )
+                        ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                        page, guard = open_guarded_page(ctx)
 
                         # Pass 3: Interactive overlays (core modals/dropdowns at 390x844 & 320x568)
                         overlay_min_px = int(
@@ -2815,14 +2846,77 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         }
                     finally:
                         motion_ctx.close()
+
+                    # Pass 2: Dark-mode editorial & neon-leak parity check on representative routes
+                    dark_ctx = browser.new_context(
+                        viewport=MOBILE_VIEWPORT,
+                        service_workers="block",
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        dark_ctx.clock.install(time=embedded_puzzle_clock_iso)
+                        install_external_route_blocker(dark_ctx)
+                        dark_ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            "localStorage.setItem('footy_consent', 'accepted');"
+                            "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                            "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                            "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
+                            "localStorage.setItem('footy_v2_display_prefs', "
+                            "JSON.stringify({ theme: 'dark', contrast: 'default' }));"
+                        )
+                        dark_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                        dark_page, dark_guard = open_guarded_page(dark_ctx)
+                        for route in EDITORIAL_REPRESENTATIVE_ROUTES:
+                            dark_guard.clear()
+                            dark_page.goto(f"{base_url}{route}", wait_until="load")
+                            dark_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                            dark_page.evaluate(_DISMISS_HTP_JS)
+                            local_editorial_dark[route] = dark_page.evaluate(
+                                _MEASURE_EDITORIAL_JS, "dark"
+                            )
+                            dark_guard.assert_no_errors(f"dark:{route}")
+                    finally:
+                        dark_ctx.close()
+
+                    # Pass 5: High-contrast (data-contrast="high") audit in both light & dark themes
+                    for hc_theme in ("light", "dark"):
+                        hc_ctx = browser.new_context(
+                            viewport=MOBILE_VIEWPORT,
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        try:
+                            hc_ctx.clock.install(time=embedded_puzzle_clock_iso)
+                            install_external_route_blocker(hc_ctx)
+                            hc_ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                                "localStorage.setItem('footy_consent', 'accepted');"
+                                "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                                "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
+                                "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
+                                "localStorage.setItem('footy_v2_display_prefs', "
+                                f"JSON.stringify({{ theme: '{hc_theme}', contrast: 'high' }}));"
+                            )
+                            hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
+                            hc_page, hc_guard = open_guarded_page(hc_ctx)
+                            for route in EDITORIAL_REPRESENTATIVE_ROUTES:
+                                hc_guard.clear()
+                                hc_page.goto(f"{base_url}{route}", wait_until="load")
+                                hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
+                                hc_page.evaluate(_DISMISS_HTP_JS)
+                                high_contrast_data[hc_theme][route] = hc_page.evaluate(
+                                    _MEASURE_HIGH_CONTRAST_JS
+                                )
+                                hc_guard.assert_no_errors(f"high_contrast:{hc_theme}:{route}")
+                        finally:
+                            hc_ctx.close()
                 finally:
                     browser.close()
 
             return {
-                "routes": local_routes,
-                "editorial_default": local_editorial_default,
-                "screenshots": local_screenshots,
                 "celebration": local_celebration,
+                "editorial_dark": local_editorial_dark,
             }
 
         def _run_narrow_pass(base_url: str) -> dict[str, Any]:
@@ -2981,10 +3075,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
             return {"narrow": local_narrow, "post_rollover": local_post_rollover}
 
-        def _run_desktop_and_theme_passes(base_url: str) -> dict[str, Any]:
+        def _run_desktop_pass(base_url: str) -> dict[str, Any]:
             local_desktop_cls: dict[str, dict[str, Any]] = {}
             local_desktop_screenshots: dict[str, Any] = {}
-            local_editorial_dark: dict[str, dict[str, Any]] = {}
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**launch_kwargs)
@@ -3024,90 +3117,26 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             desktop_guard.assert_no_errors(f"desktop_cls:{route}")
                     finally:
                         desktop_ctx.close()
-
-                    # Pass 2: Dark-mode editorial & neon-leak parity check on 5 representative routes
-                    dark_ctx = browser.new_context(
-                        viewport=MOBILE_VIEWPORT,
-                        service_workers="block",
-                        reduced_motion="reduce",
-                    )
-                    try:
-                        dark_ctx.clock.install(time=embedded_puzzle_clock_iso)
-                        install_external_route_blocker(dark_ctx)
-                        dark_ctx.add_init_script(
-                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                            "localStorage.setItem('footy_consent', 'accepted');"
-                            "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
-                            "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
-                            "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
-                            "localStorage.setItem('footy_v2_display_prefs', "
-                            "JSON.stringify({ theme: 'dark', contrast: 'default' }));"
-                        )
-                        dark_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
-                        dark_page, dark_guard = open_guarded_page(dark_ctx)
-                        for route in EDITORIAL_REPRESENTATIVE_ROUTES:
-                            dark_guard.clear()
-                            dark_page.goto(f"{base_url}{route}", wait_until="load")
-                            dark_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                            dark_page.evaluate(_DISMISS_HTP_JS)
-                            local_editorial_dark[route] = dark_page.evaluate(
-                                _MEASURE_EDITORIAL_JS, "dark"
-                            )
-                            dark_guard.assert_no_errors(f"dark:{route}")
-                    finally:
-                        dark_ctx.close()
-
-                    # Pass 5: High-contrast (data-contrast="high") audit in both light & dark themes
-                    for hc_theme in ("light", "dark"):
-                        hc_ctx = browser.new_context(
-                            viewport=MOBILE_VIEWPORT,
-                            service_workers="block",
-                            reduced_motion="reduce",
-                        )
-                        try:
-                            hc_ctx.clock.install(time=embedded_puzzle_clock_iso)
-                            install_external_route_blocker(hc_ctx)
-                            hc_ctx.add_init_script(
-                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                                "localStorage.setItem('footy_consent', 'accepted');"
-                                "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
-                                "localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');"
-                                "localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');"
-                                "localStorage.setItem('footy_v2_display_prefs', "
-                                f"JSON.stringify({{ theme: '{hc_theme}', contrast: 'high' }}));"
-                            )
-                            hc_ctx.add_init_script(f"({_INSTALL_FETCH_TRACKER_JS})();")
-                            hc_page, hc_guard = open_guarded_page(hc_ctx)
-                            for route in EDITORIAL_REPRESENTATIVE_ROUTES:
-                                hc_guard.clear()
-                                hc_page.goto(f"{base_url}{route}", wait_until="load")
-                                hc_page.evaluate(_WAIT_FETCHES_SETTLED_JS)
-                                hc_page.evaluate(_DISMISS_HTP_JS)
-                                high_contrast_data[hc_theme][route] = hc_page.evaluate(
-                                    _MEASURE_HIGH_CONTRAST_JS
-                                )
-                                hc_guard.assert_no_errors(f"high_contrast:{hc_theme}:{route}")
-                        finally:
-                            hc_ctx.close()
                 finally:
                     browser.close()
 
             return {
                 "desktop_cls": local_desktop_cls,
                 "desktop_screenshots": local_desktop_screenshots,
-                "editorial_dark": local_editorial_dark,
             }
 
         with (
             LocalStaticServer(REPO_ROOT) as server,
-            ThreadPoolExecutor(max_workers=3) as executor,
+            ThreadPoolExecutor(max_workers=4) as executor,
         ):
-            mobile_future = executor.submit(_run_mobile_and_overlay_passes, server.base_url)
+            mobile_future = executor.submit(_run_mobile_pass, server.base_url)
             narrow_future = executor.submit(_run_narrow_pass, server.base_url)
-            desktop_future = executor.submit(_run_desktop_and_theme_passes, server.base_url)
+            desktop_future = executor.submit(_run_desktop_pass, server.base_url)
+            overlay_theme_future = executor.submit(_run_overlay_and_theme_passes, server.base_url)
             mobile_result = mobile_future.result()
             narrow_result = narrow_future.result()
             desktop_result = desktop_future.result()
+            overlay_theme_result = overlay_theme_future.result()
 
         routes_data.update(mobile_result["routes"])
         for route, narrow_fields in narrow_result["narrow"].items():
@@ -3117,12 +3146,12 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             routes_data[route]["cls_desktop"] = cls_fields["cls_desktop"]
             routes_data[route]["cls_desktop_sources"] = cls_fields["cls_desktop_sources"]
         editorial_data["default"].update(mobile_result["editorial_default"])
-        editorial_data["dark"].update(desktop_result["editorial_dark"])
+        editorial_data["dark"].update(overlay_theme_result["editorial_dark"])
         for route, shot_entry in mobile_result["screenshots"].items():
             screenshot_manifest[route] = dict(shot_entry)
         for route, desktop_shot in desktop_result["desktop_screenshots"].items():
             screenshot_manifest.setdefault(route, {})["desktop"] = desktop_shot
-        default_motion_celebration = mobile_result["celebration"]
+        default_motion_celebration = overlay_theme_result["celebration"]
 
         elapsed_seconds = round(time.monotonic() - started, 2)
         cls.audit_report = {
