@@ -133,6 +133,7 @@ function loadSandbox({
   uiAlertResponse = 'YES',
   remainingQuota = 100,
   threadsById = {},
+  gmailSearchHandler = null,
 } = {}) {
   const code = fs.readFileSync(CODE_PATH, 'utf8');
   const uiPrompts = [];
@@ -276,7 +277,8 @@ function loadSandbox({
       getRemainingDailyQuota: () => quota,
     },
     GmailApp: {
-      search: () => [],
+      search: (query, start, max) =>
+        typeof gmailSearchHandler === 'function' ? gmailSearchHandler(query, start, max) : [],
       getThreadById: (id) => threadsById[id] || null,
       getMessagesForThreads: (threads) => threads.map((t) => t.getMessages()),
       sendEmail: (to, subject, body, options) => {
@@ -890,6 +892,313 @@ function runTests() {
     );
 
     console.log('  ✓ onOpen menu item 9 and gas_outreach/README.md reflect tri-locale EN/ES/PT');
+  }
+
+  // 9. Portuguese opt-out detection (accented & plain) + positive reply quote-stripping
+  {
+    const env = loadSandbox();
+    const { isOptOutReply, stripQuotedReplyLines } = env.sandbox;
+
+    const ptOptOutReplies = [
+      'cancelar',
+      'CANCELAR!',
+      'descadastrar',
+      'remover',
+      'parar',
+      'Por favor, quero me descadastrar.',
+      'Solicito descadastro imediato.',
+      'Quero cancelar inscrição.',
+      'Quero cancelar inscricao.',
+      'Favor cancelar o recebimento.',
+      'Cancelar recebimento destes e-mails.',
+      'Quero sair da lista.',
+      'Não tenho interesse, obrigado.',
+      'Nao tenho interesse.',
+      'Não quero receber mais e-mails.',
+      'Nao quero mais receber mensagens.',
+      'Por favor, não enviar mais e-mails.',
+      'Nao enviar mensagens para este endereço.',
+      'Favor remover meu e-mail da lista.',
+      'Remover este endereco da sua lista.',
+      'Remova nosso email, por favor.',
+    ];
+    for (const reply of ptOptOutReplies) {
+      assert.strictEqual(
+        isOptOutReply(reply),
+        true,
+        `Expected Portuguese opt-out reply to match: ${JSON.stringify(reply)}`
+      );
+    }
+
+    // Positive Portuguese reply quoting OUTREACH_OPTOUT_PT, OUTREACH_PRIVACY_PT, postal address, and PT headers
+    const positiveWithUnquotedFooters = [
+      'Olá! Adoramos a proposta do Playmaker e vamos divulgar na nossa newsletter.',
+      '',
+      'Se preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar" e removeremos seu endereço imediatamente.',
+      'Você está recebendo este contato B2B em um endereço editorial/comercial público com base em legítimo interesse (LGPD art. 7º, IX / GDPR Art. 6(1)(f)); mantemos apenas seus dados comerciais para parcerias editoriais e atendemos imediatamente qualquer pedido de descadastramento ou exclusão.',
+      'Endereço postal: 123 Football Way, London',
+    ].join('\n');
+    const strippedUnquoted = stripQuotedReplyLines(positiveWithUnquotedFooters);
+    assert.ok(
+      strippedUnquoted.includes('Adoramos a proposta do Playmaker'),
+      'Positive reply text must be preserved after stripping PT compliance footers'
+    );
+    assert.ok(
+      !strippedUnquoted.includes('cancelar') && !strippedUnquoted.includes('descadastrar'),
+      'Unquoted OUTREACH_OPTOUT_PT must be stripped'
+    );
+    assert.ok(
+      !strippedUnquoted.includes('Endereço postal:'),
+      'Portuguese postal address line must be stripped'
+    );
+    assert.strictEqual(
+      isOptOutReply(strippedUnquoted),
+      false,
+      'Positive Portuguese reply quoting OUTREACH_OPTOUT_PT must NOT be classified as opt-out'
+    );
+
+    // Positive reply followed by Portuguese reply attribution headers
+    const ptHeaderCases = [
+      [
+        'Perfeito, vamos publicar amanhã!',
+        'Em seg., 28 de dez. de 2026 às 10:00, Alex Rivera <alex@playmaker.best> escreveu:',
+        'Se preferir não receber mais e-mails nossos, basta responder com "cancelar" ou "descadastrar".',
+      ].join('\n'),
+      [
+        'Excelente ideia!',
+        'Em seg., 28 de dez. de 2026 às 10:00, Alex Rivera',
+        '<alex@playmaker.best> escreveu:',
+        'basta responder com "cancelar"',
+      ].join('\n'),
+      [
+        'Podemos conversar na terça?',
+        '--- Mensagem original ---',
+        'responder com "descadastrar"',
+      ].join('\n'),
+      [
+        'Encaminhando para o editor.',
+        '--- Mensagem encaminhada ---',
+        'responder com "cancelar"',
+      ].join('\n'),
+      [
+        'Obrigado pelo envio!',
+        'De: Alex Rivera <alex@playmaker.best>',
+        'Assunto: Desafio diário de futebol',
+        'responder com "descadastrar"',
+      ].join('\n'),
+    ];
+    for (const raw of ptHeaderCases) {
+      const cleaned = stripQuotedReplyLines(raw);
+      assert.strictEqual(
+        isOptOutReply(cleaned),
+        false,
+        `Portuguese reply header should strip quoted opt-out text: ${JSON.stringify(cleaned)}`
+      );
+    }
+
+    console.log(
+      '  ✓ Portuguese opt-out replies (accented & plain) match UNSUBSCRIBED and quoted PT footers/headers do not false-positive'
+    );
+  }
+
+  // 10. Portuguese out-of-office auto-responder detection
+  {
+    const env = loadSandbox();
+    const { isAutoResponderMessage } = env.sandbox;
+
+    const ptOooSubjects = [
+      'Fora do escritório: Desafio diário',
+      'Fora do escritorio até segunda',
+      'Resposta automática: Contato Playmaker',
+      'Resposta automatica',
+      'Ausência temporária - Redação',
+      'Ausencia temporaria',
+      'Ausente do escritório',
+      'Ausente do escritorio',
+      'Mensagem automática: Férias',
+      'Mensagem automatica',
+    ];
+    for (const subject of ptOooSubjects) {
+      const msg = {
+        getSubject: () => subject,
+        getHeader: () => '',
+      };
+      assert.strictEqual(
+        isAutoResponderMessage(msg),
+        true,
+        `Expected Portuguese OOO subject to be detected as auto-responder: ${subject}`
+      );
+    }
+
+    const normalPtMsg = {
+      getSubject: () => 'Re: Desafio diário de futebol para o Trivela',
+      getHeader: () => '',
+    };
+    assert.strictEqual(
+      isAutoResponderMessage(normalPtMsg),
+      false,
+      'Normal Portuguese reply subject must not be treated as auto-responder'
+    );
+
+    console.log('  ✓ Portuguese out-of-office subjects are detected by isAutoResponderMessage');
+  }
+
+  // 11. Portuguese bounce search query & bounce detection
+  {
+    const capturedQueries = [];
+    const ptSheet = createMockSheet('Outreach - Portuguese', [
+      HEADERS,
+      [
+        'SENT',
+        'Trivela',
+        'Sports Media / Web',
+        'bounce-pt@trivela.example',
+        'Web Form',
+        'https://trivela.example/contato',
+        'Desafio diário',
+        'Corpo',
+        '2026-12-27T10:00:00.000Z',
+        '',
+        'thread-pt-bounce',
+        '',
+        '',
+      ],
+    ]);
+
+    const mockBounceThread = {
+      getMessages: () => [
+        {
+          isDraft: () => false,
+          getFrom: () => 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>',
+          getSubject: () => 'Falha na entrega',
+          getPlainBody: () =>
+            'Não foi possível entregar sua mensagem para bounce-pt@trivela.example. 550 5.1.1 User unknown.',
+          getHeader: (name) =>
+            name === 'Final-Recipient'
+              ? 'rfc822; bounce-pt@trivela.example'
+              : name === 'Status'
+                ? '5.1.1'
+                : '',
+          getRawContent: () =>
+            'Final-Recipient: rfc822; bounce-pt@trivela.example\r\nStatus: 5.1.1\r\n',
+        },
+      ],
+    };
+
+    const env = loadSandbox({
+      sheets: {
+        'Outreach - English': createMockSheet('Outreach - English', [HEADERS]),
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+        'Outreach - Portuguese': ptSheet,
+      },
+      gmailSearchHandler: (query) => {
+        capturedQueries.push(query);
+        return [mockBounceThread];
+      },
+    });
+
+    const bounceRes = env.sandbox.detectAndMarkBounces();
+    assert.strictEqual(capturedQueries.length, 1, 'Expected one bounce search query');
+    const q = capturedQueries[0];
+    for (const ptSubject of [
+      '"Falha na entrega"',
+      '"Não foi possível entregar"',
+      '"Nao foi possivel entregar"',
+      '"Mensagem não entregue"',
+      '"Erro na entrega"',
+    ]) {
+      assert.ok(q.includes(ptSubject), `Bounce Gmail query must include ${ptSubject}, got: ${q}`);
+    }
+    assert.strictEqual(bounceRes.bounced, 1);
+    assert.strictEqual(ptSheet._rows[1][0], 'BOUNCED');
+
+    console.log(
+      '  ✓ detectAndMarkBounces queries Portuguese bounce subjects and marks PT leads BOUNCED'
+    );
+  }
+
+  // 12. collectFallbackLeads labels PT leads as 'PT' and formatWeeklyFallbackDigestBody prints Copy (PT ...)
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      [
+        'BOUNCED',
+        'Footy Blog EN',
+        'Sports Media / Web',
+        'en@example.com',
+        'Web Form',
+        'https://footyblog.example/contact',
+        'Subject EN',
+        'Body EN',
+        '2026-12-27T10:00:00.000Z',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      [
+        'NEEDS_FALLBACK',
+        'Futbol Diario ES',
+        'Sports Media / Web',
+        'es@example.com',
+        'Instagram',
+        '@futboldiarioes',
+        'Asunto ES',
+        'Cuerpo ES',
+        '',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+    const ptSheet = createMockSheet('Outreach - Portuguese', [
+      HEADERS,
+      [
+        'BOUNCED',
+        'Trivela Brasil',
+        'Sports Media / Web',
+        'contato@trivela.example',
+        'Web Form',
+        'https://trivela.example/contato',
+        'Desafio diário',
+        'Corpo PT',
+        '2026-12-27T10:00:00.000Z',
+        '',
+        '',
+        '',
+        '',
+      ],
+    ]);
+
+    const env = loadSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+        'Outreach - Portuguese': ptSheet,
+      },
+    });
+
+    const collected = env.sandbox.collectFallbackLeads();
+    assert.strictEqual(collected.total, 3);
+    const enEntry = collected.items.find((i) => i.company === 'Footy Blog EN');
+    const esEntry = collected.items.find((i) => i.company === 'Futbol Diario ES');
+    const ptEntry = collected.items.find((i) => i.company === 'Trivela Brasil');
+    assert.strictEqual(enEntry.language, 'EN');
+    assert.strictEqual(esEntry.language, 'ES');
+    assert.strictEqual(ptEntry.language, 'PT');
+
+    const digestBody = env.sandbox.formatWeeklyFallbackDigestBody(collected);
+    assert.ok(digestBody.includes('Copy (EN — '), 'Digest must preserve EN copy label');
+    assert.ok(digestBody.includes('Copy (ES — '), 'Digest must preserve ES copy label');
+    assert.ok(digestBody.includes('Copy (PT — '), 'Digest must output PT copy label');
+
+    console.log(
+      '  ✓ collectFallbackLeads returns language: PT and formatWeeklyFallbackDigestBody prints Copy (PT — ...)'
+    );
   }
 
   console.log('\n✅ All GAS Outreach Tri-Locale Routing & Telemetry Tests passed!');
