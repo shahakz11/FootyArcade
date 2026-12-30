@@ -31155,6 +31155,7 @@
       theme: opts.theme || '',
       guess: opts.guess,
       context: opts.context || '',
+      lang: getLocale(),
       url: window.location.href,
     };
     const cleanStr = (v) => (v != null ? String(v).trim() : '');
