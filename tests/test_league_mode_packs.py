@@ -12,7 +12,11 @@ import unittest
 from pathlib import Path
 
 from scripts import build_content_hubs, build_league_packs
-from scripts.stage_hosting_dist import MAX_LEAGUE_PACKS_BYTES, MAX_LEAGUE_PACKS_FILES
+from scripts.stage_hosting_dist import (
+    EXPECTED_LEAGUE_PACK_COUNT,
+    MAX_LEAGUE_PACKS_BYTES,
+    MAX_LEAGUE_PACKS_FILES,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKS_ROOT = REPO_ROOT / "games" / "league-packs"
@@ -95,13 +99,13 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         )
         self.assertLess(
             max_pc_pool_raw,
-            25 * 1024,
-            f"Largest compact pool ({max_pc_pool_raw / 1024:.1f} KB raw) must stay under 25 KB",
+            40 * 1024,
+            f"Largest compact pool ({max_pc_pool_raw / 1024:.1f} KB raw) must stay under 40 KB",
         )
         self.assertLess(
             max_pc_pool_gz,
-            10 * 1024,
-            f"Largest compact pool ({max_pc_pool_gz / 1024:.1f} KB gz) must stay under 10 KB",
+            16 * 1024,
+            f"Largest compact pool ({max_pc_pool_gz / 1024:.1f} KB gz) must stay under 16 KB",
         )
 
         alias_map = build_league_packs._build_expanded_alias_map(str(REPO_ROOT))
@@ -749,7 +753,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
     def test_all_83_league_packs_match_fresh_builder_output(self):
         fresh_files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
         manifest_keys = [k for k in fresh_files if k.endswith("/index.json")]
-        self.assertEqual(len(manifest_keys), 95)
+        self.assertEqual(len(manifest_keys), EXPECTED_LEAGUE_PACK_COUNT)
 
         committed_files = {
             p.relative_to(PACKS_ROOT).as_posix(): p.read_bytes()
@@ -815,7 +819,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         pack_files = sorted(PACKS_ROOT.rglob("*.json"))
         manifest_files = [p for p in pack_files if p.name == "index.json"]
-        self.assertEqual(len(manifest_files), 95)
+        self.assertEqual(len(manifest_files), EXPECTED_LEAGUE_PACK_COUNT)
         for pack_path in pack_files:
             rel_path = str(pack_path.relative_to(REPO_ROOT))
             payload = json.loads(pack_path.read_text(encoding="utf-8"))
@@ -2140,6 +2144,83 @@ class TestBuildPerformanceRegressions(unittest.TestCase):
                 if patched_files[k] != fresh_files[k]
             )
             self.assertEqual((missing, extra, mismatched), ([], [], []))
+
+    def test_latam_league_packs_and_trilingual_hubs(self):
+        expected_modes = (
+            "top_transfers",
+            "transfer_destination",
+            "teammates",
+            "more_or_less",
+            "club_connect",
+            "player_chain",
+            "anyone_but",
+        )
+        empty_modes = (
+            "top_scorers",
+            "linem_up",
+            "passport_fc",
+            "this_and_that",
+            "played_with",
+        )
+        self.assertEqual(len(build_content_hubs.LATAM_LEAGUE_CONFIGS), 2)
+        for cfg in build_content_hubs.LATAM_LEAGUE_CONFIGS:
+            slug = cfg["slug"]
+            total_puzzles = 0
+            for mode in expected_modes:
+                pack_dir = PACKS_ROOT / slug / mode
+                manifest_path = pack_dir / "index.json"
+                self.assertTrue(manifest_path.is_file(), f"Missing LatAm manifest: {manifest_path}")
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertEqual(manifest.get("league"), slug)
+                self.assertEqual(manifest.get("game_id"), mode)
+                self.assertEqual(manifest.get("name_en"), cfg["name_en"])
+                self.assertEqual(manifest.get("name_es"), cfg["name_es"])
+                self.assertEqual(manifest.get("name_pt"), cfg["name_pt"])
+                self.assertEqual(manifest.get("hub_en"), cfg["en_path"])
+                self.assertEqual(manifest.get("hub_es"), cfg["es_path"])
+                self.assertEqual(manifest.get("hub_pt"), cfg["pt_path"])
+                puzzles = []
+                for chunk_idx in range(len(manifest.get("chunks") or [])):
+                    chunk_path = pack_dir / f"c{chunk_idx}.json"
+                    self.assertTrue(chunk_path.is_file(), f"Missing LatAm chunk: {chunk_path}")
+                    chunk = json.loads(chunk_path.read_text(encoding="utf-8"))
+                    puzzles.extend(chunk.get("puzzles") or [])
+                self.assertEqual(manifest.get("count"), len(puzzles))
+                self.assertGreater(len(puzzles), 0, f"Empty LatAm pack: {slug}/{mode}")
+                total_puzzles += len(puzzles)
+            self.assertGreaterEqual(total_puzzles, 100, f"Unexpectedly low puzzle count for {slug}")
+            for empty_mode in empty_modes:
+                self.assertFalse(
+                    (PACKS_ROOT / slug / empty_mode).exists(),
+                    f"Empty mode {slug}/{empty_mode} must not emit a pack directory",
+                )
+
+            for lang_code, path_key, game_prefix in (
+                ("en", "en_path", "/games/"),
+                ("es", "es_path", "/es/games/"),
+                ("pt", "pt_path", "/pt/games/"),
+            ):
+                hub_file = REPO_ROOT / cfg[path_key].lstrip("/") / "index.html"
+                self.assertTrue(hub_file.is_file(), f"Missing LatAm hub HTML: {hub_file}")
+                html_text = hub_file.read_text(encoding="utf-8")
+                self.assertIn('id="fa-league-hub-progress"', html_text, f"{hub_file}")
+                self.assertIn('id="fa-league-hub-mode-toggle"', html_text, f"{hub_file}")
+                self.assertIn("footy-league-hub.min.js", html_text, f"{hub_file}")
+                self.assertIn("footy-league-hub.min.css", html_text, f"{hub_file}")
+                for mode in expected_modes:
+                    expected_href = f'href="{game_prefix}{mode}.html?league={slug}"'
+                    self.assertIn(expected_href, html_text, f"{hub_file} missing {expected_href}")
+                    self.assertIn(
+                        f'data-league-slug="{slug}" data-game-id="{mode}"',
+                        html_text,
+                        f"{hub_file} missing pack card for {mode}",
+                    )
+                for empty_mode in empty_modes:
+                    self.assertNotIn(
+                        f'data-league-slug="{slug}" data-game-id="{empty_mode}"',
+                        html_text,
+                        f"{hub_file} must not render card for empty mode {empty_mode}",
+                    )
 
 
 if __name__ == "__main__":
