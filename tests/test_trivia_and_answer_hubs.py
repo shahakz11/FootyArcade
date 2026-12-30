@@ -489,7 +489,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             }
             (tmp / "firebase.json").write_text(json.dumps(firebase_cfg, indent=2), encoding="utf-8")
 
-            for base in ("answers", "es/respuestas"):
+            for base in ("answers", "es/respuestas", "pt/respostas"):
                 for d in valid + retained_within_90 + stale_dates:
                     p = tmp / base / d
                     p.mkdir(parents=True, exist_ok=True)
@@ -498,8 +498,8 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             removed = build_trivia_and_answers.prune_stale_dated_archives(
                 tmpdir, valid, reference_date=ref_date
             )
-            self.assertEqual(len(removed), len(stale_dates) * 2)
-            for base in ("answers", "es/respuestas"):
+            self.assertEqual(len(removed), len(stale_dates) * 3)
+            for base in ("answers", "es/respuestas", "pt/respostas"):
                 for stale in stale_dates:
                     self.assertFalse((tmp / base / stale).exists())
                 for d in valid + retained_within_90:
@@ -508,22 +508,31 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             updated_fb = json.loads((tmp / "firebase.json").read_text(encoding="utf-8"))
             redirects = updated_fb["hosting"]["redirects"]
             regex_rules = [r for r in redirects if r.get("regex")]
-            self.assertEqual(len(regex_rules), 2)
+            self.assertEqual(len(regex_rules), 3)
             en_rule = next(r for r in regex_rules if r["destination"] == "/answers/")
             es_rule = next(r for r in regex_rules if r["destination"] == "/es/respuestas/")
+            pt_rule = next(r for r in regex_rules if r["destination"] == "/pt/respostas/")
             self.assertEqual(en_rule["type"], 301)
             self.assertEqual(es_rule["type"], 301)
+            self.assertEqual(pt_rule["type"], 301)
             en_rx = re.compile(en_rule["regex"])
             es_rx = re.compile(es_rule["regex"])
+            pt_rx = re.compile(pt_rule["regex"])
             # Zero per-date hardcoded source rules
             for r in redirects:
                 src = r.get("source", "")
-                self.assertNotRegex(src, r"^/(?:answers|es/respuestas)/\d{4}-\d{2}-\d{2}/?$")
+                self.assertNotRegex(
+                    src, r"^/(?:answers|es/respuestas|pt/respostas)/\d{4}-\d{2}-\d{2}/?$"
+                )
             for stale in stale_dates:
                 self.assertTrue(en_rx.match(f"/answers/{stale}"))
                 self.assertTrue(en_rx.match(f"/answers/{stale}/"))
                 self.assertTrue(es_rx.match(f"/es/respuestas/{stale}"))
                 self.assertTrue(es_rx.match(f"/es/respuestas/{stale}/"))
+                self.assertTrue(pt_rx.match(f"/pt/respostas/{stale}"))
+                self.assertTrue(pt_rx.match(f"/pt/respostas/{stale}/"))
+            for d in valid + retained_within_90:
+                self.assertIsNone(pt_rx.match(f"/pt/respostas/{d}/"))
             for kept in valid + retained_within_90:
                 self.assertIsNone(en_rx.match(f"/answers/{kept}"))
                 self.assertIsNone(en_rx.match(f"/answers/{kept}/"))
@@ -763,23 +772,24 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
             and (d / "index.html").is_file()
             and (REPO_ROOT / "es" / "respuestas" / d.name / "index.html").is_file()
+            and (REPO_ROOT / "pt" / "respostas" / d.name / "index.html").is_file()
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 563)
-        self.assertEqual(len(archive_locs), 2 * len(dated_dirs))
-        self.assertEqual(len(locs), 563 + 2 * len(dated_dirs))
+        self.assertEqual(len(core_locs), 564)
+        self.assertEqual(len(archive_locs), 3 * len(dated_dirs))
+        self.assertEqual(len(locs), 564 + 3 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
-        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
+        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/", "/pt/respostas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", core_locs)
 
-        # llms.txt lists all 4 new hubs
+        # llms.txt lists all 5 hubs
         llms = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
-        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
+        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/", "/pt/respostas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", llms)
 
-        # robots.txt explicitly allows all 4 hubs plus dated archive routes
+        # robots.txt explicitly allows all 5 hubs plus dated archive routes
         robots = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
         for path in (
             "/trivia/",
@@ -788,6 +798,8 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             "/answers/*/$",
             "/es/respuestas/",
             "/es/respuestas/*/$",
+            "/pt/respostas/",
+            "/pt/respostas/*/$",
         ):
             self.assertIn(f"Allow: {path}", robots)
 
@@ -1636,6 +1648,96 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 "Played for BOTH",
                 html_text,
                 f"Untranslated 'Played for BOTH' label leaked in {page_path.relative_to(REPO_ROOT)}",
+            )
+
+    def test_pt_br_answer_archive_parity_zero_spoilers_and_96_game_footer_links(self):
+        """Verify /pt/respostas/ hub, 90 dated PT-BR recaps, reciprocal hreflang, zero today spoilers, and 96 PT game footer links."""
+        pt_hub = REPO_ROOT / "pt" / "respostas" / "index.html"
+        self.assertTrue(pt_hub.is_file(), "Missing pt/respostas/index.html")
+        pt_html = pt_hub.read_text(encoding="utf-8")
+        self.assertIn('<html lang="pt-BR"', pt_html)
+        self.assertIn(f'<link rel="canonical" href="{SITE_ORIGIN}/pt/respostas/"', pt_html)
+        for hl, path in (
+            ("en", "/answers/"),
+            ("es", "/es/respuestas/"),
+            ("pt-BR", "/pt/respostas/"),
+            ("x-default", "/answers/"),
+        ):
+            self.assertIn(
+                f'<link rel="alternate" hreflang="{hl}" href="{SITE_ORIGIN}{path}"', pt_html
+            )
+        self.assertNotIn("/pt/trivia/", pt_html)
+        self.assertLess(len(pt_html.encode("utf-8")), 50 * 1024)
+
+        # Dated archive parity across EN, ES, and PT
+        en_dates = sorted(
+            d.name
+            for d in (REPO_ROOT / "answers").iterdir()
+            if d.is_dir()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
+            and (d / "index.html").is_file()
+        )
+        es_dates = sorted(
+            d.name
+            for d in (REPO_ROOT / "es" / "respuestas").iterdir()
+            if d.is_dir()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
+            and (d / "index.html").is_file()
+        )
+        pt_dates = sorted(
+            d.name
+            for d in (REPO_ROOT / "pt" / "respostas").iterdir()
+            if d.is_dir()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
+            and (d / "index.html").is_file()
+        )
+        self.assertEqual(pt_dates, en_dates)
+        self.assertEqual(pt_dates, es_dates)
+        self.assertGreaterEqual(len(pt_dates), 7)
+        self.assertLessEqual(len(pt_dates), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
+
+        # Spot-check latest dated PT page for reciprocal hreflang and zero /pt/trivia/ links
+        latest_date = pt_dates[-1]
+        latest_pt_html = (REPO_ROOT / "pt" / "respostas" / latest_date / "index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('<html lang="pt-BR"', latest_pt_html)
+        self.assertIn(
+            f'<link rel="canonical" href="{SITE_ORIGIN}/pt/respostas/{latest_date}/"',
+            latest_pt_html,
+        )
+        for hl, path in (
+            ("en", f"/answers/{latest_date}/"),
+            ("es", f"/es/respuestas/{latest_date}/"),
+            ("pt-BR", f"/pt/respostas/{latest_date}/"),
+            ("x-default", f"/answers/{latest_date}/"),
+        ):
+            self.assertIn(
+                f'<link rel="alternate" hreflang="{hl}" href="{SITE_ORIGIN}{path}"',
+                latest_pt_html,
+            )
+        self.assertNotIn("/pt/trivia/", latest_pt_html)
+
+        # Zero live today (day_offset=0) puzzle numbers on /pt/respostas/
+        live_games = [
+            g
+            for g in json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+            if g.get("status") == "live"
+        ]
+        for g in live_games:
+            live_html = (REPO_ROOT / "games" / f"{g['id']}.html").read_text(encoding="utf-8")
+            m_live = re.search(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b", live_html)
+            if m_live:
+                self.assertNotIn(f"DESAFIO #{m_live.group(1)}", pt_html)
+
+        # All 96 PT-BR game pages (12 daily + 84 _d1.._d7) must link to /pt/respostas/
+        pt_game_pages = sorted((REPO_ROOT / "pt" / "games").glob("*.html"))
+        self.assertEqual(len(pt_game_pages), 96)
+        for page_path in pt_game_pages:
+            self.assertIn(
+                'href="/pt/respostas/"',
+                page_path.read_text(encoding="utf-8"),
+                f"{page_path.relative_to(REPO_ROOT)} missing /pt/respostas/ footer link",
             )
 
 

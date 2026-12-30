@@ -719,10 +719,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
             and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
             and (d / "index.html").is_file()
             and (REPO_ROOT / "es" / "respuestas" / d.name / "index.html").is_file()
+            and (REPO_ROOT / "pt" / "respostas" / d.name / "index.html").is_file()
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 563 + 2 * len(dated_dirs)
+        expected_total = 564 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -739,6 +740,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         for d_str in dated_dirs:
             self.assertEqual(lastmod_by_loc.get(f"{SITE_ORIGIN}/answers/{d_str}/"), d_str)
             self.assertEqual(lastmod_by_loc.get(f"{SITE_ORIGIN}/es/respuestas/{d_str}/"), d_str)
+            self.assertEqual(lastmod_by_loc.get(f"{SITE_ORIGIN}/pt/respostas/{d_str}/"), d_str)
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",

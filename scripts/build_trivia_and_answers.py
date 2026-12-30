@@ -34,6 +34,14 @@ from scripts.i18n_es import (
     translate_passport_tier_es,
     translate_position_es,
 )
+from scripts.i18n_pt import (
+    localize_anyone_but_label_pt,
+    translate_clue_tier_pt,
+    translate_formation_pt,
+    translate_nationality_pt,
+    translate_passport_tier_pt,
+    translate_position_pt,
+)
 from scripts.jsonld_graph import build_collection_page_graph
 
 
@@ -45,6 +53,7 @@ TRIVIA_ROUTE = {
 ANSWERS_ROUTE = {
     "en_path": "/answers/",
     "es_path": "/es/respuestas/",
+    "pt_path": "/pt/respostas/",
 }
 
 
@@ -74,6 +83,26 @@ def _format_fee_es(val):
     if s == "Undisclosed":
         return "No revelado"
     return s
+
+
+def _format_fee_pt(val):
+    s = _format_fee(val)
+    if s == "Free / Loan":
+        return "Livre / Empréstimo"
+    if s == "Undisclosed":
+        return "Não revelado"
+    return s
+
+
+_MOL_STAT_LABELS_PT = {
+    "club.goals": "Gols por Clubes",
+    "club.appearances": "Jogos por Clubes",
+    "club.assists": "Assistências por Clubes",
+    "international.caps": "Jogos pela Seleção",
+    "international.goals": "Gols pela Seleção",
+    "overall.total_appearances": "Jogos na Carreira",
+    "overall.total_goals": "Gols na Carreira",
+}
 
 
 def _year_from_date(raw):
@@ -1097,24 +1126,46 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
     return {"easy": easy, "medium": medium, "hard": hard}
 
 
-def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
-    """Returns (prompt_summary, answer_bullets_list) for a single mode's day_offset=1 puzzle."""
+def _summarize_yesterday_mode(gid, gd, is_es=False, compact=False, lang=None):
+    """Returns (prompt_summary, answer_bullets_list) for a single mode's archived puzzle."""
+    resolved_lang = lang if lang is not None else ("es" if is_es else "en")
+    is_es = resolved_lang == "es"
+    is_pt = resolved_lang == "pt"
+
+    def _fmt_fee(val):
+        if is_pt:
+            return _format_fee_pt(val)
+        if is_es:
+            return _format_fee_es(val)
+        return _format_fee(val)
+
+    def _tr_nat(val):
+        if is_pt:
+            return translate_nationality_pt(val)
+        if is_es:
+            return translate_nationality_es(val)
+        return val
+
+    def _tr_pos(val):
+        if is_pt:
+            return translate_position_pt(val)
+        if is_es:
+            return translate_position_es(val)
+        return val
+
     if gid == "top_transfers":
         target = gd.get("name", "")
-        target_display = translate_nationality_es(target) if is_es else target
-        prompt = (
-            f"Top 10 fichajes récord de {target_display}"
-            if is_es
-            else f"Top 10 record signings for {target}"
-        )
+        target_display = _tr_nat(target)
+        if is_pt:
+            prompt = f"Top 10 contratações recordes de {target_display}"
+        elif is_es:
+            prompt = f"Top 10 fichajes récord de {target_display}"
+        else:
+            prompt = f"Top 10 record signings for {target}"
         target_norm = _norm(target)
         bullets = []
         for idx, t in enumerate(gd.get("transfers", []), start=1):
-            fee = (
-                _format_fee_es(t.get("transfer_fee"))
-                if is_es
-                else _format_fee(t.get("transfer_fee"))
-            )
+            fee = _fmt_fee(t.get("transfer_fee"))
             yr = _year_from_date(t.get("transfer_date"))
             from_club = t.get("from_club_name", "")
             to_club = t.get("to_club_name", "")
@@ -1129,21 +1180,18 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
         player = gd.get("player_name", "")
         nat = gd.get("nationality", "")
         pos = gd.get("position", "")
-        nat_display = translate_nationality_es(nat) if is_es else nat
-        pos_display = translate_position_es(pos) if is_es else pos
-        prompt = (
-            f"Trayectoria inversa de {player} ({nat_display}, {pos_display})"
-            if is_es
-            else f"Reverse career path of {player} ({nat}, {pos})"
-        )
+        nat_display = _tr_nat(nat)
+        pos_display = _tr_pos(pos)
+        if is_pt:
+            prompt = f"Trajetória reversa de {player} ({nat_display}, {pos_display})"
+        elif is_es:
+            prompt = f"Trayectoria inversa de {player} ({nat_display}, {pos_display})"
+        else:
+            prompt = f"Reverse career path of {player} ({nat}, {pos})"
         bullets = []
         for idx, t in enumerate(gd.get("transfers", []), start=1):
             yr = _year_from_date(t.get("transfer_date"))
-            fee = (
-                _format_fee_es(t.get("transfer_fee"))
-                if is_es
-                else _format_fee(t.get("transfer_fee"))
-            )
+            fee = _fmt_fee(t.get("transfer_fee"))
             bullets.append(
                 f"{idx}. {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({yr}, {fee})"
             )
@@ -1151,16 +1199,17 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
 
     if gid == "top_scorers":
         target = gd.get("name", "")
-        prompt = (
-            f"Top 10 goleadores de {target}"
-            if is_es
-            else f"Top 10 single-season scorers in {target}"
-        )
+        if is_pt:
+            prompt = f"Top 10 artilheiros de {target}"
+        elif is_es:
+            prompt = f"Top 10 goleadores de {target}"
+        else:
+            prompt = f"Top 10 single-season scorers in {target}"
         target_norm = _norm(target)
         bullets = []
         for idx, s in enumerate(gd.get("scorers", []), start=1):
-            g_lbl = "goles" if is_es else "goals"
-            a_lbl = "partidos" if is_es else "apps"
+            g_lbl = "gols" if is_pt else ("goles" if is_es else "goals")
+            a_lbl = "jogos" if is_pt else ("partidos" if is_es else "apps")
             club_name = s.get("club_name", "")
             club_part = (
                 ""
@@ -1175,19 +1224,18 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
     if gid == "club_connect":
         club = gd.get("club", "")
         players = gd.get("players", [])
-        prompt = (
-            "5 futbolistas fichados por un mismo club misterioso"
-            if is_es
-            else "5 signings united by one mystery buying club"
-        )
-        header = f"Club misterioso: {club}" if is_es else f"Mystery Club: {club}"
+        if is_pt:
+            prompt = "5 contratações unidas por um clube misterioso"
+            header = f"Clube misterioso: {club}"
+        elif is_es:
+            prompt = "5 futbolistas fichados por un mismo club misterioso"
+            header = f"Club misterioso: {club}"
+        else:
+            prompt = "5 signings united by one mystery buying club"
+            header = f"Mystery Club: {club}"
         bullets = [header]
         for idx, p in enumerate(players, start=1):
-            fee = (
-                _format_fee_es(p.get("transfer_fee"))
-                if is_es
-                else _format_fee(p.get("transfer_fee"))
-            )
+            fee = _fmt_fee(p.get("transfer_fee"))
             yr = _year_from_date(p.get("transfer_date"))
             bullets.append(
                 f"#{idx} {p.get('player_name', '')} ({p.get('from_club_name', '')}, {fee}, {yr})"
@@ -1198,71 +1246,80 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
         target = gd.get("target_player", "")
         nat = gd.get("target_nationality", "")
         pos = gd.get("target_position", "")
-        nat_display = translate_nationality_es(nat) if is_es else nat
-        pos_display = translate_position_es(pos) if is_es else pos
+        nat_display = _tr_nat(nat)
+        pos_display = _tr_pos(pos)
         steps = gd.get("steps", [])
         clubs = [s.get("club", "") for s in steps if s.get("club")]
-        clubs_display = [translate_nationality_es(c) for c in clubs] if is_es else clubs
-        prompt = (
-            f"Cadena de {len(steps)} clubes hacia el Jugador Misterioso"
-            if is_es
-            else f"{len(steps)}-step expanding club chain to the Mystery Player"
-        )
-        bullets = [
-            (
-                f"Jugador Misterioso: {target} ({nat_display}, {pos_display})"
-                if is_es
-                else f"Mystery Player: {target} ({nat}, {pos})"
-            ),
-            (
-                f"Cadena de clubes: {' → '.join(clubs_display)}"
-                if is_es
-                else f"Club Chain: {' → '.join(clubs)}"
-            ),
-        ]
+        clubs_display = [_tr_nat(c) for c in clubs] if (is_es or is_pt) else clubs
+        if is_pt:
+            prompt = f"Cadeia de {len(steps)} clubes até o Jogador Misterioso"
+            bullets = [
+                f"Jogador Misterioso: {target} ({nat_display}, {pos_display})",
+                f"Cadeia de clubes: {' → '.join(clubs_display)}",
+            ]
+        elif is_es:
+            prompt = f"Cadena de {len(steps)} clubes hacia el Jugador Misterioso"
+            bullets = [
+                f"Jugador Misterioso: {target} ({nat_display}, {pos_display})",
+                f"Cadena de clubes: {' → '.join(clubs_display)}",
+            ]
+        else:
+            prompt = f"{len(steps)}-step expanding club chain to the Mystery Player"
+            bullets = [
+                f"Mystery Player: {target} ({nat}, {pos})",
+                f"Club Chain: {' → '.join(clubs)}",
+            ]
         return prompt, bullets
 
     if gid == "played_with":
         mystery = gd.get("mystery_player", "")
         nat = gd.get("mystery_nationality", "")
         pos = gd.get("mystery_position", "")
-        nat_display = translate_nationality_es(nat) if is_es else nat
-        pos_display = translate_position_es(pos) if is_es else pos
-        prompt = (
-            "5 compañeros revelados del 20.º al #1 en partidos juntos"
-            if is_es
-            else "5 teammates revealed from 20th to #1 most shared matches"
-        )
-        bullets = [
-            (
-                f"Jugador Misterioso: {mystery} ({nat_display}, {pos_display})"
-                if is_es
-                else f"Mystery Player: {mystery} ({nat}, {pos})"
-            )
-        ]
+        nat_display = _tr_nat(nat)
+        pos_display = _tr_pos(pos)
+        if is_pt:
+            prompt = "5 companheiros revelados do 20.º ao #1 em jogos juntos"
+            bullets = [f"Jogador Misterioso: {mystery} ({nat_display}, {pos_display})"]
+        elif is_es:
+            prompt = "5 compañeros revelados del 20.º al #1 en partidos juntos"
+            bullets = [f"Jugador Misterioso: {mystery} ({nat_display}, {pos_display})"]
+        else:
+            prompt = "5 teammates revealed from 20th to #1 most shared matches"
+            bullets = [f"Mystery Player: {mystery} ({nat}, {pos})"]
         for s in gd.get("steps", []):
             tier = s.get("clue_tier", "")
-            tier_display = translate_clue_tier_es(tier) if is_es else tier
+            tier_display = (
+                translate_clue_tier_pt(tier)
+                if is_pt
+                else (translate_clue_tier_es(tier) if is_es else tier)
+            )
             mate = s.get("teammate_name", "")
             apps = s.get("appearances_together", 0)
-            lbl = "partidos juntos" if is_es else "shared matches"
+            lbl = "jogos juntos" if is_pt else ("partidos juntos" if is_es else "shared matches")
             bullets.append(f"{tier_display}: {mate} ({apps} {lbl})")
         return prompt, bullets
 
     if gid == "passport_fc":
         club = gd.get("club", "")
-        prompt = (
-            f"4 sellos progresivos de nacionalidad para {club}"
-            if is_es
-            else f"4 progressive nationality stamps for {club}"
-        )
+        if is_pt:
+            prompt = f"4 carimbos progressivos de nacionalidade para {club}"
+        elif is_es:
+            prompt = f"4 sellos progresivos de nacionalidad para {club}"
+        else:
+            prompt = f"4 progressive nationality stamps for {club}"
         bullets = []
         for s in gd.get("steps", []):
             diff = s.get("difficulty", "")
             nation = s.get("nationality", "")
             pool = s.get("pool_size", 0)
             samples = s.get("sample_players") or s.get("valid_players", [])[:3]
-            if is_es:
+            if is_pt:
+                diff_pt = translate_passport_tier_pt(diff)
+                nation_pt = translate_nationality_pt(nation)
+                bullets.append(
+                    f"Nível {s.get('step_number', '')} ({diff_pt}) — {nation_pt} ({pool}): {', '.join(samples[:3])}"
+                )
+            elif is_es:
                 diff_es = translate_passport_tier_es(diff)
                 nation_es = translate_nationality_es(nation)
                 bullets.append(
@@ -1275,38 +1332,41 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
         return prompt, bullets
 
     if gid == "this_and_that":
-        sa = (
-            (gd.get("statement_a_es") or gd.get("statement_a", ""))
-            if is_es
-            else gd.get("statement_a", "")
-        )
-        sb = (
-            (gd.get("statement_b_es") or gd.get("statement_b", ""))
-            if is_es
-            else gd.get("statement_b", "")
-        )
+        if is_pt:
+            sa = gd.get("statement_a_pt") or gd.get("statement_a", "")
+            sb = gd.get("statement_b_pt") or gd.get("statement_b", "")
+        elif is_es:
+            sa = gd.get("statement_a_es") or gd.get("statement_a", "")
+            sb = gd.get("statement_b_es") or gd.get("statement_b", "")
+        else:
+            sa = gd.get("statement_a", "")
+            sb = gd.get("statement_b", "")
         ans = gd.get("answer_names", [])
         prompt = f"{sa} + {sb}"
-        bullets = [
-            (
-                f"Total de respuestas verificadas ({len(ans)}): {', '.join(ans)}"
-                if is_es
-                else f"All verified matches ({len(ans)}): {', '.join(ans)}"
-            )
-        ]
+        if is_pt:
+            bullets = [f"Todas as respostas verificadas ({len(ans)}): {', '.join(ans)}"]
+        elif is_es:
+            bullets = [f"Total de respuestas verificadas ({len(ans)}): {', '.join(ans)}"]
+        else:
+            bullets = [f"All verified matches ({len(ans)}): {', '.join(ans)}"]
         return prompt, bullets
 
     if gid == "anyone_but":
         excl = gd.get("excluded_player", "")
-        prompt = (
-            f"Trivia inversa: cualquiera menos {excl}"
-            if is_es
-            else f"Inverse trivia: anyone except {excl}"
-        )
+        if is_pt:
+            prompt = f"Trivia reversa: qualquer um menos {excl}"
+        elif is_es:
+            prompt = f"Trivia inversa: cualquiera menos {excl}"
+        else:
+            prompt = f"Inverse trivia: anyone except {excl}"
         bullets = []
         for t in gd.get("tables", []):
             lbl = t.get("label", "")
-            lbl_display = localize_anyone_but_label_es(lbl) if is_es else lbl
+            lbl_display = (
+                localize_anyone_but_label_pt(lbl)
+                if is_pt
+                else (localize_anyone_but_label_es(lbl) if is_es else lbl)
+            )
             ans = t.get("answers", [])
             bullets.append(
                 f"{lbl_display} ({len(ans)}): {', '.join(ans[:6])}" + ("…" if len(ans) > 6 else "")
@@ -1323,15 +1383,21 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
         ascore = gd.get("away_club_score", 0)
         hform = gd.get("home_club_formation", "")
         aform = gd.get("away_club_formation", "")
-        hform_display = translate_formation_es(hform) if is_es else hform
-        aform_display = translate_formation_es(aform) if is_es else aform
-        prompt = f"{clash} ({mdate}, {stadium})" if is_es else f"{clash} ({mdate}, {stadium})"
+        if is_pt:
+            hform_display = translate_formation_pt(hform)
+            aform_display = translate_formation_pt(aform)
+            score_line = f"Placar final: {hclub} {hscore}–{ascore} {aclub}"
+        elif is_es:
+            hform_display = translate_formation_es(hform)
+            aform_display = translate_formation_es(aform)
+            score_line = f"Marcador final: {hclub} {hscore}–{ascore} {aclub}"
+        else:
+            hform_display = hform
+            aform_display = aform
+            score_line = f"Final Score: {hclub} {hscore}–{ascore} {aclub}"
+        prompt = f"{clash} ({mdate}, {stadium})"
         bullets = [
-            (
-                f"Marcador final: {hclub} {hscore}–{ascore} {aclub}"
-                if is_es
-                else f"Final Score: {hclub} {hscore}–{ascore} {aclub}"
-            ),
+            score_line,
             f"{hclub} ({hform_display}): {', '.join(gd.get('home_hidden_players', []))}",
             f"{aclub} ({aform_display}): {', '.join(gd.get('away_hidden_players', []))}",
         ]
@@ -1342,19 +1408,20 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
         main_name = main.get("name", "")
         nat = main.get("nationality", "")
         pos = main.get("position", "")
-        nat_display = translate_nationality_es(nat) if is_es else nat
-        pos_display = translate_position_es(pos) if is_es else pos
+        nat_display = _tr_nat(nat)
+        pos_display = _tr_pos(pos)
         mates = gd.get("teammates") or []
-        prompt = (
-            f"10 compañeros en formato retrato junto a {main_name} ({nat_display}, {pos_display})"
-            if is_es
-            else f"10 portrait-round teammates who played alongside {main_name} ({nat}, {pos})"
-        )
+        if is_pt:
+            prompt = f"10 companheiros em formato retrato ao lado de {main_name} ({nat_display}, {pos_display})"
+        elif is_es:
+            prompt = f"10 compañeros en formato retrato junto a {main_name} ({nat_display}, {pos_display})"
+        else:
+            prompt = f"10 portrait-round teammates who played alongside {main_name} ({nat}, {pos})"
         bullets = []
         for idx, m in enumerate(mates, start=1):
             clubs = ", ".join(m.get("shared_clubs") or [])
             matches = m.get("matches_together", 0)
-            lbl = "partidos juntos" if is_es else "shared matches"
+            lbl = "jogos juntos" if is_pt else ("partidos juntos" if is_es else "shared matches")
             club_part = f" — {clubs}" if clubs else ""
             bullets.append(f"#{idx} {m.get('name', '')}{club_part} ({matches} {lbl})")
         return prompt, bullets
@@ -1364,40 +1431,41 @@ def _summarize_yesterday_mode(gid, gd, is_es, compact=False):
 
         chain = gd.get("chain") or []
         total_rounds = int(gd.get("total_rounds") or max(0, len(chain) - 1))
-        prompt = (
-            f"Cadena deslizante de {total_rounds} comparaciones de estadísticas verificadas"
-            if is_es
-            else f"{total_rounds}-round sliding chain of verified career football stats"
-        )
+        if is_pt:
+            prompt = f"Sequência de {total_rounds} comparações de estatísticas verificadas"
+        elif is_es:
+            prompt = (
+                f"Cadena deslizante de {total_rounds} comparaciones de estadísticas verificadas"
+            )
+        else:
+            prompt = f"{total_rounds}-round sliding chain of verified career football stats"
+
+        def _stat_lbl(stat_key):
+            meta = STAT_META_BY_KEY.get(stat_key, ("", "", stat_key, stat_key))
+            if is_pt:
+                return _MOL_STAT_LABELS_PT.get(stat_key, meta[2])
+            if is_es:
+                return meta[3]
+            return meta[2]
+
         bullets = []
         round_count = min(total_rounds, max(0, len(chain) - 1))
         if compact and round_count > 0:
             start_item = chain[0]
-            start_meta = STAT_META_BY_KEY.get(
-                start_item.get("stat_key", ""),
-                ("", "", start_item.get("stat_key", ""), start_item.get("stat_key", "")),
-            )
-            start_lbl = start_meta[3] if is_es else start_meta[2]
-            base_lbl = "Base" if is_es else "Start"
+            start_lbl = _stat_lbl(start_item.get("stat_key", ""))
+            base_lbl = "Base" if (is_es or is_pt) else "Start"
             bullets.append(
                 f"{base_lbl}: {start_item.get('name', '')} ({start_lbl}: {start_item.get('stat_value', 0)})"
             )
         for idx in range(round_count):
             a = chain[idx]
             b = chain[idx + 1]
-            a_meta = STAT_META_BY_KEY.get(
-                a.get("stat_key", ""), ("", "", a.get("stat_key", ""), a.get("stat_key", ""))
-            )
-            b_meta = STAT_META_BY_KEY.get(
-                b.get("stat_key", ""), ("", "", b.get("stat_key", ""), b.get("stat_key", ""))
-            )
-            a_lbl = a_meta[3] if is_es else a_meta[2]
-            b_lbl = b_meta[3] if is_es else b_meta[2]
-            ans = (
-                ("MÁS" if is_es else "MORE")
-                if b.get("stat_value", 0) > a.get("stat_value", 0)
-                else ("MENOS" if is_es else "LESS")
-            )
+            a_lbl = _stat_lbl(a.get("stat_key", ""))
+            b_lbl = _stat_lbl(b.get("stat_key", ""))
+            if b.get("stat_value", 0) > a.get("stat_value", 0):
+                ans = "MAIS" if is_pt else ("MÁS" if is_es else "MORE")
+            else:
+                ans = "MENOS" if (is_pt or is_es) else "LESS"
             if compact:
                 bullets.append(
                     f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) → {ans}"
@@ -1471,9 +1539,11 @@ def build_yesterday_answers_data(
             )
             dated_href_en = f"/games/{gid}_p{pd_num}.html" if has_permalink_json else None
             dated_href_es = f"/es/games/{gid}_p{pd_num}.html" if has_permalink_json else None
+            dated_href_pt = f"/pt/games/{gid}_p{pd_num}.html" if has_permalink_json else None
             if d <= 7:
                 en_rel = os.path.join("games", f"{gid}_d{d}.html")
                 es_rel = os.path.join("es", "games", f"{gid}_d{d}.html")
+                pt_rel = os.path.join("pt", "games", f"{gid}_d{d}.html")
                 href_en = (
                     f"/games/{gid}_d{d}.html"
                     if pd_num is not None and os.path.isfile(os.path.join(resolved_root, en_rel))
@@ -1484,37 +1554,50 @@ def build_yesterday_answers_data(
                     if pd_num is not None and os.path.isfile(os.path.join(resolved_root, es_rel))
                     else None
                 )
+                href_pt = (
+                    f"/pt/games/{gid}_d{d}.html"
+                    if pd_num is not None and os.path.isfile(os.path.join(resolved_root, pt_rel))
+                    else None
+                )
                 days_cells.append(
                     {
                         "offset": d,
                         "puzzle_num": pd_num,
                         "href_en": dated_href_en,
                         "href_es": dated_href_es,
+                        "href_pt": dated_href_pt,
                     }
                 )
             else:
                 href_en = None
                 href_es = None
+                href_pt = None
             gd_d = None
             if loader and cid_d is not None and pd_num is not None:
                 gd_d, _ = loader(cid_d)
 
             if gd_d:
-                prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd_d, is_es=False)
-                prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd_d, is_es=True)
+                prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd_d, lang="en")
+                prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd_d, lang="es")
+                prompt_pt, bullets_pt = _summarize_yesterday_mode(gid, gd_d, lang="pt")
                 date_str = all_dates[d - 1]
+                name_pt = g.get("name_pt") or g["name"]
                 if d == 1:
                     _, card_bullets_en = _summarize_yesterday_mode(
-                        gid, gd_d, is_es=False, compact=True
+                        gid, gd_d, lang="en", compact=True
                     )
                     _, card_bullets_es = _summarize_yesterday_mode(
-                        gid, gd_d, is_es=True, compact=True
+                        gid, gd_d, lang="es", compact=True
+                    )
+                    _, card_bullets_pt = _summarize_yesterday_mode(
+                        gid, gd_d, lang="pt", compact=True
                     )
                     cards.append(
                         {
                             "id": gid,
                             "name_en": g["name"],
                             "name_es": g["name_es"],
+                            "name_pt": name_pt,
                             "icon": g.get("icon", "sports_soccer"),
                             "color": g.get("accentHex", "#10b981"),
                             "puzzle_num": pd_num,
@@ -1522,10 +1605,13 @@ def build_yesterday_answers_data(
                             "date_str": date_str,
                             "href_en": href_en,
                             "href_es": href_es,
+                            "href_pt": href_pt,
                             "prompt_en": prompt_en,
                             "prompt_es": prompt_es,
+                            "prompt_pt": prompt_pt,
                             "bullets_en": card_bullets_en,
                             "bullets_es": card_bullets_es,
+                            "bullets_pt": card_bullets_pt,
                         }
                     )
                 recap_days[d - 1]["entries"].append(
@@ -1533,16 +1619,20 @@ def build_yesterday_answers_data(
                         "id": gid,
                         "name_en": g["name"],
                         "name_es": g["name_es"],
+                        "name_pt": name_pt,
                         "icon": g.get("icon", "sports_soccer"),
                         "color": g.get("accentHex", "#10b981"),
                         "puzzle_num": pd_num,
                         "date_str": date_str,
                         "href_en": dated_href_en,
                         "href_es": dated_href_es,
+                        "href_pt": dated_href_pt,
                         "prompt_en": prompt_en,
                         "prompt_es": prompt_es,
+                        "prompt_pt": prompt_pt,
                         "bullets_en": bullets_en,
                         "bullets_es": bullets_es,
+                        "bullets_pt": bullets_pt,
                     }
                 )
 
@@ -1551,6 +1641,7 @@ def build_yesterday_answers_data(
                 "id": gid,
                 "name_en": g["name"],
                 "name_es": g["name_es"],
+                "name_pt": g.get("name_pt") or g["name"],
                 "color": g.get("accentHex", "#10b981"),
                 "cells": days_cells,
             }
@@ -1925,14 +2016,16 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     SITE_URL = hubs_mod.SITE_URL
 
     is_es = lang == "es"
-    asset_prefix = "../../" if is_es else "../"
+    is_pt = lang == "pt"
+    asset_prefix = "../../" if (is_es or is_pt) else "../"
     en_path = ANSWERS_ROUTE["en_path"]
     es_path = ANSWERS_ROUTE["es_path"]
-    canonical_path = es_path if is_es else en_path
+    pt_path = ANSWERS_ROUTE["pt_path"]
+    canonical_path = pt_path if is_pt else (es_path if is_es else en_path)
     canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
-    home_href = "/es/" if is_es else "/"
-    game_prefix = "/es/games/" if is_es else "/games/"
+    home_url = f"{SITE_URL}/pt/" if is_pt else (f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/")
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
 
     today_str = answers_data["today_str"]
     yest_str = answers_data["yesterday_str"]
@@ -1940,17 +2033,81 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     recap_days = answers_data.get("recap_days", [])
     mode_count = len(cards)
     linem_name = next(
-        (c["name_es"] if is_es else c["name_en"] for c in cards if c["id"] == "linem_up"),
-        "Once Inicial" if is_es else "Lin'em Up",
+        (
+            c.get("name_pt", c["name_en"]) if is_pt else (c["name_es"] if is_es else c["name_en"])
+            for c in cards
+            if c["id"] == "linem_up"
+        ),
+        "Escalação" if is_pt else ("Once Inicial" if is_es else "Lin'em Up"),
     )
-    card_names = [c["name_es"] if is_es else c["name_en"] for c in cards]
+    card_names = [
+        c.get("name_pt", c["name_en"]) if is_pt else (c["name_es"] if is_es else c["name_en"])
+        for c in cards
+    ]
     if len(card_names) > 1:
-        conj = " y " if is_es else ", and "
+        conj = " e " if is_pt else (" y " if is_es else ", and ")
         mode_list_str = ", ".join(card_names[:-1]) + conj + card_names[-1]
     else:
         mode_list_str = card_names[0] if card_names else ""
 
-    if is_es:
+    if is_pt:
+        title = f"Respostas de Hoje e Ontem ({yest_str}) | Playmaker"
+        description = (
+            f"Procurando respostas de hoje? Sem spoilers: confira as soluções de ontem "
+            f"({yest_str} UTC) para os {mode_count} modos e guias."
+        )
+        h1 = "RESPOSTAS DE ONTEM DO PLAYMAKER"
+        hero_sub = (
+            f"Soluções Transfermarkt dos {mode_count} desafios de {yest_str} (UTC). "
+            f"Os puzzles de hoje ({today_str} UTC) estão excluídos."
+        )
+        spoiler_banner = (
+            f"SEM SPOILERS: Apenas soluções de ontem ({yest_str} UTC). "
+            f"Nenhuma resposta ou dica de hoje ({today_str} UTC) aparece aqui."
+        )
+        today_policy_h2 = "PROCURANDO AS RESPOSTAS DE HOJE?"
+        today_policy_body = (
+            f"As respostas de hoje ({today_str} UTC) ficam ocultas até as 00:00 UTC. "
+            f"Consulte nossos guias sem spoilers ou abra as soluções de ontem."
+        )
+        guides_href = "/pt/guias/"
+        guides_cta_lbl = "Guias de Estratégia"
+        yest_toggles_lbl = "Soluções de Ontem"
+        # Strictly within 134-167 words
+        geo_direct_answer = (
+            f"O Hub de Respostas de Ontem do Playmaker publica as soluções oficiais e verificadas dos "
+            f"{mode_count} jogos diários de futebol de {yest_str} (UTC), mantendo os desafios ativos "
+            f"de hoje ({today_str} UTC) protegidos contra spoilers. Cada cartão corresponde a um "
+            f"modo oficial do Playmaker — {mode_list_str} — exibindo o número do desafio, a data UTC "
+            f"e o tema inicial antes de ocultar a resposta completa em um acordeão fechado por padrão. "
+            f"Quem perdeu a rodada de ontem pode abrir primeiro o tabuleiro jogável ou explorar o "
+            f"arquivo de sete dias e o histórico mensal de noventa dias com links diretos. Cada puzzle "
+            f"reinicia às 00:00 UTC com dados do Transfermarkt atualizados até junho de 2026, súmulas "
+            f"UEFA/FIFA para {linem_name} e revisão VAR, sem cadastro."
+        )
+        faqs = [
+            (
+                "Onde estão as respostas de hoje?",
+                "Elas ficam ocultas enquanto os desafios estão ativos e são liberadas às 00:00 UTC do dia seguinte.",
+            ),
+            (
+                "Posso jogar puzzles antigos antes de ver a resposta?",
+                "Sim. Os últimos 7 dias têm tabuleiro jogável grátis e o arquivo guarda 90 dias de resumos.",
+            ),
+            (
+                "Quais fontes verificam as respostas?",
+                f"Transfermarkt (junho de 2026) e súmulas UEFA/FIFA ({linem_name}); Revisar VAR nos modos VAR e Reportar Erro nos modos de resposta fixa.",
+            ),
+            (
+                "Quando as respostas de ontem são atualizadas?",
+                "Todos os dias às 00:00 UTC, assim que a rodada anterior é arquivada.",
+            ),
+            (
+                "Onde consultar estratégias sem spoilers para hoje?",
+                "Visite /pt/guias/ para dicas sem spoilers e guias de jogo de todos os modos do Playmaker.",
+            ),
+        ]
+    elif is_es:
         title = f"Respuestas de Hoy y Ayer ({yest_str}) | Playmaker"
         description = (
             f"¿Buscas respuestas de hoy? Sin spoilers: aquí tienes las soluciones "
@@ -2073,40 +2230,71 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         lang=lang,
         date_modified=today_str,
         itemlist_name=(
-            f"Respuestas de Playmaker ({yest_str})"
-            if is_es
-            else f"Playmaker Yesterday's Answers ({yest_str})"
+            f"Respostas do Playmaker ({yest_str})"
+            if is_pt
+            else (
+                f"Respuestas de Playmaker ({yest_str})"
+                if is_es
+                else f"Playmaker Yesterday's Answers ({yest_str})"
+            )
         ),
         itemlist_items=[
             (
-                f"{c['name_es'] if is_es else c['name_en']} #{c['puzzle_num']} ({c['date_str']})",
+                f"{c.get('name_pt', c['name_en']) if is_pt else (c['name_es'] if is_es else c['name_en'])} #{c['puzzle_num']} ({c['date_str']})",
                 f"{SITE_URL}{game_prefix}{c['id']}.html",
             )
             for c in cards
         ],
         breadcrumb_items=[
-            ("Inicio" if is_es else "Home", home_url),
-            ("Respuestas de Ayer" if is_es else "Yesterday's Answers", canonical_url),
+            ("Início" if is_pt else ("Inicio" if is_es else "Home"), home_url),
+            (
+                "Respostas de Ontem"
+                if is_pt
+                else ("Respuestas de Ayer" if is_es else "Yesterday's Answers"),
+                canonical_url,
+            ),
         ],
         faqs=faqs,
         include_dataset=True,
     )
 
     cards_html = []
-    puzzle_lbl = "RETO" if is_es else "PUZZLE"
+    puzzle_lbl = "DESAFIO" if is_pt else ("RETO" if is_es else "PUZZLE")
     for c in cards:
         col = c["color"]
-        mname = c["name_es"] if is_es else c["name_en"]
-        prompt = c["prompt_es"] if is_es else c["prompt_en"]
-        bullets = c["bullets_es"] if is_es else c["bullets_en"]
-        live_href = f"{game_prefix}{c['id']}.html"
-        d1_href = c.get("href_es") if is_es else c.get("href_en")
-        toggle_lbl = (
-            f"Ver solución (#{c['puzzle_num']})" if is_es else f"Reveal answer (#{c['puzzle_num']})"
+        mname = (
+            c.get("name_pt", c["name_en"]) if is_pt else (c["name_es"] if is_es else c["name_en"])
         )
-        play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
-        play_yest_lbl = "Jugar ayer" if is_es else "Play yesterday"
-        no_archive_lbl = "Sin archivo" if is_es else "Archive unavailable"
+        prompt = (
+            c.get("prompt_pt", c["prompt_en"])
+            if is_pt
+            else (c["prompt_es"] if is_es else c["prompt_en"])
+        )
+        bullets = (
+            c.get("bullets_pt", c["bullets_en"])
+            if is_pt
+            else (c["bullets_es"] if is_es else c["bullets_en"])
+        )
+        live_href = f"{game_prefix}{c['id']}.html"
+        d1_href = c.get("href_pt") if is_pt else (c.get("href_es") if is_es else c.get("href_en"))
+        toggle_lbl = (
+            f"Ver solução (#{c['puzzle_num']})"
+            if is_pt
+            else (
+                f"Ver solución (#{c['puzzle_num']})"
+                if is_es
+                else f"Reveal answer (#{c['puzzle_num']})"
+            )
+        )
+        play_today_lbl = (
+            f"Jogar {mname} de Hoje"
+            if is_pt
+            else (f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}")
+        )
+        play_yest_lbl = "Jogar ontem" if is_pt else ("Jugar ayer" if is_es else "Play yesterday")
+        no_archive_lbl = (
+            "Sem arquivo" if is_pt else ("Sin archivo" if is_es else "Archive unavailable")
+        )
         d1_action_html = (
             f'<a href="{d1_href}" class="fa-actr">'
             f'<i class="material-symbols-outlined" aria-hidden="true">history</i>'
@@ -2141,7 +2329,9 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"</div></article>"
         )
 
-    dated_archive_prefix = "/es/respuestas/" if is_es else "/answers/"
+    dated_archive_prefix = (
+        "/pt/respostas/" if is_pt else ("/es/respuestas/" if is_es else "/answers/")
+    )
     recap_links_html = []
     older_by_month = {}
     for day in recap_days:
@@ -2152,11 +2342,19 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             continue
         if d_off <= 7:
             day_tag = (
-                f"d{d_off} · {'Ayer' if d_off == 1 else f'Hace {d_off} días'}"
-                if is_es
-                else f"d{d_off} · {'Yesterday' if d_off == 1 else f'{d_off} days ago'}"
+                f"d{d_off} · {'Ontem' if d_off == 1 else f'Há {d_off} dias'}"
+                if is_pt
+                else (
+                    f"d{d_off} · {'Ayer' if d_off == 1 else f'Hace {d_off} días'}"
+                    if is_es
+                    else f"d{d_off} · {'Yesterday' if d_off == 1 else f'{d_off} days ago'}"
+                )
             )
-            count_lbl = f"{len(entries)} soluciones" if is_es else f"{len(entries)} solved boards"
+            count_lbl = (
+                f"{len(entries)} soluções"
+                if is_pt
+                else (f"{len(entries)} soluciones" if is_es else f"{len(entries)} solved boards")
+            )
             dated_href = f"{dated_archive_prefix}{d_str}/"
             recap_links_html.append(
                 f'<a id="recap-d{d_off}" data-recap-date="{esc(d_str)}" href="{dated_href}" class="fa-dlink">'
@@ -2196,16 +2394,36 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         "Noviembre",
         "Diciembre",
     )
+    month_names_pt = (
+        "Janeiro",
+        "Fevereiro",
+        "Março",
+        "Abril",
+        "Maio",
+        "Junho",
+        "Julho",
+        "Agosto",
+        "Setembro",
+        "Outubro",
+        "Novembro",
+        "Dezembro",
+    )
     monthly_groups_html = []
     for ym in sorted(older_by_month.keys(), reverse=True):
         yr_str, mo_str = ym.split("-")
         mo_idx = int(mo_str) - 1
-        mo_name = (month_names_es if is_es else month_names_en)[mo_idx]
+        mo_name = (month_names_pt if is_pt else (month_names_es if is_es else month_names_en))[
+            mo_idx
+        ]
         dates_in_mo = older_by_month[ym]
         days_lbl = (
-            f"{len(dates_in_mo)} {'día' if len(dates_in_mo) == 1 else 'días'}"
-            if is_es
-            else f"{len(dates_in_mo)} {'day' if len(dates_in_mo) == 1 else 'days'}"
+            f"{len(dates_in_mo)} {'dia' if len(dates_in_mo) == 1 else 'dias'}"
+            if is_pt
+            else (
+                f"{len(dates_in_mo)} {'día' if len(dates_in_mo) == 1 else 'días'}"
+                if is_es
+                else f"{len(dates_in_mo)} {'day' if len(dates_in_mo) == 1 else 'days'}"
+            )
         )
         day_links = "".join(f'<a href="{esc(ds)}/">{esc(ds[8:])}</a>' for ds in dates_in_mo)
         monthly_groups_html.append(
@@ -2217,9 +2435,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     monthly_archive_html = ""
     if monthly_groups_html:
         monthly_h3 = (
-            f"ARCHIVO MENSUAL ({len(recap_days)} DÍAS)"
-            if is_es
-            else f"MONTHLY ARCHIVE ({len(recap_days)} DAYS)"
+            f"ARQUIVO MENSAL ({len(recap_days)} DIAS)"
+            if is_pt
+            else (
+                f"ARCHIVO MENSUAL ({len(recap_days)} DÍAS)"
+                if is_es
+                else f"MONTHLY ARCHIVE ({len(recap_days)} DAYS)"
+            )
         )
         monthly_archive_html = (
             f'<div id="monthly-archive" class="space-y-3 pt-2">'
@@ -2234,11 +2456,17 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         for q, a in faqs
     )
 
-    trivia_href = TRIVIA_ROUTE["es_path"] if is_es else TRIVIA_ROUTE["en_path"]
-    trivia_lbl = (
-        "Explorar Banco de Trivia (60+ Preguntas)"
-        if is_es
-        else "Explore Football Trivia Bank (60+ Q&As)"
+    secondary_cta_href = (
+        "/pt/guias/" if is_pt else (TRIVIA_ROUTE["es_path"] if is_es else TRIVIA_ROUTE["en_path"])
+    )
+    secondary_cta_lbl = (
+        "Explorar Guias de Estratégia"
+        if is_pt
+        else (
+            "Explorar Banco de Trivia (60+ Preguntas)"
+            if is_es
+            else "Explore Football Trivia Bank (60+ Q&As)"
+        )
     )
 
     head_html = hubs_mod.render_head(
@@ -2248,6 +2476,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         og_type="website",
@@ -2268,7 +2497,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     header_html = re.sub(
         r">\n+<",
         "><",
-        re.sub(r"\n[ \t]+", "\n", hubs_mod.render_header(lang, asset_prefix, en_path, es_path)),
+        re.sub(
+            r"\n[ \t]+",
+            "\n",
+            hubs_mod.render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path),
+        ),
     ).strip()
     footer_html = re.sub(
         r' <span aria-hidden="true">·</span> ',
@@ -2280,19 +2513,80 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         ),
     ).strip()
 
+    crumb_aria = (
+        "Trilha de navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
+    )
+    crumb_home = "Início" if is_pt else ("Inicio" if is_es else "Home")
+    crumb_here = (
+        "Respostas de Ontem"
+        if is_pt
+        else ("Respuestas de Ayer" if is_es else "Yesterday's Answers")
+    )
+    badge_prefix = (
+        "SEM SPOILERS DE HOJE · RESUMO"
+        if is_pt
+        else ("SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP")
+    )
+    jump_modes_lbl = (
+        f"Ver {mode_count} Modos de Ontem"
+        if is_pt
+        else (f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes")
+    )
+    dated_cta_lbl = (
+        "Arquivos por Data (90 Dias)"
+        if is_pt
+        else ("Archivos por Fecha (90 Días)" if is_es else "90-Day Dated Archives")
+    )
+    geo_h2 = (
+        "RESUMO DIÁRIO SEM SPOILERS"
+        if is_pt
+        else ("RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW")
+    )
+    yest_h2 = (
+        "SOLUÇÕES DE ONTEM POR MODO"
+        if is_pt
+        else ("SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE")
+    )
+    yest_sub = (
+        "Toque em cada acordeão para revelar"
+        if is_pt
+        else ("Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal")
+    )
+    seven_day_h2 = (
+        "ARQUIVOS DE RESPOSTAS POR DATA (7 DIAS)"
+        if is_pt
+        else (
+            "ARCHIVOS DE RESPUESTAS POR FECHA (7 DÍAS)" if is_es else "7-DAY DATED ANSWER ARCHIVES"
+        )
+    )
+    seven_day_sub = (
+        "Página dedicada por data UTC · Com tabuleiros jogáveis"
+        if is_pt
+        else (
+            "Página dedicada por fecha UTC · Con tableros jugables"
+            if is_es
+            else "Dedicated UTC archive pages · With playable boards"
+        )
+    )
+    faq_h2 = (
+        "PERGUNTAS FREQUENTES"
+        if is_pt
+        else ("PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS")
+    )
+
     main_html = re.sub(
         r">\n+<",
         "><",
         f"""<main class="fa-hub-main">
-<nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="fa-crumb">
-<a href="{home_href}">{"Inicio" if is_es else "Home"}</a>
+<nav aria-label="{crumb_aria}" class="fa-crumb">
+<a href="{home_href}">{crumb_home}</a>
 <span aria-hidden="true">/</span>
-<span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
+<span class="text-on-background">{crumb_here}</span>
 </nav>
 <section class="hub-hero-glow glass-card fa-ahero">
 <div class="fa-abadge">
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
-<span>{"SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP"} · {esc(yest_str)} UTC</span>
+<span>{badge_prefix} · {esc(yest_str)} UTC</span>
 </div>
 <h1 class="fa-ah1 neon-text-glow">{esc(h1)}</h1>
 <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
@@ -2301,19 +2595,19 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
 </div>
 <div class="flex flex-wrap gap-3 pt-1">
-<a href="#yesterday-answers" class="fa-cta-acc">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
-<a href="#seven-day-solutions" class="fa-cta-cyan">{"Archivos por Fecha (90 Días)" if is_es else "90-Day Dated Archives"}</a>
-<a href="{trivia_href}" class="fa-cta-mut"><span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>{esc(trivia_lbl)}</a>
+<a href="#yesterday-answers" class="fa-cta-acc">{jump_modes_lbl}</a>
+<a href="#seven-day-solutions" class="fa-cta-cyan">{dated_cta_lbl}</a>
+<a href="{secondary_cta_href}" class="fa-cta-mut"><span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>{esc(secondary_cta_lbl)}</a>
 </div>
 </section>
 <section id="geo-direct-answer" class="glass-card fa-abox">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
+<h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{geo_h2}</h2>
 <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
 </section>
 <section id="yesterday-answers" class="space-y-5">
 <div class="fa-shd">
-<h2 class="fa-h2">{"SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE"} ({esc(yest_str)})</h2>
-<span class="fa-shd-sub">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
+<h2 class="fa-h2">{yest_h2} ({esc(yest_str)})</h2>
+<span class="fa-shd-sub">{yest_sub}</span>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 {"".join(cards_html)}
@@ -2321,8 +2615,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </section>
 <section id="seven-day-solutions" class="space-y-4">
 <div class="fa-shd">
-<h2 class="fa-h2">{"ARCHIVOS DE RESPUESTAS POR FECHA (7 DÍAS)" if is_es else "7-DAY DATED ANSWER ARCHIVES"}</h2>
-<span class="fa-shd-sub">{"Página dedicada por fecha UTC · Con tableros jugables" if is_es else "Dedicated UTC archive pages · With playable boards"}</span>
+<h2 class="fa-h2">{seven_day_h2}</h2>
+<span class="fa-shd-sub">{seven_day_sub}</span>
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 {"".join(recap_links_html)}
@@ -2342,7 +2636,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     faq_section_html = (
         f'<section id="faq" class="space-y-4">'
         f'<h2 class="fa-afaq-hd">'
-        f"{'PREGUNTAS FRECUENTES' if is_es else 'FREQUENTLY ASKED QUESTIONS'}</h2>"
+        f"{faq_h2}</h2>"
         f'<div class="space-y-3">{faq_html}</div></section>'
     )
     return (
@@ -2354,30 +2648,52 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 def render_dated_answers_archive_page(
     hubs_mod, answers_data, day_entry, prev_date=None, next_date=None, lang="en"
 ):
-    """Renders a dedicated dated spoiler-safe recap page at /answers/YYYY-MM-DD/ or /es/respuestas/YYYY-MM-DD/."""
+    """Renders a dedicated dated spoiler-safe recap page at /answers/YYYY-MM-DD/, /es/respuestas/YYYY-MM-DD/, or /pt/respostas/YYYY-MM-DD/."""
     esc = hubs_mod.esc
     SITE_URL = hubs_mod.SITE_URL
 
     is_es = lang == "es"
+    is_pt = lang == "pt"
     d_off = day_entry["offset"]
     d_str = day_entry["date_str"]
     entries = day_entry.get("entries", [])
     today_str = answers_data["today_str"]
     archive_dates = answers_data["archive_dates"]
 
-    asset_prefix = "../../../" if is_es else "../../"
+    asset_prefix = "../../../" if (is_es or is_pt) else "../../"
     en_path = f"/answers/{d_str}/"
     es_path = f"/es/respuestas/{d_str}/"
-    canonical_path = es_path if is_es else en_path
+    pt_path = f"/pt/respostas/{d_str}/"
+    canonical_path = pt_path if is_pt else (es_path if is_es else en_path)
     canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
-    home_href = "/es/" if is_es else "/"
-    answers_index_path = ANSWERS_ROUTE["es_path"] if is_es else ANSWERS_ROUTE["en_path"]
+    home_url = f"{SITE_URL}/pt/" if is_pt else (f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/")
+    home_href = "/pt/" if is_pt else ("/es/" if is_es else "/")
+    answers_index_path = (
+        ANSWERS_ROUTE["pt_path"]
+        if is_pt
+        else (ANSWERS_ROUTE["es_path"] if is_es else ANSWERS_ROUTE["en_path"])
+    )
     answers_index_url = f"{SITE_URL}{answers_index_path}"
-    game_prefix = "/es/games/" if is_es else "/games/"
-    dated_prefix = "/es/respuestas/" if is_es else "/answers/"
+    game_prefix = "/pt/games/" if is_pt else ("/es/games/" if is_es else "/games/")
+    dated_prefix = "/pt/respostas/" if is_pt else ("/es/respuestas/" if is_es else "/answers/")
 
-    if is_es:
+    if is_pt:
+        title = f"Respostas Playmaker ({d_str}) | Arquivo"
+        description = (
+            f"Respostas verificadas no Transfermarkt para {len(entries)} tabuleiros arquivados do "
+            f"Playmaker de {d_str} UTC, sem spoilers de hoje"
+            + (" e com arquivo jogável." if d_off <= 7 else ".")
+        )
+        h1 = f"RESPOSTAS DO PLAYMAKER · {d_str}"
+        day_label = "Ontem" if d_off == 1 else f"Há {d_off} dias"
+        hero_sub = (
+            f"Resumo verificado com {len(entries)} soluções de {d_str} UTC ({day_label}). "
+            f"Os desafios ativos de hoje ({today_str} UTC) estão estritamente excluídos."
+        )
+        index_lbl = "Todas as Respostas"
+        prev_lbl = f"← {prev_date}" if prev_date else ""
+        next_lbl = f"{next_date} →" if next_date else ""
+    elif is_es:
         title = f"Respuestas Playmaker ({d_str}) | Archivo"
         description = (
             f"Respuestas verificadas en Transfermarkt para {len(entries)} tableros archivados de "
@@ -2417,42 +2733,81 @@ def render_dated_answers_archive_page(
         lang=lang,
         date_modified=d_str,
         itemlist_name=(
-            f"Respuestas de Playmaker ({d_str} UTC)"
-            if is_es
-            else f"Playmaker Answers ({d_str} UTC)"
+            f"Respostas do Playmaker ({d_str} UTC)"
+            if is_pt
+            else (
+                f"Respuestas de Playmaker ({d_str} UTC)"
+                if is_es
+                else f"Playmaker Answers ({d_str} UTC)"
+            )
         ),
         itemlist_items=[
             (
-                f"{e['name_es'] if is_es else e['name_en']} #{e['puzzle_num']} ({d_str})",
+                f"{e.get('name_pt', e['name_en']) if is_pt else (e['name_es'] if is_es else e['name_en'])} #{e['puzzle_num']} ({d_str})",
                 f"{SITE_URL}{game_prefix}{e['id']}.html",
             )
             for e in entries
         ],
         breadcrumb_items=[
-            ("Inicio" if is_es else "Home", home_url),
-            ("Respuestas de Ayer" if is_es else "Yesterday's Answers", answers_index_url),
+            ("Início" if is_pt else ("Inicio" if is_es else "Home"), home_url),
+            (
+                "Respostas de Ontem"
+                if is_pt
+                else ("Respuestas de Ayer" if is_es else "Yesterday's Answers"),
+                answers_index_url,
+            ),
             (f"{d_str} UTC", canonical_url),
         ],
         date_published=d_str,
     )
 
-    puzzle_lbl = "RETO" if is_es else "PUZZLE"
-    play_arch_lbl = "Jugar archivo" if is_es else "Play archive board"
-    no_archive_lbl = "Archivo no disponible" if is_es else "Archive unavailable"
+    puzzle_lbl = "DESAFIO" if is_pt else ("RETO" if is_es else "PUZZLE")
+    play_arch_lbl = (
+        "Jogar arquivo" if is_pt else ("Jugar archivo" if is_es else "Play archive board")
+    )
+    no_archive_lbl = (
+        "Arquivo indisponível"
+        if is_pt
+        else ("Archivo no disponible" if is_es else "Archive unavailable")
+    )
     cards_html = []
     for entry in entries:
         col = entry["color"]
-        mname = entry["name_es"] if is_es else entry["name_en"]
-        prompt = entry["prompt_es"] if is_es else entry["prompt_en"]
-        bullets = entry["bullets_es"] if is_es else entry["bullets_en"]
-        arch_href = entry.get("href_es") if is_es else entry.get("href_en")
+        mname = (
+            entry.get("name_pt", entry["name_en"])
+            if is_pt
+            else (entry["name_es"] if is_es else entry["name_en"])
+        )
+        prompt = (
+            entry.get("prompt_pt", entry["prompt_en"])
+            if is_pt
+            else (entry["prompt_es"] if is_es else entry["prompt_en"])
+        )
+        bullets = (
+            entry.get("bullets_pt", entry["bullets_en"])
+            if is_pt
+            else (entry["bullets_es"] if is_es else entry["bullets_en"])
+        )
+        arch_href = (
+            entry.get("href_pt")
+            if is_pt
+            else (entry.get("href_es") if is_es else entry.get("href_en"))
+        )
         live_href = f"{game_prefix}{entry['id']}.html"
         toggle_lbl = (
-            f"Revelar solución ({d_str} · #{entry['puzzle_num']})"
-            if is_es
-            else f"Reveal solution ({d_str} · #{entry['puzzle_num']})"
+            f"Revelar solução ({d_str} · #{entry['puzzle_num']})"
+            if is_pt
+            else (
+                f"Revelar solución ({d_str} · #{entry['puzzle_num']})"
+                if is_es
+                else f"Reveal solution ({d_str} · #{entry['puzzle_num']})"
+            )
         )
-        play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
+        play_today_lbl = (
+            f"Jogar {mname} de Hoje"
+            if is_pt
+            else (f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}")
+        )
         arch_action_html = (
             f'<a href="{arch_href}" class="fa-actr">'
             f'<span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>'
@@ -2535,34 +2890,58 @@ def render_dated_answers_archive_page(
         canonical_path=canonical_path,
         en_path=en_path,
         es_path=es_path,
+        pt_path=pt_path,
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         og_type="website",
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path, pt_path=pt_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    dated_crumb_aria = (
+        "Trilha de navegação" if is_pt else ("Ruta de navegación" if is_es else "Breadcrumb")
+    )
+    dated_crumb_home = "Início" if is_pt else ("Inicio" if is_es else "Home")
+    dated_crumb_answers = (
+        "Respostas de Ontem"
+        if is_pt
+        else ("Respuestas de Ayer" if is_es else "Yesterday's Answers")
+    )
+    dated_badge = (
+        "ARQUIVO SEM SPOILERS"
+        if is_pt
+        else ("ARCHIVO SIN SPOILERS" if is_es else "SPOILER-SAFE ARCHIVE")
+    )
+    dated_nav_aria = (
+        "Navegação por data" if is_pt else ("Navegación por fecha" if is_es else "Date navigation")
+    )
+    nearby_h2 = (
+        "DATAS PRÓXIMAS DO ARQUIVO"
+        if is_pt
+        else ("FECHAS CERCANAS DEL ARCHIVO" if is_es else "NEARBY ARCHIVE DATES")
+    )
 
     return f"""{head_html}
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
 <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
-<nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant">
-<a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+<nav aria-label="{dated_crumb_aria}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant">
+<a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{dated_crumb_home}</a>
 <span aria-hidden="true">/</span>
-<a href="{answers_index_path}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</a>
+<a href="{answers_index_path}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-accent transition-colors">{dated_crumb_answers}</a>
 <span aria-hidden="true">/</span>
 <span class="text-on-background">{esc(d_str)} UTC</span>
 </nav>
 <section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_today</span>
-<span>{"ARCHIVO SIN SPOILERS" if is_es else "SPOILER-SAFE ARCHIVE"} · {esc(d_str)} UTC · d{d_off}</span>
+<span>{dated_badge} · {esc(d_str)} UTC · d{d_off}</span>
 </div>
 <h1 class="font-headline text-4xl sm:text-5xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
 <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
-<nav aria-label="{"Navegación por fecha" if is_es else "Date navigation"}" class="flex flex-wrap items-center gap-3 pt-1">
+<nav aria-label="{dated_nav_aria}" class="flex flex-wrap items-center gap-3 pt-1">
 {"".join(nav_buttons)}
 </nav>
 </section>
@@ -2572,7 +2951,7 @@ def render_dated_answers_archive_page(
 </div>
 </section>
 <section class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{"FECHAS CERCANAS DEL ARCHIVO" if is_es else "NEARBY ARCHIVE DATES"}</h2>
+<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{nearby_h2}</h2>
 <div class="flex flex-wrap gap-2">
 {"".join(date_pills)}
 </div>
@@ -2602,7 +2981,9 @@ def _parse_iso_date(value):
     return None
 
 
-_LEGACY_DATED_REDIRECT_SOURCE_RE = re.compile(r"^/(?:answers|es/respuestas)/\d{4}-\d{2}-\d{2}/?$")
+_LEGACY_DATED_REDIRECT_SOURCE_RE = re.compile(
+    r"^/(?:answers|es/respuestas|pt/respostas)/\d{4}-\d{2}-\d{2}/?$"
+)
 
 
 def _digit_class(lo: int, hi: int) -> str:
@@ -2677,19 +3058,23 @@ def _is_retired_archive_redirect_rule(rule) -> bool:
     if not isinstance(rule, dict):
         return False
     dest = rule.get("destination")
-    if dest not in ("/answers/", "/es/respuestas/"):
+    if dest not in ("/answers/", "/es/respuestas/", "/pt/respostas/"):
         return False
     src = rule.get("source")
     if isinstance(src, str) and _LEGACY_DATED_REDIRECT_SOURCE_RE.match(src):
         return True
     rx = rule.get("regex")
-    if isinstance(rx, str) and (rx.startswith("^/answers/") or rx.startswith("^/es/respuestas/")):
+    if isinstance(rx, str) and (
+        rx.startswith("^/answers/")
+        or rx.startswith("^/es/respuestas/")
+        or rx.startswith("^/pt/respostas/")
+    ):
         return True
     return False
 
 
 def register_retired_dated_archive_redirects(root_dir, retired_dates=None, cutoff_date=None):
-    """Syncs 2 constant-size RE2 regex 301 rules in firebase.json for dates strictly before cutoff_dt."""
+    """Syncs 3 constant-size RE2 regex 301 rules in firebase.json for dates strictly before cutoff_dt."""
     cutoff_dt = _parse_iso_date(cutoff_date)
     if cutoff_dt is None:
         parsed_retired = [
@@ -2717,6 +3102,11 @@ def register_retired_dated_archive_redirects(root_dir, retired_dates=None, cutof
         {
             "regex": f"^/es/respuestas/{before_re}/?$",
             "destination": "/es/respuestas/",
+            "type": 301,
+        },
+        {
+            "regex": f"^/pt/respostas/{before_re}/?$",
+            "destination": "/pt/respostas/",
             "type": 301,
         },
     ]
@@ -2752,7 +3142,7 @@ def prune_stale_dated_archives(
     retention_days=DATED_ARCHIVE_RETENTION_DAYS,
     sync_firebase_redirects=True,
 ):
-    """Removes YYYY-MM-DD directories under answers/ and es/respuestas/ outside the rolling retention window."""
+    """Removes YYYY-MM-DD directories under answers/, es/respuestas/, and pt/respostas/ outside the rolling retention window."""
     keep = set(valid_dates or ())
     ref_dt = _parse_iso_date(reference_date)
     if ref_dt is None:
@@ -2765,7 +3155,7 @@ def prune_stale_dated_archives(
 
     removed = []
     retired_dates = set()
-    for base_rel in ("answers", os.path.join("es", "respuestas")):
+    for base_rel in ("answers", os.path.join("es", "respuestas"), os.path.join("pt", "respostas")):
         base_dir = os.path.join(root_dir, base_rel)
         if not os.path.isdir(base_dir):
             continue
@@ -2850,11 +3240,18 @@ def generate_trivia_and_answer_hubs(
             render_answers_hub(hubs_mod, answers_data, lang="es"),
         )
     )
+    written.append(
+        hubs_mod.write_page(
+            root_dir,
+            ANSWERS_ROUTE["pt_path"],
+            render_answers_hub(hubs_mod, answers_data, lang="pt"),
+        )
+    )
 
     recap_days = answers_data.get("recap_days", [])
     for idx, day_entry in enumerate(recap_days):
         d_str = day_entry["date_str"]
-        # recap_days is ordered d1 (newest) .. d7 (oldest)
+        # recap_days is ordered d1 (newest) .. dN (oldest)
         next_date = recap_days[idx - 1]["date_str"] if idx > 0 else None
         prev_date = recap_days[idx + 1]["date_str"] if idx + 1 < len(recap_days) else None
         written.append(
@@ -2882,6 +3279,20 @@ def generate_trivia_and_answer_hubs(
                     prev_date=prev_date,
                     next_date=next_date,
                     lang="es",
+                ),
+            )
+        )
+        written.append(
+            hubs_mod.write_page(
+                root_dir,
+                f"/pt/respostas/{d_str}/",
+                render_dated_answers_archive_page(
+                    hubs_mod,
+                    answers_data,
+                    day_entry,
+                    prev_date=prev_date,
+                    next_date=next_date,
+                    lang="pt",
                 ),
             )
         )

@@ -2404,7 +2404,7 @@ def _resolve_hub_og_image_url(canonical_path, lang):
         category = "guides"
     elif norm.startswith(("/trivia/", "/es/trivia/")):
         category = "trivia"
-    elif norm.startswith(("/answers/", "/es/respuestas/")):
+    elif norm.startswith(("/answers/", "/es/respuestas/", "/pt/respostas/")):
         category = "answers"
     elif norm.startswith(("/clubs/", "/es/clubes/", "/pt/clubes/")):
         category = "clubs"
@@ -2653,6 +2653,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         )
         hub_links = [
             ("/pt/", "Arcade PT-BR"),
+            ("/pt/respostas/", "Respostas de Ontem"),
             ("/pt/ligas/brasileirao/", "Brasileirão Série A"),
             ("/pt/ligas/copa-libertadores/", "Copa Libertadores"),
             ("/pt/selecoes/brasil/", "Seleção Brasileira"),

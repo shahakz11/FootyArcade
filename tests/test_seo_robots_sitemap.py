@@ -1065,10 +1065,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         en_dated_urls = [f"https://playmaker.best/answers/{d}/" for d in dated_dirs]
         es_dated_urls = [f"https://playmaker.best/es/respuestas/{d}/" for d in dated_dirs]
+        pt_dated_urls = [f"https://playmaker.best/pt/respostas/{d}/" for d in dated_dirs]
         for d in dated_dirs:
             for dated_url in (
                 f"https://playmaker.best/answers/{d}/",
                 f"https://playmaker.best/es/respuestas/{d}/",
+                f"https://playmaker.best/pt/respostas/{d}/",
             ):
                 if dated_url in urls_by_loc:
                     self.assertEqual(
@@ -1094,6 +1096,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/guias/verificacao-dados-transferencias/",
             "https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/",
             "https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/",
+            "https://playmaker.best/pt/respostas/",
             "https://playmaker.best/pt/jogar/pasa-e-joga/",
             "https://playmaker.best/pt/jogar/desafio-online/",
             "https://playmaker.best/pt/jogar/pratica/",
@@ -1145,6 +1148,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             + es_dated_urls
             + latam_en_es_urls
             + pt_pilot_urls
+            + pt_dated_urls
             + utility_urls
         )
 
@@ -1279,6 +1283,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 for rel in (
                     os.path.join("answers", d_str),
                     os.path.join("es", "respuestas", d_str),
+                    os.path.join("pt", "respostas", d_str),
                 ):
                     p = os.path.join(tmpdir, rel)
                     os.makedirs(p, exist_ok=True)
@@ -1286,7 +1291,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                         f.write("<html></html>")
             # Create playable _d1.._d7 archive clones to ensure they never leak into sitemap.xml
             for d in range(1, 8):
-                for rel_dir in ("games", os.path.join("es", "games")):
+                for rel_dir in ("games", os.path.join("es", "games"), os.path.join("pt", "games")):
                     os.makedirs(os.path.join(tmpdir, rel_dir), exist_ok=True)
                     with open(
                         os.path.join(tmpdir, rel_dir, f"top_transfers_d{d}.html"),
@@ -1311,9 +1316,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 563)
-            self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 563 + 2 * len(retained_dates))
+            self.assertEqual(len(core_nodes), 564)
+            self.assertEqual(len(archive_nodes), 3 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 564 + 3 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1330,17 +1335,22 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             for d_str in retained_dates:
                 en_url = f"https://playmaker.best/answers/{d_str}/"
                 es_url = f"https://playmaker.best/es/respuestas/{d_str}/"
-                expected_alts = {"en": en_url, "es": es_url, "x-default": en_url}
+                pt_url = f"https://playmaker.best/pt/respostas/{d_str}/"
+                expected_alts = {"en": en_url, "es": es_url, "pt-BR": pt_url, "x-default": en_url}
                 self.assertIn(en_url, by_loc)
                 self.assertIn(es_url, by_loc)
+                self.assertIn(pt_url, by_loc)
                 self.assertEqual(by_loc[en_url][0], d_str)
                 self.assertEqual(by_loc[es_url][0], d_str)
+                self.assertEqual(by_loc[pt_url][0], d_str)
                 self.assertEqual(by_loc[en_url][1], expected_alts)
                 self.assertEqual(by_loc[es_url][1], expected_alts)
+                self.assertEqual(by_loc[pt_url][1], expected_alts)
 
             for d_str in expired_dates:
                 self.assertNotIn(f"https://playmaker.best/answers/{d_str}/", by_loc)
                 self.assertNotIn(f"https://playmaker.best/es/respuestas/{d_str}/", by_loc)
+                self.assertNotIn(f"https://playmaker.best/pt/respostas/{d_str}/", by_loc)
 
     def test_static_hub_and_legal_pages_list_all_live_modes(self):
         """Verify index.html, es/index.html, privacy.html, and terms.html statically list all live modes."""
@@ -1594,8 +1604,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 563 + 2 * len(dated_dirs)
+        expected_canonical_count = 564 + 3 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -2047,8 +2058,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 563 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 564 + 3 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2541,7 +2553,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 577)
+            self.assertEqual(len(future_locs), 585)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2549,6 +2561,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 d_str = (future_base_dt - timedelta(days=d)).isoformat()
                 future_dated_urls[f"https://playmaker.best/answers/{d_str}/"] = d_str
                 future_dated_urls[f"https://playmaker.best/es/respuestas/{d_str}/"] = d_str
+                future_dated_urls[f"https://playmaker.best/pt/respostas/{d_str}/"] = d_str
             daily_urls = (
                 {
                     "https://playmaker.best/",
@@ -2561,10 +2574,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     f"https://playmaker.best/pt/games/{slug}.html"
                     for slug in fetch_daily.PT_PILOT_GAME_IDS
                 }
-                | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
+                | {
+                    "https://playmaker.best/answers/",
+                    "https://playmaker.best/es/respuestas/",
+                    "https://playmaker.best/pt/respostas/",
+                }
             )
-            self.assertEqual(len(daily_urls), 41)
-            self.assertEqual(len(future_dated_urls), 14)
+            self.assertEqual(len(daily_urls), 42)
+            self.assertEqual(len(future_dated_urls), 21)
             for loc, lm in future_locs.items():
                 if loc in daily_urls:
                     self.assertEqual(
@@ -2599,7 +2616,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 for n in next_nodes
             }
             overlapping_archives = [loc for loc in future_dated_urls if loc in next_locs]
-            self.assertEqual(len(overlapping_archives), 12)
+            self.assertEqual(len(overlapping_archives), 18)
             for loc in overlapping_archives:
                 self.assertEqual(
                     future_locs[loc],
@@ -2799,8 +2816,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "pt", "respostas", d, "index.html"))
         ]
-        expected_canonical_count = 563 + 2 * len(dated_dirs)
+        expected_canonical_count = 564 + 3 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

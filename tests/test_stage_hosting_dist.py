@@ -2568,6 +2568,87 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected expired puzzle error for p59.json, got: {errors}",
             )
 
+    def test_verify_answers_hubs_checks_pt_respostas_links_and_spoilers(self):
+        """_verify_answers_hubs verifies pt/respostas/index.html and dated pages for broken links and DESAFIO #N spoilers."""
+        from scripts.stage_hosting_dist import _verify_answers_hubs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp)
+            # Minimal valid games.json and live daily HTML for 1 mode
+            games_cfg = [
+                {
+                    "id": "top_transfers",
+                    "name": "Top Transfers",
+                    "status": "live",
+                    "startDate": "2026-07-27",
+                    "startNumber": 1,
+                }
+            ]
+            (dist_dir / "games.json").write_text(json.dumps(games_cfg), encoding="utf-8")
+            for rel in ("games", "es/games", "pt/games"):
+                (dist_dir / rel).mkdir(parents=True, exist_ok=True)
+            (dist_dir / "games" / "top_transfers.html").write_text(
+                "const PUZZLE_NUMBER = 150;", encoding="utf-8"
+            )
+            (dist_dir / "es" / "games" / "top_transfers.html").write_text(
+                "const PUZZLE_NUMBER = 150;", encoding="utf-8"
+            )
+            (dist_dir / "pt" / "games" / "top_transfers.html").write_text(
+                "const PUZZLE_NUMBER = 150;", encoding="utf-8"
+            )
+
+            d_str = "2026-12-22"
+            for hub_rel, dated_rel, game_href, badge in (
+                ("answers", f"answers/{d_str}", "/games/top_transfers.html", "PUZZLE #149"),
+                (
+                    "es/respuestas",
+                    f"es/respuestas/{d_str}",
+                    "/es/games/top_transfers.html",
+                    "RETO #149",
+                ),
+                (
+                    "pt/respostas",
+                    f"pt/respostas/{d_str}",
+                    "/pt/games/top_transfers.html",
+                    "DESAFIO #149",
+                ),
+            ):
+                (dist_dir / dated_rel).mkdir(parents=True, exist_ok=True)
+                hub_html = (
+                    f'<a href="/{dated_rel}/">Archive</a>'
+                    f'<article class="fa-acard">{badge}<a href="{game_href}">Play</a></article>'
+                )
+                (dist_dir / hub_rel / "index.html").write_text(hub_html, encoding="utf-8")
+                (dist_dir / dated_rel / "index.html").write_text(
+                    f'<article class="fa-acard">{badge}<a href="{game_href}">Play</a></article>',
+                    encoding="utf-8",
+                )
+
+            errors = _verify_answers_hubs(dist_dir)
+            self.assertEqual(errors, [], f"Expected valid EN/ES/PT hubs to pass, got: {errors}")
+
+            # Injecting today's live puzzle number (DESAFIO #150) into pt/respostas/index.html must fail
+            (dist_dir / "pt" / "respostas" / "index.html").write_text(
+                f'<a href="/pt/respostas/{d_str}/">Arquivo</a>'
+                '<article class="fa-acard">DESAFIO #150<a href="/pt/games/top_transfers.html">Jogar</a></article>',
+                encoding="utf-8",
+            )
+            errors = _verify_answers_hubs(dist_dir)
+            self.assertTrue(
+                any("pt/respostas/index.html" in e and "spoiler" in e.lower() for e in errors),
+                f"Expected spoiler error on pt/respostas/index.html, got: {errors}",
+            )
+
+            # Injecting a broken internal link into a dated PT page must fail
+            (dist_dir / "pt" / "respostas" / d_str / "index.html").write_text(
+                '<a href="/pt/trivia/">Broken</a>', encoding="utf-8"
+            )
+            errors = _verify_answers_hubs(dist_dir)
+            self.assertTrue(
+                any(f"pt/respostas/{d_str}/index.html" in e and "/pt/trivia/" in e for e in errors),
+                f"Expected broken link error for /pt/trivia/ on dated PT page, got: {errors}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

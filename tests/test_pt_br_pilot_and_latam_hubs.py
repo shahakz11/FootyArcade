@@ -109,6 +109,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             ("/play/pass-and-play/", "/es/jugar/pasa-y-juega/", "/pt/jogar/pasa-e-joga/"),
             ("/play/online-challenge/", "/es/jugar/reto-online/", "/pt/jogar/desafio-online/"),
             ("/play/practice/", "/es/jugar/practica/", "/pt/jogar/pratica/"),
+            ("/answers/", "/es/respuestas/", "/pt/respostas/"),
         ]
         for gid in i18n_pt.PT_PILOT_GAME_IDS:
             trilingual_groups.append(
@@ -126,7 +127,7 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
             trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
 
-        self.assertEqual(len(trilingual_groups), 141)
+        self.assertEqual(len(trilingual_groups), 142)
 
         def _file_for(route: str) -> Path:
             if route == "/":
@@ -166,6 +167,23 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
         allowed_pt_pilot_canonicals = {
             f"{SITE_URL}{rel_path}" for group in trilingual_groups for rel_path in group
         }
+        answers_dir = REPO_ROOT / "answers"
+        if answers_dir.is_dir():
+            for d_entry in answers_dir.iterdir():
+                if (
+                    d_entry.is_dir()
+                    and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d_entry.name)
+                    and (d_entry / "index.html").is_file()
+                    and (REPO_ROOT / "es" / "respuestas" / d_entry.name / "index.html").is_file()
+                    and (REPO_ROOT / "pt" / "respostas" / d_entry.name / "index.html").is_file()
+                ):
+                    allowed_pt_pilot_canonicals.update(
+                        {
+                            f"{SITE_URL}/answers/{d_entry.name}/",
+                            f"{SITE_URL}/es/respuestas/{d_entry.name}/",
+                            f"{SITE_URL}/pt/respostas/{d_entry.name}/",
+                        }
+                    )
         canon_re = re.compile(r'<link\s+rel="canonical"\s+href="([^"]+)"')
         hreflang_re = re.compile(r'<link\s+rel="alternate"\s+hreflang="([^"]+)"\s+href="([^"]+)"')
         switcher_re = re.compile(r'<div\b[^>]*\bid="lang-switcher"[^>]*>(.*?)</div>', re.DOTALL)
