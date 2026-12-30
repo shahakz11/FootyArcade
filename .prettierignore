@@ -2,6 +2,8 @@
 node_modules/
 video_engine/node_modules/
 mcp_servers/social_video_mcp/node_modules/
+workers/push-reminders/node_modules/
+.wrangler/
 video_engine/out/
 video_engine/build/
 dist/
@@ -30,6 +32,7 @@ mockups/
 package-lock.json
 video_engine/package-lock.json
 mcp_servers/social_video_mcp/package-lock.json
+workers/push-reminders/package-lock.json
 all_players.json
 all_clubs.json
 historical_careers.json

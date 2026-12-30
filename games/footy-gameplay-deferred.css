@@ -52,7 +52,7 @@
   color: var(--fa-text-strong);
 }
 .fa-dropdown-row .fa-row-badge {
-  font: 0.625rem monospace;
+  font: 0.625rem var(--fa-font-mono);
   color: var(--fa-dropdown-badge-text);
   background: var(--fa-dropdown-badge-bg);
   padding: 2px 8px;

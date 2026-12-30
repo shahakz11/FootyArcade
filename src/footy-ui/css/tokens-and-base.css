@@ -173,7 +173,8 @@
   --fa-input-border-resting: #64748b;
   --fa-text-muted: #475569;
   --fa-text-placeholder: #475569;
-  --fa-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --fa-font-mono: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', system-ui, sans-serif;
+  --fa-font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --fa-font-display: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   --fa-text-locked: #475569;
   --fa-text-geo-meta: #475569;
