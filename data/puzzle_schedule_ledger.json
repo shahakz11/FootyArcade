@@ -4051,7 +4051,7 @@
       "teammates": 209,
       "passport_fc": 230,
       "player_chain": 249,
-      "anyone_but": 320,
+      "anyone_but": 259,
       "this_and_that": 294,
       "more_or_less": 85
     },
@@ -4484,9 +4484,9 @@
       "teammates": 171,
       "passport_fc": 220,
       "player_chain": 34,
-      "anyone_but": 259,
+      "anyone_but": 320,
       "this_and_that": 231,
-      "more_or_less": 228
+      "more_or_less": 222
     },
     "matchday_context": {
       "clash_name": "Atalanta vs Udinese",
@@ -4525,7 +4525,7 @@
       "linem_up": 56,
       "transfer_destination": 186,
       "played_with": 252,
-      "teammates": 204,
+      "teammates": 252,
       "passport_fc": 241,
       "player_chain": 136,
       "anyone_but": 132,
@@ -4620,7 +4620,7 @@
       "player_chain": 196,
       "anyone_but": 278,
       "this_and_that": 86,
-      "more_or_less": 195
+      "more_or_less": 78
     },
     "matchday_context": null
   },
@@ -4728,7 +4728,7 @@
       "player_chain": 208,
       "anyone_but": 292,
       "this_and_that": 101,
-      "more_or_less": 103
+      "more_or_less": 211
     },
     "matchday_context": {
       "clash_name": "AFC Asian Cup 2027 Semi-Finals",
@@ -4848,7 +4848,7 @@
       "player_chain": 211,
       "anyone_but": 295,
       "this_and_that": 102,
-      "more_or_less": 215
+      "more_or_less": 134
     },
     "matchday_context": null
   },
@@ -4896,7 +4896,7 @@
       "player_chain": 163,
       "anyone_but": 118,
       "this_and_that": 67,
-      "more_or_less": 94
+      "more_or_less": 77
     },
     "matchday_context": {
       "clash_name": "Manchester United vs Chelsea",
@@ -5003,7 +5003,7 @@
       "player_chain": 337,
       "anyone_but": 109,
       "this_and_that": 240,
-      "more_or_less": 264
+      "more_or_less": 33
     },
     "matchday_context": {
       "clash_name": "Holstein Kiel vs Stuttgart",
@@ -5040,7 +5040,7 @@
       "teammates": 274,
       "passport_fc": 141,
       "player_chain": 185,
-      "anyone_but": 205,
+      "anyone_but": 235,
       "this_and_that": 183,
       "more_or_less": 156
     },
@@ -5085,7 +5085,7 @@
       "player_chain": 346,
       "anyone_but": 203,
       "this_and_that": 180,
-      "more_or_less": 139
+      "more_or_less": 195
     },
     "matchday_context": null
   },
@@ -5270,7 +5270,7 @@
       "player_chain": 251,
       "anyone_but": 116,
       "this_and_that": 261,
-      "more_or_less": 24
+      "more_or_less": 57
     },
     "matchday_context": {
       "clash_name": "Cruzeiro vs Fluminense",
@@ -5409,7 +5409,7 @@
       "player_chain": 150,
       "anyone_but": 228,
       "this_and_that": 105,
-      "more_or_less": 157
+      "more_or_less": 130
     },
     "matchday_context": {
       "clash_name": "Valencian Community Derby",
@@ -5515,7 +5515,7 @@
       "played_with": 181,
       "teammates": 153,
       "player_chain": 21,
-      "anyone_but": 143,
+      "anyone_but": 205,
       "this_and_that": 200,
       "more_or_less": 210
     },
@@ -5534,7 +5534,7 @@
       "player_chain": 183,
       "anyone_but": 62,
       "this_and_that": 115,
-      "more_or_less": 33
+      "more_or_less": 31
     },
     "matchday_context": {
       "clash_name": "UEFA Conference League Knockout Play-offs",
@@ -5576,7 +5576,7 @@
       "played_with": 183,
       "teammates": 154,
       "player_chain": 39,
-      "anyone_but": 207,
+      "anyone_but": 143,
       "this_and_that": 61,
       "more_or_less": 128
     },
@@ -5639,7 +5639,7 @@
       "player_chain": 306,
       "anyone_but": 304,
       "this_and_that": 57,
-      "more_or_less": 41
+      "more_or_less": 72
     },
     "matchday_context": {
       "clash_name": "Real Madrid vs Valencia",
@@ -5682,7 +5682,7 @@
       "played_with": 184,
       "teammates": 158,
       "player_chain": 299,
-      "anyone_but": 192,
+      "anyone_but": 184,
       "this_and_that": 94,
       "more_or_less": 132
     },
@@ -5701,7 +5701,7 @@
       "player_chain": 69,
       "anyone_but": 253,
       "this_and_that": 205,
-      "more_or_less": 45
+      "more_or_less": 142
     },
     "matchday_context": null
   },
@@ -5763,7 +5763,7 @@
       "player_chain": 331,
       "anyone_but": 160,
       "this_and_that": 258,
-      "more_or_less": 61
+      "more_or_less": 45
     },
     "matchday_context": null
   },
@@ -5780,7 +5780,7 @@
       "player_chain": 73,
       "anyone_but": 257,
       "this_and_that": 169,
-      "more_or_less": 134
+      "more_or_less": 61
     },
     "matchday_context": null
   },
@@ -5797,7 +5797,7 @@
       "player_chain": 176,
       "anyone_but": 73,
       "this_and_that": 104,
-      "more_or_less": 77
+      "more_or_less": 215
     },
     "matchday_context": {
       "clash_name": "Der Klassiker",
@@ -5951,7 +5951,7 @@
       "player_chain": 19,
       "anyone_but": 117,
       "this_and_that": 239,
-      "more_or_less": 86
+      "more_or_less": 47
     },
     "matchday_context": {
       "clash_name": "Clássico dos Milhões",
@@ -6052,7 +6052,7 @@
       "player_chain": 194,
       "anyone_but": 260,
       "this_and_that": 167,
-      "more_or_less": 57
+      "more_or_less": 29
     },
     "matchday_context": {
       "clash_name": "Marseille vs AS Monaco",
@@ -6155,9 +6155,9 @@
       "teammates": 246,
       "passport_fc": 276,
       "player_chain": 236,
-      "anyone_but": 184,
+      "anyone_but": 188,
       "this_and_that": 159,
-      "more_or_less": 39
+      "more_or_less": 41
     },
     "matchday_context": {
       "clash_name": "UEFA Champions League Round of 16 (2nd Leg)",
@@ -6263,7 +6263,7 @@
       "player_chain": 223,
       "anyone_but": 177,
       "this_and_that": 76,
-      "more_or_less": 177
+      "more_or_less": 109
     },
     "matchday_context": null
   },
@@ -6368,9 +6368,9 @@
       "played_with": 209,
       "teammates": 184,
       "player_chain": 92,
-      "anyone_but": 255,
+      "anyone_but": 192,
       "this_and_that": 312,
-      "more_or_less": 29
+      "more_or_less": 129
     },
     "matchday_context": null
   },
@@ -6385,9 +6385,9 @@
       "played_with": 210,
       "teammates": 187,
       "player_chain": 213,
-      "anyone_but": 72,
+      "anyone_but": 255,
       "this_and_that": 323,
-      "more_or_less": 36
+      "more_or_less": 58
     },
     "matchday_context": null
   },
@@ -6402,9 +6402,9 @@
       "played_with": 212,
       "teammates": 197,
       "player_chain": 333,
-      "anyone_but": 223,
+      "anyone_but": 72,
       "this_and_that": 8,
-      "more_or_less": 58
+      "more_or_less": 86
     },
     "matchday_context": null
   },
@@ -6419,7 +6419,7 @@
       "teammates": 16,
       "passport_fc": 303,
       "player_chain": 138,
-      "anyone_but": 93,
+      "anyone_but": 122,
       "this_and_that": 88,
       "more_or_less": 53
     },
@@ -6462,11 +6462,11 @@
       "linem_up": 157,
       "transfer_destination": 221,
       "played_with": 215,
-      "teammates": 216,
+      "teammates": 204,
       "player_chain": 195,
       "anyone_but": 42,
       "this_and_that": 356,
-      "more_or_less": 62
+      "more_or_less": 92
     },
     "matchday_context": null
   },
@@ -6479,11 +6479,11 @@
       "linem_up": 159,
       "transfer_destination": 232,
       "played_with": 216,
-      "teammates": 219,
+      "teammates": 212,
       "player_chain": 266,
-      "anyone_but": 107,
+      "anyone_but": 223,
       "this_and_that": 33,
-      "more_or_less": 92
+      "more_or_less": 94
     },
     "matchday_context": null
   },
@@ -6495,12 +6495,12 @@
       "linem_up": 212,
       "transfer_destination": 159,
       "played_with": 94,
-      "teammates": 35,
+      "teammates": 11,
       "passport_fc": 297,
       "player_chain": 149,
       "anyone_but": 137,
       "this_and_that": 227,
-      "more_or_less": 31
+      "more_or_less": 32
     },
     "matchday_context": {
       "clash_name": "France vs Croatia",
@@ -6541,9 +6541,9 @@
       "linem_up": 161,
       "transfer_destination": 283,
       "played_with": 220,
-      "teammates": 15,
+      "teammates": 214,
       "player_chain": 283,
-      "anyone_but": 221,
+      "anyone_but": 107,
       "this_and_that": 326,
       "more_or_less": 217
     },
@@ -6558,11 +6558,11 @@
       "linem_up": 172,
       "transfer_destination": 236,
       "played_with": 223,
-      "teammates": 17,
+      "teammates": 216,
       "player_chain": 322,
-      "anyone_but": 158,
+      "anyone_but": 221,
       "this_and_that": 41,
-      "more_or_less": 211
+      "more_or_less": 66
     },
     "matchday_context": null
   },
@@ -6610,11 +6610,11 @@
       "linem_up": 176,
       "transfer_destination": 235,
       "played_with": 229,
-      "teammates": 21,
+      "teammates": 219,
       "player_chain": 242,
-      "anyone_but": 189,
+      "anyone_but": 158,
       "this_and_that": 187,
-      "more_or_less": 190
+      "more_or_less": 201
     },
     "matchday_context": null
   },
@@ -6627,11 +6627,11 @@
       "linem_up": 189,
       "transfer_destination": 298,
       "played_with": 232,
-      "teammates": 22,
+      "teammates": 15,
       "player_chain": 312,
-      "anyone_but": 233,
+      "anyone_but": 189,
       "this_and_that": 190,
-      "more_or_less": 87
+      "more_or_less": 203
     },
     "matchday_context": null
   },
@@ -6648,7 +6648,7 @@
       "player_chain": 96,
       "anyone_but": 329,
       "this_and_that": 166,
-      "more_or_less": 281
+      "more_or_less": 253
     },
     "matchday_context": {
       "clash_name": "Eintracht Frankfurt vs Stuttgart",
@@ -6692,7 +6692,7 @@
       "player_chain": 146,
       "anyone_but": 76,
       "this_and_that": 112,
-      "more_or_less": 231
+      "more_or_less": 175
     },
     "matchday_context": {
       "clash_name": "Derby della Mole",
@@ -6734,11 +6734,11 @@
       "linem_up": 190,
       "transfer_destination": 161,
       "played_with": 236,
-      "teammates": 23,
+      "teammates": 17,
       "player_chain": 348,
       "anyone_but": 55,
       "this_and_that": 66,
-      "more_or_less": 345
+      "more_or_less": 146
     },
     "matchday_context": null
   },
@@ -6755,7 +6755,7 @@
       "player_chain": 293,
       "anyone_but": 197,
       "this_and_that": 196,
-      "more_or_less": 35
+      "more_or_less": 74
     },
     "matchday_context": {
       "clash_name": "UEFA Champions League Quarter-Finals",
@@ -6796,11 +6796,11 @@
       "linem_up": 192,
       "transfer_destination": 162,
       "played_with": 237,
-      "teammates": 30,
+      "teammates": 21,
       "player_chain": 160,
       "anyone_but": 169,
       "this_and_that": 97,
-      "more_or_less": 105
+      "more_or_less": 225
     },
     "matchday_context": null
   },
@@ -6811,7 +6811,7 @@
       "top_scorers": 24,
       "linem_up": 92,
       "transfer_destination": 183,
-      "played_with": 275,
+      "played_with": 240,
       "teammates": 173,
       "passport_fc": 315,
       "player_chain": 284,
@@ -6861,7 +6861,7 @@
       "player_chain": 190,
       "anyone_but": 289,
       "this_and_that": 236,
-      "more_or_less": 106
+      "more_or_less": 188
     },
     "matchday_context": null
   },
@@ -6878,7 +6878,7 @@
       "player_chain": 142,
       "anyone_but": 59,
       "this_and_that": 103,
-      "more_or_less": 52
+      "more_or_less": 39
     },
     "matchday_context": {
       "clash_name": "West London Derby",
@@ -6923,7 +6923,7 @@
       "player_chain": 192,
       "anyone_but": 277,
       "this_and_that": 7,
-      "more_or_less": 221
+      "more_or_less": 302
     },
     "matchday_context": {
       "clash_name": "Villarreal vs Athletic Club",
@@ -6961,12 +6961,12 @@
       "top_scorers": 229,
       "linem_up": 194,
       "transfer_destination": 270,
-      "played_with": 240,
+      "played_with": 244,
       "teammates": 34,
       "player_chain": 263,
       "anyone_but": 153,
       "this_and_that": 53,
-      "more_or_less": 184
+      "more_or_less": 219
     },
     "matchday_context": null
   },
@@ -6981,9 +6981,9 @@
       "teammates": 12,
       "passport_fc": 291,
       "player_chain": 268,
-      "anyone_but": 188,
+      "anyone_but": 204,
       "this_and_that": 304,
-      "more_or_less": 89
+      "more_or_less": 35
     },
     "matchday_context": {
       "clash_name": "UEFA Champions League Quarter-Finals (2nd Leg)",
@@ -7023,12 +7023,12 @@
       "top_scorers": 230,
       "linem_up": 196,
       "transfer_destination": 224,
-      "played_with": 244,
+      "played_with": 249,
       "teammates": 36,
       "player_chain": 290,
       "anyone_but": 166,
       "this_and_that": 162,
-      "more_or_less": 175
+      "more_or_less": 42
     },
     "matchday_context": null
   },
@@ -7045,7 +7045,7 @@
       "player_chain": 276,
       "anyone_but": 164,
       "this_and_that": 320,
-      "more_or_less": 42
+      "more_or_less": 104
     },
     "matchday_context": {
       "clash_name": "UEFA Conference League Quarter-Finals",
@@ -7084,12 +7084,12 @@
       "top_scorers": 231,
       "linem_up": 204,
       "transfer_destination": 300,
-      "played_with": 247,
+      "played_with": 253,
       "teammates": 37,
       "player_chain": 250,
       "anyone_but": 232,
       "this_and_that": 308,
-      "more_or_less": 125
+      "more_or_less": 153
     },
     "matchday_context": null
   },
@@ -7151,7 +7151,7 @@
       "player_chain": 300,
       "anyone_but": 322,
       "this_and_that": 244,
-      "more_or_less": 72
+      "more_or_less": 96
     },
     "matchday_context": {
       "clash_name": "Derby della Capitale",
@@ -7192,12 +7192,12 @@
       "top_scorers": 232,
       "linem_up": 205,
       "transfer_destination": 358,
-      "played_with": 249,
+      "played_with": 254,
       "teammates": 42,
       "player_chain": 218,
       "anyone_but": 139,
       "this_and_that": 116,
-      "more_or_less": 153
+      "more_or_less": 125
     },
     "matchday_context": null
   },
@@ -7209,7 +7209,7 @@
       "top_scorers": 233,
       "linem_up": 206,
       "transfer_destination": 329,
-      "played_with": 253,
+      "played_with": 255,
       "teammates": 47,
       "player_chain": 328,
       "anyone_but": 243,
@@ -7270,8 +7270,8 @@
       "top_scorers": 234,
       "linem_up": 207,
       "transfer_destination": 356,
-      "played_with": 254,
-      "teammates": 48,
+      "played_with": 259,
+      "teammates": 51,
       "player_chain": 182,
       "anyone_but": 312,
       "this_and_that": 68,
@@ -7287,12 +7287,12 @@
       "top_scorers": 236,
       "linem_up": 208,
       "transfer_destination": 262,
-      "played_with": 257,
-      "teammates": 51,
+      "played_with": 263,
+      "teammates": 53,
       "player_chain": 207,
       "anyone_but": 168,
       "this_and_that": 44,
-      "more_or_less": 204
+      "more_or_less": 160
     },
     "matchday_context": null
   },
@@ -7307,9 +7307,9 @@
       "teammates": 81,
       "passport_fc": 180,
       "player_chain": 234,
-      "anyone_but": 238,
+      "anyone_but": 233,
       "this_and_that": 206,
-      "more_or_less": 121
+      "more_or_less": 52
     },
     "matchday_context": {
       "clash_name": "Lille vs AS Monaco",
@@ -7354,7 +7354,7 @@
       "player_chain": 295,
       "anyone_but": 211,
       "this_and_that": 72,
-      "more_or_less": 104
+      "more_or_less": 232
     },
     "matchday_context": {
       "clash_name": "Juventus vs Fiorentina",
@@ -7394,11 +7394,11 @@
       "linem_up": 209,
       "transfer_destination": 17,
       "played_with": 267,
-      "teammates": 53,
+      "teammates": 55,
       "player_chain": 286,
       "anyone_but": 217,
       "this_and_that": 95,
-      "more_or_less": 225
+      "more_or_less": 169
     },
     "matchday_context": null
   },
@@ -7410,12 +7410,12 @@
       "linem_up": 83,
       "transfer_destination": 31,
       "played_with": 243,
-      "teammates": 93,
+      "teammates": 31,
       "passport_fc": 294,
       "player_chain": 318,
       "anyone_but": 190,
       "this_and_that": 12,
-      "more_or_less": 32
+      "more_or_less": 22
     },
     "matchday_context": {
       "clash_name": "UEFA Champions League Semi-Finals",
@@ -7456,11 +7456,11 @@
       "linem_up": 211,
       "transfer_destination": 22,
       "played_with": 271,
-      "teammates": 55,
+      "teammates": 58,
       "player_chain": 341,
       "anyone_but": 222,
       "this_and_that": 144,
-      "more_or_less": 84
+      "more_or_less": 193
     },
     "matchday_context": null
   },
@@ -7471,7 +7471,7 @@
       "top_scorers": 25,
       "linem_up": 79,
       "transfer_destination": 206,
-      "played_with": 364,
+      "played_with": 307,
       "teammates": 201,
       "passport_fc": 266,
       "player_chain": 313,
@@ -7518,11 +7518,11 @@
       "linem_up": 214,
       "transfer_destination": 110,
       "played_with": 279,
-      "teammates": 58,
+      "teammates": 64,
       "player_chain": 303,
       "anyone_but": 244,
       "this_and_that": 339,
-      "more_or_less": 169
+      "more_or_less": 208
     },
     "matchday_context": null
   },
@@ -7533,13 +7533,13 @@
       "top_scorers": 106,
       "linem_up": 191,
       "transfer_destination": 24,
-      "played_with": 12,
+      "played_with": 275,
       "teammates": 88,
       "passport_fc": 268,
       "player_chain": 144,
       "anyone_but": 94,
       "this_and_that": 138,
-      "more_or_less": 59
+      "more_or_less": 24
     },
     "matchday_context": {
       "clash_name": "Chelsea vs Liverpool",
@@ -7585,7 +7585,7 @@
       "player_chain": 274,
       "anyone_but": 172,
       "this_and_that": 229,
-      "more_or_less": 44
+      "more_or_less": 331
     },
     "matchday_context": {
       "clash_name": "Basque Derby",
@@ -7628,11 +7628,11 @@
       "linem_up": 216,
       "transfer_destination": 64,
       "played_with": 286,
-      "teammates": 64,
+      "teammates": 66,
       "player_chain": 114,
       "anyone_but": 174,
       "this_and_that": 189,
-      "more_or_less": 109
+      "more_or_less": 212
     },
     "matchday_context": null
   },
@@ -7643,13 +7643,13 @@
       "top_scorers": 119,
       "linem_up": 168,
       "transfer_destination": 48,
-      "played_with": 289,
-      "teammates": 77,
+      "played_with": 288,
+      "teammates": 92,
       "passport_fc": 293,
       "player_chain": 11,
-      "anyone_but": 204,
+      "anyone_but": 218,
       "this_and_that": 341,
-      "more_or_less": 65
+      "more_or_less": 269
     },
     "matchday_context": {
       "clash_name": "UEFA Champions League Semi-Finals (2nd Leg)",
@@ -7689,11 +7689,11 @@
       "linem_up": 224,
       "transfer_destination": 294,
       "played_with": 287,
-      "teammates": 66,
+      "teammates": 67,
       "player_chain": 275,
       "anyone_but": 264,
       "this_and_that": 195,
-      "more_or_less": 22
+      "more_or_less": 103
     },
     "matchday_context": null
   },
@@ -7705,12 +7705,12 @@
       "linem_up": 222,
       "transfer_destination": 6,
       "played_with": 349,
-      "teammates": 214,
+      "teammates": 213,
       "passport_fc": 314,
       "player_chain": 350,
       "anyone_but": 173,
       "this_and_that": 123,
-      "more_or_less": 80
+      "more_or_less": 170
     },
     "matchday_context": {
       "clash_name": "UEFA Conference League Semi-Finals",
@@ -7750,12 +7750,12 @@
       "top_scorers": 244,
       "linem_up": 226,
       "transfer_destination": 343,
-      "played_with": 288,
-      "teammates": 67,
+      "played_with": 289,
+      "teammates": 68,
       "player_chain": 46,
-      "anyone_but": 96,
+      "anyone_but": 226,
       "this_and_that": 273,
-      "more_or_less": 205
+      "more_or_less": 182
     },
     "matchday_context": null
   },
@@ -7772,7 +7772,7 @@
       "player_chain": 154,
       "anyone_but": 91,
       "this_and_that": 93,
-      "more_or_less": 230
+      "more_or_less": 313
     },
     "matchday_context": {
       "clash_name": "Liverpool vs Manchester City",
@@ -7813,12 +7813,12 @@
       "linem_up": 31,
       "transfer_destination": 258,
       "played_with": 303,
-      "teammates": 155,
+      "teammates": 77,
       "passport_fc": 148,
       "player_chain": 1,
       "anyone_but": 74,
       "this_and_that": 174,
-      "more_or_less": 122
+      "more_or_less": 76
     },
     "matchday_context": {
       "clash_name": "El Clásico",
@@ -7862,9 +7862,9 @@
       "played_with": 290,
       "teammates": 73,
       "player_chain": 198,
-      "anyone_but": 104,
+      "anyone_but": 231,
       "this_and_that": 83,
-      "more_or_less": 146
+      "more_or_less": 137
     },
     "matchday_context": null
   },
@@ -7877,11 +7877,11 @@
       "linem_up": 229,
       "transfer_destination": 256,
       "played_with": 291,
-      "teammates": 80,
+      "teammates": 83,
       "player_chain": 4,
-      "anyone_but": 110,
+      "anyone_but": 75,
       "this_and_that": 90,
-      "more_or_less": 170
+      "more_or_less": 79
     },
     "matchday_context": null
   },
@@ -7896,9 +7896,9 @@
       "teammates": 100,
       "passport_fc": 335,
       "player_chain": 309,
-      "anyone_but": 240,
+      "anyone_but": 207,
       "this_and_that": 20,
-      "more_or_less": 76
+      "more_or_less": 115
     },
     "matchday_context": {
       "clash_name": "Coppa Italia Final (Rome)",
@@ -7938,11 +7938,11 @@
       "linem_up": 231,
       "transfer_destination": 289,
       "played_with": 294,
-      "teammates": 83,
+      "teammates": 90,
       "player_chain": 201,
-      "anyone_but": 178,
+      "anyone_but": 104,
       "this_and_that": 137,
-      "more_or_less": 201
+      "more_or_less": 106
     },
     "matchday_context": null
   },
@@ -7955,11 +7955,11 @@
       "linem_up": 233,
       "transfer_destination": 291,
       "played_with": 298,
-      "teammates": 90,
+      "teammates": 93,
       "player_chain": 239,
-      "anyone_but": 218,
+      "anyone_but": 110,
       "this_and_that": 146,
-      "more_or_less": 137
+      "more_or_less": 139
     },
     "matchday_context": null
   },
@@ -7976,7 +7976,7 @@
       "player_chain": 226,
       "anyone_but": 229,
       "this_and_that": 313,
-      "more_or_less": 47
+      "more_or_less": 93
     },
     "matchday_context": {
       "clash_name": "Aston Villa vs Newcastle United",
@@ -8021,7 +8021,7 @@
       "player_chain": 40,
       "anyone_but": 220,
       "this_and_that": 114,
-      "more_or_less": 96
+      "more_or_less": 108
     },
     "matchday_context": {
       "clash_name": "Derby d'Italia",
@@ -8066,9 +8066,9 @@
       "played_with": 90,
       "teammates": 95,
       "player_chain": 248,
-      "anyone_but": 231,
+      "anyone_but": 149,
       "this_and_that": 152,
-      "more_or_less": 167
+      "more_or_less": 62
     },
     "matchday_context": null
   },
@@ -8083,9 +8083,9 @@
       "played_with": 91,
       "teammates": 97,
       "player_chain": 261,
-      "anyone_but": 234,
+      "anyone_but": 178,
       "this_and_that": 170,
-      "more_or_less": 186
+      "more_or_less": 136
     },
     "matchday_context": null
   },
@@ -8100,9 +8100,9 @@
       "played_with": 92,
       "teammates": 101,
       "player_chain": 347,
-      "anyone_but": 251,
+      "anyone_but": 187,
       "this_and_that": 176,
-      "more_or_less": 163
+      "more_or_less": 199
     },
     "matchday_context": null
   },
@@ -8115,11 +8115,11 @@
       "linem_up": 38,
       "transfer_destination": 215,
       "played_with": 99,
-      "teammates": 127,
+      "teammates": 102,
       "player_chain": 177,
-      "anyone_but": 254,
+      "anyone_but": 202,
       "this_and_that": 177,
-      "more_or_less": 181
+      "more_or_less": 204
     },
     "matchday_context": null
   },
@@ -8132,11 +8132,11 @@
       "linem_up": 72,
       "transfer_destination": 237,
       "played_with": 109,
-      "teammates": 129,
+      "teammates": 127,
       "player_chain": 202,
-      "anyone_but": 261,
+      "anyone_but": 254,
       "this_and_that": 209,
-      "more_or_less": 99
+      "more_or_less": 36
     },
     "matchday_context": null
   },
@@ -8151,7 +8151,7 @@
       "teammates": 39,
       "passport_fc": 252,
       "player_chain": 189,
-      "anyone_but": 123,
+      "anyone_but": 88,
       "this_and_that": 134,
       "more_or_less": 69
     },
@@ -8196,7 +8196,7 @@
       "player_chain": 25,
       "anyone_but": 68,
       "this_and_that": 218,
-      "more_or_less": 108
+      "more_or_less": 154
     },
     "matchday_context": {
       "clash_name": "Atletico Madrid vs Athletic Club",
@@ -8237,11 +8237,11 @@
       "linem_up": 87,
       "transfer_destination": 239,
       "played_with": 113,
-      "teammates": 139,
+      "teammates": 128,
       "player_chain": 203,
-      "anyone_but": 75,
+      "anyone_but": 261,
       "this_and_that": 210,
-      "more_or_less": 172
+      "more_or_less": 49
     },
     "matchday_context": null
   },
@@ -8254,11 +8254,11 @@
       "linem_up": 93,
       "transfer_destination": 257,
       "played_with": 117,
-      "teammates": 145,
+      "teammates": 129,
       "player_chain": 229,
       "anyone_but": 86,
       "this_and_that": 213,
-      "more_or_less": 49
+      "more_or_less": 172
     },
     "matchday_context": null
   },
@@ -8269,13 +8269,13 @@
       "top_scorers": 31,
       "linem_up": 334,
       "transfer_destination": 273,
-      "played_with": 307,
+      "played_with": 351,
       "teammates": 303,
       "passport_fc": 195,
       "player_chain": 161,
-      "anyone_but": 210,
+      "anyone_but": 273,
       "this_and_that": 59,
-      "more_or_less": 102
+      "more_or_less": 65
     },
     "matchday_context": {
       "clash_name": "UEFA Europa League Final (Frankfurt)",
@@ -8316,9 +8316,9 @@
       "linem_up": 96,
       "transfer_destination": 269,
       "played_with": 120,
-      "teammates": 151,
+      "teammates": 139,
       "player_chain": 247,
-      "anyone_but": 88,
+      "anyone_but": 90,
       "this_and_that": 216,
       "more_or_less": 202
     },
@@ -8333,9 +8333,9 @@
       "linem_up": 104,
       "transfer_destination": 303,
       "played_with": 121,
-      "teammates": 163,
+      "teammates": 141,
       "player_chain": 265,
-      "anyone_but": 90,
+      "anyone_but": 96,
       "this_and_that": 220,
       "more_or_less": 111
     },
@@ -8393,7 +8393,7 @@
       "linem_up": 179,
       "transfer_destination": 265,
       "played_with": 59,
-      "teammates": 185,
+      "teammates": 145,
       "passport_fc": 143,
       "player_chain": 316,
       "anyone_but": 200,
@@ -8439,11 +8439,11 @@
       "linem_up": 107,
       "transfer_destination": 309,
       "played_with": 122,
-      "teammates": 174,
+      "teammates": 151,
       "player_chain": 279,
-      "anyone_but": 95,
+      "anyone_but": 102,
       "this_and_that": 222,
-      "more_or_less": 115
+      "more_or_less": 122
     },
     "matchday_context": null
   },
@@ -8455,12 +8455,12 @@
       "top_scorers": 260,
       "linem_up": 116,
       "transfer_destination": 324,
-      "played_with": 123,
-      "teammates": 178,
+      "played_with": 125,
+      "teammates": 163,
       "player_chain": 285,
-      "anyone_but": 98,
+      "anyone_but": 114,
       "this_and_that": 223,
-      "more_or_less": 117
+      "more_or_less": 140
     },
     "matchday_context": null
   },
@@ -8475,7 +8475,7 @@
       "teammates": 279,
       "passport_fc": 207,
       "player_chain": 141,
-      "anyone_but": 245,
+      "anyone_but": 234,
       "this_and_that": 259,
       "more_or_less": 43
     },
@@ -8517,12 +8517,12 @@
       "top_scorers": 261,
       "linem_up": 125,
       "transfer_destination": 325,
-      "played_with": 125,
-      "teammates": 181,
+      "played_with": 128,
+      "teammates": 167,
       "player_chain": 287,
-      "anyone_but": 114,
+      "anyone_but": 119,
       "this_and_that": 228,
-      "more_or_less": 140
+      "more_or_less": 143
     },
     "matchday_context": null
   },
@@ -8534,12 +8534,12 @@
       "top_scorers": 262,
       "linem_up": 137,
       "transfer_destination": 336,
-      "played_with": 128,
-      "teammates": 200,
+      "played_with": 130,
+      "teammates": 178,
       "player_chain": 291,
-      "anyone_but": 119,
+      "anyone_but": 128,
       "this_and_that": 237,
-      "more_or_less": 142
+      "more_or_less": 148
     },
     "matchday_context": null
   },
@@ -8550,13 +8550,13 @@
       "top_scorers": 142,
       "linem_up": 181,
       "transfer_destination": 210,
-      "played_with": 141,
-      "teammates": 92,
+      "played_with": 257,
+      "teammates": 288,
       "passport_fc": 259,
       "player_chain": 167,
       "anyone_but": 85,
       "this_and_that": 56,
-      "more_or_less": 74
+      "more_or_less": 75
     },
     "matchday_context": {
       "clash_name": "UEFA Champions League Final (Madrid)",
@@ -8596,12 +8596,12 @@
       "top_scorers": 263,
       "linem_up": 144,
       "transfer_destination": 338,
-      "played_with": 130,
-      "teammates": 206,
+      "played_with": 132,
+      "teammates": 181,
       "player_chain": 310,
-      "anyone_but": 122,
+      "anyone_but": 131,
       "this_and_that": 238,
-      "more_or_less": 173
+      "more_or_less": 261
     },
     "matchday_context": null
   },
@@ -8613,12 +8613,12 @@
       "top_scorers": 264,
       "linem_up": 146,
       "transfer_destination": 341,
-      "played_with": 132,
-      "teammates": 212,
+      "played_with": 137,
+      "teammates": 183,
       "player_chain": 314,
-      "anyone_but": 131,
+      "anyone_but": 133,
       "this_and_that": 245,
-      "more_or_less": 212
+      "more_or_less": 283
     },
     "matchday_context": null
   },
@@ -8629,13 +8629,13 @@
       "passport_fc": 358,
       "top_scorers": 265,
       "linem_up": 153,
-      "transfer_destination": 346,
-      "played_with": 137,
-      "teammates": 215,
+      "transfer_destination": 348,
+      "played_with": 147,
+      "teammates": 22,
       "player_chain": 315,
-      "anyone_but": 133,
+      "anyone_but": 134,
       "this_and_that": 262,
-      "more_or_less": 129
+      "more_or_less": 90
     },
     "matchday_context": null
   },
@@ -8645,14 +8645,14 @@
       "top_transfers": 307,
       "top_scorers": 266,
       "linem_up": 156,
-      "transfer_destination": 348,
-      "played_with": 144,
-      "teammates": 50,
+      "transfer_destination": 152,
+      "played_with": 156,
+      "teammates": 23,
       "passport_fc": 321,
       "player_chain": 317,
-      "anyone_but": 134,
+      "anyone_but": 135,
       "this_and_that": 75,
-      "more_or_less": 183
+      "more_or_less": 190
     },
     "matchday_context": {
       "clash_name": "UEFA Nations League 2027 Semi-Finals",
@@ -8677,13 +8677,13 @@
       "passport_fc": 325,
       "top_scorers": 267,
       "linem_up": 158,
-      "transfer_destination": 152,
-      "played_with": 145,
-      "teammates": 68,
+      "transfer_destination": 163,
+      "played_with": 247,
+      "teammates": 30,
       "player_chain": 344,
-      "anyone_but": 135,
+      "anyone_but": 136,
       "this_and_that": 79,
-      "more_or_less": 189
+      "more_or_less": 221
     },
     "matchday_context": null
   },
@@ -8700,7 +8700,7 @@
       "player_chain": 178,
       "anyone_but": 97,
       "this_and_that": 232,
-      "more_or_less": 56
+      "more_or_less": 59
     },
     "matchday_context": {
       "clash_name": "Spain vs England",
@@ -8739,13 +8739,13 @@
       "passport_fc": 326,
       "top_scorers": 268,
       "linem_up": 160,
-      "transfer_destination": 158,
-      "played_with": 146,
-      "teammates": 71,
+      "transfer_destination": 166,
+      "played_with": 258,
+      "teammates": 33,
       "player_chain": 140,
       "anyone_but": 138,
       "this_and_that": 87,
-      "more_or_less": 223
+      "more_or_less": 299
     },
     "matchday_context": null
   },
@@ -8755,14 +8755,14 @@
       "top_transfers": 142,
       "top_scorers": 269,
       "linem_up": 165,
-      "transfer_destination": 163,
-      "played_with": 147,
-      "teammates": 75,
+      "transfer_destination": 184,
+      "played_with": 280,
+      "teammates": 44,
       "passport_fc": 248,
       "player_chain": 168,
-      "anyone_but": 142,
+      "anyone_but": 140,
       "this_and_that": 89,
-      "more_or_less": 295
+      "more_or_less": 284
     },
     "matchday_context": {
       "clash_name": "UEFA Nations League 2027 Final",
@@ -8793,7 +8793,7 @@
       "player_chain": 184,
       "anyone_but": 199,
       "this_and_that": 247,
-      "more_or_less": 66
+      "more_or_less": 68
     },
     "matchday_context": {
       "clash_name": "France vs Italy",
@@ -8836,9 +8836,9 @@
       "teammates": 270,
       "passport_fc": 202,
       "player_chain": 173,
-      "anyone_but": 148,
+      "anyone_but": 142,
       "this_and_that": 98,
-      "more_or_less": 101
+      "more_or_less": 87
     },
     "matchday_context": {
       "clash_name": "United States vs Canada",
@@ -8873,13 +8873,13 @@
       "top_scorers": 271,
       "linem_up": 171,
       "transfer_destination": 62,
-      "played_with": 149,
-      "teammates": 85,
+      "played_with": 282,
+      "teammates": 48,
       "passport_fc": 184,
       "player_chain": 2,
-      "anyone_but": 196,
+      "anyone_but": 123,
       "this_and_that": 109,
-      "more_or_less": 353
+      "more_or_less": 207
     },
     "matchday_context": {
       "clash_name": "Atlético-MG vs Flamengo",
@@ -8911,13 +8911,13 @@
       "passport_fc": 191,
       "top_scorers": 272,
       "linem_up": 185,
-      "transfer_destination": 164,
-      "played_with": 158,
-      "teammates": 87,
+      "transfer_destination": 189,
+      "played_with": 283,
+      "teammates": 49,
       "player_chain": 174,
-      "anyone_but": 149,
+      "anyone_but": 148,
       "this_and_that": 110,
-      "more_or_less": 79
+      "more_or_less": 89
     },
     "matchday_context": null
   },
@@ -8928,13 +8928,13 @@
       "top_scorers": 156,
       "linem_up": 139,
       "transfer_destination": 116,
-      "played_with": 176,
-      "teammates": 89,
+      "played_with": 292,
+      "teammates": 38,
       "passport_fc": 218,
       "player_chain": 233,
       "anyone_but": 288,
       "this_and_that": 91,
-      "more_or_less": 245
+      "more_or_less": 145
     },
     "matchday_context": {
       "clash_name": "Mexico vs Costa Rica",
@@ -8955,6 +8955,7 @@
         "top_scorers",
         "linem_up",
         "transfer_destination",
+        "teammates",
         "passport_fc",
         "player_chain",
         "anyone_but",
@@ -9020,7 +9021,7 @@
       "player_chain": 50,
       "anyone_but": 330,
       "this_and_that": 330,
-      "more_or_less": 160
+      "more_or_less": 102
     },
     "matchday_context": {
       "clash_name": "Egypt vs Nigeria",
@@ -9058,13 +9059,13 @@
       "passport_fc": 216,
       "top_scorers": 274,
       "linem_up": 197,
-      "transfer_destination": 166,
-      "played_with": 188,
-      "teammates": 91,
+      "transfer_destination": 191,
+      "played_with": 297,
+      "teammates": 50,
       "player_chain": 179,
       "anyone_but": 156,
       "this_and_that": 121,
-      "more_or_less": 93
+      "more_or_less": 99
     },
     "matchday_context": null
   },
@@ -9074,14 +9075,14 @@
       "top_transfers": 146,
       "top_scorers": 275,
       "linem_up": 199,
-      "transfer_destination": 181,
-      "played_with": 190,
-      "teammates": 94,
+      "transfer_destination": 196,
+      "played_with": 299,
+      "teammates": 54,
       "passport_fc": 217,
-      "player_chain": 191,
+      "player_chain": 180,
       "anyone_but": 157,
       "this_and_that": 125,
-      "more_or_less": 107
+      "more_or_less": 105
     },
     "matchday_context": {
       "clash_name": "CONCACAF Gold Cup 2027 Group Stage Matchday 2",
@@ -9112,7 +9113,7 @@
       "player_chain": 297,
       "anyone_but": 109,
       "this_and_that": 61,
-      "more_or_less": 133
+      "more_or_less": 192
     },
     "matchday_context": {
       "clash_name": "Ivory Coast vs Cameroon",
@@ -9193,13 +9194,13 @@
       "passport_fc": 260,
       "top_scorers": 277,
       "linem_up": 202,
-      "transfer_destination": 184,
-      "played_with": 195,
-      "teammates": 108,
-      "player_chain": 206,
+      "transfer_destination": 201,
+      "played_with": 301,
+      "teammates": 71,
+      "player_chain": 191,
       "anyone_but": 162,
       "this_and_that": 127,
-      "more_or_less": 136
+      "more_or_less": 152
     },
     "matchday_context": null
   },
@@ -9209,14 +9210,14 @@
       "top_transfers": 354,
       "top_scorers": 278,
       "linem_up": 223,
-      "transfer_destination": 189,
-      "played_with": 200,
-      "teammates": 109,
+      "transfer_destination": 204,
+      "played_with": 302,
+      "teammates": 75,
       "passport_fc": 221,
-      "player_chain": 224,
+      "player_chain": 206,
       "anyone_but": 171,
       "this_and_that": 135,
-      "more_or_less": 138
+      "more_or_less": 162
     },
     "matchday_context": {
       "clash_name": "CONCACAF Gold Cup 2027 Group Stage Deciders",
@@ -9327,13 +9328,13 @@
       "passport_fc": 224,
       "top_scorers": 279,
       "linem_up": 42,
-      "transfer_destination": 191,
-      "played_with": 201,
-      "teammates": 110,
-      "player_chain": 230,
+      "transfer_destination": 208,
+      "played_with": 96,
+      "teammates": 80,
+      "player_chain": 219,
       "anyone_but": 175,
       "this_and_that": 136,
-      "more_or_less": 145
+      "more_or_less": 163
     },
     "matchday_context": null
   },
@@ -9345,12 +9346,12 @@
       "linem_up": 182,
       "transfer_destination": 171,
       "played_with": 17,
-      "teammates": 133,
+      "teammates": 63,
       "passport_fc": 227,
       "player_chain": 340,
       "anyone_but": 176,
       "this_and_that": 234,
-      "more_or_less": 240
+      "more_or_less": 44
     },
     "matchday_context": {
       "clash_name": "Ivory Coast vs Mali",
@@ -9372,6 +9373,7 @@
         "linem_up",
         "transfer_destination",
         "played_with",
+        "teammates",
         "passport_fc",
         "player_chain",
         "this_and_that",
@@ -9386,13 +9388,13 @@
       "passport_fc": 278,
       "top_scorers": 281,
       "linem_up": 148,
-      "transfer_destination": 196,
-      "played_with": 211,
-      "teammates": 134,
-      "player_chain": 238,
+      "transfer_destination": 209,
+      "played_with": 104,
+      "teammates": 84,
+      "player_chain": 230,
       "anyone_but": 183,
       "this_and_that": 145,
-      "more_or_less": 151
+      "more_or_less": 167
     },
     "matchday_context": null
   },
@@ -9402,14 +9404,14 @@
       "top_transfers": 260,
       "top_scorers": 282,
       "linem_up": 152,
-      "transfer_destination": 201,
-      "played_with": 225,
-      "teammates": 136,
+      "transfer_destination": 211,
+      "played_with": 107,
+      "teammates": 89,
       "passport_fc": 279,
-      "player_chain": 241,
+      "player_chain": 238,
       "anyone_but": 198,
       "this_and_that": 147,
-      "more_or_less": 152
+      "more_or_less": 168
     },
     "matchday_context": {
       "clash_name": "CONCACAF Gold Cup 2027 Quarter-Finals",
@@ -9434,13 +9436,13 @@
       "passport_fc": 233,
       "top_scorers": 283,
       "linem_up": 163,
-      "transfer_destination": 204,
-      "played_with": 226,
-      "teammates": 140,
+      "transfer_destination": 212,
+      "played_with": 115,
+      "teammates": 91,
       "player_chain": 244,
       "anyone_but": 206,
       "this_and_that": 148,
-      "more_or_less": 155
+      "more_or_less": 173
     },
     "matchday_context": null
   },
@@ -9450,14 +9452,14 @@
       "top_transfers": 352,
       "top_scorers": 284,
       "linem_up": 169,
-      "transfer_destination": 208,
-      "played_with": 228,
-      "teammates": 167,
+      "transfer_destination": 217,
+      "played_with": 124,
+      "teammates": 108,
       "passport_fc": 206,
       "player_chain": 255,
       "anyone_but": 224,
       "this_and_that": 160,
-      "more_or_less": 162
+      "more_or_less": 179
     },
     "matchday_context": {
       "clash_name": "AFCON 2027 Round of 16",
@@ -9482,13 +9484,13 @@
       "passport_fc": 267,
       "top_scorers": 285,
       "linem_up": 230,
-      "transfer_destination": 209,
-      "played_with": 233,
-      "teammates": 176,
+      "transfer_destination": 227,
+      "played_with": 126,
+      "teammates": 109,
       "player_chain": 257,
       "anyone_but": 225,
       "this_and_that": 163,
-      "more_or_less": 164
+      "more_or_less": 180
     },
     "matchday_context": null
   },
@@ -9499,13 +9501,13 @@
       "passport_fc": 228,
       "top_scorers": 286,
       "linem_up": 241,
-      "transfer_destination": 211,
-      "played_with": 255,
-      "teammates": 177,
+      "transfer_destination": 233,
+      "played_with": 134,
+      "teammates": 133,
       "player_chain": 281,
       "anyone_but": 242,
       "this_and_that": 164,
-      "more_or_less": 168
+      "more_or_less": 181
     },
     "matchday_context": null
   },
@@ -9515,14 +9517,14 @@
       "top_transfers": 237,
       "top_scorers": 288,
       "linem_up": 91,
-      "transfer_destination": 212,
-      "played_with": 256,
-      "teammates": 180,
+      "transfer_destination": 234,
+      "played_with": 135,
+      "teammates": 140,
       "passport_fc": 181,
-      "player_chain": 301,
+      "player_chain": 319,
       "anyone_but": 246,
       "this_and_that": 168,
-      "more_or_less": 171
+      "more_or_less": 183
     },
     "matchday_context": {
       "clash_name": "CONCACAF Gold Cup 2027 Semi-Finals",
@@ -9547,13 +9549,13 @@
       "passport_fc": 196,
       "top_scorers": 289,
       "linem_up": 95,
-      "transfer_destination": 217,
-      "played_with": 258,
-      "teammates": 182,
-      "player_chain": 302,
+      "transfer_destination": 240,
+      "played_with": 141,
+      "teammates": 147,
+      "player_chain": 320,
       "anyone_but": 248,
       "this_and_that": 173,
-      "more_or_less": 178
+      "more_or_less": 186
     },
     "matchday_context": null
   },
@@ -9563,14 +9565,14 @@
       "top_transfers": 241,
       "top_scorers": 290,
       "linem_up": 114,
-      "transfer_destination": 227,
-      "played_with": 266,
-      "teammates": 190,
+      "transfer_destination": 243,
+      "played_with": 146,
+      "teammates": 169,
       "passport_fc": 251,
-      "player_chain": 311,
+      "player_chain": 324,
       "anyone_but": 256,
       "this_and_that": 178,
-      "more_or_less": 180
+      "more_or_less": 187
     },
     "matchday_context": {
       "clash_name": "AFCON 2027 Quarter-Finals",
@@ -9595,13 +9597,13 @@
       "passport_fc": 230,
       "top_scorers": 293,
       "linem_up": 124,
-      "transfer_destination": 233,
-      "played_with": 272,
-      "teammates": 196,
-      "player_chain": 319,
+      "transfer_destination": 244,
+      "played_with": 158,
+      "teammates": 174,
+      "player_chain": 336,
       "anyone_but": 78,
       "this_and_that": 194,
-      "more_or_less": 185
+      "more_or_less": 191
     },
     "matchday_context": null
   },
@@ -9611,14 +9613,14 @@
       "top_transfers": 271,
       "top_scorers": 294,
       "linem_up": 140,
-      "transfer_destination": 234,
-      "played_with": 273,
-      "teammates": 205,
+      "transfer_destination": 245,
+      "played_with": 176,
+      "teammates": 180,
       "passport_fc": 231,
-      "player_chain": 320,
+      "player_chain": 343,
       "anyone_but": 81,
       "this_and_that": 199,
-      "more_or_less": 188
+      "more_or_less": 206
     },
     "matchday_context": {
       "clash_name": "CONCACAF Gold Cup 2027 Final",
@@ -9643,13 +9645,13 @@
       "passport_fc": 105,
       "top_scorers": 295,
       "linem_up": 141,
-      "transfer_destination": 240,
-      "played_with": 282,
-      "teammates": 210,
-      "player_chain": 324,
-      "anyone_but": 83,
+      "transfer_destination": 246,
+      "played_with": 188,
+      "teammates": 182,
+      "player_chain": 345,
+      "anyone_but": 82,
       "this_and_that": 202,
-      "more_or_less": 199
+      "more_or_less": 91
     },
     "matchday_context": null
   },
@@ -9660,13 +9662,13 @@
       "passport_fc": 232,
       "top_scorers": 296,
       "linem_up": 150,
-      "transfer_destination": 243,
-      "played_with": 283,
-      "teammates": 213,
-      "player_chain": 336,
-      "anyone_but": 100,
+      "transfer_destination": 250,
+      "played_with": 194,
+      "teammates": 185,
+      "player_chain": 352,
+      "anyone_but": 83,
       "this_and_that": 208,
-      "more_or_less": 206
+      "more_or_less": 117
     },
     "matchday_context": null
   },
@@ -9676,14 +9678,14 @@
       "top_transfers": 286,
       "top_scorers": 297,
       "linem_up": 177,
-      "transfer_destination": 244,
-      "played_with": 292,
-      "teammates": 11,
+      "transfer_destination": 255,
+      "played_with": 211,
+      "teammates": 190,
       "passport_fc": 234,
-      "player_chain": 343,
-      "anyone_but": 102,
+      "player_chain": 358,
+      "anyone_but": 100,
       "this_and_that": 214,
-      "more_or_less": 207
+      "more_or_less": 121
     },
     "matchday_context": {
       "clash_name": "AFCON 2027 Semi-Finals",
@@ -9708,13 +9710,13 @@
       "passport_fc": 347,
       "top_scorers": 298,
       "linem_up": 85,
-      "transfer_destination": 245,
-      "played_with": 293,
-      "teammates": 25,
-      "player_chain": 345,
+      "transfer_destination": 260,
+      "played_with": 213,
+      "teammates": 196,
+      "player_chain": 359,
       "anyone_but": 141,
       "this_and_that": 215,
-      "more_or_less": 208
+      "more_or_less": 127
     },
     "matchday_context": null
   },
@@ -9725,13 +9727,13 @@
       "passport_fc": 282,
       "top_scorers": 299,
       "linem_up": 170,
-      "transfer_destination": 246,
-      "played_with": 297,
-      "teammates": 31,
-      "player_chain": 352,
+      "transfer_destination": 261,
+      "played_with": 225,
+      "teammates": 205,
+      "player_chain": 360,
       "anyone_but": 144,
       "this_and_that": 224,
-      "more_or_less": 209
+      "more_or_less": 133
     },
     "matchday_context": null
   },
@@ -9741,14 +9743,14 @@
       "top_transfers": 243,
       "top_scorers": 300,
       "linem_up": 178,
-      "transfer_destination": 250,
-      "played_with": 299,
-      "teammates": 33,
+      "transfer_destination": 266,
+      "played_with": 226,
+      "teammates": 210,
       "passport_fc": 329,
-      "player_chain": 358,
+      "player_chain": 135,
       "anyone_but": 155,
       "this_and_that": 225,
-      "more_or_less": 222
+      "more_or_less": 138
     },
     "matchday_context": {
       "clash_name": "AFCON 2027 Final Weekend",
@@ -9773,13 +9775,13 @@
       "top_scorers": 301,
       "linem_up": 97,
       "transfer_destination": 11,
-      "played_with": 302,
-      "teammates": 38,
+      "played_with": 228,
+      "teammates": 218,
       "passport_fc": 214,
-      "player_chain": 124,
+      "player_chain": 292,
       "anyone_but": 66,
       "this_and_that": 226,
-      "more_or_less": 278
+      "more_or_less": 113
     },
     "matchday_context": {
       "clash_name": "River Plate vs San Lorenzo",
@@ -9811,13 +9813,13 @@
       "passport_fc": 219,
       "top_scorers": 302,
       "linem_up": 173,
-      "transfer_destination": 255,
-      "played_with": 96,
-      "teammates": 44,
-      "player_chain": 359,
+      "transfer_destination": 268,
+      "played_with": 233,
+      "teammates": 19,
+      "player_chain": 145,
       "anyone_but": 167,
       "this_and_that": 250,
-      "more_or_less": 78
+      "more_or_less": 149
     },
     "matchday_context": null
   },
@@ -9828,13 +9830,13 @@
       "passport_fc": 182,
       "top_scorers": 303,
       "linem_up": 234,
-      "transfer_destination": 260,
-      "played_with": 104,
-      "teammates": 54,
-      "player_chain": 135,
+      "transfer_destination": 274,
+      "played_with": 250,
+      "teammates": 25,
+      "player_chain": 148,
       "anyone_but": 213,
       "this_and_that": 251,
-      "more_or_less": 114
+      "more_or_less": 200
     },
     "matchday_context": null
   },
@@ -9845,13 +9847,13 @@
       "passport_fc": 212,
       "top_scorers": 304,
       "linem_up": 236,
-      "transfer_destination": 261,
-      "played_with": 107,
-      "teammates": 70,
-      "player_chain": 145,
-      "anyone_but": 82,
+      "transfer_destination": 276,
+      "played_with": 256,
+      "teammates": 45,
+      "player_chain": 237,
+      "anyone_but": 238,
       "this_and_that": 124,
-      "more_or_less": 127
+      "more_or_less": 223
     },
     "matchday_context": null
   },
@@ -9862,13 +9864,13 @@
       "passport_fc": 272,
       "top_scorers": 305,
       "linem_up": 200,
-      "transfer_destination": 266,
-      "played_with": 115,
-      "teammates": 84,
-      "player_chain": 148,
+      "transfer_destination": 277,
+      "played_with": 266,
+      "teammates": 110,
+      "player_chain": 241,
       "anyone_but": 266,
       "this_and_that": 126,
-      "more_or_less": 130
+      "more_or_less": 224
     },
     "matchday_context": null
   },
@@ -9879,13 +9881,13 @@
       "passport_fc": 328,
       "top_scorers": 306,
       "linem_up": 244,
-      "transfer_destination": 268,
-      "played_with": 124,
-      "teammates": 138,
-      "player_chain": 237,
+      "transfer_destination": 281,
+      "played_with": 272,
+      "teammates": 134,
+      "player_chain": 252,
       "anyone_but": 267,
       "this_and_that": 131,
-      "more_or_less": 135
+      "more_or_less": 80
     },
     "matchday_context": null
   },
@@ -9896,13 +9898,13 @@
       "passport_fc": 152,
       "top_scorers": 307,
       "linem_up": 242,
-      "transfer_destination": 274,
-      "played_with": 126,
-      "teammates": 169,
-      "player_chain": 252,
+      "transfer_destination": 282,
+      "played_with": 273,
+      "teammates": 136,
+      "player_chain": 254,
       "anyone_but": 272,
       "this_and_that": 143,
-      "more_or_less": 143
+      "more_or_less": 84
     },
     "matchday_context": null
   },
@@ -9913,13 +9915,13 @@
       "top_scorers": 308,
       "linem_up": 80,
       "transfer_destination": 35,
-      "played_with": 134,
-      "teammates": 218,
+      "played_with": 284,
+      "teammates": 138,
       "passport_fc": 153,
       "player_chain": 64,
-      "anyone_but": 273,
+      "anyone_but": 274,
       "this_and_that": 154,
-      "more_or_less": 340
+      "more_or_less": 101
     },
     "matchday_context": {
       "clash_name": "San Lorenzo vs Independiente",
@@ -9937,8 +9939,7 @@
       ],
       "context_matched_games": [
         "transfer_destination",
-        "player_chain",
-        "more_or_less"
+        "player_chain"
       ]
     }
   },
@@ -9949,13 +9950,13 @@
       "passport_fc": 256,
       "top_scorers": 309,
       "linem_up": 167,
-      "transfer_destination": 276,
-      "played_with": 135,
-      "teammates": 19,
-      "player_chain": 254,
-      "anyone_but": 274,
+      "transfer_destination": 287,
+      "played_with": 293,
+      "teammates": 155,
+      "player_chain": 256,
+      "anyone_but": 280,
       "this_and_that": 165,
-      "more_or_less": 150
+      "more_or_less": 135
     },
     "matchday_context": null
   },
@@ -9966,13 +9967,13 @@
       "passport_fc": 255,
       "top_scorers": 310,
       "linem_up": 75,
-      "transfer_destination": 277,
-      "played_with": 194,
-      "teammates": 49,
-      "player_chain": 256,
-      "anyone_but": 151,
+      "transfer_destination": 299,
+      "played_with": 200,
+      "teammates": 176,
+      "player_chain": 267,
+      "anyone_but": 284,
       "this_and_that": 172,
-      "more_or_less": 192
+      "more_or_less": 150
     },
     "matchday_context": null
   },
@@ -9983,13 +9984,13 @@
       "top_scorers": 313,
       "linem_up": 166,
       "transfer_destination": 114,
-      "played_with": 213,
-      "teammates": 63,
+      "played_with": 201,
+      "teammates": 177,
       "passport_fc": 257,
       "player_chain": 338,
       "anyone_but": 69,
       "this_and_that": 179,
-      "more_or_less": 224
+      "more_or_less": 151
     },
     "matchday_context": {
       "clash_name": "Corinthians vs Vasco Da Gama",
@@ -10019,13 +10020,13 @@
       "passport_fc": 283,
       "top_scorers": 314,
       "linem_up": 126,
-      "transfer_destination": 281,
-      "played_with": 250,
-      "teammates": 147,
-      "player_chain": 267,
-      "anyone_but": 284,
+      "transfer_destination": 306,
+      "played_with": 219,
+      "teammates": 200,
+      "player_chain": 277,
+      "anyone_but": 151,
       "this_and_that": 181,
-      "more_or_less": 149
+      "more_or_less": 158
     },
     "matchday_context": null
   },
@@ -10036,13 +10037,13 @@
       "passport_fc": 348,
       "top_scorers": 315,
       "linem_up": 129,
-      "transfer_destination": 282,
-      "played_with": 284,
-      "teammates": 45,
-      "player_chain": 277,
+      "transfer_destination": 308,
+      "played_with": 304,
+      "teammates": 35,
+      "player_chain": 278,
       "anyone_but": 296,
       "this_and_that": 186,
-      "more_or_less": 187
+      "more_or_less": 164
     },
     "matchday_context": null
   },
@@ -10053,13 +10054,13 @@
       "top_scorers": 316,
       "linem_up": 175,
       "transfer_destination": 275,
-      "played_with": 219,
+      "played_with": 308,
       "teammates": 275,
       "passport_fc": 183,
       "player_chain": 332,
       "anyone_but": 195,
       "this_and_that": 204,
-      "more_or_less": 327
+      "more_or_less": 245
     },
     "matchday_context": {
       "clash_name": "Palmeiras vs Cruzeiro",
@@ -10092,13 +10093,13 @@
       "passport_fc": 188,
       "top_scorers": 317,
       "linem_up": 256,
-      "transfer_destination": 287,
-      "played_with": 304,
-      "teammates": 226,
-      "player_chain": 278,
+      "transfer_destination": 310,
+      "played_with": 306,
+      "teammates": 70,
+      "player_chain": 280,
       "anyone_but": 297,
       "this_and_that": 248,
-      "more_or_less": 229
+      "more_or_less": 171
     },
     "matchday_context": null
   },
@@ -10109,13 +10110,13 @@
       "passport_fc": 354,
       "top_scorers": 318,
       "linem_up": 254,
-      "transfer_destination": 299,
-      "played_with": 306,
-      "teammates": 235,
-      "player_chain": 280,
+      "transfer_destination": 313,
+      "played_with": 310,
+      "teammates": 226,
+      "player_chain": 301,
       "anyone_but": 299,
       "this_and_that": 254,
-      "more_or_less": 233
+      "more_or_less": 177
     },
     "matchday_context": null
   },
@@ -10126,13 +10127,13 @@
       "passport_fc": 337,
       "top_scorers": 319,
       "linem_up": 103,
-      "transfer_destination": 306,
-      "played_with": 308,
-      "teammates": 229,
-      "player_chain": 325,
+      "transfer_destination": 315,
+      "played_with": 312,
+      "teammates": 215,
+      "player_chain": 302,
       "anyone_but": 269,
       "this_and_that": 255,
-      "more_or_less": 200
+      "more_or_less": 178
     },
     "matchday_context": null
   },
@@ -10143,11 +10144,11 @@
       "top_scorers": 320,
       "linem_up": 248,
       "transfer_destination": 302,
-      "played_with": 312,
+      "played_with": 313,
       "teammates": 251,
       "passport_fc": 340,
-      "player_chain": 334,
-      "anyone_but": 117,
+      "player_chain": 53,
+      "anyone_but": 245,
       "this_and_that": 96,
       "more_or_less": 83
     },
@@ -10182,13 +10183,13 @@
       "passport_fc": 331,
       "top_scorers": 321,
       "linem_up": 132,
-      "transfer_destination": 308,
+      "transfer_destination": 317,
       "played_with": 314,
-      "teammates": 236,
-      "player_chain": 335,
+      "teammates": 85,
+      "player_chain": 311,
       "anyone_but": 303,
       "this_and_that": 119,
-      "more_or_less": 227
+      "more_or_less": 185
     },
     "matchday_context": null
   },
@@ -10199,13 +10200,13 @@
       "passport_fc": 236,
       "top_scorers": 322,
       "linem_up": 143,
-      "transfer_destination": 310,
-      "played_with": 310,
-      "teammates": 237,
-      "player_chain": 357,
+      "transfer_destination": 319,
+      "played_with": 315,
+      "teammates": 229,
+      "player_chain": 321,
       "anyone_but": 285,
       "this_and_that": 151,
-      "more_or_less": 68
+      "more_or_less": 189
     },
     "matchday_context": null
   },
@@ -10216,13 +10217,13 @@
       "top_scorers": 323,
       "linem_up": 232,
       "transfer_destination": 151,
-      "played_with": 315,
-      "teammates": 230,
+      "played_with": 316,
+      "teammates": 237,
       "passport_fc": 343,
       "player_chain": 251,
       "anyone_but": 262,
       "this_and_that": 171,
-      "more_or_less": 126
+      "more_or_less": 205
     },
     "matchday_context": {
       "clash_name": "Fluminense vs Cruzeiro",
@@ -10252,13 +10253,13 @@
       "passport_fc": 349,
       "top_scorers": 324,
       "linem_up": 258,
-      "transfer_destination": 315,
+      "transfer_destination": 321,
       "played_with": 321,
-      "teammates": 252,
-      "player_chain": 162,
-      "anyone_but": 280,
+      "teammates": 230,
+      "player_chain": 335,
+      "anyone_but": 307,
       "this_and_that": 108,
-      "more_or_less": 158
+      "more_or_less": 227
     },
     "matchday_context": null
   },
@@ -10269,13 +10270,13 @@
       "passport_fc": 274,
       "top_scorers": 325,
       "linem_up": 255,
-      "transfer_destination": 317,
-      "played_with": 316,
-      "teammates": 259,
-      "player_chain": 360,
-      "anyone_but": 307,
+      "transfer_destination": 342,
+      "played_with": 326,
+      "teammates": 236,
+      "player_chain": 107,
+      "anyone_but": 308,
       "this_and_that": 263,
-      "more_or_less": 236
+      "more_or_less": 157
     },
     "matchday_context": null
   },
@@ -10286,13 +10287,13 @@
       "passport_fc": 262,
       "top_scorers": 326,
       "linem_up": 266,
-      "transfer_destination": 321,
-      "played_with": 326,
-      "teammates": 278,
-      "player_chain": 107,
-      "anyone_but": 308,
+      "transfer_destination": 354,
+      "played_with": 328,
+      "teammates": 250,
+      "player_chain": 115,
+      "anyone_but": 313,
       "this_and_that": 268,
-      "more_or_less": 241
+      "more_or_less": 56
     },
     "matchday_context": null
   },
@@ -10303,13 +10304,13 @@
       "top_scorers": 136,
       "linem_up": 304,
       "transfer_destination": 226,
-      "played_with": 351,
-      "teammates": 165,
+      "played_with": 347,
+      "teammates": 320,
       "passport_fc": 345,
-      "player_chain": 166,
+      "player_chain": 205,
       "anyone_but": 147,
       "this_and_that": 77,
-      "more_or_less": 91
+      "more_or_less": 114
     },
     "matchday_context": {
       "clash_name": "UEFA Super Cup (Salzburg)",
@@ -10348,13 +10349,13 @@
       "passport_fc": 162,
       "top_scorers": 327,
       "linem_up": 247,
-      "transfer_destination": 342,
-      "played_with": 328,
-      "teammates": 294,
+      "transfer_destination": 3,
+      "played_with": 339,
+      "teammates": 259,
       "player_chain": 127,
-      "anyone_but": 313,
+      "anyone_but": 319,
       "this_and_that": 111,
-      "more_or_less": 238
+      "more_or_less": 229
     },
     "matchday_context": null
   },
@@ -10366,12 +10367,12 @@
       "top_scorers": 328,
       "linem_up": 259,
       "transfer_destination": 7,
-      "played_with": 339,
+      "played_with": 343,
       "teammates": 243,
       "player_chain": 128,
-      "anyone_but": 319,
+      "anyone_but": 324,
       "this_and_that": 161,
-      "more_or_less": 148
+      "more_or_less": 107
     },
     "matchday_context": null
   },
@@ -10382,13 +10383,13 @@
       "top_scorers": 329,
       "linem_up": 268,
       "transfer_destination": 202,
-      "played_with": 343,
+      "played_with": 348,
       "teammates": 287,
       "passport_fc": 164,
       "player_chain": 243,
       "anyone_but": 58,
       "this_and_that": 203,
-      "more_or_less": 268
+      "more_or_less": 242
     },
     "matchday_context": {
       "clash_name": "Clássico Mineiro",
@@ -10420,13 +10421,13 @@
       "passport_fc": 205,
       "top_scorers": 330,
       "linem_up": 270,
-      "transfer_destination": 354,
-      "played_with": 348,
+      "transfer_destination": 16,
+      "played_with": 353,
       "teammates": 264,
-      "player_chain": 115,
-      "anyone_but": 324,
+      "player_chain": 117,
+      "anyone_but": 325,
       "this_and_that": 82,
-      "more_or_less": 179
+      "more_or_less": 155
     },
     "matchday_context": null
   },
@@ -10437,13 +10438,13 @@
       "passport_fc": 187,
       "top_scorers": 331,
       "linem_up": 267,
-      "transfer_destination": 3,
-      "played_with": 353,
-      "teammates": 280,
-      "player_chain": 117,
-      "anyone_but": 325,
+      "transfer_destination": 15,
+      "played_with": 362,
+      "teammates": 278,
+      "player_chain": 9,
+      "anyone_but": 333,
       "this_and_that": 129,
-      "more_or_less": 191
+      "more_or_less": 184
     },
     "matchday_context": null
   },
@@ -10454,13 +10455,13 @@
       "passport_fc": 271,
       "top_scorers": 332,
       "linem_up": 278,
-      "transfer_destination": 15,
-      "played_with": 362,
-      "teammates": 250,
-      "player_chain": 9,
-      "anyone_but": 333,
+      "transfer_destination": 19,
+      "played_with": 3,
+      "teammates": 267,
+      "player_chain": 27,
+      "anyone_but": 336,
       "this_and_that": 188,
-      "more_or_less": 219
+      "more_or_less": 230
     },
     "matchday_context": null
   },
@@ -10471,13 +10472,13 @@
       "top_scorers": 333,
       "linem_up": 272,
       "transfer_destination": 328,
-      "played_with": 3,
+      "played_with": 2,
       "teammates": 334,
       "passport_fc": 237,
       "player_chain": 160,
       "anyone_but": 191,
       "this_and_that": 197,
-      "more_or_less": 182
+      "more_or_less": 247
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Round of 16",
@@ -10509,13 +10510,13 @@
       "passport_fc": 338,
       "top_scorers": 334,
       "linem_up": 260,
-      "transfer_destination": 16,
-      "played_with": 2,
-      "teammates": 267,
-      "player_chain": 12,
-      "anyone_but": 336,
+      "transfer_destination": 21,
+      "played_with": 6,
+      "teammates": 268,
+      "player_chain": 8,
+      "anyone_but": 337,
       "this_and_that": 241,
-      "more_or_less": 154
+      "more_or_less": 228
     },
     "matchday_context": null
   },
@@ -10526,13 +10527,13 @@
       "passport_fc": 288,
       "top_scorers": 335,
       "linem_up": 32,
-      "transfer_destination": 19,
-      "played_with": 6,
-      "teammates": 302,
-      "player_chain": 8,
+      "transfer_destination": 36,
+      "played_with": 13,
+      "teammates": 294,
+      "player_chain": 12,
       "anyone_but": 301,
       "this_and_that": 278,
-      "more_or_less": 203
+      "more_or_less": 209
     },
     "matchday_context": null
   },
@@ -10543,13 +10544,13 @@
       "passport_fc": 289,
       "top_scorers": 336,
       "linem_up": 122,
-      "transfer_destination": 21,
-      "played_with": 13,
-      "teammates": 268,
-      "player_chain": 27,
+      "transfer_destination": 42,
+      "played_with": 14,
+      "teammates": 280,
+      "player_chain": 28,
       "anyone_but": 265,
       "this_and_that": 269,
-      "more_or_less": 249
+      "more_or_less": 237
     },
     "matchday_context": null
   },
@@ -10560,13 +10561,13 @@
       "passport_fc": 273,
       "top_scorers": 337,
       "linem_up": 245,
-      "transfer_destination": 36,
-      "played_with": 14,
+      "transfer_destination": 44,
+      "played_with": 19,
       "teammates": 295,
-      "player_chain": 23,
-      "anyone_but": 337,
+      "player_chain": 37,
+      "anyone_but": 353,
       "this_and_that": 283,
-      "more_or_less": 250
+      "more_or_less": 126
     },
     "matchday_context": null
   },
@@ -10577,13 +10578,13 @@
       "passport_fc": 238,
       "top_scorers": 338,
       "linem_up": 275,
-      "transfer_destination": 42,
-      "played_with": 19,
-      "teammates": 288,
-      "player_chain": 28,
-      "anyone_but": 353,
+      "transfer_destination": 45,
+      "played_with": 23,
+      "teammates": 314,
+      "player_chain": 23,
+      "anyone_but": 355,
       "this_and_that": 285,
-      "more_or_less": 237
+      "more_or_less": 226
     },
     "matchday_context": null
   },
@@ -10594,13 +10595,13 @@
       "passport_fc": 189,
       "top_scorers": 339,
       "linem_up": 249,
-      "transfer_destination": 44,
+      "transfer_destination": 46,
       "played_with": 22,
-      "teammates": 298,
+      "teammates": 332,
       "player_chain": 30,
-      "anyone_but": 355,
+      "anyone_but": 359,
       "this_and_that": 264,
-      "more_or_less": 226
+      "more_or_less": 233
     },
     "matchday_context": null
   },
@@ -10612,12 +10613,12 @@
       "linem_up": 282,
       "transfer_destination": 89,
       "played_with": 31,
-      "teammates": 332,
+      "teammates": 298,
       "passport_fc": 239,
       "player_chain": 329,
       "anyone_but": 215,
       "this_and_that": 266,
-      "more_or_less": 242
+      "more_or_less": 268
     },
     "matchday_context": {
       "clash_name": "Atlético-MG vs Grêmio",
@@ -10647,13 +10648,13 @@
       "top_scorers": 341,
       "linem_up": 284,
       "transfer_destination": 132,
-      "played_with": 23,
-      "teammates": 311,
+      "played_with": 33,
+      "teammates": 302,
       "passport_fc": 240,
       "player_chain": 85,
       "anyone_but": 61,
       "this_and_that": 117,
-      "more_or_less": 280
+      "more_or_less": 279
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Round of 16 (2nd Leg)",
@@ -10683,13 +10684,13 @@
       "passport_fc": 223,
       "top_scorers": 342,
       "linem_up": 262,
-      "transfer_destination": 45,
-      "played_with": 33,
-      "teammates": 314,
+      "transfer_destination": 54,
+      "played_with": 34,
+      "teammates": 311,
       "player_chain": 29,
-      "anyone_but": 359,
+      "anyone_but": 354,
       "this_and_that": 270,
-      "more_or_less": 75
+      "more_or_less": 236
     },
     "matchday_context": null
   },
@@ -10700,13 +10701,13 @@
       "passport_fc": 102,
       "top_scorers": 343,
       "linem_up": 81,
-      "transfer_destination": 46,
-      "played_with": 34,
-      "teammates": 335,
+      "transfer_destination": 55,
+      "played_with": 36,
+      "teammates": 312,
       "player_chain": 52,
       "anyone_but": 360,
       "this_and_that": 276,
-      "more_or_less": 255
+      "more_or_less": 235
     },
     "matchday_context": null
   },
@@ -10717,13 +10718,13 @@
       "passport_fc": 220,
       "top_scorers": 344,
       "linem_up": 280,
-      "transfer_destination": 54,
-      "played_with": 36,
-      "teammates": 312,
+      "transfer_destination": 70,
+      "played_with": 39,
+      "teammates": 335,
       "player_chain": 60,
-      "anyone_but": 354,
+      "anyone_but": 3,
       "this_and_that": 286,
-      "more_or_less": 243
+      "more_or_less": 238
     },
     "matchday_context": null
   },
@@ -10734,13 +10735,13 @@
       "passport_fc": 241,
       "top_scorers": 345,
       "linem_up": 276,
-      "transfer_destination": 55,
-      "played_with": 39,
-      "teammates": 345,
-      "player_chain": 37,
-      "anyone_but": 3,
+      "transfer_destination": 78,
+      "played_with": 41,
+      "teammates": 336,
+      "player_chain": 44,
+      "anyone_but": 5,
       "this_and_that": 288,
-      "more_or_less": 254
+      "more_or_less": 250
     },
     "matchday_context": null
   },
@@ -10751,13 +10752,13 @@
       "passport_fc": 190,
       "top_scorers": 346,
       "linem_up": 99,
-      "transfer_destination": 70,
-      "played_with": 41,
-      "teammates": 346,
-      "player_chain": 62,
-      "anyone_but": 5,
+      "transfer_destination": 83,
+      "played_with": 44,
+      "teammates": 345,
+      "player_chain": 68,
+      "anyone_but": 8,
       "this_and_that": 293,
-      "more_or_less": 259
+      "more_or_less": 241
     },
     "matchday_context": null
   },
@@ -10768,13 +10769,13 @@
       "top_scorers": 347,
       "linem_up": 286,
       "transfer_destination": 334,
-      "played_with": 44,
-      "teammates": 350,
+      "played_with": 45,
+      "teammates": 346,
       "passport_fc": 243,
-      "player_chain": 156,
+      "player_chain": 334,
       "anyone_but": 209,
       "this_and_that": 265,
-      "more_or_less": 344
+      "more_or_less": 210
     },
     "matchday_context": {
       "clash_name": "Flamengo vs Palmeiras",
@@ -10807,13 +10808,13 @@
       "passport_fc": 213,
       "top_scorers": 348,
       "linem_up": 291,
-      "transfer_destination": 78,
-      "played_with": 45,
-      "teammates": 336,
-      "player_chain": 68,
-      "anyone_but": 8,
+      "transfer_destination": 84,
+      "played_with": 46,
+      "teammates": 350,
+      "player_chain": 62,
+      "anyone_but": 9,
       "this_and_that": 120,
-      "more_or_less": 252
+      "more_or_less": 249
     },
     "matchday_context": null
   },
@@ -10824,13 +10825,13 @@
       "passport_fc": 244,
       "top_scorers": 349,
       "linem_up": 130,
-      "transfer_destination": 83,
-      "played_with": 46,
-      "teammates": 355,
-      "player_chain": 44,
+      "transfer_destination": 90,
+      "played_with": 48,
+      "teammates": 1,
+      "player_chain": 77,
       "anyone_but": 302,
       "this_and_that": 277,
-      "more_or_less": 235
+      "more_or_less": 252
     },
     "matchday_context": null
   },
@@ -10841,13 +10842,13 @@
       "top_scorers": 350,
       "linem_up": 251,
       "transfer_destination": 56,
-      "played_with": 48,
-      "teammates": 359,
+      "played_with": 50,
+      "teammates": 355,
       "passport_fc": 235,
       "player_chain": 270,
       "anyone_but": 99,
       "this_and_that": 295,
-      "more_or_less": 57
+      "more_or_less": 270
     },
     "matchday_context": {
       "clash_name": "Atlético-MG vs Fluminense",
@@ -10877,13 +10878,13 @@
       "passport_fc": 215,
       "top_scorers": 351,
       "linem_up": 271,
-      "transfer_destination": 84,
-      "played_with": 50,
-      "teammates": 1,
-      "player_chain": 71,
+      "transfer_destination": 95,
+      "played_with": 52,
+      "teammates": 359,
+      "player_chain": 56,
       "anyone_but": 286,
       "this_and_that": 289,
-      "more_or_less": 248
+      "more_or_less": 243
     },
     "matchday_context": null
   },
@@ -10894,13 +10895,13 @@
       "passport_fc": 245,
       "top_scorers": 352,
       "linem_up": 292,
-      "transfer_destination": 90,
-      "played_with": 52,
-      "teammates": 356,
-      "player_chain": 56,
+      "transfer_destination": 96,
+      "played_with": 55,
+      "teammates": 6,
+      "player_chain": 71,
       "anyone_but": 357,
       "this_and_that": 290,
-      "more_or_less": 258
+      "more_or_less": 248
     },
     "matchday_context": null
   },
@@ -10911,13 +10912,13 @@
       "passport_fc": 355,
       "top_scorers": 353,
       "linem_up": 285,
-      "transfer_destination": 95,
-      "played_with": 55,
-      "teammates": 6,
-      "player_chain": 77,
-      "anyone_but": 9,
+      "transfer_destination": 101,
+      "played_with": 58,
+      "teammates": 9,
+      "player_chain": 79,
+      "anyone_but": 22,
       "this_and_that": 296,
-      "more_or_less": 260
+      "more_or_less": 240
     },
     "matchday_context": null
   },
@@ -10928,13 +10929,13 @@
       "passport_fc": 339,
       "top_scorers": 354,
       "linem_up": 274,
-      "transfer_destination": 96,
-      "played_with": 58,
-      "teammates": 9,
-      "player_chain": 79,
-      "anyone_but": 22,
+      "transfer_destination": 112,
+      "played_with": 63,
+      "teammates": 221,
+      "player_chain": 67,
+      "anyone_but": 23,
       "this_and_that": 272,
-      "more_or_less": 256
+      "more_or_less": 254
     },
     "matchday_context": null
   },
@@ -10945,13 +10946,13 @@
       "passport_fc": 246,
       "top_scorers": 357,
       "linem_up": 289,
-      "transfer_destination": 101,
-      "played_with": 63,
-      "teammates": 221,
+      "transfer_destination": 120,
+      "played_with": 64,
+      "teammates": 356,
       "player_chain": 80,
       "anyone_but": 25,
       "this_and_that": 185,
-      "more_or_less": 265
+      "more_or_less": 258
     },
     "matchday_context": null
   },
@@ -10962,13 +10963,13 @@
       "passport_fc": 247,
       "top_scorers": 359,
       "linem_up": 300,
-      "transfer_destination": 112,
-      "played_with": 64,
-      "teammates": 220,
-      "player_chain": 67,
-      "anyone_but": 36,
+      "transfer_destination": 121,
+      "played_with": 67,
+      "teammates": 113,
+      "player_chain": 82,
+      "anyone_but": 15,
       "this_and_that": 282,
-      "more_or_less": 257
+      "more_or_less": 260
     },
     "matchday_context": null
   },
@@ -10979,13 +10980,13 @@
       "top_scorers": 360,
       "linem_up": 294,
       "transfer_destination": 279,
-      "played_with": 67,
-      "teammates": 113,
+      "played_with": 72,
+      "teammates": 220,
       "passport_fc": 290,
       "player_chain": 273,
-      "anyone_but": 123,
+      "anyone_but": 117,
       "this_and_that": 300,
-      "more_or_less": 113
+      "more_or_less": 234
     },
     "matchday_context": {
       "clash_name": "Cruzeiro vs Flamengo",
@@ -11015,14 +11016,14 @@
       "top_transfers": 43,
       "top_scorers": 141,
       "linem_up": 298,
-      "transfer_destination": 176,
-      "played_with": 72,
-      "teammates": 227,
+      "transfer_destination": 50,
+      "played_with": 76,
+      "teammates": 112,
       "passport_fc": 327,
-      "player_chain": 66,
+      "player_chain": 124,
       "anyone_but": 247,
       "this_and_that": 297,
-      "more_or_less": 253
+      "more_or_less": 322
     },
     "matchday_context": {
       "clash_name": "Superclásico",
@@ -11054,13 +11055,13 @@
       "passport_fc": 242,
       "top_scorers": 145,
       "linem_up": 296,
-      "transfer_destination": 120,
-      "played_with": 76,
-      "teammates": 112,
+      "transfer_destination": 123,
+      "played_with": 83,
+      "teammates": 227,
       "player_chain": 78,
-      "anyone_but": 15,
+      "anyone_but": 28,
       "this_and_that": 306,
-      "more_or_less": 272
+      "more_or_less": 267
     },
     "matchday_context": null
   },
@@ -11071,13 +11072,13 @@
       "passport_fc": 103,
       "top_scorers": 158,
       "linem_up": 299,
-      "transfer_destination": 121,
-      "played_with": 83,
+      "transfer_destination": 127,
+      "played_with": 82,
       "teammates": 117,
-      "player_chain": 82,
-      "anyone_but": 28,
+      "player_chain": 86,
+      "anyone_but": 35,
       "this_and_that": 299,
-      "more_or_less": 232
+      "more_or_less": 272
     },
     "matchday_context": null
   },
@@ -11088,13 +11089,13 @@
       "top_scorers": 162,
       "linem_up": 308,
       "transfer_destination": 174,
-      "played_with": 82,
+      "played_with": 89,
       "teammates": 119,
       "passport_fc": 104,
       "player_chain": 13,
       "anyone_but": 240,
       "this_and_that": 303,
-      "more_or_less": 270
+      "more_or_less": 274
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Quarter-Finals",
@@ -11124,13 +11125,13 @@
       "passport_fc": 353,
       "top_scorers": 165,
       "linem_up": 302,
-      "transfer_destination": 123,
-      "played_with": 89,
-      "teammates": 125,
-      "player_chain": 86,
-      "anyone_but": 35,
+      "transfer_destination": 128,
+      "played_with": 139,
+      "teammates": 252,
+      "player_chain": 91,
+      "anyone_but": 36,
       "this_and_that": 267,
-      "more_or_less": 283
+      "more_or_less": 273
     },
     "matchday_context": null
   },
@@ -11141,13 +11142,13 @@
       "passport_fc": 360,
       "top_scorers": 166,
       "linem_up": 134,
-      "transfer_destination": 127,
-      "played_with": 139,
-      "teammates": 104,
-      "player_chain": 91,
-      "anyone_but": 45,
+      "transfer_destination": 130,
+      "played_with": 143,
+      "teammates": 99,
+      "player_chain": 103,
+      "anyone_but": 38,
       "this_and_that": 280,
-      "more_or_less": 326
+      "more_or_less": 298
     },
     "matchday_context": null
   },
@@ -11158,13 +11159,13 @@
       "top_scorers": 172,
       "linem_up": 273,
       "transfer_destination": 74,
-      "played_with": 143,
-      "teammates": 99,
+      "played_with": 152,
+      "teammates": 125,
       "passport_fc": 346,
-      "player_chain": 90,
+      "player_chain": 156,
       "anyone_but": 270,
       "this_and_that": 309,
-      "more_or_less": 262
+      "more_or_less": 246
     },
     "matchday_context": {
       "clash_name": "Derby Paulista",
@@ -11196,13 +11197,13 @@
       "top_scorers": 174,
       "linem_up": 33,
       "transfer_destination": 219,
-      "played_with": 152,
-      "teammates": 131,
+      "played_with": 230,
+      "teammates": 144,
       "passport_fc": 276,
       "player_chain": 199,
-      "anyone_but": 128,
+      "anyone_but": 67,
       "this_and_that": 298,
-      "more_or_less": 292
+      "more_or_less": 305
     },
     "matchday_context": {
       "clash_name": "Boca Juniors vs Racing Club",
@@ -11233,13 +11234,13 @@
       "passport_fc": 135,
       "top_scorers": 176,
       "linem_up": 279,
-      "transfer_destination": 128,
-      "played_with": 230,
-      "teammates": 144,
+      "transfer_destination": 138,
+      "played_with": 167,
+      "teammates": 131,
       "player_chain": 95,
       "anyone_but": 263,
       "this_and_that": 311,
-      "more_or_less": 285
+      "more_or_less": 262
     },
     "matchday_context": null
   },
@@ -11250,13 +11251,13 @@
       "passport_fc": 275,
       "top_scorers": 356,
       "linem_up": 303,
-      "transfer_destination": 130,
-      "played_with": 167,
-      "teammates": 204,
+      "transfer_destination": 139,
+      "played_with": 214,
+      "teammates": 104,
       "player_chain": 102,
       "anyone_but": 328,
       "this_and_that": 314,
-      "more_or_less": 356
+      "more_or_less": 278
     },
     "matchday_context": null
   },
@@ -11266,14 +11267,14 @@
       "top_transfers": 59,
       "top_scorers": 167,
       "linem_up": 314,
-      "transfer_destination": 50,
-      "played_with": 214,
+      "transfer_destination": 224,
+      "played_with": 102,
       "teammates": 148,
       "passport_fc": 330,
-      "player_chain": 292,
-      "anyone_but": 173,
+      "player_chain": 66,
+      "anyone_but": 54,
       "this_and_that": 315,
-      "more_or_less": 234
+      "more_or_less": 311
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Quarter-Finals (2nd Leg)",
@@ -11306,10 +11307,10 @@
       "played_with": 320,
       "teammates": 61,
       "passport_fc": 286,
-      "player_chain": 74,
-      "anyone_but": 339,
+      "player_chain": 349,
+      "anyone_but": 95,
       "this_and_that": 73,
-      "more_or_less": 282
+      "more_or_less": 255
     },
     "matchday_context": {
       "clash_name": "Germany vs Netherlands",
@@ -11349,12 +11350,12 @@
       "top_scorers": 177,
       "linem_up": 315,
       "transfer_destination": 222,
-      "played_with": 311,
-      "teammates": 175,
-      "player_chain": 172,
-      "anyone_but": 136,
+      "played_with": 123,
+      "teammates": 234,
+      "player_chain": 166,
+      "anyone_but": 276,
       "this_and_that": 122,
-      "more_or_less": 269
+      "more_or_less": 265
     },
     "matchday_context": null
   },
@@ -11367,11 +11368,11 @@
       "linem_up": 316,
       "transfer_destination": 1,
       "played_with": 354,
-      "teammates": 234,
+      "teammates": 242,
       "player_chain": 228,
       "anyone_but": 294,
       "this_and_that": 301,
-      "more_or_less": 288
+      "more_or_less": 275
     },
     "matchday_context": null
   },
@@ -11383,12 +11384,12 @@
       "top_scorers": 10,
       "linem_up": 318,
       "transfer_destination": 14,
-      "played_with": 358,
-      "teammates": 183,
+      "played_with": 145,
+      "teammates": 293,
       "player_chain": 231,
       "anyone_but": 306,
       "this_and_that": 302,
-      "more_or_less": 302
+      "more_or_less": 288
     },
     "matchday_context": null
   },
@@ -11403,9 +11404,9 @@
       "teammates": 239,
       "passport_fc": 300,
       "player_chain": 188,
-      "anyone_but": 121,
+      "anyone_but": 159,
       "this_and_that": 24,
-      "more_or_less": 251
+      "more_or_less": 231
     },
     "matchday_context": {
       "clash_name": "Portugal vs Brazil",
@@ -11444,13 +11445,13 @@
       "passport_fc": 132,
       "top_scorers": 21,
       "linem_up": 320,
-      "transfer_destination": 18,
-      "played_with": 263,
-      "teammates": 128,
+      "transfer_destination": 346,
+      "played_with": 311,
+      "teammates": 175,
       "player_chain": 294,
       "anyone_but": 152,
       "this_and_that": 140,
-      "more_or_less": 273
+      "more_or_less": 317
     },
     "matchday_context": null
   },
@@ -11461,13 +11462,13 @@
       "passport_fc": 106,
       "top_scorers": 168,
       "linem_up": 324,
-      "transfer_destination": 30,
+      "transfer_destination": 18,
       "played_with": 352,
-      "teammates": 247,
+      "teammates": 231,
       "player_chain": 26,
-      "anyone_but": 159,
+      "anyone_but": 165,
       "this_and_that": 305,
-      "more_or_less": 317
+      "more_or_less": 319
     },
     "matchday_context": null
   },
@@ -11478,13 +11479,13 @@
       "passport_fc": 149,
       "top_scorers": 28,
       "linem_up": 111,
-      "transfer_destination": 51,
-      "played_with": 156,
-      "teammates": 231,
+      "transfer_destination": 30,
+      "played_with": 363,
+      "teammates": 247,
       "player_chain": 227,
-      "anyone_but": 165,
+      "anyone_but": 179,
       "this_and_that": 310,
-      "more_or_less": 328
+      "more_or_less": 257
     },
     "matchday_context": null
   },
@@ -11495,13 +11496,13 @@
       "passport_fc": 112,
       "top_scorers": 2,
       "linem_up": 240,
-      "transfer_destination": 52,
-      "played_with": 259,
-      "teammates": 255,
-      "player_chain": 31,
-      "anyone_but": 179,
+      "transfer_destination": 51,
+      "played_with": 364,
+      "teammates": 207,
+      "player_chain": 172,
+      "anyone_but": 210,
       "this_and_that": 292,
-      "more_or_less": 332
+      "more_or_less": 323
     },
     "matchday_context": null
   },
@@ -11512,13 +11513,13 @@
       "passport_fc": 113,
       "top_scorers": 11,
       "linem_up": 321,
-      "transfer_destination": 57,
-      "played_with": 363,
-      "teammates": 242,
-      "player_chain": 49,
-      "anyone_but": 180,
+      "transfer_destination": 52,
+      "played_with": 358,
+      "teammates": 255,
+      "player_chain": 121,
+      "anyone_but": 239,
       "this_and_that": 275,
-      "more_or_less": 336
+      "more_or_less": 328
     },
     "matchday_context": null
   },
@@ -11529,13 +11530,13 @@
       "passport_fc": 296,
       "top_scorers": 30,
       "linem_up": 277,
-      "transfer_destination": 60,
+      "transfer_destination": 57,
       "played_with": 1,
       "teammates": 263,
       "player_chain": 125,
-      "anyone_but": 187,
+      "anyone_but": 98,
       "this_and_that": 317,
-      "more_or_less": 338
+      "more_or_less": 336
     },
     "matchday_context": null
   },
@@ -11545,14 +11546,14 @@
       "top_transfers": 42,
       "top_scorers": 58,
       "linem_up": 329,
-      "transfer_destination": 242,
+      "transfer_destination": 158,
       "played_with": 103,
       "teammates": 18,
       "passport_fc": 308,
       "player_chain": 164,
       "anyone_but": 126,
       "this_and_that": 64,
-      "more_or_less": 286
+      "more_or_less": 282
     },
     "matchday_context": {
       "clash_name": "England vs Argentina",
@@ -11591,13 +11592,13 @@
       "passport_fc": 193,
       "top_scorers": 35,
       "linem_up": 322,
-      "transfer_destination": 301,
+      "transfer_destination": 242,
       "played_with": 108,
-      "teammates": 115,
+      "teammates": 94,
       "player_chain": 258,
-      "anyone_but": 202,
+      "anyone_but": 237,
       "this_and_that": 139,
-      "more_or_less": 275
+      "more_or_less": 259
     },
     "matchday_context": null
   },
@@ -11607,12 +11608,12 @@
       "top_transfers": 282,
       "top_scorers": 170,
       "linem_up": 326,
-      "transfer_destination": 5,
-      "played_with": 110,
-      "teammates": 161,
+      "transfer_destination": 301,
+      "played_with": 118,
+      "teammates": 115,
       "passport_fc": 249,
       "player_chain": 2,
-      "anyone_but": 237,
+      "anyone_but": 106,
       "this_and_that": 316,
       "more_or_less": 315
     },
@@ -11645,11 +11646,11 @@
       "linem_up": 257,
       "transfer_destination": 29,
       "played_with": 119,
-      "teammates": 192,
+      "teammates": 161,
       "player_chain": 289,
-      "anyone_but": 239,
+      "anyone_but": 275,
       "this_and_that": 322,
-      "more_or_less": 261
+      "more_or_less": 264
     },
     "matchday_context": null
   },
@@ -11660,13 +11661,13 @@
       "passport_fc": 119,
       "top_scorers": 43,
       "linem_up": 313,
-      "transfer_destination": 34,
+      "transfer_destination": 5,
       "played_with": 129,
-      "teammates": 207,
+      "teammates": 165,
       "player_chain": 307,
-      "anyone_but": 140,
+      "anyone_but": 121,
       "this_and_that": 207,
-      "more_or_less": 300
+      "more_or_less": 280
     },
     "matchday_context": null
   },
@@ -11677,13 +11678,13 @@
       "top_scorers": 12,
       "linem_up": 328,
       "transfer_destination": 10,
-      "played_with": 218,
-      "teammates": 137,
+      "played_with": 149,
+      "teammates": 192,
       "passport_fc": 121,
       "player_chain": 57,
       "anyone_but": 201,
       "this_and_that": 307,
-      "more_or_less": 193
+      "more_or_less": 271
     },
     "matchday_context": {
       "clash_name": "Santos vs Fluminense",
@@ -11714,13 +11715,13 @@
       "top_scorers": 51,
       "linem_up": 333,
       "transfer_destination": 145,
-      "played_with": 231,
-      "teammates": 141,
+      "played_with": 190,
+      "teammates": 137,
       "passport_fc": 120,
       "player_chain": 355,
-      "anyone_but": 106,
+      "anyone_but": 279,
       "this_and_that": 319,
-      "more_or_less": 29
+      "more_or_less": 340
     },
     "matchday_context": {
       "clash_name": "Clásico de Avellaneda",
@@ -11750,13 +11751,13 @@
       "passport_fc": 122,
       "top_scorers": 52,
       "linem_up": 319,
-      "transfer_destination": 37,
-      "played_with": 261,
+      "transfer_destination": 34,
+      "played_with": 195,
       "teammates": 195,
-      "player_chain": 180,
-      "anyone_but": 276,
+      "player_chain": 221,
+      "anyone_but": 281,
       "this_and_that": 321,
-      "more_or_less": 293
+      "more_or_less": 256
     },
     "matchday_context": null
   },
@@ -11767,13 +11768,13 @@
       "passport_fc": 107,
       "top_scorers": 55,
       "linem_up": 330,
-      "transfer_destination": 58,
-      "played_with": 281,
-      "teammates": 232,
-      "player_chain": 15,
-      "anyone_but": 275,
+      "transfer_destination": 37,
+      "played_with": 218,
+      "teammates": 224,
+      "player_chain": 123,
+      "anyone_but": 282,
       "this_and_that": 149,
-      "more_or_less": 279
+      "more_or_less": 281
     },
     "matchday_context": null
   },
@@ -11785,12 +11786,12 @@
       "top_scorers": 23,
       "linem_up": 339,
       "transfer_destination": 43,
-      "played_with": 301,
-      "teammates": 202,
-      "player_chain": 35,
-      "anyone_but": 279,
+      "played_with": 231,
+      "teammates": 87,
+      "player_chain": 14,
+      "anyone_but": 283,
       "this_and_that": 155,
-      "more_or_less": 271
+      "more_or_less": 285
     },
     "matchday_context": null
   },
@@ -11801,13 +11802,13 @@
       "passport_fc": 133,
       "top_scorers": 42,
       "linem_up": 331,
-      "transfer_destination": 59,
-      "played_with": 118,
-      "teammates": 224,
-      "player_chain": 186,
-      "anyone_but": 282,
+      "transfer_destination": 58,
+      "played_with": 281,
+      "teammates": 202,
+      "player_chain": 106,
+      "anyone_but": 181,
       "this_and_that": 324,
-      "more_or_less": 284
+      "more_or_less": 287
     },
     "matchday_context": null
   },
@@ -11818,13 +11819,13 @@
       "passport_fc": 23,
       "top_scorers": 57,
       "linem_up": 344,
-      "transfer_destination": 65,
-      "played_with": 280,
-      "teammates": 253,
-      "player_chain": 38,
-      "anyone_but": 181,
+      "transfer_destination": 59,
+      "played_with": 110,
+      "teammates": 232,
+      "player_chain": 31,
+      "anyone_but": 290,
       "this_and_that": 325,
-      "more_or_less": 291
+      "more_or_less": 292
     },
     "matchday_context": null
   },
@@ -11835,13 +11836,13 @@
       "top_scorers": 16,
       "linem_up": 52,
       "transfer_destination": 62,
-      "played_with": 309,
+      "played_with": 261,
       "teammates": 241,
       "passport_fc": 24,
-      "player_chain": 53,
+      "player_chain": 90,
       "anyone_but": 196,
       "this_and_that": 329,
-      "more_or_less": 247
+      "more_or_less": 276
     },
     "matchday_context": {
       "clash_name": "Corinthians vs Flamengo",
@@ -11860,7 +11861,6 @@
       "context_matched_games": [
         "club_connect",
         "transfer_destination",
-        "player_chain",
         "anyone_but",
         "more_or_less"
       ]
@@ -11873,13 +11873,13 @@
       "passport_fc": 27,
       "top_scorers": 64,
       "linem_up": 293,
-      "transfer_destination": 66,
-      "played_with": 334,
-      "teammates": 254,
-      "player_chain": 221,
-      "anyone_but": 283,
+      "transfer_destination": 60,
+      "played_with": 309,
+      "teammates": 253,
+      "player_chain": 245,
+      "anyone_but": 180,
       "this_and_that": 333,
-      "more_or_less": 305
+      "more_or_less": 296
     },
     "matchday_context": null
   },
@@ -11890,13 +11890,13 @@
       "passport_fc": 123,
       "top_scorers": 65,
       "linem_up": 336,
-      "transfer_destination": 68,
+      "transfer_destination": 65,
       "played_with": 332,
-      "teammates": 249,
-      "player_chain": 205,
-      "anyone_but": 290,
+      "teammates": 254,
+      "player_chain": 15,
+      "anyone_but": 298,
       "this_and_that": 334,
-      "more_or_less": 267
+      "more_or_less": 251
     },
     "matchday_context": null
   },
@@ -11907,13 +11907,13 @@
       "passport_fc": 117,
       "top_scorers": 66,
       "linem_up": 332,
-      "transfer_destination": 69,
-      "played_with": 346,
-      "teammates": 273,
-      "player_chain": 41,
-      "anyone_but": 281,
+      "transfer_destination": 66,
+      "played_with": 334,
+      "teammates": 261,
+      "player_chain": 35,
+      "anyone_but": 249,
       "this_and_that": 338,
-      "more_or_less": 298
+      "more_or_less": 300
     },
     "matchday_context": null
   },
@@ -11923,14 +11923,14 @@
       "top_transfers": 46,
       "top_scorers": 41,
       "linem_up": 307,
-      "transfer_destination": 224,
+      "transfer_destination": 176,
       "played_with": 336,
-      "teammates": 265,
+      "teammates": 249,
       "passport_fc": 13,
-      "player_chain": 197,
+      "player_chain": 19,
       "anyone_but": 49,
       "this_and_that": 157,
-      "more_or_less": 276
+      "more_or_less": 316
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Semi-Finals",
@@ -11960,11 +11960,11 @@
       "passport_fc": 16,
       "top_scorers": 62,
       "linem_up": 337,
-      "transfer_destination": 72,
+      "transfer_destination": 68,
       "played_with": 342,
-      "teammates": 283,
-      "player_chain": 245,
-      "anyone_but": 249,
+      "teammates": 265,
+      "player_chain": 308,
+      "anyone_but": 316,
       "this_and_that": 327,
       "more_or_less": 303
     },
@@ -11977,13 +11977,13 @@
       "passport_fc": 134,
       "top_scorers": 71,
       "linem_up": 346,
-      "transfer_destination": 79,
+      "transfer_destination": 69,
       "played_with": 345,
       "teammates": 262,
-      "player_chain": 14,
-      "anyone_but": 298,
+      "player_chain": 41,
+      "anyone_but": 93,
       "this_and_that": 332,
-      "more_or_less": 308
+      "more_or_less": 286
     },
     "matchday_context": null
   },
@@ -11994,13 +11994,13 @@
       "top_scorers": 27,
       "linem_up": 350,
       "transfer_destination": 12,
-      "played_with": 359,
-      "teammates": 261,
+      "played_with": 346,
+      "teammates": 290,
       "passport_fc": 100,
       "player_chain": 83,
       "anyone_but": 271,
       "this_and_that": 335,
-      "more_or_less": 316
+      "more_or_less": 342
     },
     "matchday_context": {
       "clash_name": "Santos vs Corinthians",
@@ -12031,13 +12031,13 @@
       "passport_fc": 14,
       "top_scorers": 75,
       "linem_up": 351,
-      "transfer_destination": 81,
-      "played_with": 360,
+      "transfer_destination": 72,
+      "played_with": 359,
       "teammates": 271,
-      "player_chain": 308,
-      "anyone_but": 316,
+      "player_chain": 323,
+      "anyone_but": 317,
       "this_and_that": 343,
-      "more_or_less": 287
+      "more_or_less": 295
     },
     "matchday_context": null
   },
@@ -12048,13 +12048,13 @@
       "passport_fc": 303,
       "top_scorers": 77,
       "linem_up": 340,
-      "transfer_destination": 91,
-      "played_with": 365,
-      "teammates": 286,
-      "player_chain": 121,
-      "anyone_but": 317,
+      "transfer_destination": 79,
+      "played_with": 360,
+      "teammates": 283,
+      "player_chain": 38,
+      "anyone_but": 323,
       "this_and_that": 328,
-      "more_or_less": 294
+      "more_or_less": 307
     },
     "matchday_context": null
   },
@@ -12065,13 +12065,13 @@
       "passport_fc": 15,
       "top_scorers": 69,
       "linem_up": 348,
-      "transfer_destination": 93,
-      "played_with": 10,
-      "teammates": 290,
+      "transfer_destination": 81,
+      "played_with": 365,
+      "teammates": 286,
       "player_chain": 48,
-      "anyone_but": 323,
+      "anyone_but": 334,
       "this_and_that": 340,
-      "more_or_less": 306
+      "more_or_less": 294
     },
     "matchday_context": null
   },
@@ -12083,12 +12083,12 @@
       "linem_up": 352,
       "transfer_destination": 75,
       "played_with": 4,
-      "teammates": 292,
+      "teammates": 273,
       "passport_fc": 109,
       "player_chain": 171,
       "anyone_but": 235,
       "this_and_that": 336,
-      "more_or_less": 246
+      "more_or_less": 263
     },
     "matchday_context": {
       "clash_name": "Choque-Rei",
@@ -12120,13 +12120,13 @@
       "top_scorers": 72,
       "linem_up": 341,
       "transfer_destination": 11,
-      "played_with": 15,
-      "teammates": 297,
+      "played_with": 10,
+      "teammates": 292,
       "passport_fc": 17,
-      "player_chain": 201,
-      "anyone_but": 54,
+      "player_chain": 197,
+      "anyone_but": 203,
       "this_and_that": 345,
-      "more_or_less": 324
+      "more_or_less": 329
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Semi-Finals (2nd Leg)",
@@ -12157,13 +12157,13 @@
       "passport_fc": 108,
       "top_scorers": 78,
       "linem_up": 243,
-      "transfer_destination": 100,
-      "played_with": 18,
-      "teammates": 291,
-      "player_chain": 323,
-      "anyone_but": 344,
+      "transfer_destination": 91,
+      "played_with": 15,
+      "teammates": 297,
+      "player_chain": 353,
+      "anyone_but": 300,
       "this_and_that": 351,
-      "more_or_less": 296
+      "more_or_less": 291
     },
     "matchday_context": null
   },
@@ -12174,13 +12174,13 @@
       "passport_fc": 26,
       "top_scorers": 70,
       "linem_up": 347,
-      "transfer_destination": 105,
-      "played_with": 5,
-      "teammates": 293,
-      "player_chain": 59,
-      "anyone_but": 346,
+      "transfer_destination": 93,
+      "played_with": 18,
+      "teammates": 291,
+      "player_chain": 49,
+      "anyone_but": 344,
       "this_and_that": 352,
-      "more_or_less": 311
+      "more_or_less": 314
     },
     "matchday_context": null
   },
@@ -12191,13 +12191,13 @@
       "passport_fc": 29,
       "top_scorers": 89,
       "linem_up": 123,
-      "transfer_destination": 107,
-      "played_with": 24,
+      "transfer_destination": 100,
+      "played_with": 5,
       "teammates": 299,
-      "player_chain": 87,
-      "anyone_but": 347,
+      "player_chain": 43,
+      "anyone_but": 346,
       "this_and_that": 358,
-      "more_or_less": 314
+      "more_or_less": 326
     },
     "matchday_context": null
   },
@@ -12208,13 +12208,13 @@
       "passport_fc": 312,
       "top_scorers": 92,
       "linem_up": 354,
-      "transfer_destination": 108,
+      "transfer_destination": 105,
       "played_with": 25,
       "teammates": 300,
-      "player_chain": 106,
-      "anyone_but": 349,
+      "player_chain": 120,
+      "anyone_but": 332,
       "this_and_that": 360,
-      "more_or_less": 310
+      "more_or_less": 321
     },
     "matchday_context": null
   },
@@ -12225,13 +12225,13 @@
       "passport_fc": 124,
       "top_scorers": 97,
       "linem_up": 360,
-      "transfer_destination": 109,
-      "played_with": 29,
-      "teammates": 310,
-      "player_chain": 123,
-      "anyone_but": 334,
+      "transfer_destination": 107,
+      "played_with": 24,
+      "teammates": 315,
+      "player_chain": 32,
+      "anyone_but": 347,
       "this_and_that": 353,
-      "more_or_less": 313
+      "more_or_less": 318
     },
     "matchday_context": null
   },
@@ -12242,13 +12242,13 @@
       "top_scorers": 83,
       "linem_up": 287,
       "transfer_destination": 133,
-      "played_with": 32,
-      "teammates": 315,
+      "played_with": 29,
+      "teammates": 310,
       "passport_fc": 110,
-      "player_chain": 43,
+      "player_chain": 200,
       "anyone_but": 326,
       "this_and_that": 106,
-      "more_or_less": 4
+      "more_or_less": 179
     },
     "matchday_context": {
       "clash_name": "Cruzeiro vs Corinthians",
@@ -12277,13 +12277,13 @@
       "passport_fc": 111,
       "top_scorers": 86,
       "linem_up": 358,
-      "transfer_destination": 113,
-      "played_with": 37,
+      "transfer_destination": 108,
+      "played_with": 32,
       "teammates": 317,
-      "player_chain": 120,
+      "player_chain": 126,
       "anyone_but": 331,
       "this_and_that": 347,
-      "more_or_less": 274
+      "more_or_less": 290
     },
     "matchday_context": null
   },
@@ -12294,13 +12294,13 @@
       "passport_fc": 99,
       "top_scorers": 94,
       "linem_up": 261,
-      "transfer_destination": 119,
+      "transfer_destination": 109,
       "played_with": 30,
       "teammates": 322,
-      "player_chain": 32,
-      "anyone_but": 332,
+      "player_chain": 59,
+      "anyone_but": 349,
       "this_and_that": 346,
-      "more_or_less": 290
+      "more_or_less": 304
     },
     "matchday_context": null
   },
@@ -12311,13 +12311,13 @@
       "passport_fc": 306,
       "top_scorers": 81,
       "linem_up": 356,
-      "transfer_destination": 124,
-      "played_with": 38,
-      "teammates": 323,
-      "player_chain": 98,
+      "transfer_destination": 113,
+      "played_with": 37,
+      "teammates": 319,
+      "player_chain": 87,
       "anyone_but": 352,
       "this_and_that": 350,
-      "more_or_less": 299
+      "more_or_less": 306
     },
     "matchday_context": null
   },
@@ -12328,13 +12328,13 @@
       "passport_fc": 28,
       "top_scorers": 90,
       "linem_up": 1,
-      "transfer_destination": 125,
+      "transfer_destination": 119,
       "played_with": 43,
       "teammates": 316,
-      "player_chain": 126,
+      "player_chain": 186,
       "anyone_but": 358,
       "this_and_that": 357,
-      "more_or_less": 318
+      "more_or_less": 308
     },
     "matchday_context": null
   },
@@ -12345,13 +12345,13 @@
       "passport_fc": 297,
       "top_scorers": 95,
       "linem_up": 343,
-      "transfer_destination": 126,
-      "played_with": 56,
-      "teammates": 319,
-      "player_chain": 101,
+      "transfer_destination": 124,
+      "played_with": 38,
+      "teammates": 323,
+      "player_chain": 5,
       "anyone_but": 1,
       "this_and_that": 1,
-      "more_or_less": 320
+      "more_or_less": 309
     },
     "matchday_context": null
   },
@@ -12362,13 +12362,13 @@
       "passport_fc": 307,
       "top_scorers": 111,
       "linem_up": 2,
-      "transfer_destination": 136,
-      "played_with": 57,
+      "transfer_destination": 125,
+      "played_with": 62,
       "teammates": 325,
-      "player_chain": 103,
+      "player_chain": 98,
       "anyone_but": 4,
       "this_and_that": 3,
-      "more_or_less": 360
+      "more_or_less": 351
     },
     "matchday_context": null
   },
@@ -12379,13 +12379,13 @@
       "passport_fc": 305,
       "top_scorers": 85,
       "linem_up": 7,
-      "transfer_destination": 138,
-      "played_with": 62,
-      "teammates": 327,
+      "transfer_destination": 126,
+      "played_with": 57,
+      "teammates": 333,
       "player_chain": 20,
       "anyone_but": 10,
       "this_and_that": 4,
-      "more_or_less": 90
+      "more_or_less": 60
     },
     "matchday_context": null
   },
@@ -12396,13 +12396,13 @@
       "passport_fc": 136,
       "top_scorers": 100,
       "linem_up": 349,
-      "transfer_destination": 139,
-      "played_with": 65,
-      "teammates": 333,
-      "player_chain": 5,
-      "anyone_but": 300,
+      "transfer_destination": 136,
+      "played_with": 56,
+      "teammates": 339,
+      "player_chain": 101,
+      "anyone_but": 24,
       "this_and_that": 349,
-      "more_or_less": 239
+      "more_or_less": 129
     },
     "matchday_context": null
   },
@@ -12414,12 +12414,12 @@
       "top_scorers": 96,
       "linem_up": 76,
       "transfer_destination": 140,
-      "played_with": 73,
-      "teammates": 339,
+      "played_with": 65,
+      "teammates": 340,
       "player_chain": 271,
-      "anyone_but": 356,
+      "anyone_but": 12,
       "this_and_that": 359,
-      "more_or_less": 351
+      "more_or_less": 289
     },
     "matchday_context": null
   },
@@ -12431,12 +12431,12 @@
       "top_scorers": 82,
       "linem_up": 311,
       "transfer_destination": 141,
-      "played_with": 71,
-      "teammates": 342,
-      "player_chain": 353,
-      "anyone_but": 13,
+      "played_with": 73,
+      "teammates": 327,
+      "player_chain": 36,
+      "anyone_but": 356,
       "this_and_that": 354,
-      "more_or_less": 307
+      "more_or_less": 293
     },
     "matchday_context": null
   },
@@ -12448,12 +12448,12 @@
       "top_scorers": 93,
       "linem_up": 357,
       "transfer_destination": 143,
-      "played_with": 74,
-      "teammates": 340,
+      "played_with": 71,
+      "teammates": 342,
       "player_chain": 216,
-      "anyone_but": 24,
+      "anyone_but": 13,
       "this_and_that": 2,
-      "more_or_less": 309
+      "more_or_less": 320
     },
     "matchday_context": null
   },
@@ -12463,14 +12463,14 @@
       "top_transfers": 26,
       "top_scorers": 99,
       "linem_up": 4,
-      "transfer_destination": 313,
-      "played_with": 313,
-      "teammates": 244,
+      "transfer_destination": 333,
+      "played_with": 317,
+      "teammates": 258,
       "passport_fc": 315,
-      "player_chain": 356,
+      "player_chain": 224,
       "anyone_but": 305,
       "this_and_that": 291,
-      "more_or_less": 304
+      "more_or_less": 312
     },
     "matchday_context": {
       "clash_name": "Spain vs Germany",
@@ -12508,14 +12508,14 @@
       "top_transfers": 80,
       "top_scorers": 102,
       "linem_up": 325,
-      "transfer_destination": 355,
+      "transfer_destination": 164,
       "played_with": 331,
       "teammates": 240,
       "passport_fc": 318,
       "player_chain": 158,
       "anyone_but": 293,
       "this_and_that": 331,
-      "more_or_less": 343
+      "more_or_less": 338
     },
     "matchday_context": {
       "clash_name": "Italy vs France",
@@ -12554,13 +12554,13 @@
       "passport_fc": 304,
       "top_scorers": 114,
       "linem_up": 359,
-      "transfer_destination": 319,
-      "played_with": 317,
-      "teammates": 102,
+      "transfer_destination": 181,
+      "played_with": 319,
+      "teammates": 103,
       "player_chain": 232,
-      "anyone_but": 310,
+      "anyone_but": 127,
       "this_and_that": 128,
-      "more_or_less": 323
+      "more_or_less": 337
     },
     "matchday_context": null
   },
@@ -12571,13 +12571,13 @@
       "passport_fc": 311,
       "top_scorers": 101,
       "linem_up": 5,
-      "transfer_destination": 333,
-      "played_with": 319,
-      "teammates": 258,
-      "player_chain": 118,
-      "anyone_but": 314,
+      "transfer_destination": 335,
+      "played_with": 144,
+      "teammates": 206,
+      "player_chain": 356,
+      "anyone_but": 310,
       "this_and_that": 9,
-      "more_or_less": 325
+      "more_or_less": 343
     },
     "matchday_context": null
   },
@@ -12588,13 +12588,13 @@
       "passport_fc": 351,
       "top_scorers": 104,
       "linem_up": 12,
-      "transfer_destination": 335,
-      "played_with": 324,
-      "teammates": 103,
-      "player_chain": 219,
+      "transfer_destination": 340,
+      "played_with": 323,
+      "teammates": 225,
+      "player_chain": 162,
       "anyone_but": 338,
       "this_and_that": 271,
-      "more_or_less": 329
+      "more_or_less": 324
     },
     "matchday_context": null
   },
@@ -12605,10 +12605,10 @@
       "top_scorers": 112,
       "linem_up": 14,
       "transfer_destination": 351,
-      "played_with": 323,
+      "played_with": 324,
       "teammates": 275,
       "passport_fc": 313,
-      "player_chain": 334,
+      "player_chain": 354,
       "anyone_but": 309,
       "this_and_that": 14,
       "more_or_less": 363
@@ -12644,13 +12644,13 @@
       "passport_fc": 316,
       "top_scorers": 105,
       "linem_up": 11,
-      "transfer_destination": 340,
+      "transfer_destination": 345,
       "played_with": 325,
-      "teammates": 225,
-      "player_chain": 321,
+      "teammates": 235,
+      "player_chain": 357,
       "anyone_but": 318,
       "this_and_that": 5,
-      "more_or_less": 331
+      "more_or_less": 310
     },
     "matchday_context": null
   },
@@ -12661,13 +12661,13 @@
       "passport_fc": 12,
       "top_scorers": 107,
       "linem_up": 13,
-      "transfer_destination": 345,
+      "transfer_destination": 347,
       "played_with": 335,
-      "teammates": 245,
-      "player_chain": 339,
-      "anyone_but": 341,
+      "teammates": 244,
+      "player_chain": 259,
+      "anyone_but": 339,
       "this_and_that": 318,
-      "more_or_less": 337
+      "more_or_less": 330
     },
     "matchday_context": null
   },
@@ -12678,13 +12678,13 @@
       "passport_fc": 25,
       "top_scorers": 109,
       "linem_up": 25,
-      "transfer_destination": 347,
+      "transfer_destination": 350,
       "played_with": 337,
-      "teammates": 256,
-      "player_chain": 200,
-      "anyone_but": 345,
+      "teammates": 245,
+      "player_chain": 325,
+      "anyone_but": 341,
       "this_and_that": 344,
-      "more_or_less": 339
+      "more_or_less": 325
     },
     "matchday_context": null
   },
@@ -12695,13 +12695,13 @@
       "passport_fc": 317,
       "top_scorers": 7,
       "linem_up": 17,
-      "transfer_destination": 350,
+      "transfer_destination": 355,
       "played_with": 338,
-      "teammates": 266,
+      "teammates": 256,
       "player_chain": 7,
-      "anyone_but": 348,
+      "anyone_but": 345,
       "this_and_that": 337,
-      "more_or_less": 289
+      "more_or_less": 327
     },
     "matchday_context": null
   },
@@ -12714,11 +12714,11 @@
       "linem_up": 39,
       "transfer_destination": 4,
       "played_with": 340,
-      "teammates": 281,
-      "player_chain": 259,
-      "anyone_but": 127,
+      "teammates": 266,
+      "player_chain": 260,
+      "anyone_but": 348,
       "this_and_that": 6,
-      "more_or_less": 359
+      "more_or_less": 333
     },
     "matchday_context": null
   },
@@ -12732,10 +12732,10 @@
       "transfer_destination": 8,
       "played_with": 344,
       "teammates": 269,
-      "player_chain": 10,
-      "anyone_but": 315,
+      "player_chain": 118,
+      "anyone_but": 314,
       "this_and_that": 10,
-      "more_or_less": 341
+      "more_or_less": 339
     },
     "matchday_context": null
   },
@@ -12746,13 +12746,13 @@
       "top_scorers": 5,
       "linem_up": 18,
       "transfer_destination": 302,
-      "played_with": 347,
+      "played_with": 350,
       "teammates": 251,
       "passport_fc": 320,
-      "player_chain": 132,
-      "anyone_but": 245,
+      "player_chain": 53,
+      "anyone_but": 173,
       "this_and_that": 13,
-      "more_or_less": 354
+      "more_or_less": 8
     },
     "matchday_context": {
       "clash_name": "São Paulo vs Flamengo",
@@ -12786,12 +12786,12 @@
       "top_scorers": 121,
       "linem_up": 355,
       "transfer_destination": 13,
-      "played_with": 350,
-      "teammates": 284,
-      "player_chain": 109,
-      "anyone_but": 2,
+      "played_with": 355,
+      "teammates": 281,
+      "player_chain": 264,
+      "anyone_but": 315,
       "this_and_that": 15,
-      "more_or_less": 322
+      "more_or_less": 332
     },
     "matchday_context": null
   },
@@ -12802,13 +12802,13 @@
       "top_scorers": 122,
       "linem_up": 16,
       "transfer_destination": 275,
-      "played_with": 355,
-      "teammates": 334,
+      "played_with": 356,
+      "teammates": 287,
       "passport_fc": 138,
       "player_chain": 142,
-      "anyone_but": 62,
+      "anyone_but": 16,
       "this_and_that": 342,
-      "more_or_less": 85
+      "more_or_less": 132
     },
     "matchday_context": {
       "clash_name": "Copa Libertadores 2027 Final",
@@ -12844,10 +12844,10 @@
       "transfer_destination": 25,
       "played_with": 361,
       "teammates": 285,
-      "player_chain": 17,
-      "anyone_but": 342,
+      "player_chain": 10,
+      "anyone_but": 251,
       "this_and_that": 18,
-      "more_or_less": 330
+      "more_or_less": 341
     },
     "matchday_context": null
   },
@@ -12858,13 +12858,13 @@
       "top_scorers": 8,
       "linem_up": 20,
       "transfer_destination": 32,
-      "played_with": 356,
-      "teammates": 287,
+      "played_with": 7,
+      "teammates": 296,
       "passport_fc": 323,
       "player_chain": 338,
       "anyone_but": 6,
       "this_and_that": 348,
-      "more_or_less": 139
+      "more_or_less": 218
     },
     "matchday_context": {
       "clash_name": "Corinthians vs Grêmio",
@@ -12894,12 +12894,12 @@
       "top_scorers": 118,
       "linem_up": 35,
       "transfer_destination": 33,
-      "played_with": 7,
-      "teammates": 289,
-      "player_chain": 260,
+      "played_with": 11,
+      "teammates": 284,
+      "player_chain": 272,
       "anyone_but": 291,
       "this_and_that": 23,
-      "more_or_less": 349
+      "more_or_less": 358
     },
     "matchday_context": null
   },
@@ -12912,11 +12912,11 @@
       "linem_up": 10,
       "transfer_destination": 38,
       "played_with": 8,
-      "teammates": 305,
-      "player_chain": 354,
+      "teammates": 289,
+      "player_chain": 17,
       "anyone_but": 335,
       "this_and_that": 11,
-      "more_or_less": 312
+      "more_or_less": 334
     },
     "matchday_context": null
   },
@@ -12927,13 +12927,13 @@
       "passport_fc": 22,
       "top_scorers": 123,
       "linem_up": 3,
-      "transfer_destination": 47,
-      "played_with": 9,
+      "transfer_destination": 40,
+      "played_with": 12,
       "teammates": 304,
       "player_chain": 24,
-      "anyone_but": 11,
+      "anyone_but": 342,
       "this_and_that": 26,
-      "more_or_less": 321
+      "more_or_less": 349
     },
     "matchday_context": null
   },
@@ -12944,13 +12944,13 @@
       "passport_fc": 101,
       "top_scorers": 125,
       "linem_up": 269,
-      "transfer_destination": 40,
-      "played_with": 11,
-      "teammates": 296,
-      "player_chain": 264,
+      "transfer_destination": 47,
+      "played_with": 9,
+      "teammates": 305,
+      "player_chain": 339,
       "anyone_but": 311,
       "this_and_that": 17,
-      "more_or_less": 319
+      "more_or_less": 355
     },
     "matchday_context": null
   },
@@ -12963,11 +12963,11 @@
       "linem_up": 27,
       "transfer_destination": 53,
       "played_with": 21,
-      "teammates": 307,
+      "teammates": 308,
       "player_chain": 51,
-      "anyone_but": 327,
+      "anyone_but": 11,
       "this_and_that": 21,
-      "more_or_less": 346
+      "more_or_less": 345
     },
     "matchday_context": null
   },
@@ -12979,12 +12979,12 @@
       "top_scorers": 113,
       "linem_up": 23,
       "transfer_destination": 61,
-      "played_with": 26,
-      "teammates": 301,
-      "player_chain": 36,
-      "anyone_but": 14,
+      "played_with": 27,
+      "teammates": 309,
+      "player_chain": 42,
+      "anyone_but": 327,
       "this_and_that": 30,
-      "more_or_less": 352
+      "more_or_less": 347
     },
     "matchday_context": null
   },
@@ -12996,12 +12996,12 @@
       "top_scorers": 146,
       "linem_up": 217,
       "transfer_destination": 67,
-      "played_with": 27,
-      "teammates": 309,
-      "player_chain": 272,
-      "anyone_but": 16,
+      "played_with": 26,
+      "teammates": 301,
+      "player_chain": 109,
+      "anyone_but": 2,
       "this_and_that": 25,
-      "more_or_less": 263
+      "more_or_less": 344
     },
     "matchday_context": null
   },
@@ -13013,12 +13013,12 @@
       "top_scorers": 13,
       "linem_up": 34,
       "transfer_destination": 73,
-      "played_with": 35,
-      "teammates": 308,
-      "player_chain": 81,
-      "anyone_but": 12,
+      "played_with": 28,
+      "teammates": 307,
+      "player_chain": 72,
+      "anyone_but": 14,
       "this_and_that": 32,
-      "more_or_less": 342
+      "more_or_less": 350
     },
     "matchday_context": null
   },
@@ -13030,12 +13030,12 @@
       "top_scorers": 19,
       "linem_up": 327,
       "transfer_destination": 76,
-      "played_with": 28,
-      "teammates": 313,
-      "player_chain": 63,
+      "played_with": 35,
+      "teammates": 318,
+      "player_chain": 47,
       "anyone_but": 17,
       "this_and_that": 16,
-      "more_or_less": 347
+      "more_or_less": 352
     },
     "matchday_context": null
   },
@@ -13048,11 +13048,11 @@
       "linem_up": 100,
       "transfer_destination": 77,
       "played_with": 40,
-      "teammates": 318,
-      "player_chain": 119,
+      "teammates": 313,
+      "player_chain": 110,
       "anyone_but": 18,
       "this_and_that": 29,
-      "more_or_less": 361
+      "more_or_less": 346
     },
     "matchday_context": null
   },
@@ -13064,12 +13064,12 @@
       "top_scorers": 1,
       "linem_up": 218,
       "transfer_destination": 82,
-      "played_with": 49,
-      "teammates": 320,
-      "player_chain": 89,
+      "played_with": 47,
+      "teammates": 321,
+      "player_chain": 74,
       "anyone_but": 20,
       "this_and_that": 34,
-      "more_or_less": 350
+      "more_or_less": 353
     },
     "matchday_context": null
   },
@@ -13081,12 +13081,12 @@
       "top_scorers": 128,
       "linem_up": 220,
       "transfer_destination": 85,
-      "played_with": 47,
-      "teammates": 321,
-      "player_chain": 42,
+      "played_with": 49,
+      "teammates": 326,
+      "player_chain": 58,
       "anyone_but": 21,
       "this_and_that": 22,
-      "more_or_less": 355
+      "more_or_less": 357
     },
     "matchday_context": null
   },
@@ -13103,7 +13103,7 @@
       "player_chain": 113,
       "anyone_but": 26,
       "this_and_that": 35,
-      "more_or_less": 333
+      "more_or_less": 354
     },
     "matchday_context": null
   },
@@ -13116,11 +13116,11 @@
       "linem_up": 9,
       "transfer_destination": 88,
       "played_with": 53,
-      "teammates": 326,
-      "player_chain": 72,
+      "teammates": 328,
+      "player_chain": 65,
       "anyone_but": 27,
       "this_and_that": 37,
-      "more_or_less": 334
+      "more_or_less": 356
     },
     "matchday_context": null
   },
@@ -13133,11 +13133,11 @@
       "linem_up": 221,
       "transfer_destination": 92,
       "played_with": 54,
-      "teammates": 328,
-      "player_chain": 47,
+      "teammates": 329,
+      "player_chain": 75,
       "anyone_but": 31,
       "this_and_that": 31,
-      "more_or_less": 362
+      "more_or_less": 359
     },
     "matchday_context": null
   },
@@ -13150,11 +13150,11 @@
       "linem_up": 45,
       "transfer_destination": 97,
       "played_with": 60,
-      "teammates": 329,
-      "player_chain": 110,
+      "teammates": 330,
+      "player_chain": 130,
       "anyone_but": 32,
       "this_and_that": 38,
-      "more_or_less": 1
+      "more_or_less": 360
     },
     "matchday_context": null
   },
@@ -13167,11 +13167,11 @@
       "linem_up": 26,
       "transfer_destination": 98,
       "played_with": 61,
-      "teammates": 330,
-      "player_chain": 88,
+      "teammates": 331,
+      "player_chain": 81,
       "anyone_but": 34,
       "this_and_that": 42,
-      "more_or_less": 357
+      "more_or_less": 364
     },
     "matchday_context": null
   },
@@ -13184,8 +13184,8 @@
       "linem_up": 263,
       "transfer_destination": 99,
       "played_with": 66,
-      "teammates": 331,
-      "player_chain": 65,
+      "teammates": 337,
+      "player_chain": 76,
       "anyone_but": 321,
       "this_and_that": 47,
       "more_or_less": 2
@@ -13201,8 +13201,8 @@
       "linem_up": 46,
       "transfer_destination": 102,
       "played_with": 68,
-      "teammates": 337,
-      "player_chain": 130,
+      "teammates": 338,
+      "player_chain": 119,
       "anyone_but": 19,
       "this_and_that": 28,
       "more_or_less": 3
@@ -13218,11 +13218,11 @@
       "linem_up": 21,
       "transfer_destination": 103,
       "played_with": 69,
-      "teammates": 338,
-      "player_chain": 58,
-      "anyone_but": 30,
+      "teammates": 341,
+      "player_chain": 99,
+      "anyone_but": 37,
       "this_and_that": 45,
-      "more_or_less": 364
+      "more_or_less": 1
     },
     "matchday_context": null
   },
@@ -13235,11 +13235,11 @@
       "linem_up": 162,
       "transfer_destination": 111,
       "played_with": 70,
-      "teammates": 341,
-      "player_chain": 93,
-      "anyone_but": 37,
+      "teammates": 344,
+      "player_chain": 63,
+      "anyone_but": 40,
       "this_and_that": 92,
-      "more_or_less": 5
+      "more_or_less": 4
     },
     "matchday_context": null
   },
@@ -13251,12 +13251,12 @@
       "top_scorers": 45,
       "linem_up": 48,
       "transfer_destination": 115,
-      "played_with": 75,
-      "teammates": 344,
-      "player_chain": 18,
-      "anyone_but": 38,
+      "played_with": 74,
+      "teammates": 343,
+      "player_chain": 108,
+      "anyone_but": 30,
       "this_and_that": 36,
-      "more_or_less": 6
+      "more_or_less": 5
     },
     "matchday_context": null
   },
@@ -13268,12 +13268,12 @@
       "top_scorers": 47,
       "linem_up": 36,
       "transfer_destination": 118,
-      "played_with": 77,
-      "teammates": 348,
-      "player_chain": 75,
-      "anyone_but": 23,
+      "played_with": 75,
+      "teammates": 347,
+      "player_chain": 88,
+      "anyone_but": 41,
       "this_and_that": 40,
-      "more_or_less": 8
+      "more_or_less": 361
     },
     "matchday_context": null
   },
@@ -13285,12 +13285,12 @@
       "top_scorers": 48,
       "linem_up": 64,
       "transfer_destination": 122,
-      "played_with": 78,
-      "teammates": 343,
-      "player_chain": 94,
+      "played_with": 77,
+      "teammates": 348,
+      "player_chain": 93,
       "anyone_but": 29,
       "this_and_that": 43,
-      "more_or_less": 358
+      "more_or_less": 362
     },
     "matchday_context": null
   },
@@ -13303,9 +13303,9 @@
       "linem_up": 55,
       "transfer_destination": 131,
       "played_with": 79,
-      "teammates": 347,
-      "player_chain": 54,
-      "anyone_but": 40,
+      "teammates": 352,
+      "player_chain": 16,
+      "anyone_but": 43,
       "this_and_that": 100,
       "more_or_less": 7
     },
@@ -13319,12 +13319,12 @@
       "top_scorers": 181,
       "linem_up": 54,
       "transfer_destination": 134,
-      "played_with": 80,
+      "played_with": 78,
       "teammates": 349,
-      "player_chain": 99,
-      "anyone_but": 41,
+      "player_chain": 100,
+      "anyone_but": 44,
       "this_and_that": 39,
-      "more_or_less": 12
+      "more_or_less": 9
     },
     "matchday_context": null
   },
@@ -13336,12 +13336,12 @@
       "top_scorers": 182,
       "linem_up": 345,
       "transfer_destination": 137,
-      "played_with": 81,
+      "played_with": 80,
       "teammates": 351,
-      "player_chain": 76,
-      "anyone_but": 43,
+      "player_chain": 89,
+      "anyone_but": 45,
       "this_and_that": 27,
-      "more_or_less": 365
+      "more_or_less": 6
     },
     "matchday_context": null
   },
@@ -13352,13 +13352,13 @@
       "passport_fc": 57,
       "top_scorers": 44,
       "linem_up": 22,
-      "transfer_destination": 142,
-      "played_with": 84,
-      "teammates": 352,
-      "player_chain": 129,
-      "anyone_but": 44,
+      "transfer_destination": 144,
+      "played_with": 81,
+      "teammates": 354,
+      "player_chain": 18,
+      "anyone_but": 47,
       "this_and_that": 184,
-      "more_or_less": 9
+      "more_or_less": 365
     },
     "matchday_context": null
   },
@@ -13369,13 +13369,13 @@
       "passport_fc": 58,
       "top_scorers": 183,
       "linem_up": 265,
-      "transfer_destination": 144,
-      "played_with": 85,
+      "transfer_destination": 142,
+      "played_with": 84,
       "teammates": 353,
-      "player_chain": 111,
-      "anyone_but": 47,
+      "player_chain": 84,
+      "anyone_but": 50,
       "this_and_that": 69,
-      "more_or_less": 14
+      "more_or_less": 10
     },
     "matchday_context": null
   }
