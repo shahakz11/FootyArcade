@@ -211,6 +211,11 @@
   --fa-text-muted: #475569;
   --fa-text-placeholder: #475569;
   --fa-font-mono:
+    "Plus Jakarta Sans",
+    "Plus Jakarta Sans Fallback",
+    system-ui,
+    sans-serif;
+  --fa-font-code:
     ui-monospace,
     SFMono-Regular,
     Menlo,
@@ -1174,7 +1179,8 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   box-shadow: 0 0 0 1px rgba(var(--fa-in-progress-rgb), 0.55);
 }
 #puzzle-badge {
-  font-family: monospace;
+  font-family: var(--fa-font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.625rem;
   font-weight: 700;
   background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
