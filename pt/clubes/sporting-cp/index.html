@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" dir="ltr">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -44,18 +44,17 @@
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(()=>{const o=window,n=o.document,r=(e,t,a)=>e?.setAttribute?.(t,a);let s="light",h,c;try{const e=a=>localStorage.getItem(a);try{const a=JSON.parse(e("footy_v2_display_prefs")||"0");a?.theme==="dark"&&(s="dark"),h=a?.contrast==="high"}catch{}const t=e("playmaker_cookie_consent");c=t?t==="granted":e("footy_consent")==="accepted"}catch{}const i=n?.documentElement;if(i&&(r(i,"data-theme",s),r(i,"data-contrast",h?"high":"default"),i.classList?.[s==="dark"?"add":"remove"]("dark")),n?.querySelector){let e=n.querySelector('meta[name="theme-color"]');!e&&n.head&&n.createElement&&(e=n.createElement("meta"),r(e,"name","theme-color"),n.head.appendChild(e)),r(e,"content",s==="dark"?"#0f172a":"#f8fafc")}const l=c?"granted":"denied",u={ad_storage:l,ad_user_data:l,ad_personalization:l,analytics_storage:"denied",...!c&&{wait_for_update:500}};c&&(u.analytics_storage=l),gtag("consent","default",u),gtag("js",new Date);let p="";try{const e=new URL(o.location.href);e.pathname=e.pathname.replace(/\/index\.html$/i,"/");const t=/^(?:(?:premier|champions|europa)-league|la-liga|serie-a|bundesliga|ligue-1|world-cup|mundial|copa-do-mundo|copa-libertadores|brasileirao)$/i,a=(m,w)=>{if(!m.includes("="))return m;const d=new URLSearchParams(m);if(w&&d.has("c"))return"";for(const[f,g]of[...d])(/^(?:c|(?:fb|g|tt|tw)clid|msclkid)$/i.test(f)||f==="league"&&!t.test(g.trim()))&&d.delete(f,g);return""+d};e.search&&(e.search=a(e.search.slice(1))),e.hash&&(e.hash=a(e.hash.slice(1),1)),p=""+e}catch{}if(gtag("config","G-8BC1041NX3",...p?[{page_location:p}]:[]),o.addEventListener){const e=o.__faPwaBuffer={prompt:null,installed:!1,onPrompt:t=>{t.preventDefault(),e.prompt=t},onInstalled:()=>{e.installed=!0,e.prompt=null}};o.addEventListener("beforeinstallprompt",e.onPrompt),o.addEventListener("appinstalled",e.onInstalled)}})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=185"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=185"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=185"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=185"/>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=185"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=185"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-4I5Y2GYT.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-5JP2K56D.js"/>
-    <link rel="modulepreload" href="../../../games/chunks/chunk-XCXZB275.js"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=185" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700-italic.woff2?v=186"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/barlow-condensed-700.woff2?v=186"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-400.woff2?v=186"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../games/fonts/plus-jakarta-sans-700.woff2?v=186"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=186"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=186"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-INV443FD.js"/>
+    <link rel="modulepreload" href="../../../games/chunks/chunk-OMEJP6JL.js"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=186" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=185"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=186"/>
     </noscript>
     <style>
         :root {
@@ -418,11 +417,11 @@
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
             <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
-                <a href="/clubs/sporting-cp/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Mudar para Inglês" hreflang="en"><span lang="en">EN</span></a>
+                <a href="/clubs/sporting-cp/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Mudar para Inglês" hreflang="en" dir="ltr"><span lang="en">EN</span></a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="/es/clubes/sporting-cp/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Mudar para Espanhol" hreflang="es"><span lang="es">ES</span></a>
+                <a href="/es/clubes/sporting-cp/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Mudar para Espanhol" hreflang="es" dir="ltr"><span lang="es">ES</span></a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="/pt/clubes/sporting-cp/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('pt')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Mudar para Português" hreflang="pt-BR">PT</a>
+                <a href="/pt/clubes/sporting-cp/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('pt')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Mudar para Português" hreflang="pt-BR" dir="ltr">PT</a>
             </div>
             <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
                 <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker no Instagram" title="Instagram">
@@ -520,7 +519,7 @@
                 </div>
             </noscript>
 
-            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"pt","entityType":"club","entitySlug":"sporting-cp","entityName":"Sporting CP","prompt":"Cite 5 contratações recordes ou lendas verificadas do Sporting CP","targetCount":5,"totalPool":35,"ctaHref":"/pt/games/top_transfers.html","ctaLabel":"Top Transferências Diário","secondaryCtaHref":"/pt/","secondaryCtaLabel":"Explorar Arcade Diário","answers":[{"n":"Manuel Ugarte","h":"€24.5M · 2021"},{"n":"Viktor Gyökeres","h":"€24.0M · 2023"},{"n":"Luis Suárez","h":"€22.9M · 2025"},{"n":"Fotis Ioannidis","h":"€22.0M · 2025"},{"n":"Morten Hjulmand","h":"€19.5M · 2023"},{"n":"Conrad Harder","h":"€19.0M · 2024"},{"n":"Zeno Debast","h":"€18.1M · 2024"},{"n":"Francisco Trincão","h":"€18.0M · 2023"},{"n":"Paulinho","h":"€16.0M · 2021"},{"n":"Ousmane Diomande","h":"€14.5M · 2023"},{"n":"Cristiano Ronaldo","h":"Bola de Ouro · UCL"},{"n":"Luis Figo","h":"Bola de Ouro · UCL"},{"n":"Ricardo Rocha","h":"Copa"},{"n":"Anderson Polga","h":"Copa"},{"n":"Nani","h":"UCL"},{"n":"Derlei","h":"UCL"},{"n":"Maniche","h":"UCL"},{"n":"Ricardo Quaresma","h":"UCL"},{"n":"Koke","h":"Espanha"},{"n":"Pedro Porro","h":"Espanha"},{"n":"Pablo Sarabia","h":"Espanha"},{"n":"Luciano Vietto","h":"Argentina"},{"n":"Marcos Rojo","h":"Argentina"},{"n":"Marcos Acuña","h":"Argentina"},{"n":"Geny Catamo","h":"Mozambique"},{"n":"Mexer","h":"Mozambique"},{"n":"Paíto","h":"Mozambique"},{"n":"Lazar Markovic","h":"Sérvia"},{"n":"Nemanja Gudelj","h":"Sérvia"},{"n":"Radosav Petrovic","h":"Sérvia"},{"n":"Bryan Ruiz","h":"Costa Rica"},{"n":"Joel Campbell","h":"Costa Rica"},{"n":"Eric Dier","h":"Inglaterra"},{"n":"Marcus Edwards","h":"Inglaterra"},{"n":"Islam Slimani","h":"Argélia"}]}</script>
+            <script type="application/json" id="fa-entity-micro-trivia-data">{"lang":"pt","entityType":"club","entitySlug":"sporting-cp","entityName":"Sporting CP","prompt":"Cite 5 contratações recordes ou lendas verificadas do Sporting CP","targetCount":5,"totalPool":35,"ctaHref":"/pt/games/top_transfers.html","ctaLabel":"Top Transferências Diário","secondaryCtaHref":"/pt/","secondaryCtaLabel":"Explorar Arcade Diário","answers":[{"n":"Manuel Ugarte","h":"€24.5M · 2021"},{"n":"Viktor Gyökeres","h":"€24.0M · 2023"},{"n":"Luis Suárez","h":"€22.9M · 2025"},{"n":"Fotis Ioannidis","h":"€22.0M · 2025"},{"n":"Morten Hjulmand","h":"€19.5M · 2023"},{"n":"Conrad Harder","h":"€19.0M · 2024"},{"n":"Zeno Debast","h":"€18.1M · 2024"},{"n":"Francisco Trincão","h":"€18.0M · 2023"},{"n":"Paulinho","h":"€16.0M · 2021"},{"n":"Ousmane Diomande","h":"€14.5M · 2023"},{"n":"Cristiano Ronaldo","h":"Bola de Ouro · UCL"},{"n":"Luis Figo","h":"Bola de Ouro · UCL"},{"n":"Ricardo Rocha","h":"Copa"},{"n":"Anderson Polga","h":"Copa"},{"n":"Nani","h":"UCL"},{"n":"Derlei","h":"UCL"},{"n":"Maniche","h":"UCL"},{"n":"Ricardo Quaresma","h":"UCL"},{"n":"Koke","h":"Espanha"},{"n":"Pedro Porro","h":"Espanha"},{"n":"Pablo Sarabia","h":"Espanha"},{"n":"Luciano Vietto","h":"Argentina"},{"n":"Marcos Rojo","h":"Argentina"},{"n":"Marcos Acuña","h":"Argentina"},{"n":"Geny Catamo","h":"Moçambique"},{"n":"Mexer","h":"Moçambique"},{"n":"Paíto","h":"Moçambique"},{"n":"Lazar Markovic","h":"Sérvia"},{"n":"Nemanja Gudelj","h":"Sérvia"},{"n":"Radosav Petrovic","h":"Sérvia"},{"n":"Bryan Ruiz","h":"Costa Rica"},{"n":"Joel Campbell","h":"Costa Rica"},{"n":"Eric Dier","h":"Inglaterra"},{"n":"Marcus Edwards","h":"Inglaterra"},{"n":"Islam Slimani","h":"Argélia"}]}</script>
         </section>
 
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -699,7 +698,7 @@
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs fa-accent-amber whitespace-nowrap">Médio</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">Mozambique</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">Moçambique</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">4</td>
                             <td class="py-3 pl-4 text-on-surface-variant">Geny Catamo, Mexer, Paíto</td>
                         </tr>
@@ -904,8 +903,8 @@
         <div class="fa-footer-links"><a href="/pt/">Arcade PT-BR</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/brasileirao/">Brasileirão Série A</a> <span aria-hidden="true">·</span> <a href="/pt/ligas/copa-libertadores/">Copa Libertadores</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/brasil/">Seleção Brasileira</a> <span aria-hidden="true">·</span> <a href="/pt/selecoes/portugal/">Seleção de Portugal</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/flamengo/">Flamengo</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/palmeiras/">Palmeiras</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/benfica/">Benfica</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/porto/">FC Porto</a> <span aria-hidden="true">·</span> <a href="/pt/clubes/sporting-cp/">Sporting CP</a></div>
         <div class="fa-footer-links"><a href="/pt/games/top_transfers.html">Top Transferências</a> <span aria-hidden="true">·</span> <a href="/pt/games/transfer_destination.html">Destino da Transferência</a> <span aria-hidden="true">·</span> <a href="/pt/games/top_scorers.html">Artilheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/club_connect.html">Conexão de Clubes</a> <span aria-hidden="true">·</span> <a href="/pt/games/player_chain.html">Cadeia de Jogadores</a> <span aria-hidden="true">·</span> <a href="/pt/games/played_with.html">Jogou Com</a> <span aria-hidden="true">·</span> <a href="/pt/games/passport_fc.html">Passaporte FC</a> <span aria-hidden="true">·</span> <a href="/pt/games/this_and_that.html">Isso e Aquilo</a> <span aria-hidden="true">·</span> <a href="/pt/games/anyone_but.html">Qualquer Um Menos</a> <span aria-hidden="true">·</span> <a href="/pt/games/linem_up.html">Escalação</a> <span aria-hidden="true">·</span> <a href="/pt/games/teammates.html">Companheiros</a> <span aria-hidden="true">·</span> <a href="/pt/games/more_or_less.html">Mais ou Menos</a></div>
     </footer>
-    <script defer src="../../../games/footy-i18n-shell.pt.min.js?v=185"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=185"></script>
-    <script defer src="../../../games/entity-micro-trivia.js?v=185"></script>
+    <script defer src="../../../games/footy-i18n-shell.pt.min.js?v=186"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=186"></script>
+    <script defer src="../../../games/entity-micro-trivia.js?v=186"></script>
 </body>
 </html>

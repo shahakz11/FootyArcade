@@ -167,6 +167,8 @@
     pt: { prefix: '/pt', intlLocale: 'pt-BR' },
   };
 
+  const getLocaleDir = (l) => _i18n()?.getLocaleMeta?.(getLocale(l))?.dir || 'ltr';
+
   const getSupportedLocales = () => {
     const s = _i18n()?.SUPPORTED_LOCALES;
     return Array.isArray(s) ? s : Object.keys(_LOCALE_META);
@@ -9790,8 +9792,11 @@
   // ── Language Switcher ────────────────────────────────────
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     runtimeState._initDelegatedAnalytics?.();
-    const i = typeof FootyI18n < 'u' && FootyI18n,
-      container = i && $id(containerId);
+    if (typeof FootyI18n > 'u') return;
+    const i = FootyI18n,
+      de = typeof document < 'u' && document.documentElement;
+    if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
+    const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;
     container.innerHTML = i.renderLanguageSwitcher
       ? i
@@ -36031,9 +36036,9 @@
         announce: FootyAnnouncer.announce,
         FootyDialog: runtimeState._footyDialog || FootyDialogProxy,
         initBypassAndLandmarks,
-        FootyStorage,
         initAccentColor,
         getLocale,
+        getLocaleDir,
         getLocalePrefix,
         stripLocalePrefix,
         isSpanishLocale,
@@ -36056,7 +36061,6 @@
         setDisplayPrefs,
         applyDisplayPrefs,
         GAMES_REGISTRY,
-        FootyDailyProgress,
         isNewGame,
         getGamePuzzleNum,
         getGamePuzzleDate,
@@ -36275,6 +36279,8 @@
     bootstrapFootyRuntime(
       global,
       {
+        FootyStorage,
+        FootyDailyProgress,
         announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
         announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
         FootyCatalog,

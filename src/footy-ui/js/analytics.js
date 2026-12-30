@@ -974,8 +974,11 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
 // ── Language Switcher ────────────────────────────────────
 export function initLanguageSwitcher(containerId = 'lang-switcher') {
   runtimeState._initDelegatedAnalytics?.();
-  const i = typeof FootyI18n < 'u' && FootyI18n,
-    container = i && $id(containerId);
+  if (typeof FootyI18n > 'u') return;
+  const i = FootyI18n,
+    de = typeof document < 'u' && document.documentElement;
+  if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
+  const container = $id(containerId);
   if (!container || container.hasAttribute?.('data-preserve')) return;
   container.innerHTML = i.renderLanguageSwitcher
     ? i
@@ -989,3 +992,5 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
     link?.addEventListener?.('click', (event) => runtimeState._handleLangSwitch?.(link, event));
   }
 }
+
+export { bootstrapFootyRuntime } from './runtime-bootstrap.js';

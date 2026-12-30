@@ -1940,14 +1940,20 @@ function buildFootyUiCss() {
   };
 }
 
+function loadLocaleGlossary(locale, rootDir = ROOT) {
+  const catalog = loadLocaleCatalog(locale, rootDir);
+  if (!catalog || !catalog.glossary) {
+    throw new Error(`Missing glossary in data/i18n/${locale}.json`);
+  }
+  return catalog.glossary;
+}
+
 function loadEsGlossary(rootDir = ROOT) {
-  const glossaryPath = path.join(rootDir, 'data', 'i18n_es_glossary.json');
-  return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
+  return loadLocaleGlossary('es', rootDir);
 }
 
 function loadPtGlossary(rootDir = ROOT) {
-  const glossaryPath = path.join(rootDir, 'data', 'i18n_pt_glossary.json');
-  return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
+  return loadLocaleGlossary('pt', rootDir);
 }
 
 function mergeGlossaryNationalities(glossary) {
@@ -2338,9 +2344,18 @@ function collectShellI18nKeys(bilingualKeys, rootDir = ROOT) {
   );
   const coreKeys = extractI18nKeysFromFiles(corePaths, bilingualKeys);
   // Lobby pages load the full footy-i18n.<locale>.min.js bundle; on shell pages,
-  // Day-2 habit nudge strings are only rendered inside the lazy Stats modal.
-  coreKeys.delete('streak_day1_nudge_title');
-  coreKeys.delete('streak_day1_nudge_desc');
+  // Day-2 habit nudge and compact mobile Streak-at-Risk lobby banner strings are
+  // not rendered on non-lobby shell pages.
+  for (const lobbyOnlyKey of [
+    'streak_day1_nudge_title',
+    'streak_day1_nudge_desc',
+    'streak_risk_play_cta_short',
+    'streak_risk_short_desc',
+    'streak_risk_short_title',
+    'streak_risk_short_title_one',
+  ]) {
+    coreKeys.delete(lobbyOnlyKey);
+  }
   for (const k of ['switch_to', 'switch_to_en_title', 'switch_to_es_title', 'switch_to_pt_title']) {
     coreKeys.add(k);
   }
@@ -2769,7 +2784,7 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'pwa',
   'settings',
   'share',
-  'shell-i18n-loader',
+  'shell-i18n',
   'stats',
   'var',
 ];

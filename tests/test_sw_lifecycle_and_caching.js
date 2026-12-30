@@ -1271,8 +1271,8 @@ async function runTests() {
         `${relPath}: EN daily pack must include /games/chunks/daily-scorecard-share-*.js`
       );
       assert.ok(
-        enPack.some((u) => /^\/games\/chunks\/shell-i18n-loader-[^/]+\.js$/.test(u)),
-        `${relPath}: EN daily pack must include /games/chunks/shell-i18n-loader-*.js`
+        enPack.some((u) => /^\/games\/chunks\/shell-i18n-[^/]+\.js$/.test(u)),
+        `${relPath}: EN daily pack must include /games/chunks/shell-i18n-*.js`
       );
       assert.ok(
         enPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
@@ -1315,8 +1315,8 @@ async function runTests() {
         `${relPath}: ES daily pack must include /games/chunks/daily-scorecard-share-*.js`
       );
       assert.ok(
-        esPack.some((u) => /^\/games\/chunks\/shell-i18n-loader-[^/]+\.js$/.test(u)),
-        `${relPath}: ES daily pack must include /games/chunks/shell-i18n-loader-*.js`
+        esPack.some((u) => /^\/games\/chunks\/shell-i18n-[^/]+\.js$/.test(u)),
+        `${relPath}: ES daily pack must include /games/chunks/shell-i18n-*.js`
       );
       assert.ok(
         esPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),
@@ -1367,8 +1367,8 @@ async function runTests() {
         );
       }
       assert.ok(
-        ptPack.some((u) => /^\/games\/chunks\/shell-i18n-loader-[^/]+\.js$/.test(u)),
-        `${relPath}: PT daily pack must include /games/chunks/shell-i18n-loader-*.js`
+        ptPack.some((u) => /^\/games\/chunks\/shell-i18n-[^/]+\.js$/.test(u)),
+        `${relPath}: PT daily pack must include /games/chunks/shell-i18n-*.js`
       );
       assert.ok(
         ptPack.some((u) => /^\/games\/chunks\/pwa-[^/]+\.js$/.test(u)),

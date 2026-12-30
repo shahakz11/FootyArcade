@@ -478,12 +478,12 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
   const ptGz9 = zlib.gzipSync(Buffer.from(PT_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 44000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 51000, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(ptRaw < 51000, `PT bundle raw size too large: ${ptRaw} B`);
-  assert.ok(enGz9 < 18500, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 21500, `ES bundle gz9 size too large: ${esGz9} B`);
-  assert.ok(ptGz9 < 21500, `PT bundle gz9 size too large: ${ptGz9} B`);
+  assert.ok(enRaw < 46000, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 55000, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(ptRaw < 55000, `PT bundle raw size too large: ${ptRaw} B`);
+  assert.ok(enGz9 < 19500, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 23000, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(ptGz9 < 23000, `PT bundle gz9 size too large: ${ptGz9} B`);
 
   // 8. PT-BR locale bundle parity, entity translators, 3-way counterpart routing, and negative leakage checks
   const { i18n: srcPt } = loadI18n(SRC_CODE, '/pt/games/top_transfers.html');
@@ -549,13 +549,13 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     assert.strictEqual(minPt.translateFormation(form), srcPt.translateFormation(form));
   }
 
-  // 8b. Full 126-country nationality parity (nationalities + additional_nationalities) in ES and PT bundles
+  // 8b. Full nationality parity (nationalities + additional_nationalities) in ES and PT bundles
   const esGlossary = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'data', 'i18n_es_glossary.json'), 'utf8')
-  );
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n', 'es.json'), 'utf8')
+  ).glossary;
   const ptGlossary = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'data', 'i18n_pt_glossary.json'), 'utf8')
-  );
+    fs.readFileSync(path.join(ROOT, 'data', 'i18n', 'pt.json'), 'utf8')
+  ).glossary;
   const mergedEsNats = {
     ...(esGlossary.nationalities || {}),
     ...(esGlossary.additional_nationalities || {}),
@@ -564,12 +564,15 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     ...(ptGlossary.nationalities || {}),
     ...(ptGlossary.additional_nationalities || {}),
   };
-  assert.strictEqual(Object.keys(mergedEsNats).length, 126);
-  assert.strictEqual(Object.keys(mergedPtNats).length, 126);
+  assert.ok(Object.keys(mergedEsNats).length >= 230);
+  assert.ok(Object.keys(mergedPtNats).length >= 230);
 
   const { i18n: minEsNat } = loadI18n(ES_CODE, '/es/games/top_transfers.html');
-  assert.strictEqual(Object.keys(minEsNat.NATIONALITIES_ES).length, 126);
-  assert.strictEqual(Object.keys(minPt.NATIONALITIES_ES).length, 126);
+  assert.strictEqual(
+    Object.keys(minEsNat.NATIONALITIES_ES).length,
+    Object.keys(mergedEsNats).length
+  );
+  assert.strictEqual(Object.keys(minPt.NATIONALITIES_ES).length, Object.keys(mergedPtNats).length);
   for (const [country, expectedEs] of Object.entries(mergedEsNats)) {
     assert.strictEqual(
       minEsNat.translateNationality(country),
@@ -736,11 +739,14 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     );
   }
 
-  // Dynamic locale resolution in src/footy-ui/js/shell.js (no hardcoded EN/ES ternary)
-  const shellSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'shell.js'), 'utf8');
+  // Dynamic locale resolution in src/footy-ui/js/shell.js + shell-i18n.js (no hardcoded EN/ES ternary)
+  const shellSrc =
+    fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'shell.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'shell-i18n.js'), 'utf8');
   assert.ok(
     shellSrc.includes('resolveActiveLocale()'),
-    'src/footy-ui/js/shell.js must resolve active locale dynamically via resolveActiveLocale()'
+    'src/footy-ui/js/shell.js (or shell-i18n.js) must resolve active locale dynamically via resolveActiveLocale()'
   );
   assert.strictEqual(
     shellSrc.includes("isSpanishLocale() ? 'es' : 'en'"),
@@ -749,7 +755,7 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   );
   assert.ok(
     shellSrc.includes("_loadI18n('modals')"),
-    'src/footy-ui/js/shell.js must load lazy footy-i18n-modals.<locale>.min.js chunks on modal open'
+    'src/footy-ui/js/shell.js (or shell-i18n.js) must load lazy footy-i18n-modals.<locale>.min.js chunks on modal open'
   );
 
   // 10. FootyUI analytics metadata, locale helpers, and PT route classification

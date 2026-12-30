@@ -60,9 +60,14 @@ import {
   buildEmojiGrid,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
-import { getActiveGameMetadata, isPassAndPlayActive, trackEvent } from './analytics.js';
+import {
+  bootstrapFootyRuntime,
+  getActiveGameMetadata,
+  isPassAndPlayActive,
+  trackEvent,
+} from './analytics.js';
+import { FootyDailyProgress } from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
-import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 import {
   bindGameStartListeners,
   createAutoInitHowToPlay,
@@ -216,6 +221,8 @@ const _te = (name) => (params) => trackEvent(name, params);
 bootstrapFootyRuntime(
   window,
   {
+    FootyStorage,
+    FootyDailyProgress,
     announceHint: FootyAnnouncer.announceHint,
     announceReveal: FootyAnnouncer.announceReveal,
     FootyCatalog,

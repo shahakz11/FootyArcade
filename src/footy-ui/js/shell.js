@@ -14,16 +14,15 @@
 import {
   _once,
   bootLazyModules,
-  resolveActiveLocale,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { notifyLoadError } from './notifications.js';
-import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { autoInitSuggestions } from './daily-progress.js';
+import { FootyStorage } from './storage.js';
+import { bootstrapFootyRuntime, getActiveGameMetadata, trackEvent } from './analytics.js';
+import { FootyDailyProgress, autoInitSuggestions } from './daily-progress.js';
 import { ensurePwaPromptBuffer, initPwaBoot } from './pwa-prompt-buffer.js';
-import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
 
@@ -35,10 +34,8 @@ if (_entryUrl) {
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _g = globalThis;
 const _noop = () => {};
-const loadI18nLoader = _once(() => import('./shell-i18n-loader.js'));
-const _loadI18n = (kind) =>
-  loadI18nLoader().then((m) => m.loadShellI18nBundle(kind, resolveActiveLocale()), _noop);
-const _ensureI18n = () => _loadI18n('shell').then(() => _loadI18n('modals'));
+const _loadShellI18n = _once(() => import('./shell-i18n.js'));
+const _ensureI18n = () => _loadShellI18n().then((m) => m.ensureShellI18n(), _noop);
 const _withI18n = (p) => Promise.all([p, _ensureI18n()]).then(([m]) => m);
 const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, err);
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
@@ -57,6 +54,8 @@ const _openLobbyStats = (el, o) => _open(loadStats, (m) => m.openStatsModal('lob
 bootstrapFootyRuntime(
   window,
   {
+    FootyStorage,
+    FootyDailyProgress,
     initDisplaySettings: mountSettingsTrigger,
   },
   [

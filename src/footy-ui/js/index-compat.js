@@ -19,6 +19,8 @@ import {
   dedupePlayers,
 } from './normalization.js';
 import { FootyCatalog } from './catalog.js';
+import { FootyStorage } from './storage.js';
+import { FootyDailyProgress } from './daily-progress.js';
 import {
   FootyAnnouncer,
   showGuessError,
@@ -224,6 +226,8 @@ function initFootyUIRuntime(global) {
   bootstrapFootyRuntime(
     global,
     {
+      FootyStorage,
+      FootyDailyProgress,
       announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
       announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
       FootyCatalog,
