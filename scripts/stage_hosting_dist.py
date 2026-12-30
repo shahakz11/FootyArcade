@@ -1250,7 +1250,7 @@ _HTML_INTERNAL_HREF_RE = re.compile(r'href="(/[^"]*)"')
 _PERMALINK_HREF_RE = re.compile(r"^/((?:es|pt)/)?games/([a-z0-9_]+)_p(\d+)\.html$")
 _CARD_ARTICLE_RE = re.compile(r'<article\b[^>]*class="fa-acard"[^>]*>.*?</article>', flags=re.S)
 _CARD_LIVE_GAME_RE = re.compile(r'href="/(?:(?:es|pt)/)?games/([a-z0-9_]+)\.html"')
-_CARD_PUZZLE_NUM_RE = re.compile(r"\b(?:PUZZLE|RETO)\s+#(\d+)\b")
+_CARD_PUZZLE_NUM_RE = re.compile(r"\b(?:PUZZLE|RETO|DESAFIO)\s+#(\d+)\b")
 
 
 def _extract_live_puzzle_numbers(dist_dir: Path) -> dict[str, int]:
@@ -1316,7 +1316,7 @@ def _resolve_internal_dist_target(dist_dir: Path, raw_href: str) -> Path | None:
 
 def _has_dated_answer_hub_permalinks(dist_dir: Path) -> bool:
     """Return True if any staged dated answer hub links to a _p{N}.html permalink."""
-    for base_rel in ("answers", "es/respuestas"):
+    for base_rel in ("answers", "es/respuestas", "pt/respostas"):
         base_dir = dist_dir / base_rel
         if not base_dir.is_dir():
             continue
@@ -1343,12 +1343,12 @@ def _verify_answers_hubs(dist_dir: Path, require_puzzle_archive: bool = True) ->
     live_pnums = _extract_live_puzzle_numbers(dist_dir)
 
     hub_pages: list[Path] = []
-    for rel_hub in ("answers/index.html", "es/respuestas/index.html"):
+    for rel_hub in ("answers/index.html", "es/respuestas/index.html", "pt/respostas/index.html"):
         hub_path = dist_dir / rel_hub
         if hub_path.is_file():
             hub_pages.append(hub_path)
 
-    for base_rel in ("answers", "es/respuestas"):
+    for base_rel in ("answers", "es/respuestas", "pt/respostas"):
         base_dir = dist_dir / base_rel
         if not base_dir.is_dir():
             continue
@@ -2114,6 +2114,8 @@ def _verify_pt_pilot_and_latam_hubs(
             trilingual_groups.append((en_path, es_path, pt_path))
     for slug in ("about", "contact", "privacy", "terms", "report-bug", "marketing"):
         trilingual_groups.append((f"/{slug}.html", f"/es/{slug}.html", f"/pt/{slug}.html"))
+    if (dist_dir / "pt" / "respostas" / "index.html").is_file():
+        trilingual_groups.append(("/answers/", "/es/respuestas/", "/pt/respostas/"))
 
     sitemap_core_path = dist_dir / "sitemap-core.xml"
     sitemap_path = sitemap_core_path if sitemap_core_path.is_file() else (dist_dir / "sitemap.xml")
@@ -2228,6 +2230,22 @@ def _verify_pt_pilot_and_latam_hubs(
     allowed_pt_pilot_canonicals = {
         f"{SITE_URL}{rel_path}" for group in trilingual_groups for rel_path in group
     }
+    pt_answers_dir = dist_dir / "pt" / "respostas"
+    if pt_answers_dir.is_dir():
+        for entry in sorted(pt_answers_dir.iterdir(), key=lambda p: p.name):
+            if (
+                entry.is_dir()
+                and _ANSWERS_HUB_DATE_DIR_RE.match(entry.name)
+                and (entry / "index.html").is_file()
+            ):
+                d_str = entry.name
+                allowed_pt_pilot_canonicals.update(
+                    (
+                        f"{SITE_URL}/answers/{d_str}/",
+                        f"{SITE_URL}/es/respuestas/{d_str}/",
+                        f"{SITE_URL}/pt/respostas/{d_str}/",
+                    )
+                )
     errors.extend(
         _verify_global_hreflang_reciprocity(
             dist_dir,

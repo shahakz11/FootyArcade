@@ -316,6 +316,15 @@
         ]
       },
       {
+        "source": "/pt/respostas/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/trivia/**",
         "headers": [
           {
@@ -952,6 +961,11 @@
       {
         "regex": "^/es/respuestas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-0[1-9]-\\d{2})/?$",
         "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
+        "regex": "^/pt/respostas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-0[1-9]-\\d{2})/?$",
+        "destination": "/pt/respostas/",
         "type": 301
       },
       {

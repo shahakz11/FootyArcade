@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 745 canonical EN/ES URLs: 565 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 836 canonical EN/ES URLs: 566 core pages + 270 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
@@ -237,98 +237,98 @@
 - **Online Challenge (Seeded 1v1 Links) / Reto Online:** https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ — Async online football trivia challenge launcher across all 12 daily modes with identical puzzle seeds.
 - **Unlimited Practice (83 League Packs) / Práctica Ilimitada:** https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ — Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.
 
-## Dated Answer Archives (90 Bilingual Pairs)
+## Dated Answer Archives (90 Trilingual Triplets)
 
-- **2026-12-29 UTC:** https://playmaker.best/answers/2026-12-29/ | https://playmaker.best/es/respuestas/2026-12-29/
-- **2026-12-28 UTC:** https://playmaker.best/answers/2026-12-28/ | https://playmaker.best/es/respuestas/2026-12-28/
-- **2026-12-27 UTC:** https://playmaker.best/answers/2026-12-27/ | https://playmaker.best/es/respuestas/2026-12-27/
-- **2026-12-26 UTC:** https://playmaker.best/answers/2026-12-26/ | https://playmaker.best/es/respuestas/2026-12-26/
-- **2026-12-25 UTC:** https://playmaker.best/answers/2026-12-25/ | https://playmaker.best/es/respuestas/2026-12-25/
-- **2026-12-24 UTC:** https://playmaker.best/answers/2026-12-24/ | https://playmaker.best/es/respuestas/2026-12-24/
-- **2026-12-23 UTC:** https://playmaker.best/answers/2026-12-23/ | https://playmaker.best/es/respuestas/2026-12-23/
-- **2026-12-22 UTC:** https://playmaker.best/answers/2026-12-22/ | https://playmaker.best/es/respuestas/2026-12-22/
-- **2026-12-21 UTC:** https://playmaker.best/answers/2026-12-21/ | https://playmaker.best/es/respuestas/2026-12-21/
-- **2026-12-20 UTC:** https://playmaker.best/answers/2026-12-20/ | https://playmaker.best/es/respuestas/2026-12-20/
-- **2026-12-19 UTC:** https://playmaker.best/answers/2026-12-19/ | https://playmaker.best/es/respuestas/2026-12-19/
-- **2026-12-18 UTC:** https://playmaker.best/answers/2026-12-18/ | https://playmaker.best/es/respuestas/2026-12-18/
-- **2026-12-17 UTC:** https://playmaker.best/answers/2026-12-17/ | https://playmaker.best/es/respuestas/2026-12-17/
-- **2026-12-16 UTC:** https://playmaker.best/answers/2026-12-16/ | https://playmaker.best/es/respuestas/2026-12-16/
-- **2026-12-15 UTC:** https://playmaker.best/answers/2026-12-15/ | https://playmaker.best/es/respuestas/2026-12-15/
-- **2026-12-14 UTC:** https://playmaker.best/answers/2026-12-14/ | https://playmaker.best/es/respuestas/2026-12-14/
-- **2026-12-13 UTC:** https://playmaker.best/answers/2026-12-13/ | https://playmaker.best/es/respuestas/2026-12-13/
-- **2026-12-12 UTC:** https://playmaker.best/answers/2026-12-12/ | https://playmaker.best/es/respuestas/2026-12-12/
-- **2026-12-11 UTC:** https://playmaker.best/answers/2026-12-11/ | https://playmaker.best/es/respuestas/2026-12-11/
-- **2026-12-10 UTC:** https://playmaker.best/answers/2026-12-10/ | https://playmaker.best/es/respuestas/2026-12-10/
-- **2026-12-09 UTC:** https://playmaker.best/answers/2026-12-09/ | https://playmaker.best/es/respuestas/2026-12-09/
-- **2026-12-08 UTC:** https://playmaker.best/answers/2026-12-08/ | https://playmaker.best/es/respuestas/2026-12-08/
-- **2026-12-07 UTC:** https://playmaker.best/answers/2026-12-07/ | https://playmaker.best/es/respuestas/2026-12-07/
-- **2026-12-06 UTC:** https://playmaker.best/answers/2026-12-06/ | https://playmaker.best/es/respuestas/2026-12-06/
-- **2026-12-05 UTC:** https://playmaker.best/answers/2026-12-05/ | https://playmaker.best/es/respuestas/2026-12-05/
-- **2026-12-04 UTC:** https://playmaker.best/answers/2026-12-04/ | https://playmaker.best/es/respuestas/2026-12-04/
-- **2026-12-03 UTC:** https://playmaker.best/answers/2026-12-03/ | https://playmaker.best/es/respuestas/2026-12-03/
-- **2026-12-02 UTC:** https://playmaker.best/answers/2026-12-02/ | https://playmaker.best/es/respuestas/2026-12-02/
-- **2026-12-01 UTC:** https://playmaker.best/answers/2026-12-01/ | https://playmaker.best/es/respuestas/2026-12-01/
-- **2026-11-30 UTC:** https://playmaker.best/answers/2026-11-30/ | https://playmaker.best/es/respuestas/2026-11-30/
-- **2026-11-29 UTC:** https://playmaker.best/answers/2026-11-29/ | https://playmaker.best/es/respuestas/2026-11-29/
-- **2026-11-28 UTC:** https://playmaker.best/answers/2026-11-28/ | https://playmaker.best/es/respuestas/2026-11-28/
-- **2026-11-27 UTC:** https://playmaker.best/answers/2026-11-27/ | https://playmaker.best/es/respuestas/2026-11-27/
-- **2026-11-26 UTC:** https://playmaker.best/answers/2026-11-26/ | https://playmaker.best/es/respuestas/2026-11-26/
-- **2026-11-25 UTC:** https://playmaker.best/answers/2026-11-25/ | https://playmaker.best/es/respuestas/2026-11-25/
-- **2026-11-24 UTC:** https://playmaker.best/answers/2026-11-24/ | https://playmaker.best/es/respuestas/2026-11-24/
-- **2026-11-23 UTC:** https://playmaker.best/answers/2026-11-23/ | https://playmaker.best/es/respuestas/2026-11-23/
-- **2026-11-22 UTC:** https://playmaker.best/answers/2026-11-22/ | https://playmaker.best/es/respuestas/2026-11-22/
-- **2026-11-21 UTC:** https://playmaker.best/answers/2026-11-21/ | https://playmaker.best/es/respuestas/2026-11-21/
-- **2026-11-20 UTC:** https://playmaker.best/answers/2026-11-20/ | https://playmaker.best/es/respuestas/2026-11-20/
-- **2026-11-19 UTC:** https://playmaker.best/answers/2026-11-19/ | https://playmaker.best/es/respuestas/2026-11-19/
-- **2026-11-18 UTC:** https://playmaker.best/answers/2026-11-18/ | https://playmaker.best/es/respuestas/2026-11-18/
-- **2026-11-17 UTC:** https://playmaker.best/answers/2026-11-17/ | https://playmaker.best/es/respuestas/2026-11-17/
-- **2026-11-16 UTC:** https://playmaker.best/answers/2026-11-16/ | https://playmaker.best/es/respuestas/2026-11-16/
-- **2026-11-15 UTC:** https://playmaker.best/answers/2026-11-15/ | https://playmaker.best/es/respuestas/2026-11-15/
-- **2026-11-14 UTC:** https://playmaker.best/answers/2026-11-14/ | https://playmaker.best/es/respuestas/2026-11-14/
-- **2026-11-13 UTC:** https://playmaker.best/answers/2026-11-13/ | https://playmaker.best/es/respuestas/2026-11-13/
-- **2026-11-12 UTC:** https://playmaker.best/answers/2026-11-12/ | https://playmaker.best/es/respuestas/2026-11-12/
-- **2026-11-11 UTC:** https://playmaker.best/answers/2026-11-11/ | https://playmaker.best/es/respuestas/2026-11-11/
-- **2026-11-10 UTC:** https://playmaker.best/answers/2026-11-10/ | https://playmaker.best/es/respuestas/2026-11-10/
-- **2026-11-09 UTC:** https://playmaker.best/answers/2026-11-09/ | https://playmaker.best/es/respuestas/2026-11-09/
-- **2026-11-08 UTC:** https://playmaker.best/answers/2026-11-08/ | https://playmaker.best/es/respuestas/2026-11-08/
-- **2026-11-07 UTC:** https://playmaker.best/answers/2026-11-07/ | https://playmaker.best/es/respuestas/2026-11-07/
-- **2026-11-06 UTC:** https://playmaker.best/answers/2026-11-06/ | https://playmaker.best/es/respuestas/2026-11-06/
-- **2026-11-05 UTC:** https://playmaker.best/answers/2026-11-05/ | https://playmaker.best/es/respuestas/2026-11-05/
-- **2026-11-04 UTC:** https://playmaker.best/answers/2026-11-04/ | https://playmaker.best/es/respuestas/2026-11-04/
-- **2026-11-03 UTC:** https://playmaker.best/answers/2026-11-03/ | https://playmaker.best/es/respuestas/2026-11-03/
-- **2026-11-02 UTC:** https://playmaker.best/answers/2026-11-02/ | https://playmaker.best/es/respuestas/2026-11-02/
-- **2026-11-01 UTC:** https://playmaker.best/answers/2026-11-01/ | https://playmaker.best/es/respuestas/2026-11-01/
-- **2026-10-31 UTC:** https://playmaker.best/answers/2026-10-31/ | https://playmaker.best/es/respuestas/2026-10-31/
-- **2026-10-30 UTC:** https://playmaker.best/answers/2026-10-30/ | https://playmaker.best/es/respuestas/2026-10-30/
-- **2026-10-29 UTC:** https://playmaker.best/answers/2026-10-29/ | https://playmaker.best/es/respuestas/2026-10-29/
-- **2026-10-28 UTC:** https://playmaker.best/answers/2026-10-28/ | https://playmaker.best/es/respuestas/2026-10-28/
-- **2026-10-27 UTC:** https://playmaker.best/answers/2026-10-27/ | https://playmaker.best/es/respuestas/2026-10-27/
-- **2026-10-26 UTC:** https://playmaker.best/answers/2026-10-26/ | https://playmaker.best/es/respuestas/2026-10-26/
-- **2026-10-25 UTC:** https://playmaker.best/answers/2026-10-25/ | https://playmaker.best/es/respuestas/2026-10-25/
-- **2026-10-24 UTC:** https://playmaker.best/answers/2026-10-24/ | https://playmaker.best/es/respuestas/2026-10-24/
-- **2026-10-23 UTC:** https://playmaker.best/answers/2026-10-23/ | https://playmaker.best/es/respuestas/2026-10-23/
-- **2026-10-22 UTC:** https://playmaker.best/answers/2026-10-22/ | https://playmaker.best/es/respuestas/2026-10-22/
-- **2026-10-21 UTC:** https://playmaker.best/answers/2026-10-21/ | https://playmaker.best/es/respuestas/2026-10-21/
-- **2026-10-20 UTC:** https://playmaker.best/answers/2026-10-20/ | https://playmaker.best/es/respuestas/2026-10-20/
-- **2026-10-19 UTC:** https://playmaker.best/answers/2026-10-19/ | https://playmaker.best/es/respuestas/2026-10-19/
-- **2026-10-18 UTC:** https://playmaker.best/answers/2026-10-18/ | https://playmaker.best/es/respuestas/2026-10-18/
-- **2026-10-17 UTC:** https://playmaker.best/answers/2026-10-17/ | https://playmaker.best/es/respuestas/2026-10-17/
-- **2026-10-16 UTC:** https://playmaker.best/answers/2026-10-16/ | https://playmaker.best/es/respuestas/2026-10-16/
-- **2026-10-15 UTC:** https://playmaker.best/answers/2026-10-15/ | https://playmaker.best/es/respuestas/2026-10-15/
-- **2026-10-14 UTC:** https://playmaker.best/answers/2026-10-14/ | https://playmaker.best/es/respuestas/2026-10-14/
-- **2026-10-13 UTC:** https://playmaker.best/answers/2026-10-13/ | https://playmaker.best/es/respuestas/2026-10-13/
-- **2026-10-12 UTC:** https://playmaker.best/answers/2026-10-12/ | https://playmaker.best/es/respuestas/2026-10-12/
-- **2026-10-11 UTC:** https://playmaker.best/answers/2026-10-11/ | https://playmaker.best/es/respuestas/2026-10-11/
-- **2026-10-10 UTC:** https://playmaker.best/answers/2026-10-10/ | https://playmaker.best/es/respuestas/2026-10-10/
-- **2026-10-09 UTC:** https://playmaker.best/answers/2026-10-09/ | https://playmaker.best/es/respuestas/2026-10-09/
-- **2026-10-08 UTC:** https://playmaker.best/answers/2026-10-08/ | https://playmaker.best/es/respuestas/2026-10-08/
-- **2026-10-07 UTC:** https://playmaker.best/answers/2026-10-07/ | https://playmaker.best/es/respuestas/2026-10-07/
-- **2026-10-06 UTC:** https://playmaker.best/answers/2026-10-06/ | https://playmaker.best/es/respuestas/2026-10-06/
-- **2026-10-05 UTC:** https://playmaker.best/answers/2026-10-05/ | https://playmaker.best/es/respuestas/2026-10-05/
-- **2026-10-04 UTC:** https://playmaker.best/answers/2026-10-04/ | https://playmaker.best/es/respuestas/2026-10-04/
-- **2026-10-03 UTC:** https://playmaker.best/answers/2026-10-03/ | https://playmaker.best/es/respuestas/2026-10-03/
-- **2026-10-02 UTC:** https://playmaker.best/answers/2026-10-02/ | https://playmaker.best/es/respuestas/2026-10-02/
-- **2026-10-01 UTC:** https://playmaker.best/answers/2026-10-01/ | https://playmaker.best/es/respuestas/2026-10-01/
+- **2026-12-29 UTC:** https://playmaker.best/answers/2026-12-29/ | https://playmaker.best/es/respuestas/2026-12-29/ | https://playmaker.best/pt/respostas/2026-12-29/
+- **2026-12-28 UTC:** https://playmaker.best/answers/2026-12-28/ | https://playmaker.best/es/respuestas/2026-12-28/ | https://playmaker.best/pt/respostas/2026-12-28/
+- **2026-12-27 UTC:** https://playmaker.best/answers/2026-12-27/ | https://playmaker.best/es/respuestas/2026-12-27/ | https://playmaker.best/pt/respostas/2026-12-27/
+- **2026-12-26 UTC:** https://playmaker.best/answers/2026-12-26/ | https://playmaker.best/es/respuestas/2026-12-26/ | https://playmaker.best/pt/respostas/2026-12-26/
+- **2026-12-25 UTC:** https://playmaker.best/answers/2026-12-25/ | https://playmaker.best/es/respuestas/2026-12-25/ | https://playmaker.best/pt/respostas/2026-12-25/
+- **2026-12-24 UTC:** https://playmaker.best/answers/2026-12-24/ | https://playmaker.best/es/respuestas/2026-12-24/ | https://playmaker.best/pt/respostas/2026-12-24/
+- **2026-12-23 UTC:** https://playmaker.best/answers/2026-12-23/ | https://playmaker.best/es/respuestas/2026-12-23/ | https://playmaker.best/pt/respostas/2026-12-23/
+- **2026-12-22 UTC:** https://playmaker.best/answers/2026-12-22/ | https://playmaker.best/es/respuestas/2026-12-22/ | https://playmaker.best/pt/respostas/2026-12-22/
+- **2026-12-21 UTC:** https://playmaker.best/answers/2026-12-21/ | https://playmaker.best/es/respuestas/2026-12-21/ | https://playmaker.best/pt/respostas/2026-12-21/
+- **2026-12-20 UTC:** https://playmaker.best/answers/2026-12-20/ | https://playmaker.best/es/respuestas/2026-12-20/ | https://playmaker.best/pt/respostas/2026-12-20/
+- **2026-12-19 UTC:** https://playmaker.best/answers/2026-12-19/ | https://playmaker.best/es/respuestas/2026-12-19/ | https://playmaker.best/pt/respostas/2026-12-19/
+- **2026-12-18 UTC:** https://playmaker.best/answers/2026-12-18/ | https://playmaker.best/es/respuestas/2026-12-18/ | https://playmaker.best/pt/respostas/2026-12-18/
+- **2026-12-17 UTC:** https://playmaker.best/answers/2026-12-17/ | https://playmaker.best/es/respuestas/2026-12-17/ | https://playmaker.best/pt/respostas/2026-12-17/
+- **2026-12-16 UTC:** https://playmaker.best/answers/2026-12-16/ | https://playmaker.best/es/respuestas/2026-12-16/ | https://playmaker.best/pt/respostas/2026-12-16/
+- **2026-12-15 UTC:** https://playmaker.best/answers/2026-12-15/ | https://playmaker.best/es/respuestas/2026-12-15/ | https://playmaker.best/pt/respostas/2026-12-15/
+- **2026-12-14 UTC:** https://playmaker.best/answers/2026-12-14/ | https://playmaker.best/es/respuestas/2026-12-14/ | https://playmaker.best/pt/respostas/2026-12-14/
+- **2026-12-13 UTC:** https://playmaker.best/answers/2026-12-13/ | https://playmaker.best/es/respuestas/2026-12-13/ | https://playmaker.best/pt/respostas/2026-12-13/
+- **2026-12-12 UTC:** https://playmaker.best/answers/2026-12-12/ | https://playmaker.best/es/respuestas/2026-12-12/ | https://playmaker.best/pt/respostas/2026-12-12/
+- **2026-12-11 UTC:** https://playmaker.best/answers/2026-12-11/ | https://playmaker.best/es/respuestas/2026-12-11/ | https://playmaker.best/pt/respostas/2026-12-11/
+- **2026-12-10 UTC:** https://playmaker.best/answers/2026-12-10/ | https://playmaker.best/es/respuestas/2026-12-10/ | https://playmaker.best/pt/respostas/2026-12-10/
+- **2026-12-09 UTC:** https://playmaker.best/answers/2026-12-09/ | https://playmaker.best/es/respuestas/2026-12-09/ | https://playmaker.best/pt/respostas/2026-12-09/
+- **2026-12-08 UTC:** https://playmaker.best/answers/2026-12-08/ | https://playmaker.best/es/respuestas/2026-12-08/ | https://playmaker.best/pt/respostas/2026-12-08/
+- **2026-12-07 UTC:** https://playmaker.best/answers/2026-12-07/ | https://playmaker.best/es/respuestas/2026-12-07/ | https://playmaker.best/pt/respostas/2026-12-07/
+- **2026-12-06 UTC:** https://playmaker.best/answers/2026-12-06/ | https://playmaker.best/es/respuestas/2026-12-06/ | https://playmaker.best/pt/respostas/2026-12-06/
+- **2026-12-05 UTC:** https://playmaker.best/answers/2026-12-05/ | https://playmaker.best/es/respuestas/2026-12-05/ | https://playmaker.best/pt/respostas/2026-12-05/
+- **2026-12-04 UTC:** https://playmaker.best/answers/2026-12-04/ | https://playmaker.best/es/respuestas/2026-12-04/ | https://playmaker.best/pt/respostas/2026-12-04/
+- **2026-12-03 UTC:** https://playmaker.best/answers/2026-12-03/ | https://playmaker.best/es/respuestas/2026-12-03/ | https://playmaker.best/pt/respostas/2026-12-03/
+- **2026-12-02 UTC:** https://playmaker.best/answers/2026-12-02/ | https://playmaker.best/es/respuestas/2026-12-02/ | https://playmaker.best/pt/respostas/2026-12-02/
+- **2026-12-01 UTC:** https://playmaker.best/answers/2026-12-01/ | https://playmaker.best/es/respuestas/2026-12-01/ | https://playmaker.best/pt/respostas/2026-12-01/
+- **2026-11-30 UTC:** https://playmaker.best/answers/2026-11-30/ | https://playmaker.best/es/respuestas/2026-11-30/ | https://playmaker.best/pt/respostas/2026-11-30/
+- **2026-11-29 UTC:** https://playmaker.best/answers/2026-11-29/ | https://playmaker.best/es/respuestas/2026-11-29/ | https://playmaker.best/pt/respostas/2026-11-29/
+- **2026-11-28 UTC:** https://playmaker.best/answers/2026-11-28/ | https://playmaker.best/es/respuestas/2026-11-28/ | https://playmaker.best/pt/respostas/2026-11-28/
+- **2026-11-27 UTC:** https://playmaker.best/answers/2026-11-27/ | https://playmaker.best/es/respuestas/2026-11-27/ | https://playmaker.best/pt/respostas/2026-11-27/
+- **2026-11-26 UTC:** https://playmaker.best/answers/2026-11-26/ | https://playmaker.best/es/respuestas/2026-11-26/ | https://playmaker.best/pt/respostas/2026-11-26/
+- **2026-11-25 UTC:** https://playmaker.best/answers/2026-11-25/ | https://playmaker.best/es/respuestas/2026-11-25/ | https://playmaker.best/pt/respostas/2026-11-25/
+- **2026-11-24 UTC:** https://playmaker.best/answers/2026-11-24/ | https://playmaker.best/es/respuestas/2026-11-24/ | https://playmaker.best/pt/respostas/2026-11-24/
+- **2026-11-23 UTC:** https://playmaker.best/answers/2026-11-23/ | https://playmaker.best/es/respuestas/2026-11-23/ | https://playmaker.best/pt/respostas/2026-11-23/
+- **2026-11-22 UTC:** https://playmaker.best/answers/2026-11-22/ | https://playmaker.best/es/respuestas/2026-11-22/ | https://playmaker.best/pt/respostas/2026-11-22/
+- **2026-11-21 UTC:** https://playmaker.best/answers/2026-11-21/ | https://playmaker.best/es/respuestas/2026-11-21/ | https://playmaker.best/pt/respostas/2026-11-21/
+- **2026-11-20 UTC:** https://playmaker.best/answers/2026-11-20/ | https://playmaker.best/es/respuestas/2026-11-20/ | https://playmaker.best/pt/respostas/2026-11-20/
+- **2026-11-19 UTC:** https://playmaker.best/answers/2026-11-19/ | https://playmaker.best/es/respuestas/2026-11-19/ | https://playmaker.best/pt/respostas/2026-11-19/
+- **2026-11-18 UTC:** https://playmaker.best/answers/2026-11-18/ | https://playmaker.best/es/respuestas/2026-11-18/ | https://playmaker.best/pt/respostas/2026-11-18/
+- **2026-11-17 UTC:** https://playmaker.best/answers/2026-11-17/ | https://playmaker.best/es/respuestas/2026-11-17/ | https://playmaker.best/pt/respostas/2026-11-17/
+- **2026-11-16 UTC:** https://playmaker.best/answers/2026-11-16/ | https://playmaker.best/es/respuestas/2026-11-16/ | https://playmaker.best/pt/respostas/2026-11-16/
+- **2026-11-15 UTC:** https://playmaker.best/answers/2026-11-15/ | https://playmaker.best/es/respuestas/2026-11-15/ | https://playmaker.best/pt/respostas/2026-11-15/
+- **2026-11-14 UTC:** https://playmaker.best/answers/2026-11-14/ | https://playmaker.best/es/respuestas/2026-11-14/ | https://playmaker.best/pt/respostas/2026-11-14/
+- **2026-11-13 UTC:** https://playmaker.best/answers/2026-11-13/ | https://playmaker.best/es/respuestas/2026-11-13/ | https://playmaker.best/pt/respostas/2026-11-13/
+- **2026-11-12 UTC:** https://playmaker.best/answers/2026-11-12/ | https://playmaker.best/es/respuestas/2026-11-12/ | https://playmaker.best/pt/respostas/2026-11-12/
+- **2026-11-11 UTC:** https://playmaker.best/answers/2026-11-11/ | https://playmaker.best/es/respuestas/2026-11-11/ | https://playmaker.best/pt/respostas/2026-11-11/
+- **2026-11-10 UTC:** https://playmaker.best/answers/2026-11-10/ | https://playmaker.best/es/respuestas/2026-11-10/ | https://playmaker.best/pt/respostas/2026-11-10/
+- **2026-11-09 UTC:** https://playmaker.best/answers/2026-11-09/ | https://playmaker.best/es/respuestas/2026-11-09/ | https://playmaker.best/pt/respostas/2026-11-09/
+- **2026-11-08 UTC:** https://playmaker.best/answers/2026-11-08/ | https://playmaker.best/es/respuestas/2026-11-08/ | https://playmaker.best/pt/respostas/2026-11-08/
+- **2026-11-07 UTC:** https://playmaker.best/answers/2026-11-07/ | https://playmaker.best/es/respuestas/2026-11-07/ | https://playmaker.best/pt/respostas/2026-11-07/
+- **2026-11-06 UTC:** https://playmaker.best/answers/2026-11-06/ | https://playmaker.best/es/respuestas/2026-11-06/ | https://playmaker.best/pt/respostas/2026-11-06/
+- **2026-11-05 UTC:** https://playmaker.best/answers/2026-11-05/ | https://playmaker.best/es/respuestas/2026-11-05/ | https://playmaker.best/pt/respostas/2026-11-05/
+- **2026-11-04 UTC:** https://playmaker.best/answers/2026-11-04/ | https://playmaker.best/es/respuestas/2026-11-04/ | https://playmaker.best/pt/respostas/2026-11-04/
+- **2026-11-03 UTC:** https://playmaker.best/answers/2026-11-03/ | https://playmaker.best/es/respuestas/2026-11-03/ | https://playmaker.best/pt/respostas/2026-11-03/
+- **2026-11-02 UTC:** https://playmaker.best/answers/2026-11-02/ | https://playmaker.best/es/respuestas/2026-11-02/ | https://playmaker.best/pt/respostas/2026-11-02/
+- **2026-11-01 UTC:** https://playmaker.best/answers/2026-11-01/ | https://playmaker.best/es/respuestas/2026-11-01/ | https://playmaker.best/pt/respostas/2026-11-01/
+- **2026-10-31 UTC:** https://playmaker.best/answers/2026-10-31/ | https://playmaker.best/es/respuestas/2026-10-31/ | https://playmaker.best/pt/respostas/2026-10-31/
+- **2026-10-30 UTC:** https://playmaker.best/answers/2026-10-30/ | https://playmaker.best/es/respuestas/2026-10-30/ | https://playmaker.best/pt/respostas/2026-10-30/
+- **2026-10-29 UTC:** https://playmaker.best/answers/2026-10-29/ | https://playmaker.best/es/respuestas/2026-10-29/ | https://playmaker.best/pt/respostas/2026-10-29/
+- **2026-10-28 UTC:** https://playmaker.best/answers/2026-10-28/ | https://playmaker.best/es/respuestas/2026-10-28/ | https://playmaker.best/pt/respostas/2026-10-28/
+- **2026-10-27 UTC:** https://playmaker.best/answers/2026-10-27/ | https://playmaker.best/es/respuestas/2026-10-27/ | https://playmaker.best/pt/respostas/2026-10-27/
+- **2026-10-26 UTC:** https://playmaker.best/answers/2026-10-26/ | https://playmaker.best/es/respuestas/2026-10-26/ | https://playmaker.best/pt/respostas/2026-10-26/
+- **2026-10-25 UTC:** https://playmaker.best/answers/2026-10-25/ | https://playmaker.best/es/respuestas/2026-10-25/ | https://playmaker.best/pt/respostas/2026-10-25/
+- **2026-10-24 UTC:** https://playmaker.best/answers/2026-10-24/ | https://playmaker.best/es/respuestas/2026-10-24/ | https://playmaker.best/pt/respostas/2026-10-24/
+- **2026-10-23 UTC:** https://playmaker.best/answers/2026-10-23/ | https://playmaker.best/es/respuestas/2026-10-23/ | https://playmaker.best/pt/respostas/2026-10-23/
+- **2026-10-22 UTC:** https://playmaker.best/answers/2026-10-22/ | https://playmaker.best/es/respuestas/2026-10-22/ | https://playmaker.best/pt/respostas/2026-10-22/
+- **2026-10-21 UTC:** https://playmaker.best/answers/2026-10-21/ | https://playmaker.best/es/respuestas/2026-10-21/ | https://playmaker.best/pt/respostas/2026-10-21/
+- **2026-10-20 UTC:** https://playmaker.best/answers/2026-10-20/ | https://playmaker.best/es/respuestas/2026-10-20/ | https://playmaker.best/pt/respostas/2026-10-20/
+- **2026-10-19 UTC:** https://playmaker.best/answers/2026-10-19/ | https://playmaker.best/es/respuestas/2026-10-19/ | https://playmaker.best/pt/respostas/2026-10-19/
+- **2026-10-18 UTC:** https://playmaker.best/answers/2026-10-18/ | https://playmaker.best/es/respuestas/2026-10-18/ | https://playmaker.best/pt/respostas/2026-10-18/
+- **2026-10-17 UTC:** https://playmaker.best/answers/2026-10-17/ | https://playmaker.best/es/respuestas/2026-10-17/ | https://playmaker.best/pt/respostas/2026-10-17/
+- **2026-10-16 UTC:** https://playmaker.best/answers/2026-10-16/ | https://playmaker.best/es/respuestas/2026-10-16/ | https://playmaker.best/pt/respostas/2026-10-16/
+- **2026-10-15 UTC:** https://playmaker.best/answers/2026-10-15/ | https://playmaker.best/es/respuestas/2026-10-15/ | https://playmaker.best/pt/respostas/2026-10-15/
+- **2026-10-14 UTC:** https://playmaker.best/answers/2026-10-14/ | https://playmaker.best/es/respuestas/2026-10-14/ | https://playmaker.best/pt/respostas/2026-10-14/
+- **2026-10-13 UTC:** https://playmaker.best/answers/2026-10-13/ | https://playmaker.best/es/respuestas/2026-10-13/ | https://playmaker.best/pt/respostas/2026-10-13/
+- **2026-10-12 UTC:** https://playmaker.best/answers/2026-10-12/ | https://playmaker.best/es/respuestas/2026-10-12/ | https://playmaker.best/pt/respostas/2026-10-12/
+- **2026-10-11 UTC:** https://playmaker.best/answers/2026-10-11/ | https://playmaker.best/es/respuestas/2026-10-11/ | https://playmaker.best/pt/respostas/2026-10-11/
+- **2026-10-10 UTC:** https://playmaker.best/answers/2026-10-10/ | https://playmaker.best/es/respuestas/2026-10-10/ | https://playmaker.best/pt/respostas/2026-10-10/
+- **2026-10-09 UTC:** https://playmaker.best/answers/2026-10-09/ | https://playmaker.best/es/respuestas/2026-10-09/ | https://playmaker.best/pt/respostas/2026-10-09/
+- **2026-10-08 UTC:** https://playmaker.best/answers/2026-10-08/ | https://playmaker.best/es/respuestas/2026-10-08/ | https://playmaker.best/pt/respostas/2026-10-08/
+- **2026-10-07 UTC:** https://playmaker.best/answers/2026-10-07/ | https://playmaker.best/es/respuestas/2026-10-07/ | https://playmaker.best/pt/respostas/2026-10-07/
+- **2026-10-06 UTC:** https://playmaker.best/answers/2026-10-06/ | https://playmaker.best/es/respuestas/2026-10-06/ | https://playmaker.best/pt/respostas/2026-10-06/
+- **2026-10-05 UTC:** https://playmaker.best/answers/2026-10-05/ | https://playmaker.best/es/respuestas/2026-10-05/ | https://playmaker.best/pt/respostas/2026-10-05/
+- **2026-10-04 UTC:** https://playmaker.best/answers/2026-10-04/ | https://playmaker.best/es/respuestas/2026-10-04/ | https://playmaker.best/pt/respostas/2026-10-04/
+- **2026-10-03 UTC:** https://playmaker.best/answers/2026-10-03/ | https://playmaker.best/es/respuestas/2026-10-03/ | https://playmaker.best/pt/respostas/2026-10-03/
+- **2026-10-02 UTC:** https://playmaker.best/answers/2026-10-02/ | https://playmaker.best/es/respuestas/2026-10-02/ | https://playmaker.best/pt/respostas/2026-10-02/
+- **2026-10-01 UTC:** https://playmaker.best/answers/2026-10-01/ | https://playmaker.best/es/respuestas/2026-10-01/ | https://playmaker.best/pt/respostas/2026-10-01/
 
 ## Complete English Game Catalog (12 Live Modes)
 
@@ -822,6 +822,7 @@
 - **Hubs de Ligas & Torneios (PT-BR):** https://playmaker.best/pt/ligas/premier-league/ | https://playmaker.best/pt/ligas/la-liga/ | https://playmaker.best/pt/ligas/bundesliga/ | https://playmaker.best/pt/ligas/serie-a/ | https://playmaker.best/pt/ligas/ligue-1/ | https://playmaker.best/pt/ligas/champions-league/ | https://playmaker.best/pt/ligas/europa-league/ | https://playmaker.best/pt/ligas/copa-do-mundo/
 - **Modos de Jogo PT-BR (Pasa e Joga, Desafio Online, Prática):** https://playmaker.best/pt/jogar/pasa-e-joga/ | https://playmaker.best/pt/jogar/desafio-online/ | https://playmaker.best/pt/jogar/pratica/
 - **Guias PT-BR:** https://playmaker.best/pt/guias/ | https://playmaker.best/pt/guias/jogos-wordle-futebol/ | https://playmaker.best/pt/guias/como-jogar/ | https://playmaker.best/pt/guias/verificacao-dados-transferencias/ | https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/ | https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/
+- **Respostas de Ontem & Arquivo PT-BR:** https://playmaker.best/pt/respostas/
 - **Seleções & Clubes Lusófonos (PT-BR):** https://playmaker.best/pt/clubes/ | https://playmaker.best/pt/selecoes/ | https://playmaker.best/pt/selecoes/brasil/ | https://playmaker.best/pt/selecoes/portugal/ | https://playmaker.best/pt/clubes/flamengo/ | https://playmaker.best/pt/clubes/palmeiras/ | https://playmaker.best/pt/clubes/benfica/ | https://playmaker.best/pt/clubes/porto/ | https://playmaker.best/pt/clubes/sporting-cp/
 - **12 Modos Diários PT-BR:** https://playmaker.best/pt/games/top_transfers.html | https://playmaker.best/pt/games/transfer_destination.html | https://playmaker.best/pt/games/top_scorers.html | https://playmaker.best/pt/games/club_connect.html | https://playmaker.best/pt/games/player_chain.html | https://playmaker.best/pt/games/played_with.html | https://playmaker.best/pt/games/passport_fc.html | https://playmaker.best/pt/games/this_and_that.html | https://playmaker.best/pt/games/anyone_but.html | https://playmaker.best/pt/games/linem_up.html | https://playmaker.best/pt/games/teammates.html | https://playmaker.best/pt/games/more_or_less.html
 - **95 Pacotes Jogáveis Liga × Modo PT-BR:** https://playmaker.best/pt/ligas/premier-league/conexao-de-clubes/ | https://playmaker.best/pt/ligas/premier-league/top-transferencias/ | https://playmaker.best/pt/ligas/premier-league/artilheiros/ | https://playmaker.best/pt/ligas/premier-league/escalacao/ | https://playmaker.best/pt/ligas/premier-league/isso-e-aquilo/ | https://playmaker.best/pt/ligas/premier-league/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/premier-league/destino-da-transferencia/ | https://playmaker.best/pt/ligas/premier-league/jogou-com/ | https://playmaker.best/pt/ligas/premier-league/companheiros/ | https://playmaker.best/pt/ligas/premier-league/passaporte-fc/ | https://playmaker.best/pt/ligas/premier-league/qualquer-um-menos/ | https://playmaker.best/pt/ligas/premier-league/mais-ou-menos/ | https://playmaker.best/pt/ligas/la-liga/conexao-de-clubes/ | https://playmaker.best/pt/ligas/la-liga/top-transferencias/ | https://playmaker.best/pt/ligas/la-liga/artilheiros/ | https://playmaker.best/pt/ligas/la-liga/escalacao/ | https://playmaker.best/pt/ligas/la-liga/isso-e-aquilo/ | https://playmaker.best/pt/ligas/la-liga/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/la-liga/destino-da-transferencia/ | https://playmaker.best/pt/ligas/la-liga/jogou-com/ | https://playmaker.best/pt/ligas/la-liga/companheiros/ | https://playmaker.best/pt/ligas/la-liga/passaporte-fc/ | https://playmaker.best/pt/ligas/la-liga/qualquer-um-menos/ | https://playmaker.best/pt/ligas/la-liga/mais-ou-menos/ | https://playmaker.best/pt/ligas/champions-league/conexao-de-clubes/ | https://playmaker.best/pt/ligas/champions-league/top-transferencias/ | https://playmaker.best/pt/ligas/champions-league/artilheiros/ | https://playmaker.best/pt/ligas/champions-league/escalacao/ | https://playmaker.best/pt/ligas/champions-league/isso-e-aquilo/ | https://playmaker.best/pt/ligas/champions-league/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/champions-league/destino-da-transferencia/ | https://playmaker.best/pt/ligas/champions-league/jogou-com/ | https://playmaker.best/pt/ligas/champions-league/companheiros/ | https://playmaker.best/pt/ligas/champions-league/passaporte-fc/ | https://playmaker.best/pt/ligas/champions-league/qualquer-um-menos/ | https://playmaker.best/pt/ligas/champions-league/mais-ou-menos/ | https://playmaker.best/pt/ligas/europa-league/conexao-de-clubes/ | https://playmaker.best/pt/ligas/europa-league/top-transferencias/ | https://playmaker.best/pt/ligas/europa-league/artilheiros/ | https://playmaker.best/pt/ligas/europa-league/escalacao/ | https://playmaker.best/pt/ligas/europa-league/isso-e-aquilo/ | https://playmaker.best/pt/ligas/europa-league/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/europa-league/destino-da-transferencia/ | https://playmaker.best/pt/ligas/europa-league/jogou-com/ | https://playmaker.best/pt/ligas/europa-league/companheiros/ | https://playmaker.best/pt/ligas/europa-league/passaporte-fc/ | https://playmaker.best/pt/ligas/europa-league/qualquer-um-menos/ | https://playmaker.best/pt/ligas/europa-league/mais-ou-menos/ | https://playmaker.best/pt/ligas/copa-do-mundo/top-transferencias/ | https://playmaker.best/pt/ligas/copa-do-mundo/artilheiros/ | https://playmaker.best/pt/ligas/copa-do-mundo/escalacao/ | https://playmaker.best/pt/ligas/copa-do-mundo/isso-e-aquilo/ | https://playmaker.best/pt/ligas/copa-do-mundo/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/copa-do-mundo/destino-da-transferencia/ | https://playmaker.best/pt/ligas/copa-do-mundo/jogou-com/ | https://playmaker.best/pt/ligas/copa-do-mundo/companheiros/ | https://playmaker.best/pt/ligas/copa-do-mundo/passaporte-fc/ | https://playmaker.best/pt/ligas/copa-do-mundo/qualquer-um-menos/ | https://playmaker.best/pt/ligas/copa-do-mundo/mais-ou-menos/ | https://playmaker.best/pt/ligas/serie-a/conexao-de-clubes/ | https://playmaker.best/pt/ligas/serie-a/top-transferencias/ | https://playmaker.best/pt/ligas/serie-a/artilheiros/ | https://playmaker.best/pt/ligas/serie-a/escalacao/ | https://playmaker.best/pt/ligas/serie-a/isso-e-aquilo/ | https://playmaker.best/pt/ligas/serie-a/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/serie-a/destino-da-transferencia/ | https://playmaker.best/pt/ligas/serie-a/jogou-com/ | https://playmaker.best/pt/ligas/serie-a/companheiros/ | https://playmaker.best/pt/ligas/serie-a/passaporte-fc/ | https://playmaker.best/pt/ligas/serie-a/qualquer-um-menos/ | https://playmaker.best/pt/ligas/serie-a/mais-ou-menos/ | https://playmaker.best/pt/ligas/bundesliga/conexao-de-clubes/ | https://playmaker.best/pt/ligas/bundesliga/top-transferencias/ | https://playmaker.best/pt/ligas/bundesliga/artilheiros/ | https://playmaker.best/pt/ligas/bundesliga/escalacao/ | https://playmaker.best/pt/ligas/bundesliga/isso-e-aquilo/ | https://playmaker.best/pt/ligas/bundesliga/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/bundesliga/destino-da-transferencia/ | https://playmaker.best/pt/ligas/bundesliga/jogou-com/ | https://playmaker.best/pt/ligas/bundesliga/companheiros/ | https://playmaker.best/pt/ligas/bundesliga/passaporte-fc/ | https://playmaker.best/pt/ligas/bundesliga/qualquer-um-menos/ | https://playmaker.best/pt/ligas/bundesliga/mais-ou-menos/ | https://playmaker.best/pt/ligas/ligue-1/conexao-de-clubes/ | https://playmaker.best/pt/ligas/ligue-1/top-transferencias/ | https://playmaker.best/pt/ligas/ligue-1/artilheiros/ | https://playmaker.best/pt/ligas/ligue-1/escalacao/ | https://playmaker.best/pt/ligas/ligue-1/isso-e-aquilo/ | https://playmaker.best/pt/ligas/ligue-1/cadeia-de-jogadores/ | https://playmaker.best/pt/ligas/ligue-1/destino-da-transferencia/ | https://playmaker.best/pt/ligas/ligue-1/jogou-com/ | https://playmaker.best/pt/ligas/ligue-1/companheiros/ | https://playmaker.best/pt/ligas/ligue-1/passaporte-fc/ | https://playmaker.best/pt/ligas/ligue-1/qualquer-um-menos/ | https://playmaker.best/pt/ligas/ligue-1/mais-ou-menos/

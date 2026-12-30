@@ -43,6 +43,8 @@ Allow: /pt/ligas/$
 Allow: /pt/ligas/*/$
 Allow: /pt/guias/$
 Allow: /pt/guias/*/$
+Allow: /pt/respostas/$
+Allow: /pt/respostas/*/$
 Allow: /pt/clubes/$
 Allow: /pt/clubes/*/$
 Allow: /pt/selecoes/$
@@ -114,6 +116,8 @@ Allow: /pt/ligas/$
 Allow: /pt/ligas/*/$
 Allow: /pt/guias/$
 Allow: /pt/guias/*/$
+Allow: /pt/respostas/$
+Allow: /pt/respostas/*/$
 Allow: /pt/clubes/$
 Allow: /pt/clubes/*/$
 Allow: /pt/selecoes/$

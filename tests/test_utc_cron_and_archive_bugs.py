@@ -1209,6 +1209,68 @@ class TestDay7PermalinkBridge(unittest.TestCase):
                         f"{path} must emit window.PUZZLE_DATE = PUZZLE_DATE;",
                     )
 
+    def test_main_cleans_up_stale_pt_back_in_time_archive_files(self):
+        """When pnum_past is None for a back-in-time offset, fetch_daily.main() deletes stale EN, ES, and PT archive files."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            en_dir = tmp / "games"
+            es_dir = tmp / "es" / "games"
+            pt_dir = tmp / "pt" / "games"
+            for d in (en_dir, es_dir, pt_dir):
+                d.mkdir(parents=True, exist_ok=True)
+
+            gid = "top_transfers"
+            stale_en = en_dir / f"{gid}_d1.html"
+            stale_es = es_dir / f"{gid}_d1.html"
+            stale_pt = pt_dir / f"{gid}_d1.html"
+            for p in (stale_en, stale_es, stale_pt):
+                p.write_text("<html>stale</html>", encoding="utf-8")
+
+            fake_games = [
+                {
+                    "id": gid,
+                    "name": "Top Transfers",
+                    "name_es": "Top Fichajes",
+                    "status": "live",
+                    "startDate": "2026-12-20",
+                    "startNumber": 1,
+                }
+            ]
+
+            games_json_path = tmp / "games.json"
+            games_json_path.write_text(json.dumps(fake_games), encoding="utf-8")
+
+            def _fake_puzzle_for_offset(off, **_kwargs):
+                return (1, 1) if off == 0 else (None, None)
+
+            with (
+                mock.patch.object(
+                    sys, "argv", ["fetch_daily.py", "--game", gid, "--max-back-days", "1"]
+                ),
+                mock.patch.object(fetch_daily, "GAMES_JSON", str(games_json_path)),
+                mock.patch.object(fetch_daily, "OUTPUT_DIR", str(en_dir)),
+                mock.patch.object(fetch_daily, "ES_OUTPUT_DIR", str(es_dir)),
+                mock.patch.object(fetch_daily, "PT_OUTPUT_DIR", str(pt_dir)),
+                mock.patch.object(
+                    fetch_daily, "puzzle_for_offset", side_effect=_fake_puzzle_for_offset
+                ),
+                mock.patch.object(fetch_daily, "export_static_libraries"),
+                mock.patch.object(fetch_daily, "verify_puzzle_entity_integrity", return_value=[]),
+                mock.patch.object(fetch_daily, "compile_game", return_value=(None, None)),
+                mock.patch.object(
+                    fetch_daily,
+                    "export_published_puzzle_archive",
+                    return_value={"written": 0, "skipped": 0, "removed": 0},
+                ),
+                mock.patch.object(fetch_daily, "load_schedule_ledger", return_value={}),
+                mock.patch.object(fetch_daily, "load_game_cycle_days", return_value={}),
+            ):
+                fetch_daily.main()
+
+            self.assertFalse(stale_en.exists(), "Stale EN _d1 archive must be removed")
+            self.assertFalse(stale_es.exists(), "Stale ES _d1 archive must be removed")
+            self.assertFalse(stale_pt.exists(), "Stale PT _d1 archive must be removed")
+
 
 if __name__ == "__main__":
     unittest.main()

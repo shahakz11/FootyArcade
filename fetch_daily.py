@@ -4405,8 +4405,13 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     cutoff_dt = base_dt - timedelta(days=DATED_ARCHIVE_RETENTION_DAYS)
     en_answers_dir = os.path.join(root_dir, "answers")
     es_answers_dir = os.path.join(root_dir, "es", "respuestas")
+    pt_answers_dir = os.path.join(root_dir, "pt", "respostas")
     discovered_dates = []
-    if os.path.isdir(en_answers_dir) and os.path.isdir(es_answers_dir):
+    if (
+        os.path.isdir(en_answers_dir)
+        and os.path.isdir(es_answers_dir)
+        and os.path.isdir(pt_answers_dir)
+    ):
         for entry in sorted(os.listdir(en_answers_dir), reverse=True):
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry):
                 continue
@@ -4416,8 +4421,10 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
                 continue
             if not (cutoff_dt <= entry_dt < base_dt):
                 continue
-            if os.path.isfile(os.path.join(en_answers_dir, entry, "index.html")) and os.path.isfile(
-                os.path.join(es_answers_dir, entry, "index.html")
+            if (
+                os.path.isfile(os.path.join(en_answers_dir, entry, "index.html"))
+                and os.path.isfile(os.path.join(es_answers_dir, entry, "index.html"))
+                and os.path.isfile(os.path.join(pt_answers_dir, entry, "index.html"))
             ):
                 discovered_dates.append(entry)
     if not discovered_dates:
@@ -4426,6 +4433,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         (
             f"answers/{archive_date}/",
             f"es/respuestas/{archive_date}/",
+            f"pt/respostas/{archive_date}/",
             archive_date,
             "weekly",
             "0.75",
@@ -4463,6 +4471,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "clubs/benfica/": "pt/clubes/benfica/",
         "clubs/porto/": "pt/clubes/porto/",
         "clubs/sporting-cp/": "pt/clubes/sporting-cp/",
+        "answers/": "pt/respostas/",
         **{
             en_p.lstrip("/"): pt_p.lstrip("/")
             for en_p, pt_p in CURATED_LEAGUE_MODE_PT_BY_EN.items()
@@ -4481,7 +4490,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
 
     core_sections.append("")
     core_sections.append("  <!-- English League Hubs & Evergreen Guides -->")
-    daily_content_hub_paths = {"answers/", "es/respuestas/"}
+    daily_content_hub_paths = {"answers/", "es/respuestas/", "pt/respostas/"}
     for en_path, es_path, changefreq, priority in content_hub_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
@@ -4550,7 +4559,11 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         es_url = f"{site_url}/{es_path}"
         pt_url = f"{site_url}/{pt_path}"
         alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
-        pt_lastmod = get_manifest_lastmod(pt_path, root_dir=root_dir, fallback_date=daily_lastmod)
+        pt_lastmod = (
+            daily_lastmod
+            if pt_path in daily_content_hub_paths
+            else get_manifest_lastmod(pt_path, root_dir=root_dir, fallback_date=daily_lastmod)
+        )
         core_sections.append(_url_block(pt_url, pt_lastmod, changefreq, priority, alts))
 
     core_sections.append("")
@@ -4647,19 +4660,30 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         '        xmlns:xhtml="http://www.w3.org/1999/xhtml">',
         "  <!-- English Rolling 90-Day Dated Answer Archives -->",
     ]
-    for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
+    for en_path, es_path, pt_path, archive_date, changefreq, priority in dated_answer_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        pt_url = f"{site_url}/{pt_path}"
+        alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
         archive_sections.append(_url_block(en_url, archive_date, changefreq, priority, alts))
 
     archive_sections.append("")
     archive_sections.append("  <!-- Spanish Rolling 90-Day Dated Answer Archives -->")
-    for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
+    for en_path, es_path, pt_path, archive_date, changefreq, priority in dated_answer_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        pt_url = f"{site_url}/{pt_path}"
+        alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
         archive_sections.append(_url_block(es_url, archive_date, changefreq, priority, alts))
+
+    archive_sections.append("")
+    archive_sections.append("  <!-- Portuguese (PT-BR) Rolling 90-Day Dated Answer Archives -->")
+    for en_path, es_path, pt_path, archive_date, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        pt_url = f"{site_url}/{pt_path}"
+        alts = [("en", en_url), ("es", es_url), ("pt-BR", pt_url), ("x-default", en_url)]
+        archive_sections.append(_url_block(pt_url, archive_date, changefreq, priority, alts))
 
     archive_sections.append("</urlset>")
     archive_xml = "\n".join(archive_sections) + "\n"
@@ -5303,6 +5327,9 @@ def main():
                 es_out_path = os.path.join(ES_OUTPUT_DIR, out_name)
                 if os.path.exists(es_out_path):
                     os.remove(es_out_path)
+                pt_out_path = os.path.join(PT_OUTPUT_DIR, out_name)
+                if os.path.exists(pt_out_path):
+                    os.remove(pt_out_path)
                 continue
             past_puzzle_date = (utc_now + timedelta(days=args.offset - d)).strftime("%Y-%m-%d")
             compile_game(
