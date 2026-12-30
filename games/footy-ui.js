@@ -4869,22 +4869,6 @@
       const tier3 = [];
       const tier4 = [];
 
-      const unpackItem = (item, rank) => {
-        const obj = isObj(item);
-        if (obj && !item._fi) item = indexItem(item, rank);
-        const rawLabel = obj ? item._rl : getItemLabel(item);
-        const normCleanLabel = obj ? item._nc : normalizeStr(rawLabel);
-        return [
-          item,
-          obj,
-          rawLabel,
-          normCleanLabel,
-          obj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [],
-          obj ? item._a : null,
-          obj && typeof item._r === 'number' ? item._r : rank,
-        ];
-      };
-
       const matchTier = (norm, ws) => {
         if (norm === normQ) return 1;
         let pre = norm.startsWith(normQ);
@@ -4902,7 +4886,6 @@
         const nl = obj ? item._nl : nc;
         const aliases = obj ? item._a : null;
 
-        let matches = nc.includes(normQ) || (nl !== nc && nl.includes(normQ));
         let matchedAlias = null;
         let bestAliasTier = 99;
 
@@ -4910,21 +4893,24 @@
           for (let j = 0; j < aliases.length; j++) {
             const al = aliases[j];
             const t = matchTier(al.norm, al.words);
-            if (t < 99) {
-              matches = true;
-              if (t < bestAliasTier) {
-                bestAliasTier = t;
-                matchedAlias = al.raw;
-              }
+            if (t < bestAliasTier) {
+              bestAliasTier = t;
+              matchedAlias = al.raw;
             }
           }
         }
 
-        if (!matches && cfg.filterFn) matches = cfg.filterFn(item, query);
-        if (!matches) return;
+        if (
+          bestAliasTier === 99 &&
+          !nc.includes(normQ) &&
+          (nl === nc || !nl.includes(normQ)) &&
+          !(cfg.filterFn && cfg.filterFn(item, query))
+        ) {
+          return;
+        }
 
         const words = obj ? item._w : nc ? nc.split(' ') : [];
-        const tier = Math.min(matchTier(nc, words), bestAliasTier, 4);
+        const tier = Math.min(matchTier(nc, words), bestAliasTier);
         (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push({
           item,
           v: obj ? item._v : 0,
@@ -5053,10 +5039,11 @@
 
         const evalFuzzyItem = (item, rank) => {
           if (!item || matchedItemsSet.has(item)) return;
-          const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
-            item,
-            rank
-          );
+          const obj = isObj(item);
+          if (obj && !item._fi) item = indexItem(item, rank);
+          const nc = obj ? item._nc : normalizeStr(getItemLabel(item));
+          const words = obj ? item._w : nc ? nc.split(' ') : [];
+          const aliases = obj ? item._a : null;
 
           let bestDist = maxDist + 1;
           let matchedAlias = null;
@@ -5073,7 +5060,7 @@
             for (let w = 0; w < listW.length && bestDist > 1; w++) tryWord(listW[w], aliasRaw);
           };
 
-          tryWord(normCleanLabel);
+          tryWord(nc);
           tryWords(words);
           if (bestDist > 1 && aliases) {
             for (let j = 0; j < aliases.length && bestDist > 1; j++) {
@@ -5084,15 +5071,15 @@
           }
 
           if (bestDist <= maxDist) {
-            matchedItemsSet.add(it);
+            matchedItemsSet.add(item);
             tier4.push({
-              item: it,
+              item,
               ed: bestDist,
-              v: obj ? it._v : 0,
-              n: normCleanLabel.length,
-              r: itemRank,
-              nl: normCleanLabel,
-              l: rawLabel,
+              v: obj ? item._v : 0,
+              n: nc.length,
+              r: obj && typeof item._r === 'number' ? item._r : rank,
+              nl: nc,
+              l: obj ? item._rl : getItemLabel(item),
               ma: matchedAlias,
             });
           }
