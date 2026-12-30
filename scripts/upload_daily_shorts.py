@@ -1188,7 +1188,7 @@ async def process_all_games(
 
                     yt_played_with_url = build_utm_url(
                         source="youtube",
-                        medium="shorts",
+                        medium="organic_video",
                         campaign="played_with_daily",
                         game_id="played_with",
                         lang=norm_lang,
@@ -1296,7 +1296,7 @@ async def process_all_games(
 
                     yt_tat_url = build_utm_url(
                         source="youtube",
-                        medium="shorts",
+                        medium="organic_video",
                         campaign="this_and_that_daily",
                         game_id="this_and_that",
                         lang=norm_lang,
@@ -1304,7 +1304,7 @@ async def process_all_games(
                     )
                     ig_tat_url = format_platform_cta_url(
                         platform="instagram",
-                        medium="reels",
+                        medium="organic_video",
                         campaign="this_and_that_daily",
                         game_id="this_and_that",
                         lang=norm_lang,
@@ -1417,7 +1417,7 @@ async def process_all_games(
 
                     yt_linemup_url = build_utm_url(
                         source="youtube",
-                        medium="shorts",
+                        medium="organic_video",
                         campaign="linem_up_daily",
                         game_id="linem_up",
                         lang=norm_lang,
@@ -1425,7 +1425,7 @@ async def process_all_games(
                     )
                     ig_linemup_url = format_platform_cta_url(
                         platform="instagram",
-                        medium="reels",
+                        medium="organic_video",
                         campaign="linem_up_daily",
                         game_id="linem_up",
                         lang=norm_lang,
@@ -1718,7 +1718,7 @@ async def process_all_games(
                     title = custom_yt_title
                     fallback_yt_url = build_utm_url(
                         source="youtube",
-                        medium="shorts",
+                        medium="organic_video",
                         campaign=f"{game_id}_daily",
                         game_id=game_id,
                         lang=norm_lang,

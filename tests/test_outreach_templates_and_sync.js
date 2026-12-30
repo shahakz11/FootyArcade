@@ -416,8 +416,8 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
     );
     assert.strictEqual(
       utmMedium,
-      'outreach_email',
-      `${label}: URL ${cleanUrl} has utm_medium=${JSON.stringify(utmMedium)}, expected "outreach_email"`
+      'email',
+      `${label}: URL ${cleanUrl} has utm_medium=${JSON.stringify(utmMedium)}, expected "email"`
     );
     assert.strictEqual(
       utmCampaign,
@@ -546,21 +546,21 @@ function runTests() {
 
   assert.strictEqual(
     sandbox.buildPlaymakerUtmUrl('/', 'FotMob', 'partner_outreach_en', 'hero'),
-    'https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero'
+    'https://playmaker.best/?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=hero'
   );
   assert.strictEqual(
     sandbox.buildPlaymakerUtmUrl('/es/', 'biwenger_diario_as', 'partner_outreach_es', 'League Hub'),
-    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=league_hub'
+    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=email&utm_campaign=partner_outreach_es&utm_content=league_hub'
   );
   assert.strictEqual(
     sandbox.buildPlaymakerUtmUrl('/es/games/linem_up.html', 'Promiedos', 'partner_outreach_es'),
-    'https://playmaker.best/es/games/linem_up.html?utm_source=promiedos&utm_medium=outreach_email&utm_campaign=partner_outreach_es'
+    'https://playmaker.best/es/games/linem_up.html?utm_source=promiedos&utm_medium=email&utm_campaign=partner_outreach_es'
   );
   for (const blankContent of ['', '   ', null, '!!!']) {
     const built = sandbox.buildPlaymakerUtmUrl('/', 'FotMob', 'partner_outreach_en', blankContent);
     assert.strictEqual(
       built,
-      'https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+      'https://playmaker.best/?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en',
       `buildPlaymakerUtmUrl must omit utm_content when blank/empty (${JSON.stringify(blankContent)})`
     );
   }
@@ -725,7 +725,7 @@ function runTests() {
     assert.throws(
       () =>
         validateTemplateCompliance({
-          body: `Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en\n\n${gas.OUTREACH_OPTOUT_EN}`,
+          body: `Visit https://playmaker.best?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en\n\n${gas.OUTREACH_OPTOUT_EN}`,
           expectedSlug: 'fotmob',
           isSpanish: false,
           optOutFooter: gas.OUTREACH_OPTOUT_EN,
@@ -738,7 +738,7 @@ function runTests() {
     assert.throws(
       () =>
         validateTemplateCompliance({
-          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero',
+          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=hero',
           expectedSlug: 'fotmob',
           isSpanish: false,
           optOutFooter: gas.OUTREACH_OPTOUT_EN,
@@ -752,9 +752,9 @@ function runTests() {
       () =>
         validateTemplateCompliance({
           body: [
-            'Link 1: https://playmaker.best/games/top_scorers.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_top_scorers',
-            'Link 2: https://playmaker.best/games/linem_up.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_linem_up',
-            'Link 3: https://playmaker.best/marketing.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit',
+            'Link 1: https://playmaker.best/games/top_scorers.html?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=game_top_scorers',
+            'Link 2: https://playmaker.best/games/linem_up.html?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=game_linem_up',
+            'Link 3: https://playmaker.best/marketing.html?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=press_kit',
             gas.OUTREACH_OPTOUT_EN,
           ].join('\n\n'),
           expectedSlug: 'fotmob',
@@ -770,8 +770,8 @@ function runTests() {
       () =>
         validateTemplateCompliance({
           body: [
-            'Link 1: https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero',
-            'Link 2: https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=cta',
+            'Link 1: https://playmaker.best/?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=hero',
+            'Link 2: https://playmaker.best/?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=cta',
             gas.OUTREACH_OPTOUT_EN,
           ].join('\n\n'),
           expectedSlug: 'fotmob',
@@ -787,8 +787,8 @@ function runTests() {
       () =>
         validateTemplateCompliance({
           body: [
-            'Link 1: https://playmaker.best/leagues/champions-league/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=league_hub',
-            'Link 2: https://playmaker.best/leagues/premier-league/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=league_hub',
+            'Link 1: https://playmaker.best/leagues/champions-league/?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=league_hub',
+            'Link 2: https://playmaker.best/leagues/premier-league/?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=league_hub',
             gas.OUTREACH_OPTOUT_EN,
           ].join('\n\n'),
           expectedSlug: 'fotmob',
@@ -803,7 +803,7 @@ function runTests() {
     assert.throws(
       () =>
         validateTemplateCompliance({
-          body: `Play: https://playmaker.best/games/top_scorers.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_link\n\n${gas.OUTREACH_OPTOUT_EN}`,
+          body: `Play: https://playmaker.best/games/top_scorers.html?utm_source=fotmob&utm_medium=email&utm_campaign=partner_outreach_en&utm_content=game_link\n\n${gas.OUTREACH_OPTOUT_EN}`,
           expectedSlug: 'fotmob',
           isSpanish: false,
           optOutFooter: gas.OUTREACH_OPTOUT_EN,

@@ -271,7 +271,7 @@ def get_comment_reply_templates(
     if normalized_platform == "youtube":
         play_url = format_platform_cta_url(
             platform="youtube",
-            medium="comment_reply",
+            medium="organic_social",
             campaign=campaign,
             game_id=resolved_game_id,
             lang=normalized_lang,
@@ -331,7 +331,7 @@ def get_comment_reply_templates(
     # Instagram and TikTok retain clean domain CTAs while dynamically reporting live mode count.
     play_url = format_platform_cta_url(
         platform=normalized_platform,
-        medium="comment_reply",
+        medium="organic_social",
         campaign=campaign,
         game_id=resolved_game_id,
         lang=normalized_lang,
