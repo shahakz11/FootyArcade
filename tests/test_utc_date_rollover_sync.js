@@ -1395,6 +1395,143 @@ async function run() {
     );
     stopArchive();
 
+    // Permalink routes (_pN.html) across EN, ES, and PT must suppress rollover banner
+    for (const permalinkPath of [
+      '/games/top_transfers_p12.html',
+      '/es/games/top_transfers_p12.html',
+      '/pt/games/top_transfers_p12.html',
+    ]) {
+      const pEnv = createHarness({
+        pathname: permalinkPath,
+        nowIso: '2026-12-24T00:05:00.000Z',
+      });
+      pEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+      assert.strictEqual(
+        pEnv.FootyUI.FootyDailyProgress.isLiveDailyGameRoute(),
+        false,
+        `isLiveDailyGameRoute() must return false for ${permalinkPath}`
+      );
+      const stopPermalink = pEnv.FootyUI.FootyDailyProgress.initRolloverBanner({
+        container: pEnv.sandbox.document.body,
+      });
+      assert.strictEqual(
+        pEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        `Permalink route ${permalinkPath} must never mount rollover banner`
+      );
+      stopPermalink();
+    }
+
+    // Offline suppression, online recovery, offline removal, refresh guard, dismissed state, and stop() cleanup
+    {
+      const offEnv = createHarness({
+        pathname: '/games/top_transfers.html',
+        nowIso: '2026-12-24T00:05:00.000Z',
+      });
+      offEnv.sandbox.window.PUZZLE_DATE = '2026-12-23';
+      offEnv.sandbox.navigator.onLine = false;
+      let offlineRefreshCalls = 0;
+      let reloadCalls = 0;
+      offEnv.sandbox.location.reload = () => {
+        reloadCalls++;
+      };
+      const stopOffline = offEnv.FootyUI.FootyDailyProgress.initRolloverBanner({
+        container: offEnv.sandbox.document.body,
+        onRefresh: () => {
+          offlineRefreshCalls++;
+        },
+      });
+      assert.strictEqual(
+        offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        'Offline stale live daily route must not mount rollover banner'
+      );
+
+      // Reconnecting via window online event mounts banner cleanly
+      offEnv.sandbox.navigator.onLine = true;
+      offEnv.dispatchWindowEvent('online');
+      const recoveredBanner = offEnv.sandbox.document.body.querySelector(
+        '#fa-daily-rollover-banner'
+      );
+      assert.ok(
+        recoveredBanner,
+        'Dispatching window online with navigator.onLine === true must mount rollover banner'
+      );
+
+      // Clicking refresh while offline removes banner and skips reload/onRefresh
+      offEnv.sandbox.navigator.onLine = false;
+      recoveredBanner.querySelector('#fa-rollover-refresh-btn').click();
+      assert.strictEqual(
+        offlineRefreshCalls,
+        0,
+        'Refresh click while offline must not invoke onRefresh'
+      );
+      assert.strictEqual(
+        reloadCalls,
+        0,
+        'Refresh click while offline must not invoke window.location.reload()'
+      );
+      assert.strictEqual(
+        offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        'Refresh click while offline must remove the banner'
+      );
+
+      // Going online again remounts banner, and offline event removes visible banner
+      offEnv.sandbox.navigator.onLine = true;
+      offEnv.dispatchWindowEvent('online');
+      const liveBanner = offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner');
+      assert.ok(liveBanner, 'Re-dispatching online must remount banner when not dismissed');
+      offEnv.sandbox.navigator.onLine = false;
+      offEnv.dispatchWindowEvent('offline');
+      assert.strictEqual(
+        offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        'Dispatching window offline must immediately remove visible rollover banner'
+      );
+
+      // Online again mounts banner; refresh works when online; dismiss persists across offline -> online
+      offEnv.sandbox.navigator.onLine = true;
+      offEnv.dispatchWindowEvent('online');
+      const bannerForActions = offEnv.sandbox.document.body.querySelector(
+        '#fa-daily-rollover-banner'
+      );
+      assert.ok(bannerForActions, 'Banner must remount on online after offline removal');
+      bannerForActions.querySelector('#fa-rollover-refresh-btn').click();
+      assert.strictEqual(
+        offlineRefreshCalls,
+        1,
+        'Refresh click while online must invoke onRefresh'
+      );
+      bannerForActions.querySelector('#fa-rollover-dismiss-btn').click();
+      assert.strictEqual(
+        offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        'Dismiss click must remove rollover banner'
+      );
+
+      // Dismissed banner must stay hidden across offline -> online for the same UTC day
+      offEnv.sandbox.navigator.onLine = false;
+      offEnv.dispatchWindowEvent('offline');
+      offEnv.sandbox.navigator.onLine = true;
+      offEnv.dispatchWindowEvent('online');
+      assert.strictEqual(
+        offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        'dismissedForDate must be preserved across offline -> online transitions for the same UTC day'
+      );
+
+      // Calling stop() must remove online and offline listeners cleanly
+      stopOffline();
+      offEnv.setNowIso('2026-12-25T00:05:00.000Z');
+      offEnv.dispatchWindowEvent('online');
+      assert.strictEqual(
+        offEnv.sandbox.document.body.querySelector('#fa-daily-rollover-banner'),
+        null,
+        'stop() must remove online listener so subsequent online events do not mount banner'
+      );
+    }
+
     // League pack route (?league=premier_league) must suppress rollover banner
     const leagueEnv = createHarness({
       pathname: '/games/top_transfers.html',
