@@ -533,11 +533,8 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             f"for {spec.board_selector!r}, got {board_count}",
         )
 
-        # Stage 2: #how-to-play-modal dismissal
-        htp_modal = page.locator("#how-to-play-modal")
-        expect(htp_modal).to_be_visible(timeout=5000)
-        page.locator("#close-how-to-play-btn2").click()
-        expect(htp_modal).to_be_hidden(timeout=3000)
+        # Stage 2: First-visit onboarding uses non-blocking inline strip (#how-to-play-modal stays hidden)
+        expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
         # Stage 3: Mode-specific interaction & localStorage persistence
         solution = _extract_live_puzzle_solution(page, spec.mode_id)
@@ -718,8 +715,6 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
                     page.goto(self.url_for(route), wait_until="domcontentloaded")
                     expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
-                    expect(page.locator("#how-to-play-modal")).to_be_visible(timeout=5000)
-                    page.locator("#close-how-to-play-btn2").click()
                     expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
                     # Pick 5 players guaranteed not to be valid for step 0
@@ -839,8 +834,6 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
                     page.goto(self.url_for(route), wait_until="domcontentloaded")
                     expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
-                    expect(page.locator("#how-to-play-modal")).to_be_visible(timeout=5000)
-                    page.locator("#close-how-to-play-btn2").click()
                     expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
                     if mode_id == "top_transfers":

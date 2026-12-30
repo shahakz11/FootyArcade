@@ -1018,11 +1018,8 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 f"Expected 1 c0.json fetch from League Mode, got {chunk0_requests}",
             )
 
-            # Dismiss first-visit solo onboarding modal if open, then launch Pass & Play
-            htp_modal = page.locator("#how-to-play-modal")
-            expect(htp_modal).to_be_visible(timeout=5000)
-            page.locator("#close-how-to-play-btn").click()
-            expect(htp_modal).to_be_hidden(timeout=5000)
+            # First-visit onboarding uses the non-blocking inline strip, keeping #how-to-play-modal hidden
+            expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=5000)
 
             # 2. Launch Pass & Play in the same session, start match, and rematch -> zero additional fetches
             page.locator("#pnp-trigger-btn").click()
@@ -1099,11 +1096,8 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 }"""
             )
 
-            # Dismiss first-visit solo onboarding modal before launching Pass & Play
-            htp_modal = page.locator("#how-to-play-modal")
-            expect(htp_modal).to_be_visible(timeout=5000)
-            page.locator("#close-how-to-play-btn").click()
-            expect(htp_modal).to_be_hidden(timeout=5000)
+            # First-visit onboarding uses the non-blocking inline strip, keeping #how-to-play-modal hidden
+            expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=5000)
 
             # Start Pass & Play match -> solo VAR state must be captured and reset to clean match defaults
             page.locator("#pnp-trigger-btn").click()

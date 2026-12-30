@@ -73,7 +73,7 @@ def _wait_for_game_boot(page: Page) -> None:
 def _dismiss_how_to_play_if_visible(page: Page) -> None:
     htp_modal = page.locator("#how-to-play-modal")
     close_btn = page.locator("#close-how-to-play-btn2")
-    if htp_modal.count() > 0:
+    if htp_modal.count() > 0 and htp_modal.is_visible():
         expect(close_btn).to_be_visible(timeout=5000)
         close_btn.click()
         expect(htp_modal).to_be_hidden(timeout=5000)

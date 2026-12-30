@@ -581,7 +581,7 @@
     'chunk-ZF4GXDKD.js',
     'daily-scorecard-share-VJKCV7A2.js',
     'modal-URKCWKWV.js',
-    'onboarding-B4H6GFXB.js',
+    'onboarding-XRJB2LOI.js',
     'pwa-FSIGTC34.js',
     'settings-5XZH7KBU.js',
     'share-SMPFYUCW.js',

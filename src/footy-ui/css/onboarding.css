@@ -28,14 +28,13 @@
   gap: 8px;
   padding: 5px 10px 5px 12px;
   margin: 0 0 8px;
-  border-radius: 9999px;
+  border-radius: 20px;
   background: var(--fa-htp-strip-bg);
   border: 1px solid var(--fa-htp-strip-border);
   color: var(--fa-text-secondary);
   font-size: 12px;
   line-height: 1.3;
   min-height: 34px;
-  max-height: 54px;
 }
 .htp-strip-main {
   display: flex;
@@ -53,9 +52,8 @@
 }
 .htp-strip-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .htp-strip-text strong {
   color: var(--fa-text-strong);
@@ -113,13 +111,6 @@
     padding: 6px 8px 6px 10px;
     font-size: 11.5px;
     line-height: 1.25;
-    max-height: 70px;
-  }
-  .htp-strip-text {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
   }
   .htp-strip-link {
     font-size: 11.5px;
