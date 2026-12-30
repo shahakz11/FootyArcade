@@ -979,8 +979,8 @@ async function run() {
     assert.strictEqual(links362[0].href, 'top_transfers_p361.html');
     assert.strictEqual(links362[6].href, 'top_transfers_p355.html');
 
-    // 4. bootGamePermalink on day 361 accepts older permalinks (p120 and p360) without 'future' error
-    for (const oldNum of [120, 360]) {
+    // 4. bootGamePermalink on day 361 accepts retained permalinks (p271 and p360) without 'future' or 'archived' error
+    for (const oldNum of [271, 360]) {
       let started = null;
       await sandbox.FootyUI.bootGamePermalink(
         {
@@ -1421,7 +1421,7 @@ async function run() {
 
     // 2. Explicit payload.puzzleDate / payload.date takes precedence over registry derivation
     {
-      const { sandbox } = createSandbox({ pathname: '/games/top_transfers_p10.html' });
+      const { sandbox } = createSandbox({ pathname: '/games/top_transfers_p100.html' });
       sandbox.PUZZLE_NUMBER = 156;
       sandbox.PUZZLE_DATE = today;
       let launched = null;
@@ -1434,10 +1434,10 @@ async function run() {
           fetchFn: async () => ({
             ok: true,
             json: async () => ({
-              puzzleNum: 10,
-              puzzleId: 10,
+              puzzleNum: 100,
+              puzzleId: 100,
               puzzleDate: '2026-08-05',
-              data: { items: ['p10'] },
+              data: { items: ['p100'] },
             }),
           }),
         },
@@ -1550,6 +1550,291 @@ async function run() {
       today,
       'getGamePuzzleDate must still return today for todayNum'
     );
+  });
+
+  await test('90-day archive floor helper, navigation, permalink recovery, archive pills, and modal chaining', async () => {
+    // 1. PUZZLE_ARCHIVE_RETENTION_DAYS and getMinArchivePuzzleNum contract
+    {
+      const { sandbox } = createSandbox({ pathname: '/games/top_transfers.html' });
+      const ui = sandbox.FootyUI;
+      assert.strictEqual(ui.PUZZLE_ARCHIVE_RETENTION_DAYS, 90);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(150), 60);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(92), 2);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(91), 1);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(50), 1);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(0), 1);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(-10), 1);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(150, undefined, 0), 1);
+      assert.strictEqual(ui.getMinArchivePuzzleNum(150, undefined, -5), 1);
+      assert.strictEqual(ui.getMinArchivePuzzleNum('top_transfers', '2026-12-23'), 60);
+      assert.strictEqual(ui.getMinArchivePuzzleNum('unknown_game'), 1);
+    }
+
+    // 2. initDayNavigation clamps Prev button at minArchiveNum in permalink and offset modes
+    {
+      const backA = makeElement('A');
+      const frontA = makeElement('A');
+      const { sandbox } = createSandbox({
+        pathname: '/games/top_transfers_p60.html',
+        elements: { 'nav-back-btn': backA, 'nav-front-btn': frontA },
+      });
+      // At oldest retained puzzle (60 when today is 150) -> Prev disabled, Next active
+      let res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'top_transfers',
+        puzzleNum: 60,
+        todayPuzzleNum: 150,
+        pathname: '/games/top_transfers_p60.html',
+      });
+      assert.strictEqual(res.mode, 'permalink');
+      assert.strictEqual(res.backHref, null);
+      assert.strictEqual(res.frontHref, 'top_transfers_p61.html');
+      assert.strictEqual(backA.getAttribute('aria-disabled'), 'true');
+      assert.strictEqual(backA.getAttribute('href'), null);
+
+      // One step newer (61 when today is 150) -> Prev links to p60
+      res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'top_transfers',
+        puzzleNum: 61,
+        todayPuzzleNum: 150,
+        pathname: '/games/top_transfers_p61.html',
+      });
+      assert.strictEqual(res.backHref, 'top_transfers_p60.html');
+      assert.strictEqual(res.frontHref, 'top_transfers_p62.html');
+
+      // Offset mode at floor (curNum === minArchiveNum) -> Prev disabled
+      res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'top_transfers',
+        puzzleNum: 60,
+        todayPuzzleNum: 150,
+        dayOffset: 90,
+        maxBackDays: 7,
+        pathname: '/games/top_transfers_d90.html',
+      });
+      assert.strictEqual(res.mode, 'offset');
+      assert.strictEqual(res.backHref, null);
+
+      // Young game (< 90 days, today = 30 -> minArchiveNum = 1) keeps Prev active down to p2 -> p1
+      res = sandbox.FootyUI.initDayNavigation({
+        gameId: 'teammates',
+        puzzleNum: 2,
+        todayPuzzleNum: 30,
+        pathname: '/games/teammates_p2.html',
+      });
+      assert.strictEqual(res.backHref, 'teammates_p1.html');
+    }
+
+    // 3. bootGamePermalink fails fast with 'archived' before fetch() for pruned puzzles and boots minArchiveNum
+    {
+      let fetchCount = 0;
+      const badge = makeElement('SPAN');
+      const { sandbox, mainEl } = createSandbox({
+        pathname: '/games/top_transfers_p59.html',
+        elements: { 'puzzle-badge': badge },
+      });
+      let started = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_transfers',
+          pathname: '/games/top_transfers_p59.html',
+          todayPuzzleNum: 150,
+          embeddedPuzzleNum: 150,
+          embeddedData: { club: 'Today' },
+          fetchFn: async () => {
+            fetchCount += 1;
+            throw new Error('fetch must not be called for pruned puzzles');
+          },
+        },
+        (p) => {
+          started = p;
+        }
+      );
+      assert.strictEqual(started, null);
+      assert.strictEqual(fetchCount, 0, 'Pruned permalink must fail fast before fetch()');
+      assert.strictEqual(badge.textContent, 'PUZZLE #59 — ARCHIVED');
+      const card = mainEl.children.find((c) => c.id === 'fa-permalink-recovery');
+      assert.ok(card, 'Recovery card must render for archived permalink');
+      assert.ok(card.innerHTML.includes('90 days'));
+      assert.ok(card.innerHTML.includes('href="top_transfers.html"'));
+      assert.ok(card.innerHTML.includes('href="top_transfers_p60.html"'));
+      assert.ok(card.innerHTML.includes('id="fa-permalink-oldest"'));
+
+      // Exactly minArchiveNum (60) is allowed to fetch and boot
+      const env60 = createSandbox({ pathname: '/games/top_transfers_p60.html' });
+      let booted60 = null;
+      await env60.sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_transfers',
+          pathname: '/games/top_transfers_p60.html',
+          todayPuzzleNum: 150,
+          embeddedPuzzleNum: 150,
+          embeddedData: { club: 'Today' },
+          fetchFn: async () => ({
+            ok: true,
+            json: async () => ({ puzzleNum: 60, puzzleId: 60, data: { club: 'Retained #60' } }),
+          }),
+        },
+        (p) => {
+          booted60 = p;
+        }
+      );
+      assert.ok(booted60, 'Oldest retained puzzle p60 must boot');
+      assert.strictEqual(booted60.puzzleNum, 60);
+
+      // Unknown todayNum (<= 0) falls back to minArchiveNum = 1 so valid permalinks are never falsely blocked
+      const envUnknown = createSandbox({ pathname: '/games/unknown_game_p1.html' });
+      let bootedUnknown = null;
+      await envUnknown.sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'unknown_game',
+          pathname: '/games/unknown_game_p1.html',
+          todayPuzzleNum: 0,
+          embeddedPuzzleNum: 0,
+          embeddedData: null,
+          fetchFn: async () => ({
+            ok: true,
+            json: async () => ({ puzzleNum: 1, puzzleId: 1, data: { ok: true } }),
+          }),
+        },
+        (p) => {
+          bootedUnknown = p;
+        }
+      );
+      assert.ok(bootedUnknown, 'When todayNum cannot be resolved, p1 must not be falsely blocked');
+    }
+
+    // 4. renderPermalinkRecovery localized ES & PT copy for 'archived' and omits oldest CTA when minArchiveNum >= todayPuzzleNum
+    for (const [pathname, expectedBadge, expectedTitle, expectedDays, expectedOldest] of [
+      [
+        '/es/games/top_transfers_p1.html',
+        'PUZZLE #1 — ARCHIVADO',
+        'ya no está en el archivo',
+        '90 días',
+        'Jugar el más antiguo (#60)',
+      ],
+      [
+        '/pt/games/top_transfers_p1.html',
+        'DESAFIO #1 — ARQUIVADO',
+        'não está mais no arquivo',
+        '90 dias',
+        'Jogar o mais antigo (#60)',
+      ],
+    ]) {
+      const badge = makeElement('SPAN');
+      const { sandbox, mainEl } = createSandbox({ pathname, elements: { 'puzzle-badge': badge } });
+      sandbox.FootyUI.renderPermalinkRecovery({
+        gameId: 'top_transfers',
+        puzzleNum: 1,
+        todayPuzzleNum: 150,
+        minArchiveNum: 60,
+        reason: 'archived',
+      });
+      assert.strictEqual(badge.textContent, expectedBadge);
+      const card = mainEl.children.find((c) => c.id === 'fa-permalink-recovery');
+      assert.ok(card.innerHTML.includes(expectedTitle));
+      assert.ok(card.innerHTML.includes(expectedDays));
+      assert.ok(card.innerHTML.includes(expectedOldest));
+      assert.ok(card.innerHTML.includes('href="top_transfers_p60.html"'));
+    }
+
+    {
+      const { sandbox, mainEl } = createSandbox({ pathname: '/games/top_transfers_p1.html' });
+      sandbox.FootyUI.renderPermalinkRecovery({
+        gameId: 'top_transfers',
+        puzzleNum: 1,
+        todayPuzzleNum: 60,
+        minArchiveNum: 60,
+        reason: 'archived',
+      });
+      const card = mainEl.children.find((c) => c.id === 'fa-permalink-recovery');
+      assert.ok(card.innerHTML.includes('href="top_transfers.html"'));
+      assert.ok(
+        !card.innerHTML.includes('fa-permalink-oldest'),
+        'Must omit oldest-available button when minArchiveNum >= todayPuzzleNum'
+      );
+    }
+
+    // 5. buildBackInTimeLinks clamps deep archive pills at minArchiveNum while keeping newer pills
+    {
+      const { sandbox } = createSandbox({ pathname: '/games/top_transfers_p60.html' });
+      sandbox.PUZZLE_NUMBER = 60;
+      sandbox.IS_BACK_IN_TIME = true;
+      sandbox.DAY_OFFSET = 90;
+      const links = sandbox.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, 60);
+      assert.strictEqual(links[0].isToday, true);
+      const nums = Array.from(links.slice(1), (l) => l.puzzleNum);
+      assert.deepStrictEqual(
+        nums,
+        [62, 61],
+        'At minArchiveNum=60 (today=150), pill strip must show [62, 61] and zero pills < 60'
+      );
+    }
+
+    // 6. Post-game modal archive chaining stops at minArchiveNum and falls back to ALL DONE — BACK TO HUB
+    {
+      const modalEl = makeElement('DIV');
+      modalEl.id = 'result-modal';
+      const modalCard = makeElement('DIV');
+      modalCard.classList.add('modal-card');
+      const titleEl = makeElement('H3');
+      titleEl.id = 'modal-title';
+      const ctaWrap = makeElement('DIV');
+      ctaWrap.id = 'fa-modal-next-game-wrap';
+      modalCard.appendChild(titleEl);
+      modalCard.appendChild(ctaWrap);
+      modalEl.appendChild(modalCard);
+      modalEl.firstElementChild = modalCard;
+      modalEl.querySelector = (sel) =>
+        sel === '.modal-card' ? modalCard : sel === '#fa-modal-next-game-wrap' ? ctaWrap : null;
+
+      const { sandbox } = createSandbox({
+        pathname: '/games/top_transfers_p60.html',
+        elements: {
+          'result-modal': modalEl,
+          'modal-title': titleEl,
+          'fa-modal-next-game-wrap': ctaWrap,
+        },
+      });
+      const ui = sandbox.FootyUI;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      for (const g of ui.GAMES_REGISTRY) {
+        if (g.status === 'coming_soon') continue;
+        const n = ui.getGamePuzzleNum(g.id) || 10;
+        const st = new ui.FootyStorage(g.id);
+        st.recordResult(n, true, 5, 5, false, 'win', { puzzleDate: todayStr });
+      }
+      const todayNum = ui.getGamePuzzleNum('top_transfers');
+      const minArchiveNum = ui.getMinArchivePuzzleNum(todayNum);
+      assert.ok(minArchiveNum > 1, 'top_transfers should have minArchiveNum > 1 for boundary test');
+      sandbox.location.pathname = `/games/top_transfers_p${minArchiveNum}.html`;
+      const storage = new ui.FootyStorage('top_transfers');
+      for (let p = minArchiveNum; p < todayNum; p++) {
+        storage.recordResult(p, true, 10, 10, true, 'win');
+      }
+      const modal = new ui.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+        gameId: 'top_transfers',
+        storage,
+      });
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: minArchiveNum,
+        won: true,
+        score: 10,
+        maxScore: 10,
+        isBackInTime: true,
+        isRestore: true,
+      });
+      assert.ok(
+        !ctaWrap.innerHTML.includes('fa-modal-next-archive-cta'),
+        'When all retained archive puzzles are played, modal must not chain to a pruned puzzle'
+      );
+      assert.ok(
+        ctaWrap.innerHTML.includes('fa-modal-all-done-cta') &&
+          ctaWrap.innerHTML.includes('ALL DONE — BACK TO HUB'),
+        `Expected ALL DONE — BACK TO HUB fallback CTA, got: ${ctaWrap.innerHTML}`
+      );
+    }
   });
 
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);

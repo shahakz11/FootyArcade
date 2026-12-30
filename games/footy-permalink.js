@@ -232,11 +232,33 @@
     return false;
   }
 
+  const DEFAULT_ARCHIVE_RETENTION_DAYS = 90;
+
+  function _getMinArchivePuzzleNum(todayNum) {
+    if (
+      typeof window !== 'undefined' &&
+      window.FootyUI &&
+      typeof window.FootyUI.getMinArchivePuzzleNum === 'function'
+    ) {
+      return window.FootyUI.getMinArchivePuzzleNum(todayNum);
+    }
+    const n = typeof todayNum === 'number' && Number.isFinite(todayNum) ? Math.floor(todayNum) : 0;
+    return n < 1 ? 1 : Math.max(1, n - DEFAULT_ARCHIVE_RETENTION_DAYS);
+  }
+
   function renderPermalinkRecovery(opts = {}) {
     const gameId = opts.gameId || '';
     const puzzleNum = opts.puzzleNum;
     const isFuture = opts.reason === 'future';
     const isOffline = opts.reason === 'offline';
+    const isArchived = opts.reason === 'archived';
+    const todayPuzzleNum =
+      typeof opts.todayPuzzleNum === 'number' && opts.todayPuzzleNum > 0 ? opts.todayPuzzleNum : 0;
+    const minArchiveNum =
+      typeof opts.minArchiveNum === 'number' && opts.minArchiveNum >= 1
+        ? Math.floor(opts.minArchiveNum)
+        : _getMinArchivePuzzleNum(todayPuzzleNum);
+    const showOldestCta = isArchived && minArchiveNum >= 1 && todayPuzzleNum > minArchiveNum;
     const lang = _getNavLocale();
     const pick = (en, esStr, ptStr) => (lang === 'es' ? esStr : lang === 'pt' ? ptStr : en);
     const title = isOffline
@@ -251,11 +273,17 @@
             `El Puzzle #${puzzleNum} aún no está disponible`,
             `O Desafio #${puzzleNum} ainda não está disponível`
           )
-        : pick(
-            `Puzzle #${puzzleNum} could not be found`,
-            `No se encontró el Puzzle #${puzzleNum}`,
-            `O Desafio #${puzzleNum} não foi encontrado`
-          );
+        : isArchived
+          ? pick(
+              `Puzzle #${puzzleNum} is no longer in the archive`,
+              `El Puzzle #${puzzleNum} ya no está en el archivo`,
+              `O Desafio #${puzzleNum} não está mais no arquivo`
+            )
+          : pick(
+              `Puzzle #${puzzleNum} could not be found`,
+              `No se encontró el Puzzle #${puzzleNum}`,
+              `O Desafio #${puzzleNum} não foi encontrado`
+            );
     const body = isOffline
       ? pick(
           `Archive puzzle #${puzzleNum} hasn\u2019t been saved for offline play yet. Reconnect and try again, or jump into today\u2019s cached puzzle.`,
@@ -268,12 +296,29 @@
             'Este reto todavía no se ha publicado. Vuelve más adelante o juega el reto de hoy.',
             'Este desafio ainda não foi publicado. Volte mais tarde ou jogue o desafio de hoje.'
           )
-        : pick(
-            'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.',
-            'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.',
-            'Este desafio não está disponível ou o link é inválido. Jogue o desafio de hoje.'
-          );
+        : isArchived
+          ? showOldestCta
+            ? pick(
+                `Daily puzzles stay playable in the archive for the last ${DEFAULT_ARCHIVE_RETENTION_DAYS} days. Jump into today\u2019s puzzle or play the oldest available puzzle (#${minArchiveNum}).`,
+                `Los puzzles diarios permanecen disponibles en el archivo durante los últimos ${DEFAULT_ARCHIVE_RETENTION_DAYS} días. Juega el reto de hoy o empieza desde el puzzle más antiguo disponible (#${minArchiveNum}).`,
+                `Os desafios diários ficam disponíveis no arquivo pelos últimos ${DEFAULT_ARCHIVE_RETENTION_DAYS} dias. Jogue o desafio de hoje ou comece pelo desafio mais antigo disponível (#${minArchiveNum}).`
+              )
+            : pick(
+                `Daily puzzles stay playable in the archive for the last ${DEFAULT_ARCHIVE_RETENTION_DAYS} days. Jump straight into today\u2019s puzzle.`,
+                `Los puzzles diarios permanecen disponibles en el archivo durante los últimos ${DEFAULT_ARCHIVE_RETENTION_DAYS} días. Juega el reto de hoy.`,
+                `Os desafios diários ficam disponíveis no arquivo pelos últimos ${DEFAULT_ARCHIVE_RETENTION_DAYS} dias. Jogue o desafio de hoje.`
+              )
+          : pick(
+              'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.',
+              'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.',
+              'Este desafio não está disponível ou o link é inválido. Jogue o desafio de hoje.'
+            );
     const cta = pick("Play Today's Puzzle", 'Jugar el puzzle de hoy', 'Jogar o desafio de hoje');
+    const oldestCta = pick(
+      `Play Oldest Available (#${minArchiveNum})`,
+      `Jugar el más antiguo (#${minArchiveNum})`,
+      `Jogar o mais antigo (#${minArchiveNum})`
+    );
     const retryCta = pick('Try Again', 'Reintentar', 'Tentar novamente');
     const hubCta = pick('Back to Hub', 'Volver al inicio', 'Voltar ao início');
     const hubHref =
@@ -288,11 +333,17 @@
           `PUZZLE #${puzzleNum} — SIN CONEXIÓN`,
           `DESAFIO #${puzzleNum} — OFFLINE`
         )
-      : pick(
-          `PUZZLE #${puzzleNum} — UNAVAILABLE`,
-          `PUZZLE #${puzzleNum} — NO DISPONIBLE`,
-          `DESAFIO #${puzzleNum} — INDISPONÍVEL`
-        );
+      : isArchived
+        ? pick(
+            `PUZZLE #${puzzleNum} — ARCHIVED`,
+            `PUZZLE #${puzzleNum} — ARCHIVADO`,
+            `DESAFIO #${puzzleNum} — ARQUIVADO`
+          )
+        : pick(
+            `PUZZLE #${puzzleNum} — UNAVAILABLE`,
+            `PUZZLE #${puzzleNum} — NO DISPONIBLE`,
+            `DESAFIO #${puzzleNum} — INDISPONÍVEL`
+          );
 
     const iconMarkup = isOffline
       ? `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M16.72 11.06A10.94 10.94 0 0 1 19 12.55M12 20h.01"/></svg>`
@@ -307,8 +358,15 @@
         `<a href="${hubHref}" id="fa-permalink-hub" style="min-height:44px" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-surface-container text-on-background border border-white/10 font-bold text-sm hover:bg-surface-container-high transition-colors">` +
         `<span class="material-symbols-outlined text-base" aria-hidden="true">grid_view</span><span>${hubCta}</span></a>` +
         `</div>`
-      : `<a href="${gameId}.html" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
-        `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>`;
+      : showOldestCta
+        ? `<div class="flex flex-col gap-3">` +
+          `<a href="${gameId}.html" id="fa-permalink-today" style="min-height:44px" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
+          `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>` +
+          `<a href="${gameId}_p${minArchiveNum}.html" id="fa-permalink-oldest" style="min-height:44px" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-surface-container text-on-background border border-white/10 font-bold text-sm hover:bg-surface-container-high transition-colors">` +
+          `<span class="material-symbols-outlined text-base" aria-hidden="true">history</span><span>${oldestCta}</span></a>` +
+          `</div>`
+        : `<a href="${gameId}.html" id="fa-permalink-today" style="min-height:44px" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
+          `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>`;
 
     const mount = () => {
       const badge =
@@ -545,12 +603,15 @@
         : (getPuzzleNum ? getPuzzleNum(gameId) : 0) ||
           (embeddedDayOffset === 0 ? embeddedPuzzleNum : 0);
 
+    const minArchiveNum = _getMinArchivePuzzleNum(liveTodayNum);
+
     const fail = (reason) => {
       setPermalinkHead(requestedNum);
       renderPermalinkRecovery({
         gameId,
         puzzleNum: requestedNum,
         todayPuzzleNum: liveTodayNum,
+        minArchiveNum,
         maxBackDays,
         reason,
       });
@@ -559,6 +620,9 @@
 
     if (requestedNum < 1 || (liveTodayNum > 0 && requestedNum > liveTodayNum)) {
       return fail(liveTodayNum > 0 && requestedNum > liveTodayNum ? 'future' : 'invalid');
+    }
+    if (liveTodayNum > 0 && requestedNum < minArchiveNum) {
+      return fail('archived');
     }
 
     const resolvePermalinkPuzzleDate = (payloadDate, dayOffset) => {
@@ -939,7 +1003,8 @@
         opts.todayPuzzleNum > 0
           ? opts.todayPuzzleNum
           : (getPuzzleNum ? getPuzzleNum(gameId) : 0) || cur;
-      if (cur > 1) {
+      const minArchiveNum = _getMinArchivePuzzleNum(today);
+      if (cur > minArchiveNum) {
         backHref = `${gameId}_p${cur - 1}.html`;
         backTarget = { puzzleNum: cur - 1, isArchive: true, isToday: false };
       }
@@ -970,12 +1035,13 @@
               ? getPuzzleNum(gameId)
               : 0;
       const curNum = pNum > 0 ? pNum : today > off ? today - off : 0;
-      if (off + 1 <= maxBackDays && (pNum === 0 || pNum > 1)) {
+      const minArchiveNum = _getMinArchivePuzzleNum(today);
+      if (off + 1 <= maxBackDays && (curNum === 0 || curNum > minArchiveNum)) {
         backHref = `${gameId}_d${off + 1}.html`;
-      } else if (off >= maxBackDays && curNum > 1) {
+      } else if (off >= maxBackDays && curNum > minArchiveNum) {
         backHref = `${gameId}_p${curNum - 1}.html`;
       }
-      if (backHref && curNum > 1) {
+      if (backHref && curNum > minArchiveNum) {
         backTarget = { puzzleNum: curNum - 1, isArchive: true, isToday: false };
       }
       if (off > 1) {
