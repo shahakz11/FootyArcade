@@ -211,8 +211,6 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
         return False
 
     target = (target_name or "").strip()
-    if not target:
-        return False
 
     home = matchday_context.get("home_club", "")
     away = matchday_context.get("away_club", "")
@@ -221,14 +219,30 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
 
     # 1. Top Transfers & Club Connect: Target club/nation must match one of the clash teams
     if game_id in ["top_transfers", "club_connect"]:
+        if not target:
+            return False
         clash_teams = [c for c in [featured, home, away] if c]
         for team in clash_teams:
             if _club_names_match(target, team):
                 return True
         return False
 
-    # 2. Top Scorers: Target competition must match the matchday competition
+    # 2. Top Scorers: Target matches either matchday competition OR one of the clash clubs
     if game_id == "top_scorers":
+        if not target:
+            return False
+        clash_teams = [c for c in [featured, home, away] if c]
+        # Strip trailing season/era suffixes like " (2012-2026)" or " 2012/13-2025/26" for club matching
+        club_target = re.sub(
+            r"\s*(?:\([^)]*\)|\b\d{4}(?:[/–-]\d{2,4})?(?:\s*[–-]\s*\d{4}(?:/\d{2,4})?)?)\s*$",
+            "",
+            target,
+        ).strip()
+        for team in clash_teams:
+            if _club_names_match(target, team) or (
+                club_target and _club_names_match(club_target, team)
+            ):
+                return True
         if not comp:
             return False
         norm_target = _normalize_name(target)

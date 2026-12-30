@@ -944,6 +944,14 @@
         "#Roma",
         "#Inter",
         "#SerieA"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "more_or_less"
       ]
     }
   },
@@ -975,6 +983,14 @@
         "#RealMadrid",
         "#Atleti",
         "#LaLiga"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE MADRI!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "anyone_but"
       ]
     }
   },
@@ -1057,6 +1073,13 @@
         "#EuropaLeague",
         "#COYS",
         "#Roma"
+      ],
+      "hook_pt": "⭐ JOGAÇO DA EUROPA LEAGUE!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect",
+        "teammates",
+        "more_or_less"
       ]
     }
   },
@@ -1190,6 +1213,14 @@
         "#EuropaLeague",
         "#FCPorto",
         "#MUFC"
+      ],
+      "hook_pt": "⭐ CONFRONTO DA EUROPA LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -1340,6 +1371,15 @@
         "#England",
         "#Germany",
         "#ENGGER"
+      ],
+      "hook_pt": "🌍 DUELO DE GIGANTES NA NATIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -1371,6 +1411,12 @@
         "#Italy",
         "#Belgium",
         "#ITABEL"
+      ],
+      "hook_pt": "🌍 DUELO DA NATIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up"
       ]
     }
   },
@@ -1402,6 +1448,13 @@
         "#Liverpool",
         "#ManCity",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ DUELO DE TITÃS NA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -1450,6 +1503,14 @@
         "#ChampionsLeague",
         "#Arsenal",
         "#LOSCLille"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -1481,6 +1542,13 @@
         "#ChampionsLeague",
         "#ManchesterCity",
         "#ParisSaint-Germain"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -1562,6 +1630,12 @@
         "#Juventus",
         "#Lazio",
         "#SerieA"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect"
       ]
     }
   },
@@ -1610,6 +1684,13 @@
         "#ChampionsLeague",
         "#ParisSaint-Germain",
         "#Barcelona"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -1641,6 +1722,16 @@
         "#ChampionsLeague",
         "#BayernMunich",
         "#Arsenal"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "this_and_that",
+        "linem_up",
+        "teammates",
+        "more_or_less"
       ]
     }
   },
@@ -1672,6 +1763,14 @@
         "#EuropaLeague",
         "#Fenerbahce",
         "#MUFC"
+      ],
+      "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "more_or_less"
       ]
     }
   },
@@ -1720,6 +1819,15 @@
         "#Chelsea",
         "#COYS",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ CHOQUE NO DÉRBI DE LONDRES!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -1751,6 +1859,15 @@
         "#RealMadrid",
         "#FCBarcelona",
         "#LaLiga"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO EL CLÁSICO!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "anyone_but",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -1868,6 +1985,14 @@
         "#Bundesliga",
         "#BayernMunich",
         "#BVB"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO DER KLASSIKER!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -1900,6 +2025,13 @@
         "#SerieA",
         "#Inter",
         "#ACMilan"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE MILÃO!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -1948,6 +2080,12 @@
         "#ChampionsLeague",
         "#ManchesterUnited",
         "#Roma"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect"
       ]
     }
   },
@@ -1996,6 +2134,13 @@
         "#EuropaLeague",
         "#Galatasaray",
         "#COYS"
+      ],
+      "hook_pt": "⭐ DUELO DE EUROPA LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "anyone_but"
       ]
     }
   },
@@ -2061,6 +2206,11 @@
         "#LaLiga",
         "#Barcelona",
         "#Atleti"
+      ],
+      "hook_pt": "⚔️ DUELO DE TITÃS EM LA LIGA!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect"
       ]
     }
   },
@@ -2177,6 +2327,13 @@
         "#France",
         "#Italy",
         "#FRAITA"
+      ],
+      "hook_pt": "🌍 JOGAÇO DA NATIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -2242,6 +2399,14 @@
         "#Spain",
         "#Switzerland",
         "#SUIESP"
+      ],
+      "hook_pt": "🌍 CONFRONTO DA NATIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "teammates",
+        "more_or_less"
       ]
     }
   },
@@ -2324,6 +2489,18 @@
         "#LFC",
         "#MUFC",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO CLÁSSICO DO NOROESTE!",
+      "context_matched_games": [
+        "top_transfers",
+        "transfer_destination",
+        "top_scorers",
+        "club_connect",
+        "played_with",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "teammates"
       ]
     }
   },
@@ -2389,6 +2566,13 @@
         "#ChampionsLeague",
         "#Arsenal",
         "#BorussiaDortmund"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "linem_up"
       ]
     }
   },
@@ -2420,6 +2604,14 @@
         "#ChampionsLeague",
         "#LOSCLille",
         "#BayernMunich"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect",
+        "played_with",
+        "this_and_that",
+        "linem_up"
       ]
     }
   },
@@ -2451,6 +2643,13 @@
         "#EuropaLeague",
         "#COYS",
         "#Roma"
+      ],
+      "hook_pt": "⭐ DUELO DE GIGANTES NA EUROPA LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -2499,6 +2698,13 @@
         "#ManCity",
         "#Arsenal",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ DUELO PELO TÍTULO DA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -2632,6 +2838,11 @@
         "#Arsenal",
         "#COYS",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DO NORTE DE LONDRES!",
+      "context_matched_games": [
+        "top_scorers",
+        "anyone_but"
       ]
     }
   },
@@ -2663,6 +2874,12 @@
         "#Chelsea",
         "#Liverpool",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -2711,6 +2928,14 @@
         "#ChampionsLeague",
         "#Barcelona",
         "#ManchesterCity"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect",
+        "anyone_but",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -2742,6 +2967,14 @@
         "#ChampionsLeague",
         "#BorussiaDortmund",
         "#Inter"
+      ],
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "anyone_but",
+        "linem_up"
       ]
     }
   },
@@ -2773,6 +3006,13 @@
         "#EuropaLeague",
         "#Rangers",
         "#COYS"
+      ],
+      "hook_pt": "⭐ DUELO BRITÂNICO NA EUROPA!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "teammates"
       ]
     }
   },
@@ -2821,6 +3061,13 @@
         "#Chelsea",
         "#ManCity",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect",
+        "linem_up",
+        "more_or_less"
       ]
     }
   },
@@ -2852,6 +3099,13 @@
         "#Roma",
         "#Lazio",
         "#SerieA"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DA CAPITAL!",
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "club_connect",
+        "more_or_less"
       ]
     }
   },
@@ -2968,6 +3222,13 @@
         "#COYS",
         "#Liverpool",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "top_scorers",
+        "club_connect",
+        "anyone_but",
+        "more_or_less"
       ]
     }
   },
@@ -2998,6 +3259,15 @@
         "#Roma",
         "#Juventus",
         "#SerieA"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
+      "context_matched_games": [
+        "transfer_destination",
+        "top_scorers",
+        "played_with",
+        "linem_up",
+        "teammates",
+        "more_or_less"
       ]
     }
   },
@@ -3113,6 +3383,20 @@
         "#NewcastleUnited",
         "#ManchesterCity",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "top_transfers",
+        "transfer_destination",
+        "top_scorers",
+        "player_chain",
+        "played_with",
+        "passport_fc",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "teammates",
+        "more_or_less"
       ]
     }
   },
@@ -3194,6 +3478,17 @@
         "#AstonVilla",
         "#Liverpool",
         "#PremierLeague"
+      ],
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
+      "context_matched_games": [
+        "transfer_destination",
+        "player_chain",
+        "played_with",
+        "this_and_that",
+        "anyone_but",
+        "linem_up",
+        "teammates",
+        "more_or_less"
       ]
     }
   },
@@ -3254,11 +3549,26 @@
       "featured_club": "Espanyol",
       "hook": "⚔️ DERBI BARCELONÍ SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI BARCELONÍ!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE BARCELONA!",
       "hashtags": [
         "#DerbiBarceloni",
         "#FCBarcelona",
         "#Espanyol",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3285,11 +3595,25 @@
       "featured_club": "Tottenham",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
+      "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
       "hashtags": [
         "#TOTMCI",
         "#COYS",
         "#ManCity",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3333,10 +3657,24 @@
       "featured_club": "Fiorentina",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
       "hashtags": [
         "#ACMilan",
         "#Fiorentina",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3363,10 +3701,24 @@
       "featured_club": "Real Sociedad",
       "hook": "⚔️ COPA DEL REY MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA COPA DEL REY!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DO REI!",
       "hashtags": [
         "#Antequera",
         "#RealSociedad",
         "#CopadelRey"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3393,10 +3745,24 @@
       "featured_club": "Real Betis",
       "hook": "⚔️ COPA DEL REY MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA COPA DEL REY!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DO REI!",
       "hashtags": [
         "#Castellón",
         "#RealBetis",
         "#CopadelRey"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3423,10 +3789,22 @@
       "featured_club": "Bradford City",
       "hook": "⚔️ FA CUP MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA FA CUP!",
+      "hook_pt": "⚔️ ESPECIAL DA FA CUP!",
       "hashtags": [
         "#BradfordCity",
         "#Arsenal",
         "#FACup"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3453,10 +3831,23 @@
       "featured_club": "Nottingham Forest",
       "hook": "⚔️ FA CUP MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA FA CUP!",
+      "hook_pt": "⚔️ ESPECIAL DA FA CUP!",
       "hashtags": [
         "#NottinghamForest",
         "#Liverpool",
         "#FACup"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3483,10 +3874,24 @@
       "featured_club": "AS Monaco",
       "hook": "⚔️ COUPE DE FRANCE MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA COUPE DE FRANCE!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DA FRANÇA!",
       "hashtags": [
         "#Chambly",
         "#ASMonaco",
         "#CoupedeFrance"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3513,10 +3918,23 @@
       "featured_club": "Newcastle United",
       "hook": "⚔️ FA CUP MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA FA CUP!",
+      "hook_pt": "⚔️ ESPECIAL DA FA CUP!",
       "hashtags": [
         "#BlackburnRovers",
         "#NewcastleUnited",
         "#FACup"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3543,10 +3961,25 @@
       "featured_club": "Stuttgart",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
       "hashtags": [
         "#RBLeipzig",
         "#Stuttgart",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3573,11 +4006,24 @@
       "featured_club": "Bayer Leverkusen",
       "hook": "⚔️ BUNDESLIGA TITANS CLASH!",
       "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA BUNDESLIGA!",
+      "hook_pt": "⚔️ DUELO DE TITÃS NA BUNDESLIGA!",
       "hashtags": [
         "#FCBB04",
         "#BayernMunich",
         "#BayerLeverkusen",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3621,10 +4067,24 @@
       "featured_club": "Atalanta",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
       "hashtags": [
         "#Atalanta",
         "#Roma",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3651,10 +4111,24 @@
       "featured_club": "Napoli",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
       "hashtags": [
         "#Napoli",
         "#Fiorentina",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3681,10 +4155,23 @@
       "featured_club": "Atletico Madrid",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#AtleticoMadrid",
         "#RealSociedad",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3728,11 +4215,25 @@
       "featured_club": "Lille",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#Lille",
         "#SlovanBratislava"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3759,11 +4260,26 @@
       "featured_club": "Lens",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#Lens",
         "#ManchesterCity"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3790,11 +4306,25 @@
       "featured_club": "Lyon",
       "hook": "⭐ EUROPA LEAGUE NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!",
+      "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!",
       "hashtags": [
         "#UEL",
         "#EuropaLeague",
         "#JagielloniaBialystok",
         "#Lyon"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3838,10 +4368,23 @@
       "featured_club": "Arsenal",
       "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
       "hashtags": [
         "#Arsenal",
         "#NewcastleUnited",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3868,10 +4411,24 @@
       "featured_club": "Real Madrid",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#RealMadrid",
         "#RealBetis",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3915,10 +4472,24 @@
       "featured_club": "Udinese",
       "hook": "⚔️ COPPA ITALIA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA COPPA ITALIA!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DA ITÁLIA!",
       "hashtags": [
         "#Atalanta",
         "#Udinese",
         "#CoppaItalia"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3945,11 +4516,25 @@
       "featured_club": "RB Leipzig",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ NOITE DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#Feyenoord",
         "#RBLeipzig"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -3976,11 +4561,25 @@
       "featured_club": "Juventus",
       "hook": "⭐ EUROPA LEAGUE NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE EUROPA LEAGUE!",
+      "hook_pt": "⭐ NOITE DE EUROPA LEAGUE!",
       "hashtags": [
         "#UEL",
         "#EuropaLeague",
         "#Juventus",
         "#RealSociedad"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4024,11 +4623,26 @@
       "featured_club": "Everton",
       "hook": "⚔️ MERSEYSIDE DERBY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE MERSEYSIDE!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE MERSEYSIDE!",
       "hashtags": [
         "#MerseysideDerby",
         "#LFC",
         "#EFC",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4055,10 +4669,25 @@
       "featured_club": "Athletic Club",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#Sevilla",
         "#AthleticClub",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4102,10 +4731,25 @@
       "featured_club": "Freiburg",
       "hook": "⚔️ DFB-POKAL MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA DFB-POKAL!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DA ALEMANHA!",
       "hashtags": [
         "#EintrachtFrankfurt",
         "#Freiburg",
         "#DFB-Pokal"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4132,10 +4776,24 @@
       "featured_club": "Inter",
       "hook": "⚔️ COPPA ITALIA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA COPPA ITALIA!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DA ITÁLIA!",
       "hashtags": [
         "#Inter",
         "#Bologna",
         "#CoppaItalia"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "more_or_less"
       ]
     }
   },
@@ -4196,11 +4854,24 @@
       "featured_club": "Chelsea",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
+      "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
       "hashtags": [
         "#MUNCHE",
         "#MUFC",
         "#Chelsea",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4227,11 +4898,26 @@
       "featured_club": "Paris Saint-Germain",
       "hook": "⚔️ LE CLASSIQUE SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LE CLASSIQUE!",
+      "hook_pt": "⚔️ ESPECIAL DO LE CLASSIQUE!",
       "hashtags": [
         "#LeClassique",
         "#PSG",
         "#OM",
         "#Ligue1"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4275,10 +4961,18 @@
       "featured_club": "Holstein Kiel",
       "hook": "⚔️ DFB-POKAL MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE LA DFB-POKAL!",
+      "hook_pt": "⚔️ ESPECIAL DA COPA DA ALEMANHA!",
       "hashtags": [
         "#HolsteinKiel",
         "#Stuttgart",
         "#DFB-Pokal"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "transfer_destination",
+        "teammates",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4305,10 +4999,23 @@
       "featured_club": "Newcastle United",
       "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
       "hashtags": [
         "#NewcastleUnited",
         "#Chelsea",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4369,10 +5076,23 @@
       "featured_club": "RB Leipzig",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
       "hashtags": [
         "#RBLeipzig",
         "#BayerLeverkusen",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4399,12 +5119,27 @@
       "featured_club": "Inter",
       "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA MADONNINA!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE MILÃO!",
       "hashtags": [
         "#InterMilan",
         "#DerbyMilano",
         "#SerieA",
         "#Inter",
         "#ACMilan"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4448,10 +5183,24 @@
       "featured_club": "",
       "hook": "⭐ CHAMPIONS LEAGUE KNOCKOUT NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CHAMPIONS!",
+      "hook_pt": "⭐ NOITE DE MATA-MATA DA CHAMPIONS!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLKnockouts"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4495,10 +5244,24 @@
       "featured_club": "",
       "hook": "⭐ EUROPA LEAGUE KNOCKOUT NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE EUROPA LEAGUE!",
+      "hook_pt": "⭐ NOITE DE MATA-MATA DA EUROPA LEAGUE!",
       "hashtags": [
         "#UEL",
         "#EuropaLeague",
         "#UELKnockouts"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4542,10 +5305,23 @@
       "featured_club": "Eintracht Frankfurt",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
       "hashtags": [
         "#EintrachtFrankfurt",
         "#RBLeipzig",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4572,11 +5348,26 @@
       "featured_club": "Villarreal",
       "hook": "⚔️ VALENCIAN DERBY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI VALENCIANO!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE VALÊNCIA!",
       "hashtags": [
         "#DerbiComunitat",
         "#Valencia",
         "#Villarreal",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4620,10 +5411,25 @@
       "featured_club": "",
       "hook": "⭐ CHAMPIONS LEAGUE DECIDER NIGHT!",
       "hook_es": "⭐ ¡NOCHE DECISIVA DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ NOITE DECISIVA DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLKnockouts"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4667,10 +5473,24 @@
       "featured_club": "",
       "hook": "⭐ CONFERENCE LEAGUE KNOCKOUT NIGHT!",
       "hook_es": "⭐ ¡NOCHE DE ELIMINATORIAS DE CONFERENCE LEAGUE!",
+      "hook_pt": "⭐ NOITE DE MATA-MATA DA CONFERENCE LEAGUE!",
       "hashtags": [
         "#UECL",
         "#ConferenceLeague",
         "#UECLKnockouts"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4714,10 +5534,24 @@
       "featured_club": "Bayern Munich",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
       "hashtags": [
         "#RBLeipzig",
         "#BayernMunich",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4744,10 +5578,25 @@
       "featured_club": "Valencia",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#RealMadrid",
         "#Valencia",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4808,10 +5657,25 @@
       "featured_club": "Liverpool",
       "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
       "hashtags": [
         "#Liverpool",
         "#AstonVilla",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4872,12 +5736,27 @@
       "featured_club": "Borussia Dortmund",
       "hook": "⚔️ DER KLASSIKER SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE DER KLASSIKER!",
+      "hook_pt": "⚔️ ESPECIAL DO DER KLASSIKER!",
       "hashtags": [
         "#DerKlassiker",
         "#BVBFCB",
         "#Bundesliga",
         "#BayernMunich",
         "#BVB"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4904,10 +5783,25 @@
       "featured_club": "Juventus",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
       "hashtags": [
         "#Juventus",
         "#Roma",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4951,10 +5845,25 @@
       "featured_club": "",
       "hook": "⭐ CHAMPIONS LEAGUE ROUND OF 16!",
       "hook_es": "⭐ ¡OCTAVOS DE FINAL DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ OITAVAS DE FINAL DA CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLR16"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -4998,10 +5907,24 @@
       "featured_club": "",
       "hook": "⭐ EUROPA LEAGUE ROUND OF 16!",
       "hook_es": "⭐ ¡OCTAVOS DE FINAL DE EUROPA LEAGUE!",
+      "hook_pt": "⭐ OITAVAS DE FINAL DA EUROPA LEAGUE!",
       "hashtags": [
         "#UEL",
         "#EuropaLeague",
         "#UELR16"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5045,10 +5968,25 @@
       "featured_club": "Marseille",
       "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA LIGUE 1!",
       "hashtags": [
         "#Marseille",
         "#ASMonaco",
         "#Ligue1"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5075,10 +6013,23 @@
       "featured_club": "Athletic Club",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#AthleticClub",
         "#Valencia",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5122,10 +6073,24 @@
       "featured_club": "",
       "hook": "⭐ CHAMPIONS LEAGUE ROUND OF 16 DECIDER!",
       "hook_es": "⭐ ¡VUELTA DE OCTAVOS DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ VOLTA DAS OITAVAS DA CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLR16"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5169,10 +6134,25 @@
       "featured_club": "",
       "hook": "⭐ CONFERENCE LEAGUE ROUND OF 16!",
       "hook_es": "⭐ ¡OCTAVOS DE FINAL DE CONFERENCE LEAGUE!",
+      "hook_pt": "⭐ OITAVAS DE FINAL DA CONFERENCE LEAGUE!",
       "hashtags": [
         "#UECL",
         "#ConferenceLeague",
         "#UECLR16"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5216,11 +6196,26 @@
       "featured_club": "Manchester United",
       "hook": "⚔️ MANCHESTER DERBY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE MÁNCHESTER!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE MANCHESTER!",
       "hashtags": [
         "#ManchesterDerby",
         "#ManCity",
         "#MUFC",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5247,11 +6242,24 @@
       "featured_club": "Marseille",
       "hook": "⚔️ OLYMPICO SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL OLYMPICO!",
+      "hook_pt": "⚔️ ESPECIAL DO OLYMPICO!",
       "hashtags": [
         "#Olympico",
         "#OM",
         "#OL",
         "#Ligue1"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5329,11 +6337,25 @@
       "featured_club": "Netherlands",
       "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
       "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
+      "hook_pt": "🌍 QUARTAS DE FINAL DA NATIONS LEAGUE!",
       "hashtags": [
         "#NationsLeague",
         "#Netherlands",
         "#Spain",
         "#NEDESP"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5394,11 +6416,25 @@
       "featured_club": "France",
       "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
       "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
+      "hook_pt": "🌍 QUARTAS DE FINAL DA NATIONS LEAGUE!",
       "hashtags": [
         "#NationsLeague",
         "#France",
         "#Croatia",
         "#FRACRO"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5510,10 +6546,24 @@
       "featured_club": "Eintracht Frankfurt",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
       "hashtags": [
         "#EintrachtFrankfurt",
         "#Stuttgart",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "more_or_less"
       ]
     }
   },
@@ -5540,11 +6590,26 @@
       "featured_club": "Torino",
       "hook": "⚔️ DERBY DELLA MOLE SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE TURÍN!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DE TURIM!",
       "hashtags": [
         "#DerbyDellaMole",
         "#Juventus",
         "#Torino",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5588,10 +6653,25 @@
       "featured_club": "",
       "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINALS!",
       "hook_es": "⭐ ¡CUARTOS DE FINAL DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ QUARTAS DE FINAL DA CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLQF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5635,10 +6715,24 @@
       "featured_club": "",
       "hook": "⭐ EUROPA LEAGUE QUARTER-FINALS!",
       "hook_es": "⭐ ¡CUARTOS DE FINAL DE EUROPA LEAGUE!",
+      "hook_pt": "⭐ QUARTAS DE FINAL DA EUROPA LEAGUE!",
       "hashtags": [
         "#UEL",
         "#EuropaLeague",
         "#UELQF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5682,11 +6776,26 @@
       "featured_club": "Chelsea",
       "hook": "⚔️ WEST LONDON DERBY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DEL OESTE DE LONDRES!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DO OESTE DE LONDRES!",
       "hashtags": [
         "#WestLondonDerby",
         "#Chelsea",
         "#Fulham",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5713,10 +6822,22 @@
       "featured_club": "Athletic Club",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#Villarreal",
         "#AthleticClub",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5760,10 +6881,25 @@
       "featured_club": "",
       "hook": "⭐ CHAMPIONS LEAGUE QUARTER-FINAL DECIDER!",
       "hook_es": "⭐ ¡VUELTA DE CUARTOS DE CHAMPIONS LEAGUE!",
+      "hook_pt": "⭐ VOLTA DAS QUARTAS DA CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLQF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5807,10 +6943,24 @@
       "featured_club": "",
       "hook": "⭐ CONFERENCE LEAGUE QUARTER-FINALS!",
       "hook_es": "⭐ ¡CUARTOS DE FINAL DE CONFERENCE LEAGUE!",
+      "hook_pt": "⭐ QUARTAS DE FINAL DA CONFERENCE LEAGUE!",
       "hashtags": [
         "#UECL",
         "#ConferenceLeague",
         "#UECLQF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5854,10 +7004,25 @@
       "featured_club": "Tottenham",
       "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
       "hashtags": [
         "#NewcastleUnited",
         "#Tottenham",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5884,11 +7049,26 @@
       "featured_club": "Roma",
       "hook": "⚔️ DERBY DELLA CAPITALE SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI DA CAPITAL!",
       "hashtags": [
         "#DerbyDellaCapitale",
         "#Roma",
         "#Lazio",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -5949,10 +7129,24 @@
       "featured_club": "Atletico Madrid",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#Villarreal",
         "#AtleticoMadrid",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6013,10 +7207,25 @@
       "featured_club": "AS Monaco",
       "hook": "⚔️ LIGUE 1 MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA LIGUE 1!",
       "hashtags": [
         "#Lille",
         "#ASMonaco",
         "#Ligue1"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6043,10 +7252,24 @@
       "featured_club": "Fiorentina",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA SERIE A!",
       "hashtags": [
         "#Juventus",
         "#Fiorentina",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6090,10 +7313,25 @@
       "featured_club": "",
       "hook": "🏆 CHAMPIONS LEAGUE SEMI-FINALS!",
       "hook_es": "🏆 ¡SEMIFINALES DE CHAMPIONS LEAGUE!",
+      "hook_pt": "🏆 SEMIFINAIS DA CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLSF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6137,10 +7375,25 @@
       "featured_club": "",
       "hook": "🏆 EUROPA LEAGUE SEMI-FINALS!",
       "hook_es": "🏆 ¡SEMIFINALES DE EUROPA LEAGUE!",
+      "hook_pt": "🏆 SEMIFINAIS DA EUROPA LEAGUE!",
       "hashtags": [
         "#UEL",
         "#EuropaLeague",
         "#UELSF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6184,11 +7437,26 @@
       "featured_club": "Liverpool",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
+      "hook_pt": "⚔️ JOGAÇO DA PREMIER LEAGUE!",
       "hashtags": [
         "#CHELIV",
         "#Chelsea",
         "#Liverpool",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6215,12 +7483,27 @@
       "featured_club": "Real Sociedad",
       "hook": "⚔️ BASQUE DERBY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI VASCO!",
+      "hook_pt": "⚔️ ESPECIAL DO DÉRBI BASCO!",
       "hashtags": [
         "#BasqueDerby",
         "#EuskalDerbia",
         "#AthleticClub",
         "#RealSociedad",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6264,10 +7547,24 @@
       "featured_club": "",
       "hook": "🏆 ROAD TO MADRID — UCL SEMI-FINALS!",
       "hook_es": "🏆 ¡RUMBO A MADRID — SEMIFINALES DE CHAMPIONS!",
+      "hook_pt": "🏆 RUMO A MADRI — SEMIFINAIS DA CHAMPIONS!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
         "#UCLSF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6311,10 +7608,25 @@
       "featured_club": "",
       "hook": "🏆 CONFERENCE LEAGUE SEMI-FINALS!",
       "hook_es": "🏆 ¡SEMIFINALES DE CONFERENCE LEAGUE!",
+      "hook_pt": "🏆 SEMIFINAIS DA CONFERENCE LEAGUE!",
       "hashtags": [
         "#UECL",
         "#ConferenceLeague",
         "#UECLSF"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6358,11 +7670,26 @@
       "featured_club": "Manchester City",
       "hook": "⚔️ PREMIER LEAGUE TITANS CLASH!",
       "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!",
+      "hook_pt": "⚔️ DUELO DE TITÃS NA PREMIER LEAGUE!",
       "hashtags": [
         "#LIVMCI",
         "#Liverpool",
         "#ManCity",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6389,11 +7716,26 @@
       "featured_club": "Real Madrid",
       "hook": "⚔️ EL CLÁSICO SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE EL CLÁSICO!",
+      "hook_pt": "⚔️ ESPECIAL DO EL CLÁSICO!",
       "hashtags": [
         "#ElClasico",
         "#RealMadrid",
         "#FCBarcelona",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6454,10 +7796,24 @@
       "featured_club": "",
       "hook": "🏆 COPPA ITALIA FINAL SPECIAL!",
       "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COPPA ITALIA!",
+      "hook_pt": "🏆 ESPECIAL FINAL DA COPA DA ITÁLIA!",
       "hashtags": [
         "#CoppaItaliaFinal",
         "#CoppaItalia",
         "#SerieA"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6518,10 +7874,25 @@
       "featured_club": "Newcastle United",
       "hook": "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA PREMIER LEAGUE!",
       "hashtags": [
         "#AstonVilla",
         "#NewcastleUnited",
         "#PremierLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6548,12 +7919,27 @@
       "featured_club": "Juventus",
       "hook": "⚔️ DERBY D'ITALIA SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!",
+      "hook_pt": "⚔️ ESPECIAL DO DERBY D'ITALIA!",
       "hashtags": [
         "#InterJuve",
         "#DerbyDItalia",
         "#SerieA",
         "#Inter",
         "#Juventus"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6665,10 +8051,23 @@
       "featured_club": "Bayern Munich",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DA BUNDESLIGA!",
       "hashtags": [
         "#BayernMunich",
         "#EintrachtFrankfurt",
         "#Bundesliga"
+      ],
+      "context_matched_games": [
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6695,10 +8094,25 @@
       "featured_club": "Athletic Club",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#AtleticoMadrid",
         "#AthleticClub",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6759,10 +8173,25 @@
       "featured_club": "",
       "hook": "🏆 EUROPA LEAGUE FINAL SPECIAL!",
       "hook_es": "🏆 ¡ESPECIAL FINAL DE EUROPA LEAGUE!",
+      "hook_pt": "🏆 ESPECIAL FINAL DA EUROPA LEAGUE!",
       "hashtags": [
         "#UELFinal",
         "#UEL",
         "#EuropaLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6823,10 +8252,24 @@
       "featured_club": "",
       "hook": "🏆 COUPE DE FRANCE FINAL SPECIAL!",
       "hook_es": "🏆 ¡ESPECIAL FINAL DE LA COUPE DE FRANCE!",
+      "hook_pt": "🏆 ESPECIAL FINAL DA COPA DA FRANÇA!",
       "hashtags": [
         "#CoupeDeFranceFinal",
         "#CoupeDeFrance",
         "#Ligue1"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6853,10 +8296,25 @@
       "featured_club": "Real Betis",
       "hook": "⚔️ LA LIGA MATCHDAY SPECIAL!",
       "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+      "hook_pt": "⚔️ ESPECIAL DE RODADA DE LA LIGA!",
       "hashtags": [
         "#RealBetis",
         "#AtleticoMadrid",
         "#LaLiga"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6917,10 +8375,25 @@
       "featured_club": "",
       "hook": "🏆 CONFERENCE LEAGUE FINAL SPECIAL!",
       "hook_es": "🏆 ¡ESPECIAL FINAL DE CONFERENCE LEAGUE!",
+      "hook_pt": "🏆 ESPECIAL FINAL DA CONFERENCE LEAGUE!",
       "hashtags": [
         "#UECLFinal",
         "#UECL",
         "#ConferenceLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -6981,10 +8454,25 @@
       "featured_club": "",
       "hook": "🏆 CHAMPIONS LEAGUE FINAL SPECIAL!",
       "hook_es": "🏆 ¡ESPECIAL FINAL DE CHAMPIONS LEAGUE!",
+      "hook_pt": "🏆 ESPECIAL FINAL DA CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCLFinal",
         "#UCL",
         "#ChampionsLeague"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -7096,11 +8584,25 @@
       "featured_club": "Spain",
       "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
       "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
+      "hook_pt": "🌍 JOGAÇO INTERNACIONAL!",
       "hashtags": [
         "#EURO2028",
         "#Spain",
         "#England",
         "#ESPENG"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -7161,11 +8663,25 @@
       "featured_club": "Italy",
       "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
       "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
+      "hook_pt": "🌍 JOGAÇO INTERNACIONAL!",
       "hashtags": [
         "#EURO2028",
         "#France",
         "#Italy",
         "#FRAITA"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -8161,10 +9677,25 @@
       "featured_club": "",
       "hook": "🏆 UEFA SUPER CUP SPECIAL!",
       "hook_es": "🏆 ¡ESPECIAL SUPERCOPA DE EUROPA!",
+      "hook_pt": "🏆 ESPECIAL SUPERCOPA DA UEFA!",
       "hashtags": [
         "#SuperCup",
         "#UEFASuperCup",
         "#UCL"
+      ],
+      "context_matched_games": [
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -8905,11 +10436,25 @@
       "featured_club": "Germany",
       "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
       "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!",
+      "hook_pt": "🌍 CLÁSSICO INTERNACIONAL!",
       "hashtags": [
         "#EURO2028",
         "#Germany",
         "#Netherlands",
         "#GERNED"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -8987,11 +10532,25 @@
       "featured_club": "Portugal",
       "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
       "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
+      "hook_pt": "🌍 JOGAÇO INTERNACIONAL!",
       "hashtags": [
         "#InternationalBreak",
         "#Portugal",
         "#Brazil",
         "#PORBRA"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -9120,11 +10679,25 @@
       "featured_club": "England",
       "hook": "🌍 INTERNATIONAL RIVALRY SPECIAL!",
       "hook_es": "🌍 ¡CLÁSICO INTERNACIONAL!",
+      "hook_pt": "🌍 CLÁSSICO INTERNACIONAL!",
       "hashtags": [
         "#InternationalBreak",
         "#England",
         "#Argentina",
         "#ENGARG"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -9848,11 +11421,25 @@
       "featured_club": "Spain",
       "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
       "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
+      "hook_pt": "🌍 JOGAÇO INTERNACIONAL!",
       "hashtags": [
         "#EURO2028",
         "#Spain",
         "#Germany",
         "#ESPGER"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
@@ -9879,11 +11466,25 @@
       "featured_club": "France",
       "hook": "🌍 INTERNATIONAL BLOCKBUSTER!",
       "hook_es": "🌍 ¡PARTIDAZO INTERNACIONAL!",
+      "hook_pt": "🌍 JOGAÇO INTERNACIONAL!",
       "hashtags": [
         "#EURO2028",
         "#Italy",
         "#France",
         "#ITAFRA"
+      ],
+      "context_matched_games": [
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "transfer_destination",
+        "played_with",
+        "teammates",
+        "passport_fc",
+        "player_chain",
+        "anyone_but",
+        "this_and_that",
+        "more_or_less"
       ]
     }
   },
