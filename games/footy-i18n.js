@@ -51,6 +51,8 @@
       backup_confirm_replace: 'Click "Restore Data" again to confirm replacing all local data.',
       backup_copied: 'Backup code copied to clipboard!',
       backup_copy_code: 'Copy Backup Code',
+      backup_copy_fallback:
+        'Could not copy automatically. Your backup code is selected below—press Ctrl/Cmd+C to copy.',
       backup_desc:
         'Save or move your history, streaks, milestones, and private leagues across devices with no account.',
       backup_error_disallowed_key:
@@ -1194,6 +1196,8 @@
       backup_confirm_replace: 'Pulsa "Restaurar Datos" de nuevo para confirmar el reemplazo total.',
       backup_copied: '¡Código de copia de seguridad copiado!',
       backup_copy_code: 'Copiar Código',
+      backup_copy_fallback:
+        'No se pudo copiar automáticamente. Tu código de copia está seleccionado abajo; pulsa Ctrl/Cmd+C para copiarlo.',
       backup_desc:
         'Guarda o mueve tu historial, rachas, logros y ligas privadas entre dispositivos sin crear cuenta.',
       backup_error_disallowed_key:
@@ -2356,6 +2360,8 @@
         'Clique em "Restaurar Dados" novamente para confirmar a substituição de todos os dados locais.',
       backup_copied: 'Código de backup copiado!',
       backup_copy_code: 'Copiar Código de Backup',
+      backup_copy_fallback:
+        'Não foi possível copiar automaticamente. Seu código de backup está selecionado abaixo—pressione Ctrl/Cmd+C para copiar.',
       backup_desc:
         'Salve ou transfira seu histórico, sequências, conquistas e ligas privadas entre dispositivos sem criar conta.',
       backup_error_disallowed_key:

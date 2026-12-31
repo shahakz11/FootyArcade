@@ -533,6 +533,7 @@
     "backup_confirm_replace": "Click \"Restore Data\" again to confirm replacing all local data.",
     "backup_copied": "Backup code copied to clipboard!",
     "backup_copy_code": "Copy Backup Code",
+    "backup_copy_fallback": "Could not copy automatically. Your backup code is selected below—press Ctrl/Cmd+C to copy.",
     "backup_desc": "Save or move your history, streaks, milestones, and private leagues across devices with no account.",
     "backup_error_disallowed_key": "This backup contains unrecognized data and cannot be restored. Export a fresh backup.",
     "backup_error_empty": "Paste a backup code or import a JSON file first.",
