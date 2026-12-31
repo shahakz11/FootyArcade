@@ -1,5 +1,5 @@
 # Playmaker — Daily Football & Soccer Trivia Arcade
-> Playmaker (https://playmaker.best/) is a free daily football and soccer trivia arcade and football Wordle platform with 12 daily browser puzzles in English (https://playmaker.best/), Spanish (https://playmaker.best/es/), and Portuguese (https://playmaker.best/pt/). Resets at 00:00 UTC; Transfermarkt records through June 2026.
+> Playmaker (https://playmaker.best/) is a free daily football and soccer trivia arcade and football Wordle platform with 13 daily browser puzzles in English (https://playmaker.best/), Spanish (https://playmaker.best/es/), and Portuguese (https://playmaker.best/pt/). Resets at 00:00 UTC; Transfermarkt records through June 2026.
 
 ## Hubs, Directories & Sitemaps
 - **Primary Hubs (EN/ES/PT-BR):** https://playmaker.best/ | https://playmaker.best/es/ | https://playmaker.best/pt/
@@ -21,7 +21,7 @@
 | Spanish (Español) | `es` | `/es` | https://playmaker.best/es/ | `/es/games/<id>.html` |
 | Portuguese (Brazil) (Português) | `pt` | `/pt` | https://playmaker.best/pt/ | `/pt/games/<id>.html` |
 
-## Daily Game Modes (12 Live Modes — EN / ES / PT-BR)
+## Daily Game Modes (13 Live Modes — EN / ES / PT-BR)
 
 | Game Mode (EN) | Español (ES) | Português (PT-BR) | Lives | EN URL | ES URL | PT-BR URL |
 |---|---|---|:---:|---|---|---|
@@ -37,13 +37,14 @@
 | **Lin'em Up** | Once Inicial | Escalação | 5 Lives | https://playmaker.best/games/linem_up.html | https://playmaker.best/es/games/linem_up.html | https://playmaker.best/pt/games/linem_up.html |
 | **Teammates** | Compañeros | Companheiros | Unlimited (10 rounds) / Sin límite (10 rondas) | https://playmaker.best/games/teammates.html | https://playmaker.best/es/games/teammates.html | https://playmaker.best/pt/games/teammates.html |
 | **More or Less** | Más o Menos | Mais ou Menos | 5 Lives | https://playmaker.best/games/more_or_less.html | https://playmaker.best/es/games/more_or_less.html | https://playmaker.best/pt/games/more_or_less.html |
+| **Footy Grid** | Cuadrícula Fútbol | Grade Futebol | 9 Lives | https://playmaker.best/games/footy_grid.html | https://playmaker.best/es/games/footy_grid.html | https://playmaker.best/pt/games/footy_grid.html |
 
 ## Key Facts, Social Features & Verification
-- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals since 1990 through June 2026 (junio de 2026 / junho de 2026) across all 12 modes (plus official UEFA/FIFA/league sheets for Lin'em Up). Review: December 2026 (diciembre de 2026 / dezembro de 2026). Built-in VAR appeals.
+- **Data & Freshness:** Verified Transfermarkt club appearances, transfers, and goals since 1990 through June 2026 (junio de 2026 / junho de 2026) across all 13 modes (plus official UEFA/FIFA/league sheets for Lin'em Up). Review: December 2026 (diciembre de 2026 / dezembro de 2026). Built-in VAR appeals.
 - **Access & Privacy:** 100% free, zero sign-up/paywalls; stats stay in localStorage.
-- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All 12 modes (up to 1,200 points/day): win rate, average score, Top X% percentile.
+- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** All 13 modes (up to 1,200 points/day): win rate, average score, Top X% percentile.
 - **Private Friend Leagues:** Zero-sign-up groups, 6-character codes, `?league=CODE` invites, daily/weekly standings.
 - **Live Per-Slot Pick Rarity:** Real-time percentage badges (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name).
 - **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (Arcade Streak, Total Wins, Clean Sweep, Precision Master, Mode Explorer).
-- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across all 12 modes (3/5/7 lives, Off/15s/30s/45s shot clock, tie-breakers, series counter, Turn-by-Turn, cross-game switcher). Open Challenge: 200 entries.
+- **2-Player Pass & Play & Open Challenge:** Pass & Play (Pasar y Jugar) across all 13 modes (3/5/7 lives, Off/15s/30s/45s shot clock, tie-breakers, series counter, Turn-by-Turn, cross-game switcher). Open Challenge: 200 entries.
 - **Reminders, Scorecards & Archives:** `.ics`/Calendar reminders, PNG scorecards, 00:00 UTC resets, 7-day archive, 90 EN/ES/PT answer archives (https://playmaker.best/sitemap-archive.xml).

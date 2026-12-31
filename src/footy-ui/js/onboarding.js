@@ -234,6 +234,28 @@ export const ONBOARDING_REGISTRY = {};
       l5,
     ],
   ],
+  [
+    'footy_grid',
+    9,
+    'tiles',
+    {
+      h: '3×3 GRID · 9 GUESSES|CUADRÍCULA 3×3 · 9 INTENTOS|GRADE 3×3 · 9 PALPITES',
+      t: [
+        ['R1 × C1', '12%', 'h'],
+        ['R1 × C2', '?', 'a'],
+        ['R2 × C2', '48%', 'h'],
+      ],
+    },
+    [
+      mkB('Match row & column criteria', 'Cumple fila y columna', 'Combine linha e coluna'),
+      mkB(
+        '9 guesses · unique players',
+        '9 intentos · jugadores únicos',
+        '9 palpites · jogadores únicos'
+      ),
+      mkB('Lower rarity score wins', 'Menor rareza gana', 'Menor raridade vence'),
+    ],
+  ],
 ].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
   ONBOARDING_REGISTRY[id] = {
     initialLives,

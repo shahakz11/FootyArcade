@@ -55,6 +55,7 @@ jobs:
             tests/test_expansion_rollout.py \
             tests/test_fetch_daily_csv_cache.py \
             tests/test_fetch_footballer_broll.py \
+            tests/test_footy_grid_dataset.py \
             tests/test_firebase_security_headers.py \
             tests/test_gas_http_client.py \
             tests/test_google_apps_script_feedback.py \

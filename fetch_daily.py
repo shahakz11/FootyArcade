@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "220"
+ASSET_VERSION = "221"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1093,6 +1093,13 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
             "Mais ou Menos",
             "Compare valores de transferência, gols e marcas de carreira em 10 rodadas.",
             "swap_vert",
+            "accent",
+        ),
+        (
+            "footy_grid",
+            "Grade Futebol",
+            "Complete a grade 3x3 diária com jogadores raros ou duele no 3 em linha local.",
+            "grid_on",
             "accent",
         ),
     ]
@@ -3388,6 +3395,8 @@ def load_club_connect(puzzle_num):
 
 _CACHED_PLAYER_MARKET_VALUES = None
 _CACHED_PLAYER_MARKET_VALUES_KEY = None
+_CACHED_PLAYER_RARITY_SIGNALS_BY_ID = None
+_CACHED_PLAYER_RARITY_SIGNALS_BY_ID_KEY = None
 
 # Compact quantized rarity buckets (1..99, lower is rarer).
 # Index 5 (weight 50) is the conservative neutral fallback for unpriced/retired players (MarketValue == 0).
@@ -3474,6 +3483,89 @@ def encode_rarity_weights(player_names, pool_size=None, mv_map=None):
     return "".join(
         str(compute_player_rarity_bucket(name, effective_pool, mv_map=mv_map))
         for name in player_names
+    )
+
+
+def _get_player_rarity_signal_by_id():
+    """Returns cached {pid_str: signal_int} anchored to autocomplete_weight & peak_market_value."""
+    global _CACHED_PLAYER_RARITY_SIGNALS_BY_ID, _CACHED_PLAYER_RARITY_SIGNALS_BY_ID_KEY
+    if not os.path.exists("all_players.json"):
+        return {}
+    try:
+        cache_key = get_player_catalog_cache_key("all_players.json")
+        if (
+            _CACHED_PLAYER_RARITY_SIGNALS_BY_ID is not None
+            and _CACHED_PLAYER_RARITY_SIGNALS_BY_ID_KEY == cache_key
+        ):
+            return _CACHED_PLAYER_RARITY_SIGNALS_BY_ID
+        sig_map = {}
+        for p in get_processed_all_players_list():
+            pid = normalize_entity_id(p.get("player_id"))
+            if pid is None:
+                continue
+            pid_key = str(pid).strip()
+            if not pid_key:
+                continue
+            best = 0
+            for field in ("autocomplete_weight", "peak_market_value", "MarketValue"):
+                raw = p.get(field)
+                if raw is None or isinstance(raw, bool):
+                    continue
+                try:
+                    val = int(raw)
+                except (TypeError, ValueError):
+                    continue
+                if val > best:
+                    best = val
+            if best > sig_map.get(pid_key, 0):
+                sig_map[pid_key] = best
+            elif pid_key not in sig_map:
+                sig_map[pid_key] = 0
+        _CACHED_PLAYER_RARITY_SIGNALS_BY_ID = sig_map
+        _CACHED_PLAYER_RARITY_SIGNALS_BY_ID_KEY = cache_key
+        return sig_map
+    except Exception as e:
+        print(f"  WARNING: Error building player rarity signal map: {e}")
+        return {}
+
+
+def compute_player_rarity_bucket_by_id(player_id, pool_size, signal_by_id=None):
+    """Returns a deterministic quantized RARITY_BUCKETS index (0..9) for a canonical player_id."""
+    if signal_by_id is None:
+        signal_by_id = _get_player_rarity_signal_by_id()
+    pid_key = str(player_id).strip() if player_id is not None else ""
+    sig = signal_by_id.get(pid_key, 0) if pid_key else 0
+    if sig <= 0:
+        return NEUTRAL_RARITY_BUCKET_IDX
+
+    mv_log = math.log10(max(sig, 1))
+    mv_norm = max(
+        0.0, min(1.0, (mv_log - _RARITY_MV_LOG_MIN) / (_RARITY_MV_LOG_MAX - _RARITY_MV_LOG_MIN))
+    )
+    pool_val = max(int(pool_size or 1), 1)
+    pool_factor = max(0.0, min(1.0, math.log10(pool_val) / _RARITY_POOL_LOG_MAX))
+    raw_weight = 1.0 + 98.0 * (0.85 * mv_norm + 0.15 * (1.0 - pool_factor))
+
+    best_idx = 0
+    best_diff = abs(RARITY_BUCKETS[0] - raw_weight)
+    for idx in range(1, len(RARITY_BUCKETS)):
+        diff = abs(RARITY_BUCKETS[idx] - raw_weight)
+        if diff < best_diff:
+            best_diff = diff
+            best_idx = idx
+    return best_idx
+
+
+def encode_rarity_weights_by_ids(player_ids, pool_size=None, signal_by_id=None):
+    """Encodes per-player rarity bucket indices as a compact digit string aligned with player_ids."""
+    if not player_ids:
+        return ""
+    if signal_by_id is None:
+        signal_by_id = _get_player_rarity_signal_by_id()
+    effective_pool = pool_size if pool_size and pool_size > 0 else len(player_ids)
+    return "".join(
+        str(compute_player_rarity_bucket_by_id(pid, effective_pool, signal_by_id=signal_by_id))
+        for pid in player_ids
     )
 
 
@@ -4166,6 +4258,67 @@ def load_more_or_less(puzzle_num):
     return game_data, {}
 
 
+def load_footy_grid(puzzle_num, csv_path="daily_footy_grid_games.csv"):
+    """Returns (game_data_dict, extra_data_dict) for the footy_grid 3x3 matrix game."""
+    index = _get_csv_row_index(csv_path)
+    if index is None:
+        print(f"  ERROR: {csv_path} not found.")
+        return None, None
+
+    row_count = index["row_count"]
+    if row_count == 0:
+        print(f"  ERROR: {csv_path} is empty.")
+        return None, None
+
+    target_day = ((puzzle_num - 1) % row_count) + 1
+    day_rows = index["rows_by_day"].get(target_day)
+    row = day_rows[0] if day_rows else index["first_row"]
+    if not row:
+        print(f"  WARNING: No footy_grid data for puzzle #{puzzle_num}")
+        return None, None
+
+    rows_meta = json.loads(row.get("rows_json", "[]"))
+    cols_meta = json.loads(row.get("cols_json", "[]"))
+    raw_cells = json.loads(row.get("cells_json", "[]"))
+    sig_map = _get_player_rarity_signal_by_id()
+
+    compact_cells = []
+    for cell in raw_cells:
+        raw_pids = cell.get("player_ids") or []
+        seen_pids = set()
+        pids = []
+        for raw_pid in raw_pids:
+            norm_pid = normalize_entity_id(raw_pid)
+            if norm_pid is None:
+                continue
+            key = str(norm_pid).strip()
+            if not key or key in seen_pids:
+                continue
+            seen_pids.add(key)
+            pids.append(int(key) if key.isdigit() else key)
+        rw = encode_rarity_weights_by_ids(pids, pool_size=len(pids), signal_by_id=sig_map)
+        compact_cells.append(
+            {
+                "r": int(cell.get("r", 0)),
+                "c": int(cell.get("c", 0)),
+                "pids": pids,
+                "rw": rw,
+                "total": len(pids),
+                "top": list(cell.get("top_players") or [])[:3],
+                "rarest": str(cell.get("rarest_player") or ""),
+            }
+        )
+
+    game_data = {
+        "game_day": int(row.get("game_day", target_day)),
+        "rows": rows_meta,
+        "cols": cols_meta,
+        "rarity_buckets": list(RARITY_BUCKETS),
+        "cells": compact_cells,
+    }
+    return game_data, {}
+
+
 # Map game id → loader function
 GAME_LOADERS = {
     "top_transfers": load_top_transfers,
@@ -4180,6 +4333,7 @@ GAME_LOADERS = {
     "linem_up": load_linem_up,
     "teammates": load_teammates,
     "more_or_less": load_more_or_less,
+    "footy_grid": load_footy_grid,
 }
 
 # Map game id → the JS variable name for the main data object
@@ -4196,6 +4350,7 @@ GAME_DATA_VAR = {
     "linem_up": "DAILY_LINEMUP_GAME",
     "teammates": "TEAMMATES_DATA",
     "more_or_less": "DAILY_MOREORLESS_GAME",
+    "footy_grid": "DAILY_FOOTYGRID_GAME",
 }
 
 # Patterns to strip from a template before injecting fresh data
@@ -4335,6 +4490,18 @@ STRIP_PATTERNS = {
     ],
     "more_or_less": [
         r"const\s+DAILY_MOREORLESS_GAME\s*=\s*\{[\s\S]*?\};",
+        r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
+        r"const\s+PUZZLE_ID\s*=\s*\d+;",
+        r'const\s+PUZZLE_DATE\s*=\s*"[^"]*";',
+        r"window\.PUZZLE_DATE\s*=\s*[^;]+;",
+        r"const\s+IS_BACK_IN_TIME\s*=\s*(true|false);",
+        r"const\s+MAX_BACK_DAYS\s*=\s*\d+;",
+        r"const\s+DAY_OFFSET\s*=\s*\d+;",
+        r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
+    ],
+    "footy_grid": [
+        r"const\s+DAILY_FOOTYGRID_GAME\s*=\s*\{[\s\S]*?\};",
+        r"const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];",
         r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
         r"const\s+PUZZLE_ID\s*=\s*\d+;",
         r'const\s+PUZZLE_DATE\s*=\s*"[^"]*";',

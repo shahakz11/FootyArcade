@@ -1,25 +1,25 @@
 # Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)
-> Playmaker (https://playmaker.best/) is an independent, 100% free, zero-sign-up daily football and soccer trivia arcade featuring 12 browser game modes in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (junio de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial).
+> Playmaker (https://playmaker.best/) is an independent, 100% free, zero-sign-up daily football and soccer trivia arcade featuring 13 browser game modes in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (junio de 2026) across all 13 modes (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial).
 
 ## Platform Architecture & Verification Rules
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 878 canonical EN/ES URLs: 608 core pages + 270 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 880 canonical EN/ES URLs: 610 core pages + 270 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
-- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
+- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 13 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
 - **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.
 - **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.
 - **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (`localStorage`) across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer) displayed in the Trophy Shelf.
-- **2-Player Pass & Play (12 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Transfer Destination (Destino de Fichaje), Top Scorers (Máximos Goleadores), Club Connect (Conexión de Clubes), Player Chain (Cadena de Jugadores), Played With (Jugó Con), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), Lin'em Up (Once Inicial), Teammates (Compañeros), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.
+- **2-Player Pass & Play (13 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Transfer Destination (Destino de Fichaje), Top Scorers (Máximos Goleadores), Club Connect (Conexión de Clubes), Player Chain (Cadena de Jugadores), Played With (Jugó Con), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), Lin'em Up (Once Inicial), Teammates (Compañeros), More or Less (Más o Menos), and Footy Grid (Cuadrícula Fútbol) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.
 - **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.
 - **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.
-- **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
-- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) across all 12 modes (editorial review: December 2026 / diciembre de 2026).
+- **Daily Schedule & Archive:** All 13 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
+- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) across all 13 modes (editorial review: December 2026 / diciembre de 2026).
 - **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.
 - **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.
-- **VAR Appeal & Issue Reporting:** VAR-enabled modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, and Anyone But) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).
+- **VAR Appeal & Issue Reporting:** VAR-enabled modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, Anyone But, and Footy Grid) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).
 
 ## Trust & Utility Pages (EN / ES)
 - **About & Methodology:** https://playmaker.best/about.html | https://playmaker.best/es/about.html
@@ -60,7 +60,7 @@
 - **Passport FC Strategy Guide / Estrategia de Pasaporte FC:** https://playmaker.best/guides/passport-fc-strategy/ | https://playmaker.best/es/guias/estrategia-pasaporte-fc/ — 4-tier FIFA primary nationality guide for climbing from high-population nations to The Unicorn (1-player nation) across 1,440 verified rows with Check VAR.
 - **Anyone But Strategy Guide / Estrategia de Cualquiera Menos:** https://playmaker.best/guides/anyone-but-strategy/ | https://playmaker.best/es/guias/estrategia-cualquiera-menos/ — Inverse football trivia playbook for clearing 3 concurrent criteria tables without naming the excluded superstar, using multi-table combo players and Check VAR.
 - **Daily Football Trivia Alternatives / Alternativas de Trivia de Fútbol Diaria:** https://playmaker.best/guides/daily-football-trivia-alternatives/ | https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/ — Neutral comparison guide benchmarking Playmaker against playfootball.games, futbol-11.com, unicornergame.lol, dailyfootballgames.com, and topbins.games across active modes, EN/ES parity, zero-sign-up play, and Transfermarkt VAR provenance.
-- **2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores:** https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/ — Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 12 modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, result-modal cross-game switcher, Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.
+- **2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores:** https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/ — Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 13 modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, More or Less, and Footy Grid), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, result-modal cross-game switcher, Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.
 - **Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol:** https://playmaker.best/guides/football-trivia-mistakes/ | https://playmaker.best/es/guias/errores-trivia-futbol/ — Comprehensive 16-chapter VAR-backed reference guide (4,500+ words in EN & ES) covering loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, competition-era cutoffs, buy-back & swap valuations, free Bosman transfers, UCL vs. Europa League rules, Ballon d'Or eligibility eras, LatAm-to-Europe bridges, winter window cutoffs, shared appearances vs. squad membership, club name aliases, caps vs. club appearances, market value vs. transfer fees, and Anyone But inverse trivia.
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
 - **Yesterday's Answers & Dated Answer Archives / Respuestas de Ayer y Archivo por Fecha:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers, links to dated answer archives, and direct access to the playable 7-day game archive.
@@ -247,8 +247,8 @@
 
 ## Playable Modifier Hubs (3 Bilingual Pairs)
 
-- **Pass & Play (2-Player Local Mode) / Pasa y Juega:** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ — Instant zero-sign-up 2-player local football trivia launcher across 12 turn-based modes on one device.
-- **Online Challenge (Seeded 1v1 Links) / Reto Online:** https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ — Async online football trivia challenge launcher across all 12 daily modes with identical puzzle seeds.
+- **Pass & Play (2-Player Local Mode) / Pasa y Juega:** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ — Instant zero-sign-up 2-player local football trivia launcher across 13 turn-based modes on one device.
+- **Online Challenge (Seeded 1v1 Links) / Reto Online:** https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ — Async online football trivia challenge launcher across all 13 daily modes with identical puzzle seeds.
 - **Unlimited Practice (83 League Packs) / Práctica Ilimitada:** https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ — Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.
 
 ## Dated Answer Archives (90 Trilingual Triplets)
@@ -344,7 +344,7 @@
 - **2026-10-03 UTC:** https://playmaker.best/answers/2026-10-03/ | https://playmaker.best/es/respuestas/2026-10-03/ | https://playmaker.best/pt/respostas/2026-10-03/
 - **2026-10-02 UTC:** https://playmaker.best/answers/2026-10-02/ | https://playmaker.best/es/respuestas/2026-10-02/ | https://playmaker.best/pt/respostas/2026-10-02/
 
-## Complete English Game Catalog (12 Live Modes)
+## Complete English Game Catalog (13 Live Modes)
 
 ### 1. Top Transfers (`top_transfers`)
 - **Direct URL:** https://playmaker.best/games/top_transfers.html
@@ -586,7 +586,26 @@
   - **Q:** Which career stats appear in More or Less? **A:** More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to June 2026: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals.
   - **Q:** Can I play More or Less in 2-Player Pass & Play mode? **A:** Yes. Tap Pass & Play in More or Less for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard.
 
-## Catálogo Completo en Español (12 Modos Activos)
+### 13. Footy Grid (`footy_grid`)
+- **Direct URL:** https://playmaker.best/games/footy_grid.html
+- **Spanish Counterpart:** https://playmaker.best/es/games/footy_grid.html (Cuadrícula Fútbol)
+- **Lives:** 9 Lives
+- **Format:** 3x3 football matrix with 9 guesses, rarity scoring (0-900), and Pass & Play Tiki-Taka-Toe
+- **Data Source & Freshness:** Transfermarkt & Wikidata (updated to June 2026)
+- **Database Coverage:** Senior club spells, nationalities, and 11 league rosters verified from Transfermarkt (updated to June 2026), plus UEFA Champions League, FIFA World Cup, and Ballon d'Or honours from Wikidata.
+- **Verification:** Automated Check VAR appeals enabled
+- **Overview:** Footy Grid is Playmaker's daily 3x3 football trivia grid. Tap any of the 9 intersections across clubs, nationalities, leagues, and major honours, pick a unique verified footballer in 9 guesses, and chase the lowest 0-900 rarity score. Switch to 2-Player Pass & Play Tiki-Taka-Toe anytime to battle X vs O on one device with zero sign-up.
+- **How to Play:**
+  1. **Select Any Cell on the 3x3 Grid:** Tap one of the 9 cells where a row criterion and column criterion intersect (clubs, nations, leagues, or honours).
+  2. **Pick a Unique Qualifying Footballer:** Search and choose a verified footballer who satisfies both criteria. You have 9 total guesses and cannot reuse a player across cells.
+  3. **Chase a Low Rarity Score or Play 2-Player Tiki-Taka-Toe:** Obscure verified picks earn lower rarity percentages for a 0-900 total score, or tap Pass & Play to battle X vs O for 3-in-a-row on one device.
+- **FAQs:**
+  - **Q:** What is Footy Grid? **A:** Footy Grid is Playmaker's daily 3x3 football trivia grid where you fill 9 club, nationality, league, and honour intersections in 9 guesses without repeating players.
+  - **Q:** How does Rarity Score work in Footy Grid? **A:** Each solved cell adds its deterministic rarity percentage (5% to 95%, lower is rarer) while missed cells add 100, producing a 0 to 900 total rarity score. Elite picks under 15% glow amber.
+  - **Q:** Can I play Footy Grid in 2-Player Pass & Play Tiki-Taka-Toe mode? **A:** Yes. Tap Pass & Play to duel a friend on the same device as X vs O. Alternate turns claiming cells until someone gets 3-in-a-row or wins on solved cells when the board fills.
+  - **Q:** Where is Footy Grid player data verified? **A:** All senior club spells, nationalities, and league memberships are verified against Transfermarkt records updated to June 2026, with Champions League, World Cup, and Ballon d'Or honours synced from Wikidata.
+
+## Catálogo Completo en Español (13 Modos Activos)
 
 ### 1. Top Fichajes (`top_transfers`)
 - **URL Directa:** https://playmaker.best/es/games/top_transfers.html
@@ -827,6 +846,25 @@
   - **P:** ¿Cuántas vidas tengo en Más o Menos? **R:** Empiezas cada reto diario de Más o Menos con 5 vidas. Cada acierto suma un punto, cada fallo resta 1 vida y ningún duelo termina en empate.
   - **P:** ¿Qué estadísticas aparecen en Más o Menos? **R:** Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera.
   - **P:** ¿Se puede jugar Más o Menos en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo.
+
+### 13. Cuadrícula Fútbol (`footy_grid`)
+- **URL Directa:** https://playmaker.best/es/games/footy_grid.html
+- **Versión en Inglés:** https://playmaker.best/games/footy_grid.html (Footy Grid)
+- **Vidas:** 9 Vidas
+- **Formato:** Matriz 3x3 de fútbol con 9 intentos, puntuación de rareza (0-900) y Pasar y Jugar 3 en raya
+- **Fuente y Actualización:** Transfermarkt y Wikidata (actualizado a junio de 2026)
+- **Cobertura de Datos:** Clubes sénior, selecciones y 11 ligas verificadas en Transfermarkt hasta junio de 2026, además de títulos de Champions League, Mundial y Balón de Oro de Wikidata.
+- **Verificación:** Apelaciones automáticas de Revisar VAR activas
+- **Resumen:** Cuadrícula Fútbol es la cuadrícula diaria 3x3 de Playmaker. Pulsa cualquiera de las 9 casillas entre clubes, selecciones, ligas y grandes títulos, elige un futbolista único verificado en 9 intentos y busca la puntuación de rareza más baja de 0 a 900. Activa Pasar y Jugar para un duelo local 3 en raya X contra O sin registro.
+- **Cómo Jugar:**
+  1. **Elige una casilla de la cuadrícula 3x3:** Pulsa cualquiera de las 9 casillas donde se cruzan un criterio de fila y uno de columna (clubes, selecciones, ligas o títulos).
+  2. **Selecciona un futbolista único válido:** Busca y envía un futbolista verificado que cumpla ambos criterios. Tienes 9 intentos en total y no puedes repetir jugador.
+  3. **Consigue baja rareza o juega 3 en raya:** Los jugadores menos obvios dan menor rareza en la puntuación 0-900, o pulsa Pasar y Jugar para un duelo X contra O en un dispositivo.
+- **Preguntas Frecuentes:**
+  - **P:** ¿Qué es Cuadrícula Fútbol? **R:** Cuadrícula Fútbol es la cuadrícula diaria 3x3 de Playmaker donde completas 9 intersecciones de clubes, selecciones, ligas y títulos en 9 intentos sin repetir jugadores.
+  - **P:** ¿Cómo funciona la puntuación de rareza en Cuadrícula Fútbol? **R:** Cada casilla acertada suma su porcentaje de rareza determinista (5% a 95%, cuanto menor más raro) y cada casilla sin resolver suma 100, formando una puntuación total de 0 a 900.
+  - **P:** ¿Se puede jugar Cuadrícula Fútbol en modo Pasar y Jugar 3 en raya? **R:** Sí. Pulsa Pasar y Jugar para retar a un amigo en el mismo dispositivo como X contra O. Alternad turnos hasta lograr 3 en línea o más casillas al llenarse el tablero.
+  - **P:** ¿Con qué base de datos se verifica Cuadrícula Fútbol? **R:** Todos los clubes, selecciones y ligas están verificados con Transfermarkt hasta junio de 2026, junto con títulos de Champions League, Mundial y Balón de Oro desde Wikidata.
 
 ## Português (PT-BR) & Hubs da América Latina
 

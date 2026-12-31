@@ -285,6 +285,28 @@
       cycleDays: 365,
       supportsPassAndPlay: true,
     },
+    {
+      id: 'footy_grid',
+      category: 'logic',
+      name: 'Footy Grid',
+      name_es: 'Cuadrícula Fútbol',
+      name_pt: 'Grade Futebol',
+      description:
+        "Solve today's 3x3 football grid in 9 guesses using unique players for the lowest rarity score — or battle a friend in Pass & Play Tiki-Taka-Toe.",
+      description_es:
+        'Completa la cuadrícula 3x3 de fútbol en 9 intentos con jugadores únicos para lograr la menor rareza, o juega 3 en raya en Pasar y Jugar.',
+      description_pt:
+        'Complete a grade 3x3 de futebol em 9 palpites com jogadores únicos pela menor pontuação de raridade, ou jogue 3 em linha no Passar e Jogar.',
+      link: 'games/footy_grid.html',
+      link_es: 'es/games/footy_grid.html',
+      link_pt: 'pt/games/footy_grid.html',
+      icon: 'grid_view',
+      accentHex: '#059669',
+      initialLives: 9,
+      launchDate: '2026-12-23',
+      cycleDays: 360,
+      supportsPassAndPlay: true,
+    },
   ];
 
   const LOCALE_STRINGS = {
@@ -565,29 +587,29 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-3TBB7MID.js',
+    'chunk-4TANWVZY.js',
     'chunk-6YWW3JYV.js',
-    'chunk-A6UUXS3I.js',
+    'chunk-7A3XFD52.js',
     'chunk-D5AEM6ST.js',
-    'chunk-ESAUYUNH.js',
-    'chunk-FI4XTNIU.js',
+    'chunk-GVCTJTKC.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
     'chunk-JAB2ULI3.js',
+    'chunk-KCCXP6AD.js',
+    'chunk-MWKX3NXY.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
-    'chunk-USEUFKJM.js',
     'chunk-X5PMZB7M.js',
     'chunk-ZPFE32AE.js',
-    'daily-scorecard-share-D3MU4HW6.js',
-    'modal-GT556OKK.js',
-    'onboarding-TKMKMX3A.js',
-    'pwa-D6JNVMFW.js',
-    'settings-JTQO3U6M.js',
-    'share-R52UETW3.js',
-    'shell-i18n-IV6B7W3G.js',
-    'stats-KNUFYII6.js',
-    'var-4CIJHHZL.js',
+    'daily-scorecard-share-XFBKX5WY.js',
+    'modal-MXIWO4LU.js',
+    'onboarding-LY2LF3JO.js',
+    'pwa-4V3N2DEO.js',
+    'settings-BRR4KW6X.js',
+    'share-756OUN7Y.js',
+    'shell-i18n-2A7PJAT3.js',
+    'stats-PJGGSKM6.js',
+    'var-RGESAQSG.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
