@@ -2001,7 +2001,7 @@
     const shareImageBtnEl = findEl('fa-hub-share-image-btn');
     if (snapshot.completed > 0) {
       shareBtnEl?.addEventListener?.('click', () => {
-        shareDailyScorecard({ snapshot, arcadeStreak, lang });
+        shareDailyScorecard({ snapshot, arcadeStreak, lang, triggerEl: shareBtnEl });
       });
       shareImageBtnEl?.addEventListener?.('click', () => {
         if (shareImageBtnEl.disabled) return;
