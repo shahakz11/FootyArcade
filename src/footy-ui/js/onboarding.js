@@ -1,11 +1,27 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
 import '../css/onboarding.css';
-import { $id, $el, getLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
+import { $id, $el, getLocale, escapeStatsHtml } from './core.js';
 import { runtimeState } from './state.js';
 import { isVarSupportedGame } from './registry.js';
-import { FootyDialog, preserveFocusOnRemoval } from './dialog.js';
-import { FootyStorage } from './storage.js';
+import { FootyDialog } from './dialog.js';
 import { trackEvent } from './analytics.js';
+
+const _HTP_ARCADE_SEEN_KEY = 'footy_v2_arcade_htp_seen';
+const _clearCue = (gameId) => {
+  if (typeof runtimeState._clearHtpCue === 'function') {
+    runtimeState._clearHtpCue(gameId);
+    return;
+  }
+  try {
+    localStorage.setItem(_HTP_ARCADE_SEEN_KEY, '1');
+    if (gameId) localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
+  } catch (_) {}
+  const btn = $id('how-to-play-btn');
+  btn?.classList?.remove?.('fa-htp-cue-active');
+  const dot = btn?.querySelector?.('.fa-htp-cue-dot');
+  if (dot) dot.remove ? dot.remove() : dot.parentNode?.removeChild?.(dot);
+};
+const _syncCue = (gameId) => runtimeState._syncHtpCue?.(gameId);
 
 // ── Centralized Onboarding Controller & Visual Rules Registry ──
 const LOC_IDX = { en: 0, es: 1, pt: 2 };
@@ -253,23 +269,8 @@ export function resolveOnboardingGameId() {
   return null;
 }
 
-export function shouldAutoOpenHowToPlay(id) {
-  try {
-    if (!id || !ONBOARDING_REGISTRY[id] || localStorage.getItem(`footy_v2_${id}_htp_seen`)) {
-      return false;
-    }
-    const rec = (o) => o?.played > 0 || Object.keys(o?.history || {}).length > 0;
-    const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
-    const st = new FootyStorage(id);
-    return !(
-      rec(st.getStats()) ||
-      st.hasInProgressToday?.() ||
-      Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length ||
-      (id === 'teammates' && rec(getJ(id)))
-    );
-  } catch (_) {
-    return false;
-  }
+export function shouldAutoOpenHowToPlay() {
+  return false;
 }
 
 const htpIco = (n, c = '') =>
@@ -364,89 +365,37 @@ function hydrateHowToPlayModal(htpModal, gameId) {
   return true;
 }
 
-const STRIP_ID = 'fa-inline-rule-strip';
-const STRIP_INFO_SVG =
-  '<svg class="htp-strip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const STRIP_CLOSE_SVG =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-function buildInlineRuleCopy(cfg, lang) {
-  const list = cfg?.rules?.[lang] || cfg?.rules?.en || [];
-  return list
-    .map((r) =>
-      escapeStatsHtml(
-        String(r || '')
-          .replace(/\.(\*\*)\s+/g, '$1 · ')
-          .replace(/\.\s+/g, ' · ')
-          .replace(/\.(\*\*)?$/g, '$1')
-      ).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    )
-    .filter(Boolean)
-    .join(' · ');
-}
-
 function _initHowToPlay(opts) {
   const shouldOpen = Boolean(opts?.open);
   const triggerElArg = opts?.triggerEl;
   const sourceArg = opts?.source || 'header_btn';
   const htpBtn = $id('how-to-play-btn');
   const htpModal = $id('how-to-play-modal');
-  if (!htpModal) return;
+  const gameId = resolveOnboardingGameId();
+  if (!htpModal) {
+    if (shouldOpen) _clearCue(gameId);
+    else _syncCue(gameId);
+    return;
+  }
   if (htpModal.dataset?.htp) {
     if (shouldOpen) {
       htpModal._faOpen?.(false, triggerElArg, sourceArg);
     } else {
-      htpModal._faScheduleAutoOpen?.();
+      _syncCue(gameId);
     }
     return;
   }
   if (htpModal.dataset) htpModal.dataset.htp = '1';
 
-  const gameId = resolveOnboardingGameId();
   if (gameId) hydrateHowToPlayModal(htpModal, gameId);
 
   let openedAt = 0;
-  let openedAuto = false;
-  let interacted = false;
-  let stripShown = false;
 
   const markSeen = () => {
-    if (!gameId) return;
-    try {
-      localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
-    } catch (_) {}
+    _clearCue(gameId);
   };
-
-  const dismissInlineStrip = (method = 'dismiss_btn', { restoreFocus = false } = {}) => {
-    const strip = $id(STRIP_ID);
-    if (!strip) return false;
-    interacted = true;
-    markSeen();
-    if (runtimeState._dismissInlineRuleStrip === dismissFromGameStart) {
-      runtimeState._dismissInlineRuleStrip = null;
-    }
-    const removeStrip = () => {
-      strip.remove ? strip.remove() : strip.parentNode?.removeChild?.(strip);
-    };
-    if (restoreFocus && typeof preserveFocusOnRemoval === 'function') {
-      preserveFocusOnRemoval(strip, removeStrip, {
-        container: strip,
-        fallbackSelectors: ['#guess-input', '#btn-more', '#how-to-play-btn'],
-      });
-    } else {
-      removeStrip();
-    }
-    const dismissParams = { method };
-    if (gameId) dismissParams.gameId = gameId;
-    trackEvent('how_to_play_strip_dismiss', dismissParams);
-    return true;
-  };
-
-  const dismissFromGameStart = (method = 'game_start') =>
-    dismissInlineStrip(method, { restoreFocus: false });
 
   const closeModal = (method = 'close_button') => {
-    interacted = true;
     const wasVisible = !htpModal.classList.contains('hidden');
     htpModal.classList.add('hidden');
     FootyDialog.close(htpModal);
@@ -455,27 +404,20 @@ function _initHowToPlay(opts) {
       const durationMs = openedAt > 0 ? Math.max(0, Date.now() - openedAt) : 0;
       const closeParams = {
         method,
-        is_auto_open: openedAuto,
+        is_auto_open: false,
         duration_ms: durationMs,
       };
       if (gameId) closeParams.gameId = gameId;
       openedAt = 0;
-      openedAuto = false;
       trackEvent('how_to_play_close', closeParams);
     }
   };
-  const openModal = (isAuto, triggerEl, source = 'header_btn') => {
-    interacted = true;
-    if ($id(STRIP_ID)) {
-      dismissInlineStrip(source === 'strip' ? 'full_rules' : 'header_btn', {
-        restoreFocus: false,
-      });
-    }
+  const openModal = (_isAuto, triggerEl, source = 'header_btn') => {
+    markSeen();
     openedAt = Date.now();
-    openedAuto = Boolean(isAuto);
     htpModal.classList.remove('hidden');
     FootyDialog.open(htpModal, {
-      triggerEl: isAuto ? null : triggerEl || $id('how-to-play-btn'),
+      triggerEl: triggerEl || $id('how-to-play-btn'),
       onRequestClose: () => closeModal('escape'),
     });
     const openParams = { entry_source: source };
@@ -493,80 +435,10 @@ function _initHowToPlay(opts) {
     if (e.target === htpModal) closeModal('backdrop');
   });
 
-  const isPassAndPlayLaunch = () => {
-    try {
-      return /[?&]mode=pass-and-play(?:&|$)/.test(window.location?.search || '');
-    } catch (_) {
-      return false;
-    }
-  };
-  const canAuto = () =>
-    !interacted &&
-    !stripShown &&
-    !isPendingLeagueLoad(gameId) &&
-    !isPassAndPlayLaunch() &&
-    !FootyDialog.isOpen() &&
-    htpModal.classList.contains('hidden') &&
-    shouldAutoOpenHowToPlay(gameId);
-
-  const mountInlineStrip = () => {
-    if (!canAuto() || typeof document === 'undefined') return false;
-    if ($id(STRIP_ID)) return false;
-    const guessPanel = $id('fa-guess-panel');
-    const cfg = gameId && ONBOARDING_REGISTRY[gameId];
-    if (!guessPanel?.parentNode || !cfg) return false;
-
-    const lang = getLocale();
-    const copyHtml = buildInlineRuleCopy(cfg, lang);
-    if (!copyHtml) return false;
-
-    const fullRulesLbl = biPick('Full rules|Ver reglas|Ver regras', lang);
-    const dismissAria = biPick('Dismiss rules|Cerrar reglas|Fechar regras', lang);
-    const regionAria = biPick('Quick rules|Reglas rápidas|Regras rápidas', lang);
-
-    const strip = $el('div');
-    strip.id = STRIP_ID;
-    strip.className = 'htp-strip';
-    strip.setAttribute('role', 'region');
-    strip.setAttribute('aria-label', regionAria);
-    strip.innerHTML =
-      `<div class="htp-strip-main">${STRIP_INFO_SVG}<span class="htp-strip-text">${copyHtml}</span></div>` +
-      `<div class="htp-strip-actions">` +
-      `<button id="fa-inline-rules-open" type="button" class="htp-strip-link">${escapeStatsHtml(fullRulesLbl)}</button>` +
-      `<button id="fa-inline-rules-dismiss" type="button" class="htp-strip-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${STRIP_CLOSE_SVG}</button>` +
-      `</div>`;
-
-    guessPanel.parentNode.insertBefore(strip, guessPanel);
-    stripShown = true;
-    runtimeState._dismissInlineRuleStrip = dismissFromGameStart;
-
-    const openBtn = strip.querySelector?.('#fa-inline-rules-open') || $id('fa-inline-rules-open');
-    const closeBtn =
-      strip.querySelector?.('#fa-inline-rules-dismiss') || $id('fa-inline-rules-dismiss');
-    openBtn?.addEventListener('click', () =>
-      openModal(false, $id('how-to-play-btn') || openBtn, 'strip')
-    );
-    closeBtn?.addEventListener('click', () =>
-      dismissInlineStrip('dismiss_btn', { restoreFocus: true })
-    );
-
-    trackEvent('how_to_play_strip_shown', gameId ? { gameId } : undefined);
-    return true;
-  };
-
-  const scheduleInlineStrip = () => {
-    if (!canAuto()) return;
-    if (typeof window !== 'undefined' && window.requestAnimationFrame) {
-      window.requestAnimationFrame(() => canAuto() && mountInlineStrip());
-    } else {
-      mountInlineStrip();
-    }
-  };
-  htpModal._faScheduleAutoOpen = scheduleInlineStrip;
   if (shouldOpen) {
     openModal(false, triggerElArg, sourceArg);
   } else {
-    scheduleInlineStrip();
+    _syncCue(gameId);
   }
 }
 

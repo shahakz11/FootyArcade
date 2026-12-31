@@ -629,6 +629,7 @@ footer div:has(> .fa-social-link) {
   /* Explicitly disable infinite and decorative animations (WCAG Failure F112) */
   .shimmer,
   .fa-skeleton,
+  .fa-htp-cue-dot,
   .fa-modal-card.is-partial #modal-icon,
   .fa-var-rec-dot,
   .fa-var-pulse-bar-fill,

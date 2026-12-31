@@ -583,15 +583,42 @@ async function runScenario(name) {
     const env = createDomEnv({
       url: 'https://playmaker.best/games/top_scorers.html',
       consent: 'granted',
-      htpSeen: true,
+      htpSeen: false,
     });
     attachGlobals(env);
     await import(esmEntryUrl);
     env.fireDomReady();
+    await flushMicrotasks();
+
+    assert.strictEqual(
+      env.win.FootyUI.shouldAutoOpenHowToPlay('top_scorers'),
+      false,
+      'ESM FootyUI.shouldAutoOpenHowToPlay must return false'
+    );
+    assert.strictEqual(
+      env.htpModal.classList.contains('hidden'),
+      true,
+      'Fresh first visit must keep #how-to-play-modal hidden'
+    );
+    assert.strictEqual(
+      Boolean(env.htpModal.dataset.htp),
+      false,
+      'Fresh first visit must NOT eagerly load onboarding.js during boot'
+    );
+    assert.strictEqual(
+      env.htpBtn.classList.contains('fa-htp-cue-active'),
+      true,
+      'Fresh first visit must mark #how-to-play-btn with .fa-htp-cue-active'
+    );
 
     env.dispatchClick(env.htpIcon);
     await flushMicrotasks();
 
+    assert.strictEqual(
+      env.htpBtn.classList.contains('fa-htp-cue-active'),
+      false,
+      'Clicking #how-to-play-btn must clear .fa-htp-cue-active'
+    );
     assert.strictEqual(
       env.htpModal.classList.contains('hidden'),
       false,

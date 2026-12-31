@@ -1935,7 +1935,9 @@ async function runTests() {
       return {
         winMock,
         htpModal,
-        getInlineStrip: () => docMock.getElementById('fa-inline-rule-strip'),
+        htpBtn,
+        getHeaderCueDot: () =>
+          htpBtn.children.find((c) => c.className === 'fa-htp-cue-dot') || null,
         clickHtpBtn: () => {
           docClickListeners.forEach((fn) => fn({ target: htpBtn }));
           htpBtn.click();
@@ -1943,7 +1945,7 @@ async function runTests() {
       };
     }
 
-    // Fresh solo visit keeps #how-to-play-modal closed and mounts non-blocking #fa-inline-rule-strip
+    // Fresh solo visit keeps #how-to-play-modal closed and shows subtle header cue on #how-to-play-btn
     const soloBoot = bootFootyUiForOnboardingTest({ search: '' });
     assert.strictEqual(
       soloBoot.htpModal.classList.contains('hidden'),
@@ -1951,11 +1953,11 @@ async function runTests() {
       'Solo first visit must NOT auto-open blocking #how-to-play-modal'
     );
     assert(
-      soloBoot.getInlineStrip(),
-      'Solo first visit without ?mode=pass-and-play must mount #fa-inline-rule-strip'
+      soloBoot.getHeaderCueDot(),
+      'Solo first visit without ?mode=pass-and-play must show subtle cue on #how-to-play-btn'
     );
 
-    // Pass & Play visit suppresses the inline rule strip, while manual #how-to-play-btn click still works
+    // Pass & Play visit suppresses the header cue, while manual #how-to-play-btn click still works
     const pnpBoot = bootFootyUiForOnboardingTest({ search: '?mode=pass-and-play' });
     assert.strictEqual(
       pnpBoot.htpModal.classList.contains('hidden'),
@@ -1963,9 +1965,9 @@ async function runTests() {
       '?mode=pass-and-play must keep #how-to-play-modal closed'
     );
     assert.strictEqual(
-      pnpBoot.getInlineStrip(),
+      pnpBoot.getHeaderCueDot(),
       null,
-      '?mode=pass-and-play must suppress auto-mounting #fa-inline-rule-strip'
+      '?mode=pass-and-play must suppress first-visit cue on #how-to-play-btn'
     );
     pnpBoot.clickHtpBtn();
     assert.strictEqual(
@@ -1974,17 +1976,12 @@ async function runTests() {
       'Manual #how-to-play-btn click must still open #how-to-play-modal during Pass & Play'
     );
 
-    // Open FootyDialog suppresses the inline rule strip even without ?mode=pass-and-play
+    // Open FootyDialog keeps #how-to-play-modal closed even without ?mode=pass-and-play
     const dialogOpenBoot = bootFootyUiForOnboardingTest({ search: '', preOpenDialog: true });
     assert.strictEqual(
       dialogOpenBoot.htpModal.classList.contains('hidden'),
       true,
-      'canAuto() must keep #how-to-play-modal closed when another FootyDialog is already open'
-    );
-    assert.strictEqual(
-      dialogOpenBoot.getInlineStrip(),
-      null,
-      'canAuto() must skip mounting #fa-inline-rule-strip when another FootyDialog is already open'
+      'initHowToPlay must keep #how-to-play-modal closed when another FootyDialog is already open'
     );
   }
 
