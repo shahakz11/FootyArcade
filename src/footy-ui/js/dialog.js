@@ -102,7 +102,6 @@ export const FootyDialog = (() => {
       if (SKIP_INERT_TAGS.has(tag)) return;
       if (
         child.id === 'fa-toast-container' ||
-        child.id === 'fa-cookie-consent-banner' ||
         child.id === FootyAnnouncer.POLITE_ID ||
         child.id === FootyAnnouncer.ASSERTIVE_ID ||
         (child.classList && child.classList.contains('fa-toast'))

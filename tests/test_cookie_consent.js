@@ -1756,5 +1756,200 @@ console.log(
   );
 }
 
-console.log('\n🎉 ALL 17 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+// Test 18: Overlay z-index hierarchy (40), modal deferral/suspend/resume via footy:dialog-change, forced settings trigger, and deferred CSS readiness gating
+{
+  const deferredTokensCss = fs.readFileSync(
+    path.join(__dirname, '../src/footy-ui/css/deferred-tokens.css'),
+    'utf8'
+  );
+  const consentCss = fs.readFileSync(
+    path.join(__dirname, '../src/footy-ui/css/consent.css'),
+    'utf8'
+  );
+  assert(
+    /--fa-z-consent:\s*40;/.test(deferredTokensCss),
+    'deferred-tokens.css must set --fa-z-consent: 40'
+  );
+  assert(
+    /z-index:\s*var\(--fa-z-consent,\s*40\);/.test(consentCss),
+    'consent.css must set z-index fallback to 40'
+  );
+
+  // Isolated VM harness to verify dialog deferral + deferred CSS readiness gating
+  const bodyChildren = [];
+  const winListeners = {};
+  const linkListeners = {};
+  const deferredLink = {
+    media: 'print',
+    sheet: null,
+    getAttribute(k) {
+      return k === 'media' ? this.media : null;
+    },
+    addEventListener(ev, fn) {
+      if (!linkListeners[ev]) linkListeners[ev] = [];
+      linkListeners[ev].push(fn);
+    },
+    removeEventListener(ev, fn) {
+      if (!linkListeners[ev]) return;
+      linkListeners[ev] = linkListeners[ev].filter((h) => h !== fn);
+    },
+  };
+  let dialogOpen = true;
+  const mockDoc = {
+    readyState: 'complete',
+    documentElement: { lang: 'en', style: { setProperty: () => {} } },
+    head: { appendChild: () => {} },
+    body: {
+      children: bodyChildren,
+      classList: {
+        _set: new Set(),
+        add(...c) {
+          c.forEach((x) => this._set.add(x));
+        },
+        remove(...c) {
+          c.forEach((x) => this._set.delete(x));
+        },
+        contains(c) {
+          return this._set.has(c);
+        },
+      },
+      appendChild(el) {
+        bodyChildren.push(el);
+        return el;
+      },
+    },
+    createElement: (tag) => {
+      const el = createMockElement(tag);
+      const cls = new Set();
+      el.classList = {
+        add: (...c) => c.forEach((x) => cls.add(x)),
+        remove: (...c) => c.forEach((x) => cls.delete(x)),
+        contains: (c) => cls.has(c),
+      };
+      el.removeAttribute = (k) => delete el.attributes[k];
+      return el;
+    },
+    getElementById(id) {
+      return bodyChildren.find((el) => el.id === id) || null;
+    },
+    querySelector(sel) {
+      if (sel.includes('footy-ui-deferred')) return deferredLink;
+      return null;
+    },
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+  };
+  const mockWin = {
+    location: {
+      pathname: '/games/this_and_that.html',
+      hostname: 'playmaker.best',
+      href: 'https://playmaker.best/games/this_and_that.html',
+      search: '',
+      hash: '',
+    },
+    document: mockDoc,
+    addEventListener(ev, fn) {
+      if (!winListeners[ev]) winListeners[ev] = [];
+      winListeners[ev].push(fn);
+    },
+    removeEventListener(ev, fn) {
+      if (!winListeners[ev]) return;
+      winListeners[ev] = winListeners[ev].filter((h) => h !== fn);
+    },
+    dispatchEvent(ev) {
+      const t = typeof ev === 'string' ? ev : ev?.type;
+      (winListeners[t] || []).forEach((h) => h(ev));
+    },
+    fetch: global.fetch,
+    gtag: () => {},
+  };
+  const sandbox = {
+    window: mockWin,
+    document: mockDoc,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { language: 'en-US', userAgent: 'node-test' },
+    dataLayer: [],
+    gtag: () => {},
+    fetch: global.fetch,
+    console,
+    setTimeout,
+    clearTimeout,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = mockWin;
+  vm.runInNewContext(i18nCode, sandbox);
+  sandbox.FootyI18n = mockWin.FootyI18n;
+  vm.runInNewContext(footyUiCode, sandbox);
+
+  // Override FootyDialog.isOpen to simulate an active modal
+  mockWin.FootyUI.FootyDialog.isOpen = () => dialogOpen;
+  mockWin.FootyUI.FootyConsent.showBanner();
+  assert.strictEqual(
+    mockDoc.getElementById('fa-cookie-consent-banner'),
+    null,
+    'Banner must not mount while a modal dialog is open'
+  );
+
+  // Close modal while deferred CSS is still pending (media="print", sheet=null) -> still must NOT mount unstyled
+  dialogOpen = false;
+  mockWin.dispatchEvent({ type: 'footy:dialog-change' });
+  assert.strictEqual(
+    mockDoc.getElementById('fa-cookie-consent-banner'),
+    null,
+    'Banner must wait for footy-ui-deferred CSS before mounting'
+  );
+
+  // Deferred CSS finishes loading -> banner mounts immediately
+  deferredLink.media = 'all';
+  deferredLink.sheet = {};
+  (linkListeners.load || []).slice().forEach((fn) => fn());
+  const mountedBanner = mockDoc.getElementById('fa-cookie-consent-banner');
+  assert.ok(mountedBanner, 'Banner must mount once dialog closes and deferred CSS is ready');
+  assert.strictEqual(
+    mountedBanner.classList.contains('fa-consent-deferred'),
+    false,
+    'Mounted banner must be visible'
+  );
+
+  // Opening another modal suspends (hides) the banner without removing it from DOM
+  dialogOpen = true;
+  mockWin.dispatchEvent({ type: 'footy:dialog-change' });
+  assert.strictEqual(
+    mountedBanner.classList.contains('fa-consent-deferred'),
+    true,
+    'Opening a modal must suspend the mounted cookie banner'
+  );
+  assert.strictEqual(
+    mockDoc.body.classList.contains('fa-consent-open'),
+    false,
+    'Suspending banner must clear body.fa-consent-open'
+  );
+
+  // Closing the modal resumes the banner when consent is still unset
+  dialogOpen = false;
+  mockWin.dispatchEvent({ type: 'footy:dialog-change' });
+  assert.strictEqual(
+    mountedBanner.classList.contains('fa-consent-deferred'),
+    false,
+    'Closing the last modal must resume the suspended cookie banner'
+  );
+
+  // Explicit cookie-settings trigger forces banner display even if a dialog check is open
+  dialogOpen = true;
+  mockWin.dispatchEvent({ type: 'footy:dialog-change' });
+  assert.strictEqual(mountedBanner.classList.contains('fa-consent-deferred'), true);
+  mockWin.FootyUI.FootyConsent._onTriggerClick({ preventDefault: () => {} });
+  assert.strictEqual(
+    mountedBanner.classList.contains('fa-consent-deferred'),
+    false,
+    'Explicit open-cookie-settings trigger must display banner immediately'
+  );
+
+  console.log(
+    '✓ Test 18 Passed: z-index 40, modal deferral/suspend/resume, forced settings trigger, and deferred CSS readiness gating verified'
+  );
+}
+
+console.log('\n🎉 ALL 18 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));
