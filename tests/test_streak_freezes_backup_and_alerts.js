@@ -2328,4 +2328,88 @@ test('exposes unified riskTier (day1_nudge / at_risk / none) and renders Day-2 h
   assert.strictEqual(graceBanner.className.includes('fa-streak-risk-banner--day1'), false);
 });
 
+test('exposes sorted playedDates in computeArcadeStreakMetrics and opens Calendar view from lobby streak pill button', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const d1 = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const d2 = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+
+  const h = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: today,
+        lastPuzzleNum: 12,
+        history: {
+          11: { won: true, score: 5, maxScore: 5, date: d2 },
+          12: { won: true, score: 5, maxScore: 5, date: today },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 3,
+        best: 3,
+        freezes: 1,
+        lastPlayedDate: today,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [d1],
+      }),
+    },
+  });
+
+  const metrics = h.FootyUI.computeArcadeStreakMetrics(
+    [
+      {
+        played: 2,
+        won: 2,
+        lastPlayedDate: today,
+        history: {
+          11: { won: true, date: d2 },
+          12: { won: true, date: today },
+        },
+      },
+    ],
+    today
+  );
+  assert.deepStrictEqual(
+    Array.from(metrics.playedDates),
+    [d2, d1, today],
+    'computeArcadeStreakMetrics must return sorted unique playedDates including repaired dates'
+  );
+
+  const strip = h.document.createElement('div');
+  strip.id = 'fa-daily-progress-strip';
+  h.document.body.appendChild(strip);
+
+  h.FootyLobby.renderDailyProgressStrip({ lang: 'en' });
+  assert.ok(
+    strip.innerHTML.includes('<button id="fa-hub-arcade-streak-pill" type="button"') &&
+      strip.innerHTML.includes('data-view="calendar"') &&
+      strip.innerHTML.includes('data-entry-source="lobby_streak_pill"'),
+    '#fa-hub-arcade-streak-pill must render as a button with data-view="calendar"'
+  );
+
+  const pillBtn =
+    strip.querySelector('#fa-hub-arcade-streak-pill') ||
+    h.document.getElementById('fa-hub-arcade-streak-pill');
+  assert.ok(pillBtn, '#fa-hub-arcade-streak-pill button must be queryable');
+  pillBtn.click();
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(
+    modal && !modal.classList.contains('hidden'),
+    'Clicking #fa-hub-arcade-streak-pill must open #stats-modal'
+  );
+  assert.ok(
+    modal.innerHTML.includes('data-lobby-view="calendar"') &&
+      modal.innerHTML.includes('id="stats-streak-calendar"'),
+    'Clicking #fa-hub-arcade-streak-pill must open #stats-modal directly on the Calendar tab'
+  );
+  h.FootyUI.closeStatsModal();
+});
+
 console.log(`\nAll ${passed} streak freeze, repair, backup, alert, and milestone tests passed!`);

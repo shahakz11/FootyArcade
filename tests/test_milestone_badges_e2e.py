@@ -402,7 +402,12 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                 )
 
                 # Touch target heights >= 44px for tab controls and close button
-                for sel in ("#stats-tab-overview", "#stats-tab-trophies", "#stats-close-btn"):
+                for sel in (
+                    "#stats-tab-overview",
+                    "#stats-tab-calendar",
+                    "#stats-tab-trophies",
+                    "#stats-close-btn",
+                ):
                     box = page.locator(sel).bounding_box()
                     self.assertIsNotNone(box, f"[{lang}] missing bounding box for {sel}")
                     assert box is not None
@@ -418,15 +423,27 @@ class TestMilestoneBadgesE2E(PlaywrightE2ETestCase):
                     f"[{lang}] Fresh Trophy Shelf should render locked progress bars across categories",
                 )
 
-                # Keyboard ArrowLeft / ArrowRight tab switching
+                # Keyboard ArrowLeft / ArrowRight 3-tab switching (Overview <-> Calendar <-> Trophy Shelf)
                 trophies_tab = page.locator("#stats-tab-trophies")
+                calendar_tab = page.locator("#stats-tab-calendar")
                 overview_tab = page.locator("#stats-tab-overview")
+                calendar_panel = page.locator("#stats-streak-calendar")
                 trophies_tab.focus()
                 page.keyboard.press("ArrowLeft")
-                expect(overview_tab).to_have_attribute("aria-selected", "true")
+                expect(calendar_tab).to_have_attribute("aria-selected", "true")
                 expect(trophies_tab).to_have_attribute("aria-selected", "false")
-                expect(page.locator("#stats-lobby-body")).to_be_visible()
+                expect(calendar_panel).to_be_visible()
                 expect(shelf).to_be_hidden()
+
+                page.keyboard.press("ArrowLeft")
+                expect(overview_tab).to_have_attribute("aria-selected", "true")
+                expect(calendar_tab).to_have_attribute("aria-selected", "false")
+                expect(page.locator("#stats-lobby-body")).to_be_visible()
+                expect(calendar_panel).to_be_hidden()
+
+                page.keyboard.press("ArrowRight")
+                expect(calendar_tab).to_have_attribute("aria-selected", "true")
+                expect(calendar_panel).to_be_visible()
 
                 page.keyboard.press("ArrowRight")
                 expect(trophies_tab).to_have_attribute("aria-selected", "true")
