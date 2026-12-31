@@ -90,7 +90,7 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
                 live_date = _next_utc_date(stamped_date)
 
                 page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
-                page.clock.install(time=f"{stamped_date}T23:59:58Z")
+                page.clock.install(time=f"{stamped_date}T23:59:30Z")
                 page.goto(self.url_for(route), wait_until="load")
                 _wait_for_game_boot(page)
                 _dismiss_how_to_play_if_visible(page)
@@ -102,7 +102,7 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
                     f"{route}: rollover banner must stay absent before 00:00 UTC",
                 )
 
-                page.clock.fast_forward(4000)
+                page.clock.fast_forward(32000)
                 expect(banner).to_be_visible(timeout=5000)
 
                 self.assertEqual(banner.get_attribute("role"), "status")
@@ -135,7 +135,7 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
         stamped_date = _read_stamped_puzzle_date(route)
 
         page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
-        page.clock.install(time=f"{stamped_date}T23:59:58Z")
+        page.clock.install(time=f"{stamped_date}T23:59:30Z")
         page.goto(self.url_for(route), wait_until="load")
         _wait_for_game_boot(page)
         _dismiss_how_to_play_if_visible(page)
@@ -143,7 +143,7 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
         banner = page.locator("#fa-daily-rollover-banner")
         self.assertEqual(banner.count(), 0)
 
-        page.clock.fast_forward(4000)
+        page.clock.fast_forward(32000)
         expect(banner).to_be_visible(timeout=5000)
 
         page.locator("#fa-rollover-dismiss-btn").click()
@@ -167,13 +167,13 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
         stamped_date = _read_stamped_puzzle_date(route)
 
         page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
-        page.clock.install(time=f"{stamped_date}T23:59:58Z")
+        page.clock.install(time=f"{stamped_date}T23:59:30Z")
         page.goto(self.url_for(route), wait_until="load")
         _wait_for_game_boot(page)
         _dismiss_how_to_play_if_visible(page)
 
         banner = page.locator("#fa-daily-rollover-banner")
-        page.clock.fast_forward(4000)
+        page.clock.fast_forward(32000)
         expect(banner).to_be_visible(timeout=5000)
 
         page.evaluate("() => { window.__faRolloverReloadSentinel = 'before-reload'; }")
@@ -203,14 +203,14 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
                 page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
                 if init_script:
                     page.add_init_script(init_script)
-                page.clock.install(time=f"{stamped_date}T23:59:58Z")
+                page.clock.install(time=f"{stamped_date}T23:59:30Z")
                 page.goto(self.url_for(route), wait_until="load")
                 _wait_for_game_boot(page)
 
                 banner = page.locator("#fa-daily-rollover-banner")
                 self.assertEqual(banner.count(), 0)
 
-                page.clock.fast_forward(4000)
+                page.clock.fast_forward(32000)
                 page.evaluate("() => { document.dispatchEvent(new Event('visibilitychange')); }")
                 page.clock.fast_forward(2000)
                 self.assertEqual(
@@ -230,13 +230,13 @@ class TestUtcRolloverE2E(PlaywrightE2ETestCase):
         live_date = _next_utc_date(stamped_date)
 
         page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
-        page.clock.install(time=f"{stamped_date}T23:59:58Z")
+        page.clock.install(time=f"{stamped_date}T23:59:30Z")
         page.goto(self.url_for(route), wait_until="load")
         _wait_for_game_boot(page)
         _dismiss_how_to_play_if_visible(page)
 
         banner = page.locator("#fa-daily-rollover-banner")
-        page.clock.fast_forward(4000)
+        page.clock.fast_forward(32000)
         expect(banner).to_be_visible(timeout=5000)
 
         page.locator("#give-up-btn").click()
