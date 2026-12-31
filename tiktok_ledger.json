@@ -676,5 +676,20 @@
     },
     "account_handle": "playmaker.best",
     "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
+  },
+  "2026-12-31_passport_fc": {
+    "game_id": "passport_fc",
+    "date": "2026-12-31",
+    "lang": "en",
+    "posted_at": "2026-12-31T17:03:40.132492+00:00",
+    "publish_id": "v_inbox_file~v2.7725514776272766977",
+    "target_name": "Nice & Brazil",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX",
+      "is_public": false,
+      "is_draft": true
+    },
+    "account_handle": "playmaker.best",
+    "account_id": "-000mhNgE73-XNMfI-Heb0Atv_dklpu90g7q"
   }
 }
