@@ -568,9 +568,9 @@
     'chunk-6YWW3JYV.js',
     'chunk-CDWT6EQU.js',
     'chunk-D5AEM6ST.js',
-    'chunk-GH3QO5O3.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
+    'chunk-JAB2ULI3.js',
     'chunk-NLHJEVGG.js',
     'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
@@ -583,10 +583,10 @@
     'modal-EJZKUNEH.js',
     'onboarding-TPHVIBJV.js',
     'pwa-GW2QW4EN.js',
-    'settings-QM3Y3GS6.js',
+    'settings-ISULQ6Y7.js',
     'share-F24TIXAB.js',
     'shell-i18n-TNSZKNLO.js',
-    'stats-JMPK6TZE.js',
+    'stats-XHGDZIIU.js',
     'var-AKKEIHA3.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -714,18 +714,86 @@
           ];
   };
 
+  function getOfflinePackState(lang) {
+    const l = normalizeLocale(lang || offlinePackState.lang);
+    const currentVersion = resolveAssetVersion();
+    const today = getUtcTodayStr();
+    let status = 'save';
+    if (
+      offlinePackState.lang === l &&
+      offlinePackState.version === currentVersion &&
+      offlinePackState.dateKey === today
+    ) {
+      status = offlinePackState.status;
+    } else if (isPackReady(l, currentVersion, today)) {
+      status = 'ready';
+    }
+    const [label, , ready, saving] = getOfflinePillMeta(status, l);
+    return {
+      status,
+      label,
+      ready,
+      saving,
+      lang: l,
+      dateKey: today,
+      version: currentVersion,
+      supported: Boolean(typeof navigator !== 'undefined' && navigator.serviceWorker?.ready),
+    };
+  }
+
+  function broadcastOfflinePackState(lang) {
+    try {
+      if (typeof global.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        global.dispatchEvent(
+          new CustomEvent('fa-offline-pack-state', {
+            detail: getOfflinePackState(lang),
+          })
+        );
+      }
+    } catch (_) {}
+  }
+
   function syncOfflinePillDom(lang) {
+    const l = normalizeLocale(lang || offlinePackState.lang);
     const btn = typeof document !== 'undefined' && document.getElementById('fa-hub-offline-pill');
-    if (!btn) return;
-    const [label, icon, ready, saving] = getOfflinePillMeta(
-      offlinePackState.status,
-      lang || offlinePackState.lang
-    );
-    btn.classList?.toggle?.('is-ready', ready);
-    setAttr(btn, 'data-offline-state', offlinePackState.status);
-    setAttr(btn, 'aria-busy', saving ? 'true' : 'false');
-    btn.disabled = saving;
-    btn.innerHTML = `${icon}<span>${label}</span>`;
+    if (btn) {
+      const [label, icon, ready, saving] = getOfflinePillMeta(offlinePackState.status, l);
+      btn.classList?.toggle?.('is-ready', ready);
+      setAttr(btn, 'data-offline-state', offlinePackState.status);
+      setAttr(btn, 'aria-label', label);
+      setAttr(btn, 'title', label);
+      setAttr(btn, 'aria-busy', saving ? 'true' : 'false');
+      btn.disabled = saving;
+      btn.innerHTML = `${icon}<span>${label}</span>`;
+    }
+    broadcastOfflinePackState(l);
+  }
+
+  function triggerOfflinePackSave(opts) {
+    const cfg = opts && typeof opts === 'object' ? opts : {};
+    const l = normalizeLocale(cfg.lang || offlinePackState.lang);
+    const surface = cfg.surface || 'lobby_offline_pill';
+    const currentVersion = resolveAssetVersion();
+    const today = getUtcTodayStr();
+    if (
+      offlinePackState.lang === l &&
+      offlinePackState.version === currentVersion &&
+      offlinePackState.dateKey === today &&
+      (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
+    ) {
+      return false;
+    }
+    if (typeof offlinePackTrigger === 'function' && offlinePackTrigger('manual') !== false) {
+      ui()?.trackEvent?.('offline_pack_save_click', {
+        locale: l,
+        date_key: today,
+        trigger_source: 'manual',
+        method: 'manual',
+        extraDetails: `surface: ${surface}`,
+      });
+      return true;
+    }
+    return false;
   }
 
   function bindOfflinePillClick(offlinePillEl, lang) {
@@ -733,25 +801,7 @@
     offlinePillEl._faOfflineBound = true;
     const l = normalizeLocale(lang);
     offlinePillEl.addEventListener?.('click', () => {
-      const currentVersion = resolveAssetVersion();
-      const today = getUtcTodayStr();
-      if (
-        offlinePackState.lang === l &&
-        offlinePackState.version === currentVersion &&
-        offlinePackState.dateKey === today &&
-        (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
-      ) {
-        return;
-      }
-      if (typeof offlinePackTrigger === 'function' && offlinePackTrigger('manual') !== false) {
-        ui()?.trackEvent?.('offline_pack_save_click', {
-          locale: l,
-          date_key: today,
-          trigger_source: 'manual',
-          method: 'manual',
-          extraDetails: 'surface: lobby_offline_pill',
-        });
-      }
+      triggerOfflinePackSave({ lang: l, surface: 'lobby_offline_pill' });
     });
   }
 
@@ -1972,7 +2022,7 @@
         ? offlinePackState.status
         : 'save';
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
-    const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
+    const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-label="${oLabel}" title="${oLabel}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
     const reminderChipLabel = tr('lobby_remind_chip', 'Remind', null, lang);
     const reminderChipAriaLabel = tr('lobby_remind_chip_aria', 'Remind me daily', null, lang);
     const reminderChipHtml = hasActiveReminder
@@ -3313,6 +3363,8 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     buildDailyPackUrls,
+    getOfflinePackState,
+    triggerOfflinePackSave,
     getOfflinePackErrorToast,
     DAILY_PACK_LAZY_CHUNKS,
     shouldAutoPrefetchDailyPack,
