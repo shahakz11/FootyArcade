@@ -1817,24 +1817,31 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{route}: #fa-modal-secondary-drawer must start collapsed by default",
                 )
 
-                # Wait for .fa-modal-card entrance animation (fa-modal-card-in) to settle and
-                # measure sibling rects atomically in a single frame to avoid cross-frame skew.
-                boxes = page.evaluate(
+                # Wait for #result-modal .fa-modal-card's entrance animation (fa-modal-card-in:
+                # scale(0.9) translateY(20px) -> none) to finish, then read all rects in a single
+                # synchronous frame so consecutive CDP calls cannot straddle an upward slide frame.
+                page.evaluate(
                     """async () => {
                         const card = document.querySelector('#result-modal .fa-modal-card');
                         if (card && typeof card.getAnimations === 'function') {
-                            await Promise.allSettled(card.getAnimations().map((a) => a.finished));
+                            await Promise.all(
+                                card.getAnimations().map((anim) => anim.finished.catch(() => {}))
+                            );
                         }
-                        const rect = (id) => {
-                            const el = document.getElementById(id);
+                    }"""
+                )
+                boxes = page.evaluate(
+                    """() => {
+                        const rectOf = (sel) => {
+                            const el = document.querySelector(sel);
                             if (!el) return null;
                             const r = el.getBoundingClientRect();
-                            return { y: r.top, height: r.height };
+                            return { x: r.x, y: r.y, width: r.width, height: r.height };
                         };
                         return {
-                            emoji: rect('modal-emoji-preview'),
-                            action: rect('fa-modal-action-zone'),
-                            rarity: rect('modal-rarity-row'),
+                            emoji: rectOf('#modal-emoji-preview'),
+                            action: rectOf('#fa-modal-action-zone'),
+                            rarity: rectOf('#modal-rarity-row'),
                         };
                     }"""
                 )
@@ -1862,15 +1869,15 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 arcade_row.wait_for(state="visible", timeout=5000)
                 boxes_after = page.evaluate(
                     """() => {
-                        const rect = (id) => {
-                            const el = document.getElementById(id);
+                        const rectOf = (sel) => {
+                            const el = document.querySelector(sel);
                             if (!el) return null;
                             const r = el.getBoundingClientRect();
-                            return { y: r.top, height: r.height };
+                            return { x: r.x, y: r.y, width: r.width, height: r.height };
                         };
                         return {
-                            action: rect('fa-modal-action-zone'),
-                            arcade: rect('modal-arcade-streak-row'),
+                            action: rectOf('#fa-modal-action-zone'),
+                            arcade: rectOf('#modal-arcade-streak-row'),
                         };
                     }"""
                 )
