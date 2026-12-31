@@ -41,7 +41,7 @@ const _open = (load, fn, err = notifyLoadError) => _withI18n(load()).then(fn, er
 runtimeState._loadDialog = _once(() => import('./dialog.js'));
 runtimeState._loadConsentUi = _once(() => import('./consent-ui.js'));
 const loadFeedback = _once(() => import('./feedback.js'));
-const loadStats = _once(() => import('./stats.js'));
+const loadStats = _once(() => _withI18n(import('./stats.js')));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadLeaderboard = _once(() => _withI18n(import('./leaderboard.js')));

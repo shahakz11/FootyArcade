@@ -11,6 +11,15 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   white-space: nowrap;
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.fa-daily-strip-streak:hover {
+  filter: brightness(0.96);
 }
 
 .fa-daily-strip-seg--won {
