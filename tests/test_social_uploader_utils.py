@@ -508,10 +508,7 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
             "hashtags": ["#ElClasico", "#LaLiga", "#RealMadrid"],
         }
         base_kwargs = {
-            "yt_title": (
-                "Name ONE player for Real Madrid & FC Barcelona "
-                "(No one else will say this iconic transfer) ⚽️ #Shorts"
-            ),
+            "yt_title": "Name ONE player for Real Madrid & Barcelona ⚽️ #Shorts",
             "yt_desc": "Play today!\n\n#Shorts #football #laliga",
             "yt_tags": ["Shorts", "LaLiga", "football"],
             "ig_caption": "Drop your guess!\n\n#reels #laliga #football",
@@ -866,6 +863,182 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         stripped_minified = build_league_mode_pages._strip_daily_matchday_pill(minified_with_pill)
         self.assertNotIn("fa-game-matchday-pill", stripped_minified)
         self.assertEqual(stripped_minified, base_html)
+
+    def test_fit_youtube_title_word_boundary_and_dangling_punctuation(self):
+        """fit_youtube_title never cuts mid-word and strips dangling punctuation/connectors."""
+        cases = [
+            (
+                "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL! Name ONE player who played for Aston Villa & played for Inter ⚽️ #Shorts",
+                "played f...",
+            ),
+            (
+                "Name ONE player who played for Manchester United & played for Atletico Madrid in the UEFA Champions League #Shorts",
+                "Champ...",
+            ),
+            (
+                "Can you guess every single player who won the Ballon d'Or & played for Real Madrid - Milan: (Legend Edition) #Shorts",
+                "(...",
+            ),
+            (
+                "Who played for Aston Villa & Liverpool & Chelsea & Arsenal & Manchester City & Tottenham Hotspur & Everton #Shorts",
+                "&...",
+            ),
+        ]
+        for raw_title, forbidden_fragment in cases:
+            with self.subTest(raw_title=raw_title[:45]):
+                fitted = fit_youtube_title(raw_title, max_len=100)
+                self.assertLessEqual(len(fitted), 100)
+                self.assertTrue(
+                    fitted.endswith("... #Shorts"), f"Expected ellipsis + #Shorts: {fitted!r}"
+                )
+                self.assertNotIn(forbidden_fragment, fitted)
+                prefix = fitted[: -len("... #Shorts")]
+                # Must not end with dangling punctuation/connectors
+                self.assertFalse(
+                    prefix[-1] in "&-:([—–,;/|+¿¡",
+                    f"Prefix ended with dangling connector: {fitted!r}",
+                )
+                # Final token in prefix must be a complete word from the original title
+                raw_base = re.sub(r"(?i)\s*#shorts\b", "", raw_title).strip()
+                self.assertTrue(
+                    raw_base.startswith(prefix),
+                    f"Truncated prefix {prefix!r} is not a prefix of {raw_base!r}",
+                )
+                if len(prefix) < len(raw_base):
+                    next_char = raw_base[len(prefix)]
+                    self.assertTrue(
+                        next_char.isspace() or next_char in "&-:([—–,;/|+¿¡",
+                        f"Mid-word cut detected at {prefix!r} | next={next_char!r}",
+                    )
+
+    def test_apply_matchday_metadata_tiered_budgeting_and_this_and_that_59(self):
+        """Tiered budgeting uses full hook, then compact badge (EN/ES/PT), then omits prefix without losing clues."""
+        from scripts.video_copy_i18n import format_this_and_that_youtube_title
+
+        dec30_ctx = load_matchday_context_for_date("2026-12-30")
+        self.assertIsNotNone(dec30_ctx)
+
+        # 1. This & That #59 on 2026-12-30: full hook overflows 100 chars, so compact badge keeps both clubs intact
+        for lang, expected_badge in (
+            ("en", "⚔️ MATCHDAY:"),
+            ("es", "⚔️ JORNADA:"),
+            ("pt", "⚔️ RODADA:"),
+        ):
+            with self.subTest(lang=lang, tier="compact_badge"):
+                base_title = format_this_and_that_youtube_title(
+                    "Played for Aston Villa", "Played for Inter", lang=lang
+                )
+                decorated = apply_matchday_metadata(
+                    yt_title=base_title,
+                    yt_desc="Base description\n\n#Shorts #football",
+                    yt_tags=["Shorts", "football"],
+                    ig_caption="Base IG caption",
+                    tt_caption="Base TT caption",
+                    matchday_context=dec30_ctx,
+                    is_matched=True,
+                    lang=lang,
+                )
+                yt_title = decorated["yt_title"]
+                self.assertLessEqual(len(yt_title), 100)
+                self.assertTrue(yt_title.endswith("#Shorts"))
+                self.assertTrue(yt_title.startswith(f"{expected_badge} "), yt_title)
+                self.assertIn("Aston Villa", yt_title)
+                self.assertIn("Inter", yt_title)
+                self.assertNotIn("...", yt_title)
+                # Full localized hook & banner still preserved in description, tags, IG, TT
+                full_hook = social_uploader_utils.resolve_matchday_hook(dec30_ctx, lang=lang)
+                self.assertIn("Aston Villa vs Liverpool", decorated["yt_desc"])
+                self.assertIn("AstonVilla", decorated["yt_tags"])
+                self.assertTrue(decorated["ig_caption"].startswith(f"{full_hook}\n"))
+                self.assertTrue(decorated["tt_caption"].startswith(f"{full_hook}\n"))
+
+        # 2. Very long base title (93 chars): even compact badge overflows, so prefix is omitted from yt_title
+        very_long_base = "Name ONE player who played for Wolverhampton Wanderers & played for Nottingham Forest #Shorts"
+        self.assertGreater(len(very_long_base), 88)
+        self.assertLessEqual(len(very_long_base), 100)
+        omitted = apply_matchday_metadata(
+            yt_title=very_long_base,
+            yt_desc="Base description\n\n#Shorts #football",
+            yt_tags=["Shorts", "football"],
+            ig_caption="Base IG caption",
+            tt_caption="Base TT caption",
+            matchday_context=dec30_ctx,
+            is_matched=True,
+            lang="en",
+        )
+        self.assertEqual(omitted["yt_title"], very_long_base)
+        self.assertLessEqual(len(omitted["yt_title"]), 100)
+        self.assertIn("Aston Villa vs Liverpool", omitted["yt_desc"])
+        self.assertIn("AstonVilla", omitted["yt_tags"])
+        self.assertTrue(omitted["ig_caption"].startswith(f"{dec30_ctx['hook']}\n"))
+        self.assertTrue(omitted["tt_caption"].startswith(f"{dec30_ctx['hook']}\n"))
+
+    def test_upcoming_152_matchdays_title_fitting_zero_mid_word_cuts_en_es_pt(self):
+        """Sweeps all 152 upcoming matchdays (>= 2026-12-30) across EN, ES, PT with zero mid-word cuts or >100-char titles."""
+        from scripts.video_copy_i18n import format_this_and_that_youtube_title
+
+        ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
+        with open(ledger_path, encoding="utf-8") as f:
+            ledger = json.load(f)
+
+        upcoming_matchdays = [
+            (d, entry["matchday_context"])
+            for d, entry in sorted(ledger.items())
+            if d >= "2026-12-30" and isinstance(entry.get("matchday_context"), dict)
+        ]
+        self.assertGreaterEqual(len(upcoming_matchdays), 152)
+
+        sample_titles_by_lang = {
+            "en": [
+                "WHO AM I? #93 — Guess from 5 Teammates! ⚽ #Shorts",
+                format_this_and_that_youtube_title(
+                    "Played for Aston Villa", "Played for Inter", lang="en"
+                ),
+                "Real Madrid vs Atletico Madrid: Who was BETTER in their prime? ⚔️ #Shorts",
+                "Name ONE player for Real Madrid & FC Barcelona (No one else will say) ⚽️ #Shorts",
+            ],
+            "es": [
+                "¿QUIÉN SOY? #93 — ¡Adivina con 5 compañeros! ⚽ #Shorts",
+                format_this_and_that_youtube_title(
+                    "Played for Aston Villa", "Played for Inter", lang="es"
+                ),
+                "Real Madrid vs Atletico Madrid: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts",
+                "Nombra UN jugador de Real Madrid y FC Barcelona (Nadie más lo dirá) ⚽️ #Shorts",
+            ],
+            "pt": [
+                "QUEM SOU EU? #93 — Adivinhe com 5 companheiros! ⚽ #Shorts",
+                format_this_and_that_youtube_title(
+                    "Played for Aston Villa", "Played for Inter", lang="pt"
+                ),
+                "Real Madrid vs Atletico Madrid: Quem foi MELHOR no auge? ⚔️ #Shorts",
+                "Cite UM jogador de Real Madrid e FC Barcelona (Ninguém mais vai dizer) ⚽️ #Shorts",
+            ],
+        }
+
+        for date_key, ctx in upcoming_matchdays:
+            for lang, base_titles in sample_titles_by_lang.items():
+                for base_title in base_titles:
+                    decorated = apply_matchday_metadata(
+                        yt_title=base_title,
+                        matchday_context=ctx,
+                        is_matched=True,
+                        lang=lang,
+                    )
+                    yt_title = decorated["yt_title"]
+                    self.assertLessEqual(
+                        len(yt_title),
+                        100,
+                        f"{date_key} [{lang}] exceeded 100 chars: {yt_title!r}",
+                    )
+                    self.assertTrue(
+                        yt_title.endswith("#Shorts"),
+                        f"{date_key} [{lang}] missing #Shorts: {yt_title!r}",
+                    )
+                    self.assertNotIn(
+                        "...",
+                        yt_title,
+                        f"{date_key} [{lang}] truncated base title unnecessarily: {yt_title!r}",
+                    )
 
 
 if __name__ == "__main__":

@@ -504,6 +504,8 @@ async function runTests() {
     });
 
     const timelineEl = modalBox.querySelector('#modal-guess-timeline');
+    const drawerBody = modalBox.querySelector('#fa-modal-secondary-body');
+    const drawerEl = modalBox.querySelector('#fa-modal-secondary-drawer');
     const benchEl = modalBox.querySelector('#modal-community-benchmark');
     assert.ok(timelineEl, '#modal-guess-timeline must be mounted in modalBox');
     assert.strictEqual(
@@ -511,12 +513,16 @@ async function runTests() {
       false,
       'Timeline visible with data'
     );
-
-    const idxTimeline = modalBox.children.indexOf(timelineEl);
+    assert.strictEqual(
+      timelineEl.parentElement,
+      drawerBody,
+      '#modal-guess-timeline must live inside #fa-modal-secondary-drawer'
+    );
+    const idxDrawer = modalBox.children.indexOf(drawerEl);
     const idxBench = modalBox.children.indexOf(benchEl);
     assert.ok(
-      idxTimeline >= 0 && idxBench >= 0 && idxTimeline < idxBench,
-      `#modal-guess-timeline (${idxTimeline}) must sit above #modal-community-benchmark (${idxBench})`
+      idxDrawer >= 0 && idxBench >= 0 && idxDrawer > idxBench,
+      `#fa-modal-secondary-drawer (${idxDrawer}) must sit below #modal-community-benchmark (${idxBench})`
     );
 
     // Empty/omitted guessHistory hides #modal-guess-timeline cleanly
