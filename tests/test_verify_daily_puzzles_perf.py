@@ -467,15 +467,37 @@ class TestVerifyDailyPuzzlesPerf(unittest.TestCase):
                 os.chdir(tmp_dir)
                 with (
                     mock.patch(
-                        "scripts.player_catalog_cache._build_unified_player_catalog_snapshot",
-                        wraps=player_catalog_cache._build_unified_player_catalog_snapshot,
-                    ) as mock_player_snap,
+                        "scripts.player_catalog_cache.json.load",
+                        wraps=json.load,
+                    ) as mock_json_load,
+                    mock.patch(
+                        "scripts.player_catalog_cache.build_verifier_player_indexes",
+                        wraps=player_catalog_cache.build_verifier_player_indexes,
+                    ) as mock_verifier_build,
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_canonical_players",
+                        wraps=player_catalog_cache._build_canonical_players,
+                    ) as mock_canonical_build,
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_resolver_preindexed",
+                        wraps=player_catalog_cache._build_resolver_preindexed,
+                    ) as mock_resolver_build,
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_player_pids_by_norm_name",
+                        wraps=player_catalog_cache._build_player_pids_by_norm_name,
+                    ) as mock_pids_build,
                     mock.patch(
                         "scripts.player_catalog_cache.filter_and_canonicalize_clubs",
                         wraps=player_catalog_cache.filter_and_canonicalize_clubs,
                     ) as mock_club_scan,
                 ):
                     verifier = vdp.PuzzleVerifier(fix_mode=False, dry_run=True)
+                    # PuzzleVerifier.__init__ must materialize ONLY verifier_player_indexes
+                    self.assertEqual(mock_verifier_build.call_count, 1)
+                    self.assertEqual(mock_canonical_build.call_count, 0)
+                    self.assertEqual(mock_resolver_build.call_count, 0)
+                    self.assertEqual(mock_pids_build.call_count, 0)
+
                     canon_idx = player_catalog_cache.load_canonical_player_indexes(
                         ap_path, root_dir=tmp_dir
                     )
@@ -485,11 +507,12 @@ class TestVerifyDailyPuzzlesPerf(unittest.TestCase):
                     mol_pids = mol._load_all_players_pids_by_name(ap_path)
                     by_norm, _ = fetch_daily._get_club_catalog_index()
 
-                    self.assertEqual(
-                        mock_player_snap.call_count,
-                        1,
-                        f"Expected 1 full scan over all_players.json, got {mock_player_snap.call_count}",
-                    )
+                    # all_players.json, all_clubs.json, and aliases_config.json parsed once each
+                    self.assertEqual(mock_json_load.call_count, 3)
+                    self.assertEqual(mock_verifier_build.call_count, 1)
+                    self.assertEqual(mock_canonical_build.call_count, 1)
+                    self.assertEqual(mock_resolver_build.call_count, 1)
+                    self.assertEqual(mock_pids_build.call_count, 1)
                     self.assertEqual(
                         mock_club_scan.call_count,
                         1,
