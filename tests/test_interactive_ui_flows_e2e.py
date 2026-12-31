@@ -1817,33 +1817,37 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{route}: #fa-modal-secondary-drawer must start collapsed by default",
                 )
 
-                # Wait for .fa-modal-card's 0.3s fa-modal-card-in translateY entrance animation
-                # to finish and capture all sibling rects atomically in a single layout frame.
-                page.wait_for_function(
-                    """() => {
+                # Wait for #result-modal .fa-modal-card's entrance animation (fa-modal-card-in:
+                # scale(0.9) translateY(20px) -> none) to finish, then read all rects in a single
+                # synchronous frame so consecutive CDP calls cannot straddle an upward slide frame.
+                page.evaluate(
+                    """async () => {
                         const card = document.querySelector('#result-modal .fa-modal-card');
-                        return Boolean(card) && card.getAnimations().every((a) => a.playState !== 'running');
-                    }""",
-                    timeout=5000,
+                        if (card && typeof card.getAnimations === 'function') {
+                            await Promise.all(
+                                card.getAnimations().map((anim) => anim.finished.catch(() => {}))
+                            );
+                        }
+                    }"""
                 )
-                initial_rects = page.evaluate(
+                boxes = page.evaluate(
                     """() => {
-                        const rect = (id) => {
-                            const el = document.getElementById(id);
+                        const rectOf = (sel) => {
+                            const el = document.querySelector(sel);
                             if (!el) return null;
                             const r = el.getBoundingClientRect();
-                            return { y: r.top, height: r.height };
+                            return { x: r.x, y: r.y, width: r.width, height: r.height };
                         };
                         return {
-                            emoji: rect('modal-emoji-preview'),
-                            action: rect('fa-modal-action-zone'),
-                            rarity: rect('modal-rarity-row'),
+                            emoji: rectOf('#modal-emoji-preview'),
+                            action: rectOf('#fa-modal-action-zone'),
+                            rarity: rectOf('#modal-rarity-row'),
                         };
                     }"""
                 )
-                emoji_box = initial_rects["emoji"]
-                action_box = initial_rects["action"]
-                rarity_box = initial_rects["rarity"]
+                emoji_box = boxes["emoji"]
+                action_box = boxes["action"]
+                rarity_box = boxes["rarity"]
                 self.assertIsNotNone(emoji_box)
                 self.assertIsNotNone(action_box)
                 self.assertIsNotNone(rarity_box)
@@ -1863,22 +1867,22 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
                 page.locator("#fa-modal-secondary-summary").click()
                 arcade_row.wait_for(state="visible", timeout=5000)
-                expanded_rects = page.evaluate(
+                boxes_after = page.evaluate(
                     """() => {
-                        const rect = (id) => {
-                            const el = document.getElementById(id);
+                        const rectOf = (sel) => {
+                            const el = document.querySelector(sel);
                             if (!el) return null;
                             const r = el.getBoundingClientRect();
-                            return { y: r.top, height: r.height };
+                            return { x: r.x, y: r.y, width: r.width, height: r.height };
                         };
                         return {
-                            action: rect('fa-modal-action-zone'),
-                            arcade: rect('modal-arcade-streak-row'),
+                            action: rectOf('#fa-modal-action-zone'),
+                            arcade: rectOf('#modal-arcade-streak-row'),
                         };
                     }"""
                 )
-                action_box_after = expanded_rects["action"]
-                arcade_box = expanded_rects["arcade"]
+                action_box_after = boxes_after["action"]
+                arcade_box = boxes_after["arcade"]
                 self.assertIsNotNone(action_box_after)
                 self.assertIsNotNone(arcade_box)
                 self.assertLessEqual(
