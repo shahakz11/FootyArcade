@@ -12804,6 +12804,238 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 47: 7-day consented localStorage UTM persistence, expiry, explicit overwrite, and consent revocation cleanup ──
+  {
+    const sharedLS = { playmaker_cookie_consent: 'granted' };
+    let fakeNowMs = Date.parse('2026-12-28T10:00:00.000Z');
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+    const bootTab = (url, lsStore, ssStore = {}) => {
+      const fetchCalls = [];
+      const gtagCalls = [];
+      const mockLocation = new URL(url);
+      const makeStore = (backing) => ({
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(backing, k) ? backing[k] : null),
+        setItem: (k, v) => {
+          backing[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete backing[k];
+        },
+      });
+      const localStorage = makeStore(lsStore);
+      const sessionStorage = makeStore(ssStore);
+      const RealDate = Date;
+      class FakeDate extends RealDate {
+        constructor(...args) {
+          super(...(args.length === 0 ? [fakeNowMs] : args));
+        }
+        static now() {
+          return fakeNowMs;
+        }
+      }
+      const mockDoc = {
+        referrer: '',
+        cookie: '',
+        visibilityState: 'visible',
+        readyState: 'complete',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        body: createMockElement('body', 'BODY'),
+        head: createMockElement('head', 'HEAD'),
+        createElement: (t) => createMockElement('', t),
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      const mockWin = {
+        location: mockLocation,
+        document: mockDoc,
+        localStorage,
+        sessionStorage,
+        navigator: { language: 'en-US', userAgent: 'Mozilla/5.0' },
+        matchMedia: () => ({ matches: false, addEventListener() {} }),
+        addEventListener() {},
+        removeEventListener() {},
+        dataLayer: [],
+        gtag: (...args) => gtagCalls.push(args),
+        fetch: (_u, opts) => {
+          try {
+            fetchCalls.push(JSON.parse(opts.body));
+          } catch (_) {}
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      };
+      const sb = {
+        window: mockWin,
+        document: mockDoc,
+        localStorage,
+        sessionStorage,
+        navigator: mockWin.navigator,
+        location: mockLocation,
+        gtag: mockWin.gtag,
+        dataLayer: mockWin.dataLayer,
+        fetch: mockWin.fetch,
+        URL,
+        URLSearchParams,
+        console,
+        Date: FakeDate,
+        Math,
+        JSON,
+        setTimeout: (fn, ms) => {
+          if (ms === 5000 && typeof fn === 'function') {
+            fn();
+            return null;
+          }
+          return 0;
+        },
+        clearTimeout: () => {},
+        crypto: { randomUUID: () => '47474747-2222-3333-4444-555555555555' },
+      };
+      sb.globalThis = sb;
+      mockWin.window = mockWin;
+      vm.runInNewContext(FOOTY_UI_CODE, sb);
+      return {
+        FootyUI: mockWin.FootyUI,
+        fetchCalls,
+        gtagCalls,
+        lsStore,
+        ssStore,
+      };
+    };
+
+    // 47a. Consented landing writes fa_url_source, fa_utm_*, and 7-day expiry to localStorage
+    const tab1 = bootTab(
+      'https://playmaker.best/?utm_source=men_in_blazers&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_more_or_less&utm_term=newsletter',
+      sharedLS
+    );
+    tab1.FootyUI.trackEvent('page_view');
+    assert.strictEqual(sharedLS.fa_url_source, 'men_in_blazers');
+    assert.strictEqual(sharedLS.fa_utm_medium, 'outreach_email');
+    assert.strictEqual(sharedLS.fa_utm_campaign, 'partner_outreach_en');
+    assert.strictEqual(sharedLS.fa_utm_content, 'game_more_or_less');
+    assert.strictEqual(sharedLS.fa_utm_term, 'newsletter');
+    const initialExpiry = Number(sharedLS.fa_attr_expires_at);
+    assert.strictEqual(initialExpiry, fakeNowMs + SEVEN_DAYS_MS);
+
+    // 47b. Returning in a new tab 2 days later (empty sessionStorage, no UTMs in URL) retains partner UTMs without extending expiry
+    fakeNowMs += 2 * 24 * 60 * 60 * 1000;
+    const tab2 = bootTab('https://playmaker.best/games/more_or_less.html', sharedLS, {});
+    tab2.FootyUI.trackEvent('page_view');
+    tab2.FootyUI.trackEvent('game_start', { gameId: 'more_or_less' });
+    const tab2Events = tab2.fetchCalls.flatMap((b) =>
+      b.type === 'analytics_batch' ? b.events : [b]
+    );
+    const returningPv = tab2Events.find((e) => e.eventName === 'page_view');
+    const returningGs = tab2Events.find((e) => e.eventName === 'game_start');
+    assert.ok(returningPv && returningGs, 'Returning tab must emit page_view and game_start');
+    assert.strictEqual(returningPv.trafficSource, 'men_in_blazers');
+    assert.strictEqual(returningPv.utmMedium, 'outreach_email');
+    assert.strictEqual(returningPv.utmCampaign, 'partner_outreach_en');
+    assert.strictEqual(returningPv.utmContent, 'game_more_or_less');
+    assert.strictEqual(returningGs.trafficSource, 'men_in_blazers');
+    assert.strictEqual(returningGs.utmCampaign, 'partner_outreach_en');
+    assert.strictEqual(
+      Number(sharedLS.fa_attr_expires_at),
+      initialExpiry,
+      'Passive localStorage fallback must not slide the 7-day expiry window'
+    );
+
+    // 47c. After 7 days, localStorage UTMs expire cleanly and clear stale keys
+    fakeNowMs = initialExpiry + 1000;
+    const tab3 = bootTab('https://playmaker.best/', sharedLS, {});
+    tab3.FootyUI.trackEvent('page_view');
+    const tab3Events = tab3.fetchCalls.flatMap((b) =>
+      b.type === 'analytics_batch' ? b.events : [b]
+    );
+    const expiredPv = tab3Events.find((e) => e.eventName === 'page_view');
+    assert.strictEqual(expiredPv.trafficSource, '');
+    assert.strictEqual(expiredPv.utmMedium, '');
+    assert.strictEqual(expiredPv.utmCampaign, '');
+    assert.strictEqual(sharedLS.fa_url_source, undefined, 'Expired fa_url_source must be cleared');
+    assert.strictEqual(
+      sharedLS.fa_attr_expires_at,
+      undefined,
+      'Expired fa_attr_expires_at must be cleared'
+    );
+
+    // 47d. New explicit campaign UTMs overwrite localStorage and clear stale utm_content/utm_term
+    const tab4 = bootTab(
+      'https://playmaker.best/?utm_source=men_in_blazers&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=old_cta&utm_term=old_kw',
+      sharedLS,
+      {}
+    );
+    tab4.FootyUI.trackEvent('page_view');
+    assert.strictEqual(sharedLS.fa_url_source, 'men_in_blazers');
+    assert.strictEqual(sharedLS.fa_utm_content, 'old_cta');
+
+    const tab5 = bootTab(
+      'https://playmaker.best/?utm_source=the_athletic&utm_medium=outreach_email&utm_campaign=partner_outreach_en_v2',
+      sharedLS,
+      {}
+    );
+    tab5.FootyUI.trackEvent('page_view');
+    assert.strictEqual(sharedLS.fa_url_source, 'the_athletic');
+    assert.strictEqual(sharedLS.fa_utm_campaign, 'partner_outreach_en_v2');
+    assert.strictEqual(
+      sharedLS.fa_utm_content,
+      undefined,
+      'New explicit UTM source must clear stale fa_utm_content from localStorage'
+    );
+    assert.strictEqual(
+      sharedLS.fa_utm_term,
+      undefined,
+      'New explicit UTM source must clear stale fa_utm_term from localStorage'
+    );
+
+    // 47e. FootyConsent.setConsent('denied') immediately clears both sessionStorage and localStorage attribution keys
+    tab5.FootyUI.FootyConsent.setConsent('denied');
+    for (const k of [
+      'fa_url_source',
+      'fa_utm_medium',
+      'fa_utm_campaign',
+      'fa_utm_content',
+      'fa_utm_term',
+      'fa_attr_expires_at',
+    ]) {
+      assert.strictEqual(
+        sharedLS[k],
+        undefined,
+        `setConsent("denied") must remove ${k} from localStorage`
+      );
+      assert.strictEqual(
+        tab5.ssStore[k],
+        undefined,
+        `setConsent("denied") must remove ${k} from sessionStorage`
+      );
+    }
+
+    // 47f. Undecided (null) consent must NEVER write attribution keys to localStorage
+    const undecidedLS = {};
+    const undecidedSS = {};
+    bootTab(
+      'https://playmaker.best/?utm_source=puzzmo&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+      undecidedLS,
+      undecidedSS
+    );
+    assert.strictEqual(undecidedSS.fa_url_source, 'puzzmo');
+    assert.strictEqual(
+      undecidedLS.fa_url_source,
+      undefined,
+      'Undecided (null) consent must never write fa_url_source to localStorage'
+    );
+    assert.strictEqual(
+      undecidedLS.fa_attr_expires_at,
+      undefined,
+      'Undecided (null) consent must never write fa_attr_expires_at to localStorage'
+    );
+
+    console.log(
+      '  ✓ Test 47 Passed: 7-day consented localStorage UTM persistence, clean expiry, explicit overwrite, GDPR undecided boundary, and immediate denial cleanup verified'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 

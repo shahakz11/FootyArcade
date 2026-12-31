@@ -2631,13 +2631,17 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   assert.strictEqual(run1.compaction.rowsAfter, 4);
   assert.strictEqual(run1.compaction.rowsRemoved, 3);
   assert.strictEqual(refSheet._rows.length, 5, 'Header + 4 unique compacted rows');
-  assert.deepStrictEqual(refSheet._rows[0], refHeaders, '9-column header schema preserved');
+  assert.deepStrictEqual(
+    refSheet._rows[0],
+    [...refHeaders, 'First Seen'],
+    '10-column header schema upgraded with First Seen'
+  );
   assert.strictEqual(refSheet._setValuesCalls.length, 1, 'Exactly 1 batched setValues call');
-  assert.deepStrictEqual(refSheet._setValuesCalls[0], { row: 2, col: 1, numRows: 4, numCols: 9 });
+  assert.deepStrictEqual(refSheet._setValuesCalls[0], { row: 1, col: 1, numRows: 5, numCols: 10 });
   assert.strictEqual(refSheet._deleteRowsCalls.length, 1, 'Exactly 1 deleteRows call');
   assert.deepStrictEqual(refSheet._deleteRowsCalls[0], { rowPosition: 6, howMany: 3 });
 
-  // Verify summed landings and latest ISO lastUpdated per compacted row
+  // Verify summed landings, latest ISO lastUpdated, and earliest ISO firstSeen per compacted row
   assert.deepStrictEqual(refSheet._rows[1], [
     '2026-12-22',
     'the_athletic',
@@ -2648,6 +2652,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     '/',
     4,
     '2026-12-22T14:30:00.000Z',
+    '2026-12-22T09:00:00.000Z',
   ]);
   assert.deepStrictEqual(refSheet._rows[2], [
     '2026-12-22',
@@ -2658,6 +2663,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     'en',
     '/games/top_transfers.html',
     1,
+    '2026-12-22T10:00:00.000Z',
     '2026-12-22T10:00:00.000Z',
   ]);
   assert.deepStrictEqual(refSheet._rows[3], [
@@ -2670,6 +2676,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     '/es/',
     7,
     '2026-12-22T16:45:00.000Z',
+    '2026-12-22T08:00:00.000Z',
   ]);
   assert.deepStrictEqual(refSheet._rows[4], [
     '2026-12-23',
@@ -2680,6 +2687,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     'es',
     '/es/',
     2,
+    '2026-12-23T07:00:00.000Z',
     '2026-12-23T07:00:00.000Z',
   ]);
 
@@ -3777,7 +3785,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           1,
           '2026-12-27T11:01:00.000Z',
         ],
-        // Single-link hit 61s after Sent Timestamp -> counted normally as human
+        // Single-link hit 301s after Sent Timestamp -> counted normally as human
         [
           '2026-12-27',
           'human_reader',
@@ -3787,7 +3795,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           'en',
           '/',
           1,
-          '2026-12-27T10:01:01.000Z',
+          '2026-12-27T10:05:01.000Z',
         ],
       ],
     });
@@ -3847,7 +3855,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           1,
           '2026-12-27T12:00:30.000Z',
         ],
-        // Single-link PT hit 90s after Sent Timestamp -> counted normally as human
+        // Single-link PT hit 301s after Sent Timestamp -> counted normally as human
         [
           '2026-12-27',
           'leitor_humano_pt',
@@ -3857,7 +3865,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           'pt',
           '/pt/',
           1,
-          '2026-12-27T12:01:30.000Z',
+          '2026-12-27T12:05:01.000Z',
         ],
       ],
     });
@@ -3887,7 +3895,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           source: 'leitor_humano_pt',
           medium: 'outreach_email',
           content: 'game_link',
-          eventMs: Date.parse('2026-12-27T12:01:30.000Z'),
+          eventMs: Date.parse('2026-12-27T12:05:01.000Z'),
         },
       ],
       sentByPartner
@@ -4341,7 +4349,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
       'partner_outreach_en',
       'game_more_or_less',
     ],
-    // 2. Same visitor returns 40 minutes later in a new tab -> empty UTMs -> page_view (should NOT inflate consented_visits)
+    // 2. Same visitor returns 40 minutes later in a new tab -> empty UTMs -> unattributed page_view (MUST increment consented_visits via 7-day Visitor ID join)
     ['2026-12-27T12:24:00.000Z', 'page_view', mibVisitor, '', '', '', ''],
     // 3. Same visitor starts more_or_less game -> MUST increment game_starts for men_in_blazers
     ['2026-12-27T12:24:16.000Z', 'game_start', mibVisitor, '', '', '', ''],
@@ -4388,7 +4396,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const env = loadAnalyticsGas({ Events: eventsRows });
   const rollup = env.ctx.computeOutreachAttributionRollup();
 
-  assert.strictEqual(rollup.byPartner.men_in_blazers.consented_visits, 1);
+  assert.strictEqual(rollup.byPartner.men_in_blazers.consented_visits, 2);
   assert.strictEqual(
     rollup.byPartner.men_in_blazers.game_starts,
     1,
@@ -4461,7 +4469,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const savedMeta = JSON.parse(
     incEnv.ctx.PropertiesService.getScriptProperties().getProperty('OUTREACH_ROLLUP_WATERMARK_V1')
   );
-  assert.strictEqual(savedMeta.schemaVersion, 3);
+  assert.strictEqual(savedMeta.schemaVersion, 4);
   assert.ok(
     savedMeta.vt && savedMeta.vt[mibVisitor],
     'Active visitor touchpoint must be persisted in watermark metadata'
@@ -4635,9 +4643,9 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           'partner_outreach_pt',
           'press_kit',
         ],
-        // Genuine human visit 120s after send -> MUST count & seed visitorTouchpoints
+        // Genuine human visit 360s after send -> MUST count & seed visitorTouchpoints
         [
-          '2026-12-30T10:02:00.000Z',
+          '2026-12-30T10:06:00.000Z',
           'page_view',
           humanVisitorEn,
           'human_partner_en',
@@ -4646,7 +4654,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           'game_link',
         ],
         // Cross-session human game_start 10 min later -> MUST attribute via visitorTouchpoints
-        ['2026-12-30T10:12:00.000Z', 'game_start', humanVisitorEn, '', '', '', ''],
+        ['2026-12-30T10:16:00.000Z', 'game_start', humanVisitorEn, '', '', '', ''],
       ],
     });
 
@@ -4888,7 +4896,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           2,
           '2026-12-30T16:00:10.000Z',
         ],
-        // Mixed partner: 1 bot landing (15s post-send) + 1 human cookieless landing (300s post-send)
+        // Mixed partner: 1 bot landing (15s post-send) + 1 human cookieless landing (360s post-send)
         [
           '2026-12-30',
           'mixed_partner',
@@ -4909,7 +4917,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
           'en',
           '/',
           1,
-          '2026-12-30T16:05:00.000Z',
+          '2026-12-30T16:06:00.000Z',
         ],
       ],
       Events: [
@@ -5159,11 +5167,478 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
       'Full rescan must purge historical bot Consented Visits and ghost rows from Outreach_Attribution_Rollup'
     );
     const upgradedMeta = JSON.parse(props.getProperty('OUTREACH_ROLLUP_WATERMARK_V1'));
-    assert.strictEqual(upgradedMeta.schemaVersion, 3);
+    assert.strictEqual(upgradedMeta.schemaVersion, 4);
   }
 
   console.log(
-    '  ✓ Consented Events scanner filtering, visitorTouchpoints protection, 10-column Filtered Bot Landings, ghost-row suppression, and v3 rescan verified'
+    '  ✓ Consented Events scanner filtering, visitorTouchpoints protection, 10-column Filtered Bot Landings, ghost-row suppression, and v4 rescan verified'
+  );
+}
+
+// ── 29. Hardened attribution pipeline: 300s window, BOUNCED leads, First Seen compaction, UTC date drift, returning page_view join, and v3->v4 rescan ──
+{
+  const prospectHeaders = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Email',
+    'Social',
+    'Website',
+    'Subject',
+    'Body',
+    'Sent Timestamp',
+    'Reply',
+  ];
+  const refHeaders9 = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const evHeaders = [
+    'Timestamp',
+    'Event Name',
+    'Visitor ID',
+    'URL Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+  ];
+
+  // 29a. 300s post-send scanner window & BOUNCED-only lead classification
+  {
+    const { ctx } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Puzzmo',
+          'editorial',
+          'hello@puzzmo.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+        [
+          'BOUNCED',
+          'Bounced Only Media',
+          'editorial',
+          'bounce@media.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+        [
+          'BOUNCED',
+          'Retry Success Media',
+          'editorial',
+          'old@retry.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T09:00:00.000Z',
+          '',
+        ],
+        [
+          'SENT',
+          'Retry Success Media',
+          'editorial',
+          'new@retry.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+      ],
+      'Outreach - Spanish': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Radioestadio Onda Cero',
+          'radio',
+          'radio@ondacero.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T11:00:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: [
+        refHeaders9,
+        // puzzmo/press_kit +154.91s -> classified as bot under 300s window
+        [
+          '2026-12-30',
+          'puzzmo',
+          'outreach_email',
+          'partner_outreach_en',
+          'press_kit',
+          'en',
+          '/marketing.html',
+          1,
+          '2026-12-30T10:02:34.910Z',
+        ],
+        // radioestadio_onda_cero/press_kit +173.45s -> classified as bot under 300s window
+        [
+          '2026-12-30',
+          'radioestadio_onda_cero',
+          'outreach_email',
+          'partner_outreach_es',
+          'press_kit',
+          'es',
+          '/es/marketing.html',
+          1,
+          '2026-12-30T11:02:53.450Z',
+        ],
+        // Exact 300s boundary -> classified as bot
+        [
+          '2026-12-30',
+          'puzzmo',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-30T10:05:00.000Z',
+        ],
+        // 301s post-send on SENT lead -> human cookieless landing
+        [
+          '2026-12-30',
+          'puzzmo',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/games/top_transfers.html',
+          1,
+          '2026-12-30T10:05:01.000Z',
+        ],
+        // BOUNCED-only lead hit 2 hours later -> MUST still classify as bot for outreach_email/email
+        [
+          '2026-12-30',
+          'bounced_only_media',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-30T12:00:00.000Z',
+        ],
+        // BOUNCED-only lead via non-email medium (outreach_social_dm) -> MUST remain human
+        [
+          '2026-12-30',
+          'bounced_only_media',
+          'outreach_social_dm',
+          'partner_outreach_en',
+          'dm_link',
+          'en',
+          '/',
+          1,
+          '2026-12-30T12:05:00.000Z',
+        ],
+        // Partner with BOTH BOUNCED and SENT rows, hit 10 minutes after SENT -> MUST remain human
+        [
+          '2026-12-30',
+          'retry_success_media',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_link',
+          'en',
+          '/',
+          1,
+          '2026-12-30T10:10:00.000Z',
+        ],
+      ],
+    });
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(rollup.byPartner.puzzmo.filtered_bot_landings, 2);
+    assert.strictEqual(rollup.byPartner.puzzmo.cookieless_landings, 1);
+    assert.strictEqual(rollup.byPartner.radioestadio_onda_cero.filtered_bot_landings, 1);
+    assert.strictEqual(rollup.byPartner.radioestadio_onda_cero.cookieless_landings, 0);
+    assert.strictEqual(rollup.byPartner.bounced_only_media.filtered_bot_landings, 1);
+    assert.strictEqual(rollup.byPartner.bounced_only_media.cookieless_landings, 1);
+    assert.strictEqual(rollup.byPartner.retry_success_media.filtered_bot_landings, 0);
+    assert.strictEqual(rollup.byPartner.retry_success_media.cookieless_landings, 1);
+  }
+
+  // 29b. Compaction preserves min(First Seen) alongside max(Last Updated) so rescans keep scanner classification
+  {
+    const { ctx, sheets } = loadAnalyticsGas({
+      'Outreach - English': [
+        prospectHeaders,
+        [
+          'SENT',
+          'Compact Bot Partner',
+          'editorial',
+          'bot@compact.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-12-30T10:00:00.000Z',
+          '',
+        ],
+      ],
+      Outreach_Referrals: [
+        refHeaders9,
+        // Earlier scanner hit at +45s
+        [
+          '2026-12-30',
+          'compact_bot_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'press_kit',
+          'en',
+          '/',
+          1,
+          '2026-12-30T10:00:45.000Z',
+        ],
+        // Duplicate same-day row 30 minutes later (outside 300s window)
+        [
+          '2026-12-30',
+          'compact_bot_partner',
+          'outreach_email',
+          'partner_outreach_en',
+          'press_kit',
+          'en',
+          '/',
+          1,
+          '2026-12-30T10:30:00.000Z',
+        ],
+      ],
+    });
+
+    const compactRes = ctx.compactOutreachReferralsSheet_(
+      ctx.SpreadsheetApp.getActiveSpreadsheet(),
+      'UTC'
+    );
+    assert.strictEqual(compactRes.compacted, true);
+    assert.strictEqual(sheets.Outreach_Referrals._rows[0][9], 'First Seen');
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][7], 2);
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][8], '2026-12-30T10:30:00.000Z');
+    assert.strictEqual(sheets.Outreach_Referrals._rows[1][9], '2026-12-30T10:00:45.000Z');
+
+    // Subsequent full rollup MUST still classify the compacted row as a scanner using First Seen (+45s)
+    const rollupAfterCompact = ctx.computeOutreachAttributionRollup(null, { forceFullScan: true });
+    assert.strictEqual(rollupAfterCompact.byPartner.compact_bot_partner.filtered_bot_landings, 2);
+    assert.strictEqual(rollupAfterCompact.byPartner.compact_bot_partner.cookieless_landings, 0);
+  }
+
+  // 29c. handleOutreachReferral ignores client payload.date, writes server UTC date, and normalizeOutreachReferralDateCell_ prevents positive-UTC-offset 1-day drift
+  {
+    const numberFormats = [];
+    const { ctx, sheets } = loadAnalyticsGas({
+      Outreach_Referrals: [[...refHeaders9, 'First Seen']],
+    });
+    const refSheet = sheets.Outreach_Referrals;
+    const origGetRange = refSheet.getRange.bind(refSheet);
+    refSheet.getRange = (r, c, nr, nc) => {
+      const rng = origGetRange(r, c, nr, nc);
+      rng.setNumberFormat = (fmt) => {
+        numberFormats.push({ r, c, nr, nc, fmt });
+        return rng;
+      };
+      return rng;
+    };
+
+    const res = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'outreach_referral',
+              date: '2020-01-01', // spoofed / drifted client date MUST be ignored
+              utm_source: 'tifo_football',
+              utm_medium: 'outreach_email',
+              utm_campaign: 'partner_outreach_en',
+              utm_content: 'game_link',
+              locale: 'en',
+              path: '/',
+              host: 'playmaker.best',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res.status, 'success');
+    const serverTodayUtc = new Date().toISOString().slice(0, 10);
+    assert.strictEqual(
+      refSheet._rows[1][0],
+      serverTodayUtc,
+      'handleOutreachReferral must ignore client payload.date and write server UTC YYYY-MM-DD'
+    );
+    assert.strictEqual(
+      refSheet._rows[1][9],
+      refSheet._rows[1][8],
+      'handleOutreachReferral must populate First Seen equal to Last Updated on initial append'
+    );
+    assert.ok(
+      numberFormats.some((f) => f.c === 1 && f.fmt === '@'),
+      'SpreadsheetApp fallback write must set plain-text (@) format on UTC Date column'
+    );
+
+    // Local-midnight Date cells in positive-UTC-offset spreadsheets must NOT shift backward by 1 day
+    // 2026-12-27 00:00:00 in Asia/Jerusalem (UTC+2) === 2026-12-26T22:00:00.000Z
+    const jerusalemMidnight = new Date('2026-12-26T22:00:00.000Z');
+    assert.strictEqual(
+      ctx.normalizeOutreachReferralDateCell_(jerusalemMidnight, 'Asia/Jerusalem'),
+      '2026-12-27',
+      'Asia/Jerusalem local-midnight Date must normalize to 2026-12-27 without 1-day backward shift'
+    );
+    // 2026-12-27 00:00:00 in Europe/Madrid (UTC+1) === 2026-12-26T23:00:00.000Z
+    const madridMidnight = new Date('2026-12-26T23:00:00.000Z');
+    assert.strictEqual(
+      ctx.normalizeOutreachReferralDateCell_(madridMidnight, 'Europe/Madrid'),
+      '2026-12-27',
+      'Europe/Madrid local-midnight Date must normalize to 2026-12-27 without 1-day backward shift'
+    );
+    // Compaction also sets '@' on UTC Date column
+    numberFormats.length = 0;
+    refSheet._rows.push([
+      jerusalemMidnight,
+      'tifo_football',
+      'outreach_email',
+      'partner_outreach_en',
+      'game_link',
+      'en',
+      '/',
+      1,
+      '2026-12-27T10:00:00.000Z',
+      '2026-12-27T10:00:00.000Z',
+    ]);
+    refSheet._rows.push([
+      '2026-12-27',
+      'tifo_football',
+      'outreach_email',
+      'partner_outreach_en',
+      'game_link',
+      'en',
+      '/',
+      1,
+      '2026-12-27T12:00:00.000Z',
+      '2026-12-27T12:00:00.000Z',
+    ]);
+    const tzCompact = ctx.compactOutreachReferralsSheet_(
+      ctx.SpreadsheetApp.getActiveSpreadsheet(),
+      'Asia/Jerusalem'
+    );
+    assert.strictEqual(tzCompact.compacted, true);
+    assert.ok(
+      numberFormats.some((f) => f.c === 1 && f.fmt === '@'),
+      'compactOutreachReferralsSheet_ must set plain-text (@) format on UTC Date column'
+    );
+    const mergedTifoRow = refSheet._rows.find(
+      (r) => r[0] === '2026-12-27' && r[1] === 'tifo_football'
+    );
+    assert.ok(mergedTifoRow, 'Jerusalem Date cell and string 2026-12-27 must merge on 2026-12-27');
+    assert.strictEqual(mergedTifoRow[7], 2);
+    assert.strictEqual(mergedTifoRow[8], '2026-12-27T12:00:00.000Z');
+    assert.strictEqual(mergedTifoRow[9], '2026-12-27T10:00:00.000Z');
+  }
+
+  // 29d. Returning page_view 7-day Visitor ID join (excludes competing explicit sources) & v3->v4 watermark rescan
+  {
+    const visitor = 'v-returning-pv-1';
+    const { ctx } = loadAnalyticsGas({
+      Events: [
+        evHeaders,
+        // Initial partner outreach visit
+        [
+          '2026-12-28T10:00:00.000Z',
+          'page_view',
+          visitor,
+          'men_in_blazers',
+          'outreach_email',
+          'partner_outreach_en',
+          'game_more_or_less',
+        ],
+        // Unattributed returning page_view 2 days later -> MUST count as consented_visits
+        ['2026-12-30T10:00:00.000Z', 'page_view', visitor, '', '', '', ''],
+        // Returning page_view with competing explicit source (google/organic) -> MUST NOT count for men_in_blazers
+        ['2026-12-30T11:00:00.000Z', 'page_view', visitor, 'google', 'organic', '', ''],
+        // Unattributed returning page_view 9 days later (outside 7d window) -> MUST NOT count
+        ['2027-01-06T10:00:01.000Z', 'page_view', visitor, '', '', '', ''],
+      ],
+      Outreach_Attribution_Rollup: [
+        [
+          'UTM Source',
+          'UTM Campaign',
+          'UTM Content',
+          'Cookieless Landings',
+          'Filtered Bot Landings',
+          'Consented Visits',
+          'Game Starts',
+          'Press Kit Downloads',
+          'Last Referral At',
+          'Rollup Updated At',
+        ],
+        [
+          'men_in_blazers',
+          'partner_outreach_en',
+          'game_more_or_less',
+          0,
+          0,
+          1,
+          0,
+          0,
+          '2026-12-28T10:00:00.000Z',
+          '2026-12-28T12:00:00.000Z',
+        ],
+      ],
+    });
+
+    // Seed v3 watermark -> migrating v3 -> v4 MUST trigger a clean full rescan
+    const props = ctx.PropertiesService.getScriptProperties();
+    props.setProperty('OUTREACH_ROLLUP_EVENTS_WATERMARK', '2');
+    props.setProperty(
+      'OUTREACH_ROLLUP_WATERMARK_V1',
+      JSON.stringify({
+        lastProcessedRow: 2,
+        boundaryTimestamp: '2026-12-28T10:00:00.000Z',
+        boundaryEventName: 'page_view',
+        schemaVersion: 3,
+        updatedAt: '2026-12-28T12:00:00.000Z',
+        vt: {},
+      })
+    );
+
+    const rollup = ctx.computeOutreachAttributionRollup();
+    assert.strictEqual(
+      rollup.incremental,
+      false,
+      'Watermark schema v3 -> v4 migration must trigger a full rescan'
+    );
+    assert.strictEqual(
+      rollup.byPartner.men_in_blazers.consented_visits,
+      2,
+      'Returning unattributed page_view within 7d must count, while competing-source and >7d page_views must not'
+    );
+
+    ctx.runOutreachAttributionRollup();
+    const upgradedMeta = JSON.parse(props.getProperty('OUTREACH_ROLLUP_WATERMARK_V1'));
+    assert.strictEqual(upgradedMeta.schemaVersion, 4);
+  }
+
+  console.log(
+    '  ✓ 300s post-send window, BOUNCED lead filtering, First Seen compaction, UTC date drift fix, returning page_view join, and v3->v4 rescan verified'
   );
 }
 
