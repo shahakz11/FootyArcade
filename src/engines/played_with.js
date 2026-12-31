@@ -1094,10 +1094,11 @@ FootyUI.bootGamePermalink(
       const heroMeta = document.getElementById('mystery-player-meta-display');
       const peakStr =
         pVal > 0 ? FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) }) : '';
-      const metaParts = [natVal, posVal, peakStr].filter(Boolean).join(' · ');
+      const hasFullMeta = Boolean(natVal && posVal && peakStr);
+      const partialMeta = [natVal, posVal, peakStr].filter(Boolean).join(' · ');
       if (heroMeta) {
-        heroMeta.textContent = metaParts;
-        heroMeta.classList.toggle('hidden', !metaParts);
+        heroMeta.textContent = hasFullMeta ? `${natVal} · ${posVal} · ${peakStr}` : partialMeta;
+        heroMeta.classList.toggle('hidden', !heroMeta.textContent);
       }
 
       const natEl = document.getElementById('mystery-nat-text');
@@ -1112,7 +1113,9 @@ FootyUI.bootGamePermalink(
       const modalMystery = document.getElementById('modal-mystery-player');
       if (modalMystery) modalMystery.textContent = pName;
       const modalMeta = document.getElementById('modal-player-meta');
-      if (modalMeta) modalMeta.textContent = metaParts;
+      if (modalMeta) {
+        modalMeta.textContent = hasFullMeta ? `${natVal} · ${posVal} · ${peakStr}` : partialMeta;
+      }
       const modalBest = document.getElementById('modal-best');
       if (modalBest && stats) modalBest.textContent = stats.bestStreak || 0;
 
