@@ -1519,27 +1519,73 @@ class TestPlayerCatalogCache(unittest.TestCase):
             _write_json(ap_path, players_v1)
             _write_json(cfg_path, cfg_v1)
 
-            with mock.patch(
-                "scripts.player_catalog_cache._build_unified_player_catalog_snapshot",
-                wraps=player_catalog_cache._build_unified_player_catalog_snapshot,
-            ) as mock_build_snap:
+            with (
+                mock.patch(
+                    "scripts.player_catalog_cache.json.load",
+                    wraps=json.load,
+                ) as mock_json_load,
+                mock.patch(
+                    "scripts.player_catalog_cache.build_verifier_player_indexes",
+                    wraps=player_catalog_cache.build_verifier_player_indexes,
+                ) as mock_build_verifier,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_canonical_players",
+                    wraps=player_catalog_cache._build_canonical_players,
+                ) as mock_build_canonical,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_canonical_tat_index",
+                    wraps=player_catalog_cache._build_canonical_tat_index,
+                ) as mock_build_tat,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_canonical_anyone_but_index",
+                    wraps=player_catalog_cache._build_canonical_anyone_but_index,
+                ) as mock_build_ab,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_canonical_fetch_daily_index",
+                    wraps=player_catalog_cache._build_canonical_fetch_daily_index,
+                ) as mock_build_fd,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_resolver_preindexed",
+                    wraps=player_catalog_cache._build_resolver_preindexed,
+                ) as mock_build_resolver,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_player_pids_by_norm_name",
+                    wraps=player_catalog_cache._build_player_pids_by_norm_name,
+                ) as mock_build_pids,
+            ):
                 v_idx = player_catalog_cache.load_cached_verifier_player_indexes(ap_path)
+                self.assertEqual(mock_build_verifier.call_count, 1)
+                self.assertEqual(mock_build_canonical.call_count, 0)
+                self.assertEqual(mock_build_resolver.call_count, 0)
+                self.assertEqual(mock_build_pids.call_count, 0)
+
                 c_idx = player_catalog_cache.load_canonical_player_indexes(
                     ap_path, root_dir=tmp_dir
                 )
+                self.assertEqual(mock_build_canonical.call_count, 1)
+                self.assertEqual(mock_build_tat.call_count, 0)
+                self.assertEqual(mock_build_ab.call_count, 0)
+                self.assertEqual(mock_build_fd.call_count, 0)
+
+                tat_by_name = c_idx["tat"][0]
+                self.assertEqual(mock_build_tat.call_count, 1)
+                self.assertEqual(mock_build_ab.call_count, 0)
+                self.assertEqual(mock_build_fd.call_count, 0)
+
                 resolver = player_catalog_cache.load_cached_player_resolver(
                     path=ap_path, root_dir=tmp_dir
                 )
                 mol_pids = mol._load_all_players_pids_by_name(ap_path)
 
-                self.assertEqual(
-                    mock_build_snap.call_count,
-                    1,
-                    f"Expected 1 unified player catalog scan, got {mock_build_snap.call_count}",
-                )
+                # all_players.json + data/aliases_config.json parsed once each
+                self.assertEqual(mock_json_load.call_count, 2)
+                self.assertEqual(mock_build_verifier.call_count, 1)
+                self.assertEqual(mock_build_canonical.call_count, 1)
+                self.assertEqual(mock_build_resolver.call_count, 1)
+                self.assertEqual(mock_build_pids.call_count, 1)
                 self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 1)
                 self.assertEqual(v_idx["pid_to_nationality"]["126414"], "Turkey")
-                self.assertEqual(c_idx["tat"][0]["Hakan Çalhanoğlu"]["Nationality"], "Turkey")
+                self.assertEqual(tat_by_name["Hakan Çalhanoğlu"]["Nationality"], "Turkey")
                 self.assertEqual(resolver.canonical_name_for_id(126414), "Hakan Çalhanoğlu")
                 self.assertEqual(mol_pids["danilo"], frozenset({"145707", "725912"}))
                 with self.assertRaises(TypeError):
@@ -1554,7 +1600,10 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 mol_pids_2 = mol._load_all_players_pids_by_name(ap_path)
                 self.assertIn("433177", v_idx_2["player_ids_in_all"])
                 self.assertEqual(mol_pids_2["bukayo saka"], frozenset({"433177"}))
-                self.assertEqual(mock_build_snap.call_count, 2)
+                self.assertEqual(mock_build_verifier.call_count, 2)
+                self.assertEqual(mock_build_pids.call_count, 2)
+                self.assertEqual(mock_build_canonical.call_count, 1)
+                self.assertEqual(mock_build_resolver.call_count, 1)
                 self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 1)
 
                 # Modifying data/aliases_config.json invalidates snapshot automatically
@@ -1566,7 +1615,9 @@ class TestPlayerCatalogCache(unittest.TestCase):
                     path=ap_path, root_dir=tmp_dir
                 )
                 self.assertIn("starboy", resolver_2.id_to_norm_aliases["433177"])
-                self.assertEqual(mock_build_snap.call_count, 3)
+                self.assertEqual(mock_build_resolver.call_count, 2)
+                self.assertEqual(mock_build_verifier.call_count, 2)
+                self.assertEqual(mock_build_canonical.call_count, 1)
                 self.assertEqual(len(player_catalog_cache._PLAYER_CATALOG_SNAPSHOT_CACHE), 1)
 
             player_catalog_cache.evict_json_cache_path(ap_path)
@@ -1718,16 +1769,26 @@ class TestPlayerCatalogCache(unittest.TestCase):
 
             with (
                 mock.patch(
-                    "scripts.player_catalog_cache._build_unified_player_catalog_snapshot",
-                    wraps=player_catalog_cache._build_unified_player_catalog_snapshot,
-                ) as mock_build_snap,
+                    "scripts.player_catalog_cache.build_verifier_player_indexes",
+                    wraps=player_catalog_cache.build_verifier_player_indexes,
+                ) as mock_build_verifier,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_resolver_preindexed",
+                    wraps=player_catalog_cache._build_resolver_preindexed,
+                ) as mock_build_resolver,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_canonical_players",
+                    wraps=player_catalog_cache._build_canonical_players,
+                ) as mock_build_canonical,
                 mock.patch(
                     "scripts.player_catalog_cache._build_player_pids_by_norm_name",
                     wraps=player_catalog_cache._build_player_pids_by_norm_name,
                 ) as mock_build_light,
             ):
                 cold_pids = player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
-                self.assertEqual(mock_build_snap.call_count, 0)
+                self.assertEqual(mock_build_verifier.call_count, 0)
+                self.assertEqual(mock_build_resolver.call_count, 0)
+                self.assertEqual(mock_build_canonical.call_count, 0)
                 self.assertEqual(mock_build_light.call_count, 1)
                 self.assertIsInstance(cold_pids, MappingProxyType)
                 for pids in cold_pids.values():
@@ -1735,18 +1796,21 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 with self.assertRaises(TypeError):
                     cold_pids["mutated"] = frozenset({"1"})
 
-                # Second cold-path call hits _DERIVED_STAT_CACHE without rebuilding
+                # Second cold-path call hits cache without rebuilding
                 cold_pids_cached = player_catalog_cache.load_cached_player_pids_by_norm_name(
                     ap_path
                 )
                 self.assertIs(cold_pids_cached, cold_pids)
                 self.assertEqual(mock_build_light.call_count, 1)
-                self.assertEqual(mock_build_snap.call_count, 0)
+                self.assertEqual(mock_build_verifier.call_count, 0)
+                self.assertEqual(mock_build_resolver.call_count, 0)
+                self.assertEqual(mock_build_canonical.call_count, 0)
 
                 # Verify exact parity with the unified snapshot's pids_by_norm_name
                 snap = player_catalog_cache.load_unified_player_catalog_snapshot(
                     ap_path, root_dir=tmp_dir
                 )
+                self.assertIs(cold_pids, snap["pids_by_norm_name"])
                 self.assertEqual(dict(cold_pids), dict(snap["pids_by_norm_name"]))
                 self.assertEqual(cold_pids["danilo"], frozenset({"145707", "725912"}))
                 self.assertEqual(cold_pids["hakan calhanoglu"], frozenset({"126414"}))
@@ -1798,6 +1862,8 @@ class TestPlayerCatalogCache(unittest.TestCase):
             snap = player_catalog_cache.load_unified_player_catalog_snapshot(
                 ap_path, root_dir=tmp_dir
             )
+            # Materialize pids_by_norm_name once on the warm snapshot
+            warm_pids = snap["pids_by_norm_name"]
 
             with (
                 mock.patch(
@@ -1812,8 +1878,444 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 mol_pids = player_catalog_cache.load_cached_player_pids_by_norm_name(ap_path)
                 self.assertEqual(mock_raw.call_count, 0)
                 self.assertEqual(mock_build_light.call_count, 0)
+                self.assertIs(mol_pids, warm_pids)
                 self.assertIs(mol_pids, snap["pids_by_norm_name"])
                 self.assertEqual(mol_pids["danilo"], frozenset({"145707", "725912"}))
+
+    def test_lazy_snapshot_view_isolation_regression(self):
+        """Reading one view must never trigger construction of any unrelated view or sub-view."""
+        from collections.abc import Mapping
+
+        players = [
+            {
+                "Name": "Hakan Çalhanoğlu",
+                "Nationality": "Türkiye",
+                "Position": "Midfield",
+                "MarketValue": 40000000,
+                "peak_market_value": 45000000,
+                "player_id": 126414,
+                "Aliases": ["Calhanoglu"],
+            },
+            {
+                "Name": "Bukayo Saka",
+                "Nationality": "England",
+                "Position": "Attack",
+                "MarketValue": 140000000,
+                "peak_market_value": 150000000,
+                "player_id": 433177,
+            },
+        ]
+        cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(ap_path, players)
+            _write_json(cfg_path, cfg)
+
+            def _patch_all_builders():
+                return (
+                    mock.patch(
+                        "scripts.player_catalog_cache.build_verifier_player_indexes",
+                        wraps=player_catalog_cache.build_verifier_player_indexes,
+                    ),
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_player_pids_by_norm_name",
+                        wraps=player_catalog_cache._build_player_pids_by_norm_name,
+                    ),
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_resolver_preindexed",
+                        wraps=player_catalog_cache._build_resolver_preindexed,
+                    ),
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_canonical_players",
+                        wraps=player_catalog_cache._build_canonical_players,
+                    ),
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_canonical_tat_index",
+                        wraps=player_catalog_cache._build_canonical_tat_index,
+                    ),
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_canonical_anyone_but_index",
+                        wraps=player_catalog_cache._build_canonical_anyone_but_index,
+                    ),
+                    mock.patch(
+                        "scripts.player_catalog_cache._build_canonical_fetch_daily_index",
+                        wraps=player_catalog_cache._build_canonical_fetch_daily_index,
+                    ),
+                )
+
+            # 1) Cold load_unified_player_catalog_snapshot + Mapping metadata checks build 0 views
+            p_v, p_p, p_r, p_c, p_tat, p_ab, p_fd = _patch_all_builders()
+            with (
+                p_v as m_v,
+                p_p as m_p,
+                p_r as m_r,
+                p_c as m_c,
+                p_tat as m_tat,
+                p_ab as m_ab,
+                p_fd as m_fd,
+            ):
+                snap = player_catalog_cache.load_unified_player_catalog_snapshot(
+                    ap_path, root_dir=tmp_dir
+                )
+                self.assertIsInstance(snap, Mapping)
+                self.assertEqual(len(snap), 6)
+                self.assertEqual(
+                    set(snap.keys()),
+                    {
+                        "verifier_player_indexes",
+                        "pids_by_norm_name",
+                        "resolver_preindexed",
+                        "canonical_players",
+                        "sorted_canonical_players",
+                        "canonical_indexes",
+                    },
+                )
+                self.assertIn("verifier_player_indexes", snap)
+                self.assertNotIn("nonexistent_view", snap)
+                with self.assertRaises(TypeError):
+                    snap["verifier_player_indexes"] = {}
+                with self.assertRaises(KeyError):
+                    _ = snap["nonexistent_view"]
+                self.assertEqual(
+                    (
+                        m_v.call_count,
+                        m_p.call_count,
+                        m_r.call_count,
+                        m_c.call_count,
+                        m_tat.call_count,
+                        m_ab.call_count,
+                        m_fd.call_count,
+                    ),
+                    (0, 0, 0, 0, 0, 0, 0),
+                )
+                self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 0)
+                self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 0)
+
+            # 2) Cold load_cached_verifier_player_indexes builds ONLY verifier_player_indexes
+            player_catalog_cache.clear_player_catalog_cache()
+            p_v, p_p, p_r, p_c, p_tat, p_ab, p_fd = _patch_all_builders()
+            with (
+                p_v as m_v,
+                p_p as m_p,
+                p_r as m_r,
+                p_c as m_c,
+                p_tat as m_tat,
+                p_ab as m_ab,
+                p_fd as m_fd,
+            ):
+                player_catalog_cache.load_cached_verifier_player_indexes(ap_path)
+                self.assertEqual(
+                    (
+                        m_v.call_count,
+                        m_p.call_count,
+                        m_r.call_count,
+                        m_c.call_count,
+                        m_tat.call_count,
+                        m_ab.call_count,
+                        m_fd.call_count,
+                    ),
+                    (1, 0, 0, 0, 0, 0, 0),
+                )
+                self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 0)
+                self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 0)
+
+            # 3) Cold load_cached_player_resolver builds ONLY resolver_preindexed
+            player_catalog_cache.clear_player_catalog_cache()
+            p_v, p_p, p_r, p_c, p_tat, p_ab, p_fd = _patch_all_builders()
+            with (
+                p_v as m_v,
+                p_p as m_p,
+                p_r as m_r,
+                p_c as m_c,
+                p_tat as m_tat,
+                p_ab as m_ab,
+                p_fd as m_fd,
+            ):
+                player_catalog_cache.load_cached_player_resolver(path=ap_path, root_dir=tmp_dir)
+                self.assertEqual(
+                    (
+                        m_v.call_count,
+                        m_p.call_count,
+                        m_r.call_count,
+                        m_c.call_count,
+                        m_tat.call_count,
+                        m_ab.call_count,
+                        m_fd.call_count,
+                    ),
+                    (0, 0, 1, 0, 0, 0, 0),
+                )
+                self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 0)
+                self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 0)
+
+            # 4) Cold load_canonical_player_indexes(path)["tat"] builds ONLY canonical chain + tat
+            player_catalog_cache.clear_player_catalog_cache()
+            p_v, p_p, p_r, p_c, p_tat, p_ab, p_fd = _patch_all_builders()
+            with (
+                p_v as m_v,
+                p_p as m_p,
+                p_r as m_r,
+                p_c as m_c,
+                p_tat as m_tat,
+                p_ab as m_ab,
+                p_fd as m_fd,
+            ):
+                c_idx = player_catalog_cache.load_canonical_player_indexes(
+                    ap_path, root_dir=tmp_dir
+                )
+                self.assertIsInstance(c_idx, Mapping)
+                self.assertIn("tat", c_idx)
+                self.assertIn("anyone_but", c_idx)
+                self.assertIn("fetch_daily", c_idx)
+                self.assertNotIn("unknown", c_idx)
+                with self.assertRaises(TypeError):
+                    c_idx["tat"] = ()
+                with self.assertRaises(KeyError):
+                    _ = c_idx["unknown"]
+                _ = c_idx["tat"]
+                self.assertEqual(
+                    (
+                        m_v.call_count,
+                        m_p.call_count,
+                        m_r.call_count,
+                        m_c.call_count,
+                        m_tat.call_count,
+                        m_ab.call_count,
+                        m_fd.call_count,
+                    ),
+                    (0, 0, 0, 1, 1, 0, 0),
+                )
+                self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 1)
+                self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 1)
+
+    def test_lazy_snapshot_full_output_parity_edge_cases(self):
+        """Verify exact output parity across all 6 views and 3 canonical sub-views on tricky edge cases."""
+        from scripts.alias_utils import CanonicalPlayerResolver
+
+        players = [
+            "Legacy String Player",
+            {
+                "Name": "Hakan Çalhanoğlu",
+                "Nationality": "Türkiye",
+                "Position": "Midfield",
+                "MarketValue": 40000000,
+                "peak_market_value": 45000000,
+                "player_id": 126414,
+                "Aliases": ["Calhanoglu"],
+            },
+            # Duplicate numeric player_id with higher peak_market_value and extra alias
+            {
+                "Name": "Hakan Calhanoglu",
+                "Nationality": "Turkey",
+                "Position": "Midfield",
+                "MarketValue": 35000000,
+                "peak_market_value": 50000000,
+                "player_id": 126414,
+                "Aliases": ["Hakan C."],
+            },
+            # Same-nationality homonyms with equal MarketValue to exercise tie-breaking
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 10000000,
+                "peak_market_value": 20000000,
+                "player_id": 145707,
+            },
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 25000000,
+                "peak_market_value": 30000000,
+                "player_id": 725912,
+            },
+            # Tie-breaking on identical MarketValue and same alias in anyone_but
+            {
+                "Name": "Zeta Player",
+                "Nationality": "Spain",
+                "Position": "Forward",
+                "MarketValue": 12000000,
+                "peak_market_value": 15000000,
+                "player_id": 900010,
+                "Aliases": ["Shared Alias"],
+            },
+            {
+                "Name": "Alpha Tie",
+                "Nationality": "Spain",
+                "Position": "Forward",
+                "MarketValue": 12000000,
+                "peak_market_value": 14000000,
+                "player_id": 900011,
+                "Aliases": ["Shared Alias"],
+            },
+            # Hidden player (excluded from canonical views, still present in raw verifier/resolver)
+            {
+                "Name": "Hidden Ghost",
+                "Nationality": "England",
+                "Position": "Forward",
+                "MarketValue": 1000000,
+                "player_id": 900099,
+            },
+        ]
+        cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Hakan Çalhanoğlu",
+                        "aliases": ["Turkish Maestro"],
+                        "player_ids": [126414],
+                    },
+                    {
+                        "display_name": "Configured Legend",
+                        "aliases": ["The Legend"],
+                    },
+                ],
+                "hidden": ["Hidden Ghost"],
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(ap_path, players)
+            _write_json(cfg_path, cfg)
+
+            snap = player_catalog_cache.load_unified_player_catalog_snapshot(
+                ap_path, root_dir=tmp_dir
+            )
+
+            # 1) verifier_player_indexes parity with standalone build_verifier_player_indexes
+            expected_verifier = player_catalog_cache.build_verifier_player_indexes(players)
+            self.assertEqual(dict(snap["verifier_player_indexes"]), dict(expected_verifier))
+
+            # 2) pids_by_norm_name parity
+            self.assertEqual(snap["pids_by_norm_name"]["danilo"], frozenset({"145707", "725912"}))
+            self.assertEqual(snap["pids_by_norm_name"]["hakan calhanoglu"], frozenset({"126414"}))
+
+            # 3) resolver_preindexed parity with direct CanonicalPlayerResolver
+            direct_resolver = CanonicalPlayerResolver(
+                all_players=players, aliases_config=cfg, root_dir=tmp_dir
+            )
+            cached_resolver = player_catalog_cache.load_cached_player_resolver(
+                path=ap_path, root_dir=tmp_dir
+            )
+            self.assertEqual(cached_resolver.id_to_name, direct_resolver.id_to_name)
+            self.assertEqual(cached_resolver.id_to_norm_aliases, direct_resolver.id_to_norm_aliases)
+            self.assertEqual(cached_resolver.config_alias_map, direct_resolver.config_alias_map)
+            self.assertIn("turkish maestro", cached_resolver.id_to_norm_aliases["126414"])
+
+            # 4) canonical_players: hidden filtered, duplicate ID merged with max peak_market_value,
+            #    non-ASCII display name preserved, configured group added
+            canon_by_id = {
+                str(p["player_id"]): p for p in snap["canonical_players"] if isinstance(p, dict)
+            }
+            self.assertNotIn("900099", canon_by_id)
+            hakan = canon_by_id["126414"]
+            self.assertEqual(hakan["Name"], "Hakan Çalhanoğlu")
+            self.assertEqual(hakan["Nationality"], "Turkey")
+            self.assertEqual(hakan["MarketValue"], 40000000)
+            self.assertEqual(hakan["peak_market_value"], 50000000)
+            self.assertIn("Turkish Maestro", hakan["Aliases"])
+            self.assertIn("Hakan C.", hakan["Aliases"])
+            self.assertTrue(
+                any(
+                    isinstance(p, dict) and p.get("Name") == "Configured Legend"
+                    for p in snap["canonical_players"]
+                )
+            )
+
+            # 5) sorted_canonical_players ordering
+            sorted_names = [
+                p["Name"] for p in snap["sorted_canonical_players"] if isinstance(p, dict)
+            ]
+            self.assertEqual(sorted_names[0], "Hakan Çalhanoğlu")
+            self.assertEqual(sorted_names[1], "Danilo")
+            self.assertLess(sorted_names.index("Alpha Tie"), sorted_names.index("Zeta Player"))
+
+            # 6) canonical_indexes sub-views (tat, anyone_but, fetch_daily)
+            ci = snap["canonical_indexes"]
+            tat_by_name, tat_by_id = ci["tat"]
+            self.assertEqual(tat_by_name["Hakan Çalhanoğlu"]["Nationality"], "Turkey")
+            self.assertEqual(tat_by_name["Danilo"]["player_id"], 725912)
+            self.assertEqual(tat_by_id["126414"]["peak_market_value"], 50000000)
+
+            ab_players, ab_by_id, ab_by_norm_nat = ci["anyone_but"]
+            self.assertEqual(ab_by_id["126414"]["peak_market_value"], 50000000.0)
+            self.assertEqual(ab_players["Danilo"]["market_value"], 25000000.0)
+            # Equal MarketValue tie-breaking picks lexicographically earlier name ("Alpha Tie")
+            self.assertEqual(ab_by_norm_nat[("shared alias", "Spain")]["name"], "Alpha Tie")
+
+            fd_by_name_nat, fd_by_name, fd_by_id = ci["fetch_daily"]
+            self.assertEqual(fd_by_id["126414"]["Name"], "Hakan Çalhanoğlu")
+            self.assertEqual(
+                [p["Name"] for p in fd_by_name["shared alias"]],
+                ["Alpha Tie", "Zeta Player"],
+            )
+            self.assertEqual(
+                [p["player_id"] for p in fd_by_name_nat[("danilo", "brazil")]],
+                [725912, 145707],
+            )
+
+    def test_lazy_snapshot_concurrent_reads_build_each_view_once(self):
+        """Concurrent threads reading the same lazy view must build it at most once."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        players = [
+            {
+                "Name": f"Player {i}",
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 1000000 * (i + 1),
+                "player_id": 50000 + i,
+            }
+            for i in range(50)
+        ]
+        cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(ap_path, players)
+            _write_json(cfg_path, cfg)
+
+            snap = player_catalog_cache.load_unified_player_catalog_snapshot(
+                ap_path, root_dir=tmp_dir
+            )
+
+            with (
+                mock.patch(
+                    "scripts.player_catalog_cache.build_verifier_player_indexes",
+                    wraps=player_catalog_cache.build_verifier_player_indexes,
+                ) as mock_verifier,
+                mock.patch(
+                    "scripts.player_catalog_cache._build_canonical_tat_index",
+                    wraps=player_catalog_cache._build_canonical_tat_index,
+                ) as mock_tat,
+            ):
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    v_results = list(pool.map(lambda _: snap["verifier_player_indexes"], range(16)))
+                    tat_results = list(
+                        pool.map(lambda _: snap["canonical_indexes"]["tat"], range(16))
+                    )
+
+                self.assertEqual(mock_verifier.call_count, 1)
+                self.assertEqual(mock_tat.call_count, 1)
+                for res in v_results[1:]:
+                    self.assertIs(res, v_results[0])
+                for res in tat_results[1:]:
+                    self.assertIs(res, tat_results[0])
 
 
 if __name__ == "__main__":
