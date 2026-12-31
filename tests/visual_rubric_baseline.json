@@ -263,7 +263,7 @@
     "min_accent_contrast_ratio": 4.5,
     "expected_accent_rgb": {
       "light": "140, 45, 11",
-      "dark": "245, 121, 58"
+      "dark": "253, 186, 116"
     },
     "per_route_allowed_failures": {
       "light": {},
