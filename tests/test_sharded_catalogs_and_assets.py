@@ -978,12 +978,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         lobby_deferred_gz_bytes = len(
             gzip.compress(lobby_deferred_min_css.encode("utf-8"), compresslevel=9)
         )
-        # Lobby deferred CSS budget (raw cap raised from 18,000 B to 18,500 B for
-        # high-contrast amber .fa-daily-strip-cta[data-cta-mode='resume'] styles in PR #970)
+        # Lobby deferred CSS budget (includes extracted pre-hydration leaderboard-shell.css
+        # so #fa-daily-leaderboard-section renders styled before lazy leaderboard.js hydrates)
         self.assertLessEqual(
             lobby_deferred_raw_bytes,
-            18500,
-            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,500 B budget: {lobby_deferred_raw_bytes} B",
+            18000,
+            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,000 B budget: {lobby_deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             lobby_deferred_gz_bytes,
@@ -1201,7 +1201,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             ".htp-cd{",
             "#fa-settings-modal{",
             "#fa-challenge-banner{",
-            ".fa-lb-card{",
+            ".fa-lb-modal-panel{",
             "#fa-post-game-bar{",
             "#fa-reopen-modal-btn{",
         ):
@@ -1242,6 +1242,40 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             all_chunks_text,
             "Stats modal lazy chunk under games/chunks/ missing base .fa-streak-risk-banner{",
         )
+        # Static leaderboard shell rules live in leaderboard-shell.css and are bundled into both
+        # games/footy-lobby-deferred.min.css (pre-hydration lobby shell) and lazy leaderboard chunk
+        # (self-contained game-page modals), while staying absent from critical/shared/gameplay CSS.
+        for lb_shell_selector in (
+            ".fa-lb-card{",
+            ".fa-lb-title{",
+            ".fa-lb-tab.is-active{",
+            ".fa-lb-scope-pill{",
+        ):
+            self.assertNotIn(
+                lb_shell_selector,
+                min_css,
+                f"Leaderboard shell selector {lb_shell_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                lb_shell_selector,
+                deferred_min_css,
+                f"Leaderboard shell selector {lb_shell_selector} must not enter shared games/footy-ui-deferred.min.css",
+            )
+            self.assertNotIn(
+                lb_shell_selector,
+                gameplay_deferred_min_css,
+                f"Leaderboard shell selector {lb_shell_selector} must not leak into games/footy-gameplay-deferred.min.css",
+            )
+            self.assertIn(
+                lb_shell_selector,
+                lobby_deferred_min_css,
+                f"Leaderboard shell selector {lb_shell_selector} missing from games/footy-lobby-deferred.min.css",
+            )
+            self.assertIn(
+                lb_shell_selector,
+                all_chunks_text,
+                f"Leaderboard shell selector {lb_shell_selector} missing from lazy chunks under games/chunks/",
+            )
 
         # Shared modals.css and lazy-tokens.css rules must be emitted once in a single deduplicated chunk
         for shared_modal_token in (

@@ -425,8 +425,10 @@
         root.setAttribute?.('data-contrast', n.contrast);
         root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
         let meta = document.querySelector?.('meta[name="theme-color"]');
-        if (!meta && document.head && document.createElement)
-          document.head.appendChild((meta = $el('meta'))).name = 'theme-color';
+        if (!meta && document.head && document.createElement) {
+          (meta = $el('meta')).name = 'theme-color';
+          document.head.appendChild(meta);
+        }
         meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
       }
       [

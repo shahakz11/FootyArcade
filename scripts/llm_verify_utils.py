@@ -6,6 +6,7 @@ and Anyone But CSV update utilities used by verify_anyone_but_llm.py,
 verify_this_and_that_llm.py, and verify_daily_puzzles.py.
 """
 
+import argparse
 import csv
 import json
 import logging
@@ -1668,3 +1669,204 @@ def apply_csv_update_with_tier1_rollback(
         return False, result, new_errors
 
     return True, result, []
+
+
+_DEFAULT_VERIFIER_RATE_LIMITER = ProviderRateLimiter()
+_DEFAULT_VERIFIER_MODEL_HEALTH = ModelHealthTracker()
+
+
+def cross_examine_pool_with_ai(*args, **kwargs):
+    """Lazily forwards to scripts.verify_daily_puzzles.cross_examine_pool_with_ai."""
+    from scripts.verify_daily_puzzles import cross_examine_pool_with_ai as _cross_examine
+
+    return _cross_examine(*args, **kwargs)
+
+
+def call_gemini_with_defaults(
+    system_prompt,
+    user_prompt,
+    use_search=True,
+    api_key=None,
+    rate_limiter=None,
+    health_tracker=None,
+    non_retryable_codes=None,
+    models=None,
+    *,
+    call_fn=None,
+    wrap_list_key=None,
+):
+    """Calls Gemini with shared verifier rate-limiter, health-tracker, and retry defaults."""
+    fn = call_gemini if call_fn is None else call_fn
+    kwargs = {
+        "use_search": use_search,
+        "api_key": api_key,
+        "models": models,
+        "rate_limiter": _DEFAULT_VERIFIER_RATE_LIMITER if rate_limiter is None else rate_limiter,
+        "health_tracker": (
+            _DEFAULT_VERIFIER_MODEL_HEALTH if health_tracker is None else health_tracker
+        ),
+        "non_retryable_codes": (
+            NON_RETRYABLE_HTTP_CODES if non_retryable_codes is None else non_retryable_codes
+        ),
+    }
+    if wrap_list_key is not None:
+        kwargs["wrap_list_key"] = wrap_list_key
+    return fn(system_prompt, user_prompt, **kwargs)
+
+
+def build_catalog_lookup(catalog, load_catalog_fn=None):
+    """Normalizes a catalog dict/list into a ranked lookup, loading defaults when None."""
+    if catalog is None:
+        return (load_all_players_catalog if load_catalog_fn is None else load_catalog_fn)()
+    return build_player_catalog_lookup(catalog)
+
+
+def apply_verified_csv_fix(
+    csv_path,
+    game_id,
+    puzzle_num,
+    update_fn,
+    *,
+    dry_run=False,
+    audit_fn=None,
+    target_label=None,
+    items=None,
+    committed_prefix="🔧 Auto-fixed! Added",
+    target_prep="to",
+    unchanged_msg=None,
+):
+    """Coordinates dry-run simulation or Tier 1 rollback-guarded CSV updates."""
+    label = target_label or f"puzzle #{puzzle_num}"
+    if dry_run:
+        res = update_fn(True)
+        updated = res[0] if isinstance(res, tuple) and res else bool(res)
+        added = res[1] if isinstance(res, tuple) and len(res) > 1 else items
+        if updated:
+            print(f"  [DRY-RUN] Would add {added} {target_prep} {label} in {csv_path}")
+        return False, res, []
+
+    committed, apply_res, rollback_errors = apply_csv_update_with_tier1_rollback(
+        csv_path,
+        game_id,
+        int(puzzle_num),
+        lambda: update_fn(False),
+        dry_run=False,
+        audit_fn=audit_fn,
+    )
+    if rollback_errors:
+        print(
+            f"  ↩️  Rolled back CSV update for {label} due to Tier 1 validation error(s): "
+            f"{rollback_errors}"
+        )
+    elif committed:
+        added = apply_res[1] if isinstance(apply_res, tuple) and len(apply_res) > 1 else items
+        print(f"  {committed_prefix} {added} {target_prep} {label} in {csv_path}")
+    elif unchanged_msg:
+        print(f"  {unchanged_msg}")
+    return committed, apply_res, rollback_errors
+
+
+def build_verifier_arg_parser(description, default_csv, *, csv_help, fix_help):
+    """Builds the shared six-flag CLI argument parser for standalone LLM puzzle verifiers."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)"
+    )
+    parser.add_argument("--limit", type=int, default=None, help="Limit number of puzzles to verify")
+    parser.add_argument("--fix", action="store_true", help=fix_help)
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Simulate fixes without modifying CSV or reports"
+    )
+    parser.add_argument("--csv", default=default_csv, help=csv_help)
+    parser.add_argument(
+        "--report-sheet",
+        action="store_true",
+        default=False,
+        help="Also post queued review candidates to Google Sheets webhook",
+    )
+    return parser
+
+
+def run_verifier_cli(
+    *,
+    description,
+    default_csv,
+    verify_fn,
+    get_api_key_fn=None,
+    preload_catalog_fn=None,
+    csv_help="Path to puzzle games CSV",
+    fix_help="Auto-populate 2-model-confirmed missing players into CSV with Tier 1 rollback guard",
+    puzzle_header_fn=None,
+    exit_on_false=True,
+    argv=None,
+):
+    """Runs the shared standalone LLM puzzle verifier CLI loop and exit-code policy."""
+    args = build_verifier_arg_parser(
+        description, default_csv, csv_help=csv_help, fix_help=fix_help
+    ).parse_args(argv)
+    api_key = (get_gemini_api_key if get_api_key_fn is None else get_api_key_fn)()
+    if not api_key:
+        print("❌ Error: GEMINI_API_KEY is not configured in environment or config.json.")
+        sys.exit(1)
+
+    print("🔑 GEMINI_API_KEY successfully authenticated.")
+    catalog = None
+    if preload_catalog_fn is not None:
+        print("📚 Loading player catalog whitelist...")
+        catalog = preload_catalog_fn()
+        print(f"✅ Loaded {len(catalog):,} entries into whitelist.")
+
+    puzzles = [args.puzzle] if args.puzzle else list(range(1, (args.limit or 3) + 1))
+    health_tracker, rate_limiter = ModelHealthTracker(), ProviderRateLimiter()
+    failed, unconfirmed = [], []
+
+    for puzzle_num in puzzles:
+        if puzzle_header_fn is not None:
+            puzzle_header_fn(puzzle_num)
+        call_kwargs = {
+            "fix": args.fix,
+            "dry_run": args.dry_run,
+            "api_key": api_key,
+            "csv_path": args.csv,
+            "report_sheet": args.report_sheet,
+            "health_tracker": health_tracker,
+            "rate_limiter": rate_limiter,
+        }
+        if preload_catalog_fn is not None:
+            call_kwargs["catalog"] = catalog
+        result = verify_fn(puzzle_num, **call_kwargs)
+        if exit_on_false:
+            if not result:
+                failed.append(puzzle_num)
+        else:
+            status, missing, model_used = result
+            if status == "error":
+                failed.append(puzzle_num)
+                print(f"  ⚠️  AI Verification error/skipped: {model_used}")
+            elif status == "unconfirmed":
+                unconfirmed.append(puzzle_num)
+                print(f"  ⚠️  2-model consensus not reached ({model_used}); CSV unchanged.")
+            elif not missing:
+                print(f"  ✅ Perfect! Model {model_used} found 0 missing qualifying players.")
+            else:
+                print(
+                    f"  ⚠️  Model {model_used} found {len(missing)} missing qualifying player(s): {missing}"
+                )
+
+    if failed:
+        if exit_on_false:
+            print(f"\n❌ Verification failed for {len(failed)}/{len(puzzles)} puzzle(s): {failed}")
+        else:
+            print(
+                f"\n❌ AI verification failed for {len(failed)}/{len(puzzles)} puzzle(s) "
+                f"(unconfirmed: {len(unconfirmed)}): {failed}"
+            )
+        sys.exit(1)
+
+    if unconfirmed:
+        print(
+            f"\n⚠️  Verification run complete with {len(unconfirmed)} unconfirmed puzzle(s): "
+            f"{unconfirmed}"
+        )
+    else:
+        print("\n✅ Verification run complete.")
