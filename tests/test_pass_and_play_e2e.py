@@ -104,9 +104,13 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
 
     def test_pass_and_play_hint_limit_and_reveal_turn_pass(self) -> None:
         """Pass & Play enforces 1 hint per player per round and passes turn on reveal."""
+        # Use reduced_motion="reduce" so dropdown.js ensureInputVisible() scrolls
+        # synchronously on match-start #guess-input focus instead of running a smooth-scroll
+        # animation that can shift #hint-btn between mousedown and mouseup on busy CI.
         context, page, guard = create_isolated_page(
             self.browser,
             viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
         )
         try:
             context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
