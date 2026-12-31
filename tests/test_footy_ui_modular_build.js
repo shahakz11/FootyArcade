@@ -106,6 +106,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
   'settings.css',
   'challenge.css',
   'leaderboard.css',
+  'shortcuts.css',
 ];
 
 const EXPECTED_CSS_PARTIALS = [
