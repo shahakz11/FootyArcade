@@ -542,6 +542,17 @@
     transform: none !important;
   }
 }
+div.fa-standings-stats {
+  width: 100%;
+  min-width: 0;
+}
+div.fa-standings-stats > div {
+  min-width: 0;
+}
+div.fa-standings-stats > div > span:last-child {
+  display: block;
+  overflow-wrap: break-word;
+}
 @media (max-width: 400px) {
   div.fa-standings-stats {
     display: grid;
