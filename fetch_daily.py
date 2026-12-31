@@ -122,7 +122,7 @@ ES_OUTPUT_DIR = os.path.join("es", "games")
 PT_OUTPUT_DIR = os.path.join("pt", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "202"
+ASSET_VERSION = "203"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 CATALOG_SCHEMA_VERSION = 1
@@ -1362,6 +1362,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
                 <div class="fa-lb-tabs" role="tablist" aria-label="Período da classificação">
                     <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active min-h-[44px] min-w-[44px]" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Diária</button>
                     <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="weekly">Semanal</button>
+                    <button id="fa-lb-tab-h2h" type="button" class="fa-lb-tab hidden min-h-[44px] min-w-[44px]" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="h2h" hidden>Confrontos</button>
                 </div>
             </div>
             <nav id="fa-lb-scope-bar" class="fa-lb-scope-bar" aria-label="Seletor de liga">

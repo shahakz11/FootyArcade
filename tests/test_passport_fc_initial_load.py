@@ -168,7 +168,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         for caller_sig in (
             "function initUI()",
             "function handleVarApproved(matched, res, expectedStep)",
-            "function restoreInProgressState()",
+            "onRestoreInProgress: (saved) =>",
         ):
             caller_body = _extract_function_body(content, caller_sig)
             self.assertIsNotNone(caller_body, f"{label} missing {caller_sig}")
