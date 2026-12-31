@@ -346,6 +346,29 @@ FootyUI.bootGamePermalink(
       // Pass & Play Trigger & Deep Link
       FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
 
+      // Keyboard shortcut 'h' triggers focused or next available slot hint button
+      FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
+        onHint: () => {
+          if (gameOver) return false;
+          const active = document.activeElement;
+          if (
+            active &&
+            active.classList?.contains('slot-hint-btn') &&
+            !active.disabled &&
+            !active.classList.contains('hidden')
+          ) {
+            active.click();
+            return true;
+          }
+          const nextBtn = Array.from(
+            document.querySelectorAll('#lineup-boards-container .slot-hint-btn')
+          ).find((btn) => !btn.disabled && !btn.classList.contains('hidden'));
+          if (!nextBtn) return false;
+          nextBtn.click();
+          return true;
+        },
+      });
+
       // Suggestions Component
       if (typeof FootyUI.renderGameSuggestions === 'function') {
         FootyUI.renderGameSuggestions('fa-game-suggestions', GAME_ID);
