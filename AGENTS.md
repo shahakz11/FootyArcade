@@ -287,6 +287,23 @@ Notes:
 - Running `npm test` (`python3 -m unittest discover tests`) locally without `FAIL_ON_SKIP=1` preserves existing `skipTest` / `skipUnless` fallbacks in minimal environments without Playwright, Pillow, or `axe-core`.
 - `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-shard` (aggregated directly by `ci-gate`) and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
 
+### Push Reminders Worker (`workers/push-reminders`) Validation (`.github/workflows/deploy_push_worker.yml`)
+
+`.github/workflows/deploy_push_worker.yml` runs a non-privileged `validate` job on `pull_request` (and before every `push` to `main` or `workflow_dispatch` deploy) using the lockfile-pinned `wrangler` in `workers/push-reminders/package.json` (`workers/push-reminders/package-lock.json`). Default deploys route to `workers.dev` (`workers_dev = true`), while optional custom-domain deploys to `push.playmaker.best` use `--env custom_domain` (enabled via repository variable `PUSH_WORKER_USE_CUSTOM_DOMAIN=true` once `playmaker.best` is onboarded to Cloudflare DNS).
+
+Run the exact push worker validation and dry-run commands locally:
+
+```bash
+node tests/test_web_push_reminders.js
+cd workers/push-reminders
+npm ci --no-audit --no-fund
+npm run check:deploy
+npm run lint:migrations
+npm run migrate:local
+npm run dry-run
+./node_modules/.bin/wrangler deploy --dry-run --env custom_domain
+```
+
 ## Python Dependencies & Workflow Validation
 
 - **Python version**: `.python-version` (`3.13`) is the single source of truth for all GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/workflows/daily_puzzle_ai_audit.yml`, `.github/workflows/league_pack_ai_audit.yml`, `.github/workflows/daily_shorts_reels.yml`, `.github/workflows/auto_reply_comments.yml`, `.github/workflows/lint.yml`, `.github/workflows/weekly_fixtures_sync.yml`, `.github/workflows/sync_approved_overrides.yml`, `.github/workflows/sync_branch_protection.yml`, `.github/workflows/sync_cronjob_org.yml`, `.github/workflows/weekly_outreach_discovery.yml`, `.github/workflows/daily_outreach_attribution_rollup.yml`, `.github/workflows/fetch_footballer_broll.yml`, and `.github/workflows/ops_watchdog.yml`).
@@ -310,13 +327,14 @@ pip-compile --output-file=requirements.txt requirements.in
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
 - **Automated dependency updates (`.github/dependabot.yml`)**:
-  - Dependabot monitors five ecosystems on a weekly schedule (`open-pull-requests-limit: 5` per entry):
+  - Dependabot monitors six ecosystems/directories on a weekly schedule (`open-pull-requests-limit: 5` per entry):
     - `github-actions` at `/` (GitHub Actions workflow pins)
     - `npm` at `/` (`package.json` and `package-lock.json`)
     - `npm` at `/video_engine` (`video_engine/package.json` and `video_engine/package-lock.json`)
+    - `npm` at `/workers/push-reminders` (`workers/push-reminders/package.json` and `workers/push-reminders/package-lock.json`)
     - `pip` at `/` (`requirements.in` and the `pip-compile` lockfile `requirements.txt`)
     - `pre-commit` at `/` (`.pre-commit-config.yaml` remote hook repositories)
-  - All `npm`, `pip`, and `pre-commit` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all five ecosystem/directory entries remain configured.
+  - All `npm`, `pip`, and `pre-commit` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all six ecosystem/directory entries remain configured.
 
 - **Validating GitHub Actions workflow, Dependabot YAML, and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
 
