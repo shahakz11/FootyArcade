@@ -4,13 +4,16 @@ Remote Streamable HTTP MCP service built for **Stitch Loop** (`MCP_REMOTE`), exp
 
 - **`/youtube/mcp`** (`youtube-video-intel`): Search competitor YouTube Shorts, inspect competitor channels, list Playmaker's own videos, fetch comments & transcripts, and **visually watch** any YouTube video via Gemini (`gemini-helium`).
 - **`/instagram/mcp`** (`instagram-video-intel`): List Playmaker's own Reels with Meta Graph API insights (`views`/`plays`, `reach`, `saved`, `shares`, avg watch time), read Reel comments, inspect public competitor Business/Creator accounts via Meta Business Discovery, and **visually watch** Reels via Gemini (`gemini-helium`).
-- **`/health`**: Unauthenticated health & configuration status check (never exposes secrets).
+- **`/health`**: Unauthenticated liveness health check (`{"ok": true}`).
 
 ## Environment Variables
 
 | Variable | Required For | Description |
 | --- | --- | --- |
-| `MCP_AUTH_TOKEN` | Security (recommended) | Shared Bearer / `X-API-Key` token required on `/youtube/mcp` and `/instagram/mcp`. |
+| `MCP_AUTH_TOKEN` | **Required** | Shared Bearer / `X-API-Key` token required on `/youtube/mcp` and `/instagram/mcp`. Server fails closed on startup and requests if unset unless `ALLOW_INSECURE_LOCAL_DEV=true` with `HOST=127.0.0.1` or `::1`. |
+| `MCP_MAX_BODY_BYTES` | Optional | Maximum JSON-RPC POST body size in bytes (default `1048576` / 1 MiB, clamped between 1 KiB and 5 MiB). Oversized requests fail with HTTP `413`. |
+| `HOST` | Optional | Bind host for the HTTP server (default `0.0.0.0`). |
+| `ALLOW_INSECURE_LOCAL_DEV` | Local dev only | Set to `true` together with loopback `HOST=127.0.0.1` or `::1` to explicitly allow starting without `MCP_AUTH_TOKEN`. |
 | `GEMINI_API_KEY` | Multimodal video watching | Google AI Studio / Gemini API key for `watch_youtube_video` and `watch_instagram_reel` (`gemini-helium`). |
 | `YOUTUBE_API_KEY` | YouTube MCP | YouTube Data API v3 key (search, channels, video stats, comments). |
 | `YOUTUBE_CHANNEL_ID` | `list_my_youtube_videos` | Playmaker's YouTube channel ID (`UC...`) or `@handle`. |
@@ -24,7 +27,7 @@ Remote Streamable HTTP MCP service built for **Stitch Loop** (`MCP_REMOTE`), exp
 cd mcp_servers/social_video_mcp
 npm install
 node --test test_mcp_server.mjs
-npm start
+MCP_AUTH_TOKEN="local-dev-token" npm start
 ```
 
 ## Sync Connections & Skills to Stitch Loop
