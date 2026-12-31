@@ -4004,8 +4004,88 @@ function runTests() {
     assert.strictEqual(afterDoPostEval.totalDispatched, 0);
     assert.strictEqual(afterDoPostEval.windowMode, 'rolling_days');
 
+    // 26d: Authenticated doPost bounce_circuit_breaker_status is strictly read-only
+    //      (zero Script Property writes, even when an expired cooldown property is present)
+    const unauthStatus = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              token: 'wrong-token',
+              action: 'bounce_circuit_breaker_status',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(unauthStatus.status, 'unauthorized');
+
+    const getStatusResp = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { token: VALID_TOKEN, action: 'bounce_circuit_breaker_status' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(getStatusResp.status, 'unauthorized');
+
+    // Seed an expired cooldown timestamp and spy on Script Properties writes
+    const props = sandbox.PropertiesService.getScriptProperties();
+    const expiredCooldownIso = '2026-12-28T00:00:00.000Z';
+    props.setProperty('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL', expiredCooldownIso);
+    const propWrites = [];
+    const origSetProp = props.setProperty;
+    const origDeleteProp = props.deleteProperty;
+    props.setProperty = (k, v) => {
+      propWrites.push({ op: 'set', key: k, value: v });
+      return origSetProp(k, v);
+    };
+    props.deleteProperty = (k) => {
+      propWrites.push({ op: 'delete', key: k });
+      return origDeleteProp(k);
+    };
+
+    try {
+      const statusPost = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                token: VALID_TOKEN,
+                action: 'bounce_circuit_breaker_status',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(statusPost.status, 'ok');
+      assert.strictEqual(statusPost.action, 'bounce_circuit_breaker_status');
+      assert.ok(statusPost.circuitBreaker && typeof statusPost.circuitBreaker === 'object');
+      assert.deepStrictEqual(statusPost.result, statusPost.circuitBreaker);
+      assert.strictEqual(statusPost.circuitBreaker.tripped, false);
+      assert.strictEqual(statusPost.circuitBreaker.reason, 'ok');
+      assert.strictEqual(statusPost.circuitBreaker.bounceRatePct, 0);
+      assert.strictEqual(statusPost.circuitBreaker.bouncedCount, 0);
+      assert.strictEqual(statusPost.circuitBreaker.totalDispatched, 0);
+      assert.strictEqual(statusPost.circuitBreaker.windowFloorIso, '2026-12-29T14:00:00.000Z');
+      assert.strictEqual(statusPost.circuitBreaker.cooldownUntil, null);
+      assert.strictEqual(
+        propWrites.length,
+        0,
+        'bounce_circuit_breaker_status must perform zero Script Property writes'
+      );
+      assert.strictEqual(
+        getProp('OUTREACH_BOUNCE_BREAKER_COOLDOWN_UNTIL'),
+        expiredCooldownIso,
+        'Read-only status check must not delete expired cooldown property'
+      );
+    } finally {
+      props.setProperty = origSetProp;
+      props.deleteProperty = origDeleteProp;
+    }
+
     console.log(
-      '  ✓ Bounce window reset watermark, untimestamped-row suppression, post-reset re-trip, and doPost clear_bounce_circuit_breaker verified'
+      '  ✓ Bounce window reset watermark, untimestamped-row suppression, post-reset re-trip, and doPost bounce_circuit_breaker_status / clear_bounce_circuit_breaker verified'
     );
   }
 
