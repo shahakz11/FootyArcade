@@ -45,6 +45,7 @@ import {
   renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
 import { getReminderPrefs } from './reminders.js';
+import { getChallengeName, setChallengeName } from './challenge-codec.js';
 
 const OPEN_ANSWER_RARITY_MODES = new Set([
   'passport_fc',
@@ -2754,18 +2755,14 @@ export function FootyModal(cfg, facade) {
         placeInSecondaryDrawer(nameWrap);
         const nameInput = qId(nameWrap, 'fa-challenge-name-input');
         if (nameInput) {
-          const syncApi = window.FootyUI?._challengeApi;
-          try {
-            nameInput.value = syncApi
-              ? syncApi.getChallengeName()
-              : (localStorage.getItem('fa_challenge_name') || '').slice(0, 16);
-          } catch (_) {
-            nameInput.value = '';
+          nameInput.value = getChallengeName();
+          const syncName = () => setChallengeName(nameInput.value);
+          if (typeof nameInput.addEventListener === 'function') {
+            nameInput.addEventListener('input', syncName);
+            nameInput.addEventListener('change', syncName);
+          } else {
+            nameInput.oninput = nameInput.onchange = syncName;
           }
-          const syncName = () =>
-            (window.FootyUI?._challengeApi || window.FootyUI)?.setChallengeName?.(nameInput.value);
-          nameInput.oninput = nameInput.onchange = syncName;
-          nameInput.addEventListener?.('input', syncName);
         }
       }
     }
