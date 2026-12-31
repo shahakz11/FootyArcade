@@ -303,6 +303,30 @@ FootyUI.bootGamePermalink(
 
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
       FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
+
+      // Keyboard shortcut 'h' triggers focused or next available card hint button
+      FootyUI?.FootyShortcuts?.registerModeShortcuts?.({
+        onHint: () => {
+          if (gameOver) return false;
+          const active = document.activeElement;
+          if (
+            active &&
+            typeof active.id === 'string' &&
+            active.id.startsWith('btn-hint-') &&
+            !active.disabled &&
+            !active.classList?.contains('hidden')
+          ) {
+            active.click();
+            return true;
+          }
+          const nextBtn = Array.from(document.querySelectorAll('button[id^="btn-hint-"]')).find(
+            (btn) => !btn.disabled && !btn.classList.contains('hidden')
+          );
+          if (!nextBtn) return false;
+          nextBtn.click();
+          return true;
+        },
+      });
       FootyEngineKit.bindGuessEnter({
         mode: 'submit-when-hidden',
         preventDefault: false,

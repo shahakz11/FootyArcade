@@ -83,6 +83,7 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'suggestions.css',
   'rollover-banner.css',
   'support-status.css',
+  'shortcuts.css',
 ];
 
 const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];

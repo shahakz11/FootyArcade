@@ -37,6 +37,7 @@ import {
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyCatalog } from './catalog.js';
 import { FootyAnnouncer, showGuessError } from './accessibility.js';
+import { FootyShortcuts } from './shortcuts.js';
 import { moveFocusSafely, preserveFocusOnRemoval } from './focus-handoff.js';
 import { notifyLoadError } from './notifications.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
@@ -245,6 +246,7 @@ bootstrapFootyRuntime(
     reportCatalogError,
     FootyLives,
     FootyModal,
+    FootyShortcuts,
     createSolveTimer,
     FootyWrongGuesses,
     buildBackInTimeLinks,
@@ -407,6 +409,7 @@ bootstrapFootyRuntime(
       _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))
     );
     mountSettingsTrigger();
+    FootyShortcuts.init();
     bootLazyModules([
       [loadHeaderOverflow, (m) => m._mo()],
       [loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()],

@@ -645,4 +645,223 @@
   color: var(--fa-error-banner-text);
 }
 
+/* src/footy-ui/css/shortcuts.css */
+#fa-shortcuts-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--fa-z-modal, 100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fa-modal-in 0.2s ease-out;
+  overflow-y: auto;
+}
+#fa-shortcuts-modal.hidden {
+  display: none !important;
+}
+.fa-shortcuts-card {
+  width: 100%;
+  max-width: 28.75rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border-radius: 0.875rem;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-card-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.55);
+  color: var(--fa-text-primary);
+}
+.fa-shortcuts-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.5rem 1.5rem 1rem;
+}
+.fa-shortcuts-title {
+  margin: 0;
+  font-family: var(--fa-font-display, "Barlow Condensed", sans-serif);
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-style: italic;
+  font-weight: 800;
+  color: var(--fa-text-strong);
+}
+.fa-shortcuts-subtitle {
+  margin: 0.375rem 0 0;
+  font-family: var(--fa-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-shortcuts-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem;
+  margin: -0.5rem -0.5rem 0 0;
+  border-radius: 0.5rem;
+  border: none;
+  background: transparent;
+  color: var(--fa-text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+.fa-shortcuts-close-btn:hover {
+  color: var(--fa-text-strong);
+  background: var(--fa-surface-subtle-hover-bg);
+}
+.fa-shortcuts-close-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 16, 185, 129));
+  outline-offset: 2px;
+}
+.fa-shortcuts-divider {
+  border-bottom: 1px solid var(--fa-border-subtle);
+  margin: 0 1.5rem;
+}
+.fa-shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 1.5rem;
+}
+.fa-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--fa-border-subtle);
+}
+.fa-shortcuts-row:last-child {
+  border-bottom: none;
+}
+.fa-shortcuts-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fa-text-strong);
+}
+.fa-shortcuts-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+.fa-kbd-sep {
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  color: var(--fa-text-muted);
+}
+.fa-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--fa-border-strong, var(--fa-border-default));
+  background: var(--fa-surface-input-bg, #f1f5f9);
+  color: var(--fa-text-strong);
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 0 0 rgba(15, 23, 42, 0.14);
+  user-select: none;
+}
+.fa-kbd--sm {
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.35rem;
+  font-size: 0.6875rem;
+  box-shadow: 0 1px 0 0 rgba(15, 23, 42, 0.12);
+}
+.fa-shortcuts-footer-note {
+  padding: 0.9rem 1.5rem 1.1rem;
+  border-top: 1px solid var(--fa-border-subtle);
+  background: var(--fa-surface-subtle-hover-bg);
+  text-align: center;
+}
+.fa-shortcuts-footer-note p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--fa-text-muted);
+}
+.fa-shortcuts-footer-btn {
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-border-subtle);
+  background: transparent;
+  color: var(--fa-text-muted);
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.fa-shortcuts-footer-btn:hover {
+  color: var(--fa-text-strong);
+  border-color: var(--fa-border-default);
+  background: var(--fa-surface-subtle-hover-bg);
+}
+.fa-shortcuts-footer-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 16, 185, 129));
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .fa-shortcuts-footer-btn {
+    display: none !important;
+  }
+}
+:root[data-theme=dark] .fa-shortcuts-card {
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.72);
+}
+:root[data-theme=dark] .fa-kbd {
+  background: var(--fa-surface-input-bg, #0b0f0e);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--fa-text-strong);
+  box-shadow: 0 2px 0 0 rgba(255, 255, 255, 0.14);
+}
+:root[data-theme=dark] .fa-kbd--sm {
+  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+:root[data-theme=dark] .fa-shortcuts-footer-note {
+  background: rgba(11, 15, 14, 0.45);
+}
+:root[data-contrast=high] .fa-shortcuts-card {
+  border-width: 2px;
+  border-color: var(--fa-border-strong);
+}
+:root[data-contrast=high] .fa-kbd {
+  border-width: 2px;
+  border-color: var(--fa-text-strong);
+  box-shadow: none;
+}
+:root[data-contrast=high] .fa-shortcuts-footer-btn {
+  border-color: var(--fa-border-strong);
+  color: var(--fa-text-strong);
+}
+
 /* src/footy-ui/css/deferred.css */
