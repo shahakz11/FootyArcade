@@ -1315,35 +1315,37 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
         </section>
 
         <!-- Arcade Standings -->
-        <section class="glass-card rounded-2xl p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 border-primary-container/10">
-            <div class="space-y-3 text-center md:text-left">
-                <h2 class="font-headline text-2xl text-accent uppercase italic">DESEMPENHO NO ARCADE</h2>
-                <p class="font-body text-on-surface-variant max-w-md">Suas sequências e resultados ficam salvos localmente e com privacidade no navegador. Jogue todos os dias para aumentar sua sequência.</p>
-                <div class="pt-1">
-                    <button id="lobby-stats-btn" type="button" data-action="open-lobby-stats" class="fa-standings-stats-btn inline-flex items-center min-h-[44px] gap-2 px-4 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer">
+        <section class="glass-card rounded-2xl p-6 md:p-8 flex flex-col gap-6 border-primary-container/10">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="space-y-2 text-center md:text-left">
+                    <h2 class="font-headline text-2xl text-accent uppercase italic">DESEMPENHO NO ARCADE</h2>
+                    <p class="font-body text-on-surface-variant max-w-md">Suas sequências e resultados ficam salvos localmente e com privacidade no navegador. Jogue todos os dias para aumentar sua sequência.</p>
+                </div>
+                <div class="flex justify-center md:justify-end shrink-0">
+                    <button id="lobby-stats-btn" type="button" data-action="open-lobby-stats" class="fa-standings-stats-btn inline-flex items-center min-h-[44px] gap-2 px-4 py-2 rounded-xl border border-accent/40 bg-accent/10 text-accent hover:bg-accent/20 font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
                         <span>Ver Estatísticas</span>
                     </button>
                 </div>
             </div>
-            <div class="fa-standings-stats fa-standings-stats-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 w-full md:w-auto">
-                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+            <div class="fa-standings-stats fa-standings-stats-5 w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-0 flex flex-col items-center justify-center">
                     <span id="global-played" class="block font-headline text-3xl text-accent">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Jogados</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-0 flex flex-col items-center justify-center">
                     <span id="global-wins" class="block font-headline text-3xl text-accent">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Vitórias</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-0 flex flex-col items-center justify-center">
                     <span id="global-arcade-streak" class="block font-headline text-3xl text-accent">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Sequência Atual</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-0 flex flex-col items-center justify-center">
                     <span id="global-best-arcade-streak" class="block font-headline text-3xl text-white">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Melhor Sequência</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px] col-span-2 sm:col-span-1">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-0 flex flex-col items-center justify-center col-span-2 sm:col-span-1">
                     <span id="global-streak" class="block font-headline text-3xl text-accent">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Melhor de Vitórias</span>
                 </div>
