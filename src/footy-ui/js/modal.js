@@ -2805,7 +2805,7 @@ export function FootyModal(cfg, facade) {
       emojiPreviewEl = $el('div');
       emojiPreviewEl.id = 'modal-emoji-preview';
       emojiPreviewEl.className =
-        'fa-modal-emoji-preview w-full py-2 px-3 bg-black/40 border border-white/10 rounded-xl text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
+        'fa-modal-emoji-preview w-full py-2 px-3 bg-black/40 border border-white/10 rounded-xl text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white transition-all';
     }
     if (emojiPreviewEl && modalCard) {
       emojiPreviewEl.classList?.add?.('fa-modal-emoji-preview');
@@ -2856,19 +2856,24 @@ export function FootyModal(cfg, facade) {
           'Cartão PNG Pronto: Abrir pré-visualização'
         )
       );
+      const emojiShareAria = _mPick(
+        lang,
+        'Share emoji result',
+        'Compartir resultado con emojis',
+        'Compartilhar resultado com emojis'
+      );
       const scoreBadge =
         opts.score !== undefined && opts.maxScore !== undefined
           ? `${opts.score}/${opts.maxScore}`
           : 'PNG';
-      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score" data-score="${escapeStatsHtml(scoreBadge)}"></span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span> <span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
-      emojiPreviewEl.title = _mPick(
-        lang,
-        'Click to share result',
-        'Clic para compartir resultado',
-        'Clique para compartilhar resultado'
-      );
-      emojiPreviewEl.onclick = () =>
-        window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
+      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><button type="button" class="fa-emoji-preview-share" aria-label="${escapeStatsHtml(emojiShareAria)}"><span class="whitespace-pre-line font-medium" aria-hidden="true">${emojiGrid}</span></button><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score" data-score="${escapeStatsHtml(scoreBadge)}"></span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span> <span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
+      emojiPreviewEl.onclick = null;
+      emojiPreviewEl.removeAttribute?.('title');
+      const emojiShareBtn = emojiPreviewEl.querySelector?.('.fa-emoji-preview-share');
+      if (emojiShareBtn) {
+        emojiShareBtn.onclick = () =>
+          window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
+      }
     }
 
     // Hide any stale inline PNG preview sheet on modal show
@@ -4277,7 +4282,6 @@ export function FootyModal(cfg, facade) {
     if (pngReadyBadgeBtn) {
       pngReadyBadgeBtn.onclick = (e) => {
         e?.preventDefault?.();
-        e?.stopPropagation?.();
         openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
       };
     }
