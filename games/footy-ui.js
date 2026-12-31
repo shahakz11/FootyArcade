@@ -36418,10 +36418,20 @@
               // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs
               // above the single-game share buttons so both stay above the fold on mobile.
               if (showSweepShareCtas) {
-                if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
+                if (
+                  actionZone.insertBefore &&
+                  shareActionRow &&
+                  shareActionRow.parentElement === actionZone
+                ) {
+                  actionZone.insertBefore(progressEl, shareActionRow);
+                  actionZone.insertBefore(ctaWrap, shareActionRow);
+                } else if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
                   actionZone.insertBefore(progressEl, ctaWrap);
                 }
               } else if (actionZone.appendChild) {
+                if (shareActionRow && shareActionRow.parentElement === actionZone) {
+                  actionZone.appendChild(ctaWrap);
+                }
                 actionZone.appendChild(progressEl);
               }
 

@@ -3904,12 +3904,19 @@ class TestResultModalShareCardAndDrawer(unittest.TestCase):
             ("390x844", MOBILE_VIEWPORT, 794, 780),
             ("320x568", NARROW_VIEWPORT, 550, 840),
         )
+        embedded_puzzle_date = _get_embedded_puzzle_utc_date(
+            "top_transfers", "games/top_transfers.html"
+        )
+        embedded_puzzle_clock_iso = f"{embedded_puzzle_date}T12:00:00Z"
         for route, game_id in routes:
             for vp_label, viewport, max_emoji_bottom, max_card_scroll_h in viewports:
                 with self.subTest(route=route, viewport=vp_label):
                     ctx = self.browser.new_context(viewport=viewport, service_workers="block")
+                    ctx.clock.install(time=embedded_puzzle_clock_iso)
                     ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        f"localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');"
+                        f"localStorage.setItem('footy_rules_seen_{game_id}', '1');"
                     )
                     try:
                         page, guard = open_guarded_page(ctx)

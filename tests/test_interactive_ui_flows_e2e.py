@@ -1839,13 +1839,15 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
                 page.locator("#fa-modal-secondary-summary").click()
                 arcade_row.wait_for(state="visible", timeout=5000)
+                action_box_after = action_zone.bounding_box()
                 arcade_box = arcade_row.bounding_box()
+                self.assertIsNotNone(action_box_after)
                 self.assertIsNotNone(arcade_box)
                 self.assertLessEqual(
-                    action_box["y"] + action_box["height"],
+                    action_box_after["y"] + action_box_after["height"],
                     arcade_box["y"] + 1,
                     f"{route}: #fa-modal-action-zone must sit strictly above #modal-arcade-streak-row "
-                    f"(action bottom={action_box['y'] + action_box['height']:.1f}, arcade top={arcade_box['y']:.1f})",
+                    f"(action bottom={action_box_after['y'] + action_box_after['height']:.1f}, arcade top={arcade_box['y']:.1f})",
                 )
 
                 self.assertEqual(

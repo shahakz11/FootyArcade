@@ -1296,7 +1296,7 @@ html[data-contrast='high'] .fa-png-preview-btn {
   gap: 0.65rem;
   padding: 0.65rem 0.75rem 0.75rem;
   border-top: 1px solid var(--fa-border-subtle, #e2e8f0);
-  background: var(--fa-surface-subtle-bg, #f8fafc);
+  background: transparent;
 }
 
 .fa-modal-quick-picks-drawer-wrap.hidden {
@@ -1313,7 +1313,7 @@ html[data-contrast='high'] .fa-png-preview-btn {
 }
 
 html[data-theme='dark'] .fa-modal-secondary-drawer {
-  background: var(--fa-surface-subtle-bg);
+  background: var(--fa-card-bg);
   border-color: var(--fa-border-default);
 }
 
