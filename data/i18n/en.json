@@ -1303,7 +1303,7 @@
     "shortcuts_action_submit": "Submit autocomplete pick",
     "shortcuts_action_toggle_help": "Toggle shortcuts guide",
     "shortcuts_close_aria": "Close keyboard shortcuts",
-    "shortcuts_footer_aria": "Press ? for keyboard shortcuts",
+    "shortcuts_footer_aria": "Press ? for shortcuts",
     "shortcuts_footer_note": "Shortcuts pause automatically while typing in an input.",
     "shortcuts_footer_prefix": "Press",
     "shortcuts_footer_suffix": "for shortcuts",

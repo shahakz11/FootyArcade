@@ -417,6 +417,7 @@ test('FootyShortcuts is exported on FootyUI and mounts idempotent desktop footer
   assert.ok(btn.classList.contains('hidden'), 'Footer cue should be hidden by default on mobile');
   assert.ok(btn.classList.contains('sm:inline-flex'), 'Footer cue should show on sm+ desktop');
   assert.ok(btn.innerHTML.includes('Press') && btn.innerHTML.includes('for shortcuts'));
+  assert.strictEqual(btn.getAttribute('aria-label'), 'Press ? for shortcuts');
 
   // Calling init again must not duplicate the footer button
   h.FootyShortcuts.init();
@@ -621,6 +622,7 @@ test('Spanish (ES) and Portuguese (PT) routes render localized modal and footer 
   assert.ok(
     esFooter.innerHTML.includes('Pulsa') && esFooter.innerHTML.includes('para ver los atajos')
   );
+  assert.strictEqual(esFooter.getAttribute('aria-label'), 'Pulsa ? para ver los atajos');
   es.FootyShortcuts.openModal();
   const esModal = es.document.getElementById('fa-shortcuts-modal');
   assert.ok(esModal.innerHTML.includes('Atajos de Teclado'));
@@ -634,6 +636,7 @@ test('Spanish (ES) and Portuguese (PT) routes render localized modal and footer 
   assert.ok(
     ptFooter.innerHTML.includes('Pressione') && ptFooter.innerHTML.includes('para atalhos')
   );
+  assert.strictEqual(ptFooter.getAttribute('aria-label'), 'Pressione ? para atalhos');
   pt.FootyShortcuts.openModal();
   const ptModal = pt.document.getElementById('fa-shortcuts-modal');
   assert.ok(ptModal.innerHTML.includes('Atalhos de Teclado'));

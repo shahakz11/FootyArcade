@@ -39931,11 +39931,11 @@
       btn.className = 'fa-shortcuts-footer-btn hidden sm:inline-flex';
       const prefix = uiT('shortcuts_footer_prefix', 'Press');
       const suffix = uiT('shortcuts_footer_suffix', 'for shortcuts');
-      const aria = uiT('shortcuts_footer_aria', 'Press ? for keyboard shortcuts');
+      const aria = uiT('shortcuts_footer_aria', 'Press ? for shortcuts');
       btn.setAttribute?.('aria-label', aria);
       btn.setAttribute?.('aria-haspopup', 'dialog');
       btn.setAttribute?.('aria-controls', SHORTCUTS_MODAL_ID);
-      btn.innerHTML = `<span>${escapeStatsHtml(prefix)}</span><kbd class="fa-kbd fa-kbd--sm" aria-hidden="true">?</kbd><span>${escapeStatsHtml(suffix)}</span>`;
+      btn.innerHTML = `<span>${escapeStatsHtml(prefix)}</span> <kbd class="fa-kbd fa-kbd--sm" aria-hidden="true">?</kbd> <span>${escapeStatsHtml(suffix)}</span>`;
       btn.addEventListener?.('click', () => openModal(btn));
 
       const linksRow = footer.querySelector?.('.fa-footer-links');

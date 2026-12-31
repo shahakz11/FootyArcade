@@ -1778,7 +1778,7 @@
     "shortcuts_action_submit": "Enviar seleção do preenchimento automático",
     "shortcuts_action_toggle_help": "Abrir ou fechar guia de atalhos",
     "shortcuts_close_aria": "Fechar atalhos de teclado",
-    "shortcuts_footer_aria": "Pressione ? para ver os atalhos de teclado",
+    "shortcuts_footer_aria": "Pressione ? para atalhos",
     "shortcuts_footer_note": "Os atalhos pausam automaticamente ao digitar em um campo.",
     "shortcuts_footer_prefix": "Pressione",
     "shortcuts_footer_suffix": "para atalhos",
