@@ -5592,9 +5592,29 @@
     });
   }
 
+  function resetTurnInputState() {
+    activeAdapter?.resetTurnInput?.();
+    if (typeof document === 'undefined') return;
+    const guessInput = document.getElementById('guess-input');
+    if (guessInput) {
+      if (typeof guessInput._faDropdown?.reset === 'function') {
+        guessInput._faDropdown.reset();
+      } else {
+        guessInput.value = '';
+        const list = document.getElementById('autocomplete-list');
+        if (list) list.classList?.add?.('hidden');
+        guessInput.setAttribute?.('aria-expanded', 'false');
+        guessInput.removeAttribute?.('aria-activedescendant');
+      }
+    }
+    const errEl = document.getElementById('error-message');
+    if (errEl) errEl.classList?.add?.('hidden');
+  }
+
   function onTurnAdvance(opts) {
     clearTurnTimer(false);
     if (!isActive() || matchState.ended) return null;
+    resetTurnInputState();
     const otherIdx = matchState.activeIndex === 0 ? 1 : 0;
     if (matchState.players[otherIdx].lives > 0) {
       matchState.activeIndex = otherIdx;
@@ -5642,6 +5662,7 @@
     if (matchState.ended) return getWinnerInfo();
     matchState.ended = true;
     clearTurnTimer(true);
+    resetTurnInputState();
     const reason = (info && info.reason) || 'completed';
 
     if (typeof activeAdapter?.revealAllRemaining === 'function') {

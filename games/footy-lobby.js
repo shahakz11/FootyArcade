@@ -602,7 +602,7 @@
     'chunk-X5PMZB7M.js',
     'chunk-ZPFE32AE.js',
     'daily-scorecard-share-XFBKX5WY.js',
-    'modal-MXIWO4LU.js',
+    'modal-CCTHBDNR.js',
     'onboarding-LY2LF3JO.js',
     'pwa-4V3N2DEO.js',
     'settings-BRR4KW6X.js',

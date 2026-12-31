@@ -1404,7 +1404,7 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
                 <div id="fa-lb-preview-status" class="fa-lb-status">
                     <p class="fa-lb-status-text">Carregando classificação...</p>
                 </div>
-                <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
+                <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap fa-scroll-region hidden" tabindex="0" role="region" aria-labelledby="fa-lb-title"></div>
             </div>
             <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
         </section>

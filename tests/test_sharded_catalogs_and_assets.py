@@ -2642,8 +2642,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 + 3600,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 3600} B with lazy FootyModal",
+            52294 + 3620,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 3620} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

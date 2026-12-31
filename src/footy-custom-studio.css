@@ -1,22 +1,25 @@
 /* Custom Puzzle Studio — Editorial Sports Light Theme + Dark Mode Parity */
 
 .cps-shell {
-  --cps-bg: #f8fafc;
-  --cps-surface: #ffffff;
-  --cps-surface-soft: #f1f5f9;
-  --cps-surface-elevated: #ffffff;
-  --cps-border: #e2e8f0;
-  --cps-border-strong: #cbd5e1;
-  --cps-text: #0f172a;
-  --cps-text-muted: #475569;
-  --cps-text-subtle: #64748b;
-  --cps-accent: #059669;
-  --cps-accent-strong: #047857;
-  --cps-accent-soft: rgba(16, 185, 129, 0.1);
-  --cps-accent-border: rgba(5, 150, 105, 0.32);
-  --cps-amber: #d97706;
-  --cps-danger: #dc2626;
-  --cps-danger-soft: rgba(220, 38, 38, 0.08);
+  --cps-bg: rgb(var(--fa-bg-rgb, 248, 250, 252));
+  --cps-surface: var(--fa-surface-bg, #ffffff);
+  --cps-surface-soft: rgb(var(--fa-surface-container-rgb, 241, 245, 249));
+  --cps-surface-elevated: var(--fa-surface-bg, #ffffff);
+  --cps-border: rgb(var(--fa-surface-high-rgb, 226, 232, 240));
+  --cps-border-strong: rgb(var(--fa-surface-highest-rgb, 203, 213, 225));
+  --cps-text: var(--fa-text-primary, #0f172a);
+  --cps-text-muted: var(--fa-text-muted, #475569);
+  --cps-text-subtle: var(--fa-text-muted, #475569);
+  --cps-accent: var(--fa-cta-start, #047857);
+  --cps-accent-hover: var(--fa-cta-end, #065f46);
+  --cps-on-accent: var(--fa-cta-text, #ffffff);
+  --cps-accent-strong: var(--fa-positive-text, #065f46);
+  --cps-accent-soft: var(--fa-badge-solved-bg, #ecfdf5);
+  --cps-accent-border: var(--fa-badge-solved-border, rgba(5, 150, 105, 0.4));
+  --cps-amber: var(--fa-accent-amber, #92400e);
+  --cps-danger: var(--fa-error-banner-text, #991b1b);
+  --cps-danger-soft: var(--fa-error-banner-bg, #fef2f2);
+  --cps-danger-border: var(--fa-error-banner-border, rgba(239, 68, 68, 0.4));
   --cps-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --cps-shadow-md: 0 10px 30px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
   color: var(--cps-text);
@@ -24,24 +27,40 @@
 
 html.dark .cps-shell,
 html[data-theme='dark'] .cps-shell {
-  --cps-bg: #0f172a;
-  --cps-surface: #1e293b;
-  --cps-surface-soft: #0f172a;
-  --cps-surface-elevated: #1e293b;
-  --cps-border: #334155;
-  --cps-border-strong: #475569;
-  --cps-text: #f8fafc;
-  --cps-text-muted: #cbd5e1;
-  --cps-text-subtle: #94a3b8;
-  --cps-accent: #10b981;
-  --cps-accent-strong: #34d399;
-  --cps-accent-soft: rgba(16, 185, 129, 0.14);
-  --cps-accent-border: rgba(16, 185, 129, 0.42);
-  --cps-amber: #f59e0b;
-  --cps-danger: #f87171;
-  --cps-danger-soft: rgba(248, 113, 113, 0.12);
+  --cps-bg: rgb(var(--fa-bg-rgb, 15, 23, 42));
+  --cps-surface: var(--fa-surface-bg, #1e293b);
+  --cps-surface-soft: rgb(var(--fa-surface-low-rgb, 15, 23, 42));
+  --cps-surface-elevated: var(--fa-surface-bg, #1e293b);
+  --cps-border: rgb(var(--fa-surface-high-rgb, 51, 65, 85));
+  --cps-border-strong: rgb(var(--fa-surface-highest-rgb, 71, 85, 105));
+  --cps-text: var(--fa-text-primary, #f8fafc);
+  --cps-text-muted: var(--fa-text-secondary, #cbd5e1);
+  --cps-text-subtle: var(--fa-text-muted, #b0becf);
+  --cps-accent: var(--fa-cta-start, #10b981);
+  --cps-accent-hover: var(--fa-cta-end, #059669);
+  --cps-on-accent: var(--fa-cta-text, #020617);
+  --cps-accent-strong: var(--fa-positive-text, #6ee7b7);
+  --cps-accent-soft: var(--fa-badge-solved-bg, rgba(16, 185, 129, 0.16));
+  --cps-accent-border: var(--fa-badge-solved-border, rgba(52, 211, 153, 0.45));
+  --cps-amber: var(--fa-accent-amber, #f59e0b);
+  --cps-danger: var(--fa-error-banner-text, #ffd6d6);
+  --cps-danger-soft: var(--fa-error-banner-bg, rgba(255, 77, 77, 0.12));
+  --cps-danger-border: var(--fa-error-banner-border, rgba(255, 77, 77, 0.4));
   --cps-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
   --cps-shadow-md: 0 14px 32px -12px rgba(0, 0, 0, 0.45);
+}
+
+html[data-contrast='high'] .cps-shell {
+  --cps-text-subtle: var(--fa-text-secondary, #334155);
+  --cps-accent-soft: var(--fa-badge-solved-bg, #fff7ed);
+  --cps-accent-border: var(--fa-badge-solved-border, rgba(194, 65, 12, 0.45));
+}
+
+html.dark[data-contrast='high'] .cps-shell,
+html[data-theme='dark'][data-contrast='high'] .cps-shell {
+  --cps-text-subtle: var(--fa-text-secondary, #cbd5e1);
+  --cps-accent-soft: var(--fa-badge-solved-bg, rgba(245, 121, 58, 0.18));
+  --cps-accent-border: var(--fa-badge-solved-border, rgba(245, 121, 58, 0.5));
 }
 
 /* Mode Selector Tabs */
@@ -113,7 +132,7 @@ html[data-theme='dark'] .cps-shell {
 .cps-mode-tab[aria-selected='true'] .cps-mode-icon {
   background: var(--cps-accent);
   border-color: var(--cps-accent);
-  color: #ffffff;
+  color: var(--cps-on-accent);
 }
 
 .cps-mode-meta {
@@ -233,7 +252,7 @@ html[data-theme='dark'] .cps-shell {
 
 .cps-chip-btn:hover {
   border-color: var(--cps-accent);
-  color: var(--cps-accent);
+  color: var(--cps-accent-strong);
 }
 
 .cps-chip-btn:focus-visible {
@@ -319,7 +338,7 @@ html[data-theme='dark'] .cps-shell {
 .cps-slot.is-verified .cps-slot-num {
   background: var(--cps-accent);
   border-color: var(--cps-accent);
-  color: #ffffff;
+  color: var(--cps-on-accent);
 }
 
 .cps-verified-badge {
@@ -428,9 +447,20 @@ html[data-theme='dark'] .cps-shell {
 }
 
 .cps-input:focus {
-  outline: none;
   border-color: var(--cps-accent);
   box-shadow: 0 0 0 3px var(--cps-accent-soft);
+}
+
+.cps-input:focus-visible {
+  outline: 2px solid var(--cps-accent);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .cps-input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 .cps-input-sm {
@@ -529,7 +559,7 @@ html[data-theme='dark'] .cps-shell {
 
 .cps-validation.is-error {
   background: var(--cps-danger-soft);
-  border: 1px solid rgba(220, 38, 38, 0.25);
+  border: 1px solid var(--cps-danger-border);
   color: var(--cps-danger);
 }
 
@@ -656,7 +686,7 @@ html[data-theme='dark'] .cps-shell {
 .cps-preview-row-num {
   font-size: 0.68rem;
   font-weight: 800;
-  color: var(--cps-accent);
+  color: var(--cps-accent-strong);
   min-width: 1.15rem;
 }
 
@@ -742,12 +772,12 @@ html[data-theme='dark'] .cps-shell {
   border-radius: 0.8rem;
   border: none;
   background: var(--cps-accent);
-  color: #ffffff;
+  color: var(--cps-on-accent);
   font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   cursor: pointer;
-  box-shadow: 0 8px 18px -6px rgba(5, 150, 105, 0.45);
+  box-shadow: 0 8px 18px -6px rgba(var(--fa-cta-rgb, 4, 120, 87), 0.35);
   transition:
     background-color 0.15s ease,
     transform 0.15s ease,
@@ -755,7 +785,7 @@ html[data-theme='dark'] .cps-shell {
 }
 
 .cps-btn-primary:hover:not(:disabled) {
-  background: var(--cps-accent-strong);
+  background: var(--cps-accent-hover);
   transform: translateY(-1px);
 }
 
@@ -793,7 +823,7 @@ html[data-theme='dark'] .cps-shell {
 
 .cps-btn-secondary:hover:not(:disabled) {
   border-color: var(--cps-accent);
-  color: var(--cps-accent);
+  color: var(--cps-accent-strong);
 }
 
 .cps-btn-secondary:disabled,
