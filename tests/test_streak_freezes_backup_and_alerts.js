@@ -36,7 +36,7 @@ const backupCode = stripMod('src/footy-ui/js/backup.js');
 function createHarness(opts = {}) {
   const pathname = opts.pathname || '/games/top_transfers.html';
   const search = opts.search || '';
-  const lang = pathname.startsWith('/es/') ? 'es' : 'en';
+  const lang = pathname.startsWith('/es/') ? 'es' : pathname.startsWith('/pt/') ? 'pt' : 'en';
   const localStore = new Map(Object.entries(opts.initialStore || {}));
   const sessionStore = new Map();
   const elementsById = new Map();
@@ -171,6 +171,9 @@ function createHarness(opts = {}) {
       focus() {
         document.activeElement = el;
       },
+      select() {
+        el.selected = true;
+      },
       scrollIntoView(opts) {
         el.scrolledIntoViewOpts = opts || true;
       },
@@ -279,6 +282,8 @@ function createHarness(opts = {}) {
     },
   };
 
+  const windowListeners = new Map();
+  const dispatchedWindowEvents = [];
   const windowObj = {
     document,
     localStorage,
@@ -291,13 +296,26 @@ function createHarness(opts = {}) {
       hostname: 'playmaker.best',
     },
     navigator: {
-      language: lang === 'es' ? 'es-ES' : 'en-US',
+      language: lang === 'es' ? 'es-ES' : lang === 'pt' ? 'pt-BR' : 'en-US',
       userAgent: 'node-test',
       clipboard: { writeText: async () => {} },
     },
     matchMedia: () => ({ matches: false }),
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = windowListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(evt) {
+      dispatchedWindowEvents.push(evt);
+      (windowListeners.get(evt?.type) || []).forEach((fn) => fn(evt));
+      return true;
+    },
     setTimeout: () => 1,
     clearTimeout: () => {},
     setInterval: () => 1,
@@ -394,6 +412,7 @@ function createHarness(opts = {}) {
       ${arcadeStreakCode}
       ${backupCode}
       return {
+        getReminderPrefs,
         buildDailyReminderIcs,
         buildGoogleCalendarUrl,
         formatLocalUtcResetTime,
@@ -2410,6 +2429,263 @@ test('exposes sorted playedDates in computeArcadeStreakMetrics and opens Calenda
     'Clicking #fa-hub-arcade-streak-pill must open #stats-modal directly on the Calendar tab'
   );
   h.FootyUI.closeStatsModal();
+});
+
+test('syncs open Settings toggles, display-prefs event, and reminder controls after backup restore (including replace omitting prefs)', () => {
+  const h = createHarness({ pathname: '/index.html' });
+  const receivedPrefsEvents = [];
+  h.window.addEventListener('footy:display-prefs-changed', (ev) => {
+    receivedPrefsEvents.push(ev?.detail || null);
+  });
+
+  h.FootyUI.openSettingsModal();
+  const darkToggle = h.document.getElementById('fa-toggle-dark-theme');
+  const hcToggle = h.document.getElementById('fa-toggle-high-contrast');
+  const sfxToggle = h.document.getElementById('fa-toggle-sound-effects');
+  const timeInput = h.document.getElementById('fa-reminder-time-input');
+  const gcalBtn = h.document.getElementById('fa-reminder-gcal-btn');
+  const reminderBadge = h.document.getElementById('fa-reminder-status-badge');
+  const backupInput = h.document.getElementById('fa-backup-code-input');
+  const restoreBtn = h.document.getElementById('fa-backup-restore-btn');
+  const replaceRadio = h.document.getElementById('fa-backup-mode-replace');
+
+  // 1. Restore a payload that changes display prefs and reminder prefs
+  const restorePayload = JSON.stringify({
+    v: 1,
+    app: 'playmaker',
+    exportedAt: '2026-12-31T10:00:00.000Z',
+    keys: {
+      footy_v2_display_prefs: { theme: 'dark', contrast: 'high', sound: 'off' },
+      footy_v2_reminder_prefs: { time: '19:45', addedAt: '2026-12-31T10:00:00.000Z' },
+    },
+  });
+  backupInput.value = restorePayload;
+  restoreBtn.click();
+
+  assert.strictEqual(darkToggle.getAttribute('aria-checked'), 'true');
+  assert.strictEqual(hcToggle.getAttribute('aria-checked'), 'true');
+  assert.strictEqual(sfxToggle.getAttribute('aria-checked'), 'false');
+  assert.strictEqual(timeInput.value, '19:45');
+  assert.ok(
+    String(gcalBtn.getAttribute('href') || '').includes('T194500'),
+    'Google Calendar href must update to restored reminder time 19:45'
+  );
+  assert.strictEqual(
+    reminderBadge.classList.contains('hidden'),
+    false,
+    'Active reminder status badge must become visible after restore'
+  );
+  assert.strictEqual(receivedPrefsEvents.length, 1);
+  assert.deepStrictEqual(
+    { ...receivedPrefsEvents[0] },
+    {
+      theme: 'dark',
+      contrast: 'high',
+      sound: 'off',
+    }
+  );
+
+  // 2. Replace-mode restore omitting display and reminder prefs must reset stale in-memory state to defaults
+  replaceRadio.checked = true;
+  const minimalReplacePayload = JSON.stringify({
+    v: 1,
+    app: 'playmaker',
+    exportedAt: '2026-12-31T11:00:00.000Z',
+    keys: {
+      footy_v2_top_transfers: { played: 1, won: 1, streak: 1, bestStreak: 1, history: {} },
+    },
+  });
+  backupInput.value = minimalReplacePayload;
+  restoreBtn.click(); // first click asks for replace confirmation
+  restoreBtn.click(); // second click confirms replace
+
+  assert.strictEqual(h.localStore.has('footy_v2_display_prefs'), false);
+  assert.strictEqual(h.localStore.has('footy_v2_reminder_prefs'), false);
+  assert.deepStrictEqual(
+    { ...h.FootyUI.getDisplayPrefs() },
+    { theme: 'light', contrast: 'default', sound: 'on' }
+  );
+  assert.deepStrictEqual({ ...h.FootyUI.getReminderPrefs() }, { time: '09:00', addedAt: null });
+  assert.strictEqual(darkToggle.getAttribute('aria-checked'), 'false');
+  assert.strictEqual(hcToggle.getAttribute('aria-checked'), 'false');
+  assert.strictEqual(sfxToggle.getAttribute('aria-checked'), 'true');
+  assert.strictEqual(timeInput.value, '09:00');
+  assert.ok(
+    String(gcalBtn.getAttribute('href') || '').includes('T090000'),
+    'Google Calendar href must reset to default 09:00 after replace omitting reminder prefs'
+  );
+  assert.strictEqual(
+    reminderBadge.classList.contains('hidden'),
+    true,
+    'Reminder status badge must hide when replace mode removes reminder prefs'
+  );
+  assert.strictEqual(receivedPrefsEvents.length, 2);
+  assert.deepStrictEqual(
+    { ...receivedPrefsEvents[1] },
+    {
+      theme: 'light',
+      contrast: 'default',
+      sound: 'on',
+    }
+  );
+  h.FootyUI.closeSettingsModal();
+});
+
+test('shows localized EN/ES/PT manual-copy warning on clipboard fallback and tracks clipboard_unavailable', () => {
+  const locales = [
+    { pathname: '/index.html', lang: 'en', mode: 'reject' },
+    { pathname: '/es/index.html', lang: 'es', mode: 'reject' },
+    { pathname: '/pt/index.html', lang: 'pt', mode: 'missing' },
+  ];
+
+  for (const tc of locales) {
+    const h = createHarness({
+      pathname: tc.pathname,
+      initialStore: {
+        footy_v2_top_transfers: JSON.stringify({ played: 1, won: 1, streak: 1, history: {} }),
+        playmaker_cookie_consent: 'granted',
+      },
+    });
+    const sentEvents = [];
+    h.window.gtag = (_cmd, eventName, params) => {
+      if (_cmd === 'event') sentEvents.push({ eventName, ...(params || {}) });
+    };
+    if (tc.mode === 'reject') {
+      h.window.navigator.clipboard = {
+        writeText: () => ({
+          then(_onFulfilled, onRejected) {
+            onRejected(new Error('NotAllowedError'));
+          },
+        }),
+      };
+    } else {
+      delete h.window.navigator.clipboard;
+    }
+
+    h.FootyUI.openSettingsModal();
+    const copyBtn = h.document.getElementById('fa-backup-copy-btn');
+    const backupInput = h.document.getElementById('fa-backup-code-input');
+    const statusEl = h.document.getElementById('fa-backup-status');
+
+    copyBtn.click();
+
+    const expectedFallbackMsg = h.window.FootyI18n.t('backup_copy_fallback');
+    assert.ok(
+      expectedFallbackMsg && expectedFallbackMsg !== 'backup_copy_fallback',
+      `Missing ${tc.lang} translation for backup_copy_fallback`
+    );
+    assert.ok(
+      String(backupInput.value || '').startsWith('PM1.'),
+      `Expected backup code in textarea on ${tc.lang} clipboard fallback`
+    );
+    assert.strictEqual(h.document.activeElement, backupInput);
+    assert.strictEqual(backupInput.selected, true);
+    assert.strictEqual(statusEl.textContent, expectedFallbackMsg);
+    assert.strictEqual(statusEl.classList.contains('is-warn'), true);
+    assert.strictEqual(statusEl.classList.contains('is-success'), false);
+
+    // Ensure no false success event is logged; clipboard_unavailable error is logged instead
+    assert.strictEqual(
+      sentEvents.some((ev) => ev?.eventName === 'backup_export'),
+      false,
+      'Clipboard fallback must not track backup_export success'
+    );
+    const errEvent = sentEvents.find(
+      (ev) => ev?.eventName === 'backup_export_error' && ev?.method === 'code'
+    );
+    assert.ok(errEvent, `Expected backup_export_error event on ${tc.lang} clipboard fallback`);
+    assert.strictEqual(errEvent.reason, 'clipboard_unavailable');
+    h.FootyUI.closeSettingsModal();
+  }
+});
+
+test('resets #fa-backup-file-input value after onload, onerror, and missing FileReader while preserving replace confirmation input', () => {
+  const h = createHarness({ pathname: '/index.html' });
+  h.FootyUI.openSettingsModal();
+
+  const fileInput = h.document.getElementById('fa-backup-file-input');
+  const backupInput = h.document.getElementById('fa-backup-code-input');
+  const restoreBtn = h.document.getElementById('fa-backup-restore-btn');
+  const replaceRadio = h.document.getElementById('fa-backup-mode-replace');
+  const statusEl = h.document.getElementById('fa-backup-status');
+
+  const validJson = JSON.stringify({
+    v: 1,
+    app: 'playmaker',
+    exportedAt: '2026-12-31T10:00:00.000Z',
+    keys: {
+      footy_v2_top_transfers: { played: 2, won: 2, streak: 2, bestStreak: 2, history: {} },
+    },
+  });
+
+  // 1. onload clears fileInput.value so the same file can be re-imported
+  h.window.FileReader = function MockFileReader() {
+    this.readAsText = () => {
+      this.result = validJson;
+      this.onload?.();
+    };
+  };
+  fileInput.value = 'C:\\fakepath\\backup.json';
+  fileInput.files = [{ name: 'backup.json' }];
+  fileInput.dispatchEvent({ type: 'change', target: fileInput });
+  assert.strictEqual(fileInput.value, '', 'fileInput.value must reset after reader.onload');
+  assert.strictEqual(statusEl.classList.contains('is-success'), true);
+
+  // Re-importing the exact same file works again
+  fileInput.value = 'C:\\fakepath\\backup.json';
+  fileInput.files = [{ name: 'backup.json' }];
+  fileInput.dispatchEvent({ type: 'change', target: fileInput });
+  assert.strictEqual(
+    fileInput.value,
+    '',
+    'fileInput.value must reset on repeated same-file import'
+  );
+  assert.strictEqual(statusEl.classList.contains('is-success'), true);
+
+  // 2. In replace mode, clearing fileInput.value keeps #fa-backup-code-input populated for confirmation click
+  replaceRadio.checked = true;
+  fileInput.value = 'C:\\fakepath\\backup.json';
+  fileInput.files = [{ name: 'backup.json' }];
+  fileInput.dispatchEvent({ type: 'change', target: fileInput });
+  assert.strictEqual(
+    fileInput.value,
+    '',
+    'fileInput.value must reset even during replace confirmation'
+  );
+  assert.strictEqual(
+    backupInput.value,
+    validJson,
+    '#fa-backup-code-input must remain populated so confirmation click succeeds'
+  );
+  assert.strictEqual(statusEl.classList.contains('is-warn'), true);
+  restoreBtn.click();
+  assert.strictEqual(statusEl.classList.contains('is-success'), true);
+  assert.strictEqual(backupInput.value, '');
+
+  // 3. onerror clears fileInput.value
+  h.window.FileReader = function MockErrorFileReader() {
+    this.readAsText = () => {
+      this.onerror?.();
+    };
+  };
+  fileInput.value = 'C:\\fakepath\\broken.json';
+  fileInput.files = [{ name: 'broken.json' }];
+  fileInput.dispatchEvent({ type: 'change', target: fileInput });
+  assert.strictEqual(fileInput.value, '', 'fileInput.value must reset after reader.onerror');
+  assert.strictEqual(statusEl.classList.contains('is-error'), true);
+
+  // 4. Missing FileReader branch clears fileInput.value
+  h.window.FileReader = undefined;
+  fileInput.value = 'C:\\fakepath\\unsupported.json';
+  fileInput.files = [{ name: 'unsupported.json' }];
+  fileInput.dispatchEvent({ type: 'change', target: fileInput });
+  assert.strictEqual(
+    fileInput.value,
+    '',
+    'fileInput.value must reset when FileReader is unavailable'
+  );
+
+  h.FootyUI.closeSettingsModal();
 });
 
 console.log(`\nAll ${passed} streak freeze, repair, backup, alert, and milestone tests passed!`);

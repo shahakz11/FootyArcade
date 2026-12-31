@@ -56,9 +56,11 @@ function _normalizeReminderPrefs(raw) {
 
 export function getReminderPrefs() {
   try {
-    const raw =
-      typeof localStorage !== 'undefined' && localStorage?.getItem(REMINDER_PREFS_STORAGE_KEY);
-    if (raw) return { ...(_memoryReminderPrefs = _normalizeReminderPrefs(JSON.parse(raw))) };
+    if (typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function') {
+      const raw = localStorage.getItem(REMINDER_PREFS_STORAGE_KEY);
+      if (raw) return { ...(_memoryReminderPrefs = _normalizeReminderPrefs(JSON.parse(raw))) };
+      return { ...(_memoryReminderPrefs = { time: DEFAULT_REMINDER_TIME, addedAt: null }) };
+    }
   } catch (_) {}
   return { ...(_memoryReminderPrefs || { time: DEFAULT_REMINDER_TIME, addedAt: null }) };
 }
