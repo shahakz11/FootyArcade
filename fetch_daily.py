@@ -1191,15 +1191,24 @@ def generate_pt_homepage(games, root_dir=ROOT_DIR, build_date=None, matchday_con
     lobby_boot_scripts = (
         f'    <script defer src="../games/footy-i18n.pt.min.js?v={asset_ver}"></script>\n'
         f'    <script type="module" src="../games/footy-shell.min.js?v={asset_ver}"></script>\n'
-        f'    <script src="../games/footy-lobby.min.js?v={asset_ver}"></script>\n'
+        f'    <script defer src="../games/footy-lobby.min.js?v={asset_ver}"></script>\n'
         "    <script>\n"
-        "        if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {\n"
-        "            FootyLobby.init({\n"
-        "                lang: 'pt',\n"
-        "                gamesJsonUrl: '../games.json',\n"
-        "                accentColor: '#059669'\n"
-        "            });\n"
-        "        }\n"
+        "        (function () {\n"
+        "            function bootLobby() {\n"
+        "                if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {\n"
+        "                    FootyLobby.init({\n"
+        "                        lang: 'pt',\n"
+        "                        gamesJsonUrl: '../games.json',\n"
+        "                        accentColor: '#059669'\n"
+        "                    });\n"
+        "                }\n"
+        "            }\n"
+        "            if (document.readyState === 'loading') {\n"
+        "                document.addEventListener('DOMContentLoaded', bootLobby, { once: true });\n"
+        "            } else {\n"
+        "                bootLobby();\n"
+        "            }\n"
+        "        })();\n"
         "    </script>"
     )
     shell_scripts_block = (
