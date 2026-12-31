@@ -1233,11 +1233,9 @@ def load_puzzle_metadata(base_dir=None):
                 sys.path.insert(0, BASE_DIR)
             import more_or_less_generator as mol_gen
 
-            all_players_path = os.path.join(root, "all_players.json")
-            pool = mol_gen.load_eligible_profiles(
-                abs_stats,
-                all_players_path=all_players_path if os.path.exists(all_players_path) else None,
-            )
+            # Contextual scheduling only uses player_id, name, clubs, and nationality
+            # (never disambiguation hints), so skip loading all_players.json.
+            pool = mol_gen.load_eligible_profiles(abs_stats, all_players_path=None)
             pool_by_pid = {}
             for profile in pool:
                 prof_pid = str(profile.get("player_id") or "").strip()
