@@ -485,3 +485,101 @@ export async function getYouTubeTranscript(
     segments: segments.slice(0, 200),
   };
 }
+
+/**
+ * Fetches YouTube Analytics API v2 retention & watch-time metrics for a video
+ * (or channel aggregate when videoId is omitted). Returns a structured
+ * `scope_missing: true` diagnostic if the OAuth token lacks `yt-analytics.readonly`.
+ */
+export async function getYouTubeVideoRetention({
+  videoId = '',
+  startDate = '',
+  endDate = '',
+  fetchImpl = fetch,
+} = {}) {
+  const oauthToken = await getYouTubeOAuthAccessToken(fetchImpl);
+  if (!oauthToken) {
+    return {
+      ok: false,
+      configured: false,
+      required_scope: 'https://www.googleapis.com/auth/yt-analytics.readonly',
+      error:
+        'YouTube OAuth token (YOUTUBE_TOKEN_JSON) is required for YouTube Analytics retention metrics.',
+    };
+  }
+
+  const now = new Date();
+  const resolvedEnd = endDate || now.toISOString().slice(0, 10);
+  const defaultStart = new Date(now.getTime() - 28 * 86400_000).toISOString().slice(0, 10);
+  const resolvedStart = startDate || defaultStart;
+
+  const cleanVideoId = videoId ? extractYouTubeVideoId(videoId) : '';
+  const qs = new URLSearchParams({
+    ids: 'channel==MINE',
+    startDate: resolvedStart,
+    endDate: resolvedEnd,
+    metrics:
+      'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,subscribersGained',
+    ...(cleanVideoId
+      ? { filters: `video==${cleanVideoId}` }
+      : { dimensions: 'video', sort: '-views', maxResults: '15' }),
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), YOUTUBE_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(
+      `https://youtubeanalytics.googleapis.com/v2/reports?${qs.toString()}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${oauthToken}`,
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      const scopeMissing =
+        res.status === 401 ||
+        res.status === 403 ||
+        /insufficient.*scope|permission|forbidden/i.test(msg);
+      return {
+        ok: false,
+        configured: true,
+        status: res.status,
+        scope_missing: scopeMissing,
+        required_scope: 'https://www.googleapis.com/auth/yt-analytics.readonly',
+        error: msg,
+      };
+    }
+
+    const headers = (data.columnHeaders || []).map((h) => h.name);
+    const rows = (data.rows || []).map((row) => {
+      const obj = {};
+      for (let i = 0; i < headers.length; i++) {
+        obj[headers[i]] = row[i];
+      }
+      return obj;
+    });
+    return {
+      ok: true,
+      start_date: resolvedStart,
+      end_date: resolvedEnd,
+      ...(cleanVideoId ? { video_id: cleanVideoId } : {}),
+      row_count: rows.length,
+      rows,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      configured: true,
+      status: 0,
+      error: err?.name === 'AbortError' ? 'timeout' : String(err?.message || err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
