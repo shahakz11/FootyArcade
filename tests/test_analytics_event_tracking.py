@@ -534,11 +534,23 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in mode_engine_content,
                     f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
                 )
-                self.assertIn(
-                    "function checkAlreadyPlayed",
-                    track_target_content,
-                    f"{track_target_path} missing checkAlreadyPlayed",
-                )
+                if mode in TOP10_ENGINE_MODES:
+                    self.assertIn(
+                        "function checkAlreadyPlayed",
+                        track_target_content,
+                        f"{track_target_path} missing checkAlreadyPlayed",
+                    )
+                else:
+                    self.assertIn(
+                        "persistence.hydrate()",
+                        track_target_content,
+                        f"{track_target_path} missing persistence.hydrate()",
+                    )
+                    self.assertIn(
+                        "onAlreadyPlayed:",
+                        track_target_content,
+                        f"{track_target_path} missing onAlreadyPlayed handler",
+                    )
                 self.assertIn(
                     "isRestore",
                     track_target_content,
@@ -895,14 +907,14 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         """Verify all affected modes emit trackGuess with post-decrement lives before livesCtrl.lose and persist after."""
         affected_specs = [
             ("games/footy-top10-engine.js", "saveCurrentProgress()"),
-            ("src/engines/anyone_but.js", "saveCurrentProgress()"),
-            ("src/engines/club_connect.js", "saveCurrentProgress()"),
-            ("src/engines/linem_up.js", "saveGameProgress()"),
-            ("src/engines/passport_fc.js", "saveCurrentProgress()"),
-            ("src/engines/played_with.js", "saveCurrentProgress()"),
-            ("src/engines/player_chain.js", "saveCurrentProgress()"),
-            ("src/engines/this_and_that.js", "saveCurrentProgress()"),
-            ("src/engines/transfer_destination.js", "saveCurrentProgress()"),
+            ("src/engines/anyone_but.js", "persistence.save()"),
+            ("src/engines/club_connect.js", "persistence.save()"),
+            ("src/engines/linem_up.js", "persistence.save()"),
+            ("src/engines/passport_fc.js", "persistence.save()"),
+            ("src/engines/played_with.js", "persistence.save()"),
+            ("src/engines/player_chain.js", "persistence.save()"),
+            ("src/engines/this_and_that.js", "persistence.save()"),
+            ("src/engines/transfer_destination.js", "persistence.save()"),
         ]
 
         wrong_track_re = re.compile(
