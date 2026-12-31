@@ -7758,6 +7758,34 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
           };
         }
 
+        const preSendBlockReason = getPreSendBlockReason_(
+          normalizedRecipient,
+          rowItem.company,
+          rowItem.website || rowItem.url || ''
+        );
+        if (preSendBlockReason) {
+          const sanitizedBlockNote = sanitizeCellValue(
+            `Skipped blocked recipient (${preSendBlockReason})`
+          );
+          try {
+            writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+              { col: 1, value: 'SKIP' },
+              { col: 10, value: sanitizedBlockNote },
+            ]);
+          } catch (writeErr) {
+            invalidateOutreachTabSnapshot_(snapshot, snapshotTabName);
+            throw writeErr;
+          }
+          Logger.log(
+            `Blocked pre-send [${snapshotTabName || sheet.getName()}] row ${rowItem.rowIndex} (${rowItem.recipient}): ${preSendBlockReason}`
+          );
+          return {
+            proceed: false,
+            snapshotPatch: { status: 'SKIP', notes: sanitizedBlockNote },
+            result: { status: 'skipped', reason: 'blocked_pre_send', remainingQuota },
+          };
+        }
+
         if (context.hydrateBeforeSend && !rowItem.hydrated) {
           hydrateOutreachRowContent_(sheet, rowItem);
         }
@@ -13556,6 +13584,13 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'get_outreach_health') {
+      const health = getOutreachHealthSnapshot_();
+      return ContentService.createTextOutput(JSON.stringify(health)).setMimeType(
+        ContentService.MimeType.JSON
+      );
+    }
+
     return dispatchGetAction(action);
   } catch (err) {
     if (err && (err.code === 'locked' || err.code === 'busy')) {
@@ -13572,6 +13607,173 @@ function doPost(e) {
       JSON.stringify({ status: 'error', message: err.message })
     ).setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+/**
+ * Multi-layer pre-send blocklist gate: checks primary email hygiene, recipient domain,
+ * website/company domain, and consumer-freemail brand-domain bypasses (e.g. footygrid@outlook.com).
+ * Returns a non-empty reason string if sending must be blocked, or '' if allowed.
+ */
+function getPreSendBlockReason_(recipientEmail, company, website) {
+  const email = String(recipientEmail || '')
+    .trim()
+    .toLowerCase();
+  if (!email) return 'empty_email';
+
+  if (typeof STRICT_EMAIL_SYNTAX_REGEX !== 'undefined' && !STRICT_EMAIL_SYNTAX_REGEX.test(email)) {
+    return 'invalid_email_syntax';
+  }
+  if (
+    typeof KNOWN_HARD_BOUNCED_EMAILS !== 'undefined' &&
+    KNOWN_HARD_BOUNCED_EMAILS.indexOf(email) !== -1
+  ) {
+    return 'blocked_hard_bounced_email';
+  }
+
+  const atIdx = email.lastIndexOf('@');
+  const localPart = atIdx > 0 ? email.slice(0, atIdx) : '';
+  const emailDomain = atIdx > 0 ? email.slice(atIdx + 1) : '';
+  if (!emailDomain) return 'invalid_email_domain';
+
+  if (
+    typeof BLOCKED_PRIMARY_EMAIL_PREFIXES !== 'undefined' &&
+    BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1
+  ) {
+    return 'blocked_primary_email';
+  }
+  if (
+    typeof KNOWN_PARKED_DOMAINS !== 'undefined' &&
+    KNOWN_PARKED_DOMAINS.indexOf(emailDomain) !== -1
+  ) {
+    return 'blocked_parked_domain:' + emailDomain;
+  }
+
+  if (typeof isBlockedProspectDomain === 'function' && isBlockedProspectDomain(emailDomain)) {
+    return 'blocked_recipient_domain:' + emailDomain;
+  }
+
+  const websiteHost = extractDomainForAttributionSlug_('', website);
+  if (
+    websiteHost &&
+    typeof isBlockedProspectDomain === 'function' &&
+    isBlockedProspectDomain(websiteHost)
+  ) {
+    return 'blocked_website_domain:' + websiteHost;
+  }
+
+  const isFreemail =
+    typeof FREEMAIL_DOMAINS !== 'undefined' && FREEMAIL_DOMAINS.indexOf(emailDomain) !== -1;
+  if (
+    isFreemail &&
+    typeof BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS !== 'undefined' &&
+    typeof stripDomainTld_ === 'function'
+  ) {
+    const cleanLocal = localPart.replace(/[^a-z0-9]/g, '');
+    const cleanCompany = String(company || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    for (let i = 0; i < BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS.length; i++) {
+      const blockedBase = stripDomainTld_(BLOCKED_COMPETITOR_AND_INSTITUTIONAL_DOMAINS[i]).replace(
+        /[^a-z0-9]/g,
+        ''
+      );
+      if (blockedBase.length < 4) continue;
+      if (
+        (cleanLocal && cleanLocal === blockedBase) ||
+        (cleanCompany && cleanCompany === blockedBase)
+      ) {
+        return 'blocked_freemail_competitor_brand:' + blockedBase;
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
+ * Returns an operational health snapshot for the Outreach Apps Script:
+ * bounce circuit breaker state, MailApp remaining quota, per-tab status counts, and triggers.
+ */
+function getOutreachHealthSnapshot_() {
+  const ss = getTargetSpreadsheet();
+  const props = PropertiesService.getScriptProperties();
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, 0);
+  const remainingDailyQuota =
+    typeof MailApp !== 'undefined' &&
+    MailApp &&
+    typeof MailApp.getRemainingDailyQuota === 'function'
+      ? MailApp.getRemainingDailyQuota()
+      : null;
+
+  const tabCounts = {};
+  for (let i = 0; i < ALL_OUTREACH_TABS.length; i++) {
+    const tabName = ALL_OUTREACH_TABS[i];
+    const sh = ss ? ss.getSheetByName(tabName) : null;
+    if (!sh) {
+      tabCounts[tabName] = { exists: false };
+      continue;
+    }
+    const lastRow = sh.getLastRow();
+    const counts = {
+      totalRows: Math.max(0, lastRow - 1),
+      READY: 0,
+      SENT: 0,
+      BOUNCED: 0,
+      SKIP: 0,
+      REPLIED: 0,
+      OTHER: 0,
+    };
+    if (lastRow > 1) {
+      const statuses = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let r = 0; r < statuses.length; r++) {
+        const st = String(statuses[r][0] || '')
+          .trim()
+          .toUpperCase();
+        if (!st) continue;
+        if (Object.prototype.hasOwnProperty.call(counts, st)) {
+          counts[st]++;
+        } else {
+          counts.OTHER++;
+        }
+      }
+    }
+    tabCounts[tabName] = counts;
+  }
+
+  const triggerHandlers = [];
+  if (
+    typeof ScriptApp !== 'undefined' &&
+    ScriptApp &&
+    typeof ScriptApp.getProjectTriggers === 'function'
+  ) {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
+        triggerHandlers.push(triggers[i].getHandlerFunction());
+      }
+    }
+  }
+
+  return {
+    status: 'ok',
+    ok: true,
+    action: 'get_outreach_health',
+    timestamp: new Date().toISOString(),
+    remainingDailyQuota: remainingDailyQuota,
+    autoSendEnabled:
+      String((props && props.getProperty(AUTO_SEND_ENABLED_PROPERTY)) || '').toLowerCase() ===
+      'true',
+    followupEnabled:
+      String((props && props.getProperty(FOLLOWUP_ENABLED_PROPERTY)) || '').toLowerCase() ===
+      'true',
+    circuitBreaker: circuitBreaker,
+    tabCounts: tabCounts,
+    triggers: {
+      count: triggerHandlers.length,
+      handlers: triggerHandlers,
+    },
+  };
 }
 
 /**
