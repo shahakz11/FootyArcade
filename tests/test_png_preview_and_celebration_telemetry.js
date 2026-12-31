@@ -67,9 +67,17 @@ function createDomElement(tagName = 'DIV', id = '', registry = null) {
         innerHtmlValue.includes('fa-png-ready-badge')
       ) {
         this.children = [];
+        const body = createDomElement('DIV', '', registry);
+        body.className = 'fa-emoji-preview-body';
+        if (innerHtmlValue.includes('fa-emoji-preview-share')) {
+          const shareBtn = createDomElement('BUTTON', '', registry);
+          shareBtn.className = 'fa-emoji-preview-share';
+          body.appendChild(shareBtn);
+        }
         const badgeBtn = createDomElement('BUTTON', '', registry);
         badgeBtn.className = 'fa-png-ready-badge';
-        this.appendChild(badgeBtn);
+        body.appendChild(badgeBtn);
+        this.appendChild(body);
       }
     },
     textContent: '',
