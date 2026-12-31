@@ -156,6 +156,10 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
                 "https://*.google-analytics.com",
             }.issubset(connect_src)
         )
+        self.assertFalse(
+            any("*.workers.dev" in origin.lower() for origin in connect_src),
+            "connect-src must never allowlist wildcard *.workers.dev; allowlist only the exact Worker origin",
+        )
 
     def test_existing_hosting_rules_preserved(self):
         self.assertEqual(self.hosting.get("public"), "dist")

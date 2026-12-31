@@ -78,6 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           ./node_modules/.bin/wrangler deploy --dry-run
+          ./node_modules/.bin/wrangler deploy --dry-run --env custom_domain
 
   deploy:
     name: Migrate D1 & Deploy Push Reminders Worker
@@ -142,11 +143,11 @@ jobs:
             const dbId = process.env.CLOUDFLARE_D1_DATABASE_ID.trim();
             const raw = fs.readFileSync("wrangler.toml", "utf8");
             if (/^\s*database_id\s*=/m.test(raw)) {
-              const updated = raw.replace(/^\s*database_id\s*=.*$/m, `database_id = ${JSON.stringify(dbId)}`);
+              const updated = raw.replace(/^\s*database_id\s*=.*$/gm, `database_id = ${JSON.stringify(dbId)}`);
               fs.writeFileSync("wrangler.toml", updated, "utf8");
             } else {
               const updated = raw.replace(
-                /^(\[\[d1_databases\]\]\r?\n)/m,
+                /^(\[\[(?:env\.custom_domain\.)?d1_databases\]\]\r?\n)/gm,
                 `$1database_id = ${JSON.stringify(dbId)}\n`
               );
               fs.writeFileSync("wrangler.toml", updated, "utf8");
@@ -171,25 +172,57 @@ jobs:
           EOF
           fi
 
+      - name: Dry-run Worker deploy before D1 migrations
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
+        working-directory: workers/push-reminders
+        env:
+          PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
+        run: |
+          set -euo pipefail
+          if [ "${PUSH_WORKER_USE_CUSTOM_DOMAIN:-}" = "true" ]; then
+            ./node_modules/.bin/wrangler deploy --dry-run --env custom_domain
+          else
+            ./node_modules/.bin/wrangler deploy --dry-run
+          fi
+
       - name: Apply Cloudflare D1 migrations
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         working-directory: workers/push-reminders
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
         run: |
           set -euo pipefail
-          ./node_modules/.bin/wrangler d1 migrations apply playmaker-push-reminders --remote
+          if [ "${PUSH_WORKER_USE_CUSTOM_DOMAIN:-}" = "true" ]; then
+            ./node_modules/.bin/wrangler d1 migrations apply playmaker-push-reminders --remote --env custom_domain
+          else
+            ./node_modules/.bin/wrangler d1 migrations apply playmaker-push-reminders --remote
+          fi
 
       - name: Deploy Push Reminders Worker
+        id: deploy_worker
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         working-directory: workers/push-reminders
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
         run: |
           set -euo pipefail
-          ./node_modules/.bin/wrangler deploy
+          DEPLOY_LOG="$(mktemp)"
+          trap 'rm -f "$DEPLOY_LOG"' EXIT
+          if [ "${PUSH_WORKER_USE_CUSTOM_DOMAIN:-}" = "true" ]; then
+            ./node_modules/.bin/wrangler deploy --env custom_domain 2>&1 | tee "$DEPLOY_LOG"
+            echo "worker_origin=https://push.playmaker.best" >> "$GITHUB_OUTPUT"
+          else
+            ./node_modules/.bin/wrangler deploy 2>&1 | tee "$DEPLOY_LOG"
+            WORKER_ORIGIN="$(grep -Eo 'https://playmaker-push-reminders\.[a-z0-9-]+\.workers\.dev' "$DEPLOY_LOG" | head -n 1 || true)"
+            if [ -n "$WORKER_ORIGIN" ]; then
+              echo "worker_origin=${WORKER_ORIGIN}" >> "$GITHUB_OUTPUT"
+              echo "Deployed Push Reminders Worker to ${WORKER_ORIGIN}"
+            fi
+          fi
 
       - name: Sync production VAPID secrets atomically
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
@@ -199,22 +232,44 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
         run: |
           set -euo pipefail
-          node -e 'process.stdout.write(JSON.stringify({ VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY.trim(), VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY.trim() }))' \
-            | ./node_modules/.bin/wrangler secret bulk
+          if [ "${PUSH_WORKER_USE_CUSTOM_DOMAIN:-}" = "true" ]; then
+            node -e 'process.stdout.write(JSON.stringify({ VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY.trim(), VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY.trim() }))' \
+              | ./node_modules/.bin/wrangler secret bulk --env custom_domain
+          else
+            node -e 'process.stdout.write(JSON.stringify({ VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY.trim(), VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY.trim() }))' \
+              | ./node_modules/.bin/wrangler secret bulk
+          fi
 
       - name: Verify live Push Reminders Worker endpoints
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.verify_only) }}
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          DEPLOYED_WORKER_ORIGIN: ${{ steps.deploy_worker.outputs.worker_origin }}
+          CONFIGURED_PUSH_API_ORIGIN: ${{ vars.PUSH_API_ORIGIN }}
+          PUSH_WORKER_USE_CUSTOM_DOMAIN: ${{ vars.PUSH_WORKER_USE_CUSTOM_DOMAIN }}
         run: |
           set -euo pipefail
           node - <<'NODE'
-            const { isValidVapidPublicKey } = require('./scripts/verify_push_config.js');
+            const { isValidVapidPublicKey, isValidPushApiOrigin } = require('./scripts/verify_push_config.js');
             const expectedKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
-            const healthUrl = 'https://push.playmaker.best/api/push/health';
-            const configUrl = 'https://push.playmaker.best/api/push/config';
+            const useCustomDomain = (process.env.PUSH_WORKER_USE_CUSTOM_DOMAIN || '').trim() === 'true';
+            const configuredOrigin = (process.env.CONFIGURED_PUSH_API_ORIGIN || '').trim().replace(/\/+$/, '');
+            const deployedOrigin = (process.env.DEPLOYED_WORKER_ORIGIN || '').trim().replace(/\/+$/, '');
+            const fallbackOrigin = useCustomDomain ? 'https://push.playmaker.best' : '';
+            const workerOrigin = configuredOrigin || deployedOrigin || fallbackOrigin;
+
+            if (!workerOrigin || !isValidPushApiOrigin(workerOrigin)) {
+              console.error(
+                `::error::Unable to resolve a valid Push Worker origin for smoke tests (configured=${configuredOrigin || '<unset>'}, deployed=${deployedOrigin || '<unset>'}). Set repository variable PUSH_API_ORIGIN or enable PUSH_WORKER_USE_CUSTOM_DOMAIN=true.`
+              );
+              process.exit(1);
+            }
+
+            const healthUrl = `${workerOrigin}/api/push/health`;
+            const configUrl = `${workerOrigin}/api/push/config`;
             const maxAttempts = 5;
             const retryDelayMs = 3000;
 

@@ -28,14 +28,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+const DEFAULT_PUSH_API_ORIGIN = 'https://push.playmaker.best';
 const DUMMY_CODELAB_VAPID_KEY =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 const KV_PLACEHOLDER = 'REPLACE_WITH_KV_NAMESPACE_ID';
 const D1_PLACEHOLDER = 'REPLACE_WITH_D1_DATABASE_ID';
 const VAPID_BASE64URL_RE = /^[A-Za-z0-9_-]{20,}$/;
+const EXACT_WORKERS_DEV_HOST_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/i;
 
 const DEFAULT_VAPID_ASSIGNMENT_RE =
   /(?:export\s+)?(?:const|let|var)\s+PUSH_VAPID_PUBLIC_KEY\s*=\s*(['"`])([^'"`]*)\1/;
+const DEFAULT_PUSH_ORIGIN_ASSIGNMENT_RE =
+  /(?:export\s+)?(?:const|let|var)\s+PUSH_API_ORIGIN\s*=\s*(['"`])([^'"`]*)\1/;
 
 function isValidVapidPublicKey(key) {
   if (typeof key !== 'string') return false;
@@ -45,10 +50,29 @@ function isValidVapidPublicKey(key) {
   return VAPID_BASE64URL_RE.test(trimmed);
 }
 
+function isValidPushApiOrigin(origin) {
+  if (typeof origin !== 'string') return false;
+  const trimmed = origin.trim().replace(/\/+$/, '');
+  if (!trimmed || trimmed.includes('*')) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'push.playmaker.best') return true;
+    return EXACT_WORKERS_DEV_HOST_RE.test(host);
+  } catch {
+    return false;
+  }
+}
+
 function checkPushConfig({
   repoRoot = REPO_ROOT,
   requireWorkerProvisioned = false,
   requireVapidKey = false,
+  requireOriginInCsp = false,
+  firebaseConfigPath = null,
   env = process.env,
 } = {}) {
   const errors = [];
@@ -70,6 +94,17 @@ function checkPushConfig({
     );
   }
 
+  const envPushOrigin =
+    typeof env.PLAYMAKER_PUSH_API_ORIGIN === 'string'
+      ? env.PLAYMAKER_PUSH_API_ORIGIN.trim().replace(/\/+$/, '')
+      : '';
+  const hasEnvPushOrigin = Boolean(envPushOrigin);
+  if (hasEnvPushOrigin && !isValidPushApiOrigin(envPushOrigin)) {
+    errors.push(
+      `PLAYMAKER_PUSH_API_ORIGIN must be ${DEFAULT_PUSH_API_ORIGIN} or an exact https://<worker>.<subdomain>.workers.dev origin (never a wildcard).`
+    );
+  }
+
   const remindersPath = path.join(repoRoot, 'src', 'footy-ui', 'js', 'reminders.js');
   if (fs.existsSync(remindersPath)) {
     const src = fs.readFileSync(remindersPath, 'utf8');
@@ -77,6 +112,12 @@ function checkPushConfig({
     if (match && match[2].trim() === DUMMY_CODELAB_VAPID_KEY) {
       errors.push(
         'src/footy-ui/js/reminders.js sets PUSH_VAPID_PUBLIC_KEY to the public Web Push Codelab dummy key.'
+      );
+    }
+    const originMatch = src.match(DEFAULT_PUSH_ORIGIN_ASSIGNMENT_RE);
+    if (originMatch && !isValidPushApiOrigin(originMatch[2])) {
+      errors.push(
+        `src/footy-ui/js/reminders.js sets an invalid PUSH_API_ORIGIN (${originMatch[2]}).`
       );
     }
   }
@@ -87,6 +128,7 @@ function checkPushConfig({
   ];
   const shouldVerifyBundleMatch =
     requireVapidKey || (hasEnvVapidKey && isValidVapidPublicKey(envVapidKey));
+  const shouldVerifyOriginMatch = hasEnvPushOrigin && isValidPushApiOrigin(envPushOrigin);
   for (const bundlePath of compatBundles) {
     const relBundlePath = path.relative(repoRoot, bundlePath);
     if (!fs.existsSync(bundlePath)) {
@@ -125,14 +167,40 @@ function checkPushConfig({
         );
       }
     }
+
+    const originMatch = content.match(DEFAULT_PUSH_ORIGIN_ASSIGNMENT_RE);
+    const bundleOrigin = originMatch ? originMatch[2].trim().replace(/\/+$/, '') : '';
+    if (bundleOrigin && !isValidPushApiOrigin(bundleOrigin)) {
+      errors.push(`${relBundlePath} ships an invalid PUSH_API_ORIGIN (${bundleOrigin}).`);
+    } else if (shouldVerifyOriginMatch) {
+      if (!originMatch) {
+        errors.push(`${relBundlePath} is missing a PUSH_API_ORIGIN declaration.`);
+      } else if (bundleOrigin !== envPushOrigin) {
+        errors.push(
+          `${relBundlePath} PUSH_API_ORIGIN (${bundleOrigin}) does not match PLAYMAKER_PUSH_API_ORIGIN (${envPushOrigin}). Re-run \`npm run build:runtime\`.`
+        );
+      }
+    }
   }
 
-  const firebaseJsonPath = path.join(repoRoot, 'firebase.json');
+  const firebaseJsonPath = firebaseConfigPath
+    ? path.resolve(repoRoot, firebaseConfigPath)
+    : path.join(repoRoot, 'firebase.json');
   if (fs.existsSync(firebaseJsonPath)) {
     const firebaseRaw = fs.readFileSync(firebaseJsonPath, 'utf8');
-    if (!firebaseRaw.includes('https://push.playmaker.best')) {
+    if (/\*\.workers\.dev/i.test(firebaseRaw)) {
       errors.push(
-        'firebase.json must keep https://push.playmaker.best in the connect-src CSP directive.'
+        'firebase.json CSP must never allowlist wildcard *.workers.dev; allowlist only the exact Worker origin.'
+      );
+    }
+    if (!firebaseRaw.includes(DEFAULT_PUSH_API_ORIGIN)) {
+      errors.push(
+        `firebase.json must keep ${DEFAULT_PUSH_API_ORIGIN} in the connect-src CSP directive.`
+      );
+    }
+    if (requireOriginInCsp && shouldVerifyOriginMatch && !firebaseRaw.includes(envPushOrigin)) {
+      errors.push(
+        `firebase.json must allowlist PLAYMAKER_PUSH_API_ORIGIN (${envPushOrigin}) in the connect-src CSP directive.`
       );
     }
   }
@@ -158,10 +226,30 @@ function checkPushConfig({
           'workers/push-reminders/wrangler.toml must declare [[d1_databases]] with binding = "PUSH_DB".'
         );
       }
-      if (!toml.includes('push.playmaker.best')) {
+      const envSectionIdx = toml.search(/^\[env\./m);
+      const topLevelToml = envSectionIdx === -1 ? toml : toml.slice(0, envSectionIdx);
+      const hasDefaultWorkersDev = /^\s*workers_dev\s*=\s*true\b/m.test(topLevelToml);
+      const hasDefaultCustomDomain = topLevelToml.includes('push.playmaker.best');
+      if (!hasDefaultWorkersDev && !hasDefaultCustomDomain) {
         errors.push(
-          'workers/push-reminders/wrangler.toml must bind the push.playmaker.best custom domain.'
+          'workers/push-reminders/wrangler.toml must enable workers_dev = true as the default route or bind push.playmaker.best.'
         );
+      }
+      if (/^\[env\.custom_domain\]/m.test(toml)) {
+        const customDomainToml = toml.slice(toml.search(/^\[env\.custom_domain\]/m));
+        if (!customDomainToml.includes('push.playmaker.best')) {
+          errors.push(
+            'workers/push-reminders/wrangler.toml [env.custom_domain] must bind the push.playmaker.best custom domain.'
+          );
+        }
+        if (
+          !/\[\[env\.custom_domain\.d1_databases\]\]/.test(customDomainToml) ||
+          !/binding\s*=\s*["']PUSH_DB["']/.test(customDomainToml)
+        ) {
+          errors.push(
+            'workers/push-reminders/wrangler.toml [env.custom_domain] must declare [[env.custom_domain.d1_databases]] with binding = "PUSH_DB".'
+          );
+        }
       }
     }
   }
@@ -172,7 +260,18 @@ function checkPushConfig({
 function main(argv = process.argv.slice(2)) {
   const requireWorkerProvisioned = argv.includes('--require-worker-provisioned');
   const requireVapidKey = argv.includes('--require-vapid-key');
-  const result = checkPushConfig({ requireWorkerProvisioned, requireVapidKey });
+  const requireOriginInCsp = argv.includes('--require-origin-in-csp');
+  const firebaseConfigFlagIdx = argv.indexOf('--firebase-config');
+  const firebaseConfigPath =
+    firebaseConfigFlagIdx !== -1 && argv[firebaseConfigFlagIdx + 1]
+      ? argv[firebaseConfigFlagIdx + 1]
+      : null;
+  const result = checkPushConfig({
+    requireWorkerProvisioned,
+    requireVapidKey,
+    requireOriginInCsp,
+    firebaseConfigPath,
+  });
   if (!result.ok) {
     for (const err of result.errors) {
       process.stderr.write(`ERROR: ${err}\n`);
@@ -191,10 +290,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+  DEFAULT_PUSH_API_ORIGIN,
   DUMMY_CODELAB_VAPID_KEY,
   KV_PLACEHOLDER,
   D1_PLACEHOLDER,
   isValidVapidPublicKey,
+  isValidPushApiOrigin,
   checkPushConfig,
   main,
 };
