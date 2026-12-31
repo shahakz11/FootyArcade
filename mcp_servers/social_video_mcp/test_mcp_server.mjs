@@ -11,6 +11,14 @@ import {
 } from './src/gemini_video.mjs';
 import { isBlockedIpAddress, safeFetch } from './src/safe_fetch.mjs';
 import {
+  fetchMediaInsights,
+  getInstagramMediaById,
+  getInstagramMediaComments,
+  graphFetch,
+  inspectCompetitorInstagram,
+  listTrackedInstagramCompetitors,
+} from './src/instagram_client.mjs';
+import {
   createAppServer,
   DEFAULT_MAX_BODY_BYTES,
   getMaxBodyBytes,
@@ -165,6 +173,284 @@ test('HTTP server health, Bearer auth, and MCP tools/list for YouTube and Instag
     await new Promise((resolve) => server.close(resolve));
     if (prevToken === undefined) delete process.env.MCP_AUTH_TOKEN;
     else process.env.MCP_AUTH_TOKEN = prevToken;
+  }
+});
+
+test('Instagram client rejects unsafe media IDs, handles, and Graph API paths before fetch', async () => {
+  const prevAccessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+  const prevUserId = process.env.INSTAGRAM_USER_ID;
+  process.env.INSTAGRAM_ACCESS_TOKEN = 'test-ig-token';
+  process.env.INSTAGRAM_USER_ID = '17841400000000001';
+
+  let fetchCalls = 0;
+  const failOnFetch = async (url) => {
+    fetchCalls += 1;
+    throw new Error(`Unexpected outbound fetch: ${url}`);
+  };
+
+  try {
+    const traversalId = '../v21.0/inert_target?probe=canary#';
+    await assert.rejects(
+      () => getInstagramMediaById(traversalId, failOnFetch),
+      /Invalid Instagram media_id/
+    );
+    await assert.rejects(
+      () => getInstagramMediaComments({ mediaId: traversalId, limit: 5 }, failOnFetch),
+      /Invalid Instagram media_id/
+    );
+    await assert.rejects(
+      () => fetchMediaInsights(traversalId, failOnFetch),
+      /Invalid Instagram media_id/
+    );
+
+    await assert.rejects(
+      () =>
+        inspectCompetitorInstagram(
+          { username: 'a){id},inert_field,ignored(', limit: 5 },
+          failOnFetch
+        ),
+      /Invalid Instagram username/
+    );
+    await assert.rejects(
+      () => inspectCompetitorInstagram({ username: '@@playmaker.app', limit: 5 }, failOnFetch),
+      /Invalid Instagram username/
+    );
+
+    for (const unsafePath of [
+      '',
+      '///',
+      '../v21.0/inert_target',
+      '17895695668004550/./comments',
+      '17895695668004550/comments?probe=canary',
+      '17895695668004550#fragment',
+      '17895695668004550/%2e%2e/comments',
+      '17895695668004550\\comments',
+      '17895695668004550 comments',
+    ]) {
+      await assert.rejects(
+        () => graphFetch(unsafePath, {}, failOnFetch),
+        /Invalid Instagram Graph API path/
+      );
+    }
+
+    process.env.INSTAGRAM_USER_ID = '../12345';
+    await assert.rejects(
+      () => inspectCompetitorInstagram({ username: '@playmaker.app', limit: 5 }, failOnFetch),
+      /Invalid Instagram INSTAGRAM_USER_ID/
+    );
+
+    assert.equal(fetchCalls, 0);
+  } finally {
+    if (prevAccessToken === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN;
+    else process.env.INSTAGRAM_ACCESS_TOKEN = prevAccessToken;
+    if (prevUserId === undefined) delete process.env.INSTAGRAM_USER_ID;
+    else process.env.INSTAGRAM_USER_ID = prevUserId;
+  }
+});
+
+test('Instagram client allows valid IDs and handles and isolates invalid handles in batch mode', async () => {
+  const prevAccessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+  const prevUserId = process.env.INSTAGRAM_USER_ID;
+  process.env.INSTAGRAM_ACCESS_TOKEN = 'test-ig-token';
+  process.env.INSTAGRAM_USER_ID = '17841400000000001';
+
+  const requestedUrls = [];
+  const mockFetch = async (rawUrl) => {
+    requestedUrls.push(rawUrl);
+    const parsed = new URL(rawUrl);
+    if (parsed.pathname.endsWith('/17895695668004550/comments')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ id: '1', username: 'fan_1', text: 'Great quiz!', like_count: 3 }],
+        }),
+      };
+    }
+    const fields = parsed.searchParams.get('fields') || '';
+    const match = fields.match(/^business_discovery\.username\(([^)]+)\)/);
+    const username = match ? match[1] : 'unknown';
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        business_discovery: {
+          username,
+          name: username,
+          biography: 'Football trivia',
+          followers_count: 10000,
+          media_count: 50,
+          media: {
+            data: [
+              {
+                id: '17895695668004550',
+                media_type: 'VIDEO',
+                media_product_type: 'REELS',
+                like_count: 250,
+                comments_count: 20,
+                caption: 'Guess the footballer',
+              },
+            ],
+          },
+        },
+      }),
+    };
+  };
+
+  try {
+    const comments = await getInstagramMediaComments(
+      { mediaId: '17895695668004550', limit: 5 },
+      mockFetch
+    );
+    assert.equal(comments.media_id, '17895695668004550');
+    assert.equal(comments.count, 1);
+
+    const batch = await listTrackedInstagramCompetitors(
+      {
+        usernames: ['  @playmaker.app  ', 'a){id},inert_field,ignored(', 'footy_quiz_1'],
+        limitPerAccount: 3,
+      },
+      mockFetch
+    );
+    assert.equal(batch.accounts_inspected, 2);
+    assert.deepEqual(
+      batch.accounts.map((a) => a.username),
+      ['playmaker.app', 'footy_quiz_1']
+    );
+    assert.equal(batch.errors.length, 1);
+    assert.equal(batch.errors[0].username, 'a){id},inert_field,ignored(');
+    assert.match(batch.errors[0].error, /Invalid Instagram username/);
+
+    assert.equal(requestedUrls.length, 3);
+    for (const rawUrl of requestedUrls) {
+      const parsed = new URL(rawUrl);
+      assert.equal(parsed.origin, 'https://graph.facebook.com');
+      assert.ok(parsed.pathname.startsWith('/v21.0/'));
+    }
+  } finally {
+    if (prevAccessToken === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN;
+    else process.env.INSTAGRAM_ACCESS_TOKEN = prevAccessToken;
+    if (prevUserId === undefined) delete process.env.INSTAGRAM_USER_ID;
+    else process.env.INSTAGRAM_USER_ID = prevUserId;
+  }
+});
+
+test('POST /instagram/mcp rejects traversal IDs and field-injection handles before any Graph API fetch', async () => {
+  const prevAuthToken = process.env.MCP_AUTH_TOKEN;
+  const prevAccessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+  const prevUserId = process.env.INSTAGRAM_USER_ID;
+  const originalFetch = globalThis.fetch;
+
+  process.env.MCP_AUTH_TOKEN = 'test-secret-token';
+  process.env.INSTAGRAM_ACCESS_TOKEN = 'test-ig-token';
+  process.env.INSTAGRAM_USER_ID = '17841400000000001';
+
+  const graphFetchUrls = [];
+  globalThis.fetch = async (input, init) => {
+    const rawUrl = typeof input === 'string' ? input : input?.url || '';
+    if (rawUrl.includes('graph.facebook.com')) {
+      graphFetchUrls.push(rawUrl);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [],
+          business_discovery: {
+            username: 'playmaker.app',
+            followers_count: 1000,
+            media_count: 10,
+            media: { data: [] },
+          },
+        }),
+      };
+    }
+    return originalFetch(input, init);
+  };
+
+  const { server, baseUrl } = await startTestServer();
+  const callInstagramTool = (id, name, args) =>
+    rpcPost(
+      `${baseUrl}/instagram/mcp`,
+      {
+        jsonrpc: '2.0',
+        id,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      },
+      { Authorization: 'Bearer test-secret-token' }
+    );
+
+  try {
+    const traversalComments = await callInstagramTool(1, 'get_instagram_media_comments', {
+      media_id: '../v21.0/inert_target?probe=canary#',
+      limit: 5,
+    });
+    assert.equal(traversalComments.status, 200);
+    assert.ok(
+      traversalComments.json?.error || traversalComments.json?.result?.isError,
+      'Expected get_instagram_media_comments traversal payload to be rejected'
+    );
+
+    const traversalWatch = await callInstagramTool(2, 'watch_instagram_reel', {
+      own_media_id: '../v21.0/inert_target?probe=canary#',
+    });
+    assert.equal(traversalWatch.status, 200);
+    assert.ok(
+      traversalWatch.json?.error || traversalWatch.json?.result?.isError,
+      'Expected watch_instagram_reel traversal payload to be rejected'
+    );
+
+    const injectedCompetitor = await callInstagramTool(3, 'inspect_competitor_instagram', {
+      username: 'a){id},inert_field,ignored(',
+      limit: 5,
+    });
+    assert.equal(injectedCompetitor.status, 200);
+    assert.ok(
+      injectedCompetitor.json?.error || injectedCompetitor.json?.result?.isError,
+      'Expected inspect_competitor_instagram field-injection payload to be rejected'
+    );
+
+    const injectedBatch = await callInstagramTool(4, 'list_tracked_instagram_competitors', {
+      usernames: ['@playmaker.app', 'a){id},inert_field,ignored('],
+    });
+    assert.equal(injectedBatch.status, 200);
+    assert.ok(
+      injectedBatch.json?.error || injectedBatch.json?.result?.isError,
+      'Expected list_tracked_instagram_competitors invalid handle to be rejected'
+    );
+
+    assert.equal(
+      graphFetchUrls.length,
+      0,
+      `Expected zero graph.facebook.com fetches for invalid inputs, got: ${graphFetchUrls.join(', ')}`
+    );
+
+    const validComments = await callInstagramTool(5, 'get_instagram_media_comments', {
+      media_id: '17895695668004550',
+      limit: 5,
+    });
+    assert.equal(validComments.status, 200);
+    assert.equal(validComments.json?.error, undefined);
+    assert.equal(validComments.json?.result?.isError, undefined);
+
+    const validCompetitor = await callInstagramTool(6, 'inspect_competitor_instagram', {
+      username: '  @playmaker.app  ',
+      limit: 5,
+    });
+    assert.equal(validCompetitor.status, 200);
+    assert.equal(validCompetitor.json?.error, undefined);
+    assert.equal(validCompetitor.json?.result?.isError, undefined);
+
+    assert.equal(graphFetchUrls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    await new Promise((resolve) => server.close(resolve));
+    if (prevAuthToken === undefined) delete process.env.MCP_AUTH_TOKEN;
+    else process.env.MCP_AUTH_TOKEN = prevAuthToken;
+    if (prevAccessToken === undefined) delete process.env.INSTAGRAM_ACCESS_TOKEN;
+    else process.env.INSTAGRAM_ACCESS_TOKEN = prevAccessToken;
+    if (prevUserId === undefined) delete process.env.INSTAGRAM_USER_ID;
+    else process.env.INSTAGRAM_USER_ID = prevUserId;
   }
 });
 
