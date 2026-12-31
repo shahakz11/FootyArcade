@@ -3142,6 +3142,9 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-i18n-shell.en.min.js',
   'games/footy-i18n-shell.es.min.js',
   'games/footy-i18n-shell.pt.min.js',
+  'games/footy-i18n-modals.en.min.js',
+  'games/footy-i18n-modals.es.min.js',
+  'games/footy-i18n-modals.pt.min.js',
   'games/footy-lobby.min.js',
   'games/footy-permalink.min.js',
   'games/footy-league-mode.min.js',
@@ -3151,6 +3154,18 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-scorecard-image.min.js',
   'games/footy-pass-and-play.min.js',
   'games/footy-sfx.min.js',
+  'games/engines/anyone_but.min.js',
+  'games/engines/club_connect.min.js',
+  'games/engines/linem_up.min.js',
+  'games/engines/more_or_less.min.js',
+  'games/engines/passport_fc.min.js',
+  'games/engines/played_with.min.js',
+  'games/engines/player_chain.min.js',
+  'games/engines/teammates.min.js',
+  'games/engines/this_and_that.min.js',
+  'games/engines/top_scorers.min.js',
+  'games/engines/top_transfers.min.js',
+  'games/engines/transfer_destination.min.js',
 ];
 
 function readAssetVersionFromFetchDaily(rootDir = ROOT) {
