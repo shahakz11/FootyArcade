@@ -3111,9 +3111,9 @@
         today,
         state
       );
-      state.freezes = Math.max(0, state.freezes - 1);
+      state.freezes--;
       state.frozenDates = _dates([...state.frozenDates, yesterday]);
-      state.current = Math.max(1, Math.max(state.current, recoverableStreak) + 1);
+      state.current = Math.max(0, state.current, recoverableStreak) + 1;
       freezeUsed = true;
     } else {
       state.current = 1;
@@ -3142,8 +3142,7 @@
     if (_isUtc(extra?.puzzleDate)) return utcDayDiff(extra.puzzleDate, today) === 1;
     if (_isUtc(w?.PUZZLE_DATE)) {
       const diff = utcDayDiff(w.PUZZLE_DATE, today);
-      if (diff === 1) return true;
-      if (diff > 1) return false;
+      if (diff >= 1) return diff === 1;
     }
     const m = (w?.location?.pathname || '').match(/_d([1-9]\d*)\.html$/);
     if (m) return m[1] === '1';
@@ -3729,12 +3728,13 @@
         resolvedOutcome = outcome || (won ? 'win' : 'loss'),
         isDaily = !isPersistentPack && !archiveMode,
         isArchive = !isPersistentPack && archiveMode,
-        isRepair = isArchive && Boolean(streakHooks?.y?.(gameId, puzzleNum, today, extra)),
+        isRepair = isArchive && !!streakHooks?.y?.(gameId, puzzleNum, today, extra),
         makeMilestoneOpts = (record, arcadeStreak, repairedYesterday) => ({
           preSaveRecord: { gameId: scopedGameId, record, arcadeStreak },
           repairedYesterday,
         }),
-        isMilestoneRepair = (u) => u?.repaired && !u.alreadyCounted && u.current >= 3,
+        isMilestoneRepair = (u) => u?.repaired && !u.alreadyCounted && u.current > 2,
+        runMilestone = (o) => runMilestoneHook((m) => m.e?.(recordDate, o)),
         preSaveMilestoneOpts =
           isDaily || isRepair
             ? makeMilestoneOpts(cloneMain(d), streakHooks?.g?.() || null, isRepair)
@@ -3792,15 +3792,13 @@
           if (!m?.isYesterdayArchivePlay?.(gameId, puzzleNum, today, extra)) return;
           const preArcade = m.getArcadeStreakState?.() || null;
           if (isMilestoneRepair(m.recordYesterdayRepair?.(today))) {
-            runMilestoneHook((mh) =>
-              mh.e?.(recordDate, makeMilestoneOpts(preSaveFallback, preArcade, true))
-            );
+            runMilestone(makeMilestoneOpts(preSaveFallback, preArcade, true));
           }
         });
       }
       const result = withActiveStreak(arcadeStreakUpdate?.repaired ? load() : d);
       if (isDaily || isMilestoneRepair(arcadeStreakUpdate)) {
-        const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
+        const u = runMilestone(preSaveMilestoneOpts);
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (isDaily) {

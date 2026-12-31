@@ -365,9 +365,9 @@ export function recordArcadeDailyPlay(referenceDate) {
       today,
       state
     );
-    state.freezes = Math.max(0, state.freezes - 1);
+    state.freezes--;
     state.frozenDates = _dates([...state.frozenDates, yesterday]);
-    state.current = Math.max(1, Math.max(state.current, recoverableStreak) + 1);
+    state.current = Math.max(0, state.current, recoverableStreak) + 1;
     freezeUsed = true;
   } else {
     state.current = 1;
@@ -396,8 +396,7 @@ export function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) 
   if (_isUtc(extra?.puzzleDate)) return utcDayDiff(extra.puzzleDate, today) === 1;
   if (_isUtc(w?.PUZZLE_DATE)) {
     const diff = utcDayDiff(w.PUZZLE_DATE, today);
-    if (diff === 1) return true;
-    if (diff > 1) return false;
+    if (diff >= 1) return diff === 1;
   }
   const m = (w?.location?.pathname || '').match(/_d([1-9]\d*)\.html$/);
   if (m) return m[1] === '1';
