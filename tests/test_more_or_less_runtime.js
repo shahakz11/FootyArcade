@@ -26,7 +26,7 @@ const MORE_OR_LESS_CODE = fs.readFileSync(
   'utf8'
 );
 
-function makeElement(id = '', tagName = 'div') {
+function makeElement(id = '', tagName = 'div', onFocus = null) {
   const classes = new Set();
   const attrs = new Map();
   const listeners = {};
@@ -71,6 +71,17 @@ function makeElement(id = '', tagName = 'div') {
     getAttribute(k) {
       return attrs.has(k) ? attrs.get(k) : null;
     },
+    hasAttribute(k) {
+      return attrs.has(k);
+    },
+    contains(node) {
+      let cur = node;
+      while (cur) {
+        if (cur === el) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
     appendChild(child) {
       child.parentNode = el;
       children.push(child);
@@ -90,6 +101,20 @@ function makeElement(id = '', tagName = 'div') {
       listeners[ev].push(fn);
     },
     removeEventListener() {},
+    focus() {
+      if (typeof onFocus === 'function') onFocus(el);
+    },
+    dispatchEvent(ev) {
+      const event = { target: el, preventDefault() {}, ...ev };
+      let cur = el;
+      while (cur) {
+        const list = cur._listeners && cur._listeners[event.type];
+        if (list) list.forEach((fn) => fn(event));
+        cur = cur.parentNode;
+      }
+      return event;
+    },
+    _listeners: listeners,
     click() {
       if (el.disabled) return;
       (listeners.click || []).forEach((fn) => fn({ target: el, preventDefault() {} }));
@@ -108,13 +133,16 @@ function runMoreOrLessEnv({
   const url =
     lang === 'es'
       ? 'https://playmaker.best/es/games/more_or_less.html'
-      : 'https://playmaker.best/games/more_or_less.html';
+      : lang === 'pt'
+        ? 'https://playmaker.best/pt/games/more_or_less.html'
+        : 'https://playmaker.best/games/more_or_less.html';
   const parsed = new URL(url);
 
   const ids = [
     'lives-container',
     'lives-counter',
     'fa-heart-icon',
+    'fa-guess-panel',
     'btn-more',
     'btn-less',
     'inline-share-btn',
@@ -163,36 +191,44 @@ function runMoreOrLessEnv({
     'back-in-time-container',
   ];
 
-  const byId = {};
-  ids.forEach((id) => {
-    byId[id] = makeElement(id, id.includes('btn') ? 'button' : 'div');
-  });
-  byId['how-to-play-modal'].classList.add('hidden');
-  byId['result-modal'].classList.add('hidden');
-  const modalCard = makeElement('modal-card', 'div');
-  modalCard.classList.add('fa-modal-card');
-  byId['result-modal'].appendChild(modalCard);
-  byId['bit-wrapper'].classList.add('hidden');
-  byId['bit-wrapper'].appendChild(byId['back-in-time-container']);
-  modalCard.appendChild(byId['bit-wrapper']);
-
+  const dialogs = [];
   const docListeners = {};
   const document = {
     readyState: 'complete',
     referrer: '',
+    activeElement: null,
     documentElement: { lang, style: { setProperty() {} } },
     head: makeElement('head', 'head'),
     body: makeElement('body', 'body'),
     getElementById: (id) => byId[id] || null,
-    createElement: (tag) => makeElement('', tag),
+    createElement: (tag) => makeElement('', tag, setActiveEl),
     querySelector: () => null,
-    querySelectorAll: () => [],
+    querySelectorAll: (sel) => (sel && sel.includes('dialog') ? dialogs.slice() : []),
     addEventListener(ev, fn) {
       if (!docListeners[ev]) docListeners[ev] = [];
       docListeners[ev].push(fn);
     },
     removeEventListener() {},
   };
+  document.activeElement = document.body;
+  function setActiveEl(el) {
+    document.activeElement = el;
+  }
+
+  const byId = {};
+  ids.forEach((id) => {
+    byId[id] = makeElement(id, id.includes('btn') ? 'button' : 'div', setActiveEl);
+  });
+  byId['fa-guess-panel'].appendChild(byId['btn-more']);
+  byId['fa-guess-panel'].appendChild(byId['btn-less']);
+  byId['how-to-play-modal'].classList.add('hidden');
+  byId['result-modal'].classList.add('hidden');
+  const modalCard = makeElement('modal-card', 'div', setActiveEl);
+  modalCard.classList.add('fa-modal-card');
+  byId['result-modal'].appendChild(modalCard);
+  byId['bit-wrapper'].classList.add('hidden');
+  byId['bit-wrapper'].appendChild(byId['back-in-time-container']);
+  modalCard.appendChild(byId['bit-wrapper']);
 
   const localStore = { footy_lang: lang };
   const sessionStore = {};
@@ -340,7 +376,9 @@ function runMoreOrLessEnv({
     return inst;
   };
 
+  const docKeydownCountBeforeEngine = (docListeners.keydown || []).length;
   vm.runInContext(MORE_OR_LESS_CODE, sandbox, { filename: 'more_or_less.js' });
+  const docKeydownAddedByEngine = (docListeners.keydown || []).length - docKeydownCountBeforeEngine;
 
   const flushTimers = () => {
     while (timers.length) {
@@ -352,6 +390,11 @@ function runMoreOrLessEnv({
   return {
     sandbox,
     byId,
+    document,
+    docListeners,
+    docKeydownAddedByEngine,
+    dialogs,
+    makeElement,
     clipboardWrites,
     modalShowCalls,
     shareCalls,
@@ -663,6 +706,177 @@ function runMoreOrLessEnv({
 
   console.log(
     '✓ 4. Pass & Play defers shot clock until reveal finishes and suppresses startTurnTimer after exit'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5. Keyboard shortcuts are scoped to #fa-guess-panel and blocked behind modal dialogs
+// ---------------------------------------------------------------------------
+{
+  const envKbd = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5 });
+
+  // Shortcuts must be attached to #fa-guess-panel, and document keydown must ignore shortcut keys
+  assert.strictEqual(
+    (envKbd.byId['fa-guess-panel']._listeners.keydown || []).length,
+    1,
+    'more_or_less.js must attach its keydown listener to #fa-guess-panel'
+  );
+  for (const key of ['m', 'M', 'l', 'L', 'ArrowUp', 'ArrowDown']) {
+    let docPrevented = false;
+    (envKbd.docListeners.keydown || []).forEach((fn) =>
+      fn({
+        type: 'keydown',
+        key,
+        target: envKbd.document.body,
+        preventDefault() {
+          docPrevented = true;
+        },
+      })
+    );
+    assert.strictEqual(
+      docPrevented,
+      false,
+      `Global document keydown for ${key} must not call preventDefault`
+    );
+  }
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '?',
+    'Global document keydown for shortcut keys must not submit a guess'
+  );
+
+  // Verify updated focus-scoped #kbd-hint copy across EN, ES, PT
+  assert.strictEqual(
+    envKbd.byId['kbd-hint'].textContent,
+    'When focused on More/Less: ↑ / M for More · ↓ / L for Less'
+  );
+  const envEsKbd = runMoreOrLessEnv({ lang: 'es', puzzleNum: 5 });
+  assert.strictEqual(
+    envEsKbd.byId['kbd-hint'].textContent,
+    'Con foco en Más/Menos: ↑ / M para Más · ↓ / L para Menos'
+  );
+  const envPtKbd = runMoreOrLessEnv({ lang: 'pt', puzzleNum: 5 });
+  assert.strictEqual(
+    envPtKbd.byId['kbd-hint'].textContent,
+    'Com foco em Mais/Menos: ↑ / M para Mais · ↓ / L para Menos'
+  );
+
+  // Modifier keys and unrelated keys inside #fa-guess-panel are ignored without preventDefault
+  let prevented = false;
+  envKbd.byId['btn-more'].focus();
+  envKbd.byId['btn-more'].dispatchEvent({
+    type: 'keydown',
+    key: 'm',
+    ctrlKey: true,
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(prevented, false, 'Ctrl+M must not call preventDefault');
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '?',
+    'Ctrl+M must not submit a guess'
+  );
+
+  envKbd.byId['btn-more'].dispatchEvent({
+    type: 'keydown',
+    key: 'Tab',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(prevented, false, 'Unrelated keys must not call preventDefault');
+
+  // Open [role="dialog"][aria-modal="true"] blocks shortcuts even when #btn-more is focused
+  const settingsModal = envKbd.makeElement('fa-settings-modal', 'div');
+  settingsModal.setAttribute('role', 'dialog');
+  settingsModal.setAttribute('aria-modal', 'true');
+  envKbd.dialogs.push(settingsModal);
+
+  envKbd.byId['btn-more'].dispatchEvent({
+    type: 'keydown',
+    key: 'm',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(prevented, false, 'Open aria-modal dialog must block shortcut preventDefault');
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '?',
+    'Open aria-modal dialog must block guess submission'
+  );
+
+  // Hiding the dialog re-enables shortcuts inside #fa-guess-panel
+  settingsModal.classList.add('hidden');
+
+  // FootyUI.FootyDialog.isOpen() returning true also blocks shortcuts
+  const prevDialog = envKbd.sandbox.FootyUI.FootyDialog;
+  envKbd.sandbox.FootyUI.FootyDialog = { isOpen: () => true };
+  envKbd.byId['btn-less'].focus();
+  envKbd.byId['btn-less'].dispatchEvent({
+    type: 'keydown',
+    key: 'l',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(prevented, false, 'FootyDialog.isOpen() must block shortcut preventDefault');
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '?',
+    'FootyDialog.isOpen() must block guess submission'
+  );
+  envKbd.sandbox.FootyUI.FootyDialog = prevDialog;
+
+  // Dispatching 'm' on focused #btn-more submits More and preserves focus on #btn-more after transition
+  envKbd.byId['btn-more'].focus();
+  envKbd.byId['btn-more'].dispatchEvent({
+    type: 'keydown',
+    key: 'm',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(
+    prevented,
+    true,
+    'Handled shortcut inside #fa-guess-panel must call preventDefault'
+  );
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '80',
+    'Pressing m on #btn-more must reveal Player B stat (80)'
+  );
+  // Simulate browser dropping focus to body while button is disabled during reveal
+  envKbd.document.activeElement = envKbd.document.body;
+  envKbd.flushTimers();
+  assert.strictEqual(
+    envKbd.document.activeElement,
+    envKbd.byId['btn-more'],
+    'Focus must return to #btn-more after round transition for consecutive keyboard play'
+  );
+
+  // Dispatching 'ArrowDown' on #btn-less submits Less for round 2
+  prevented = false;
+  envKbd.byId['btn-less'].focus();
+  envKbd.byId['btn-less'].dispatchEvent({
+    type: 'keydown',
+    key: 'ArrowDown',
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(prevented, true, 'ArrowDown on #btn-less must call preventDefault');
+  assert.strictEqual(
+    envKbd.byId['challenger-stat-value'].textContent,
+    '30',
+    'Pressing ArrowDown on #btn-less must reveal Player C stat (30)'
+  );
+
+  console.log(
+    '✓ 5. Keyboard shortcuts are scoped to #fa-guess-panel, blocked behind modals, and preserve focus across rounds'
   );
 }
 
