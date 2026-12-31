@@ -42,26 +42,44 @@ export function copyTextViaExecCommand(text) {
   const str = String(text ?? '');
   if (!str) return false;
   try {
-    if (typeof document !== 'undefined' && document.body && document.createElement) {
-      const ta = document.createElement('textarea');
+    const doc = typeof document !== 'undefined' ? document : null;
+    if (doc?.body && doc.createElement) {
+      const ta = doc.createElement('textarea');
       ta.value = str;
       ta.setAttribute?.('readonly', '');
       if (ta.style) ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
-      document.body.appendChild(ta);
+      doc.body.appendChild(ta);
       let ok = false;
       try {
         ta.select?.();
         try {
           ta.setSelectionRange?.(0, str.length);
         } catch (_) {}
-        ok = Boolean(document.execCommand?.('copy'));
+        ok = Boolean(doc.execCommand?.('copy'));
       } finally {
-        ta.remove ? ta.remove() : (ta.parentNode || document.body)?.removeChild?.(ta);
+        ta.remove ? ta.remove() : (ta.parentNode || doc.body)?.removeChild?.(ta);
       }
       return ok;
     }
   } catch (_) {}
   return false;
+}
+
+export function openExternalPopup(url, opts) {
+  let popup = null;
+  try {
+    popup =
+      typeof opts?.openImpl === 'function'
+        ? opts.openImpl(url, '_blank')
+        : (_stWin(opts?.windowObj)?.open?.(url, '_blank') ?? null);
+  } catch (_) {}
+  const opened = Boolean(popup && !popup.closed);
+  if (opened) {
+    try {
+      popup.opener = null;
+    } catch (_) {}
+  }
+  return { opened, popup };
 }
 
 export async function copyTextWithFallback(text, navObj) {
@@ -84,23 +102,22 @@ export function appendSocialUtm(urlStr, opts) {
   if (!src) return urlStr;
   const med = _stClean(cfg.utmMedium ?? cfg.medium) || 'social_share';
   const camp = _stClean(cfg.utmCampaign ?? cfg.campaign);
-  const setUtm = (sp) => {
-    sp.set('utm_source', src);
-    sp.set('utm_medium', med);
-    if (camp) sp.set('utm_campaign', camp);
-  };
+  const entries = [
+    ['utm_source', src],
+    ['utm_medium', med],
+  ];
+  if (camp) entries.push(['utm_campaign', camp]);
   try {
     const u = new URL(urlStr);
-    setUtm(u.searchParams);
+    entries.forEach(([k, v]) => u.searchParams.set(k, v));
     return u.toString();
   } catch (_) {
     const [before, hash = ''] = urlStr.split('#');
     const [base, q = ''] = before.split('?');
     const pairs = q
-      ? q.split('&').filter((p) => p && !/^(?:utm_source|utm_medium|utm_campaign)=/i.test(p))
+      ? q.split('&').filter((p) => p && !/^utm_(?:source|medium|campaign)=/i.test(p))
       : [];
-    pairs.push(`utm_source=${encodeURIComponent(src)}`, `utm_medium=${encodeURIComponent(med)}`);
-    if (camp) pairs.push(`utm_campaign=${encodeURIComponent(camp)}`);
+    entries.forEach(([k, v]) => pairs.push(`${k}=${encodeURIComponent(v)}`));
     return `${base}?${pairs.join('&')}${hash ? `#${hash}` : ''}`;
   }
 }
@@ -109,12 +126,14 @@ export async function executeWebShareOrCopy(opts) {
   const cfg = opts || {};
   const nav = _stNav(cfg.navigatorObj);
   const win = _stWin(cfg.windowObj);
-  const shareUrl = cfg.shareUrl ?? cfg.url ?? '';
-  const clipUrl = cfg.clipboardUrl ?? cfg.url ?? '';
-  const clipText = cfg.clipboardText ?? cfg.text ?? '';
+  const baseUrl = cfg.url ?? '';
+  const baseText = cfg.text ?? '';
+  const shareUrl = cfg.shareUrl ?? baseUrl;
+  const clipUrl = cfg.clipboardUrl ?? baseUrl;
+  const clipText = cfg.clipboardText ?? baseText;
 
   if (!cfg.forceClipboard && typeof nav?.share === 'function' && isMobileOrTouchDevice(nav, win)) {
-    const text = _stStripUrl(cfg.shareText ?? cfg.text ?? '', shareUrl);
+    const text = _stStripUrl(cfg.shareText ?? baseText, shareUrl);
     try {
       const payload = { title: cfg.title || 'Playmaker', text };
       if (shareUrl) payload.url = shareUrl;
@@ -135,14 +154,16 @@ const _copyBtnDefaultHtml = new WeakMap();
 export function triggerCopyButtonConfirmation(btn, opts) {
   if (!btn) return;
   const cfg = opts || {};
+  const cls = 'is-copied';
+  const attr = 'data-copied';
   const label = cfg.label || (cfg.lang === 'es' || cfg.lang === 'pt' ? 'COPIADO ✓' : 'COPIED ✓');
-  const durationMs = Number(cfg.durationMs) > 0 ? Number(cfg.durationMs) : 2000;
+  const durationMs = +cfg.durationMs > 0 ? +cfg.durationMs : 2000;
   const cl = btn.classList;
-  if (!cl?.contains?.('is-copied')) {
+  if (!cl?.contains?.(cls)) {
     _copyBtnDefaultHtml.set(btn, btn.innerHTML);
   }
-  cl?.add?.('is-copied');
-  btn.setAttribute?.('data-copied', 'true');
+  cl?.add?.(cls);
+  btn.setAttribute?.(attr, 'true');
   btn.innerHTML =
     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
     ` <span>${label}</span>`;
@@ -152,8 +173,8 @@ export function triggerCopyButtonConfirmation(btn, opts) {
     _copyBtnTimers.delete(btn);
     const target = typeof cfg.resolveBtn === 'function' ? cfg.resolveBtn() : btn;
     if (!target) return;
-    target.classList?.remove?.('is-copied');
-    target.removeAttribute?.('data-copied');
+    target.classList?.remove?.(cls);
+    target.removeAttribute?.(attr);
     const defaultHtml = _copyBtnDefaultHtml.get(btn);
     if (typeof defaultHtml === 'string') {
       target.innerHTML = defaultHtml;

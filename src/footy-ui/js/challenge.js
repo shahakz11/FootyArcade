@@ -36,7 +36,7 @@ import {
   trackEvent,
 } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
-import { appendSocialUtm, copyTextWithFallback } from './share-transport.js';
+import { appendSocialUtm, copyTextWithFallback, openExternalPopup } from './share-transport.js';
 
 import {
   isValidStats,
@@ -1081,7 +1081,14 @@ function _ocEntryEventFields(id, entry, baseDetails) {
   return fields;
 }
 
-function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl) {
+function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl, extraFields) {
+  const extra = extraFields && typeof extraFields === 'object' ? extraFields : null;
+  const details = [
+    `challenge_id: ${challenge.id}`,
+    `share_channel: ${shareChannel}`,
+    `share_surface: ${shareSurface}`,
+  ];
+  if (extra?.outcome_reason) details.push(`outcome_reason: ${extra.outcome_reason}`);
   trackEvent('open_challenge_shared', {
     gameId: challenge.gameId,
     puzzleNum: challenge.puzzleNum,
@@ -1090,7 +1097,8 @@ function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl) 
     share_channel: shareChannel,
     share_surface: shareSurface,
     shareUrl,
-    extraDetails: `challenge_id: ${challenge.id} | share_channel: ${shareChannel} | share_surface: ${shareSurface}`,
+    ...(extra || {}),
+    extraDetails: details.join(' | '),
   });
 }
 
@@ -2979,7 +2987,6 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const waBtn = _ocQ(card, 'fa-oc-wa-btn');
   if (waBtn) {
     waBtn.onclick = () => {
-      _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', waShareUrl);
       const gameName = getGameDisplayName ? getGameDisplayName(challenge.gameId) : challenge.gameId;
       const numVal = Number(challenge.puzzleNum);
       const hasValidNum = Number.isInteger(numVal) && numVal > 0;
@@ -3019,11 +3026,44 @@ function _renderDashboardView(card, challenge, opts = {}) {
         );
         msg = `${seriesLine}\n${msg}`;
       }
-      window.open?.(
-        `https://wa.me/?text=${encodeURIComponent(msg)}`,
-        '_blank',
-        'noopener,noreferrer'
-      );
+      const { opened } = openExternalPopup(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+      if (opened) {
+        _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', waShareUrl);
+        return;
+      }
+      copyTextWithFallback(msg).then((copied) => {
+        if (copied) {
+          toast(
+            _ocT(
+              'popup_blocked_copied_toast',
+              'Pop-up blocked — result copied to clipboard! 📋',
+              'Ventana bloqueada — ¡resultado copiado al portapapeles! 📋',
+              null,
+              'Pop-up bloqueado — resultado copiado para a área de transferência! 📋'
+            ),
+            'info'
+          );
+        } else {
+          toast(
+            _ocT(
+              'popup_blocked_manual_toast',
+              'Pop-up blocked — copy your result below.',
+              'Ventana bloqueada — copia tu resultado abajo.',
+              null,
+              'Pop-up bloqueado — copie seu resultado abaixo.'
+            ),
+            'error'
+          );
+        }
+        _ocTrackShare(
+          challenge,
+          'oc_dashboard',
+          copied ? 'popup_blocked_clipboard' : 'popup_blocked_manual_copy',
+          'whatsapp',
+          waShareUrl,
+          { outcome_reason: 'popup_blocked' }
+        );
+      });
     };
   }
 
