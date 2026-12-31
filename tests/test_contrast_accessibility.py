@@ -5204,6 +5204,117 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 consent_ctx.close()
 
+    def test_custom_studio_contrast_all_themes(self):
+        """WCAG 2.2 SC 1.4.3: verify Custom Puzzle Studio (/play/create/) contrast >= 4.5:1 across all 4 themes."""
+        browser, port = self._require_browser()
+
+        themes = [
+            ("light", "default", (248, 250, 252)),
+            ("dark", "default", (15, 23, 42)),
+            ("light", "high", (248, 250, 252)),
+            ("dark", "high", (15, 23, 42)),
+        ]
+
+        def measure_contrast(page, selector, fallback_bg):
+            info = page.evaluate(
+                """(sel) => {
+                    const el = document.querySelector(sel);
+                    if (!el) return null;
+                    const style = getComputedStyle(el);
+                    const bgs = [];
+                    let cur = el;
+                    while (cur) {
+                        bgs.push(getComputedStyle(cur).backgroundColor);
+                        cur = cur.parentElement;
+                    }
+                    return { color: style.color, bgs };
+                }""",
+                selector,
+            )
+            self.assertIsNotNone(info, f"Missing element {selector} on /play/create/")
+            bg = fallback_bg
+            for bg_str in reversed(info["bgs"]):
+                rgba = _parse_css_rgba(bg_str)
+                if rgba[3] > 0:
+                    bg = _composite_rgba_over_rgb(rgba, bg)
+            fg = _composite_rgba_over_rgb(_parse_css_rgba(info["color"]), bg)
+            return contrast_ratio(fg, bg), fg, bg
+
+        for theme, contrast, fallback_bg in themes:
+            label = f"/play/create/ ({theme}+{contrast})"
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }}));
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
+                        theme: '{theme}', contrast: '{contrast}'
+                    }}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(f"http://127.0.0.1:{port}/play/create/", wait_until="networkidle")
+                page.locator("#cps-validation-box.is-error").wait_for(
+                    state="visible", timeout=10000
+                )
+
+                # 1. Validation error banner in initial empty/invalid state
+                err_ratio, err_fg, err_bg = measure_contrast(
+                    page, "#cps-validation-box.is-error", fallback_bg
+                )
+                self.assertGreaterEqual(
+                    err_ratio,
+                    4.5,
+                    f"{label}: #cps-validation-box.is-error contrast {err_ratio:.2f}:1 < 4.5:1 "
+                    f"(fg={err_fg}, bg={err_bg})",
+                )
+
+                # 2. Load example puzzle to verify valid state elements
+                page.click("#cps-example-btn")
+                page.locator("#cps-validation-box.is-ok").wait_for(state="visible", timeout=10000)
+                page.locator(".cps-slot.is-verified .cps-slot-num").first.wait_for(
+                    state="visible", timeout=10000
+                )
+
+                for selector in (
+                    "#cps-copy-btn",
+                    ".cps-slot.is-verified .cps-slot-num",
+                    ".cps-preview-row-num",
+                    ".cps-preview-toggle button[aria-pressed='false']",
+                    "#cps-url-preview",
+                ):
+                    ratio, fg, bg = measure_contrast(page, selector, fallback_bg)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"{label}: {selector} contrast {ratio:.2f}:1 < 4.5:1 (fg={fg}, bg={bg})",
+                    )
+
+                # 3. Verify hover states on primary CTA, chip button, and secondary button
+                for hover_sel in ("#cps-copy-btn", "#cps-example-btn", "#cps-test-play-btn"):
+                    loc = page.locator(hover_sel).first
+                    loc.scroll_into_view_if_needed()
+                    loc.hover()
+                    page.wait_for_timeout(180)
+                    h_ratio, h_fg, h_bg = measure_contrast(page, hover_sel, fallback_bg)
+                    self.assertGreaterEqual(
+                        h_ratio,
+                        4.5,
+                        f"{label}: {hover_sel}:hover contrast {h_ratio:.2f}:1 < 4.5:1 "
+                        f"(fg={h_fg}, bg={h_bg})",
+                    )
+
+                guard.assert_no_errors(label)
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

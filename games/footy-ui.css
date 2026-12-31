@@ -1658,7 +1658,7 @@ footer div:has(> .fa-social-link) {
   #comparison-prompt {
     min-height: 60px;
   }
-  #fa-lives-bar > div {
+  #fa-lives-bar > div:not(#fa-lives-actions-menu) {
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
@@ -1677,7 +1677,7 @@ footer div:has(> .fa-social-link) {
   #active-round-card #fa-oc-lobby-btn {
     display: none !important;
   }
-  #fa-lives-bar button {
+  #fa-lives-bar button:not(.fa-overflow-item) {
     min-width: 44px;
     min-height: 44px;
     padding: 8px 10px;
