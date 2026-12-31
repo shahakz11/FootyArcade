@@ -1817,9 +1817,30 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{route}: #fa-modal-secondary-drawer must start collapsed by default",
                 )
 
-                emoji_box = emoji_preview.bounding_box()
-                action_box = action_zone.bounding_box()
-                rarity_box = rarity_row.bounding_box()
+                # Wait for .fa-modal-card entrance animation (fa-modal-card-in) to settle and
+                # measure sibling rects atomically in a single frame to avoid cross-frame skew.
+                boxes = page.evaluate(
+                    """async () => {
+                        const card = document.querySelector('#result-modal .fa-modal-card');
+                        if (card && typeof card.getAnimations === 'function') {
+                            await Promise.allSettled(card.getAnimations().map((a) => a.finished));
+                        }
+                        const rect = (id) => {
+                            const el = document.getElementById(id);
+                            if (!el) return null;
+                            const r = el.getBoundingClientRect();
+                            return { y: r.top, height: r.height };
+                        };
+                        return {
+                            emoji: rect('modal-emoji-preview'),
+                            action: rect('fa-modal-action-zone'),
+                            rarity: rect('modal-rarity-row'),
+                        };
+                    }"""
+                )
+                emoji_box = boxes["emoji"]
+                action_box = boxes["action"]
+                rarity_box = boxes["rarity"]
                 self.assertIsNotNone(emoji_box)
                 self.assertIsNotNone(action_box)
                 self.assertIsNotNone(rarity_box)
@@ -1839,8 +1860,22 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
                 page.locator("#fa-modal-secondary-summary").click()
                 arcade_row.wait_for(state="visible", timeout=5000)
-                action_box_after = action_zone.bounding_box()
-                arcade_box = arcade_row.bounding_box()
+                boxes_after = page.evaluate(
+                    """() => {
+                        const rect = (id) => {
+                            const el = document.getElementById(id);
+                            if (!el) return null;
+                            const r = el.getBoundingClientRect();
+                            return { y: r.top, height: r.height };
+                        };
+                        return {
+                            action: rect('fa-modal-action-zone'),
+                            arcade: rect('modal-arcade-streak-row'),
+                        };
+                    }"""
+                )
+                action_box_after = boxes_after["action"]
+                arcade_box = boxes_after["arcade"]
                 self.assertIsNotNone(action_box_after)
                 self.assertIsNotNone(arcade_box)
                 self.assertLessEqual(
