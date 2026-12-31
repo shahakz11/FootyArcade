@@ -4733,7 +4733,15 @@
         (vvTop + vvH - r.bottom - 16);
       if (needed <= 8) return;
 
-      const maxByTop = Math.max(0, r.top - (vvTop + (vvH >= 220 ? 56 : 16)));
+      const rawSticky = Number(document.documentElement?.dataset?.pnpStickyOffset || 0);
+      let stickyReserve = Number.isFinite(rawSticky) && rawSticky > 0 ? rawSticky : 0;
+      if (stickyReserve === 0 && (win?.innerWidth || 0) <= 639) {
+        const strip = document.getElementById?.('fa-pnp-sticky-strip');
+        if (strip) {
+          stickyReserve = Number(strip.dataset?.pnpStripHeight || 36) || 36;
+        }
+      }
+      const maxByTop = Math.max(0, r.top - (vvTop + (vvH >= 220 ? 56 + stickyReserve : 16)));
       const scrollH = docScrollH();
       const viewH = ih > 0 ? Math.min(ih, vvH) : vvH;
       const maxByDoc = scrollH > 0 ? Math.max(0, scrollH - (window.scrollY || 0) - viewH) : needed;
