@@ -87,6 +87,7 @@ export const FootyConsent = {
       });
     }
 
+    this._deferredShow = null;
     this.hideBanner();
 
     if (typeof FootyI18n !== 'undefined') {
@@ -97,19 +98,72 @@ export const FootyConsent = {
   _lastTriggerEl: null,
   _hideTimer: null,
   _resizeHandler: null,
+  _deferredShow: null,
+  _dialogListenerWin: null,
+  _cssWaitCleanup: null,
+
+  _isDialogOpen() {
+    return Boolean(
+      runtimeState._footyDialog?.isOpen?.() ||
+      (typeof window < 'u' && window.FootyUI?.FootyDialog?.isOpen?.())
+    );
+  },
+
+  _ensureDialogListener() {
+    if (typeof window > 'u' || !window.addEventListener) return;
+    if (this._dialogListenerWin === window) return;
+    this._dialogListenerWin = window;
+    window.addEventListener('footy:dialog-change', this._onDialogChange);
+  },
+
+  _onDialogChange() {
+    if (FootyConsent._isDialogOpen()) {
+      const suspended = runtimeState._consentUi?.suspendBanner?.(FootyConsent);
+      if (suspended && !FootyConsent.getConsent() && !FootyConsent._deferredShow) {
+        FootyConsent._deferredShow = {};
+      }
+      return;
+    }
+
+    if (FootyConsent._deferredShow) {
+      const opts = FootyConsent._deferredShow;
+      FootyConsent._deferredShow = null;
+      if (!FootyConsent.getConsent() || opts.force) {
+        FootyConsent.showBanner(opts);
+        return;
+      }
+    }
+
+    if (FootyConsent.getConsent()) {
+      runtimeState._consentUi?.cleanupSuspendedBanner?.(FootyConsent);
+    } else {
+      runtimeState._consentUi?.resumeBanner?.(FootyConsent);
+    }
+  },
 
   showBanner(options = {}) {
+    const opts = options || {};
+    this._ensureDialogListener();
+    if (!opts.force && this._isDialogOpen()) {
+      this._deferredShow = opts;
+      runtimeState._consentUi?.suspendBanner?.(this);
+      return;
+    }
+    this._deferredShow = null;
     if (runtimeState._consentUi) {
-      runtimeState._consentUi.showBanner(this, options);
+      runtimeState._consentUi.showBanner(this, opts);
       return;
     }
     return runtimeState
       ._loadConsentUi?.()
-      .then((m) => m?.showConsentBanner?.(this, options))
+      .then((m) => m?.showConsentBanner?.(this, opts))
       .catch(() => {});
   },
 
   hideBanner() {
+    this._deferredShow = null;
+    this._cssWaitCleanup?.();
+    this._cssWaitCleanup = null;
     runtimeState._consentUi?.hideBanner(this);
   },
 
@@ -125,7 +179,7 @@ export const FootyConsent = {
     e?.preventDefault?.();
     FootyConsent._lastTriggerEl =
       e?.currentTarget || (typeof document < 'u' ? document.activeElement : null);
-    FootyConsent.showBanner({ focus: true, scrollIntoView: true });
+    FootyConsent.showBanner({ focus: true, scrollIntoView: true, force: true });
   },
 };
 
