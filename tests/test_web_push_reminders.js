@@ -102,6 +102,44 @@ function createMockD1() {
         });
         return { success: true };
       }
+      if (params.length === 10) {
+        const [
+          endpoint_hash,
+          endpoint,
+          p256dh,
+          auth,
+          time,
+          time_zone,
+          locale,
+          last_played_utc_date,
+          next_due_at,
+          updated_at,
+        ] = params;
+        const existing = rows.get(endpoint_hash);
+        const existingPlayed = existing ? existing.last_played_utc_date : null;
+        const mergedPlayed =
+          last_played_utc_date && existingPlayed
+            ? last_played_utc_date >= existingPlayed
+              ? last_played_utc_date
+              : existingPlayed
+            : last_played_utc_date || existingPlayed || null;
+        rows.set(endpoint_hash, {
+          endpoint_hash,
+          endpoint,
+          p256dh,
+          auth,
+          time,
+          time_zone,
+          locale,
+          last_sent_date: existing ? existing.last_sent_date : null,
+          last_sent_utc_date: existing ? existing.last_sent_utc_date : null,
+          last_played_utc_date: mergedPlayed,
+          next_due_at,
+          consecutive_failures: 0,
+          updated_at,
+        });
+        return { success: true };
+      }
       const [
         endpoint_hash,
         endpoint,
@@ -6956,6 +6994,220 @@ async function runTests() {
       '2026-12-27',
       'Per-statement fallback must persist last_sent_utc_date'
     );
+  });
+
+  await test('Client enablePushReminders sends lastPlayedUtcDate after playing today and records lastSyncedPlayedUtcDate', async () => {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // 1. Player already finished a daily puzzle today -> sends lastPlayedUtcDate and records lastSyncedPlayedUtcDate
+    const hPlayed = createClientHarness('/index.html', {
+      permission: 'granted',
+      dailyProgressSnapshot: { completed: 2, total: 12, allCompleted: false },
+    });
+    const resPlayed = await hPlayed.remindersApi.enablePushReminders({
+      time: '09:00',
+      timeZone: 'UTC',
+      lang: 'en',
+    });
+    assert.strictEqual(resPlayed.ok, true);
+    const subCallPlayed = hPlayed.fetchCalls.find((c) =>
+      String(c.url).endsWith('/api/push/subscribe')
+    );
+    assert.ok(subCallPlayed, 'Must POST to /api/push/subscribe');
+    const bodyPlayed = JSON.parse(subCallPlayed.init.body);
+    assert.strictEqual(
+      bodyPlayed.lastPlayedUtcDate,
+      todayUtc,
+      'Post-game opt-in must include today UTC date as lastPlayedUtcDate'
+    );
+    assert.strictEqual(
+      resPlayed.prefs.lastSyncedPlayedUtcDate,
+      todayUtc,
+      'Post-game opt-in must persist lastSyncedPlayedUtcDate in reminder prefs'
+    );
+
+    // Subsequent syncPushPlayedToday for today must skip duplicate network call
+    const beforePlayedCalls = hPlayed.fetchCalls.filter((c) =>
+      String(c.url).endsWith('/api/push/played')
+    ).length;
+    const dupSync = await hPlayed.remindersApi.syncPushPlayedToday(todayUtc);
+    assert.strictEqual(dupSync.ok, true);
+    assert.strictEqual(dupSync.skipped, true);
+    assert.strictEqual(
+      hPlayed.fetchCalls.filter((c) => String(c.url).endsWith('/api/push/played')).length,
+      beforePlayedCalls,
+      'syncPushPlayedToday must skip duplicate /api/push/played call when synced on subscribe'
+    );
+
+    // 2. Explicit opts.lastPlayedUtcDate overrides progress snapshot
+    const hExplicit = createClientHarness('/index.html', {
+      permission: 'granted',
+      dailyProgressSnapshot: { completed: 0, total: 12, allCompleted: false },
+    });
+    const resExplicit = await hExplicit.remindersApi.enablePushReminders({
+      time: '09:00',
+      timeZone: 'UTC',
+      lang: 'en',
+      lastPlayedUtcDate: '2026-12-28',
+    });
+    assert.strictEqual(resExplicit.ok, true);
+    const bodyExplicit = JSON.parse(
+      hExplicit.fetchCalls.find((c) => String(c.url).endsWith('/api/push/subscribe')).init.body
+    );
+    assert.strictEqual(bodyExplicit.lastPlayedUtcDate, '2026-12-28');
+    assert.strictEqual(resExplicit.prefs.lastSyncedPlayedUtcDate, '2026-12-28');
+
+    // 3. Player who has not played today omits lastPlayedUtcDate and leaves lastSyncedPlayedUtcDate unset
+    const hFresh = createClientHarness('/index.html', {
+      permission: 'granted',
+      dailyProgressSnapshot: { completed: 0, total: 12, allCompleted: false },
+    });
+    const resFresh = await hFresh.remindersApi.enablePushReminders({
+      time: '09:00',
+      timeZone: 'UTC',
+      lang: 'en',
+    });
+    assert.strictEqual(resFresh.ok, true);
+    const bodyFresh = JSON.parse(
+      hFresh.fetchCalls.find((c) => String(c.url).endsWith('/api/push/subscribe')).init.body
+    );
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(bodyFresh, 'lastPlayedUtcDate'),
+      false,
+      'Pre-game opt-in must omit lastPlayedUtcDate'
+    );
+    assert.strictEqual(resFresh.prefs.lastSyncedPlayedUtcDate, undefined);
+  });
+
+  await test('Worker POST /api/push/subscribe enforces strictFuture on initial subscribe, persists lastPlayedUtcDate, rejects invalid dates, and keeps newer play dates', async () => {
+    const workerUrl = pathToFileURL(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'src', 'index.js')
+    ).href;
+    const worker = await import(workerUrl);
+    worker.resetRateLimitStore();
+
+    const db = createMockD1();
+    const env = {
+      ALLOWED_ORIGINS: 'https://playmaker.best',
+      VAPID_SUBJECT: 'mailto:support@playmaker.best',
+      VAPID_PUBLIC_KEY: VALID_TEST_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: 'TestPriv',
+      PUSH_DB: db,
+    };
+
+    const postSubscribe = (payload, nowIso) =>
+      worker.handleFetch(
+        new Request('https://push.playmaker.best/api/push/subscribe', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://playmaker.best',
+            'Sec-Fetch-Site': 'same-site',
+            'CF-Connecting-IP': '198.51.100.77',
+          },
+          body: JSON.stringify({
+            keys: { p256dh: VALID_TEST_P256DH, auth: VALID_TEST_AUTH },
+            time: '09:00',
+            timeZone: 'UTC',
+            locale: 'en',
+            ...payload,
+          }),
+        }),
+        env,
+        { now: () => Date.parse(nowIso) }
+      );
+
+    // 1. Initial subscribe inside 90-min catch-up window (09:30 UTC for 09:00 UTC) must NOT fire immediately
+    const epCatchup = 'https://fcm.googleapis.com/fcm/send/strict-future-catchup';
+    const hashCatchup = await worker.hashPushEndpoint(epCatchup);
+    const resCatchup = await postSubscribe({ endpoint: epCatchup }, '2026-12-28T09:30:00Z');
+    assert.strictEqual(resCatchup.status, 200);
+    const expectedTomorrowCatchup = new Date(
+      Date.parse('2026-12-29T09:00:00.000Z') +
+        worker.computeDailyJitterMinutes(hashCatchup, '2026-12-29') * 60_000
+    ).toISOString();
+    assert.strictEqual(
+      db.rows.get(hashCatchup).next_due_at,
+      expectedTomorrowCatchup,
+      'Initial subscribe inside 90-min catch-up window must schedule tomorrow (strictFuture: true)'
+    );
+    assert.strictEqual(db.rows.get(hashCatchup).last_played_utc_date, null);
+    const immediateCron = await worker.handleScheduled(
+      { scheduledTime: Date.parse('2026-12-28T09:33:00Z') },
+      env,
+      { sendPush: async () => ({ ok: true, status: 201 }) }
+    );
+    assert.strictEqual(
+      immediateCron.sent,
+      0,
+      'Next cron tick after catch-up-window opt-in must not send an immediate push'
+    );
+
+    // 2. Initial subscribe before reminder time WITH lastPlayedUtcDate=today skips today and persists last_played_utc_date
+    const epPostGame = 'https://fcm.googleapis.com/fcm/send/post-game-opt-in';
+    const hashPostGame = await worker.hashPushEndpoint(epPostGame);
+    const resPostGame = await postSubscribe(
+      { endpoint: epPostGame, lastPlayedUtcDate: '2026-12-28' },
+      '2026-12-28T08:00:00Z'
+    );
+    assert.strictEqual(resPostGame.status, 200);
+    assert.strictEqual(db.rows.get(hashPostGame).last_played_utc_date, '2026-12-28');
+    const expectedTomorrowPostGame = new Date(
+      Date.parse('2026-12-29T09:00:00.000Z') +
+        worker.computeDailyJitterMinutes(hashPostGame, '2026-12-29') * 60_000
+    ).toISOString();
+    assert.strictEqual(
+      db.rows.get(hashPostGame).next_due_at,
+      expectedTomorrowPostGame,
+      'Initial subscribe with lastPlayedUtcDate=today must skip same-day reminder'
+    );
+
+    // 3. Re-subscribing with omitted or older lastPlayedUtcDate preserves existing newer last_played_utc_date
+    const resOlder = await postSubscribe(
+      { endpoint: epPostGame, time: '10:00', lastPlayedUtcDate: '2026-12-27' },
+      '2026-12-28T08:15:00Z'
+    );
+    assert.strictEqual(resOlder.status, 200);
+    assert.strictEqual(
+      db.rows.get(hashPostGame).last_played_utc_date,
+      '2026-12-28',
+      'Older client lastPlayedUtcDate must not overwrite newer existing last_played_utc_date'
+    );
+    const expectedTomorrow10 = new Date(
+      Date.parse('2026-12-29T10:00:00.000Z') +
+        worker.computeDailyJitterMinutes(hashPostGame, '2026-12-29') * 60_000
+    ).toISOString();
+    assert.strictEqual(db.rows.get(hashPostGame).next_due_at, expectedTomorrow10);
+
+    const resOmitted = await postSubscribe(
+      { endpoint: epPostGame, time: '11:00' },
+      '2026-12-28T08:20:00Z'
+    );
+    assert.strictEqual(resOmitted.status, 200);
+    assert.strictEqual(
+      db.rows.get(hashPostGame).last_played_utc_date,
+      '2026-12-28',
+      'Omitting lastPlayedUtcDate on schedule update must preserve existing last_played_utc_date'
+    );
+
+    // 4. Malformed non-empty lastPlayedUtcDate is rejected with HTTP 400 invalid_utc_date
+    for (const badDate of ['2026-02-30', '2026/12/28', 'not-a-date', 20261228]) {
+      const badRes = await postSubscribe(
+        { endpoint: epPostGame, lastPlayedUtcDate: badDate },
+        '2026-12-28T08:25:00Z'
+      );
+      assert.strictEqual(badRes.status, 400, `Expected HTTP 400 for bad date ${badDate}`);
+      const badJson = await badRes.json();
+      assert.strictEqual(badJson.error, 'invalid_utc_date');
+    }
+
+    // Empty string / null lastPlayedUtcDate is treated as omitted (HTTP 200)
+    const emptyRes = await postSubscribe(
+      { endpoint: epPostGame, lastPlayedUtcDate: '   ' },
+      '2026-12-28T08:26:00Z'
+    );
+    assert.strictEqual(emptyRes.status, 200);
+    assert.strictEqual(db.rows.get(hashPostGame).last_played_utc_date, '2026-12-28');
   });
 
   console.log(`\nAll ${passed} Web Push daily reminder tests passed!`);

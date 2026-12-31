@@ -21628,6 +21628,29 @@
   }
   initPushRotationMessageListener();
 
+  function _resolvePlayedTodayUtcDate(opts = {}) {
+    const explicit =
+      typeof opts.lastPlayedUtcDate === 'string' ? opts.lastPlayedUtcDate.trim() : '';
+    if (explicit && REMINDER_UTC_DATE_RE.test(explicit)) {
+      return explicit;
+    }
+    try {
+      const progressApi =
+        (typeof window !== 'undefined' && window.FootyDailyProgress) ||
+        (typeof FootyDailyProgress !== 'undefined' ? FootyDailyProgress : null) ||
+        (typeof window !== 'undefined' ? window.FootyUI?.FootyDailyProgress : null);
+      if (progressApi && typeof progressApi.getSnapshot === 'function') {
+        const snap = progressApi.getSnapshot({ context: 'hub' });
+        if (snap && snap.completed > 0) {
+          const now =
+            opts.now instanceof Date && !Number.isNaN(opts.now.getTime()) ? opts.now : new Date();
+          return now.toISOString().slice(0, 10);
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
   function enablePushReminders(opts = {}) {
     return (async () => {
       const lang = _remLang(opts);
@@ -21744,6 +21767,18 @@
           return { ok: false, reason: 'subscription_invalid' };
         }
 
+        const lastPlayedUtcDate = _resolvePlayedTodayUtcDate(opts);
+        const subscribePayload = {
+          endpoint: serialized.endpoint,
+          keys: serialized.keys,
+          time,
+          timeZone,
+          locale,
+        };
+        if (lastPlayedUtcDate) {
+          subscribePayload.lastPlayedUtcDate = lastPlayedUtcDate;
+        }
+
         if (fetchFn && !opts.skipNetwork) {
           let res;
           try {
@@ -21753,13 +21788,7 @@
               {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  endpoint: serialized.endpoint,
-                  keys: serialized.keys,
-                  time,
-                  timeZone,
-                  locale,
-                }),
+                body: JSON.stringify(subscribePayload),
               },
               opts.timeoutMs
             );
@@ -21776,13 +21805,17 @@
           }
         }
 
-        const prefs = setReminderPrefs({
+        const prefsPatch = {
           time,
           addedAt: new Date().toISOString(),
           pushEnabled: true,
           pushEndpoint: serialized.endpoint,
           timeZone,
-        });
+        };
+        if (lastPlayedUtcDate && fetchFn && !opts.skipNetwork) {
+          prefsPatch.lastSyncedPlayedUtcDate = lastPlayedUtcDate;
+        }
+        const prefs = setReminderPrefs(prefsPatch);
 
         const displayTime = formatReminderDisplayTime(time, lang);
         FootyAnnouncer.announce(

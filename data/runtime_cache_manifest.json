@@ -4,7 +4,6 @@
     "challenge-3BL6SYMR.js",
     "chunk-3BXKLRNH.js",
     "chunk-56EU4FVL.js",
-    "chunk-5OTIQSQV.js",
     "chunk-6YWW3JYV.js",
     "chunk-AIUGDFOL.js",
     "chunk-D5AEM6ST.js",
@@ -16,6 +15,7 @@
     "chunk-NUCGD4GM.js",
     "chunk-NWOGPJ3Z.js",
     "chunk-OS7GAGEE.js",
+    "chunk-U7MYXDFK.js",
     "chunk-W6CXWXHT.js",
     "chunk-X5PMZB7M.js",
     "chunk-XVVHS2YX.js",
@@ -29,21 +29,21 @@
     "gas-client-SAOPW2WM.js",
     "header-overflow-LIE5YAQ7.js",
     "leaderboard-N5NXNCFW.js",
-    "modal-3TZ245N3.js",
+    "modal-JAQH35FB.js",
     "onboarding-NLMHGGID.js",
     "pwa-DJSQNEHU.js",
     "scorecard-image-VOGS6CB7.js",
-    "settings-ORCQ4JHC.js",
+    "settings-VUUQ6QHR.js",
     "share-3CEJE3Y5.js",
     "shell-i18n-MCOE4RMS.js",
-    "stats-N63FAFNG.js",
+    "stats-FYEXERPZ.js",
     "streak-core-BMJGXMXX.js",
     "streak-risk-banner-ZDRC5G62.js",
     "var-O5O5L5TB.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "bf2fff5a46aeaac4",
-    "games/footy-shell.min.js": "ad3db02431355869",
+    "games/footy-ui.min.js": "ad0c43a9f95875a4",
+    "games/footy-shell.min.js": "c0247cec9cc33ea6",
     "games/footy-ui.min.css": "9ae736b8a7cbe406",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
     "games/footy-ui-deferred.min.css": "ab865d79df90db06",
@@ -58,7 +58,7 @@
     "games/footy-i18n-modals.en.min.js": "66b0c37211969dc0",
     "games/footy-i18n-modals.es.min.js": "9f04f75859cf576e",
     "games/footy-i18n-modals.pt.min.js": "bfef1b8b3ab8e312",
-    "games/footy-lobby.min.js": "7a83dffa0af83cc9",
+    "games/footy-lobby.min.js": "ab673574ef387378",
     "games/footy-permalink.min.js": "3130cb7e11915e56",
     "games/footy-league-mode.min.js": "666917a3e99e6546",
     "games/footy-league-hub.min.js": "09890419b63612cf",
@@ -80,5 +80,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "85c800608563a2b3"
   },
-  "runtimeFingerprint": "47fd3c862fcc8fdc"
+  "runtimeFingerprint": "55991cac372adeee"
 }
