@@ -71,6 +71,7 @@
   }
 
   const isReplayMode = (gameId) => Boolean(window.FootyLeagueMode?.isReplayMode?.(gameId));
+  const isCustomPuzzleActive = () => Boolean(window.__FA_CUSTOM_PUZZLE__?.active);
 
   /**
    * Safely serialize and write a JSON payload to localStorage, skipping writes in replay mode.
@@ -159,7 +160,7 @@
       storage._solveTimer = solveTimer;
       if (modal) modal._solveTimer = solveTimer;
     }
-    if (cfg.dayNavigation && FootyUI.initDayNavigation) {
+    if (cfg.dayNavigation && !isCustomPuzzleActive() && FootyUI.initDayNavigation) {
       FootyUI.initDayNavigation(cfg.dayNavigation);
     }
     return { storage, wrongGuesses, livesCtrl, modal, solveTimer };
@@ -282,6 +283,7 @@
     const getStorage = () => resolve(cfg.storage);
     const isOver = () => Boolean(cfg.isGameOver?.());
     const getBit = () => Boolean(resolve(cfg.isBackInTime));
+    const isCustom = () => Boolean(resolve(cfg.isCustomPuzzle) || isCustomPuzzleActive());
 
     const runGuarded = (exec) => {
       if (!cfg.catchErrors) return exec();
@@ -293,7 +295,7 @@
     };
 
     function writeProgress(pending) {
-      if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
+      if (isCustom() || pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
       const store = getStorage();
       if (!store || (!pending && !isFn(cfg.buildState))) return false;
       return runGuarded(() => {
@@ -313,7 +315,7 @@
     const save = () => writeProgress(false);
     const savePendingLoss = () => writeProgress(true);
     const clearPendingLoss = () => {
-      if (pnp('isActive')) return false;
+      if (isCustom() || pnp('isActive')) return false;
       const store = getStorage();
       return store && isFn(store.clearPendingLoss)
         ? runGuarded(() => store.clearPendingLoss(resolve(cfg.puzzleNum), getBit()))
@@ -321,6 +323,7 @@
     };
 
     function restore() {
+      if (isCustom()) return false;
       const store = getStorage();
       if (!store || !isFn(cfg.onRestoreInProgress)) return false;
 
@@ -340,6 +343,7 @@
     }
 
     function checkPlayed() {
+      if (isCustom()) return false;
       const store = getStorage();
       if (!store || !isFn(cfg.onAlreadyPlayed)) return false;
 
@@ -930,6 +934,7 @@
     loadPassAndPlay,
     bindPassAndPlay,
     isPassAndPlayActive: () => !!pnp('isActive'),
+    isCustomPuzzleActive,
     canUsePassAndPlayHint: () => !pnp('isActive') || !!pnp('canUseHint'),
     consumePassAndPlayHint: (o) =>
       pnp('isActive') ? pnp('consumeHint', o) : { allowed: true, pnp: false },

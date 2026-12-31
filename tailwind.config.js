@@ -31,6 +31,8 @@ module.exports = {
     './es/selecciones/**/*.html',
     './awards/**/*.html',
     './es/premios/**/*.html',
+    './play/**/*.html',
+    './es/jugar/**/*.html',
     './templates/*.html',
     './templates/partials/*.html',
     './scripts/build_content_hubs.py',

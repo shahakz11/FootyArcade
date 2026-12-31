@@ -21,6 +21,8 @@ FootyUI.bootGamePermalink(
     isBackInTime,
     dayOffset,
     maxBackDays = 7,
+    isCustomPuzzle = false,
+    customPuzzleMeta = null,
   }) => {
     const initialGameData = bootGameData;
     const initialPuzzleNum = bootPuzzleNum;
@@ -98,6 +100,7 @@ FootyUI.bootGamePermalink(
       puzzleNum: () => puzzleNum,
       isBackInTime: () => isBackInTime,
       maxBackDays: () => maxBackDays,
+      isCustomPuzzle: () => isCustomPuzzle,
       isGameOver: () => gameOver,
       buildState: () => ({
         revealedClues: revealedClues,
@@ -586,7 +589,16 @@ FootyUI.bootGamePermalink(
     }
 
     function initUI() {
-      document.getElementById('puzzle-badge').textContent = `PUZZLE #${puzzleNum}`;
+      if (!isCustomPuzzle) {
+        document.getElementById('puzzle-badge').textContent = `PUZZLE #${puzzleNum}`;
+      } else {
+        if (!activeGameData?.mystery_nationality) {
+          document.getElementById('hint-nat-btn')?.classList.add('hidden');
+        }
+        if (!activeGameData?.mystery_position) {
+          document.getElementById('hint-pos-btn')?.classList.add('hidden');
+        }
+      }
 
       FootyUI.initGameNote(gameNote);
 
@@ -1002,12 +1014,28 @@ FootyUI.bootGamePermalink(
         });
       }
 
-      storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { guessHistory });
-      const stats = storage.getStats();
+      let stats;
+      if (isCustomPuzzle) {
+        stats = { streak: 0, bestStreak: 0 };
+        FootyUI.trackEvent?.('custom_puzzle_completed', {
+          gameId: GAME_ID,
+          custom_mode: GAME_ID,
+          won,
+          outcome,
+          score,
+          maxScore: total,
+          lives: livesCtrl ? livesCtrl.get() : 0,
+        });
+      } else {
+        storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { guessHistory });
+        stats = storage.getStats();
+      }
 
       const pName = revealMysteryPlayerAndModalSummary(stats, { isNew: won, won });
 
-      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = isCustomPuzzle
+        ? []
+        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       modal.show({
         gameId: GAME_ID,
@@ -1036,6 +1064,7 @@ FootyUI.bootGamePermalink(
         customEmojiGrid: generateEmojiGrid(won, score, total),
         guessHistory: guessHistory,
         backInTimeLinks: bitLinks,
+        ...(isCustomPuzzle ? { isCustomPuzzle: true, customPuzzleMeta } : {}),
       });
     }
 
@@ -1063,10 +1092,12 @@ FootyUI.bootGamePermalink(
           : pPos;
 
       const heroMeta = document.getElementById('mystery-player-meta-display');
-      const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
+      const peakStr =
+        pVal > 0 ? FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) }) : '';
+      const metaParts = [natVal, posVal, peakStr].filter(Boolean).join(' · ');
       if (heroMeta) {
-        heroMeta.textContent = `${natVal} · ${posVal} · ${peakStr}`;
-        heroMeta.classList.remove('hidden');
+        heroMeta.textContent = metaParts;
+        heroMeta.classList.toggle('hidden', !metaParts);
       }
 
       const natEl = document.getElementById('mystery-nat-text');
@@ -1074,14 +1105,14 @@ FootyUI.bootGamePermalink(
       const posEl = document.getElementById('mystery-pos-text');
       if (posEl) posEl.textContent = posVal;
       document.getElementById('hint-nat-btn')?.classList.add('hidden');
-      document.getElementById('player-nat-badge')?.classList.remove('hidden');
+      if (natVal) document.getElementById('player-nat-badge')?.classList.remove('hidden');
       document.getElementById('hint-pos-btn')?.classList.add('hidden');
-      document.getElementById('player-pos-badge')?.classList.remove('hidden');
+      if (posVal) document.getElementById('player-pos-badge')?.classList.remove('hidden');
 
       const modalMystery = document.getElementById('modal-mystery-player');
       if (modalMystery) modalMystery.textContent = pName;
       const modalMeta = document.getElementById('modal-player-meta');
-      if (modalMeta) modalMeta.textContent = `${natVal} · ${posVal} · ${peakStr}`;
+      if (modalMeta) modalMeta.textContent = metaParts;
       const modalBest = document.getElementById('modal-best');
       if (modalBest && stats) modalBest.textContent = stats.bestStreak || 0;
 

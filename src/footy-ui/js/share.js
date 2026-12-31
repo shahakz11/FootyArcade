@@ -76,6 +76,30 @@ const _activeLeague = (gameId, rawPath) => {
     ? active
     : null;
 };
+const _activeCustomPuzzle = (opts) => {
+  if (opts?.isCustomPuzzle && opts?.customPuzzleMeta) return opts.customPuzzleMeta;
+  const g = _w()?.__FA_CUSTOM_PUZZLE__;
+  return g?.active ? g : null;
+};
+const _readActiveCpHash = (urlObj) => {
+  try {
+    const h = String(urlObj?.hash || '').replace(/^#/, '');
+    if (h) {
+      const cp = new URLSearchParams(h).get('cp');
+      if (cp) return cp.trim();
+    }
+  } catch (_) {}
+  const g = _w()?.__FA_CUSTOM_PUZZLE__;
+  if (g?.active && typeof g.encoded === 'string' && g.encoded.trim()) return g.encoded.trim();
+  try {
+    const locH = String(_w()?.location?.hash || '').replace(/^#/, '');
+    if (locH) {
+      const cp = new URLSearchParams(locH).get('cp');
+      if (cp) return cp.trim();
+    }
+  } catch (_) {}
+  return '';
+};
 const _challengeApi = () => _w()?.FootyUI?._challengeApi || null;
 const _lastShareAt = {};
 const _throttle = (k) => {
@@ -141,8 +165,11 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     const pnp = _low(psp.get('mode')) === 'pass-and-play';
     const act = _activeLeague(g, u.pathname);
     const slug = _low(psp.get('league')) || _low(act?.slug);
+    const cpEncoded = !enc ? _readActiveCpHash(u) : '';
     let out = u;
-    if (local && g && slug) {
+    if (local && g && cpEncoded) {
+      out = new URL(gameBase(u.pathname, g));
+    } else if (local && g && slug) {
       out = new URL(gameBase(u.pathname, g));
       const tsp = out.searchParams;
       tsp.set('league', slug);
@@ -172,6 +199,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       if (g) sp.set('utm_campaign', g);
     }
     if (enc) out.hash = `c=${enc}`;
+    else if (cpEncoded) out.hash = `cp=${cpEncoded}`;
     else {
       const hp = new URLSearchParams(out.hash.slice(1));
       if (hp.has('c') || hp.has('oc')) out.hash = '';
@@ -189,7 +217,8 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
 }
 
 function _buildChallengePayloadFromOpts(opts) {
-  if (!opts || opts.includeChallenge === false || opts.passAndPlay) return null;
+  if (!opts || opts.includeChallenge === false || opts.passAndPlay || _activeCustomPuzzle(opts))
+    return null;
   if (opts.challengePayload && typeof opts.challengePayload === 'object')
     return opts.challengePayload;
   const { score } = opts;
@@ -225,10 +254,11 @@ function _trackShareEvent(
 ) {
   const ss = opts?.shareSurface || opts?.share_surface;
   const es = opts?.entrySource || opts?.entry_source;
+  const safeShareUrl = String(shareUrl || '').replace(/#cp=[^&\s]*/i, '#cp=custom');
   trackEvent(eventName, {
     method,
     shareChannel,
-    shareUrl,
+    shareUrl: safeShareUrl,
     extraDetails: `share_channel: ${shareChannel}`,
     gameId,
     won: opts.won,
@@ -343,6 +373,51 @@ export function buildShareText(rawOpts, source) {
   const lang = getLocale();
   const t = (en, es, pt = es) => pickLocale({ en, es, pt }, lang);
   const fallbackGameName = _resolveImageGameName(gameId, opts.gameName, lang);
+
+  const cpMeta = _activeCustomPuzzle(opts);
+  if (cpMeta) {
+    const emojiGrid = _emojiGrid(opts, outcome);
+    const livesTag = ` · ❤️ ${lives} ${t('left', 'vidas')}`;
+    const ratio = `${score}/${maxScore}`;
+    const creator = cpMeta.creatorName || _w()?.__FA_CUSTOM_PUZZLE__?.creatorName || '';
+    let cpStatus;
+    if (gameId === 'club_connect') {
+      const isSurrender = !won && (opts.outcomeReason === 'give_up' || lives > 0);
+      cpStatus = won
+        ? `✨ ${t(`CONNECTED IN ${score} REVEAL`, `¡CONECTADO EN ${score} PISTA`, `CONECTADO EM ${score} DICA`)}${score > 1 ? 'S' : ''}!` +
+          livesTag
+        : isSurrender
+          ? `🏳️ ${t('Gave up', 'Rendición', 'Desistiu')}` + livesTag
+          : `❌ ${t('Connection Missed', 'Conexión Fallida', 'Conexão Perdida')} · 💔 ${t('Out of lives', 'Sin vidas', 'Sem vidas')}`;
+    } else if (gameId === 'played_with') {
+      const mp = t('Mystery Player', 'Jugador Misterioso', 'Jogador Misterioso');
+      cpStatus = won
+        ? `🏆 ${t(`${mp.toUpperCase()} SOLVED!`, `¡${mp.toUpperCase()} ADIVINADO!`, `${mp.toUpperCase()} ACERTADO!`)} (${ratio})${livesTag}`
+        : `❌ ${mp} ${t('Missed', 'Fallado', 'Perdido')}${livesTag}`;
+    } else if (gameId === 'transfer_destination') {
+      cpStatus = won
+        ? `🌟 ${t('CAREER PATH COMPLETED!', '¡TRAYECTORIA COMPLETADA!', 'CARREIRA COMPLETA!')}${livesTag}`
+        : `🎯 ${ratio} ${t('clubs guessed backwards', 'clubes adivinados', 'clubes acertados')}${livesTag}`;
+    } else {
+      cpStatus = `${won ? '✅' : '🎯'} ${ratio}${livesTag}`;
+    }
+    const timeStr = formatSolveTime(opts.solveTimeSec);
+    if (timeStr && cpStatus) cpStatus = `${cpStatus} · ⏱ ${timeStr}`;
+    return [
+      `🧩 Playmaker ${t('Custom Puzzle', 'Reto Personalizado', 'Desafio Personalizado')}: ${fallbackGameName}`,
+      creator ? `👤 ${t('Created by', 'Creado por', 'Criado por')} ${creator}` : '',
+      emojiGrid,
+      cpStatus,
+      t(
+        'Can you solve this custom puzzle?',
+        '¿Puedes resolver este reto personalizado?',
+        'Consegue resolver este desafio personalizado?'
+      ),
+      `🔗 ${url}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
 
   if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
     const pnp = opts.passAndPlay;

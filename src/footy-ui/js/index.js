@@ -73,6 +73,17 @@ import {
 } from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import {
+  CUSTOM_PUZZLE_SCHEMA_VERSION,
+  CUSTOM_PUZZLE_MAX_ENCODED_LEN,
+  CUSTOM_PUZZLE_MODES,
+  sanitizeCustomText,
+  encodeCustomPuzzlePayload,
+  decodeCustomPuzzlePayload,
+  hydrateCustomPuzzleData,
+  readCustomPuzzleHash,
+  buildCustomPuzzleUrl,
+} from './custom-puzzle-codec.js';
+import {
   bindGameStartListeners,
   createAutoInitHowToPlay,
   createAutoInitChallenge,
@@ -298,6 +309,15 @@ bootstrapFootyRuntime(
     initDisplaySettings: mountSettingsTrigger,
     CHALLENGE_SCHEMA_VERSION: 2,
     CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
+    CUSTOM_PUZZLE_SCHEMA_VERSION,
+    CUSTOM_PUZZLE_MAX_ENCODED_LEN,
+    CUSTOM_PUZZLE_MODES,
+    sanitizeCustomText,
+    encodeCustomPuzzlePayload,
+    decodeCustomPuzzlePayload,
+    hydrateCustomPuzzleData,
+    readCustomPuzzleHash,
+    buildCustomPuzzleUrl,
     _loadChallenge: loadChallenge,
     renderOutcomeBadge,
     playSfx,

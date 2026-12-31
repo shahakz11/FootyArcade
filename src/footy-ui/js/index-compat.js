@@ -116,6 +116,17 @@ import {
   decodeChallengePayload,
 } from './challenge-codec.js';
 import {
+  CUSTOM_PUZZLE_SCHEMA_VERSION,
+  CUSTOM_PUZZLE_MAX_ENCODED_LEN,
+  CUSTOM_PUZZLE_MODES,
+  sanitizeCustomText,
+  encodeCustomPuzzlePayload,
+  decodeCustomPuzzlePayload,
+  hydrateCustomPuzzleData,
+  readCustomPuzzleHash,
+  buildCustomPuzzleUrl,
+} from './custom-puzzle-codec.js';
+import {
   getChallengeModeMeta,
   formatChallengeStats,
   compareChallengeResults,
@@ -332,6 +343,15 @@ function initFootyUIRuntime(global) {
       setChallengeName,
       encodeChallengePayload,
       decodeChallengePayload,
+      CUSTOM_PUZZLE_SCHEMA_VERSION,
+      CUSTOM_PUZZLE_MAX_ENCODED_LEN,
+      CUSTOM_PUZZLE_MODES,
+      sanitizeCustomText,
+      encodeCustomPuzzlePayload,
+      decodeCustomPuzzlePayload,
+      hydrateCustomPuzzleData,
+      readCustomPuzzleHash,
+      buildCustomPuzzleUrl,
       compareChallengeResults,
       getActiveChallenge,
       syncChallengePuzzleNum,

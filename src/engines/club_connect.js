@@ -27,6 +27,8 @@ FootyUI.bootGamePermalink(
     isBackInTime,
     dayOffset,
     maxBackDays = 7,
+    isCustomPuzzle = false,
+    customPuzzleMeta = null,
   }) => {
     const initialGameData = bootGameData;
     const initialPuzzleNum = bootPuzzleNum;
@@ -134,6 +136,7 @@ FootyUI.bootGamePermalink(
       puzzleNum: () => puzzleNum,
       isBackInTime: () => isBackInTime,
       maxBackDays: () => maxBackDays,
+      isCustomPuzzle: () => isCustomPuzzle,
       isGameOver: () => gameOver,
       varLifecycle: () => varLifecycle,
       onPendingLoss: () => endGame(false, 'out_of_lives'),
@@ -455,9 +458,11 @@ FootyUI.bootGamePermalink(
     };
 
     function initUI() {
-      document.getElementById('puzzle-badge').textContent = isBackInTime
-        ? FootyI18n.t('puzzle_badge_past', { num: puzzleNum })
-        : `PUZZLE #${puzzleNum}`;
+      if (!isCustomPuzzle) {
+        document.getElementById('puzzle-badge').textContent = isBackInTime
+          ? FootyI18n.t('puzzle_badge_past', { num: puzzleNum })
+          : `PUZZLE #${puzzleNum}`;
+      }
 
       FootyUI.initGameNote(gameNote);
     }
@@ -520,14 +525,18 @@ FootyUI.bootGamePermalink(
 
       // Populate back face data
       document.getElementById(`card-name-${index}`).textContent = p.player_name;
-      document.getElementById(`card-from-${index}`).textContent = tr(
-        'cc_from_club',
-        `from ${p.from_club_name}`,
-        { club: p.from_club_name }
-      );
-      document.getElementById(`card-fee-${index}`).textContent =
-        p.transfer_fee > 0
-          ? `€${(p.transfer_fee / 1e6).toFixed(1)}m`
+      const hasFromClub = Boolean(p.from_club_name);
+      const hasFee = Number(p.transfer_fee) > 0;
+      const yearStr = p.transfer_date ? String(p.transfer_date).slice(0, 4) : '';
+      document.getElementById(`card-from-${index}`).textContent = hasFromClub
+        ? tr('cc_from_club', `from ${p.from_club_name}`, { club: p.from_club_name })
+        : yearStr || '';
+      document.getElementById(`card-fee-${index}`).textContent = hasFee
+        ? `€${(p.transfer_fee / 1e6).toFixed(1)}m`
+        : isCustomPuzzle
+          ? hasFromClub && yearStr
+            ? yearStr
+            : ''
           : tr('cc_free_fee', 'Free/Undisclosed');
 
       // Expose revealed face and hide locked front face from keyboard & assistive tech
@@ -545,14 +554,18 @@ FootyUI.bootGamePermalink(
       }
       const hintBtn = document.getElementById(`btn-hint-${index}`);
       if (hintBtn) {
-        hintBtn.disabled = false;
-        hintBtn.removeAttribute('disabled');
-        const hintAria = tr(
-          'club_connect_hint_aria',
-          `Hint for ${p.player_name || ''} (Player #${index + 1})`,
-          { name: p.player_name || '', num: index + 1 }
-        );
-        hintBtn.setAttribute('aria-label', hintAria);
+        if (isCustomPuzzle && !hasFromClub && !hasFee && !yearStr) {
+          hintBtn.classList.add('hidden');
+        } else {
+          hintBtn.disabled = false;
+          hintBtn.removeAttribute('disabled');
+          const hintAria = tr(
+            'club_connect_hint_aria',
+            `Hint for ${p.player_name || ''} (Player #${index + 1})`,
+            { name: p.player_name || '', num: index + 1 }
+          );
+          hintBtn.setAttribute('aria-label', hintAria);
+        }
       }
 
       // Update revealedCount synchronously so in-progress persistence captures unlocked cards
@@ -948,20 +961,35 @@ FootyUI.bootGamePermalink(
         });
       }
 
-      const stats = storage.recordResult(
-        puzzleNum,
-        won,
-        score,
-        totalPlayers,
-        isBackInTime,
-        won ? 'win' : 'loss',
-        {
+      const stats = isCustomPuzzle
+        ? { streak: 0, bestStreak: 0 }
+        : storage.recordResult(
+            puzzleNum,
+            won,
+            score,
+            totalPlayers,
+            isBackInTime,
+            won ? 'win' : 'loss',
+            {
+              lives: livesLeft,
+              guessHistory,
+              ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
+            }
+          );
+      if (isCustomPuzzle) {
+        FootyUI.trackEvent?.('custom_puzzle_completed', {
+          gameId: GAME_ID,
+          custom_mode: GAME_ID,
+          won,
+          outcome: won ? 'win' : 'loss',
+          score,
+          maxScore: totalPlayers,
           lives: livesLeft,
-          guessHistory,
-          ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
-        }
-      );
-      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+        });
+      }
+      const bitLinks = isCustomPuzzle
+        ? []
+        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       setTimeout(() => {
         showResultModal(won, score, stats, bitLinks, false, resolvedReason);
@@ -1055,6 +1083,7 @@ FootyUI.bootGamePermalink(
         customEmojiGrid: customEmojiGrid,
         guessHistory: guessHistory,
         backInTimeLinks: bitLinks,
+        ...(isCustomPuzzle ? { isCustomPuzzle: true, customPuzzleMeta } : {}),
       });
     }
   }

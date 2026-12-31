@@ -2277,9 +2277,11 @@ export function FootyModal(cfg, facade) {
       ) {
         streakLabelEl.textContent = uiT('win_streak', 'Win Streak');
       }
-      // Subtle +1 streak increment pill on fresh win
+      // Subtle +1 streak increment pill on fresh win (skip for custom puzzles)
       let deltaEl = $id('fa-modal-streak-delta');
-      const showDelta = isWin && !isRestore && hasNumericStreak && Number(opts.streak) > 0;
+      const isCustomModal = Boolean(opts.isCustomPuzzle || window.__FA_CUSTOM_PUZZLE__?.active);
+      const showDelta =
+        !isCustomModal && isWin && !isRestore && hasNumericStreak && Number(opts.streak) > 0;
       if (showDelta && streakEl.parentElement && typeof document.createElement === 'function') {
         if (!deltaEl) {
           deltaEl = $el('span');
@@ -3148,7 +3150,12 @@ export function FootyModal(cfg, facade) {
     const isChallengeRenderCurrent = () =>
       myChallengeSeq === challengeRenderSeq && !modal?.classList?.contains('hidden');
 
-    if (window.FootyUI?._challengeApi) {
+    const isCustomPuzzleModal = Boolean(opts.isCustomPuzzle || window.__FA_CUSTOM_PUZZLE__?.active);
+
+    if (isCustomPuzzleModal) {
+      const h2hEl = $id('fa-modal-h2h');
+      if (h2hEl) h2hEl.classList?.add('hidden');
+    } else if (window.FootyUI?._challengeApi) {
       renderH2HComparison(window.FootyUI._challengeApi);
     } else if (runtimeState.activeChallenge) {
       window.FootyUI?._loadChallenge?.()
@@ -3714,30 +3721,58 @@ export function FootyModal(cfg, facade) {
     currentRefreshCallback = syncChallengeCards;
     runtimeState.refreshModalChallengeCards = syncChallengeCards;
 
-    if (window.FootyUI?._challengeApi) {
-      renderOpenChallengeCard(window.FootyUI._challengeApi);
-    } else if (runtimeState.activeOpenChallenge) {
-      window.FootyUI?._loadChallenge?.()
-        .then((api) => {
-          if (api && isChallengeRenderCurrent()) renderOpenChallengeCard(api);
-        })
-        .catch(() => {});
+    if (isCustomPuzzleModal) {
+      const ocEl = $id('fa-modal-open-challenge');
+      if (ocEl) ocEl.classList?.add('hidden');
+      if (modalCard && typeof document.createElement === 'function') {
+        const customCtaWrap = ensureBox(
+          'fa-modal-create-custom-wrap',
+          'fa-modal-open-challenge is-cta'
+        );
+        customCtaWrap.classList?.remove('hidden');
+        const studioHref = lang === 'es' ? '/es/jugar/crear/' : '/play/create/';
+        const createOwnLabel = _mPick(
+          lang,
+          'Create Your Own Custom Puzzle',
+          'Crea Tu Propio Reto Personalizado',
+          'Crie Seu Próprio Desafio Personalizado'
+        );
+        customCtaWrap.innerHTML =
+          `<a id="fa-modal-create-custom-btn" href="${studioHref}" class="fa-modal-oc-create-btn" style="text-decoration:none;">` +
+          `${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(createOwnLabel)}</span>` +
+          `</a>`;
+        placeInSecondaryDrawer(customCtaWrap);
+        setSecondaryDrawerOpen(true);
+      }
     } else {
-      renderOpenChallengeCard(null);
-    }
+      const customCtaWrap = $id('fa-modal-create-custom-wrap');
+      if (customCtaWrap) customCtaWrap.classList?.add('hidden');
+      if (window.FootyUI?._challengeApi) {
+        renderOpenChallengeCard(window.FootyUI._challengeApi);
+      } else if (runtimeState.activeOpenChallenge) {
+        window.FootyUI?._loadChallenge?.()
+          .then((api) => {
+            if (api && isChallengeRenderCurrent()) renderOpenChallengeCard(api);
+          })
+          .catch(() => {});
+      } else {
+        renderOpenChallengeCard(null);
+      }
 
-    if (runtimeState.challengeInitPromise) {
-      Promise.resolve(runtimeState.challengeInitPromise)
-        .then((api) => {
-          if (api) syncChallengeCards(api);
-        })
-        .catch(() => {});
+      if (runtimeState.challengeInitPromise) {
+        Promise.resolve(runtimeState.challengeInitPromise)
+          .then((api) => {
+            if (api) syncChallengeCards(api);
+          })
+          .catch(() => {});
+      }
     }
 
     // Global Daily Leaderboard post-game opt-in prompt / auto-sync (daily games only)
     try {
       const existingLbEl = modal?.querySelector?.('#fa-modal-daily-lb');
       const isEligibleDaily =
+        !isCustomPuzzleModal &&
         !opts.isBackInTime &&
         !meta.isBackInTime &&
         !meta.leagueSlug &&
