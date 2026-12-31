@@ -16,18 +16,38 @@ async function runTests() {
   console.log('Running Wave 2B client resilience & SW redirect guard tests...');
 
   // 1. RUNTIME_CACHE_TRACKED_BUNDLES includes footy-i18n-modals and all 12 game engines
+  //    (parsed without requiring build_runtime.js so zero-dependency CI runs without node_modules)
   {
-    const { RUNTIME_CACHE_TRACKED_BUNDLES } = require(path.join(ROOT, 'scripts/build_runtime.js'));
+    const buildRuntimeSrc = fs.readFileSync(path.join(ROOT, 'scripts/build_runtime.js'), 'utf8');
+    const match = buildRuntimeSrc.match(
+      /const\s+RUNTIME_CACHE_TRACKED_BUNDLES\s*=\s*\[([\s\S]*?)\];/
+    );
+    assert(match, 'Expected RUNTIME_CACHE_TRACKED_BUNDLES declaration in scripts/build_runtime.js');
+    const trackedBundles = Array.from(match[1].matchAll(/['"]([^'"]+)['"]/g), (m) => m[1]);
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'data/runtime_cache_manifest.json'), 'utf8')
+    );
+    const manifestBundles = manifest.bundles || {};
+
     for (const locale of ['en', 'es', 'pt']) {
+      const bundle = `games/footy-i18n-modals.${locale}.min.js`;
       assert(
-        RUNTIME_CACHE_TRACKED_BUNDLES.includes(`games/footy-i18n-modals.${locale}.min.js`),
-        `Expected footy-i18n-modals.${locale}.min.js in RUNTIME_CACHE_TRACKED_BUNDLES`
+        trackedBundles.includes(bundle),
+        `Expected ${bundle} in RUNTIME_CACHE_TRACKED_BUNDLES`
+      );
+      assert(
+        Object.prototype.hasOwnProperty.call(manifestBundles, bundle),
+        `Expected ${bundle} in data/runtime_cache_manifest.json`
       );
     }
-    const engineEntries = RUNTIME_CACHE_TRACKED_BUNDLES.filter((p) =>
-      p.startsWith('games/engines/')
-    );
+    const engineEntries = trackedBundles.filter((p) => p.startsWith('games/engines/'));
     assert.strictEqual(engineEntries.length, 12, 'Expected all 12 game engines tracked');
+    for (const enginePath of engineEntries) {
+      assert(
+        Object.prototype.hasOwnProperty.call(manifestBundles, enginePath),
+        `Expected ${enginePath} in data/runtime_cache_manifest.json`
+      );
+    }
     console.log('  ✓ RUNTIME_CACHE_TRACKED_BUNDLES covers i18n-modals and all 12 game engines');
   }
 

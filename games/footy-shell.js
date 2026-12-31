@@ -161,17 +161,13 @@
   const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
   const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
   const _i18n = () => (typeof FootyI18n < 'u' ? FootyI18n : null);
-  const _LOCALE_META = {
-    en: { prefix: '', intlLocale: 'en-US' },
-    es: { prefix: '/es', intlLocale: 'es-ES' },
-    pt: { prefix: '/pt', intlLocale: 'pt-BR' },
-  };
+  const _LOCALE_PREFIX = { en: '', es: '/es', pt: '/pt' };
 
   const getLocaleDir = (l) => _i18n()?.getLocaleMeta?.(getLocale(l))?.dir || 'ltr';
 
   const getSupportedLocales = () => {
     const s = _i18n()?.SUPPORTED_LOCALES;
-    return Array.isArray(s) ? s : Object.keys(_LOCALE_META);
+    return Array.isArray(s) ? s : Object.keys(_LOCALE_PREFIX);
   };
 
   const isSupportedLocale = (l) =>
@@ -204,12 +200,10 @@
 
   const resolveActiveLocale = getLocale;
 
-  const getLocaleMeta = (l) => {
-    const code = getLocale(l);
-    return _i18n()?.getLocaleMeta?.(code) || _LOCALE_META[code] || _LOCALE_META.en;
+  const getLocalePrefix = (l) => {
+    const c = getLocale(l);
+    return _i18n()?.getLocaleMeta?.(c)?.prefix ?? _LOCALE_PREFIX[c] ?? '';
   };
-
-  const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
   const pickLocale = (map, l) =>
     map && typeof map === 'object' ? (map[getLocale(l)] ?? map.en ?? '') : '';
   const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
@@ -5183,28 +5177,18 @@
     },
 
     _onDialogChange() {
-      if (FootyConsent._isDialogOpen()) {
-        const suspended = runtimeState._consentUi?.suspendBanner?.(FootyConsent);
-        if (suspended && !FootyConsent.getConsent() && !FootyConsent._deferredShow) {
-          FootyConsent._deferredShow = {};
-        }
+      const c = FootyConsent,
+        ui = runtimeState._consentUi;
+      if (c._isDialogOpen()) {
+        if (ui?.suspendBanner?.(c) && !c.getConsent() && !c._deferredShow) c._deferredShow = {};
         return;
       }
-
-      if (FootyConsent._deferredShow) {
-        const opts = FootyConsent._deferredShow;
-        FootyConsent._deferredShow = null;
-        if (!FootyConsent.getConsent() || opts.force) {
-          FootyConsent.showBanner(opts);
-          return;
-        }
+      const opts = c._deferredShow;
+      if (opts) {
+        c._deferredShow = null;
+        if (!c.getConsent() || opts.force) return void c.showBanner(opts);
       }
-
-      if (FootyConsent.getConsent()) {
-        runtimeState._consentUi?.cleanupSuspendedBanner?.(FootyConsent);
-      } else {
-        runtimeState._consentUi?.resumeBanner?.(FootyConsent);
-      }
+      ui?.[c.getConsent() ? 'cleanupSuspendedBanner' : 'resumeBanner']?.(c);
     },
 
     showBanner(options = {}) {
@@ -5586,14 +5570,7 @@
   const getActiveLocale = (params = {}) =>
     (isAStr(params?.locale) && trimLow(params.locale)) || getLocale();
 
-  const GAME_START_TRIGGER_EVENTS = new Set([
-    'guess',
-    'hint',
-    'skip',
-    'give_up',
-    'extra_life',
-    'game_end',
-  ]);
+  const GAME_START_TRIGGER_EVENTS = new Set(csv('guess,hint,skip,give_up,extra_life,game_end'));
 
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
@@ -5612,12 +5589,11 @@
   const isEv = (it) => isAStr(it?.eventName) && it.eventName;
   const ls = (m, ...a) => safeTry(() => LS()?.[m](...a), null);
   const rmOfflineQ = () => ls('removeItem', OFFLINE_Q_KEY);
-  const getOfflineQRaw = () => ls('getItem', OFFLINE_Q_KEY);
   const writeOfflineQ = (q) =>
     ls('setItem', OFFLINE_Q_KEY, JSON.stringify(q.slice(-OFFLINE_Q_MAX)));
   const isValidOfflineEv = (it, now) => isEv(it) && now - Date.parse(it.timestamp) <= 6048e5;
   const parseOfflineQ = () => {
-    const raw = getOfflineQRaw(),
+    const raw = ls('getItem', OFFLINE_Q_KEY),
       items = parseJson(raw);
     return isAArr(items) ? items : (raw && rmOfflineQ(), null);
   };
@@ -5675,10 +5651,9 @@
     }
   }
 
-  const batchBytes = (events) => {
-    const s = serializeBatchEnvelope(events);
-    return safeTry(() => encodeURIComponent(s).replace(/%../g, 'x').length, s.length * 3);
-  };
+  const utf8Bytes = (s) =>
+    safeTry(() => encodeURIComponent(s).replace(/%../g, 'x').length, s.length * 3);
+  const batchBytes = (events) => utf8Bytes(serializeBatchEnvelope(events));
 
   function canDispatchAnalytics(allowDisabled) {
     const win = W();
@@ -5830,15 +5805,6 @@
   const MAX_INFLIGHT_KEEPALIVE_BYTES = 60000;
   let inflightKeepaliveBytes = 0;
 
-  function estimateUtf8Bytes(str) {
-    if (typeof TextEncoder === 'function') {
-      try {
-        return new TextEncoder().encode(str).length;
-      } catch (_) {}
-    }
-    return String(str || '').length * 2;
-  }
-
   function dispatchBatchPayload(chunkEvents, useBeacon) {
     const serializedPayload = serializeBatchEnvelope(chunkEvents);
     const replayItems = [],
@@ -5858,37 +5824,30 @@
     } else if (typeof fetch !== 'function') {
       p = Promise.resolve(false);
     } else {
-      const payloadBytes = estimateUtf8Bytes(serializedPayload);
-      const canUseKeepalive =
-        payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES &&
-        inflightKeepaliveBytes + payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES;
-      if (canUseKeepalive) inflightKeepaliveBytes += payloadBytes;
+      const payloadBytes = utf8Bytes(serializedPayload);
+      const keepalive = inflightKeepaliveBytes + payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES;
+      if (keepalive) inflightKeepaliveBytes += payloadBytes;
       const ac = safeTry(() => new AbortController()),
         t = ac && setTimeout(() => safeTry(() => ac.abort()), 10000);
       t?.unref?.();
-      const releaseKeepalive = () => {
-        if (canUseKeepalive) {
-          inflightKeepaliveBytes = Math.max(0, inflightKeepaliveBytes - payloadBytes);
-        }
+      const cleanup = () => {
+        if (keepalive) inflightKeepaliveBytes -= payloadBytes;
+        if (t) clearTimeout(t);
       };
       try {
         p = fetch(FEEDBACK_WEBHOOK_URL, {
           method: 'POST',
           mode: 'cors',
-          ...(canUseKeepalive && { keepalive: true }),
+          ...(keepalive && { keepalive: true }),
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serializedPayload,
           ...(ac && { signal: ac.signal }),
         })
           .then(validateBatchResponse)
           .then(onResult, onErr)
-          .finally(() => {
-            releaseKeepalive();
-            if (t) clearTimeout(t);
-          });
+          .finally(cleanup);
       } catch (err) {
-        releaseKeepalive();
-        if (t) clearTimeout(t);
+        cleanup();
         p = Promise.resolve(onErr(err));
       }
     }
@@ -5997,7 +5956,8 @@
   function replayOfflineTelemetryQueue() {
     const c = getConsent();
     if (c === 'denied') return (rmOfflineQ(), 0);
-    const token = c === 'granted' && !isOffLine() && getOfflineQRaw() && acquireOfflineReplayLock();
+    const token =
+      c === 'granted' && !isOffLine() && ls('getItem', OFFLINE_Q_KEY) && acquireOfflineReplayLock();
     if (!token) return 0;
     const valid = readOfflineQ();
     if (!valid?.length) return (valid && rmOfflineQ(), releaseOfflineReplayLock(token), 0);
@@ -6232,10 +6192,9 @@
       timestamp: ts,
     };
 
-    const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'.split(
-        ','
-      );
+    const EXTRA_EVENT_KEYS = csv(
+      'consent_status,from_game,to_game,daily_completed,target_status,cta_slot,pick_rank,rec_reason,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,join_surface,challenge_result,challenge_id,parent_challenge_id,retry_after_sec,retry_count,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_live_rarity,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,ios_browser,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface,streak_freezes_remaining,backup_source'
+    );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
     if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
@@ -6297,7 +6256,7 @@
     runtimeState._initDelegatedAnalytics?.();
     if (typeof FootyI18n > 'u') return;
     const i = FootyI18n,
-      de = typeof document < 'u' && document.documentElement;
+      de = D()?.documentElement;
     if (de && !de.dir) de.dir = i.getLocaleMeta?.()?.dir || 'ltr';
     const container = $id(containerId);
     if (!container || container.hasAttribute?.('data-preserve')) return;

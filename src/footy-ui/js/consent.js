@@ -117,28 +117,18 @@ export const FootyConsent = {
   },
 
   _onDialogChange() {
-    if (FootyConsent._isDialogOpen()) {
-      const suspended = runtimeState._consentUi?.suspendBanner?.(FootyConsent);
-      if (suspended && !FootyConsent.getConsent() && !FootyConsent._deferredShow) {
-        FootyConsent._deferredShow = {};
-      }
+    const c = FootyConsent,
+      ui = runtimeState._consentUi;
+    if (c._isDialogOpen()) {
+      if (ui?.suspendBanner?.(c) && !c.getConsent() && !c._deferredShow) c._deferredShow = {};
       return;
     }
-
-    if (FootyConsent._deferredShow) {
-      const opts = FootyConsent._deferredShow;
-      FootyConsent._deferredShow = null;
-      if (!FootyConsent.getConsent() || opts.force) {
-        FootyConsent.showBanner(opts);
-        return;
-      }
+    const opts = c._deferredShow;
+    if (opts) {
+      c._deferredShow = null;
+      if (!c.getConsent() || opts.force) return void c.showBanner(opts);
     }
-
-    if (FootyConsent.getConsent()) {
-      runtimeState._consentUi?.cleanupSuspendedBanner?.(FootyConsent);
-    } else {
-      runtimeState._consentUi?.resumeBanner?.(FootyConsent);
-    }
+    ui?.[c.getConsent() ? 'cleanupSuspendedBanner' : 'resumeBanner']?.(c);
   },
 
   showBanner(options = {}) {

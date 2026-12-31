@@ -667,11 +667,11 @@ export function formatMatchDate(isoDate, lang) {
   const loc = getLocale(lang);
   const mName = (
     loc === 'pt'
-      ? 'jan fev mar abr mai jun jul ago set out nov dez'
+      ? 'janfevmarabrmaijunjulagosetoutnovdez'
       : loc === 'es'
-        ? 'ene feb mar abr may jun jul ago sep oct nov dic'
-        : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
-  ).split(' ')[mo - 1];
+        ? 'enefebmarabrmayjunjulagosepoctnovdic'
+        : 'JanFebMarAprMayJunJulAugSepOctNovDec'
+  ).slice((mo - 1) * 3, mo * 3);
   return loc === 'en' ? `${mName} ${d}, ${y}` : `${d} ${mName} ${y}`;
 }
 

@@ -80,17 +80,13 @@ export function enforceCanonicalDomain() {
 const _LRE = /^\/([a-z]{2})(?=\/|$)/i;
 const _nl = (v) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 2) : '');
 const _i18n = () => (typeof FootyI18n < 'u' ? FootyI18n : null);
-const _LOCALE_META = {
-  en: { prefix: '', intlLocale: 'en-US' },
-  es: { prefix: '/es', intlLocale: 'es-ES' },
-  pt: { prefix: '/pt', intlLocale: 'pt-BR' },
-};
+const _LOCALE_PREFIX = { en: '', es: '/es', pt: '/pt' };
 
 export const getLocaleDir = (l) => _i18n()?.getLocaleMeta?.(getLocale(l))?.dir || 'ltr';
 
 export const getSupportedLocales = () => {
   const s = _i18n()?.SUPPORTED_LOCALES;
-  return Array.isArray(s) ? s : Object.keys(_LOCALE_META);
+  return Array.isArray(s) ? s : Object.keys(_LOCALE_PREFIX);
 };
 
 export const isSupportedLocale = (l) =>
@@ -123,12 +119,10 @@ export const getLocale = (l) => {
 
 export const resolveActiveLocale = getLocale;
 
-const getLocaleMeta = (l) => {
-  const code = getLocale(l);
-  return _i18n()?.getLocaleMeta?.(code) || _LOCALE_META[code] || _LOCALE_META.en;
+export const getLocalePrefix = (l) => {
+  const c = getLocale(l);
+  return _i18n()?.getLocaleMeta?.(c)?.prefix ?? _LOCALE_PREFIX[c] ?? '';
 };
-
-export const getLocalePrefix = (l) => getLocaleMeta(l).prefix;
 export const pickLocale = (map, l) =>
   map && typeof map === 'object' ? (map[getLocale(l)] ?? map.en ?? '') : '';
 export const stripLocalePrefix = (p) => (p ? `${p}`.replace(_LRE, '') || '/' : '');
