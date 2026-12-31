@@ -5361,6 +5361,97 @@ class TestContextualScheduler(unittest.TestCase):
             self.assertNotIn("Aston Villa vs Liverpool", text)
         self.assertNotIn("AstonVilla", yt_tags)
 
+    def test_load_puzzle_metadata_skips_all_players_json_and_matches_full_profile_load(self):
+        from unittest import mock
+
+        import more_or_less_generator as mol_gen
+        from scripts import contextual_puzzle_scheduler as cps
+        from scripts import player_catalog_cache as pcc
+
+        cps._MORE_OR_LESS_PLAYERS_CACHE.clear()
+        mol_gen._CACHED_PROFILES.clear()
+        pcc.clear_player_catalog_cache()
+
+        with (
+            mock.patch.object(
+                pcc,
+                "load_cached_player_pids_by_norm_name",
+                side_effect=AssertionError("Scheduler must not load all_players.json homonyms"),
+            ),
+            mock.patch.object(
+                pcc,
+                "load_raw_all_players",
+                side_effect=AssertionError("Scheduler must not parse all_players.json"),
+            ),
+            mock.patch.object(
+                mol_gen,
+                "load_eligible_profiles",
+                wraps=mol_gen.load_eligible_profiles,
+            ) as mock_load_profiles,
+        ):
+            meta_fast = load_puzzle_metadata()
+
+        self.assertEqual(mock_load_profiles.call_count, 1)
+        self.assertIsNone(mock_load_profiles.call_args.kwargs.get("all_players_path"))
+
+        # Verify exact equivalence of all 365 daily More or Less player, club, and nationality maps
+        # against loading eligible profiles with all_players.json enabled.
+        stats_path = os.path.join(cps.BASE_DIR, "data", "player_career_stats_summary.json")
+        all_players_path = os.path.join(cps.BASE_DIR, "all_players.json")
+        pool_with_ap = mol_gen.load_eligible_profiles(stats_path, all_players_path=all_players_path)
+        pool_by_pid = {}
+        for profile in pool_with_ap:
+            prof_pid = str(profile.get("player_id") or "").strip()
+            if prof_pid and prof_pid not in pool_by_pid:
+                pool_by_pid[prof_pid] = profile
+
+        expected_players = {}
+        expected_names = {}
+        expected_clubs = {}
+        expected_nats = {}
+        for pnum in sorted(meta_fast["puzzle_to_more_or_less_players"].keys()):
+            puzzle = mol_gen.generate_more_or_less_puzzle_from_pool(pool_with_ap, pnum)
+            seen_pids = []
+            names_map = {}
+            clubs_set = set()
+            nats_set = set()
+            for node in puzzle.get("chain", ()):
+                pid = str(node.get("player_id") or "").strip()
+                if pid and pid not in names_map:
+                    seen_pids.append(pid)
+                    names_map[pid] = str(node.get("name") or pid).strip() or pid
+                profile = pool_by_pid.get(pid) if pid else None
+                if profile:
+                    raw_primary = profile.get("primary_club")
+                    if raw_primary:
+                        canon_primary = canonicalize_club_name(raw_primary)
+                        if canon_primary:
+                            clubs_set.add(canon_primary)
+                    for raw_club in profile.get("clubs") or ():
+                        canon_club = canonicalize_club_name(raw_club)
+                        if canon_club:
+                            clubs_set.add(canon_club)
+                raw_nat = str(
+                    node.get("nationality") or (profile.get("nationality") if profile else "") or ""
+                ).strip()
+                if raw_nat:
+                    canon_nat = cps.canonicalize_nationality(raw_nat)
+                    if canon_nat:
+                        nats_set.add(canon_nat)
+            if seen_pids:
+                expected_players[pnum] = tuple(seen_pids)
+                expected_names[pnum] = names_map
+            if clubs_set:
+                expected_clubs[pnum] = frozenset(sorted(clubs_set))
+            if nats_set:
+                expected_nats[pnum] = frozenset(sorted(nats_set))
+
+        self.assertEqual(len(meta_fast["puzzle_to_more_or_less_players"]), 365)
+        self.assertEqual(meta_fast["puzzle_to_more_or_less_players"], expected_players)
+        self.assertEqual(meta_fast["puzzle_to_more_or_less_player_names"], expected_names)
+        self.assertEqual(meta_fast["puzzle_to_more_or_less_clubs"], expected_clubs)
+        self.assertEqual(meta_fast["puzzle_to_more_or_less_nats"], expected_nats)
+
 
 if __name__ == "__main__":
     unittest.main()

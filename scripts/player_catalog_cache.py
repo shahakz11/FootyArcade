@@ -1338,22 +1338,66 @@ def _find_cached_player_snapshot_by_stat(abs_path):
     return None
 
 
+def _build_player_pids_by_norm_name(raw_players):
+    """
+    Lightweight single-pass builder for More-or-Less homonym detection.
+    Returns a read-only MappingProxyType[str, frozenset[str]] using the exact
+    player_id, Name, and name rules from `_build_unified_player_catalog_snapshot`.
+    """
+    pids_by_norm_name = {}
+    for p in raw_players or ():
+        if not isinstance(p, dict):
+            continue
+
+        raw_pid = p.get("player_id")
+        if raw_pid is None or isinstance(raw_pid, bool):
+            continue
+        pid_stripped = str(raw_pid).strip()
+        if not pid_stripped:
+            continue
+
+        raw_name = p.get("Name") or ""
+        if raw_name:
+            if type(raw_name) is str and raw_name.isascii():
+                p_name_norm = raw_name.strip().lower()
+                if "  " not in p_name_norm and "\t" not in p_name_norm and "\n" not in p_name_norm:
+                    nk = p_name_norm
+                else:
+                    nk = _normalize_homonym_name_key(raw_name)
+            else:
+                nk = _normalize_homonym_name_key(raw_name)
+        else:
+            alt_mol_name = p.get("name") or ""
+            nk = _normalize_homonym_name_key(alt_mol_name) if alt_mol_name else ""
+
+        if nk:
+            mol_bucket = pids_by_norm_name.get(nk)
+            if mol_bucket is None:
+                pids_by_norm_name[nk] = {pid_stripped}
+            else:
+                mol_bucket.add(pid_stripped)
+
+    return MappingProxyType({k: frozenset(v) for k, v in pids_by_norm_name.items()})
+
+
 def load_cached_player_pids_by_norm_name(path=None, alias_config=None, root_dir=None):
     """
     Returns a cached read-only mapping of accent-folded normalized player name ->
-    frozenset of distinct player_id strings from the unified player snapshot.
+    frozenset of distinct player_id strings.
+
+    Reuses a warm unified player catalog snapshot when present for the same file
+    stat key; on a cold miss, builds and caches only the lightweight
+    `pids_by_norm_name` projection from `load_raw_all_players`.
     """
     abs_path = _resolve_players_path(path)
-    if alias_config is None and root_dir is None:
-        existing = _find_cached_player_snapshot_by_stat(abs_path)
-        if existing is not None:
-            return existing["pids_by_norm_name"]
-        root_dir = os.path.dirname(abs_path)
-    return load_unified_player_catalog_snapshot(
-        path=abs_path,
-        alias_config=alias_config,
-        root_dir=root_dir,
-    )["pids_by_norm_name"]
+    existing = _find_cached_player_snapshot_by_stat(abs_path)
+    if existing is not None:
+        return existing["pids_by_norm_name"]
+    return load_cached_derived_stat_view(
+        "pids_by_norm_name",
+        abs_path,
+        lambda p: _build_player_pids_by_norm_name(load_raw_all_players(p)),
+    )
 
 
 def load_canonical_player_indexes(path=None, alias_config=None, root_dir=None):
