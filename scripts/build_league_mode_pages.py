@@ -6318,7 +6318,7 @@ def _render_editorial_article(
     sibling_links_html = ' <span aria-hidden="true">·</span> '.join(sibling_links)
 
     breadcrumb_nav_html = (
-        f'            <nav aria-label="{breadcrumb_aria}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">\n'
+        f'            <nav aria-label="{breadcrumb_aria}" data-breadcrumb="true" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">\n'
         f'                <a href="{home_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{html_lib.escape(home_label)}</a>\n'
         '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
         f'                <a href="{leagues_href}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-1 hover:text-on-background transition-colors">{html_lib.escape(leagues_label)}</a>\n'
