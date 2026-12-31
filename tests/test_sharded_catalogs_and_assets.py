@@ -1785,8 +1785,9 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # gzip entropy headroom above main's 16.998 KB baseline (no HTML content growth),
         # and to 17.10 KB (+0.05 KB) for PR #1089 trilingual hreflang="pt-BR" + EN|ES|PT switcher on
         # the 96 pilot game pages and "Portuguese" in Organization availableLanguage,
-        # and to 17.20 KB (+0.10 KB) for 7-day archive variance when three ~55 KB national-team
-        # player_chain puzzles (d0/d2/d7) overlap simultaneously above main's 17.098 KB baseline.
+        # and to 17.20 KB (+0.10 KB) for the eager gameplay-only streak-core chunk modulepreload link
+        # and 7-day archive variance when three ~55 KB national-team player_chain puzzles (d0/d2/d7)
+        # overlap simultaneously above main's 17.098 KB baseline.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
@@ -2036,10 +2037,15 @@ async function checkBundle(bundlePath, isEsm) {{
             0,
             "games/footy-shell.min.js must statically import shared core chunk(s) from ./chunks/",
         )
-        self.assertEqual(
-            shell_static_chunks,
-            ui_static_chunks,
-            f"games/footy-shell.min.js ({shell_static_chunks}) and games/footy-ui.min.js ({ui_static_chunks}) must share the exact same static core chunks",
+        self.assertTrue(
+            set(shell_static_chunks).issubset(set(ui_static_chunks)),
+            f"games/footy-shell.min.js ({shell_static_chunks}) static core chunks must be shared with games/footy-ui.min.js ({ui_static_chunks})",
+        )
+        gameplay_only_static_chunks = sorted(set(ui_static_chunks) - set(shell_static_chunks))
+        self.assertLessEqual(
+            len(gameplay_only_static_chunks),
+            1,
+            f"Expected at most 1 gameplay-only static chunk (streak-core) in games/footy-ui.min.js; got {gameplay_only_static_chunks}",
         )
         for feature in ("feedback", "settings"):
             self.assertTrue(
@@ -2093,6 +2099,10 @@ async function checkBundle(bundlePath, isEsm) {{
             ui_initial_raw_bytes += len(cbytes)
             ui_initial_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
 
+        # Eager gameplay-only streak-core static chunk (+7.4 KB raw / +3.1 KB gz6) is included
+        # in footy-ui.min.js (never footy-shell.min.js) to eliminate cold-boot/offline streak races.
+        ui_initial_raw_cap = 136000
+        ui_initial_gz_cap = 58950
         for _label, _sz, _cap in (
             (
                 "games/footy-shell.min.js initial graph (raw)",
@@ -2104,8 +2114,16 @@ async function checkBundle(bundlePath, isEsm) {{
                 shell_initial_gz_bytes,
                 int(27.5 * 1024),
             ),
-            ("games/footy-ui.min.js initial ESM graph (raw)", ui_initial_raw_bytes, 132627),
-            ("games/footy-ui.min.js initial ESM graph (gz6)", ui_initial_gz_bytes, 55794),
+            (
+                "games/footy-ui.min.js initial ESM graph (raw)",
+                ui_initial_raw_bytes,
+                ui_initial_raw_cap,
+            ),
+            (
+                "games/footy-ui.min.js initial ESM graph (gz6)",
+                ui_initial_gz_bytes,
+                ui_initial_gz_cap,
+            ),
         ):
             _rem = _cap - _sz
             _pct = (_sz / _cap) * 100.0
@@ -2118,13 +2136,13 @@ async function checkBundle(bundlePath, isEsm) {{
 
         self.assertLessEqual(
             ui_initial_raw_bytes,
-            132627,
-            f"footy-ui.min.js initial ESM graph raw size too large: {ui_initial_raw_bytes} B (cap 132627 B)",
+            ui_initial_raw_cap,
+            f"footy-ui.min.js initial ESM graph raw size too large: {ui_initial_raw_bytes} B (cap {ui_initial_raw_cap} B)",
         )
         self.assertLessEqual(
             ui_initial_gz_bytes,
-            55794,
-            f"footy-ui.min.js initial ESM graph gz6 size too large: {ui_initial_gz_bytes} B (cap 55794 B)",
+            ui_initial_gz_cap,
+            f"footy-ui.min.js initial ESM graph gz6 size too large: {ui_initial_gz_bytes} B (cap {ui_initial_gz_cap} B)",
         )
         self.assertLess(
             shell_initial_raw_kb,
@@ -2164,6 +2182,10 @@ async function checkBundle(bundlePath, isEsm) {{
             "initStatsModal",
             "initChallenge",
             "CLUB_ALIASES",
+            "streak_freeze_used",
+            "frozen_grace",
+            "repair_available",
+            "lastEarnedAtStreak",
         ):
             self.assertNotIn(
                 gameplay_token,
