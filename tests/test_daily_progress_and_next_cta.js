@@ -113,6 +113,10 @@ function createDomElement(tagName = 'DIV', id = '') {
           const created = createDomElement('DIV', targetId);
           const hrefMatch = this.innerHTML.match(new RegExp(`id="${targetId}"[^>]*href="([^"]+)"`));
           if (hrefMatch) created.href = hrefMatch[1];
+          const btnInnerMatch = this.innerHTML.match(
+            new RegExp(`<button[^>]*id="${targetId}"[^>]*>([\\s\\S]*?)<\\/button>`)
+          );
+          if (btnInnerMatch) created.innerHTML = btnInnerMatch[1];
           if (!this._virtualEls) this._virtualEls = {};
           this._virtualEls[targetId] = created;
           return created;
@@ -141,10 +145,13 @@ function createEnv({
 } = {}) {
   const parsed = new URL(url);
   const isEs = parsed.pathname === '/es' || parsed.pathname.startsWith('/es/');
+  const isPt = parsed.pathname === '/pt' || parsed.pathname.startsWith('/pt/');
+  const docLang = isEs ? 'es' : isPt ? 'pt' : 'en';
   const store = { playmaker_cookie_consent: 'granted' };
   const fetchCalls = [];
   const gtagCalls = [];
   const activeIntervals = new Map();
+  const activeTimeouts = new Map();
   let nextTimerId = 1;
 
   const elementsById = new Map();
@@ -190,7 +197,7 @@ function createEnv({
     readyState: 'loading',
     referrer: '',
     documentElement: {
-      lang: isEs ? 'es' : 'en',
+      lang: docLang,
       style: { setProperty: () => {} },
     },
     head: createDomElement('HEAD', 'head'),
@@ -268,7 +275,7 @@ function createEnv({
       removeItem: () => {},
     },
     navigator: {
-      language: isEs ? 'es-ES' : 'en-US',
+      language: isEs ? 'es-ES' : isPt ? 'pt-BR' : 'en-US',
       userAgent: 'node-vm-test',
       clipboard: { writeText: () => Promise.resolve() },
     },
@@ -282,8 +289,14 @@ function createEnv({
     Date,
     Math,
     JSON,
-    setTimeout: () => 0,
-    clearTimeout: () => {},
+    setTimeout: (fn, ms) => {
+      const id = nextTimerId++;
+      activeTimeouts.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout: (id) => {
+      activeTimeouts.delete(id);
+    },
     setInterval: (fn, ms) => {
       const id = nextTimerId++;
       activeIntervals.set(id, { fn, ms });
@@ -318,6 +331,14 @@ function createEnv({
     modal,
     modalCard,
     hubStrip,
+    activeTimeouts,
+    flushTimeouts: () => {
+      const entries = Array.from(activeTimeouts.entries());
+      activeTimeouts.clear();
+      for (const [, t] of entries) {
+        if (typeof t.fn === 'function') t.fn();
+      }
+    },
     globalPlayed,
     globalWins,
     globalStreak,
@@ -1986,6 +2007,101 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     }
     console.log(
       '✓ 13. Resume-first priority, 7-day routing boost, daily rotation, mechanic diversity, affinity & rec_reason verified'
+    );
+  }
+
+  // 14. Lobby #fa-hub-share-scorecard-btn click handler forwards triggerEl & renders localized inline copied feedback across EN/ES/PT
+  {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const localeCases = [
+      { lang: 'en', url: 'https://playmaker.best/', expectedLabel: 'COPIED ✓' },
+      { lang: 'es', url: 'https://playmaker.best/es/', expectedLabel: 'COPIADO ✓' },
+      { lang: 'pt', url: 'https://playmaker.best/pt/', expectedLabel: 'COPIADO ✓' },
+    ];
+
+    for (const cfg of localeCases) {
+      const env = createEnv({ url: cfg.url, includeLobby: true });
+      new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win', {
+        puzzleDate: todayIso,
+      });
+
+      const snap = env.FootyLobby.renderDailyProgressStrip({ lang: cfg.lang, arcadeStreak: 3 });
+      assert.strictEqual(snap.completed, 1, `${cfg.lang}: expected 1 completed game`);
+
+      const shareBtnEl = env.hubStrip.querySelector('#fa-hub-share-scorecard-btn');
+      assert.ok(shareBtnEl, `${cfg.lang}: #fa-hub-share-scorecard-btn must render`);
+      const originalHtml = shareBtnEl.innerHTML;
+      assert.ok(
+        originalHtml.length > 0,
+        `${cfg.lang}: #fa-hub-share-scorecard-btn must have initial button HTML`
+      );
+
+      const capturedCalls = [];
+      const realShareDailyScorecard = env.FootyUI.shareDailyScorecard;
+      let lastSharePromise = null;
+      env.FootyUI.shareDailyScorecard = (opts) => {
+        capturedCalls.push(opts);
+        lastSharePromise = Promise.resolve(realShareDailyScorecard(opts));
+        return lastSharePromise;
+      };
+
+      // Dispatch first click under desktop clipboard copy
+      shareBtnEl.dispatchClick();
+      assert.strictEqual(
+        capturedCalls.length,
+        1,
+        `${cfg.lang}: clicking #fa-hub-share-scorecard-btn must invoke FootyUI.shareDailyScorecard`
+      );
+      assert.strictEqual(
+        capturedCalls[0].triggerEl,
+        shareBtnEl,
+        `${cfg.lang}: click handler must forward triggerEl: shareBtnEl to shareDailyScorecard`
+      );
+      await lastSharePromise;
+
+      assert.strictEqual(
+        shareBtnEl.classList.contains('is-copied'),
+        true,
+        `${cfg.lang}: #fa-hub-share-scorecard-btn must receive .is-copied after clipboard copy`
+      );
+      assert.strictEqual(
+        shareBtnEl.getAttribute('data-copied'),
+        'true',
+        `${cfg.lang}: #fa-hub-share-scorecard-btn must set data-copied="true"`
+      );
+      assert.ok(
+        shareBtnEl.innerHTML.includes(cfg.expectedLabel),
+        `${cfg.lang}: #fa-hub-share-scorecard-btn must show ${cfg.expectedLabel}, got: ${shareBtnEl.innerHTML}`
+      );
+      const timerEntry = Array.from(env.activeTimeouts.values()).find((t) => t.ms === 2000);
+      assert.ok(timerEntry, `${cfg.lang}: confirmation must schedule a 2000ms restore timer`);
+
+      // Rapid second click must keep .is-copied and still restore original button HTML cleanly
+      shareBtnEl.dispatchClick();
+      await lastSharePromise;
+      assert.strictEqual(shareBtnEl.classList.contains('is-copied'), true);
+      assert.strictEqual(shareBtnEl.getAttribute('data-copied'), 'true');
+
+      // Flush 2000ms timer -> restores original state and markup
+      env.flushTimeouts();
+      assert.strictEqual(
+        shareBtnEl.classList.contains('is-copied'),
+        false,
+        `${cfg.lang}: .is-copied must be removed after 2000ms`
+      );
+      assert.strictEqual(
+        shareBtnEl.getAttribute('data-copied'),
+        null,
+        `${cfg.lang}: data-copied must be removed after 2000ms`
+      );
+      assert.strictEqual(
+        shareBtnEl.innerHTML,
+        originalHtml,
+        `${cfg.lang}: original button HTML must be restored after 2000ms`
+      );
+    }
+    console.log(
+      '✓ 14. Lobby #fa-hub-share-scorecard-btn forwards triggerEl & restores inline COPIED/COPIADO feedback across EN/ES/PT'
     );
   }
   console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
