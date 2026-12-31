@@ -1,6 +1,8 @@
 /* ── Mobile Header Overflow Menu & Collapsible Note Controls (Lazy) ── */
 #fa-header-more-btn,
 #fa-header-overflow-menu,
+#fa-lives-actions-btn,
+#fa-lives-actions-menu,
 #game-note-bar .fa-note-toggle {
   display: none;
 }
@@ -89,8 +91,48 @@
     flex-shrink: 0;
   }
 
-  header.fa-game-header #fa-header-overflow-menu:not(.hidden) {
+  header.fa-game-header #fa-header-overflow-menu:not(.hidden),
+  #fa-lives-actions-menu:not(.hidden) {
     display: flex;
+  }
+
+  #fa-lives-bar #fa-lives-actions-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 0.625rem;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.18);
+    color: #0f172a;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  #fa-lives-bar #fa-lives-actions-btn:hover,
+  #fa-lives-bar #fa-lives-actions-btn:focus-visible {
+    background: rgba(var(--fa-accent-rgb, 5, 150, 105), 0.1);
+    border-color: rgb(var(--fa-accent-rgb, 5, 150, 105));
+    outline: 2px solid rgb(var(--fa-accent-rgb, 5, 150, 105));
+    outline-offset: 2px;
+  }
+
+  :root[data-theme='dark'] #fa-lives-bar #fa-lives-actions-btn {
+    background: var(--fa-surface, #141619);
+    border-color: var(--fa-border, rgba(255, 255, 255, 0.16));
+    color: var(--fa-text-primary, #f1f5f9);
+  }
+
+  :root[data-contrast='high'] #fa-lives-bar #fa-lives-actions-btn {
+    border-width: 2px;
   }
 
   #game-note-bar.fa-note-collapsible {
