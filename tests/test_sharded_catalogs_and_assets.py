@@ -804,6 +804,18 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Expected >25% gz6 reduction ({locale_i18n}), got {gz_reduction * 100:.1f}%",
             )
 
+        def _report_bundle_headroom(label: str, size_bytes: int, cap_bytes: int) -> None:
+            remaining = cap_bytes - size_bytes
+            pct = (size_bytes / cap_bytes) * 100.0
+            print(
+                f"[budget] {label}: {size_bytes} B / {cap_bytes} B ({pct:.1f}% used, {remaining} B headroom)"
+            )
+            if size_bytes / cap_bytes > 0.90:
+                print(
+                    f"::warning::Bundle budget >90%: {label} is at {size_bytes} B / {cap_bytes} B "
+                    f"({pct:.1f}%, {remaining} B remaining)"
+                )
+
         # Separate size budget check for footy-top10-engine.min.js (kept outside the 4-bundle core budget;
         # raised from 8.0 KB to 8.5 KB after PR #531 added Pass & Play hint-cap and reveal turn-passing logic)
         top10_src_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
@@ -815,7 +827,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         with open(top10_min_path, "rb") as f:
             top10_min_bytes = f.read()
         top10_raw_reduction = 1.0 - (len(top10_min_bytes) / len(top10_src_bytes))
-        top10_gz_kb = len(gzip.compress(top10_min_bytes, compresslevel=6)) / 1024.0
+        top10_gz_bytes = len(gzip.compress(top10_min_bytes, compresslevel=6))
+        top10_gz_kb = top10_gz_bytes / 1024.0
+        _report_bundle_headroom(
+            "games/footy-top10-engine.min.js (gz6)", top10_gz_bytes, int(8.5 * 1024)
+        )
         self.assertGreaterEqual(
             top10_raw_reduction,
             0.40,
@@ -844,7 +860,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         with open(kit_min_path, "rb") as f:
             kit_min_bytes = f.read()
         kit_raw_reduction = 1.0 - (len(kit_min_bytes) / len(kit_src_bytes))
-        kit_gz_kb = len(gzip.compress(kit_min_bytes, compresslevel=6)) / 1024.0
+        kit_gz_bytes = len(gzip.compress(kit_min_bytes, compresslevel=6))
+        kit_gz_kb = kit_gz_bytes / 1024.0
+        _report_bundle_headroom(
+            "games/footy-engine-kit.min.js (gz6)", kit_gz_bytes, int(8.0 * 1024)
+        )
         self.assertGreaterEqual(
             kit_raw_reduction,
             0.40,
@@ -2057,6 +2077,60 @@ async function checkBundle(bundlePath, isEsm) {{
             shell_gz_kb,
             3.0,
             f"footy-shell.min.js ESM entry gz6 size too large: {shell_gz_kb:.2f} KB (cap 3 KB)",
+        )
+        ui_initial_raw_bytes = len(ui_min_bytes)
+        ui_initial_gz_bytes = len(gzip.compress(ui_min_bytes, compresslevel=6))
+        for chunk_name in ui_static_chunks:
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", chunk_name)
+            with open(chunk_path, "rb") as f:
+                cbytes = f.read()
+            ui_initial_raw_bytes += len(cbytes)
+            ui_initial_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
+
+        # Eager gameplay-only streak-core static chunk (+7.4 KB raw / +3.1 KB gz6) is included
+        # in footy-ui.min.js (never footy-shell.min.js) to eliminate cold-boot/offline streak races.
+        ui_initial_raw_cap = 136000
+        ui_initial_gz_cap = 58950
+        for _label, _sz, _cap in (
+            (
+                "games/footy-shell.min.js initial graph (raw)",
+                shell_initial_raw_bytes,
+                int(68.5 * 1024),
+            ),
+            (
+                "games/footy-shell.min.js initial graph (gz6)",
+                shell_initial_gz_bytes,
+                int(27.5 * 1024),
+            ),
+            (
+                "games/footy-ui.min.js initial ESM graph (raw)",
+                ui_initial_raw_bytes,
+                ui_initial_raw_cap,
+            ),
+            (
+                "games/footy-ui.min.js initial ESM graph (gz6)",
+                ui_initial_gz_bytes,
+                ui_initial_gz_cap,
+            ),
+        ):
+            _rem = _cap - _sz
+            _pct = (_sz / _cap) * 100.0
+            print(f"[budget] {_label}: {_sz} B / {_cap} B ({_pct:.1f}% used, {_rem} B headroom)")
+            if _sz / _cap > 0.90:
+                print(
+                    f"::warning::Bundle budget >90%: {_label} is at {_sz} B / {_cap} B "
+                    f"({_pct:.1f}%, {_rem} B remaining)"
+                )
+
+        self.assertLessEqual(
+            ui_initial_raw_bytes,
+            ui_initial_raw_cap,
+            f"footy-ui.min.js initial ESM graph raw size too large: {ui_initial_raw_bytes} B (cap {ui_initial_raw_cap} B)",
+        )
+        self.assertLessEqual(
+            ui_initial_gz_bytes,
+            ui_initial_gz_cap,
+            f"footy-ui.min.js initial ESM graph gz6 size too large: {ui_initial_gz_bytes} B (cap {ui_initial_gz_cap} B)",
         )
         self.assertLess(
             shell_initial_raw_kb,

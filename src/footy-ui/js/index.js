@@ -106,7 +106,7 @@ const loadOnboarding = _once(() =>
 const loadSettings = _once(() => _withI18n(import('./settings.js')));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => _withI18n(import('./modal.js')));
-const loadShare = _once(() => import('./share.js'));
+const loadShare = _once(() => _withI18n(import('./share.js')));
 let preloadShare = () => (_isOnline() ? loadShare().catch(_noop) : Promise.resolve());
 const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
@@ -303,7 +303,7 @@ bootstrapFootyRuntime(
   [
     [loadDailyProgressUi, 'initGameSuggestions'],
     [
-      _once(() => import('./daily-scorecard-share.js')),
+      _once(() => _withI18n(import('./daily-scorecard-share.js'))),
       'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
     ],
     [

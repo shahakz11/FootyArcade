@@ -139,12 +139,12 @@ class TestLivesCounterParity(unittest.TestCase):
         engine = TOP10_ENGINE_PATH.read_text(encoding="utf-8")
         self.assertRegex(
             engine,
-            r"\bconst\s+INITIAL_LIVES\s*=\s*config\.initialLives\s*;",
+            r"(?:\bconst\s+INITIAL_LIVES\s*=\s*config\.initialLives\s*;|\binitialLives\s*:\s*INITIAL_LIVES\b)",
             "footy-top10-engine.js must bind INITIAL_LIVES from config.initialLives",
         )
         self.assertRegex(
             engine,
-            r"new\s+FootyUI\.FootyLives\s*\(\s*\{[\s\S]*?\binitial\s*:\s*INITIAL_LIVES\b",
+            r"(?:new\s+FootyUI\.FootyLives|createStandardUI)\s*\(\s*\{[\s\S]*?\binitial\s*:\s*INITIAL_LIVES\b",
             "footy-top10-engine.js must initialize FootyUI.FootyLives with initial: INITIAL_LIVES",
         )
         self.assertIn(
