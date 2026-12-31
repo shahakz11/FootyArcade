@@ -1,5 +1,50 @@
 const GRAPH_API_VERSION = process.env.INSTAGRAM_GRAPH_VERSION || 'v21.0';
-const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
+const GRAPH_ORIGIN = 'https://graph.facebook.com';
+const GRAPH_BASE = `${GRAPH_ORIGIN}/${GRAPH_API_VERSION}`;
+
+export const INSTAGRAM_NUMERIC_ID_RE = /^\d{1,32}$/;
+export const INSTAGRAM_HANDLE_RE = /^[A-Za-z0-9._]{1,30}$/;
+export const INSTAGRAM_HANDLE_INPUT_RE = /^[ \t]*@?[A-Za-z0-9._]{1,30}[ \t]*$/;
+export const GRAPH_PATH_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
+
+export function validateInstagramNumericId(value, label = 'media_id') {
+  const raw = typeof value === 'string' ? value : '';
+  if (!INSTAGRAM_NUMERIC_ID_RE.test(raw)) {
+    throw new Error(`Invalid Instagram ${label}: expected 1-32 digits.`);
+  }
+  return raw;
+}
+
+export function normalizeInstagramHandle(username) {
+  const cleanHandle = String(username || '')
+    .trim()
+    .replace(/^@/, '');
+  if (!cleanHandle) {
+    throw new Error('Provide a public Instagram Business/Creator username (without @).');
+  }
+  if (!INSTAGRAM_HANDLE_RE.test(cleanHandle)) {
+    throw new Error(
+      'Invalid Instagram username: expected 1-30 characters matching letters, digits, ".", or "_".'
+    );
+  }
+  return cleanHandle;
+}
+
+export function validateGraphPath(path) {
+  if (typeof path !== 'string' || !path || path.includes('\\') || /\s/.test(path)) {
+    throw new Error(`Invalid Instagram Graph API path: "${String(path)}"`);
+  }
+  const segments = path.split('/').filter(Boolean);
+  if (segments.length === 0) {
+    throw new Error(`Invalid Instagram Graph API path: "${path}"`);
+  }
+  for (const segment of segments) {
+    if (!GRAPH_PATH_SEGMENT_RE.test(segment)) {
+      throw new Error(`Invalid Instagram Graph API path segment: "${segment}"`);
+    }
+  }
+  return segments.join('/');
+}
 
 export function getInstagramCredentials() {
   return {
@@ -17,7 +62,8 @@ export function getDefaultCompetitorHandles() {
     .filter(Boolean);
 }
 
-async function graphFetch(path, params = {}, fetchImpl = fetch) {
+export async function graphFetch(path, params = {}, fetchImpl = fetch) {
+  const safePath = validateGraphPath(path);
   const { accessToken } = getInstagramCredentials();
   if (!accessToken) {
     throw new Error(
@@ -25,7 +71,10 @@ async function graphFetch(path, params = {}, fetchImpl = fetch) {
     );
   }
 
-  const url = new URL(`${GRAPH_BASE}/${path.replace(/^\/+/, '')}`);
+  const url = new URL(`${GRAPH_BASE}/${safePath}`);
+  if (url.origin !== GRAPH_ORIGIN || !url.pathname.startsWith(`/${GRAPH_API_VERSION}/`)) {
+    throw new Error(`Unsafe Instagram Graph API URL rejected: "${safePath}"`);
+  }
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== '') {
       url.searchParams.set(k, String(v));
@@ -37,12 +86,13 @@ async function graphFetch(path, params = {}, fetchImpl = fetch) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) {
     const msg = data?.error?.message || `HTTP ${res.status}`;
-    throw new Error(`Instagram Graph API error (${path}): ${msg}`);
+    throw new Error(`Instagram Graph API error (${safePath}): ${msg}`);
   }
   return data;
 }
 
-async function fetchMediaInsights(mediaId, fetchImpl = fetch) {
+export async function fetchMediaInsights(mediaId, fetchImpl = fetch) {
+  const validMediaId = validateInstagramNumericId(mediaId, 'media_id');
   const metricCandidates = [
     'views,reach,saved,shares,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time',
     'plays,reach,saved,shares,total_interactions',
@@ -51,7 +101,7 @@ async function fetchMediaInsights(mediaId, fetchImpl = fetch) {
 
   for (const metrics of metricCandidates) {
     try {
-      const data = await graphFetch(`${mediaId}/insights`, { metric: metrics }, fetchImpl);
+      const data = await graphFetch(`${validMediaId}/insights`, { metric: metrics }, fetchImpl);
       const out = {};
       for (const entry of data.data || []) {
         const val = entry.values?.[0]?.value;
@@ -77,6 +127,7 @@ export async function listMyInstagramReels(
       'INSTAGRAM_USER_ID is not configured on the MCP server. Set INSTAGRAM_USER_ID (your Instagram Business Account ID) on Cloud Run.'
     );
   }
+  const validIgUserId = validateInstagramNumericId(igUserId, 'INSTAGRAM_USER_ID');
 
   const capped = Math.min(Math.max(Number(limit) || 15, 1), 30);
   const fields = [
@@ -93,7 +144,7 @@ export async function listMyInstagramReels(
   ].join(',');
 
   const res = await graphFetch(
-    `${igUserId}/media`,
+    `${validIgUserId}/media`,
     { fields, limit: Math.min(reelsOnly ? capped * 2 : capped, 50) },
     fetchImpl
   );
@@ -130,6 +181,7 @@ export async function listMyInstagramReels(
 }
 
 export async function getInstagramMediaById(mediaId, fetchImpl = fetch) {
+  const validMediaId = validateInstagramNumericId(mediaId, 'media_id');
   const fields = [
     'id',
     'caption',
@@ -142,13 +194,14 @@ export async function getInstagramMediaById(mediaId, fetchImpl = fetch) {
     'like_count',
     'comments_count',
   ].join(',');
-  return graphFetch(mediaId, { fields }, fetchImpl);
+  return graphFetch(validMediaId, { fields }, fetchImpl);
 }
 
 export async function getInstagramMediaComments({ mediaId, limit = 25 }, fetchImpl = fetch) {
+  const validMediaId = validateInstagramNumericId(mediaId, 'media_id');
   const capped = Math.min(Math.max(Number(limit) || 25, 1), 50);
   const data = await graphFetch(
-    `${mediaId}/comments`,
+    `${validMediaId}/comments`,
     {
       fields: 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp}',
       limit: capped,
@@ -167,26 +220,22 @@ export async function getInstagramMediaComments({ mediaId, limit = 25 }, fetchIm
       timestamp: r.timestamp || '',
     })),
   }));
-  return { media_id: mediaId, count: comments.length, comments };
+  return { media_id: validMediaId, count: comments.length, comments };
 }
 
 export async function inspectCompetitorInstagram(
   { username, limit = 12, reelsOnly = true },
   fetchImpl = fetch
 ) {
+  const cleanHandle = normalizeInstagramHandle(username);
+
   const { igUserId } = getInstagramCredentials();
   if (!igUserId) {
     throw new Error(
       'INSTAGRAM_USER_ID is not configured on the MCP server. Meta Business Discovery requires your own Business/Creator IG User ID.'
     );
   }
-
-  const cleanHandle = String(username || '')
-    .trim()
-    .replace(/^@/, '');
-  if (!cleanHandle) {
-    throw new Error('Provide a public Instagram Business/Creator username (without @).');
-  }
+  const validIgUserId = validateInstagramNumericId(igUserId, 'INSTAGRAM_USER_ID');
 
   const capped = Math.min(Math.max(Number(limit) || 12, 1), 25);
   const fetchLimit = Math.min(reelsOnly ? capped * 2 : capped, 40);
@@ -196,7 +245,7 @@ export async function inspectCompetitorInstagram(
     `media.limit(${fetchLimit}){id,caption,media_type,media_product_type,permalink,media_url,timestamp,like_count,comments_count}` +
     `}`;
 
-  const data = await graphFetch(igUserId, { fields: discoveryFields }, fetchImpl);
+  const data = await graphFetch(validIgUserId, { fields: discoveryFields }, fetchImpl);
   const bd = data.business_discovery || {};
   let media = bd.media?.data || [];
   if (reelsOnly) {
@@ -245,11 +294,7 @@ export async function listTrackedInstagramCompetitors(
   const handles = (
     Array.isArray(usernames) && usernames.length > 0 ? usernames : getDefaultCompetitorHandles()
   )
-    .map((h) =>
-      String(h || '')
-        .trim()
-        .replace(/^@/, '')
-    )
+    .map((h) => String(h || '').trim())
     .filter(Boolean)
     .slice(0, 10);
 
