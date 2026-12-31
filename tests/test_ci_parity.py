@@ -16,6 +16,7 @@ import textwrap
 import time
 import tomllib
 import unittest
+from collections.abc import Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -107,6 +108,11 @@ _TIMEOUT_MINUTES_RE = re.compile(r"^timeout-minutes:\s*(\d+)\s*(?:#.*)?$")
 _REUSABLE_WORKFLOW_USES_RE = re.compile(
     r"^uses:\s*['\"]?(\./\.github/workflows/[^\s'\"]+)['\"]?\s*(?:#.*)?$"
 )
+_WORKFLOW_USES_LINE_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?([^\s'\"#]*)['\"]?(.*)$")
+_WORKFLOW_ACTION_PIN_RE = re.compile(
+    r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)@([0-9a-f]{40})$"
+)
+_WORKFLOW_VERSION_COMMENT_RE = re.compile(r"^\s*#\s*(v(\d+)(?:\.\d+)*)\b")
 
 OPTIONAL_CI_PACKAGES = ("playwright", "PIL")
 PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
@@ -210,6 +216,91 @@ def _find_zero_skip_enforcement_violations(
                 )
 
     return violations
+
+
+def _validate_workflow_action_pins(
+    yaml_paths: Sequence[Path],
+    *,
+    repo_root: Path = REPO_ROOT,
+) -> tuple[dict[str, dict[tuple[str, str], list[str]]], list[str]]:
+    """Validate SHA pinning, version comments, Node 24 minimums, and consistency for remote `uses:`."""
+    seen_pins: dict[str, dict[tuple[str, str], list[str]]] = {}
+    violations: list[str] = []
+
+    for yaml_path in yaml_paths:
+        try:
+            rel_path = yaml_path.relative_to(repo_root).as_posix()
+        except ValueError:
+            rel_path = yaml_path.as_posix()
+
+        block_scalar_parent_indent: int | None = None
+        lines = yaml_path.read_text(encoding="utf-8").splitlines()
+        for line_no, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            indent = len(line) - len(line.lstrip(" "))
+
+            if block_scalar_parent_indent is not None:
+                if not stripped or indent > block_scalar_parent_indent:
+                    continue
+                block_scalar_parent_indent = None
+
+            if not stripped or stripped.startswith("#"):
+                continue
+
+            match = _WORKFLOW_USES_LINE_RE.match(line)
+            if match:
+                spec, trailing = match.groups()
+                if spec.startswith("./") and len(spec) > 2:
+                    continue
+
+                location = f"{rel_path}:{line_no}"
+                pin_match = _WORKFLOW_ACTION_PIN_RE.match(spec)
+                if pin_match is None:
+                    violations.append(
+                        f"{location} must pin {spec!r} to a 40-character lowercase commit SHA"
+                    )
+                    continue
+                action_path, sha = pin_match.groups()
+
+                comment_match = _WORKFLOW_VERSION_COMMENT_RE.match(trailing)
+                if comment_match is None:
+                    violations.append(
+                        f"{location} must include a version comment (e.g. '# v6.1.0') for {spec!r}"
+                    )
+                    continue
+                version_tag, major_str = comment_match.groups()
+                major = int(major_str)
+
+                base_action = "/".join(action_path.split("/")[:2])
+                if base_action in MIN_NODE24_ACTION_MAJORS:
+                    min_major = MIN_NODE24_ACTION_MAJORS[base_action]
+                    if major < min_major:
+                        violations.append(
+                            f"{location} pins {action_path} at {version_tag}, which targets "
+                            f"deprecated Node.js 20; minimum Node.js 24 major is v{min_major}"
+                        )
+
+                seen_pins.setdefault(action_path, {}).setdefault((sha, version_tag), []).append(
+                    location
+                )
+                continue
+
+            if stripped.startswith("-") and (len(stripped) == 1 or stripped[1].isspace()):
+                after_dash = line[indent + 1 :].strip()
+                if _BLOCK_SCALAR_RE.search(after_dash):
+                    block_scalar_parent_indent = (
+                        indent + 1 + (len(line[indent + 1 :]) - len(line[indent + 1 :].lstrip(" ")))
+                    )
+            elif _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+
+    for action_path, pin_map in sorted(seen_pins.items()):
+        if len(pin_map) != 1:
+            violations.append(
+                f"Action {action_path!r} has mismatched pins across workflows: {pin_map}"
+            )
+
+    return seen_pins, violations
 
 
 def _workflow_triggers_on_pull_request(workflow_text: str) -> bool:
@@ -2686,63 +2777,143 @@ class TestCiParity(unittest.TestCase):
             "Expected at least 5 local composite actions in .github/actions/*/action.yml",
         )
 
-        uses_line_re = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?(actions/[^\s'\"]+)['\"]?(.*)$")
-        pin_re = re.compile(r"^(actions/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)@([0-9a-f]{40})$")
-        version_comment_re = re.compile(r"^\s*#\s*(v(\d+)(?:\.\d+)*)\b")
+        seen_pins, violations = _validate_workflow_action_pins([*workflow_files, *action_files])
+        self.assertEqual(violations, [], "\n".join(violations))
+        self.assertGreater(
+            len(seen_pins), 0, "Expected at least one remote action pin in workflows"
+        )
+        self.assertIn(
+            "FirebaseExtended/action-hosting-deploy",
+            seen_pins,
+            "Expected third-party remote action 'FirebaseExtended/action-hosting-deploy' to be validated",
+        )
+        third_party_actions = [a for a in seen_pins if not a.startswith("actions/")]
+        self.assertGreater(
+            len(third_party_actions),
+            0,
+            "Expected at least one non-actions/* remote action to be validated",
+        )
 
-        seen_pins: dict[str, dict[tuple[str, str], list[str]]] = {}
+    def test_workflow_action_pin_validator_enforces_third_party_pins(self):
+        sha_a = "29553fc0f0df023a63adbadd02d89f8e4011932a"
+        sha_b = "1111111111111111111111111111111111111111"
 
-        for yaml_path in [*workflow_files, *action_files]:
-            rel_path = yaml_path.relative_to(REPO_ROOT).as_posix()
-            lines = yaml_path.read_text(encoding="utf-8").splitlines()
-            for line_no, line in enumerate(lines, start=1):
-                match = uses_line_re.match(line)
-                if not match:
-                    continue
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
 
-                spec, trailing = match.groups()
-                location = f"{rel_path}:{line_no}"
+            # 1. Mutable third-party tags and unpinned docker:// references must fail.
+            unpinned_wf = tmp_root / "unpinned.yml"
+            unpinned_wf.write_text(
+                textwrap.dedent(
+                    """\
+                    name: Unpinned
+                    jobs:
+                      deploy:
+                        runs-on: ubuntu-latest
+                        steps:
+                          - uses: FirebaseExtended/action-hosting-deploy@v0
+                          - uses: cloudflare/wrangler-action@v3 # v3.0.0
+                          - uses: docker://alpine:3.20 # v3.20.0
+                    """
+                ),
+                encoding="utf-8",
+            )
+            _, unpinned_violations = _validate_workflow_action_pins(
+                [unpinned_wf], repo_root=tmp_root
+            )
+            joined_unpinned = "\n".join(unpinned_violations)
+            self.assertEqual(len(unpinned_violations), 3, joined_unpinned)
+            self.assertIn("FirebaseExtended/action-hosting-deploy@v0", joined_unpinned)
+            self.assertIn("cloudflare/wrangler-action@v3", joined_unpinned)
+            self.assertIn("docker://alpine:3.20", joined_unpinned)
 
-                pin_match = pin_re.match(spec)
-                self.assertIsNotNone(
-                    pin_match,
-                    f"{location} must pin {spec!r} to a 40-character lowercase commit SHA",
-                )
-                assert pin_match is not None
-                action_path, sha = pin_match.groups()
+            # 2. Missing # vX.Y.Z version comment on a SHA-pinned third-party action must fail.
+            no_comment_wf = tmp_root / "no_comment.yml"
+            no_comment_wf.write_text(
+                textwrap.dedent(
+                    f"""\
+                    name: Missing Version Comment
+                    jobs:
+                      deploy:
+                        runs-on: ubuntu-latest
+                        steps:
+                          - uses: FirebaseExtended/action-hosting-deploy@{sha_a}
+                    """
+                ),
+                encoding="utf-8",
+            )
+            _, no_comment_violations = _validate_workflow_action_pins(
+                [no_comment_wf], repo_root=tmp_root
+            )
+            self.assertEqual(len(no_comment_violations), 1, "\n".join(no_comment_violations))
+            self.assertIn("version comment", no_comment_violations[0])
 
-                comment_match = version_comment_re.match(trailing)
-                self.assertIsNotNone(
-                    comment_match,
-                    f"{location} must include a version comment (e.g. '# v6.1.0') for {spec!r}",
-                )
-                assert comment_match is not None
-                version_tag, major_str = comment_match.groups()
-                major = int(major_str)
+            # 3. Mismatched SHAs for the same third-party action across two workflows must fail.
+            wf_one = tmp_root / "wf_one.yml"
+            wf_two = tmp_root / "wf_two.yml"
+            wf_one.write_text(
+                textwrap.dedent(
+                    f"""\
+                    name: One
+                    jobs:
+                      deploy:
+                        runs-on: ubuntu-latest
+                        steps:
+                          - uses: FirebaseExtended/action-hosting-deploy@{sha_a} # v0.12.0
+                    """
+                ),
+                encoding="utf-8",
+            )
+            wf_two.write_text(
+                textwrap.dedent(
+                    f"""\
+                    name: Two
+                    jobs:
+                      deploy:
+                        runs-on: ubuntu-latest
+                        steps:
+                          - uses: FirebaseExtended/action-hosting-deploy@{sha_b} # v0.12.0
+                    """
+                ),
+                encoding="utf-8",
+            )
+            _, mismatch_violations = _validate_workflow_action_pins(
+                [wf_one, wf_two], repo_root=tmp_root
+            )
+            self.assertEqual(len(mismatch_violations), 1, "\n".join(mismatch_violations))
+            self.assertIn("mismatched pins", mismatch_violations[0])
+            self.assertIn("FirebaseExtended/action-hosting-deploy", mismatch_violations[0])
 
-                base_action = "/".join(action_path.split("/")[:2])
-                if base_action in MIN_NODE24_ACTION_MAJORS:
-                    min_major = MIN_NODE24_ACTION_MAJORS[base_action]
-                    self.assertGreaterEqual(
-                        major,
-                        min_major,
-                        (
-                            f"{location} pins {action_path} at {version_tag}, which targets "
-                            f"deprecated Node.js 20; minimum Node.js 24 major is v{min_major}"
-                        ),
-                    )
-
-                seen_pins.setdefault(action_path, {}).setdefault((sha, version_tag), []).append(
-                    location
-                )
-
-        self.assertGreater(len(seen_pins), 0, "Expected at least one actions/* pin in workflows")
-
-        for action_path, pin_map in sorted(seen_pins.items()):
+            # 4. Valid SHA-pinned third-party action, local ./ references, comments, and run: blocks pass.
+            valid_wf = tmp_root / "valid.yml"
+            valid_wf.write_text(
+                textwrap.dedent(
+                    f"""\
+                    name: Valid
+                    jobs:
+                      call_reusable:
+                        uses: ./.github/workflows/ci.yml
+                      deploy:
+                        runs-on: ubuntu-latest
+                        steps:
+                          # uses: unpinned/commented-out@v1
+                          - uses: ./.github/actions/setup-node-cached
+                          - name: Script mentioning uses
+                            run: |
+                              echo "example"
+                              uses: unpinned/inside-run-block@v1
+                          - uses: FirebaseExtended/action-hosting-deploy@{sha_a} # v0.12.0
+                    """
+                ),
+                encoding="utf-8",
+            )
+            valid_pins, valid_violations = _validate_workflow_action_pins(
+                [valid_wf], repo_root=tmp_root
+            )
+            self.assertEqual(valid_violations, [], "\n".join(valid_violations))
             self.assertEqual(
-                len(pin_map),
-                1,
-                f"Action {action_path!r} has mismatched pins across workflows: {pin_map}",
+                list(valid_pins.keys()),
+                ["FirebaseExtended/action-hosting-deploy"],
             )
 
     def test_all_workflows_define_job_timeouts(self):

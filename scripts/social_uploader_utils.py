@@ -252,8 +252,33 @@ def log_uploader_message(msg, log_file, log_dir=None):
         pass
 
 
+_TRAILING_DANGLING_RE = re.compile(r"[\s&:\-(\[—–,;/|+¿¡]+$")
+
+
+def _truncate_at_word_boundary(text, max_base):
+    """Truncates text to <= max_base chars without cutting mid-word or leaving dangling connectors."""
+    clean = (text or "").strip()
+    if max_base <= 0:
+        return ""
+    if len(clean) <= max_base:
+        return clean
+
+    candidate = clean[:max_base]
+    if not clean[max_base].isspace():
+        ws_matches = list(re.finditer(r"\s+", candidate))
+        if ws_matches:
+            candidate = candidate[: ws_matches[-1].start()]
+
+    candidate = _TRAILING_DANGLING_RE.sub("", candidate).rstrip()
+    if not candidate:
+        candidate = (
+            _TRAILING_DANGLING_RE.sub("", clean[:max_base]).rstrip() or clean[:max_base].rstrip()
+        )
+    return candidate
+
+
 def fit_youtube_title(title, max_len=100):
-    """Enforces YouTube's max title length while preserving the #Shorts suffix."""
+    """Enforces YouTube's max title length at word boundaries while preserving the #Shorts suffix."""
     clean_title = (title or "").strip()
     if not clean_title:
         return ""
@@ -262,12 +287,16 @@ def fit_youtube_title(title, max_len=100):
         if len(clean_title) + len(shorts_suffix) <= max_len:
             return f"{clean_title}{shorts_suffix}"
         max_base = max(0, max_len - len(f"...{shorts_suffix}"))
-        return f"{clean_title[:max_base].rstrip()}...{shorts_suffix}"
+        truncated = _truncate_at_word_boundary(clean_title, max_base)
+        return f"{truncated}...{shorts_suffix}" if truncated else shorts_suffix.strip()
     if len(clean_title) <= max_len:
         return clean_title
     base_title = re.sub(r"(?i)\s*#shorts\b", "", clean_title).strip()
+    if len(base_title) + len(shorts_suffix) <= max_len:
+        return f"{base_title}{shorts_suffix}"
     max_base = max(0, max_len - len(f"...{shorts_suffix}"))
-    return f"{base_title[:max_base].rstrip()}...{shorts_suffix}"
+    truncated = _truncate_at_word_boundary(base_title, max_base)
+    return f"{truncated}...{shorts_suffix}" if truncated else shorts_suffix.strip()
 
 
 def merge_unique_tags(extra_tags, base_tags):
@@ -330,6 +359,59 @@ def resolve_matchday_hook(matchday_context, lang="en"):
     return hook or default_hook
 
 
+def resolve_compact_matchday_badge(lang="en"):
+    """Returns the compact localized matchday badge used when the full hook overflows YouTube's title limit."""
+    norm_lang = normalize_lang(lang)
+    if norm_lang == "es":
+        return "⚔️ JORNADA:"
+    if norm_lang == "pt":
+        return "⚔️ RODADA:"
+    return "⚔️ MATCHDAY:"
+
+
+def build_matchday_youtube_title(
+    base_title, matchday_context=None, lang="en", max_len=100, hook=None
+):
+    """
+    Applies tiered matchday title budgeting within YouTube's max_len limit:
+    1. Full localized matchday hook when `f"{hook} {base}"` fits with `#Shorts` and zero truncation.
+    2. Compact localized badge (`⚔️ MATCHDAY:` / `⚔️ JORNADA:` / `⚔️ RODADA:`) when full overflows.
+    3. Omit the matchday prefix when even the compact badge would truncate `base_title`.
+    """
+    clean_base = (base_title or "").strip()
+    if not clean_base:
+        return ""
+
+    norm_lang = normalize_lang(lang)
+    resolved_hook = (
+        str(hook).strip()
+        if hook is not None
+        else resolve_matchday_hook(matchday_context, lang=norm_lang)
+    )
+    compact_badge = resolve_compact_matchday_badge(lang=norm_lang)
+
+    lower_base = clean_base.lower()
+    if (resolved_hook and lower_base.startswith(resolved_hook.lower())) or (
+        compact_badge and lower_base.startswith(compact_badge.lower())
+    ):
+        return fit_youtube_title(clean_base, max_len=max_len)
+
+    shorts_suffix = " #Shorts"
+    base_with_shorts = clean_base if "#shorts" in lower_base else f"{clean_base}{shorts_suffix}"
+
+    if resolved_hook:
+        full_candidate = f"{resolved_hook} {base_with_shorts}"
+        if len(full_candidate) <= max_len:
+            return full_candidate
+
+    if compact_badge:
+        compact_candidate = f"{compact_badge} {base_with_shorts}"
+        if len(compact_candidate) <= max_len:
+            return compact_candidate
+
+    return fit_youtube_title(clean_base, max_len=max_len)
+
+
 def apply_matchday_metadata(
     yt_title=None,
     yt_desc=None,
@@ -363,10 +445,13 @@ def apply_matchday_metadata(
             extra_tags.append(str(club).strip())
 
     if yt_title:
-        title_str = yt_title.strip()
-        if hook and not title_str.lower().startswith(hook.lower()):
-            title_str = f"{hook} {title_str}"
-        result["yt_title"] = fit_youtube_title(title_str, max_len=100)
+        result["yt_title"] = build_matchday_youtube_title(
+            yt_title,
+            matchday_context=matchday_context,
+            lang=norm_lang,
+            max_len=100,
+            hook=hook,
+        )
 
     if yt_desc is not None:
         desc_str = yt_desc
