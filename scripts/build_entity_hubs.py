@@ -5014,12 +5014,14 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
             ),
         ]
 
+    og_image_slug = "award-ballon-dor"
     article_node = build_article_node(
         canonical_url=canonical_url,
         headline=title.replace(" | Playmaker", ""),
         description=description,
         lang=lang,
         date_modified=resolved_date_modified,
+        image=f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png",
     )
 
     def _bdo_honours(item):
@@ -5172,7 +5174,7 @@ def render_ballon_dor_hub(hubs_mod, datasets, games, lang, date_modified=None):
         explore_h2="EXPLORA MÁS HUBS VERIFICADOS" if is_es else "EXPLORE MORE VERIFIED HUBS",
         explore_entries=explore_entries,
         itemlist_name="Modos de Trivia del Balón de Oro" if is_es else "Ballon d'Or Trivia Modes",
-        og_image_slug="award-ballon-dor",
+        og_image_slug=og_image_slug,
         extra_graph_nodes=(article_node,),
         escape_current_crumb=False,
         micro_trivia_payload=bdo_micro_trivia,
@@ -5493,12 +5495,14 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
             ),
         ]
 
+    og_image_slug = "award-champions-league-winners"
     article_node = build_article_node(
         canonical_url=canonical_url,
         headline=title.replace(" | Playmaker", ""),
         description=description,
         lang=lang,
         date_modified=resolved_date_modified,
+        image=f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png",
     )
     winners_section = _render_filterable_honours_table(
         hubs_mod,
@@ -5627,7 +5631,7 @@ def render_ucl_winners_hub(hubs_mod, datasets, games, lang, date_modified=None):
         itemlist_name=(
             "Modos de Trivia de Champions League" if is_es else "Champions League Trivia Modes"
         ),
-        og_image_slug="award-champions-league-winners",
+        og_image_slug=og_image_slug,
         extra_graph_nodes=(article_node,),
         micro_trivia_payload=ucl_micro_trivia,
     )
@@ -5765,12 +5769,14 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
             ),
         ]
 
+    og_image_slug = "award-world-cup-winners"
     article_node = build_article_node(
         canonical_url=canonical_url,
         headline=title.replace(" | Playmaker", ""),
         description=description,
         lang=lang,
         date_modified=resolved_date_modified,
+        image=f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png",
     )
     winners_section = _render_filterable_honours_table(
         hubs_mod,
@@ -5898,7 +5904,7 @@ def render_world_cup_winners_hub(hubs_mod, datasets, games, lang, date_modified=
             if is_es
             else "World Cup Winners Trivia Modes"
         ),
-        og_image_slug="award-world-cup-winners",
+        og_image_slug=og_image_slug,
         extra_graph_nodes=(article_node,),
         micro_trivia_payload=wc_micro_trivia,
     )

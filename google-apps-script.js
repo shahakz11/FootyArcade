@@ -4170,6 +4170,30 @@ function doPost(e) {
       });
     }
 
+    // ── 1h4. Admin Health & Diagnostics Snapshot (Admin Auth Required) ──
+    if (type === 'diagnostics' || type === 'health_diagnostics') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return jsonResponse_(handleAdminDiagnostics_());
+    }
+
+    // ── 1h5. Idempotent Recurring Trigger Installer (Admin Auth Required) ──
+    if (type === 'ensure_triggers') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return jsonResponse_(handleEnsureTriggers_());
+    }
+
+    // ── 1h6. Admin Sheet Maintenance Runner (Admin Auth Required, defaults dryRun=true) ──
+    if (type === 'run_maintenance') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return jsonResponse_(handleRunMaintenance_(payload));
+    }
+
     // ── 1i. Batched Analytics Events ─────────────────────────────
     if (type === 'analytics_batch' || payload.action === 'analytics_batch') {
       return handleAnalyticsBatch_(payload);
@@ -7725,9 +7749,257 @@ function readApprovedOverridesViaSheetsV4_(spreadsheetId, graceCutoffMs) {
   }
 }
 
+/**
+ * Lightweight zero-PII health probe for synthetic uptime monitoring (GET ?action=health).
+ */
+function handleHealthCheck_() {
+  let cacheHealthy = false;
+  try {
+    const cache =
+      typeof CacheService !== 'undefined' && CacheService ? CacheService.getScriptCache() : null;
+    if (cache && typeof cache.get === 'function') {
+      cache.get('__playmaker_health_probe__');
+      cacheHealthy = true;
+    }
+  } catch (err) {
+    cacheHealthy = false;
+  }
+
+  let varKeyOutageCached = false;
+  try {
+    const scriptProps =
+      typeof PropertiesService !== 'undefined' && PropertiesService
+        ? PropertiesService.getScriptProperties()
+        : null;
+    const geminiApiKey =
+      scriptProps && typeof scriptProps.getProperty === 'function'
+        ? (
+            scriptProps.getProperty('VAR_GEMINI_API_KEY') ||
+            scriptProps.getProperty('GEMINI_API_KEY') ||
+            ''
+          ).trim()
+        : '';
+    const keyOutageCacheKey = buildVarKeyOutageCacheKey_(geminiApiKey);
+    if (keyOutageCacheKey) {
+      const cached = safeCacheGetJson_(keyOutageCacheKey);
+      varKeyOutageCached = Boolean(cached && cached.unavailable === true);
+    }
+  } catch (err) {
+    varKeyOutageCached = false;
+  }
+
+  return jsonResponse_({
+    status: 'ok',
+    ok: true,
+    service: 'playmaker-gas',
+    cacheHealthy: cacheHealthy,
+    varKeyOutageCached: varKeyOutageCached,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+/**
+ * Admin-only deep diagnostics snapshot: key sheet dimensions, installed triggers, and VAR outage status.
+ */
+function handleAdminDiagnostics_() {
+  const sheetsReport = {};
+  try {
+    const ss =
+      typeof SpreadsheetApp !== 'undefined' &&
+      SpreadsheetApp &&
+      typeof SpreadsheetApp.getActiveSpreadsheet === 'function'
+        ? SpreadsheetApp.getActiveSpreadsheet()
+        : null;
+    const targetTabs = [
+      'Events',
+      'Puzzle Review',
+      'VAR Reviews',
+      'Open_Challenges',
+      'Daily_Leaderboard',
+    ];
+    for (let i = 0; i < targetTabs.length; i++) {
+      const name = targetTabs[i];
+      const sh = ss ? ss.getSheetByName(name) : null;
+      sheetsReport[name] = sh
+        ? {
+            exists: true,
+            rows: typeof sh.getLastRow === 'function' ? sh.getLastRow() : 0,
+            cols: typeof sh.getLastColumn === 'function' ? sh.getLastColumn() : 0,
+          }
+        : { exists: false, rows: 0, cols: 0 };
+    }
+  } catch (err) {
+    sheetsReport._error = String(err && err.message ? err.message : err);
+  }
+
+  const triggerHandlers = [];
+  try {
+    if (
+      typeof ScriptApp !== 'undefined' &&
+      ScriptApp &&
+      typeof ScriptApp.getProjectTriggers === 'function'
+    ) {
+      const triggers = ScriptApp.getProjectTriggers();
+      for (let i = 0; i < triggers.length; i++) {
+        if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
+          triggerHandlers.push(triggers[i].getHandlerFunction());
+        }
+      }
+    }
+  } catch (err) {
+    triggerHandlers.push('error:' + String(err && err.message ? err.message : err));
+  }
+
+  let varKeyOutageCached = false;
+  try {
+    const scriptProps =
+      typeof PropertiesService !== 'undefined' && PropertiesService
+        ? PropertiesService.getScriptProperties()
+        : null;
+    const geminiApiKey =
+      scriptProps && typeof scriptProps.getProperty === 'function'
+        ? (
+            scriptProps.getProperty('VAR_GEMINI_API_KEY') ||
+            scriptProps.getProperty('GEMINI_API_KEY') ||
+            ''
+          ).trim()
+        : '';
+    const keyOutageCacheKey = buildVarKeyOutageCacheKey_(geminiApiKey);
+    if (keyOutageCacheKey) {
+      const cached = safeCacheGetJson_(keyOutageCacheKey);
+      varKeyOutageCached = Boolean(cached && cached.unavailable === true);
+    }
+  } catch (err) {
+    varKeyOutageCached = false;
+  }
+
+  return {
+    status: 'success',
+    ok: true,
+    service: 'playmaker-gas',
+    timestamp: new Date().toISOString(),
+    sheets: sheetsReport,
+    triggers: {
+      count: triggerHandlers.length,
+      handlers: triggerHandlers,
+    },
+    varKeyOutageCached: varKeyOutageCached,
+  };
+}
+
+/**
+ * Admin-only idempotent installer for all 5 recurring Playmaker GAS time-driven triggers.
+ */
+function handleEnsureTriggers_() {
+  const specs = [
+    { handler: 'runOutreachAttributionRollup', installer: installOutreachRollupTrigger },
+    { handler: 'pruneExpiredOpenChallenges', installer: installOpenChallengePruneTrigger },
+    {
+      handler: 'pruneExpiredDailyLeaderboardEntries',
+      installer: installDailyLeaderboardPruneTrigger,
+    },
+    { handler: 'runDailyBenchmarkRollup', installer: installDailyBenchmarkRollupTrigger },
+    { handler: 'pruneRetentionSheets', installer: installRetentionPruneTrigger },
+  ];
+  const existingSet = {};
+  if (
+    typeof ScriptApp !== 'undefined' &&
+    ScriptApp &&
+    typeof ScriptApp.getProjectTriggers === 'function'
+  ) {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i] && typeof triggers[i].getHandlerFunction === 'function') {
+        existingSet[triggers[i].getHandlerFunction()] = true;
+      }
+    }
+  }
+
+  const existing = [];
+  const installed = [];
+  const errors = [];
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    if (existingSet[spec.handler]) {
+      existing.push(spec.handler);
+      continue;
+    }
+    try {
+      if (typeof spec.installer === 'function') {
+        spec.installer();
+        installed.push(spec.handler);
+      }
+    } catch (err) {
+      errors.push({
+        handler: spec.handler,
+        error: String(err && err.message ? err.message : err),
+      });
+    }
+  }
+
+  return {
+    status: errors.length === 0 ? 'success' : 'partial',
+    existing: existing,
+    installed: installed,
+    errors: errors,
+  };
+}
+
+/**
+ * Admin-only runner for sheet maintenance helpers. Defaults to dryRun=true unless explicitly false.
+ */
+function handleRunMaintenance_(payload) {
+  const dryRun = payload && payload.dryRun === false ? false : true;
+  const requested =
+    payload && Array.isArray(payload.tasks) && payload.tasks.length > 0
+      ? payload.tasks
+      : ['dedupe_events', 'repair_charts', 'purge_synthetic'];
+  const allowed = {
+    dedupe_events: true,
+    repair_charts: true,
+    purge_synthetic: true,
+  };
+  const results = {};
+  for (let i = 0; i < requested.length; i++) {
+    const task = String(requested[i] || '')
+      .trim()
+      .toLowerCase();
+    if (!allowed[task]) {
+      results[task || 'unknown'] = { skipped: true, reason: 'unknown_task' };
+      continue;
+    }
+    try {
+      if (task === 'dedupe_events') {
+        results[task] = dryRun
+          ? deduplicateEventsSheetColumns({ dryRun: true })
+          : deduplicateEventsSheetColumnsApply();
+      } else if (task === 'repair_charts') {
+        results[task] = dryRun
+          ? repairAnalyticsCharts({ dryRun: true })
+          : repairAnalyticsChartsApply();
+      } else if (task === 'purge_synthetic') {
+        results[task] = cleanupSyntheticTestSheetRows({ dryRun: dryRun });
+      }
+    } catch (err) {
+      results[task] = { error: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  return {
+    status: 'success',
+    dryRun: dryRun,
+    results: results,
+  };
+}
+
 function doGet(e) {
   try {
     const params = e ? e.parameter : {};
+
+    // ── 00. Lightweight Synthetic Health Probe ──────────────────────
+    if (params && params.action === 'health') {
+      return handleHealthCheck_();
+    }
 
     // ── 0. Proxy Giphy GIF Search (keeps GIPHY_API_KEY server-side) ──
     if (params && params.action === 'giphy_search') {

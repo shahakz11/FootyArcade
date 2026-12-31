@@ -1119,7 +1119,45 @@ class TestDetectOutreachChanges(unittest.TestCase):
 
 class TestReconcileOutreachSheetsRunner(unittest.TestCase):
     @staticmethod
-    def _sample_response(*, dry_run: bool = False) -> dict:
+    def _sample_circuit_breaker(*, tripped: bool = True) -> dict:
+        if tripped:
+            return {
+                "tripped": True,
+                "rateTripped": True,
+                "burstTripped": False,
+                "reason": "bounce_rate_exceeded",
+                "bouncedCount": 15,
+                "totalDispatched": 46,
+                "bounceRatePct": 32.6,
+                "maxBounceRatePct": 10,
+                "minSample": 10,
+                "windowDays": 14,
+                "windowMode": "rolling_days",
+                "windowFloorIso": "2026-12-20T00:00:00.000Z",
+                "effectiveCutoffIso": "2026-12-20T00:00:00.000Z",
+                "persistedCooldownActive": False,
+                "cooldownUntil": "2027-01-10T11:46:59.000Z",
+            }
+        return {
+            "tripped": False,
+            "rateTripped": False,
+            "burstTripped": False,
+            "reason": "ok",
+            "bouncedCount": 0,
+            "totalDispatched": 0,
+            "bounceRatePct": 0,
+            "maxBounceRatePct": 10,
+            "minSample": 10,
+            "windowDays": 14,
+            "windowMode": "rolling_days",
+            "windowFloorIso": "2026-12-31T12:00:00.000Z",
+            "effectiveCutoffIso": "2026-12-31T12:00:00.000Z",
+            "persistedCooldownActive": False,
+            "cooldownUntil": None,
+        }
+
+    @classmethod
+    def _sample_response(cls, *, dry_run: bool = False, tripped: bool = True) -> dict:
         return {
             "status": "ok",
             "action": "reconcile_live_outreach_sheets",
@@ -1187,6 +1225,7 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
                     },
                 },
             },
+            "circuitBreaker": cls._sample_circuit_breaker(tripped=tripped),
         }
 
     def test_reconcile_runner_dry_run_preview_and_step_summary(self):
@@ -1240,6 +1279,13 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
             self.assertIn("repaired=`5`", summary_text)
             self.assertIn("added=`15`", summary_text)
             self.assertIn("written=`False`", summary_text)
+            self.assertIn("Bounce Circuit Breaker Status", summary_text)
+            self.assertIn("WARNING: Bounce circuit breaker is TRIPPED", summary_text)
+            self.assertIn("`32.6%`", summary_text)
+            self.assertIn("| `bouncedCount` | `15` |", summary_text)
+            self.assertIn("| `totalDispatched` | `46` |", summary_text)
+            self.assertIn("2026-12-20T00:00:00.000Z", summary_text)
+            self.assertIn("2027-01-10T11:46:59.000Z", summary_text)
             self.assertNotIn("top-secret-reconcile-token", summary_text)
 
             with open(json_out_path, encoding="utf-8") as fh:
@@ -1450,6 +1496,327 @@ class TestReconcileOutreachSheetsRunner(unittest.TestCase):
         mock_unauth_sleep.assert_not_called()
         self.assertNotIn("bad-secret-token-xyz", stderr_unauth.getvalue())
 
+    def test_format_reconciliation_summary_tripped_and_healthy_states(self):
+        tripped_md = reconcile_outreach_sheets.format_reconciliation_summary(
+            self._sample_response(dry_run=True, tripped=True)
+        )
+        self.assertIn("Bounce Circuit Breaker Status", tripped_md)
+        self.assertIn("WARNING: Bounce circuit breaker is TRIPPED", tripped_md)
+        self.assertIn("`tripped` | `True` (`bounce_rate_exceeded`)", tripped_md)
+        self.assertIn("`32.6%`", tripped_md)
+        self.assertIn("| `bouncedCount` | `15` |", tripped_md)
+        self.assertIn("| `totalDispatched` | `46` |", tripped_md)
+        self.assertIn("`2026-12-20T00:00:00.000Z`", tripped_md)
+        self.assertIn("`2027-01-10T11:46:59.000Z`", tripped_md)
+
+        healthy_md = reconcile_outreach_sheets.format_reconciliation_summary(
+            self._sample_response(dry_run=False, tripped=False)
+        )
+        self.assertIn("Bounce Circuit Breaker Status", healthy_md)
+        self.assertIn("Healthy (`ok`)", healthy_md)
+        self.assertNotIn("WARNING: Bounce circuit breaker is TRIPPED", healthy_md)
+        self.assertIn("`tripped` | `False` (`ok`)", healthy_md)
+        self.assertIn("| `cooldownUntil` | `none` |", healthy_md)
+
+    def test_dry_run_rejects_reset_bounce_breaker_with_zero_network_calls(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "refusal.md")
+            stderr_buf = io.StringIO()
+            with (
+                mock.patch("scripts.gas_http_client.urllib.request.urlopen") as mock_open,
+                mock.patch("sys.stderr", stderr_buf),
+            ):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--dry-run",
+                        "--reset-bounce-breaker",
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "secret-dry-run-reset-token",
+                        "--step-summary-path",
+                        summary_path,
+                    ]
+                )
+            self.assertNotEqual(rc, 0)
+            mock_open.assert_not_called()
+            self.assertIn("Refusing to call clear_bounce_circuit_breaker", stderr_buf.getvalue())
+            self.assertNotIn("secret-dry-run-reset-token", stderr_buf.getvalue())
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_text = fh.read()
+            self.assertIn("Refused to reset bounce circuit breaker", summary_text)
+            self.assertIn("Zero writes", summary_text)
+            self.assertNotIn("secret-dry-run-reset-token", summary_text)
+
+    def test_breaker_status_only_queries_read_only_action(self):
+        captured_actions = []
+
+        def fake_urlopen(req, timeout=120):
+            body = json.loads(req.data.decode("utf-8"))
+            captured_actions.append(body["action"])
+            return _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "action": "bounce_circuit_breaker_status",
+                        "circuitBreaker": self._sample_circuit_breaker(tripped=True),
+                        "result": self._sample_circuit_breaker(tripped=True),
+                    }
+                ),
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "breaker_only.md")
+            json_out_path = os.path.join(tmpdir, "breaker_only.json")
+            stdout_buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.gas_http_client.urllib.request.urlopen", side_effect=fake_urlopen
+                ),
+                redirect_stdout(stdout_buf),
+            ):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--breaker-status-only",
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "secret-status-token",
+                        "--step-summary-path",
+                        summary_path,
+                        "--json-out",
+                        json_out_path,
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(captured_actions, ["bounce_circuit_breaker_status"])
+            self.assertNotIn("secret-status-token", stdout_buf.getvalue())
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_md = fh.read()
+            self.assertIn("Bounce Circuit Breaker Status", summary_md)
+            self.assertIn("WARNING: Bounce circuit breaker is TRIPPED", summary_md)
+            self.assertIn("`32.6%`", summary_md)
+            with open(json_out_path, encoding="utf-8") as fh:
+                saved = json.load(fh)
+            self.assertEqual(saved["action"], "bounce_circuit_breaker_status")
+            self.assertTrue(saved["circuitBreaker"]["tripped"])
+
+    def test_defer_on_busy_skips_breaker_reset(self):
+        captured_actions = []
+
+        def fake_urlopen(req, timeout=120):
+            body = json.loads(req.data.decode("utf-8"))
+            captured_actions.append(body["action"])
+            return _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "error",
+                        "code": "locked",
+                        "retryable": True,
+                        "message": "Could not acquire OUTREACH_SEND_LEASE",
+                    }
+                ),
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "deferred_reset.md")
+            json_out_path = os.path.join(tmpdir, "deferred_reset.json")
+            stdout_buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.gas_http_client.urllib.request.urlopen", side_effect=fake_urlopen
+                ),
+                mock.patch("scripts.gas_http_client.time.sleep"),
+                redirect_stdout(stdout_buf),
+            ):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--reset-bounce-breaker",
+                        "--defer-on-busy",
+                        "--max-retries",
+                        "1",
+                        "--initial-backoff-seconds",
+                        "0.0",
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "secret-defer-reset-token",
+                        "--step-summary-path",
+                        summary_path,
+                        "--json-out",
+                        json_out_path,
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                captured_actions,
+                ["reconcile_live_outreach_sheets", "reconcile_live_outreach_sheets"],
+            )
+            self.assertNotIn("clear_bounce_circuit_breaker", captured_actions)
+            self.assertNotIn("secret-defer-reset-token", stdout_buf.getvalue())
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_md = fh.read()
+            self.assertIn("Bounce Circuit Breaker Reset:** Skipped", summary_md)
+            with open(json_out_path, encoding="utf-8") as fh:
+                saved = json.load(fh)
+            self.assertEqual(saved["status"], "deferred")
+            self.assertTrue(saved["breakerResetSkipped"])
+
+    def test_reset_bounce_breaker_end_to_end_and_post_reset_verification(self):
+        captured_actions = []
+
+        def fake_urlopen(req, timeout=120):
+            body = json.loads(req.data.decode("utf-8"))
+            action = body["action"]
+            captured_actions.append(action)
+            if action == "reconcile_live_outreach_sheets":
+                return _FakeResponse(
+                    200, json.dumps(self._sample_response(dry_run=False, tripped=True))
+                )
+            if action == "clear_bounce_circuit_breaker":
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "status": "ok",
+                            "action": "clear_bounce_circuit_breaker",
+                            "result": {
+                                "cleared": True,
+                                "previousCooldownUntil": "2027-01-10T11:46:59.000Z",
+                                "previousWindowFloorIso": "2026-12-20T00:00:00.000Z",
+                                "windowFloorIso": "2026-12-31T12:00:00.000Z",
+                            },
+                        }
+                    ),
+                )
+            if action == "bounce_circuit_breaker_status":
+                healthy = self._sample_circuit_breaker(tripped=False)
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "status": "ok",
+                            "action": "bounce_circuit_breaker_status",
+                            "circuitBreaker": healthy,
+                            "result": healthy,
+                        }
+                    ),
+                )
+            raise AssertionError(f"Unexpected action: {action}")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_path = os.path.join(tmpdir, "reset_ok.md")
+            json_out_path = os.path.join(tmpdir, "reset_ok.json")
+            stdout_buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.gas_http_client.urllib.request.urlopen", side_effect=fake_urlopen
+                ),
+                redirect_stdout(stdout_buf),
+            ):
+                rc = reconcile_outreach_sheets.main(
+                    [
+                        "--reset-bounce-breaker",
+                        "--webapp-url",
+                        "https://example.invalid/exec",
+                        "--api-token",
+                        "secret-e2e-reset-token",
+                        "--step-summary-path",
+                        summary_path,
+                        "--json-out",
+                        json_out_path,
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                captured_actions,
+                [
+                    "reconcile_live_outreach_sheets",
+                    "clear_bounce_circuit_breaker",
+                    "bounce_circuit_breaker_status",
+                ],
+            )
+            stdout_text = stdout_buf.getvalue()
+            self.assertIn("previousWindowFloorIso=2026-12-20T00:00:00.000Z", stdout_text)
+            self.assertIn("windowFloorIso=2026-12-31T12:00:00.000Z", stdout_text)
+            self.assertNotIn("secret-e2e-reset-token", stdout_text)
+
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_md = fh.read()
+            self.assertIn("Bounce Circuit Breaker Reset", summary_md)
+            self.assertIn("`2026-12-20T00:00:00.000Z`", summary_md)
+            self.assertIn("`2026-12-31T12:00:00.000Z`", summary_md)
+            self.assertIn("Post-reset verification (`tripped`):** `False`", summary_md)
+            self.assertNotIn("secret-e2e-reset-token", summary_md)
+
+            with open(json_out_path, encoding="utf-8") as fh:
+                saved = json.load(fh)
+            self.assertEqual(
+                saved["circuitBreakerReset"]["windowFloorIso"], "2026-12-31T12:00:00.000Z"
+            )
+            self.assertFalse(saved["postResetCircuitBreaker"]["tripped"])
+
+        # Post-reset verification failure: if tripped stays True, exit non-zero
+        def fake_still_tripped(req, timeout=120):
+            body = json.loads(req.data.decode("utf-8"))
+            action = body["action"]
+            if action == "reconcile_live_outreach_sheets":
+                return _FakeResponse(
+                    200, json.dumps(self._sample_response(dry_run=False, tripped=True))
+                )
+            if action == "clear_bounce_circuit_breaker":
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "status": "ok",
+                            "action": "clear_bounce_circuit_breaker",
+                            "result": {
+                                "cleared": True,
+                                "previousCooldownUntil": None,
+                                "previousWindowFloorIso": None,
+                                "windowFloorIso": "2026-12-31T12:00:00.000Z",
+                            },
+                        }
+                    ),
+                )
+            still_tripped = self._sample_circuit_breaker(tripped=True)
+            return _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "action": "bounce_circuit_breaker_status",
+                        "circuitBreaker": still_tripped,
+                        "result": still_tripped,
+                    }
+                ),
+            )
+
+        stderr_buf = io.StringIO()
+        stdout_buf2 = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.gas_http_client.urllib.request.urlopen", side_effect=fake_still_tripped
+            ),
+            mock.patch("sys.stderr", stderr_buf),
+            redirect_stdout(stdout_buf2),
+        ):
+            rc_fail = reconcile_outreach_sheets.main(
+                [
+                    "--reset-bounce-breaker",
+                    "--webapp-url",
+                    "https://example.invalid/exec",
+                    "--api-token",
+                    "secret-still-tripped-token",
+                ]
+            )
+        self.assertEqual(rc_fail, 1)
+        self.assertIn("still tripped after reset", stderr_buf.getvalue())
+        self.assertNotIn("secret-still-tripped-token", stderr_buf.getvalue())
+
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
     @classmethod
@@ -1655,9 +2022,10 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             )
 
     def test_deploy_workflow_wires_post_deploy_reconciliation_and_dispatch_inputs(self):
-        # workflow_dispatch exposes both reconciliation boolean inputs defaulting to false
+        # workflow_dispatch exposes reconciliation and breaker reset boolean inputs defaulting to false
         self.assertIn("reconcile_outreach_sheets:", self.workflow_text)
         self.assertIn("reconcile_outreach_dry_run:", self.workflow_text)
+        self.assertIn("reset_bounce_circuit_breaker:", self.workflow_text)
 
         # deploy_gas_outreach invokes reconcile_outreach_sheets.py right after clasp deploy
         job_start = self.workflow_text.index("\n  deploy_gas_outreach:")
@@ -1677,21 +2045,38 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             "python3 scripts/reconcile_outreach_sheets.py --defer-on-busy", deploy_outreach_block
         )
         self.assertIn(
+            "python3 scripts/reconcile_outreach_sheets.py --defer-on-busy --reset-bounce-breaker",
+            deploy_outreach_block,
+        )
+        self.assertIn(
             "python3 scripts/reconcile_outreach_sheets.py --dry-run", deploy_outreach_block
+        )
+        self.assertIn(
+            "RESET_BOUNCE_BREAKER: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_bounce_circuit_breaker == true && inputs.reconcile_outreach_dry_run != true }}",
+            deploy_outreach_block,
         )
 
         # Standalone workflow_dispatch reconciliation job runs when reconcile_outreach_sheets=true
-        # and deploy_gas_outreach is not already running
+        # or reset_bounce_circuit_breaker=true and deploy_gas_outreach is not already running
         compile_start = self.workflow_text.index("\n  compile_and_stage:", reconcile_job_start)
         reconcile_job_block = self.workflow_text[reconcile_job_start:compile_start]
         self.assertIn("github.event_name != 'pull_request'", reconcile_job_block)
         self.assertIn("github.event_name == 'workflow_dispatch'", reconcile_job_block)
         self.assertIn("inputs.reconcile_outreach_sheets == true", reconcile_job_block)
+        self.assertIn("inputs.reset_bounce_circuit_breaker == true", reconcile_job_block)
         self.assertIn(
             "needs.detect_changes.outputs.deploy_gas_outreach != 'true'",
             reconcile_job_block,
         )
+        self.assertIn(
+            "RESET_BOUNCE_BREAKER: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_bounce_circuit_breaker == true && inputs.reconcile_outreach_dry_run != true }}",
+            reconcile_job_block,
+        )
         self.assertIn("python3 scripts/reconcile_outreach_sheets.py --dry-run", reconcile_job_block)
+        self.assertIn(
+            "python3 scripts/reconcile_outreach_sheets.py --reset-bounce-breaker",
+            reconcile_job_block,
+        )
         self.assertIn("python3 scripts/reconcile_outreach_sheets.py", reconcile_job_block)
 
 
