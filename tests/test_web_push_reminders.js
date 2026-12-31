@@ -1884,11 +1884,14 @@ async function runTests() {
       'VAPID_PRIVATE_KEY',
       'verify_only',
       'verify_push_config.js --require-worker-provisioned',
+      'Dry-run Worker deploy before D1 migrations',
       'd1 migrations apply playmaker-push-reminders --remote',
       './node_modules/.bin/wrangler deploy',
       './node_modules/.bin/wrangler secret bulk',
-      'https://push.playmaker.best/api/push/health',
-      'https://push.playmaker.best/api/push/config',
+      'PUSH_WORKER_USE_CUSTOM_DOMAIN',
+      'PUSH_API_ORIGIN',
+      '/api/push/health',
+      '/api/push/config',
     ]) {
       assert.ok(workflowYaml.includes(token), `Workflow must include ${token}`);
     }
@@ -1897,14 +1900,64 @@ async function runTests() {
       'Workflow must not invoke floating wrangler@4'
     );
     assert.ok(
+      !workflowYaml.includes('npx --yes'),
+      'Workflow must not invoke floating npx --yes commands'
+    );
+    assert.ok(
       !workflowYaml.includes('wrangler secret put'),
       'Workflow must use atomic wrangler secret bulk instead of sequential secret put'
     );
-    const deployCmdIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler deploy\n');
+    const dryRunPreMigrateIdx = workflowYaml.indexOf('Dry-run Worker deploy before D1 migrations');
+    const remoteMigrateIdx = workflowYaml.indexOf(
+      'd1 migrations apply playmaker-push-reminders --remote'
+    );
+    assert.ok(
+      dryRunPreMigrateIdx !== -1 &&
+        remoteMigrateIdx !== -1 &&
+        dryRunPreMigrateIdx < remoteMigrateIdx,
+      'Workflow must run wrangler deploy --dry-run before applying remote D1 migrations'
+    );
+    const deployCmdIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler deploy 2>&1');
     const secretBulkIdx = workflowYaml.indexOf('./node_modules/.bin/wrangler secret bulk');
     assert.ok(
       deployCmdIdx !== -1 && secretBulkIdx !== -1 && deployCmdIdx < secretBulkIdx,
       'Workflow must run wrangler deploy before syncing secrets via wrangler secret bulk'
+    );
+
+    const prodWranglerToml = fs.readFileSync(
+      path.join(REPO_ROOT, 'workers', 'push-reminders', 'wrangler.toml'),
+      'utf8'
+    );
+    const envSectionIdx = prodWranglerToml.search(/^\[env\./m);
+    const topLevelWrangler =
+      envSectionIdx === -1 ? prodWranglerToml : prodWranglerToml.slice(0, envSectionIdx);
+    assert.match(
+      topLevelWrangler,
+      /^\s*workers_dev\s*=\s*true\b/m,
+      'wrangler.toml must enable workers_dev = true as the default route'
+    );
+    assert.ok(
+      !topLevelWrangler.includes('push.playmaker.best'),
+      'wrangler.toml must not unconditionally bind push.playmaker.best on default deploys'
+    );
+    assert.ok(
+      prodWranglerToml.includes('[env.custom_domain]') &&
+        prodWranglerToml.includes('push.playmaker.best'),
+      'wrangler.toml must provide an optional [env.custom_domain] environment for push.playmaker.best'
+    );
+
+    const { isValidPushApiOrigin } = require(
+      path.join(REPO_ROOT, 'scripts', 'verify_push_config.js')
+    );
+    assert.strictEqual(isValidPushApiOrigin('https://push.playmaker.best'), true);
+    assert.strictEqual(
+      isValidPushApiOrigin('https://playmaker-push-reminders.example.workers.dev'),
+      true
+    );
+    assert.strictEqual(isValidPushApiOrigin('https://*.workers.dev'), false);
+    assert.strictEqual(
+      isValidPushApiOrigin('http://playmaker-push-reminders.example.workers.dev'),
+      false
     );
 
     const workerPkg = JSON.parse(
@@ -1928,6 +1981,7 @@ async function runTests() {
     );
     for (const token of [
       'WEB_PUSH_ENABLED: ${{ vars.WEB_PUSH_ENABLED }}',
+      'PLAYMAKER_PUSH_API_ORIGIN: ${{ vars.PUSH_API_ORIGIN }}',
       'node scripts/verify_push_config.js --require-vapid-key',
       'node scripts/verify_push_config.js',
       '::warning::',
