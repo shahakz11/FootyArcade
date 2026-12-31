@@ -19,11 +19,6 @@ FootyUI.bootGamePermalink(
       typeof DAILY_CLUBCONNECT_GAME !== 'undefined'
         ? DAILY_CLUBCONNECT_GAME
         : { club: 'Bayern Munich', players: [] },
-    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0,
-    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
-    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
-    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
-    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
   ({
     gameData: bootGameData,
@@ -31,6 +26,7 @@ FootyUI.bootGamePermalink(
     puzzleId: bootPuzzleId,
     isBackInTime,
     dayOffset,
+    maxBackDays = 7,
   }) => {
     const initialGameData = bootGameData;
     const initialPuzzleNum = bootPuzzleNum;
@@ -103,7 +99,6 @@ FootyUI.bootGamePermalink(
     }
 
     syncActiveGameData(activeGameData);
-    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
     // ── Game State ────────────────────────────────────────────
@@ -268,10 +263,7 @@ FootyUI.bootGamePermalink(
       renderCards();
       // Reveal first card immediately (free clue)
       revealCard(0);
-      checkAlreadyPlayed();
-      if (!gameOver) {
-        restoreInProgressState();
-      }
+      persistence.hydrate();
       if (typeof FootyUI.syncPuzzleOverrides === 'function') {
         const bootPuzzleId = puzzleId;
         FootyUI.syncPuzzleOverrides(GAME_ID, bootPuzzleId, (overrides) => {
@@ -331,19 +323,6 @@ FootyUI.bootGamePermalink(
     });
 
     // ─────────────────────────────────────────────────────────
-    function checkAlreadyPlayed() {
-      return persistence.checkPlayed();
-    }
-
-    function saveCurrentProgress() {
-      if (FootyEngineKit.isPassAndPlayActive()) return;
-      return persistence.save();
-    }
-
-    function restoreInProgressState() {
-      return persistence.restore();
-    }
-
     function resetBoardForMatch(newData, meta) {
       if (varLifecycle) varLifecycle.clearPendingLoss({ preserveStorage: true });
       if (newData && typeof newData === 'object') {
@@ -446,9 +425,9 @@ FootyUI.bootGamePermalink(
       puzzleId = initialPuzzleId;
       syncActiveGameData(activeGameData);
       resetBoardForMatch();
-      checkAlreadyPlayed();
+      persistence.checkPlayed();
       if (!gameOver) {
-        restoreInProgressState();
+        persistence.restore();
       }
     }
 
@@ -638,7 +617,7 @@ FootyUI.bootGamePermalink(
           totalClues: totalPlayers,
         });
         FootyUI.announceHint([fromText, feeText]);
-        saveCurrentProgress();
+        persistence.save();
       }
     }
 
@@ -860,7 +839,7 @@ FootyUI.bootGamePermalink(
         if (!livesCtrl.isDead()) {
           // Reveal the next player card
           revealCard(revealedCount);
-          saveCurrentProgress();
+          persistence.save();
         }
 
         FootyUI.showFeedback({
