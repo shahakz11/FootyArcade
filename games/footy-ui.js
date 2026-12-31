@@ -9825,7 +9825,7 @@
     );
   }
 
-  function dispatchBatchPayload(chunkEvents, useBeacon) {
+  function dispatchBatchPayload(chunkEvents, useBeacon, allowKa = true) {
     const serializedPayload = serializeBatchEnvelope(chunkEvents);
     const replayItems = [],
       liveEvents = [];
@@ -9851,7 +9851,7 @@
         p = fetch(FEEDBACK_WEBHOOK_URL, {
           method: 'POST',
           mode: 'cors',
-          keepalive: true,
+          keepalive: allowKa && serializedPayload.length < 30000,
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serializedPayload,
           ...(ac && { signal: ac.signal }),
@@ -9893,7 +9893,7 @@
     }
     let sentChunks = 0,
       chunk = [];
-    const send = (c) => (dispatchBatchPayload(c, useBeacon), sentChunks++);
+    const send = (c) => dispatchBatchPayload(c, useBeacon, !sentChunks++);
     for (const item of pending) {
       if (chunk.length && overBatchCap([...chunk, item])) {
         send(chunk);
@@ -22214,15 +22214,24 @@
     return clean;
   }
 
+  function getSafeLocalStorage() {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function exportBackupPayload() {
     const keys = {};
-    if (typeof localStorage !== 'undefined') {
+    const ls = getSafeLocalStorage();
+    if (ls) {
       const candidates = new Set([...ALLOWED_STATIC_KEYS]);
       for (const id of ALLOWED_GAME_IDS) candidates.add(`footy_v2_${id}`);
       try {
-        if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
+        if (typeof ls.length === 'number' && typeof ls.key === 'function') {
+          for (let i = 0; i < ls.length; i++) {
+            const k = ls.key(i);
             if (isAllowedBackupKey(k)) candidates.add(k);
           }
         }
@@ -22231,7 +22240,7 @@
       for (const key of Array.from(candidates).sort()) {
         if (!isAllowedBackupKey(key)) continue;
         try {
-          const raw = localStorage.getItem(key);
+          const raw = ls.getItem(key);
           if (!raw) continue;
           if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
             const cleanNick = sanitizeBackupNickname(raw, { truncate: true });
@@ -22639,7 +22648,8 @@
     const mode = opts.mode === 'replace' ? 'replace' : 'merge';
     const validation = parseAndValidateBackup(rawInput);
     if (!validation.ok) return validation;
-    if (typeof localStorage === 'undefined') {
+    const ls = getSafeLocalStorage();
+    if (!ls) {
       return { ok: false, code: 'storage_unavailable', error: 'Browser storage is unavailable.' };
     }
 

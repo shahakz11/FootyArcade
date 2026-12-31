@@ -557,7 +557,7 @@ async function validateBatchResponse(res) {
   );
 }
 
-function dispatchBatchPayload(chunkEvents, useBeacon) {
+function dispatchBatchPayload(chunkEvents, useBeacon, allowKa = true) {
   const serializedPayload = serializeBatchEnvelope(chunkEvents);
   const replayItems = [],
     liveEvents = [];
@@ -583,7 +583,7 @@ function dispatchBatchPayload(chunkEvents, useBeacon) {
       p = fetch(FEEDBACK_WEBHOOK_URL, {
         method: 'POST',
         mode: 'cors',
-        keepalive: true,
+        keepalive: allowKa && serializedPayload.length < 30000,
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: serializedPayload,
         ...(ac && { signal: ac.signal }),
@@ -625,7 +625,7 @@ export function flushAnalyticsBatch(options = {}) {
   }
   let sentChunks = 0,
     chunk = [];
-  const send = (c) => (dispatchBatchPayload(c, useBeacon), sentChunks++);
+  const send = (c) => dispatchBatchPayload(c, useBeacon, !sentChunks++);
   for (const item of pending) {
     if (chunk.length && overBatchCap([...chunk, item])) {
       send(chunk);
