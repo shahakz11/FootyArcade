@@ -47,8 +47,10 @@ localStorage.setItem(
   'fa_cookie_consent_v1',
   JSON.stringify({{ essential: true, analytics: false, timestamp: Date.now() }})
 );
-localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
-localStorage.setItem('footy_rules_seen_top_transfers', '1');
+for (const gid of ['top_transfers', 'passport_fc', 'played_with', 'more_or_less', 'club_connect', 'teammates', 'linem_up', 'top_scorers', 'transfer_destination', 'player_chain', 'anyone_but', 'this_and_that']) {{
+  localStorage.setItem(`footy_v2_${{gid}}_htp_seen`, '1');
+  localStorage.setItem(`footy_rules_seen_${{gid}}`, '1');
+}}
 localStorage.setItem('footy_onboarding_done', '1');
 """
 
