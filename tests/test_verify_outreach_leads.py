@@ -2546,6 +2546,193 @@ class TestVerifyOutreachLeadsSSRFProtection(unittest.TestCase):
             f"Expected utm_medium='email' validation error, got: {report.errors}",
         )
 
+    def test_pt_contact_path_segments_and_soft_404_heading_detection(self):
+        for seg in ("contato", "fale-conosco", "sobre", "redacao"):
+            self.assertIn(seg, verifier.CONTACT_PATH_SEGMENTS)
+            self.assertTrue(
+                verifier.is_contact_redirect_to_homepage(
+                    f"https://portalbr.com.br/{seg}/",
+                    "https://portalbr.com.br/",
+                ),
+                f"Expected /{seg}/ -> homepage redirect to be detected",
+            )
+
+        soft_404_html = "<html><head><title>Página não encontrada | Portal BR</title></head><body></body></html>"
+        self.assertEqual(
+            verifier.detect_soft_404("https://portalbr.com.br/inexistente", soft_404_html),
+            "pagina nao encontrada",
+        )
+
+    def test_pt_trivia_directory_and_live_page_signals(self):
+        pt_trivia_row = {
+            "Status": "READY",
+            "Target Company": "Jogos 360 Futebol",
+            "Category": "Diretório de Jogos Diários de Futebol (Brasil)",
+            "Recipient Email": "contato@jogos360.com.br",
+            "Fallback Channel": "Web Diretório",
+            "Fallback URL / Handle": "https://www.jogos360.com.br/futebol/",
+            "Subject": "Jogos diários de futebol",
+            "Email Body": "",
+        }
+        self.assertTrue(verifier.is_football_trivia_directory(pt_trivia_row))
+        self.assertTrue(
+            verifier.has_football_trivia_page_signals(
+                "<html><body><h1>Jogos de Futebol Online</h1><p>Desafios diários no navegador.</p></body></html>"
+            )
+        )
+
+    def test_rejects_stale_pt_world_cup_2026_phrasing(self):
+        en = [_make_valid_row("Valid EN", "editor@validen.example")]
+        es = [_make_valid_row("Valid ES", "hola@valides.example", is_spanish=True)]
+        for phrase in (
+            "Rumo à Copa do Mundo 2026",
+            "Antes da Copa do Mundo 2026",
+            "Caminho para a Copa do Mundo 2026",
+            "Especial Copa do Mundo 2026",
+        ):
+            with self.subTest(phrase=phrase):
+                stale_pt = {
+                    "Status": "READY",
+                    "Target Company": "Portal BR",
+                    "Category": "Mídia Esportiva (Brasil)",
+                    "Recipient Email": "contato@portalbr.com.br",
+                    "Fallback Channel": "Site",
+                    "Fallback URL / Handle": "https://portalbr.com.br/contato",
+                    "Subject": f"{phrase} no Portal BR",
+                    "Email Body": (
+                        "Confira: https://playmaker.best/pt/ligas/brasileirao/"
+                        "?utm_source=portal_br&utm_medium=email&utm_campaign=partner_outreach_pt\n\n"
+                        f"{verifier.OUTREACH_OPTOUT_PT}"
+                    ),
+                }
+                report = verifier.validate_offline_rows(
+                    en, es, pt_rows=[stale_pt], min_en=1, min_es=1, min_pt=1
+                )
+                self.assertFalse(report.ok)
+                self.assertTrue(
+                    any("stale pre-World Cup 2026 phrasing detected" in e for e in report.errors),
+                    f"Expected stale PT WC2026 error for {phrase!r}, got: {report.errors}",
+                )
+
+    def test_pt_min_leads_hub_links_and_segment_quotas(self):
+        self.assertEqual(verifier.MIN_PT_LEADS, 25)
+
+        def _make_pt_row(
+            company: str, category: str, email: str, fb: str, route: str
+        ) -> dict[str, str]:
+            slug = verifier.normalize_prospect_slug(company)
+            url = (
+                f"https://playmaker.best{route}"
+                f"?utm_source={slug}&utm_medium=email&utm_campaign=partner_outreach_pt"
+            )
+            return {
+                "Status": "READY",
+                "Target Company": company,
+                "Category": category,
+                "Recipient Email": email,
+                "Fallback Channel": "Web Contato",
+                "Fallback URL / Handle": fb,
+                "Subject": f"Desafios diários para {company}",
+                "Email Body": f"Olá equipe,\n\nConfira {url}\n\n{verifier.OUTREACH_OPTOUT_PT}",
+            }
+
+        en = [_make_valid_row("Valid EN", "editor@validen.example")]
+        es = [_make_valid_row("Valid ES", "hola@valides.example", is_spanish=True)]
+
+        # Unbalanced PT cohort (BR news only, game URL only) fails all PT hub & segment quotas
+        br_only = _make_pt_row(
+            "Jornal BR",
+            "Mídia Esportiva (Brasil)",
+            "redacao@jornalbr.com.br",
+            "https://jornalbr.com.br/contato/",
+            "/pt/games/top_scorers.html",
+        )
+        fail_report = verifier.validate_offline_rows(
+            en,
+            es,
+            pt_rows=[br_only],
+            min_en=1,
+            min_es=1,
+            min_pt=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=0,
+            min_en_us_na=0,
+            min_es_latam=0,
+            min_es_latam_podcasts=0,
+            min_per_latam_country=0,
+            min_pt_hubs=1,
+            min_pt_portugal=1,
+            min_pt_podcasts_or_creators=1,
+            min_pt_fantasy=1,
+            min_pt_trivia_directories=1,
+        )
+        self.assertFalse(fail_report.ok)
+        joined = "\n".join(fail_report.errors)
+        self.assertIn("Portuguese hub links", joined)
+        self.assertIn("Portugal Portuguese leads", joined)
+        self.assertIn("Portuguese football podcasts or creators", joined)
+        self.assertIn("Portuguese Cartola or fantasy football leads", joined)
+        self.assertIn("Portuguese football trivia or daily football game directories/hubs", joined)
+
+        # Balanced PT cohort satisfies every PT hub & segment quota
+        pt_balanced = [
+            _make_pt_row(
+                "Diário PT",
+                "Mídia Esportiva (Portugal)",
+                "redacao@diariopt.pt",
+                "https://diariopt.pt/contactos",
+                "/pt/selecoes/portugal/",
+            ),
+            _make_pt_row(
+                "Cartola Dicas BR",
+                "Fantasy & Cartola FC (Brasil)",
+                "contato@cartoladicasbr.com.br",
+                "https://cartoladicasbr.com.br/contato/",
+                "/pt/ligas/brasileirao/",
+            ),
+            _make_pt_row(
+                "Resenha FC Podcast",
+                "Podcast & YouTube de Futebol (Brasil)",
+                "contato@resenhafc.com.br",
+                "https://www.youtube.com/@resenhafc",
+                "/pt/games/player_chain.html",
+            ),
+            _make_pt_row(
+                "Jogos Futebol Quiz",
+                "Diretório de Jogos de Futebol (Brasil)",
+                "contato@jogosfutebolquiz.com.br",
+                "https://jogosfutebolquiz.com.br/futebol/",
+                "/pt/games/passport_fc.html",
+            ),
+        ]
+        pass_report = verifier.validate_offline_rows(
+            en,
+            es,
+            pt_rows=pt_balanced,
+            min_en=1,
+            min_es=1,
+            min_pt=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=0,
+            min_en_us_na=0,
+            min_es_latam=0,
+            min_es_latam_podcasts=0,
+            min_per_latam_country=0,
+            min_pt_hubs=1,
+            min_pt_portugal=1,
+            min_pt_podcasts_or_creators=1,
+            min_pt_fantasy=1,
+            min_pt_trivia_directories=1,
+        )
+        self.assertTrue(
+            pass_report.ok, f"Expected balanced PT cohort to pass, got: {pass_report.errors}"
+        )
+        self.assertEqual(pass_report.coverage["pt_hub_links"], 2)
+        self.assertEqual(pass_report.coverage["pt_portugal_leads"], 1)
+        self.assertEqual(pass_report.coverage["pt_podcast_or_creator_leads"], 1)
+        self.assertEqual(pass_report.coverage["pt_fantasy_leads"], 1)
+        self.assertEqual(pass_report.coverage["pt_football_trivia_directories"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

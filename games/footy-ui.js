@@ -16985,8 +16985,11 @@
         return;
       }
       if (action === 'retry-deeplink-preview') {
-        if (_state.pendingInviteCode && !_state.pendingInviteLoading) {
-          _state.pendingInviteError = null;
+        if (
+          _state.pendingInviteCode &&
+          !_state.pendingInviteLoading &&
+          target.getAttribute?.('aria-disabled') !== 'true'
+        ) {
           _loadDeepLinkPreview(_state.pendingInviteCode, _state.lobbyOpts || {});
         }
         return;
@@ -17770,7 +17773,9 @@
   function _renderDeepLinkPreviewErrorHtml(err, lang) {
     if (!err || _isTerminalDeepLinkPreviewError(err)) return '';
     const retryLabel = _t('lb_retry_btn', 'Retry', 'Reintentar', null, lang);
-    const disabledAttr = _state.pendingInviteLoading ? ' disabled' : '';
+    const disabledAttr = _state.pendingInviteLoading
+      ? ' aria-disabled="true" aria-busy="true"'
+      : '';
     return (
       `<p class="fa-lb-status-text fa-lb-status-text--error" role="alert">${escapeStatsHtml(_formatErrorMessage(err, lang))}</p>` +
       `<button type="button" class="fa-lb-retry-btn" data-lb-action="retry-deeplink-preview"${disabledAttr}>${escapeStatsHtml(retryLabel)}</button>`
@@ -18179,15 +18184,55 @@
           if (descEl) descEl.textContent = memberInfo;
           if (errSlotEl) {
             const previewErrHtml = _renderDeepLinkPreviewErrorHtml(_state.pendingInviteError, lang);
-            errSlotEl.innerHTML = previewErrHtml;
             if (previewErrHtml) {
+              const existingRetryBtn = errSlotEl.querySelector?.(
+                '[data-lb-action="retry-deeplink-preview"]'
+              );
+              const existingErrText = errSlotEl.querySelector?.('.fa-lb-status-text--error');
+              if (existingRetryBtn && existingErrText) {
+                existingErrText.textContent = _formatErrorMessage(_state.pendingInviteError, lang);
+                existingRetryBtn.textContent = _t(
+                  'lb_retry_btn',
+                  'Retry',
+                  'Reintentar',
+                  null,
+                  lang
+                );
+                if (_state.pendingInviteLoading) {
+                  existingRetryBtn.setAttribute('aria-disabled', 'true');
+                  existingRetryBtn.setAttribute('aria-busy', 'true');
+                } else {
+                  existingRetryBtn.removeAttribute('aria-disabled');
+                  existingRetryBtn.removeAttribute('aria-busy');
+                }
+              } else {
+                errSlotEl.innerHTML = previewErrHtml;
+              }
               errSlotEl.classList?.remove?.('hidden');
             } else {
+              const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+              if (activeEl && (activeEl === errSlotEl || errSlotEl.contains?.(activeEl))) {
+                moveFocusSafely('#fa-lb-deeplink-nick', '#fa-lb-modal-close');
+              }
+              errSlotEl.innerHTML = '';
               errSlotEl.classList?.add?.('hidden');
             }
           }
         } else {
+          const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+          const focusInBody = Boolean(
+            _isTerminalDeepLinkPreviewError(_state.pendingInviteError) &&
+            activeEl &&
+            (activeEl === bodyEl || bodyEl.contains?.(activeEl))
+          );
           bodyEl.innerHTML = _renderDeepLinkJoinHtml(lang);
+          if (focusInBody) {
+            moveFocusSafely(
+              bodyEl.querySelector?.('[data-lb-action="back-to-standings"]') ||
+                '[data-lb-action="back-to-standings"]',
+              '#fa-lb-modal-close'
+            );
+          }
         }
       } else if (isLoading && !snapshot) {
         bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p></div>`;
@@ -18466,7 +18511,6 @@
     }
     const merged = _state.lobbyOpts || {};
     _state.pendingInviteLoading = true;
-    _state.pendingInviteError = null;
     _renderFullModalContent(_getLang());
     return fetchDailyLeaderboard({
       period: 'daily',
