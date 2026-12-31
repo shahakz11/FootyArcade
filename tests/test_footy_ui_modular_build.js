@@ -85,7 +85,7 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'support-status.css',
 ];
 
-const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['streak-risk-banner.css', 'lobby-secondary.css'];
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['lobby-secondary.css'];
 
 const EXPECTED_GAMEPLAY_DEFERRED_CSS_PARTIALS = ['dropdown.css', 'gameplay.css'];
 
@@ -98,6 +98,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
   'var.css',
   'pwa.css',
   'stats-modal.css',
+  'streak-risk-banner.css',
   'modal-daily-progress.css',
   'modal-leaderboard-card.css',
   'post-game-bar.css',
