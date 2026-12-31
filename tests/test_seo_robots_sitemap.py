@@ -1099,7 +1099,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/pt/guias/alternativas-trivia-futebol-diaria/",
             "https://playmaker.best/pt/guias/trivia-futebol-2-jogadores/",
             "https://playmaker.best/pt/respostas/",
-            "https://playmaker.best/pt/jogar/pasa-e-joga/",
+            "https://playmaker.best/pt/jogar/passa-e-joga/",
             "https://playmaker.best/pt/jogar/desafio-online/",
             "https://playmaker.best/pt/jogar/pratica/",
             "https://playmaker.best/pt/games/top_transfers.html",
