@@ -767,6 +767,11 @@
 }
 
 .fa-modal-streak-pill.is-freeze {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+}
+
+:root[data-theme='dark'] .fa-modal-streak-pill.is-freeze {
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
 }
