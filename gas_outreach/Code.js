@@ -1242,14 +1242,25 @@ function rowMatchesDomain(row, targetDomain) {
 }
 
 /**
- * Scans both Spanish and English outreach tabs for an existing match on targetDomain.
+ * Scans all outreach tabs for an existing match on targetDomain.
+ * When a lock-scoped `prospectSnapshot` is provided, reuses its cached rows
+ * instead of re-reading each tab via SpreadsheetApp.
  */
-function isDomainDuplicateAcrossTabs(ss, targetDomain) {
+function isDomainDuplicateAcrossTabs(ss, targetDomain, prospectSnapshot) {
   const tabs = ALL_OUTREACH_TABS;
+  const useSnapshot = isOutreachProspectSnapshot_(prospectSnapshot);
   for (let t = 0; t < tabs.length; t++) {
-    const tabSheet = ss.getSheetByName(tabs[t]);
-    if (!tabSheet) continue;
-    const data = tabSheet.getDataRange().getValues();
+    const tabName = tabs[t];
+    let data;
+    if (useSnapshot) {
+      const tabEntry = prospectSnapshot.tabs[tabName];
+      if (!tabEntry || !Array.isArray(tabEntry.rows)) continue;
+      data = tabEntry.rows;
+    } else {
+      const tabSheet = ss.getSheetByName(tabName);
+      if (!tabSheet) continue;
+      data = tabSheet.getDataRange().getValues();
+    }
     for (let r = 1; r < data.length; r++) {
       if (rowMatchesDomain(data[r], targetDomain)) {
         return true;
@@ -5027,12 +5038,13 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
       ' — Sin email público detectado. Requiere contacto manual (Fallback Channel)';
 
   return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'prospect domain write', () => {
+    const prospectSnapshot = loadOutreachProspectSnapshot_(ss);
     const checkWriteConflicts = () => {
       // Re-check duplicates inside the lock to prevent concurrent duplicate appends
-      if (isDomainDuplicateAcrossTabs(ss, domain)) {
+      if (isDomainDuplicateAcrossTabs(ss, domain, prospectSnapshot)) {
         return { success: false, duplicate: true, domain: domain };
       }
-      const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+      const suppressedRecipients = buildSuppressedRecipientsMap(ss, prospectSnapshot);
       if (
         findSuppressionMatch_(suppressedRecipients, {
           email: primaryEmail,
@@ -5043,7 +5055,7 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
         return { success: false, suppressed: true, email: primaryEmail, domain: domain };
       }
       if (primaryEmail) {
-        const existingSnapshot = listExistingDomainsAndEmails(ss);
+        const existingSnapshot = listExistingDomainsAndEmails(ss, prospectSnapshot);
         if (existingSnapshot.emails.indexOf(primaryEmail) !== -1) {
           return { success: false, duplicate: true, email: primaryEmail, domain: domain };
         }
@@ -5056,7 +5068,9 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
       return conflictBeforeSetup;
     }
 
-    let sheet = ss.getSheetByName(tabName);
+    let targetTabEntry = prospectSnapshot.tabs[tabName] || null;
+    let sheet = targetTabEntry ? targetTabEntry.sheet : ss.getSheetByName(tabName);
+    let targetTabCreated = false;
     if (!sheet) {
       if (lang === 'pt')
         setupSheetTab(OUTREACH_TAB_PT, PORTUGUESE_LEADS, { suppressAlert: true, skipFlush: true });
@@ -5064,15 +5078,24 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
         setupSheetTab(OUTREACH_TAB_ES, SPANISH_LEADS, { suppressAlert: true, skipFlush: true });
       else setupSheetTab(OUTREACH_TAB_EN, ENGLISH_LEADS, { suppressAlert: true, skipFlush: true });
       sheet = ss.getSheetByName(tabName);
+      targetTabCreated = true;
+      targetTabEntry = refreshOutreachProspectSnapshotTab_(prospectSnapshot, tabName, sheet);
       const conflictAfterSetup = checkWriteConflicts();
       if (conflictAfterSetup) {
         return conflictAfterSetup;
       }
     }
 
-    migrateAndEnsureFollowUpHeaders_(sheet);
-    const headerToCol = readSheetHeaderIndexMap_(sheet);
-    const rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    let headerToCol;
+    let rowWidth;
+    if (!targetTabCreated && hasCompleteOutreachHeaders_(targetTabEntry)) {
+      headerToCol = targetTabEntry.headerToCol;
+      rowWidth = Math.max(targetTabEntry.rowWidth, HEADERS.length);
+    } else {
+      migrateAndEnsureFollowUpHeaders_(sheet);
+      headerToCol = readSheetHeaderIndexMap_(sheet);
+      rowWidth = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+    }
     const rowToAppend = buildOutreachRowFromHeaderMap_(
       headerToCol,
       {
@@ -5133,6 +5156,111 @@ function getRandomSendDelayMs() {
   return (
     MIN_SEND_DELAY_MS + Math.floor(Math.random() * (MAX_SEND_DELAY_MS - MIN_SEND_DELAY_MS + 1))
   );
+}
+
+/**
+ * Returns true when `snapshot` is a lock-scoped single-pass prospect snapshot created by
+ * `loadOutreachProspectSnapshot_`.
+ */
+function isOutreachProspectSnapshot_(snapshot) {
+  return Boolean(
+    snapshot && typeof snapshot === 'object' && snapshot.kind === 'prospect' && snapshot.tabs
+  );
+}
+
+/**
+ * Loads a single outreach tab once via standard SpreadsheetApp `getDataRange().getValues()`,
+ * recording raw rows, normalized row-1 header map, and max row width for lock-scoped reuse.
+ */
+function loadOutreachProspectTabEntry_(sheet, tabName) {
+  if (!sheet) return null;
+  const rows = sheet.getDataRange().getValues() || [];
+  const headerToCol = {};
+  const headerRow = rows.length > 0 && Array.isArray(rows[0]) ? rows[0] : [];
+  for (let i = 0; i < headerRow.length; i++) {
+    const norm = normalizeSheetHeader_(headerRow[i]);
+    if (norm && !headerToCol[norm]) {
+      headerToCol[norm] = i + 1;
+    }
+  }
+  let rowWidth = 0;
+  for (let r = 0; r < rows.length; r++) {
+    if (Array.isArray(rows[r]) && rows[r].length > rowWidth) {
+      rowWidth = rows[r].length;
+    }
+  }
+  return {
+    tabName: tabName,
+    sheet: sheet,
+    rows: rows,
+    headerToCol: headerToCol,
+    rowWidth: rowWidth,
+  };
+}
+
+/**
+ * Reads each existing outreach tab in `ALL_OUTREACH_TABS` once via standard `SpreadsheetApp`
+ * `getDataRange().getValues()` for lock-scoped reuse across prospecting conflict checks.
+ */
+function loadOutreachProspectSnapshot_(ss) {
+  const spreadsheet = ss || getTargetSpreadsheet();
+  const tabs = Object.create(null);
+  for (let t = 0; t < ALL_OUTREACH_TABS.length; t++) {
+    const tabName = ALL_OUTREACH_TABS[t];
+    const sheet = spreadsheet.getSheetByName(tabName);
+    if (!sheet) continue;
+    tabs[tabName] = loadOutreachProspectTabEntry_(sheet, tabName);
+  }
+  return {
+    kind: 'prospect',
+    ss: spreadsheet,
+    tabs: tabs,
+  };
+}
+
+/**
+ * Reloads only a single tab into an existing lock-scoped `prospectSnapshot`
+ * (for example, after `setupSheetTab` creates a missing language tab).
+ */
+function refreshOutreachProspectSnapshotTab_(prospectSnapshot, tabName, sheet) {
+  if (!isOutreachProspectSnapshot_(prospectSnapshot) || !tabName) {
+    return null;
+  }
+  const targetSheet =
+    sheet || (prospectSnapshot.ss ? prospectSnapshot.ss.getSheetByName(tabName) : null);
+  if (!targetSheet) {
+    delete prospectSnapshot.tabs[tabName];
+    return null;
+  }
+  const entry = loadOutreachProspectTabEntry_(targetSheet, tabName);
+  prospectSnapshot.tabs[tabName] = entry;
+  return entry;
+}
+
+/**
+ * Returns true when a cached prospect tab entry already contains all Fallback and FOLLOWUP_HEADERS
+ * columns so `migrateAndEnsureFollowUpHeaders_` can be skipped without extra header reads.
+ */
+function hasCompleteOutreachHeaders_(tabEntry) {
+  if (!tabEntry || !Array.isArray(tabEntry.rows) || tabEntry.rows.length === 0) {
+    return false;
+  }
+  const headerToCol = tabEntry.headerToCol;
+  if (!headerToCol || typeof headerToCol !== 'object') {
+    return false;
+  }
+  if (
+    !headerToCol[normalizeSheetHeader_('Fallback Channel')] ||
+    !headerToCol[normalizeSheetHeader_('Fallback URL / Handle')]
+  ) {
+    return false;
+  }
+  for (let i = 0; i < FOLLOWUP_HEADERS.length; i++) {
+    if (!headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[i])]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -5519,12 +5647,40 @@ function findSuppressionMatch_(suppressedMap, identity) {
  * SUPPRESSED_SEND_STATUSES (SENDING, SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
  */
 function buildSuppressedRecipientsMap(ss, pipelineSnapshot) {
-  const spreadsheet = ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
+  const useProspectSnapshot = isOutreachProspectSnapshot_(pipelineSnapshot);
+  const spreadsheet = useProspectSnapshot
+    ? null
+    : ss || (pipelineSnapshot && pipelineSnapshot.ss) || getTargetSpreadsheet();
   const suppressed = new Map();
   const tabs = ALL_OUTREACH_TABS;
 
   for (let t = 0; t < tabs.length; t++) {
     const tabName = tabs[t];
+    if (useProspectSnapshot) {
+      const tabEntry = pipelineSnapshot.tabs[tabName];
+      if (!tabEntry || !Array.isArray(tabEntry.rows)) continue;
+      const rows = tabEntry.rows;
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+        const rowStatus = String(row[0] || '')
+          .trim()
+          .toUpperCase();
+        if (SUPPRESSED_SEND_STATUSES.indexOf(rowStatus) === -1) continue;
+
+        addSuppressionKeys_(
+          suppressed,
+          {
+            email: row[3] !== undefined ? row[3] : '',
+            fallbackUrl: row[5] !== undefined ? row[5] : '',
+            company: row[1] !== undefined ? row[1] : '',
+          },
+          { status: rowStatus, tab: tabName }
+        );
+      }
+      continue;
+    }
+
     const tabSnapshot = getOutreachTabMetadataSnapshot_(spreadsheet, tabName, pipelineSnapshot);
     if (!tabSnapshot) continue;
 
@@ -9809,20 +9965,32 @@ function resolveCategoryFromKey(categoryKey, domain, company, isSpanish) {
 /**
  * Extracts all normalized domains and lowercase recipient emails across all outreach tabs
  * so external discovery runners can deduplicate before scanning or pushing.
+ * When a lock-scoped `prospectSnapshot` is provided, reuses its cached rows instead of
+ * rescanning tabs via SpreadsheetApp.
  */
-function listExistingDomainsAndEmails(ss) {
-  const spreadsheet = ss || getTargetSpreadsheet();
+function listExistingDomainsAndEmails(ss, prospectSnapshot) {
+  const useSnapshot = isOutreachProspectSnapshot_(prospectSnapshot);
+  const spreadsheet = useSnapshot ? null : ss || getTargetSpreadsheet();
   const domainSet = new Set();
   const emailSet = new Set();
   const tabs = ALL_OUTREACH_TABS;
   const urlHostRegex = /https?:\/\/([^\s/"'<>?#]+)/gi;
 
   for (let t = 0; t < tabs.length; t++) {
-    const sheet = spreadsheet.getSheetByName(tabs[t]);
-    if (!sheet) continue;
-    const data = sheet.getDataRange().getValues();
+    const tabName = tabs[t];
+    let data;
+    if (useSnapshot) {
+      const tabEntry = prospectSnapshot.tabs[tabName];
+      if (!tabEntry || !Array.isArray(tabEntry.rows)) continue;
+      data = tabEntry.rows;
+    } else {
+      const sheet = spreadsheet.getSheetByName(tabName);
+      if (!sheet) continue;
+      data = sheet.getDataRange().getValues();
+    }
     for (let r = 1; r < data.length; r++) {
       const row = data[r];
+      if (!Array.isArray(row)) continue;
       const email = String(row[3] || '')
         .trim()
         .toLowerCase();
