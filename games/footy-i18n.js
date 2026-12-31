@@ -3507,7 +3507,7 @@
       '/leagues/;/es/ligas/;/pt/ligas/\n' +
       '/leagues/world-cup/;/es/ligas/mundial/;/pt/ligas/copa-do-mundo/\n' +
       '/guides/;/es/guias/;/pt/guias/\n' +
-      '/play/pass-and-play/;/es/jugar/pasa-y-juega/;/pt/jogar/pasa-e-joga/\n' +
+      '/play/pass-and-play/;/es/jugar/pasa-y-juega/;/pt/jogar/passa-e-joga/\n' +
       '/play/online-challenge/;/es/jugar/reto-online/;/pt/jogar/desafio-online/\n' +
       '/play/practice/;/es/jugar/practica/;/pt/jogar/pratica/\n' +
       '/clubs/;/es/clubes/\n' +

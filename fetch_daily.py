@@ -4513,7 +4513,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         "guides/transfer-trivia-fact-check/": "pt/guias/verificacao-dados-transferencias/",
         "guides/daily-football-trivia-alternatives/": "pt/guias/alternativas-trivia-futebol-diaria/",
         "guides/2-player-football-trivia/": "pt/guias/trivia-futebol-2-jogadores/",
-        "play/pass-and-play/": "pt/jogar/pasa-e-joga/",
+        "play/pass-and-play/": "pt/jogar/passa-e-joga/",
         "play/online-challenge/": "pt/jogar/desafio-online/",
         "play/practice/": "pt/jogar/pratica/",
         "nations/": "pt/selecoes/",
