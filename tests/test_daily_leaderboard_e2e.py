@@ -47,8 +47,10 @@ localStorage.setItem(
   'fa_cookie_consent_v1',
   JSON.stringify({{ essential: true, analytics: false, timestamp: Date.now() }})
 );
-localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
-localStorage.setItem('footy_rules_seen_top_transfers', '1');
+for (const gid of ['top_transfers', 'passport_fc', 'played_with', 'more_or_less', 'club_connect', 'teammates', 'linem_up', 'top_scorers', 'transfer_destination', 'player_chain', 'anyone_but', 'this_and_that']) {{
+  localStorage.setItem(`footy_v2_${{gid}}_htp_seen`, '1');
+  localStorage.setItem(`footy_rules_seen_${{gid}}`, '1');
+}}
 localStorage.setItem('footy_onboarding_done', '1');
 """
 
@@ -665,6 +667,9 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
             {"score": score, "maxScore": max_score, "isRestore": is_restore},
         )
         page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+        secondary_drawer = page.locator("#fa-modal-secondary-drawer")
+        if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+            page.locator("#fa-modal-secondary-summary").click()
 
     @staticmethod
     def _hide_result_modal(page: Page) -> None:
@@ -2673,6 +2678,9 @@ Object.defineProperty(navigator, 'clipboard', {
                         });
                     }"""
                 )
+                secondary_drawer = page.locator("#fa-modal-secondary-drawer")
+                if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+                    page.locator("#fa-modal-secondary-summary").click()
                 lb_card = page.locator("#fa-modal-daily-lb")
                 lb_card.wait_for(state="visible", timeout=5000)
                 self.assertIn("is-pending", lb_card.get_attribute("class") or "")
@@ -2758,6 +2766,8 @@ Object.defineProperty(navigator, 'clipboard', {
                     timeout=10000,
                 )
                 backend.post_status = 200
+                if secondary_drawer.count() > 0 and not secondary_drawer.evaluate("el => el.open"):
+                    page.locator("#fa-modal-secondary-summary").click()
                 lb_card.locator(".fa-modal-lb-retry-btn").click()
                 page.wait_for_function(
                     """() => {
