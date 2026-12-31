@@ -2991,6 +2991,180 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_playwright_game_quick_facts_keyboard_scroll(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+        handler = functools.partial(_QuietHandler, directory=str(REPO_ROOT))
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        audited_routes = [
+            "/games/top_transfers.html",
+            "/es/games/top_transfers.html",
+            "/pt/games/top_transfers.html",
+        ]
+        modes = (
+            ("light", None),
+            ("dark", None),
+            ("forced-colors", "active"),
+        )
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    for mode_name, forced_colors in modes:
+                        ctx_kwargs = {
+                            "viewport": {"width": 320, "height": 667},
+                            "service_workers": "block",
+                        }
+                        if forced_colors is not None:
+                            ctx_kwargs["forced_colors"] = forced_colors
+                        ctx = browser.new_context(**ctx_kwargs)
+                        try:
+                            install_external_route_blocker(ctx)
+                            theme_val = "dark" if mode_name == "dark" else "light"
+                            ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                                "localStorage.setItem('footy_tutorial_seen_top_transfers', '1');"
+                                f"localStorage.setItem('playmaker_theme', '{theme_val}');"
+                            )
+                            page, guard = open_guarded_page(ctx)
+                            overflow_scrolled = 0
+                            for route in audited_routes:
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}",
+                                    wait_until="domcontentloaded",
+                                )
+                                if mode_name == "dark":
+                                    page.evaluate(
+                                        "() => { document.documentElement.setAttribute('data-theme', 'dark'); }"
+                                    )
+                                page.evaluate(
+                                    """() => {
+                                        document.querySelectorAll('[role="dialog"], .modal, #tutorial-modal').forEach((el) => {
+                                            if (el.style) el.style.display = 'none';
+                                        });
+                                    }"""
+                                )
+                                region = page.locator(
+                                    '.fa-scroll-region[aria-labelledby="quick-facts-heading"]'
+                                )
+                                self.assertEqual(
+                                    region.count(),
+                                    1,
+                                    f"{route} ({mode_name}) expected 1 quick-facts .fa-scroll-region",
+                                )
+
+                                reached = None
+                                for _ in range(140):
+                                    page.keyboard.press("Tab")
+                                    active = page.evaluate(
+                                        """() => {
+                                            const el = document.activeElement;
+                                            if (!el || !el.classList.contains('fa-scroll-region')) return null;
+                                            if (el.getAttribute('aria-labelledby') !== 'quick-facts-heading') return null;
+                                            const style = window.getComputedStyle(el);
+                                            return {
+                                                role: el.getAttribute('role'),
+                                                tabIndex: el.getAttribute('tabindex'),
+                                                focusVisible: el.matches(':focus-visible'),
+                                                outlineStyle: style.outlineStyle,
+                                                outlineWidth: parseFloat(style.outlineWidth) || 0,
+                                                scrollWidth: el.scrollWidth,
+                                                clientWidth: el.clientWidth,
+                                                scrollLeft: el.scrollLeft,
+                                            };
+                                        }"""
+                                    )
+                                    if active:
+                                        reached = active
+                                        break
+
+                                self.assertIsNotNone(
+                                    reached,
+                                    f"{route} ({mode_name}) at 320x667 failed to reach quick-facts .fa-scroll-region via Tab",
+                                )
+                                self.assertEqual(reached["role"], "region")
+                                self.assertEqual(reached["tabIndex"], "0")
+                                self.assertTrue(
+                                    reached["focusVisible"],
+                                    f"{route} ({mode_name}) did not match :focus-visible on Tab",
+                                )
+                                self.assertNotEqual(
+                                    reached["outlineStyle"],
+                                    "none",
+                                    f"{route} ({mode_name}) has outline-style: none",
+                                )
+                                self.assertGreaterEqual(
+                                    reached["outlineWidth"],
+                                    2.0,
+                                    f"{route} ({mode_name}) outline-width < 2px ({reached['outlineWidth']})",
+                                )
+
+                                if reached["scrollWidth"] > reached["clientWidth"]:
+                                    before_left = reached["scrollLeft"]
+                                    page.keyboard.press("ArrowRight")
+                                    page.wait_for_function(
+                                        "(prev) => document.activeElement && document.activeElement.scrollLeft > prev",
+                                        arg=before_left,
+                                        timeout=2000,
+                                    )
+                                    page.wait_for_timeout(200)
+                                    after_right = page.evaluate(
+                                        "() => document.activeElement.scrollLeft"
+                                    )
+                                    self.assertGreater(
+                                        after_right,
+                                        before_left,
+                                        f"{route} ({mode_name}) failed to scroll right on ArrowRight",
+                                    )
+                                    page.keyboard.press("ArrowLeft")
+                                    page.wait_for_function(
+                                        "(prev) => document.activeElement && document.activeElement.scrollLeft < prev",
+                                        arg=after_right,
+                                        timeout=2000,
+                                    )
+                                    after_left = page.evaluate(
+                                        "() => document.activeElement.scrollLeft"
+                                    )
+                                    self.assertLess(
+                                        after_left,
+                                        after_right,
+                                        f"{route} ({mode_name}) failed to scroll left on ArrowLeft",
+                                    )
+                                    overflow_scrolled += 1
+
+                                guard.assert_no_errors(f"{route} ({mode_name}) at 320x667")
+                                guard.clear()
+
+                            self.assertGreaterEqual(
+                                overflow_scrolled,
+                                2,
+                                f"Expected ES/PT Quick Facts tables to overflow and scroll ({mode_name}), got {overflow_scrolled}",
+                            )
+                        finally:
+                            ctx.close()
+                finally:
+                    browser.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
     def test_curated_24_league_mode_pages_seo_geo_and_static_binding(self):
         import html as html_lib
         from scripts import build_league_mode_pages
@@ -3471,10 +3645,16 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
             "/pt/clubes/",
             "/pt/selecoes/",
             "/pt/guias/",
+            "/pt/ligas/brasileirao/",
+            "/pt/ligas/copa-libertadores/",
             "/pt/ligas/copa-do-mundo/",
             "/pt/ligas/champions-league/",
             "/pt/ligas/premier-league/",
             "/pt/ligas/la-liga/",
+            "/pt/ligas/serie-a/",
+            "/pt/ligas/bundesliga/",
+            "/pt/ligas/ligue-1/",
+            "/pt/ligas/europa-league/",
         ):
             self.assertIn(
                 f'href="{req_href}"', pt_home, f"pt/index.html missing link to {req_href}"
