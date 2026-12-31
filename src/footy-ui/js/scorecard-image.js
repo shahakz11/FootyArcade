@@ -1997,6 +1997,64 @@ export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
     subStep: 40,
   });
 
+  // Optional Series Rivalry Badge Pill (when seriesSummary has 2+ rounds or a completed round)
+  const seriesSummary =
+    opts.seriesSummary && typeof opts.seriesSummary === 'object' ? opts.seriesSummary : null;
+  const showSeriesPill = Boolean(
+    seriesSummary &&
+    (Number(seriesSummary.totalRounds) >= 2 ||
+      Number(seriesSummary.roundNumber) >= 2 ||
+      Number(seriesSummary.completedRounds) >= 1)
+  );
+  if (showSeriesPill) {
+    const roundNum = Math.max(
+      1,
+      Number(seriesSummary.roundNumber) || Number(seriesSummary.totalRounds) || 1
+    );
+    const seriesPrefix = _scPick(
+      {
+        en: `SERIES (R${roundNum})`,
+        es: `SERIE (R${roundNum})`,
+        pt: `SÉRIE (R${roundNum})`,
+      },
+      lang
+    );
+    const wU = _scPick({ en: 'W', es: 'V', pt: 'V' }, lang);
+    const dU = _scPick({ en: 'D', es: 'E', pt: 'E' }, lang);
+    const lU = _scPick({ en: 'L', es: 'D', pt: 'D' }, lang);
+    const sParts = Array.isArray(seriesSummary.participants) ? seriesSummary.participants : [];
+    let tallyText = '';
+    if (sParts.length === 2) {
+      const p1Name = cleanName(sParts[0].playerName, 'P1').toUpperCase();
+      const p2Name = cleanName(sParts[1].playerName, 'P2').toUpperCase();
+      const draws = Number(sParts[0].draws) || 0;
+      tallyText = `${p1Name} ${Number(sParts[0].wins) || 0}–${Number(sParts[1].wins) || 0} ${p2Name}${draws > 0 ? ` · ${draws}${dU}` : ''}`;
+    } else if (sParts.length > 0) {
+      tallyText = sParts
+        .slice(0, 3)
+        .map(
+          (p) =>
+            `${cleanName(p.playerName, 'P').toUpperCase()} ${Number(p.wins) || 0}${wU}-${Number(p.draws) || 0}${dU}-${Number(p.losses) || 0}${lU}`
+        )
+        .join(' · ');
+    }
+    const pillText = tallyText ? `${seriesPrefix} · ${tallyText}` : seriesPrefix;
+    drawPill(ctx, {
+      text: pillText,
+      font: `700 18px ${FONT_MONO}`,
+      padX: 38,
+      minW: 260,
+      maxW: CARD_SIZE - 192,
+      fallbackW: 480,
+      y: cursorY - 6,
+      h: 40,
+      fill: palette.accentBg,
+      stroke: palette.accent,
+      color: palette.accent,
+    });
+    cursorY += 46;
+  }
+
   // Summary Metrics Strip (Players, Solved %, Best Time)
   const stripX = 96;
   const stripW = CARD_SIZE - 192;
@@ -3014,6 +3072,12 @@ export function buildOpenChallengeScorecardPayload({
   const bestTimeSec = timed.length ? Math.min(...timed) : 0;
   const currentPlayerRow = mappedRows.find((r) => r.isCurrentPlayer && r.rank > 5) || null;
   const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
+  const seriesSummary =
+    opts.seriesSummary && typeof opts.seriesSummary === 'object'
+      ? opts.seriesSummary
+      : challenge.seriesSummary && typeof challenge.seriesSummary === 'object'
+        ? challenge.seriesSummary
+        : null;
 
   return {
     payload: {
@@ -3034,6 +3098,7 @@ export function buildOpenChallengeScorecardPayload({
       bestTimeSec,
       entries: mappedRows.slice(0, 5),
       currentPlayerRow,
+      seriesSummary,
       lang: resolvedLang,
       displayPrefs,
     },
