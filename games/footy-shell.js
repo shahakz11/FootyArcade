@@ -408,8 +408,11 @@
 
   function getDisplayPrefs() {
     try {
-      const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
-      if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+      if (typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function') {
+        const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+        if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+        return { ...(_memoryDisplayPrefs = _normalizePrefs()) };
+      }
     } catch {}
     return { ...(_memoryDisplayPrefs || _normalizePrefs()) };
   }
@@ -429,7 +432,26 @@
       }
       meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
     }
+    if (typeof document < 'u') {
+      [
+        ['dark-theme', n.theme === 'dark'],
+        ['high-contrast', n.contrast === 'high'],
+        ['sound-effects', n.sound !== 'off'],
+      ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
+    }
     return n;
+  }
+
+  function dispatchDisplayPrefsChanged(prefs) {
+    const next = _normalizePrefs(prefs);
+    try {
+      const type = 'footy:display-prefs-changed';
+      const detail = { ...next };
+      window?.dispatchEvent?.(
+        typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
+      );
+    } catch {}
+    return next;
   }
 
   function setDisplayPrefs(partial) {
@@ -438,18 +460,7 @@
       localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch {}
     applyDisplayPrefs(next);
-    [
-      ['dark-theme', next.theme === 'dark'],
-      ['high-contrast', next.contrast === 'high'],
-      ['sound-effects', next.sound !== 'off'],
-    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
-    try {
-      const type = 'footy:display-prefs-changed';
-      const detail = { ...next };
-      window?.dispatchEvent?.(
-        typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
-      );
-    } catch {}
+    dispatchDisplayPrefsChanged(next);
     return next;
   }
 
@@ -16331,9 +16342,11 @@
 
   function getReminderPrefs() {
     try {
-      const raw =
-        typeof localStorage !== 'undefined' && localStorage?.getItem(REMINDER_PREFS_STORAGE_KEY);
-      if (raw) return { ...(_memoryReminderPrefs = _normalizeReminderPrefs(JSON.parse(raw))) };
+      if (typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function') {
+        const raw = localStorage.getItem(REMINDER_PREFS_STORAGE_KEY);
+        if (raw) return { ...(_memoryReminderPrefs = _normalizeReminderPrefs(JSON.parse(raw))) };
+        return { ...(_memoryReminderPrefs = { time: DEFAULT_REMINDER_TIME, addedAt: null }) };
+      }
     } catch (_) {}
     return { ...(_memoryReminderPrefs || { time: DEFAULT_REMINDER_TIME, addedAt: null }) };
   }
@@ -19402,20 +19415,33 @@
           showBackupStatus(_tKey('backup_copied', 'Backup code copied to clipboard!'), 'success');
           trackEvent('backup_export', { method: 'code', entry_source });
         };
-        if (navigator?.clipboard?.writeText) {
-          navigator.clipboard.writeText(code).then(onCopied, () => {
-            if (backupInput) {
-              backupInput.value = code;
-              backupInput.select?.();
-            }
-            onCopied();
-          });
-        } else {
+        const onCopyFallback = () => {
           if (backupInput) {
             backupInput.value = code;
+            backupInput.focus?.();
             backupInput.select?.();
           }
-          onCopied();
+          showBackupStatus(
+            _tKey(
+              'backup_copy_fallback',
+              pick(
+                'Could not copy automatically. Your backup code is selected below—press Ctrl/Cmd+C to copy.',
+                'No se pudo copiar automáticamente. Tu código de copia está seleccionado abajo; pulsa Ctrl/Cmd+C para copiarlo.',
+                'Não foi possível copiar automaticamente. Seu código de backup está selecionado abaixo—pressione Ctrl/Cmd+C para copiar.'
+              )
+            ),
+            'warn'
+          );
+          trackEvent('backup_export_error', {
+            method: 'code',
+            reason: 'clipboard_unavailable',
+            entry_source,
+          });
+        };
+        if (navigator?.clipboard?.writeText) {
+          navigator.clipboard.writeText(code).then(onCopied, onCopyFallback);
+        } else {
+          onCopyFallback();
         }
       } catch (err) {
         const code = /maximum size/i.test(String(err?.message || '')) ? 'too_large' : 'export_code';
@@ -19482,7 +19508,16 @@
         return;
       }
       if (backupInput) backupInput.value = '';
-      applyDisplayPrefs(getDisplayPrefs());
+      const restoredDisplayPrefs = applyDisplayPrefs(getDisplayPrefs());
+      dispatchDisplayPrefsChanged(restoredDisplayPrefs);
+      const restoredReminderPrefs = getReminderPrefs();
+      const restoredTime = normalizeReminderTime(restoredReminderPrefs?.time);
+      lastCommittedTime = restoredTime;
+      if (timeInput) timeInput.value = restoredTime;
+      if (gcalBtn) {
+        gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: restoredTime, lang }));
+      }
+      refreshReminderStatus();
       if (typeof window !== 'undefined' && window.FootyLobby) {
         window.FootyLobby.calculateGlobalStats?.();
         window.FootyLobby.renderDailyProgressStrip?.({ lang });
@@ -19515,11 +19550,13 @@
       if (typeof FileReader === 'function') {
         const reader = new FileReader();
         reader.onload = () => {
+          backupFileInput.value = '';
           const text = String(reader.result || '');
           if (backupInput) backupInput.value = text;
           runRestoreFromText(text, 'file');
         };
         reader.onerror = () => {
+          backupFileInput.value = '';
           const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
           showBackupStatus(resolveBackupErrorMessage('file_read', lang), 'error');
           trackEvent('backup_restore_error', {
@@ -19530,6 +19567,8 @@
           });
         };
         reader.readAsText(file);
+      } else {
+        backupFileInput.value = '';
       }
     });
 

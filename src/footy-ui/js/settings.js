@@ -15,6 +15,7 @@ import {
   getDisplayPrefs,
   setDisplayPrefs,
   applyDisplayPrefs,
+  dispatchDisplayPrefsChanged,
 } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { FootyDialog } from './dialog.js';
@@ -1074,20 +1075,33 @@ export function openSettingsModal(triggerEl, opts = {}) {
         showBackupStatus(_tKey('backup_copied', 'Backup code copied to clipboard!'), 'success');
         trackEvent('backup_export', { method: 'code', entry_source });
       };
-      if (navigator?.clipboard?.writeText) {
-        navigator.clipboard.writeText(code).then(onCopied, () => {
-          if (backupInput) {
-            backupInput.value = code;
-            backupInput.select?.();
-          }
-          onCopied();
-        });
-      } else {
+      const onCopyFallback = () => {
         if (backupInput) {
           backupInput.value = code;
+          backupInput.focus?.();
           backupInput.select?.();
         }
-        onCopied();
+        showBackupStatus(
+          _tKey(
+            'backup_copy_fallback',
+            pick(
+              'Could not copy automatically. Your backup code is selected below—press Ctrl/Cmd+C to copy.',
+              'No se pudo copiar automáticamente. Tu código de copia está seleccionado abajo; pulsa Ctrl/Cmd+C para copiarlo.',
+              'Não foi possível copiar automaticamente. Seu código de backup está selecionado abaixo—pressione Ctrl/Cmd+C para copiar.'
+            )
+          ),
+          'warn'
+        );
+        trackEvent('backup_export_error', {
+          method: 'code',
+          reason: 'clipboard_unavailable',
+          entry_source,
+        });
+      };
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).then(onCopied, onCopyFallback);
+      } else {
+        onCopyFallback();
       }
     } catch (err) {
       const code = /maximum size/i.test(String(err?.message || '')) ? 'too_large' : 'export_code';
@@ -1154,7 +1168,16 @@ export function openSettingsModal(triggerEl, opts = {}) {
       return;
     }
     if (backupInput) backupInput.value = '';
-    applyDisplayPrefs(getDisplayPrefs());
+    const restoredDisplayPrefs = applyDisplayPrefs(getDisplayPrefs());
+    dispatchDisplayPrefsChanged(restoredDisplayPrefs);
+    const restoredReminderPrefs = getReminderPrefs();
+    const restoredTime = normalizeReminderTime(restoredReminderPrefs?.time);
+    lastCommittedTime = restoredTime;
+    if (timeInput) timeInput.value = restoredTime;
+    if (gcalBtn) {
+      gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: restoredTime, lang }));
+    }
+    refreshReminderStatus();
     if (typeof window !== 'undefined' && window.FootyLobby) {
       window.FootyLobby.calculateGlobalStats?.();
       window.FootyLobby.renderDailyProgressStrip?.({ lang });
@@ -1185,11 +1208,13 @@ export function openSettingsModal(triggerEl, opts = {}) {
     if (typeof FileReader === 'function') {
       const reader = new FileReader();
       reader.onload = () => {
+        backupFileInput.value = '';
         const text = String(reader.result || '');
         if (backupInput) backupInput.value = text;
         runRestoreFromText(text, 'file');
       };
       reader.onerror = () => {
+        backupFileInput.value = '';
         const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
         showBackupStatus(resolveBackupErrorMessage('file_read', lang), 'error');
         trackEvent('backup_restore_error', {
@@ -1200,6 +1225,8 @@ export function openSettingsModal(triggerEl, opts = {}) {
         });
       };
       reader.readAsText(file);
+    } else {
+      backupFileInput.value = '';
     }
   });
 

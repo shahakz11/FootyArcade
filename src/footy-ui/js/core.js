@@ -325,8 +325,11 @@ const _normalizePrefs = (r) => ({
 
 export function getDisplayPrefs() {
   try {
-    const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
-    if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+    if (typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function') {
+      const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+      if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+      return { ...(_memoryDisplayPrefs = _normalizePrefs()) };
+    }
   } catch {}
   return { ...(_memoryDisplayPrefs || _normalizePrefs()) };
 }
@@ -346,7 +349,26 @@ export function applyDisplayPrefs(prefs) {
     }
     meta?.setAttribute?.('content', n.theme === 'dark' ? '#0f172a' : '#f8fafc');
   }
+  if (typeof document < 'u') {
+    [
+      ['dark-theme', n.theme === 'dark'],
+      ['high-contrast', n.contrast === 'high'],
+      ['sound-effects', n.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
+  }
   return n;
+}
+
+export function dispatchDisplayPrefsChanged(prefs) {
+  const next = _normalizePrefs(prefs);
+  try {
+    const type = 'footy:display-prefs-changed';
+    const detail = { ...next };
+    window?.dispatchEvent?.(
+      typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
+    );
+  } catch {}
+  return next;
 }
 
 export function setDisplayPrefs(partial) {
@@ -355,18 +377,7 @@ export function setDisplayPrefs(partial) {
     localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
   } catch {}
   applyDisplayPrefs(next);
-  [
-    ['dark-theme', next.theme === 'dark'],
-    ['high-contrast', next.contrast === 'high'],
-    ['sound-effects', next.sound !== 'off'],
-  ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', `${v}`));
-  try {
-    const type = 'footy:display-prefs-changed';
-    const detail = { ...next };
-    window?.dispatchEvent?.(
-      typeof CustomEvent === 'function' ? new CustomEvent(type, { detail }) : { type, detail }
-    );
-  } catch {}
+  dispatchDisplayPrefsChanged(next);
   return next;
 }
 
