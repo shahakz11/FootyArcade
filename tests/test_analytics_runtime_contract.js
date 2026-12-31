@@ -760,8 +760,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.strictEqual(
       (env.docListeners.keydown || []).length,
-      0,
-      'keydown listener must detach after game_start flushes'
+      1,
+      'detectGameStart keydown listener must detach after game_start flushes (leaving only FootyShortcuts)'
     );
 
     // Subsequent interactions and explicit trackEvent('game_start') must NOT emit a second game_start
@@ -808,8 +808,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.strictEqual(
       (grantedEnv.docListeners.keydown || []).length,
-      0,
-      'keydown listener must detach after game_start'
+      1,
+      'detectGameStart keydown listener must detach after game_start (leaving only FootyShortcuts)'
     );
   }
 
@@ -975,8 +975,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.strictEqual(
       (env.docListeners.keydown || []).length,
-      0,
-      'Auto game_start must detach keydown listener'
+      1,
+      'Auto game_start must detach detectGameStart keydown listener (leaving only FootyShortcuts)'
     );
 
     // Second gameplay event must not emit another game_start
