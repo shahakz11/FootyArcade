@@ -72,6 +72,8 @@ function createHarness({
   listFiles,
   updateBranch,
   listWorkflowRunsForRepo,
+  listCheckRuns,
+  checkRunsBySha = {},
   queuedRuns = [],
   inProgressRuns = [],
   eventName = 'push',
@@ -82,6 +84,7 @@ function createHarness({
   const logs = { info: [], warning: [], failed: [] };
   const updatedPrs = [];
   const listedRunStatuses = [];
+  const checkedRefs = [];
 
   const core = {
     info: (msg) => logs.info.push(msg),
@@ -130,8 +133,18 @@ function createHarness({
     },
   };
 
+  const checks = {
+    listForRef: async (params) => {
+      checkedRefs.push(params.ref);
+      if (listCheckRuns) {
+        return listCheckRuns(params);
+      }
+      return { data: { check_runs: checkRunsBySha[params.ref] || [] } };
+    },
+  };
+
   const github = {
-    rest: { pulls, actions },
+    rest: { pulls, actions, checks },
     paginate: async (endpoint, params) => {
       if (endpoint === pulls.list) {
         return openPrs;
@@ -176,6 +189,7 @@ function createHarness({
     logs,
     updatedPrs,
     listedRunStatuses,
+    checkedRefs,
   };
 }
 
@@ -475,7 +489,265 @@ async function runTests() {
     );
   }
 
-  console.log('All auto-update-prs workflow tests passed (12/12).');
+  // 13. workflow_run trigger enforces MAX_ACTIVE_WORKFLOW_RUNS budget guard and recovers when under budget
+  {
+    const pr1 = makePr(1301);
+    const pr2 = makePr(1302);
+    const busyHarness = createHarness({
+      eventName: 'workflow_run',
+      runId: 600,
+      openPrs: [pr1, pr2],
+      queuedRuns: [{ id: 201 }, { id: 202 }],
+      inProgressRuns: [{ id: 203 }, { id: 204 }, { id: 600 }],
+    });
+
+    await busyHarness.run();
+
+    assert.deepEqual(busyHarness.logs.failed, []);
+    assert.deepEqual(
+      busyHarness.updatedPrs,
+      [],
+      'workflow_run must skip bulk updates when active runs meet or exceed budget'
+    );
+    assert.deepEqual(busyHarness.listedRunStatuses.sort(), ['in_progress', 'queued']);
+
+    const readyHarness = createHarness({
+      eventName: 'workflow_run',
+      runId: 601,
+      openPrs: [pr1, pr2],
+      queuedRuns: [{ id: 201 }],
+      inProgressRuns: [{ id: 202 }, { id: 601 }],
+    });
+
+    await readyHarness.run();
+
+    assert.deepEqual(readyHarness.logs.failed, []);
+    assert.deepEqual(
+      readyHarness.updatedPrs,
+      [1301, 1302],
+      'workflow_run must update behind PRs once active runs drop below budget'
+    );
+    assert.deepEqual(readyHarness.listedRunStatuses.sort(), ['in_progress', 'queued']);
+  }
+
+  // 14. schedule trigger enforces MAX_ACTIVE_WORKFLOW_RUNS budget guard and recovers when under budget
+  {
+    const pr1 = makePr(1401);
+    const pr2 = makePr(1402);
+    const busyHarness = createHarness({
+      eventName: 'schedule',
+      runId: 700,
+      openPrs: [pr1, pr2],
+      queuedRuns: [{ id: 301 }, { id: 302 }],
+      inProgressRuns: [{ id: 303 }, { id: 304 }],
+    });
+
+    await busyHarness.run();
+
+    assert.deepEqual(busyHarness.logs.failed, []);
+    assert.deepEqual(
+      busyHarness.updatedPrs,
+      [],
+      'schedule must skip bulk updates when active runs meet or exceed budget'
+    );
+    assert.deepEqual(busyHarness.listedRunStatuses.sort(), ['in_progress', 'queued']);
+
+    const readyHarness = createHarness({
+      eventName: 'schedule',
+      runId: 701,
+      openPrs: [pr1, pr2],
+      queuedRuns: [],
+      inProgressRuns: [{ id: 301 }, { id: 701 }],
+    });
+
+    await readyHarness.run();
+
+    assert.deepEqual(readyHarness.logs.failed, []);
+    assert.deepEqual(
+      readyHarness.updatedPrs,
+      [1401, 1402],
+      'schedule must update behind PRs when active runs are below budget'
+    );
+  }
+
+  // 15. Passing-check prioritization puts passing auto_merge PRs ahead of older failing/pending PRs
+  {
+    const failingOlder = makePr(1501, {
+      updated_at: '2026-01-01T00:00:00Z',
+    });
+    const pendingOlder = makePr(1502, {
+      updated_at: '2026-01-02T00:00:00Z',
+    });
+    const passingNewer = makePr(1503, {
+      updated_at: '2026-01-04T00:00:00Z',
+    });
+    const passingRerun = makePr(1504, {
+      updated_at: '2026-01-03T00:00:00Z',
+    });
+    const labelOnly = makePr(1505, {
+      auto_merge: null,
+      labels: [{ name: 'auto-update' }],
+      updated_at: '2025-12-31T00:00:00Z',
+    });
+
+    const harness = createHarness({
+      eventName: 'workflow_run',
+      openPrs: [failingOlder, pendingOlder, passingNewer, passingRerun, labelOnly],
+      checkRunsBySha: {
+        'sha-1501': [
+          { name: 'CI Gate (All Tests & Builds)', status: 'completed', conclusion: 'failure' },
+          { name: 'Lint Gate (All Checks)', status: 'completed', conclusion: 'success' },
+          { name: 'Deploy PR Verification Gate', status: 'completed', conclusion: 'success' },
+        ],
+        'sha-1502': [
+          { name: 'CI Gate (All Tests & Builds)', status: 'in_progress', conclusion: null },
+          { name: 'Lint Gate (All Checks)', status: 'completed', conclusion: 'success' },
+          { name: 'Deploy PR Verification Gate', status: 'completed', conclusion: 'success' },
+        ],
+        'sha-1503': [
+          { name: 'CI Gate (All Tests & Builds)', status: 'completed', conclusion: 'success' },
+          { name: 'Lint Gate (All Checks)', status: 'completed', conclusion: 'success' },
+          { name: 'Deploy PR Verification Gate', status: 'completed', conclusion: 'success' },
+        ],
+        'sha-1504': [
+          {
+            id: 1,
+            name: 'CI Gate (All Tests & Builds)',
+            status: 'completed',
+            conclusion: 'failure',
+            completed_at: '2026-01-03T01:00:00Z',
+          },
+          {
+            id: 2,
+            name: 'CI Gate (All Tests & Builds)',
+            status: 'completed',
+            conclusion: 'success',
+            completed_at: '2026-01-03T02:00:00Z',
+          },
+          { name: 'Lint Gate (All Checks)', status: 'completed', conclusion: 'success' },
+          { name: 'Deploy PR Verification Gate', status: 'completed', conclusion: 'success' },
+        ],
+      },
+    });
+
+    await harness.run();
+
+    assert.deepEqual(harness.logs.failed, []);
+    assert.deepEqual(
+      harness.updatedPrs,
+      [1504, 1503],
+      'Passing auto_merge PRs (oldest passing first, including re-run passes) must sort ahead of older failing/pending PRs'
+    );
+    assert.ok(
+      !harness.checkedRefs.includes('sha-1505'),
+      'Should not query check runs for non-auto_merge labeled PRs'
+    );
+  }
+
+  // 16. HTTP 403 on checks.listForRef emits a warning and falls back to auto_merge + oldest-updated order
+  {
+    const olderPr = makePr(1601, { updated_at: '2026-01-01T00:00:00Z' });
+    const newerPr = makePr(1602, { updated_at: '2026-01-02T00:00:00Z' });
+    const thirdPr = makePr(1603, { updated_at: '2026-01-03T00:00:00Z' });
+    const harness = createHarness({
+      eventName: 'push',
+      openPrs: [thirdPr, newerPr, olderPr],
+      listCheckRuns: async () => {
+        throw makeError(403, 'Resource not accessible by personal access token');
+      },
+    });
+
+    await harness.run();
+
+    assert.deepEqual(harness.logs.failed, [], 'HTTP 403 on checks.listForRef must not fail run');
+    assert.equal(
+      harness.checkedRefs.length,
+      1,
+      'HTTP 403 on checks.listForRef should stop checking remaining PRs and fall back immediately'
+    );
+    assert.equal(harness.logs.warning.length, 1);
+    assert.match(harness.logs.warning[0], /HTTP 403/);
+    assert.deepEqual(
+      harness.updatedPrs,
+      [1601, 1602],
+      'Must fall back cleanly to oldest-updated auto_merge sort order'
+    );
+  }
+
+  // 17. HTTP 401 on checks.listForRef fails fast without updating PRs
+  {
+    const pr1 = makePr(1701, { updated_at: '2026-01-01T00:00:00Z' });
+    const pr2 = makePr(1702, { updated_at: '2026-01-02T00:00:00Z' });
+    const harness = createHarness({
+      eventName: 'workflow_run',
+      openPrs: [pr1, pr2],
+      listCheckRuns: async () => {
+        throw makeError(401, 'Bad credentials');
+      },
+    });
+
+    await harness.run();
+
+    assert.equal(
+      harness.logs.failed.length,
+      1,
+      'HTTP 401 on checks.listForRef must call core.setFailed'
+    );
+    assert.match(harness.logs.failed[0], /401/);
+    assert.deepEqual(harness.updatedPrs, []);
+  }
+
+  // 18. Batch-cap draining across sequential push and recovery runs clears all behind PRs
+  {
+    const prs = [
+      makePr(1801, { updated_at: '2026-01-01T00:00:00Z' }),
+      makePr(1802, { updated_at: '2026-01-02T00:00:00Z' }),
+      makePr(1803, { updated_at: '2026-01-03T00:00:00Z' }),
+      makePr(1804, { updated_at: '2026-01-04T00:00:00Z' }),
+    ];
+
+    const firstRun = createHarness({
+      eventName: 'push',
+      openPrs: prs,
+      updateBranch: async ({ pull_number }) => {
+        const target = prs.find((pr) => pr.number === pull_number);
+        if (target) {
+          target.mergeable_state = 'clean';
+        }
+      },
+    });
+    await firstRun.run();
+
+    assert.deepEqual(firstRun.logs.failed, []);
+    assert.deepEqual(firstRun.updatedPrs, [1801, 1802]);
+    assert.ok(
+      firstRun.logs.info.some((line) => line.includes('Summary: updated=2, skipped=0, deferred=2.'))
+    );
+
+    const recoveryRun = createHarness({
+      eventName: 'workflow_run',
+      openPrs: prs,
+      updateBranch: async ({ pull_number }) => {
+        const target = prs.find((pr) => pr.number === pull_number);
+        if (target) {
+          target.mergeable_state = 'clean';
+        }
+      },
+    });
+    await recoveryRun.run();
+
+    assert.deepEqual(recoveryRun.logs.failed, []);
+    assert.deepEqual(
+      recoveryRun.updatedPrs,
+      [1803, 1804],
+      'Subsequent recovery run must drain deferred behind PRs'
+    );
+    assert.ok(
+      recoveryRun.logs.info.some((line) => line.includes('Summary: updated=2, skipped=2.'))
+    );
+  }
+
+  console.log('All auto-update-prs workflow tests passed (18/18).');
 }
 
 runTests().catch((err) => {
