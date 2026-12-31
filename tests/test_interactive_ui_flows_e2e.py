@@ -1817,24 +1817,37 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{route}: #fa-modal-secondary-drawer must start collapsed by default",
                 )
 
-                # Wait for .fa-modal-card entrance animation (fa-modal-card-in: scale/translateY)
-                # to finish so sequential bounding_box() calls are not skewed across animation frames.
-                page.wait_for_function(
-                    """() => {
+                # Wait for #result-modal .fa-modal-card's entrance animation (fa-modal-card-in:
+                # scale(0.9) translateY(20px) -> none) to finish, then read all rects in a single
+                # synchronous frame so consecutive CDP calls cannot straddle an upward slide frame.
+                page.evaluate(
+                    """async () => {
                         const card = document.querySelector('#result-modal .fa-modal-card');
-                        if (!card) return false;
-                        const anims = typeof card.getAnimations === 'function' ? card.getAnimations() : [];
-                        return (
-                            anims.every((a) => a.playState !== 'running') &&
-                            getComputedStyle(card).transform === 'none'
-                        );
-                    }""",
-                    timeout=5000,
+                        if (card && typeof card.getAnimations === 'function') {
+                            await Promise.all(
+                                card.getAnimations().map((anim) => anim.finished.catch(() => {}))
+                            );
+                        }
+                    }"""
                 )
-
-                emoji_box = emoji_preview.bounding_box()
-                action_box = action_zone.bounding_box()
-                rarity_box = rarity_row.bounding_box()
+                boxes = page.evaluate(
+                    """() => {
+                        const rectOf = (sel) => {
+                            const el = document.querySelector(sel);
+                            if (!el) return null;
+                            const r = el.getBoundingClientRect();
+                            return { x: r.x, y: r.y, width: r.width, height: r.height };
+                        };
+                        return {
+                            emoji: rectOf('#modal-emoji-preview'),
+                            action: rectOf('#fa-modal-action-zone'),
+                            rarity: rectOf('#modal-rarity-row'),
+                        };
+                    }"""
+                )
+                emoji_box = boxes["emoji"]
+                action_box = boxes["action"]
+                rarity_box = boxes["rarity"]
                 self.assertIsNotNone(emoji_box)
                 self.assertIsNotNone(action_box)
                 self.assertIsNotNone(rarity_box)
@@ -1854,8 +1867,22 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
 
                 page.locator("#fa-modal-secondary-summary").click()
                 arcade_row.wait_for(state="visible", timeout=5000)
-                action_box_after = action_zone.bounding_box()
-                arcade_box = arcade_row.bounding_box()
+                boxes_after = page.evaluate(
+                    """() => {
+                        const rectOf = (sel) => {
+                            const el = document.querySelector(sel);
+                            if (!el) return null;
+                            const r = el.getBoundingClientRect();
+                            return { x: r.x, y: r.y, width: r.width, height: r.height };
+                        };
+                        return {
+                            action: rectOf('#fa-modal-action-zone'),
+                            arcade: rectOf('#modal-arcade-streak-row'),
+                        };
+                    }"""
+                )
+                action_box_after = boxes_after["action"]
+                arcade_box = boxes_after["arcade"]
                 self.assertIsNotNone(action_box_after)
                 self.assertIsNotNone(arcade_box)
                 self.assertLessEqual(

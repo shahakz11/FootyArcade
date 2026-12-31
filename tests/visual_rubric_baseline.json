@@ -8,6 +8,10 @@
   },
   "above_the_fold": {
     "fold_height_px": 844,
+    "narrow_input_fold_height_px": 568,
+    "keyboard_input_fold_height_px": 500,
+    "max_lives_bar_height_px": 48,
+    "max_matchday_pill_height_px": 32,
     "lobby_max_grid_top_px": 500,
     "max_below_fold_routes": 0,
     "allowed_below_fold_routes": {},
