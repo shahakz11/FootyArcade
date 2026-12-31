@@ -10,12 +10,14 @@ import {
   listMyInstagramReels,
   listTrackedInstagramCompetitors,
 } from './instagram_client.mjs';
+import { getTikTokProfileStats, listTikTokVideos } from './tiktok_client.mjs';
 import {
   extractYouTubeVideoId,
   getChannelVideos,
   getOwnYouTubeChannelId,
   getVideoDetailsAndComments,
   getYouTubeTranscript,
+  getYouTubeVideoRetention,
   searchYouTubeVideos,
 } from './youtube_client.mjs';
 
@@ -440,6 +442,69 @@ export function createInstagramMcpServer() {
           ...(caption ? { caption_preview: caption.slice(0, 300) } : {}),
           ...result,
         });
+      } catch (err) {
+        return errResult(err);
+      }
+    }
+  );
+
+  server.tool(
+    'get_youtube_video_retention',
+    'Fetch YouTube Analytics API v2 watch-time and retention metrics (averageViewDuration, averageViewPercentage, views, subscribersGained) for a Playmaker video or top recent videos.',
+    {
+      video_id: z
+        .string()
+        .optional()
+        .describe('Optional YouTube video ID or URL. Omit for top 15 channel videos.'),
+      start_date: z
+        .string()
+        .optional()
+        .describe('Optional YYYY-MM-DD start date (default 28d ago).'),
+      end_date: z.string().optional().describe('Optional YYYY-MM-DD end date (default today).'),
+    },
+    async ({ video_id, start_date, end_date }) => {
+      try {
+        const res = await getYouTubeVideoRetention({
+          videoId: video_id || '',
+          startDate: start_date || '',
+          endDate: end_date || '',
+        });
+        return okJson(res);
+      } catch (err) {
+        return errResult(err);
+      }
+    }
+  );
+
+  server.tool(
+    'get_tiktok_profile_stats',
+    'Fetch Playmaker TikTok profile stats (followers, total likes, video count) via TikTok Display API v2.',
+    {},
+    async () => {
+      try {
+        return okJson(await getTikTokProfileStats());
+      } catch (err) {
+        return errResult(err);
+      }
+    }
+  );
+
+  server.tool(
+    'list_tiktok_videos',
+    'List recent Playmaker TikTok videos with view, like, comment, share counts and engagement rates via TikTok Display API v2.',
+    {
+      max_count: z
+        .number()
+        .int()
+        .min(1)
+        .max(20)
+        .default(15)
+        .describe('Max videos to return (1-20).'),
+      cursor: z.number().int().min(0).default(0).describe('Optional pagination cursor.'),
+    },
+    async ({ max_count, cursor }) => {
+      try {
+        return okJson(await listTikTokVideos({ maxCount: max_count, cursor }));
       } catch (err) {
         return errResult(err);
       }
