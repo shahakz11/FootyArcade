@@ -18,7 +18,6 @@ import sys
 import csv
 import json
 import re
-import argparse
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -26,16 +25,17 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.llm_verify_utils import (
+    _DEFAULT_VERIFIER_MODEL_HEALTH as _DEFAULT_MODEL_HEALTH,
+    _DEFAULT_VERIFIER_RATE_LIMITER as _DEFAULT_RATE_LIMITER,
     DEFAULT_REVIEW_QUEUE_PATH,
-    NON_RETRYABLE_HTTP_CODES,
-    ModelHealthTracker,
-    ProviderRateLimiter,
     _normalize_pool_key,
     _resolve_catalog_entry,
-    apply_csv_update_with_tier1_rollback,
+    apply_verified_csv_fix,
     atomic_write_csv,
-    build_player_catalog_lookup,
+    build_catalog_lookup,
     call_gemini as _call_gemini,
+    call_gemini_with_defaults,
+    cross_examine_pool_with_ai,
     emit_review_candidates,
     expand_player_aliases,
     get_gemini_api_key,
@@ -43,56 +43,21 @@ from scripts.llm_verify_utils import (
     max_answers_for_category,
     normalize_name as _normalize_name,  # noqa: F401
     parse_json_response as parse_json_response,
+    run_verifier_cli,
     update_this_and_that_csv_pools,
 )
 
-_DEFAULT_RATE_LIMITER = ProviderRateLimiter()
-_DEFAULT_MODEL_HEALTH = ModelHealthTracker()
 
-
-def cross_examine_pool_with_ai(*args, **kwargs):
-    from scripts.verify_daily_puzzles import cross_examine_pool_with_ai as _cross_examine
-
-    return _cross_examine(*args, **kwargs)
-
-
-def call_gemini(
-    system_prompt,
-    user_prompt,
-    use_search=True,
-    api_key=None,
-    rate_limiter=None,
-    health_tracker=None,
-    non_retryable_codes=None,
-    models=None,
-):
-    """
-    Queries Google Gemini API using the unified free-tier model waterfall with search when enabled.
-    Falls back across available model endpoints with rate-limit pacing and circuit-breaking health tracking.
-    """
-    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
-    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
-    codes = NON_RETRYABLE_HTTP_CODES if non_retryable_codes is None else non_retryable_codes
-    return _call_gemini(
-        system_prompt,
-        user_prompt,
-        use_search=use_search,
-        api_key=api_key,
-        models=models,
-        wrap_list_key="qualifying_players",
-        rate_limiter=limiter,
-        health_tracker=tracker,
-        non_retryable_codes=codes,
+def call_gemini(*args, **kwargs):
+    """Queries Google Gemini API with shared free-tier waterfall defaults and list wrapping."""
+    return call_gemini_with_defaults(
+        *args, call_fn=_call_gemini, wrap_list_key="qualifying_players", **kwargs
     )
 
 
 def _build_catalog_lookup(catalog):
-    """
-    Normalizes any provided catalog into a ranked lookup mapping normalized names -> player item/name.
-    """
-    if catalog is None:
-        return load_all_players_catalog()
-    return build_player_catalog_lookup(catalog)
+    """Normalizes any provided catalog into a ranked lookup mapping normalized names -> player item/name."""
+    return build_catalog_lookup(catalog, load_catalog_fn=load_all_players_catalog)
 
 
 def update_puzzle_in_csv(
@@ -331,137 +296,47 @@ def verify_puzzle(
         )
 
     if fix and missing_players:
-        if dry_run:
-            updated, added = update_puzzle_in_csv(
+        apply_verified_csv_fix(
+            csv_path,
+            "this_and_that",
+            puzzle_day,
+            lambda is_dry_run: update_puzzle_in_csv(
                 puzzle_day,
                 missing_players,
                 csv_path=csv_path,
                 catalog=catalog_lookup,
-                dry_run=True,
-            )
-            if updated:
-                print(f"  [DRY-RUN] Would add {added} into puzzle #{puzzle_day} in {csv_path}")
-        else:
-            committed, apply_res, rollback_errors = apply_csv_update_with_tier1_rollback(
-                csv_path,
-                "this_and_that",
-                int(puzzle_day),
-                lambda: update_puzzle_in_csv(
-                    puzzle_day,
-                    missing_players,
-                    csv_path=csv_path,
-                    catalog=catalog_lookup,
-                    dry_run=False,
-                ),
-                dry_run=False,
-                audit_fn=audit_fn,
-            )
-            if rollback_errors:
-                print(
-                    f"  ↩️  Rolled back CSV update for puzzle #{puzzle_day} due to Tier 1 validation error(s): "
-                    f"{rollback_errors}"
-                )
-            elif committed:
-                added = apply_res[1] if isinstance(apply_res, tuple) and len(apply_res) > 1 else []
-                print(f"  🔧 Fixed! Appended {added} into puzzle #{puzzle_day} in {csv_path}")
-            else:
-                print(
-                    f"  ℹ️  Pool already at category limit (>={max_pool}) or no eligible players to append."
-                )
+                dry_run=is_dry_run,
+            ),
+            dry_run=dry_run,
+            audit_fn=audit_fn,
+            target_label=f"puzzle #{puzzle_day}",
+            committed_prefix="🔧 Fixed! Appended",
+            target_prep="into",
+            unchanged_msg=(
+                f"ℹ️  Pool already at category limit (>={max_pool}) or no eligible players to append."
+            ),
+        )
 
     return "ok", missing_players, model_used
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Verify This & That puzzles with Gemini API")
-    parser.add_argument(
-        "--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)"
+    run_verifier_cli(
+        description="Verify This & That puzzles with Gemini API",
+        default_csv="daily_this_and_that_games.csv",
+        csv_help="Path to This & That games CSV",
+        fix_help=(
+            "Auto-append 2-model-confirmed missing players into CSV up to category cap "
+            "with Tier 1 rollback guard"
+        ),
+        verify_fn=verify_puzzle,
+        get_api_key_fn=get_gemini_api_key,
+        preload_catalog_fn=load_all_players_catalog,
+        puzzle_header_fn=lambda day: print(
+            f"\n{'=' * 55}\n🔍 Auditing This & That Puzzle #{day}\n{'=' * 55}"
+        ),
+        exit_on_false=False,
     )
-    parser.add_argument("--limit", type=int, default=None, help="Limit number of puzzles to verify")
-    parser.add_argument(
-        "--fix",
-        action="store_true",
-        help="Auto-append 2-model-confirmed missing players into CSV up to category cap with Tier 1 rollback guard",
-    )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="Simulate fixes without modifying CSV or reports"
-    )
-    parser.add_argument(
-        "--csv", default="daily_this_and_that_games.csv", help="Path to This & That games CSV"
-    )
-    parser.add_argument(
-        "--report-sheet",
-        action="store_true",
-        default=False,
-        help="Also post queued review candidates to Google Sheets webhook",
-    )
-    args = parser.parse_args()
-
-    api_key = get_gemini_api_key()
-    if not api_key:
-        print("❌ Error: GEMINI_API_KEY is not configured in environment or config.json.")
-        sys.exit(1)
-
-    print("🔑 GEMINI_API_KEY successfully authenticated.")
-    print("📚 Loading player catalog whitelist...")
-    catalog = load_all_players_catalog()
-    print(f"✅ Loaded {len(catalog):,} entries into whitelist.")
-
-    if args.puzzle:
-        puzzles = [args.puzzle]
-    else:
-        limit = args.limit or 3
-        puzzles = list(range(1, limit + 1))
-
-    health_tracker = ModelHealthTracker()
-    rate_limiter = ProviderRateLimiter()
-    error_puzzles = []
-    unconfirmed_puzzles = []
-    for day in puzzles:
-        print("\n=======================================================")
-        print(f"🔍 Auditing This & That Puzzle #{day}")
-        print("=======================================================")
-        status, missing, model_used = verify_puzzle(
-            day,
-            csv_path=args.csv,
-            catalog=catalog,
-            api_key=api_key,
-            fix=args.fix,
-            dry_run=args.dry_run,
-            report_sheet=args.report_sheet,
-            health_tracker=health_tracker,
-            rate_limiter=rate_limiter,
-        )
-        if status == "error":
-            error_puzzles.append((day, model_used))
-            print(f"  ⚠️  AI Verification error/skipped: {model_used}")
-            continue
-        if status == "unconfirmed":
-            unconfirmed_puzzles.append((day, model_used))
-            print(f"  ⚠️  2-model consensus not reached ({model_used}); CSV unchanged.")
-            continue
-
-        if not missing:
-            print(f"  ✅ Perfect! Model {model_used} found 0 missing qualifying players.")
-        else:
-            print(
-                f"  ⚠️  Model {model_used} found {len(missing)} missing qualifying player(s): {missing}"
-            )
-
-    if error_puzzles:
-        print(
-            f"\n❌ AI verification failed for {len(error_puzzles)}/{len(puzzles)} puzzle(s) "
-            f"(unconfirmed: {len(unconfirmed_puzzles)}): {[d for d, _ in error_puzzles]}"
-        )
-        sys.exit(1)
-
-    if unconfirmed_puzzles:
-        print(
-            f"\n⚠️  Verification run complete with {len(unconfirmed_puzzles)} unconfirmed puzzle(s): "
-            f"{[d for d, _ in unconfirmed_puzzles]}"
-        )
-    else:
-        print("\n✅ Verification run complete.")
 
 
 if __name__ == "__main__":
