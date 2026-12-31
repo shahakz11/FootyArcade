@@ -325,7 +325,7 @@
       resetFilters: 'Reset filters',
       livesMany: (n) => `${n} lives`,
       livesOne: '1 life',
-      archiveLabel: '7-Day Archive',
+      archiveLabel: '90-Day Archive',
     },
     es: {
       newBadge: 'Nuevo',
@@ -364,7 +364,7 @@
       resetFilters: 'Restablecer filtros',
       livesMany: (n) => `${n} vidas`,
       livesOne: '1 vida',
-      archiveLabel: 'Archivo 7 días',
+      archiveLabel: 'Archivo 90 días',
     },
     pt: {
       newBadge: 'Novo',
@@ -403,7 +403,7 @@
       resetFilters: 'Limpar filtros',
       livesMany: (n) => `${n} vidas`,
       livesOne: '1 vida',
-      archiveLabel: 'Arquivo 7 dias',
+      archiveLabel: 'Arquivo 90 dias',
     },
   };
 
@@ -580,7 +580,7 @@
     'chunk-WITCGZYB.js',
     'chunk-X5PMZB7M.js',
     'daily-scorecard-share-S652FUPC.js',
-    'modal-EJZKUNEH.js',
+    'modal-LBKL3IZ3.js',
     'onboarding-TPHVIBJV.js',
     'pwa-GW2QW4EN.js',
     'settings-QM3Y3GS6.js',
@@ -2407,12 +2407,17 @@
 
   function computeArchiveProgress(game, storage, puzzleNum, archiveHistory) {
     if (!(puzzleNum > 1) || !game?.link) return null;
-    const total = Math.min(7, puzzleNum - 1);
+    const uiApi = ui();
+    const minArchiveNum =
+      typeof uiApi?.getMinArchivePuzzleNum === 'function'
+        ? uiApi.getMinArchivePuzzleNum(puzzleNum)
+        : Math.max(1, puzzleNum - 90);
+    const total = Math.max(0, puzzleNum - minArchiveNum);
+    if (total < 1) return null;
     let completed = 0;
     let firstUnplayedDay = 0;
     const hasHistMap = Boolean(archiveHistory && typeof archiveHistory === 'object');
     if (hasHistMap || (storage && typeof storage.getPuzzleResult === 'function')) {
-      const uiApi = ui();
       const todayIso = uiApi?.todayStr?.() || new Date().toISOString().slice(0, 10);
       const dateTarget = game.launchDate ? game : game.id;
       for (let d = 1; d <= total; d++) {
@@ -2441,10 +2446,10 @@
         }
       }
     }
-    const daysAgo = firstUnplayedDay || (puzzleNum > 8 ? 8 : 1);
+    const daysAgo = firstUnplayedDay || 1;
     const href =
-      firstUnplayedDay === 0 && puzzleNum > 8
-        ? String(game.link).replace(/\.html$/i, `_p${puzzleNum - 8}.html`)
+      firstUnplayedDay > 7
+        ? String(game.link).replace(/\.html$/i, `_p${puzzleNum - firstUnplayedDay}.html`)
         : String(game.link).replace(/\.html$/i, `_d${daysAgo}.html`);
     return { completed, total, daysAgo, href };
   }
@@ -3015,14 +3020,62 @@
         );
         if (archiveLink?.getAttribute) {
           const archiveGameId = archiveLink.getAttribute('data-archive-game-id');
+          const activeLang = grid._faLobbyLang || lang;
           if (archiveGameId && typeof FootyUI !== 'undefined') {
             const daysAgo = parseInt(archiveLink.getAttribute('data-days-ago'), 10) || 1;
             FootyUI.trackEvent?.('archive_replay_click', {
               game_id: archiveGameId,
               days_ago: daysAgo,
-              locale: grid._faLobbyLang || lang,
+              locale: activeLang,
               extraDetails: 'surface: lobby_card',
             });
+          }
+          if (
+            archiveGameId &&
+            !event?.metaKey &&
+            !event?.ctrlKey &&
+            !event?.shiftKey &&
+            !event?.altKey &&
+            event?.button !== 1
+          ) {
+            event?.preventDefault?.();
+            const openBrowser = () => {
+              const fn =
+                typeof FootyUI !== 'undefined' && typeof FootyUI.openArchiveBrowser === 'function'
+                  ? FootyUI.openArchiveBrowser
+                  : null;
+              if (fn) {
+                fn(archiveGameId, {
+                  source: 'lobby_card',
+                  lang: activeLang,
+                  triggerEl: archiveLink,
+                });
+                return true;
+              }
+              return false;
+            };
+            if (!openBrowser() && typeof document !== 'undefined' && document.head) {
+              const v = resolveAssetVersion();
+              const src = `/games/footy-permalink.min.js${v ? `?v=${encodeURIComponent(v)}` : ''}`;
+              const existing = document.querySelector?.('script[src*="footy-permalink"]');
+              const fallbackHref = archiveLink.getAttribute('href');
+              if (existing) {
+                existing.addEventListener?.('load', () => openBrowser(), { once: true });
+              } else {
+                const s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.onload = () => {
+                  if (!openBrowser() && fallbackHref && global.location) {
+                    global.location.href = fallbackHref;
+                  }
+                };
+                s.onerror = () => {
+                  if (fallbackHref && global.location) global.location.href = fallbackHref;
+                };
+                document.head.appendChild(s);
+              }
+            }
           }
           return;
         }

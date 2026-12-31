@@ -1243,15 +1243,16 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
           ttCard.innerHTML.includes('data-archive-game-id="top_transfers"'),
         `${lang}: Lobby card must render sibling primary and archive links`
       );
+      const expectedTtTotal = ttPuzzleNum - lobbyEnv.FootyUI.getMinArchivePuzzleNum(ttPuzzleNum);
       assert.ok(
         ttCard.innerHTML.includes('href="games/top_transfers_d3.html"') &&
-          ttCard.innerHTML.includes('>2/7<'),
-        `${lang}: Archive link must point to first unplayed day (d3) with 2/7 progress badge`
+          ttCard.innerHTML.includes(`>2/${expectedTtTotal}<`),
+        `${lang}: Archive link must point to first unplayed day (d3) with 2/${expectedTtTotal} progress badge`
       );
       assert.ok(
-        ttCard.innerHTML.includes(lang === 'es' ? 'Archivo 7 días' : '7-Day Archive') &&
+        ttCard.innerHTML.includes(lang === 'es' ? 'Archivo 90 días' : '90-Day Archive') &&
           ttCard.innerHTML.includes('>history<'),
-        `${lang}: Archive shortcut must include localized label and history icon`
+        `${lang}: Archive shortcut must include localized 90-day label and history icon`
       );
 
       // Click archive link -> emits archive_replay_click with surface: lobby_card
