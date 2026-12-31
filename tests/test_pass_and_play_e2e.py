@@ -67,6 +67,13 @@ def _advance_virtual_clock_seconds(page: Page, seconds: int) -> None:
         page.clock.fast_forward(1000)
 
 
+def _confirm_pnp_hud_action(page: Page, selector: str) -> None:
+    """Click a Pass & Play HUD destructive action (#fa-pnp-end-btn / #fa-pnp-exit-btn) and confirm."""
+    page.locator(selector).click()
+    expect(page.locator("#fa-confirm-ok")).to_be_visible(timeout=5000)
+    page.locator("#fa-confirm-ok").click()
+
+
 class TestPassAndPlayE2E(PlaywrightE2ETestCase):
     """Real-browser Playwright E2E coverage for all Pass & Play modes and features."""
 
@@ -167,7 +174,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#hint-btn-3")).to_be_enabled(timeout=3000)
 
             # End match & Rematch -> hints reset to 1/1 for both players
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-rematch-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
@@ -295,7 +302,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                         )
 
                         # End round 1 and trigger default Current Puzzle rematch
-                        page.locator("#fa-pnp-end-btn").click()
+                        _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
                         expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
                         page.locator("#fa-pnp-rematch-btn").click()
                         expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
@@ -310,7 +317,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                         )
 
                         # Exit to solo and verify zero localStorage mutations across full lifecycle
-                        page.locator("#fa-pnp-exit-btn").click()
+                        _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
                         expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
                         ls_after = page.evaluate(
                             "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
@@ -396,7 +403,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     )
 
                     # End match to open result modal and exercise all 3 share actions
-                    page.locator("#fa-pnp-end-btn").click()
+                    _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
                     expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
 
                     share_btn = page.locator("#fa-pnp-share-btn")
@@ -434,7 +441,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     )
 
                     # Exit to solo and assert zero solo localStorage mutations
-                    page.locator("#fa-pnp-exit-btn").click()
+                    _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
                     expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
                     ls_after = page.evaluate(
                         "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
@@ -557,7 +564,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     expect(page.locator("#fa-pnp-hint-0")).to_have_attribute(
                         "data-pnp-hints-remaining", "0", timeout=5000
                     )
-                    page.locator("#fa-pnp-end-btn").click()
+                    _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
                     expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
                     expect(page.locator("#fa-pnp-result-title")).to_have_text(
                         expected_winner_title, timeout=5000
@@ -591,7 +598,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
 
                     # Expire Alex's shot clock once -> Alex loses 1 life while scores stay 0-0 -> Sam wins on lives
                     _advance_virtual_clock_seconds(page, 15)
-                    page.locator("#fa-pnp-end-btn").click()
+                    _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
                     expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
                     expect(page.locator("#fa-pnp-result-title")).to_have_text(
                         expected_winner_title, timeout=5000
@@ -624,7 +631,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
 
             # Round 1: end immediately -> Draw (0-0, 1D)
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-pnp-result-series")).to_have_text(
                 "Series (Round 1): Alex 0 – 0 Sam · 1D", timeout=5000
@@ -646,7 +653,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
                 "data-pnp-hints-remaining", "0", timeout=5000
             )
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-pnp-result-series")).to_have_text(
                 "Series (Round 2): Alex 1 – 0 Sam · 1D", timeout=5000
@@ -700,7 +707,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             page.locator("#fa-pnp-start-btn").click()
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
 
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             result_modal = page.locator("#fa-pnp-result-modal")
             expect(result_modal).to_be_visible(timeout=5000)
             expect(result_modal).to_have_attribute("role", "dialog", timeout=5000)
@@ -915,7 +922,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
 
             # Advance through cached chunk c0 (indices 0..9) until packIndex reaches 9
             for _ in range(9):
-                page.locator("#fa-pnp-end-btn").click()
+                _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
                 expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
                 page.locator("#fa-pnp-rematch-btn").click()
                 expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
@@ -928,7 +935,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             self.assertEqual(len(intercepted_c1), 0)
 
             # End round 10 and capture #fa-pnp-rematch-btn reference before triggering c1.json HTTP 500
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             orig_rematch_label = page.evaluate(
                 """() => {
@@ -1037,7 +1044,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
 
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-rematch-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
@@ -1136,7 +1143,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     vs.successfulUses = 2;
                 }"""
             )
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-rematch-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
@@ -1158,7 +1165,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             self.assertEqual(var_after_rematch["maxSuccess"], 3)
 
             # Exit Pass & Play -> restoreSoloVarState restores the original solo snapshot
-            page.locator("#fa-pnp-exit-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
             expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
 
             var_after_exit = page.evaluate(
@@ -1270,7 +1277,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(end_btn).to_have_text("Terminar", timeout=5000)
             expect(end_btn).to_have_attribute("data-pnp-action", "end-match", timeout=5000)
 
-            end_btn.click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             result_modal = page.locator("#fa-pnp-result-modal")
             expect(result_modal).to_be_visible(timeout=5000)
 
@@ -1311,7 +1318,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             )
 
             # End match manually -> board locks, guess panel & give-up hidden, solo banner stays hidden
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
             expect(page.locator("#give-up-btn")).to_be_hidden(timeout=5000)
@@ -1340,7 +1347,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#fa-pnp-hud [data-pnp-hints-remaining]")).to_have_count(
                 0, timeout=5000
             )
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
 
@@ -1352,7 +1359,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             _assert_setup_visible_and_onboarding_suppressed(page)
             page.locator("#fa-pnp-start-btn").click()
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#inline-summary-card")).to_be_visible(timeout=5000)
             expect(page.locator("#inline-breakdown-list")).to_be_visible(timeout=5000)
@@ -1367,7 +1374,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             _assert_setup_visible_and_onboarding_suppressed(page)
             page.locator("#fa-pnp-start-btn").click()
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#inline-summary-card")).to_be_visible(timeout=5000)
             expect(page.locator("#inline-breakdown-list")).to_be_visible(timeout=5000)
@@ -1382,7 +1389,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             _assert_setup_visible_and_onboarding_suppressed(page)
             page.locator("#fa-pnp-start-btn").click()
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator("#give-up-btn")).to_have_class(
                 re.compile(r"\bhidden\b"), timeout=5000
@@ -1392,7 +1399,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(page.locator("#give-up-btn")).not_to_have_class(
                 re.compile(r"\bhidden\b"), timeout=5000
             )
-            page.locator("#fa-pnp-exit-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
             expect(page.locator("#give-up-btn")).to_be_visible(timeout=5000)
 
             guard.assert_no_errors(
@@ -1559,7 +1566,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     expect(page.locator("#hint-nat-btn")).to_be_visible(timeout=5000)
 
                 # Exit to Solo restores #give-up-btn and #pnp-trigger-btn and removes #fa-pnp-hud
-                page.locator("#fa-pnp-exit-btn").click()
+                _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
                 expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
                 if not is_more_or_less and width < 640:
                     restored_styles = page.evaluate(
@@ -1731,7 +1738,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     # Dismiss modal, exit to solo, and verify solo localStorage remained completely untouched
                     page.keyboard.press("Escape")
                     expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
-                    page.locator("#fa-pnp-exit-btn").click()
+                    _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
                     expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
 
                     ls_after = page.evaluate(
@@ -1943,7 +1950,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 "Pass & Play must not open VAR modal",
             )
 
-            page.locator("#fa-pnp-exit-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-exit-btn")
             expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
             ls_after = page.evaluate(
                 "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
@@ -2018,7 +2025,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                         f"[{locale}/{mode}] Missing live target player in page state",
                     )
 
-                    page.locator("#fa-pnp-end-btn").click()
+                    _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
                     expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
 
                     result_answer = page.locator("#fa-pnp-result-answer")
@@ -2067,7 +2074,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             )
 
             # End Round 1, choose Current Puzzle ("") and click Rematch
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-result-pack-select").select_option("")
             page.locator("#fa-pnp-rematch-btn").click()
@@ -2082,7 +2089,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             )
 
             # End Round 2: result modal subtitle and rematch pack select preserve premier-league
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             expect(page.locator(".fa-pnp-result-sub")).to_have_text(
                 "Premier League Pack · Puzzle #1", timeout=5000
@@ -2101,7 +2108,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 "champions-league",
             )
 
-            page.locator("#fa-pnp-end-btn").click()
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-result-pack-select").select_option("")
             page.locator("#fa-pnp-rematch-btn").click()
@@ -2115,6 +2122,90 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             )
 
             guard.assert_no_errors(context="pass_and_play league hub rematch current puzzle")
+        finally:
+            context.close()
+
+    def test_pass_and_play_confirm_end_match_and_solo_exit(self) -> None:
+        """HUD End Match and Solo Exit open FootyUI.confirm, pause shot clock, restore focus, and preserve post-match View Results."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("games/top_transfers.html?mode=pass-and-play"),
+                wait_until="load",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator('#fa-pnp-timer-group [data-shot-clock="30"]').click()
+            page.clock.install()
+            page.clock.pause_at(page.evaluate("() => Date.now()"))
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            timer_badge = page.locator("#fa-pnp-timer-badge")
+            expect(timer_badge).to_have_attribute("data-paused", "false", timeout=5000)
+            _advance_virtual_clock_seconds(page, 3)
+            expect(timer_badge).to_have_attribute("data-seconds", "27", timeout=5000)
+
+            # End Match click opens confirm modal, focuses Cancel, and pauses shot clock
+            end_btn = page.locator("#fa-pnp-end-btn")
+            end_btn.click()
+            expect(page.locator("#fa-confirm-title")).to_have_text("END MATCH?", timeout=5000)
+            expect(page.locator("#fa-confirm-cancel")).to_be_focused(timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "true", timeout=5000)
+            _advance_virtual_clock_seconds(page, 4)
+            expect(timer_badge).to_have_attribute("data-seconds", "27", timeout=5000)
+
+            # Cancel keeps match active, resumes timer without losing seconds, and restores focus
+            page.locator("#fa-confirm-cancel").click()
+            expect(page.locator("#fa-confirm-title")).to_be_hidden(timeout=5000)
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+            expect(end_btn).to_be_focused(timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "false", timeout=5000)
+            _advance_virtual_clock_seconds(page, 2)
+            expect(timer_badge).to_have_attribute("data-seconds", "25", timeout=5000)
+
+            # Solo Exit click opens confirm modal, pauses timer, and Escape dismisses + restores focus
+            exit_btn = page.locator("#fa-pnp-exit-btn")
+            exit_btn.click()
+            expect(page.locator("#fa-confirm-title")).to_have_text("EXIT TO SOLO?", timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "true", timeout=5000)
+            _advance_virtual_clock_seconds(page, 3)
+            expect(timer_badge).to_have_attribute("data-seconds", "25", timeout=5000)
+            page.keyboard.press("Escape")
+            expect(page.locator("#fa-confirm-title")).to_be_hidden(timeout=5000)
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(exit_btn).to_be_focused(timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "false", timeout=5000)
+
+            # Confirm End Match -> opens result modal; Escape returns focus to #fa-pnp-end-btn ("View Results")
+            _confirm_pnp_hud_action(page, "#fa-pnp-end-btn")
+            result_modal = page.locator("#fa-pnp-result-modal")
+            expect(result_modal).to_be_visible(timeout=5000)
+            page.keyboard.press("Escape")
+            expect(result_modal).to_be_hidden(timeout=5000)
+            expect(end_btn).to_have_text("View Results", timeout=5000)
+            expect(end_btn).to_be_focused(timeout=5000)
+
+            # Post-match View Results reopens immediately without confirm modal
+            end_btn.click()
+            expect(result_modal).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-confirm-title")).to_be_hidden(timeout=5000)
+            page.keyboard.press("Escape")
+            expect(result_modal).to_be_hidden(timeout=5000)
+
+            # Post-match Solo Exit with recorded series round still requires confirmation
+            exit_btn.click()
+            expect(page.locator("#fa-confirm-title")).to_have_text("EXIT TO SOLO?", timeout=5000)
+            page.locator("#fa-confirm-ok").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+
+            guard.assert_no_errors(context="pass_and_play confirm end match and solo exit")
         finally:
             context.close()
 
