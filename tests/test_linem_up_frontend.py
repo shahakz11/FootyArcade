@@ -131,8 +131,10 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertNotIn(
             "storage.getHistory", engine, "storage.getHistory does not exist on FootyStorage"
         )
-        self.assertIn("checkAlreadyPlayed", engine)
-        self.assertIn("restoreInProgressState", engine)
+        self.assertIn("FootyEngineKit.createPersistenceLifecycle(", engine)
+        self.assertIn("persistence.hydrate()", engine)
+        self.assertIn("onAlreadyPlayed:", engine)
+        self.assertIn("onRestoreInProgress:", engine)
 
         # 8. Dropdown only submission validation
         self.assertIn("matchedPlayer", engine)
@@ -300,12 +302,21 @@ console.log('PASS');
     def test_no_duplicate_progress_and_replay_handlers(self):
         with open(os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             engine = f.read()
+        persistence_matches = re.findall(
+            r"\bconst\s+persistence\s*=\s*FootyEngineKit\.createPersistenceLifecycle\s*\(",
+            engine,
+        )
+        self.assertEqual(
+            len(persistence_matches),
+            1,
+            f"src/engines/linem_up.js must declare persistence lifecycle exactly once (found {len(persistence_matches)})",
+        )
         for fn_name in ("saveGameProgress", "checkAlreadyPlayed", "restoreInProgressState"):
             matches = re.findall(rf"\bfunction\s+{fn_name}\s*\(", engine)
             self.assertEqual(
                 len(matches),
-                1,
-                f"src/engines/linem_up.js must declare {fn_name} exactly once (found {len(matches)})",
+                0,
+                f"src/engines/linem_up.js must not reintroduce pass-through wrapper {fn_name} (found {len(matches)})",
             )
         all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]
         self.assertEqual(len(ALL_COMPILED_LINEM_UP_PATHS), 16)
@@ -396,9 +407,6 @@ function extractPersistence(src) {
 
 const persistenceSrc = extractPersistence(templateHtml);
 const showResultModalSrc = extractFunction(templateHtml, 'showResultModal');
-const saveGameProgressSrc = extractFunction(templateHtml, 'saveGameProgress');
-const checkAlreadyPlayedSrc = extractFunction(templateHtml, 'checkAlreadyPlayed');
-const restoreInProgressStateSrc = extractFunction(templateHtml, 'restoreInProgressState');
 
 function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, initialLocalStorage = {} } = {}) {
     const elements = {};
@@ -546,7 +554,7 @@ function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, init
     });
 
     vm.runInContext(
-        [persistenceSrc, showResultModalSrc, saveGameProgressSrc, checkAlreadyPlayedSrc, restoreInProgressStateSrc].join('\n'),
+        [persistenceSrc, showResultModalSrc, 'globalThis.persistence = persistence;'].join('\n'),
         ctx
     );
 
@@ -569,7 +577,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 {
     const h = createHarness({ lang: 'es', puzzleNum: 23 });
     h.storage.recordResult(23, true, 6, 6, false, 'win');
-    assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(h.ctx.persistence.checkPlayed(), true);
     assert.strictEqual(h.elements['game-over-headline'].textContent, '¡LÍNEAS COMPLETAS!');
     assert.strictEqual(h.getModalPayload().title, '¡LÍNEAS COMPLETAS!');
     assert.strictEqual(h.getModalPayload().score, 6);
@@ -581,7 +589,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 {
     const h = createHarness({ lang: 'es', puzzleNum: 23 });
     h.storage.recordResult(23, false, 4, 6, false, 'partial');
-    assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(h.ctx.persistence.checkPlayed(), true);
     assert.strictEqual(h.elements['game-over-headline'].textContent, '¡BUEN INTENTO!');
     assert.strictEqual(h.getModalPayload().title, '¡BUEN INTENTO!');
     assert.strictEqual(h.getModalPayload().score, 4);
@@ -594,7 +602,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 {
     const h = createHarness({ lang: 'es', puzzleNum: 23 });
     h.storage.recordResult(23, false, 1, 6, false, 'loss');
-    assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(h.ctx.persistence.checkPlayed(), true);
     assert.strictEqual(h.elements['game-over-headline'].textContent, 'PARTIDO FINALIZADO');
     assert.strictEqual(h.getModalPayload().title, 'FIN DE LA PARTIDA');
     assert.strictEqual(h.getModalPayload().score, 1);
@@ -607,7 +615,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 {
     const hPartial = createHarness({ lang: 'en', puzzleNum: 23 });
     hPartial.storage.recordResult(23, false, 3, 6, false, 'partial');
-    assert.strictEqual(hPartial.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(hPartial.ctx.persistence.checkPlayed(), true);
     assert.strictEqual(hPartial.elements['game-over-headline'].textContent, 'SOLID EFFORT!');
     assert.strictEqual(hPartial.getModalPayload().title, 'SOLID EFFORT!');
     assert.strictEqual(hPartial.getModalPayload().score, 3);
@@ -615,7 +623,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 
     const hZero = createHarness({ lang: 'en', puzzleNum: 23 });
     hZero.storage.recordResult(23, false, 0, 6, false, 'loss');
-    assert.strictEqual(hZero.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(hZero.ctx.persistence.checkPlayed(), true);
     assert.strictEqual(hZero.elements['game-over-headline'].textContent, 'MATCH COMPLETED');
     assert.strictEqual(hZero.getModalPayload().title, 'GAME OVER');
     assert.strictEqual(hZero.getModalPayload().score, 0);
@@ -634,7 +642,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         puzzleNum: 23,
         initialLocalStorage: { footy_v2_linem_up_inprogress: stalePayload },
     });
-    h.ctx.restoreInProgressState();
+    h.ctx.persistence.restore();
     assert.strictEqual(h.ctx.foundPlayerIds.size, 0);
     assert.strictEqual(h.getLives(), 5);
     assert.strictEqual(h.localStorage.getItem('footy_v2_linem_up_inprogress'), null);
@@ -653,12 +661,12 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         isBackInTime: true,
         initialLocalStorage: { footy_v2_linem_up_inprogress: todayPayload },
     });
-    hArchive.ctx.restoreInProgressState();
+    hArchive.ctx.persistence.restore();
     assert.strictEqual(hArchive.ctx.foundPlayerIds.size, 0);
     assert.strictEqual(hArchive.getLives(), 5);
 
     hArchive.ctx.foundPlayerIds.add('a2');
-    hArchive.ctx.saveGameProgress();
+    hArchive.ctx.persistence.save();
     assert.strictEqual(hArchive.localStorage.getItem('footy_v2_linem_up_progress_22'), null);
     assert.strictEqual(hArchive.localStorage.getItem('footy_v2_linem_up_inprogress'), todayPayload);
 }
@@ -671,14 +679,14 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         puzzleNum: 23,
         initialLocalStorage: { footy_v2_linem_up_progress_23: legacyOnly },
     });
-    hLegacy.ctx.restoreInProgressState();
+    hLegacy.ctx.persistence.restore();
     assert.strictEqual(hLegacy.ctx.foundPlayerIds.size, 0);
     assert.strictEqual(hLegacy.getLives(), 5);
 
     hLegacy.ctx.foundPlayerIds.add('h1');
     hLegacy.ctx.wrongGuessesSet.add('Suarez');
     hLegacy.ctx.livesCtrl.set(4);
-    hLegacy.ctx.saveGameProgress();
+    hLegacy.ctx.persistence.save();
 
     // Must write only to FootyStorage inprogress key, not legacy key
     const storedInProgress = JSON.parse(hLegacy.localStorage.getItem('footy_v2_linem_up_inprogress'));
@@ -691,7 +699,7 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         puzzleNum: 23,
         initialLocalStorage: { footy_v2_linem_up_inprogress: hLegacy.localStorage.getItem('footy_v2_linem_up_inprogress') },
     });
-    hRestore.ctx.restoreInProgressState();
+    hRestore.ctx.persistence.restore();
     assert.deepStrictEqual(Array.from(hRestore.ctx.foundPlayerIds), ['h1']);
     assert.deepStrictEqual(hRestore.getAddedWrong(), ['Suarez']);
     assert.strictEqual(hRestore.getLives(), 4);

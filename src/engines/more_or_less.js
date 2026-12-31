@@ -24,16 +24,16 @@ FootyUI.bootGamePermalink(
   {
     gameId: GAME_ID,
     embeddedData: typeof DAILY_MOREORLESS_GAME !== 'undefined' ? DAILY_MOREORLESS_GAME : null,
-    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
-    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
-    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
-    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
-    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: initialGameData, puzzleNum: initialPuzzleNum, isBackInTime, dayOffset }) => {
+  ({
+    gameData: initialGameData,
+    puzzleNum: initialPuzzleNum,
+    isBackInTime,
+    dayOffset,
+    maxBackDays = 7,
+  }) => {
     let rawGameData = initialGameData;
     let puzzleNum = initialPuzzleNum;
-    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
     function statLabel(statKey) {
@@ -212,10 +212,7 @@ FootyUI.bootGamePermalink(
 
       setupEvents();
       initUI();
-      checkAlreadyPlayed();
-      if (!gameOver) {
-        restoreInProgressState();
-      }
+      persistence.hydrate();
       renderState();
     });
 
@@ -258,8 +255,8 @@ FootyUI.bootGamePermalink(
       puzzleNum = initialPuzzleNum;
       syncChainData();
       resetBoardForMatch();
-      checkAlreadyPlayed();
-      if (!gameOver) restoreInProgressState();
+      persistence.checkPlayed();
+      if (!gameOver) persistence.restore();
       renderState();
     }
 
@@ -359,9 +356,17 @@ FootyUI.bootGamePermalink(
     function initUI() {
       const puzzleBadge = document.getElementById('puzzle-badge');
       if (puzzleBadge) {
-        puzzleBadge.textContent = isBackInTime
-          ? tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
-          : tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
+        const isNarrowBadge =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(max-width: 429px)').matches;
+        puzzleBadge.textContent = isNarrowBadge
+          ? isBackInTime
+            ? `#${puzzleNum} ↺`
+            : `#${puzzleNum}`
+          : isBackInTime
+            ? tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
+            : tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
       }
 
       const titleEl = document.getElementById('game-title-heading');
@@ -711,7 +716,7 @@ FootyUI.bootGamePermalink(
         }, delayMs);
       } else {
         currentRoundIdx += 1;
-        saveInProgressState();
+        persistence.save();
         const delayMs = prefersReducedMotion() ? 200 : 950;
         revealTimerId = setTimeout(() => {
           revealTimerId = null;
@@ -939,18 +944,6 @@ FootyUI.bootGamePermalink(
 
     function triggerShare() {
       FootyUI.share({ ...buildShareOpts(), shareSurface: 'inline_summary' });
-    }
-
-    function saveInProgressState() {
-      return persistence.save();
-    }
-
-    function restoreInProgressState() {
-      return persistence.restore();
-    }
-
-    function checkAlreadyPlayed() {
-      return persistence.checkPlayed();
     }
   }
 );
