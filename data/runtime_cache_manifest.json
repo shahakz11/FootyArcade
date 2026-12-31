@@ -1,5 +1,5 @@
 {
-  "assetVersion": "201",
+  "assetVersion": "203",
   "chunks": [
     "challenge-Y775U7EB.js",
     "chunk-5HH34ILZ.js",
@@ -44,7 +44,7 @@
   "bundles": {
     "games/footy-ui.min.js": "94f6968aa652cbf9",
     "games/footy-shell.min.js": "b308297a4002ca15",
-    "games/footy-ui.min.css": "bf25ae2ff31da26a",
+    "games/footy-ui.min.css": "bdad4245fcddda58",
     "games/footy-lobby-critical.min.css": "3e876a634046b180",
     "games/footy-ui-deferred.min.css": "630b3425addeb34b",
     "games/footy-lobby-deferred.min.css": "b8be27817baf099b",
@@ -56,8 +56,8 @@
     "games/footy-i18n-shell.es.min.js": "9fcbe068b3b514c1",
     "games/footy-i18n-shell.pt.min.js": "df0357fb87410839",
     "games/footy-lobby.min.js": "153b600e581e6031",
-    "games/footy-permalink.min.js": "9e34826fa92dda16",
-    "games/footy-league-mode.min.js": "8bd5e703762c306e",
+    "games/footy-permalink.min.js": "40ddc4d80edae552",
+    "games/footy-league-mode.min.js": "9b0c433d21c83ea4",
     "games/footy-league-hub.min.js": "09890419b63612cf",
     "games/footy-engine-kit.min.js": "f4a8774ab4f16f9c",
     "games/footy-top10-engine.min.js": "7c24979d5ab3293b",
@@ -65,5 +65,5 @@
     "games/footy-pass-and-play.min.js": "afcfccbd9b758b04",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "40bbbfb0b57dbf9c"
+  "runtimeFingerprint": "1e22db42f3f1da4c"
 }
