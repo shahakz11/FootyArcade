@@ -178,15 +178,24 @@ function stripUnsafeKeys(obj, depth = 0) {
   return clean;
 }
 
+function getSafeLocalStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 export function exportBackupPayload() {
   const keys = {};
-  if (typeof localStorage !== 'undefined') {
+  const ls = getSafeLocalStorage();
+  if (ls) {
     const candidates = new Set([...ALLOWED_STATIC_KEYS]);
     for (const id of ALLOWED_GAME_IDS) candidates.add(`footy_v2_${id}`);
     try {
-      if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
+      if (typeof ls.length === 'number' && typeof ls.key === 'function') {
+        for (let i = 0; i < ls.length; i++) {
+          const k = ls.key(i);
           if (isAllowedBackupKey(k)) candidates.add(k);
         }
       }
@@ -195,7 +204,7 @@ export function exportBackupPayload() {
     for (const key of Array.from(candidates).sort()) {
       if (!isAllowedBackupKey(key)) continue;
       try {
-        const raw = localStorage.getItem(key);
+        const raw = ls.getItem(key);
         if (!raw) continue;
         if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
           const cleanNick = sanitizeBackupNickname(raw, { truncate: true });
@@ -586,7 +595,8 @@ export function restoreBackup(rawInput, opts = {}) {
   const mode = opts.mode === 'replace' ? 'replace' : 'merge';
   const validation = parseAndValidateBackup(rawInput);
   if (!validation.ok) return validation;
-  if (typeof localStorage === 'undefined') {
+  const ls = getSafeLocalStorage();
+  if (!ls) {
     return { ok: false, code: 'storage_unavailable', error: 'Browser storage is unavailable.' };
   }
 
