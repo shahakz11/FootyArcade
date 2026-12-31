@@ -7252,6 +7252,317 @@ async function runTests() {
     }
   }
 
+  // ── 30. FootyLeagueMode.LEAGUE_MODES parity and LATAM pack (Brasileirão / Copa Libertadores) regression coverage ──
+  {
+    const leagueModeSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-league-mode.js'), 'utf8');
+    const lmWin = {
+      location: {
+        pathname: '/games/top_transfers.html',
+        search: '',
+        href: 'https://playmaker.best/games/top_transfers.html',
+      },
+      document: {
+        readyState: 'complete',
+        documentElement: { lang: 'en' },
+        head: createFakeElement('head'),
+        body: createFakeElement('body'),
+        createElement: createFakeElement,
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+      },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    lmWin.window = lmWin;
+    lmWin.globalThis = lmWin;
+    vm.runInNewContext(leagueModeSrc, {
+      window: lmWin,
+      globalThis: lmWin,
+      document: lmWin.document,
+      location: lmWin.location,
+      localStorage: lmWin.localStorage,
+      sessionStorage: lmWin.sessionStorage,
+      URLSearchParams,
+      URL,
+      console,
+      setTimeout,
+      clearTimeout,
+    });
+    const leagueModes = lmWin.FootyLeagueMode?.LEAGUE_MODES;
+    assert.ok(
+      leagueModes && typeof leagueModes === 'object',
+      'FootyLeagueMode.LEAGUE_MODES must be defined'
+    );
+
+    const envWithoutLm = createTestEnv({ pathname: '/games/top_transfers.html' });
+    const envWithLm = createTestEnv({ pathname: '/games/top_transfers.html' });
+    envWithLm.window.FootyLeagueMode = { LEAGUE_MODES: leagueModes };
+
+    const pnpSlugs = new Set(envWithoutLm.pnp.LEAGUE_PACKS.map((p) => p.slug).filter(Boolean));
+    for (const slug of Object.keys(leagueModes)) {
+      assert.strictEqual(
+        pnpSlugs.has(slug),
+        true,
+        `FootyPassAndPlay.LEAGUE_PACKS must include FootyLeagueMode slug "${slug}"`
+      );
+      const supportedModes = new Set(leagueModes[slug]);
+      for (const game of envWithoutLm.pnp.SUPPORTED_GAMES) {
+        const expected = supportedModes.has(game.id);
+        const urlWithLm = envWithLm.pnp.resolveGamePageUrl(game.id, slug);
+        const urlWithoutLm = envWithoutLm.pnp.resolveGamePageUrl(game.id, slug);
+        assert.strictEqual(
+          urlWithLm.includes(`league=${encodeURIComponent(slug)}`),
+          expected,
+          `With FootyLeagueMode loaded, "${slug}" on "${game.id}" compatibility must be ${expected}`
+        );
+        assert.strictEqual(
+          urlWithoutLm.includes(`league=${encodeURIComponent(slug)}`),
+          expected,
+          `Without FootyLeagueMode loaded, PACK_EXCLUDED_MODES fallback for "${slug}" on "${game.id}" must be ${expected}`
+        );
+      }
+    }
+
+    const latamPacks = [
+      {
+        slug: 'brasileirao',
+        en: 'Brasileirão Pack',
+        es: 'Pack Brasileirão',
+        pt: 'Pack Brasileirão',
+      },
+      {
+        slug: 'copa-libertadores',
+        en: 'Copa Libertadores Pack',
+        es: 'Pack Copa Libertadores',
+        pt: 'Pack Copa Libertadores',
+      },
+    ];
+
+    for (const pack of latamPacks) {
+      // 30a. openSetup defaults to active LATAM league slug and renders localized pack option
+      {
+        const { pnp, document: doc } = createTestEnv({
+          lang: 'pt',
+          pathname: '/pt/games/top_transfers.html',
+          search: `?league=${pack.slug}`,
+          leagueModeActive: {
+            slug: pack.slug,
+            gameId: 'top_transfers',
+            leagueName: pack.pt,
+            index: 0,
+            total: 2,
+            puzzleNum: 1,
+            puzzleId: `${pack.slug}-1`,
+          },
+        });
+        const adapter = {
+          gameId: 'top_transfers',
+          initialLives: 5,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          revealAllRemaining() {},
+          exitToSolo() {},
+        };
+        pnp.openSetup(adapter);
+        const setupModal = doc.getElementById('fa-pnp-setup-modal');
+        assert.ok(setupModal, `setup modal must mount for ${pack.slug}`);
+        assert.strictEqual(
+          setupModal.innerHTML.includes(`value="${pack.slug}" selected`),
+          true,
+          `openSetup must default pack selector to "${pack.slug}" when active league is ${pack.slug}`
+        );
+        assert.strictEqual(
+          setupModal.innerHTML.includes(pack.pt),
+          true,
+          `openSetup must include localized PT label "${pack.pt}"`
+        );
+      }
+
+      // 30b. Round 2 rematch advances to Puzzle #2 instead of resetting to Puzzle #1
+      {
+        const latamFetch = async (url) => {
+          if (url.includes(`league-packs/${pack.slug}/top_transfers/index.json`)) {
+            return {
+              ok: true,
+              json: async () => ({ count: 2, chunk_size: 10, version: 'v1' }),
+            };
+          }
+          if (url.includes(`league-packs/${pack.slug}/top_transfers/c0.json`)) {
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  { id: `${pack.slug}-tt-1`, puzzle_num: 1, data: { answers: ['Player 1'] } },
+                  { id: `${pack.slug}-tt-2`, puzzle_num: 2, data: { answers: ['Player 2'] } },
+                ],
+              }),
+            };
+          }
+          return { ok: false, status: 404 };
+        };
+        const { pnp, document: doc } = createTestEnv({
+          lang: 'es',
+          pathname: '/es/games/top_transfers.html',
+          search: `?league=${pack.slug}`,
+          fetch: latamFetch,
+          leagueModeActive: {
+            slug: pack.slug,
+            gameId: 'top_transfers',
+            leagueName: pack.es,
+            index: 0,
+            total: 2,
+            puzzleNum: 1,
+            puzzleId: `${pack.slug}-tt-1`,
+          },
+        });
+        const resetCalls = [];
+        const adapter = {
+          gameId: 'top_transfers',
+          initialLives: 5,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => 1,
+          resetBoardForMatch(newData, meta) {
+            resetCalls.push({ newData, meta });
+          },
+          revealAllRemaining() {},
+          exitToSolo() {},
+        };
+        pnp.startMatch(adapter, { p1Name: 'Ana', p2Name: 'Luis', livesPerPlayer: 5 });
+        pnp.onMatchEnd({ reason: 'manual_end' });
+        const resultModal = doc.getElementById('fa-pnp-result-modal');
+        assert.ok(resultModal, `result modal must mount for ${pack.slug}`);
+        assert.strictEqual(
+          resultModal.innerHTML.includes(`value="${pack.slug}" selected`),
+          true,
+          `result modal pack select must preserve "${pack.slug}" as selected`
+        );
+
+        await pnp.rematch(null, { packSlug: pack.slug });
+        const st = pnp.getState();
+        assert.strictEqual(st.packSlug, pack.slug, `rematch must retain packSlug "${pack.slug}"`);
+        assert.strictEqual(st.packIndex, 1, `rematch must advance ${pack.slug} to packIndex 1`);
+        assert.strictEqual(st.puzzleNum, 2, `rematch must advance ${pack.slug} to puzzleNum 2`);
+        assert.ok(
+          st.puzzleLabel.includes(pack.es) && st.puzzleLabel.includes('#2'),
+          `rematch puzzleLabel must include "${pack.es}" and "#2" (got "${st.puzzleLabel}")`
+        );
+        const lastReset = resetCalls[resetCalls.length - 1];
+        assert.strictEqual(
+          lastReset.meta.restoreInitial,
+          false,
+          `rematch for ${pack.slug} must not restore initial Puzzle #1`
+        );
+      }
+
+      // 30c. switchGameBtn preserves LATAM pack for supported games and strips it for unsupported games
+      {
+        const {
+          window: swWin,
+          pnp: swPnp,
+          document: swDoc,
+        } = createTestEnv({
+          pathname: '/games/top_transfers.html',
+        });
+        let navigatedUrl = '';
+        swWin.location.assign = (u) => {
+          navigatedUrl = u;
+        };
+        const origGetById = swDoc.getElementById.bind(swDoc);
+        const swEls = {};
+        swDoc.getElementById = (id) => {
+          const found = origGetById(id);
+          if (found) return found;
+          if (!swEls[id]) swEls[id] = createFakeElement('div');
+          return swEls[id];
+        };
+        const ttAdapter = {
+          gameId: 'top_transfers',
+          initialLives: 3,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          revealAllRemaining() {},
+          exitToSolo() {},
+        };
+        swPnp.startMatch(ttAdapter, {
+          p1Name: 'A',
+          p2Name: 'B',
+          livesPerPlayer: 3,
+          packSlug: pack.slug,
+        });
+        swPnp.onMatchEnd({ reason: 'manual_end' });
+
+        // Supported target game: teammates -> preserves league param
+        swEls['fa-pnp-game-select'].value = 'teammates';
+        swEls['fa-pnp-result-pack-select'].value = pack.slug;
+        swEls['fa-pnp-switch-game-btn'].click();
+        assert.strictEqual(
+          navigatedUrl.includes(`teammates.html?mode=pass-and-play&league=${pack.slug}`),
+          true,
+          `switchGameBtn must preserve "${pack.slug}" when switching to supported teammates`
+        );
+
+        // Unsupported target games: top_scorers and linem_up -> strips league param
+        for (const unsupportedGame of ['top_scorers', 'linem_up']) {
+          navigatedUrl = '';
+          swEls['fa-pnp-game-select'].value = unsupportedGame;
+          swEls['fa-pnp-result-pack-select'].value = pack.slug;
+          swEls['fa-pnp-switch-game-btn'].click();
+          assert.strictEqual(
+            navigatedUrl.includes(`${unsupportedGame}.html?mode=pass-and-play`),
+            true,
+            `switchGameBtn must navigate to ${unsupportedGame}`
+          );
+          assert.strictEqual(
+            navigatedUrl.includes(`league=${pack.slug}`),
+            false,
+            `switchGameBtn must strip "${pack.slug}" when switching to unsupported ${unsupportedGame}`
+          );
+        }
+      }
+
+      // 30d. buildShareOptions populates localized leagueName in EN, ES, and PT-BR
+      for (const [lang, expectedLabel, pathname] of [
+        ['en', pack.en, '/games/top_transfers.html'],
+        ['es', pack.es, '/es/games/top_transfers.html'],
+        ['pt', pack.pt, '/pt/games/top_transfers.html'],
+      ]) {
+        const { pnp } = createTestEnv({ lang, pathname });
+        const adapter = {
+          gameId: 'top_transfers',
+          initialLives: 3,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          revealAllRemaining() {},
+          exitToSolo() {},
+        };
+        pnp.startMatch(adapter, {
+          p1Name: 'P1',
+          p2Name: 'P2',
+          livesPerPlayer: 3,
+          packSlug: pack.slug,
+        });
+        const shareOpts = pnp.buildShareOptions();
+        assert.strictEqual(
+          shareOpts.leagueName,
+          expectedLabel,
+          `buildShareOptions.leagueName must be "${expectedLabel}" for ${pack.slug} in ${lang}`
+        );
+        assert.strictEqual(
+          shareOpts.passAndPlay.leagueName,
+          expectedLabel,
+          `buildShareOptions.passAndPlay.leagueName must be "${expectedLabel}" for ${pack.slug} in ${lang}`
+        );
+      }
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

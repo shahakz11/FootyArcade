@@ -100,6 +100,99 @@ class TestExpansionRollout(unittest.TestCase):
             )
         )
 
+    def test_automated_build_gate_enforces_pt_quality_and_zero_english_bleed(self):
+        """validate_league_mode_quality_gate must enforce PT-BR tactics, FAQs, and zero English table leaks."""
+        valid_pt_headers = (
+            "Jogador",
+            "País · Pos.",
+            "Transferências",
+            "Transferência Destaque (€)",
+        )
+        valid_pt_rows = [
+            (f"Jogador {i}", "Brasil · Atacante", "4", "Barcelona → PSG (€50.0M, 2024)")
+            for i in range(8)
+        ]
+        valid_pt_faqs = [
+            (f"Pergunta {i}?", f"Resposta detalhada {i} com dados verificados.") for i in range(4)
+        ]
+        valid_pt_tactics = " ".join(["estratégia"] * 30)
+
+        # Valid PT-BR page passes
+        self.assertEqual(
+            league_mode_expansion_data.validate_league_mode_quality_gate(
+                league_slug="premier-league",
+                game_id="transfer_destination",
+                pack_total=30,
+                table_rows=valid_pt_rows,
+                table_headers=valid_pt_headers,
+                tactics_pt=valid_pt_tactics,
+                faqs_pt=valid_pt_faqs,
+                lang="pt",
+            ),
+            [],
+        )
+
+        # Reject unmapped English table header
+        header_leak_errors = league_mode_expansion_data.validate_league_mode_quality_gate(
+            league_slug="premier-league",
+            game_id="transfer_destination",
+            pack_total=30,
+            table_rows=valid_pt_rows,
+            table_headers=("Jogador", "Nation · Pos.", "Moves", "Transferência Destaque (€)"),
+            tactics_pt=valid_pt_tactics,
+            faqs_pt=valid_pt_faqs,
+            lang="pt",
+        )
+        self.assertTrue(any("English table header" in e for e in header_leak_errors))
+
+        # Reject English cell values (nationality, position, stat label, match round, formation)
+        leaked_cells = [
+            [("Neymar", "Brazil · Attack", "4", "Barcelona → PSG (€222M, 2017)")] * 7,
+            [("Viktor Gyökeres", "Suécia · Atacante", "Club Goals: 50", "Rival (Club Goals: 20)")]
+            * 7,
+            [("2022", "Quarter-Finals", "Holanda vs Argentina", "2–2", "Lusail")] * 7,
+            [("2026-04-29", "Arsenal vs Bayern", "1–1", "4-3-3 Attacking vs 4-2-3-1")] * 7,
+            [("David Luiz", "3", "Brazilian who played for Arsenal", "12")] * 7,
+        ]
+        for bad_rows in leaked_cells:
+            cell_errors = league_mode_expansion_data.validate_league_mode_quality_gate(
+                league_slug="premier-league",
+                game_id="transfer_destination",
+                pack_total=30,
+                table_rows=bad_rows,
+                table_headers=valid_pt_headers,
+                tactics_pt=valid_pt_tactics,
+                faqs_pt=valid_pt_faqs,
+                lang="pt",
+            )
+            self.assertTrue(cell_errors, f"Expected English cell bleed error for {bad_rows[0]}")
+
+        # Reject thin PT tactics and < 4 PT FAQs
+        self.assertTrue(
+            league_mode_expansion_data.validate_league_mode_quality_gate(
+                league_slug="premier-league",
+                game_id="transfer_destination",
+                pack_total=30,
+                table_rows=valid_pt_rows,
+                table_headers=valid_pt_headers,
+                tactics_pt="Curto demais.",
+                faqs_pt=valid_pt_faqs,
+                lang="pt",
+            )
+        )
+        self.assertTrue(
+            league_mode_expansion_data.validate_league_mode_quality_gate(
+                league_slug="premier-league",
+                game_id="transfer_destination",
+                pack_total=30,
+                table_rows=valid_pt_rows,
+                table_headers=valid_pt_headers,
+                tactics_pt=valid_pt_tactics,
+                faqs_pt=valid_pt_faqs[:3],
+                lang="pt",
+            )
+        )
+
     def test_all_83_league_mode_pairs_and_spanish_world_cup_alignment(self):
         """All 83 EN/ES league packs exist, 0 /es/ligas/world-cup/ URLs remain, and 10 301 redirects are configured."""
         self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 95)
