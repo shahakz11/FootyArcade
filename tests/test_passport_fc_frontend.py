@@ -497,9 +497,28 @@ function extractFn(name, signature) {
     return templateHtml.slice(startIdx, endIdx + '\n    }'.length);
 }
 
+function extractPersistence(src) {
+    const startIdx = src.indexOf('const persistence = FootyEngineKit.createPersistenceLifecycle(');
+    if (startIdx < 0) throw new Error('Could not find persistence lifecycle in src/engines/passport_fc.js');
+    let depth = 0;
+    let inCall = false;
+    for (let i = startIdx; i < src.length; i++) {
+        if (src[i] === '(') {
+            depth++;
+            inCall = true;
+        } else if (src[i] === ')') {
+            depth--;
+            if (inCall && depth === 0) {
+                return src.slice(startIdx, i + 1) + ';';
+            }
+        }
+    }
+    throw new Error('Could not find end of persistence lifecycle');
+}
+
 const showPassportModalSrc = extractFn('showPassportModal', 'function showPassportModal(isRestore = false) {');
 const endGameSrc = extractFn('endGame', 'function endGame(won, reason = null) {');
-const checkAlreadyPlayedSrc = extractFn('checkAlreadyPlayed', 'function checkAlreadyPlayed() {');
+const persistenceSrc = extractPersistence(templateHtml);
 
 function makeClassList(initial = []) {
     const set = new Set(initial);
@@ -605,6 +624,11 @@ function createHarness(memStorage, { puzzleNum = 96, isBackInTime = false, stepR
     sandbox.isBackInTime = isBackInTime;
     sandbox.puzzleNum = puzzleNum;
     sandbox.gameOver = false;
+    sandbox.currentOutcomeReason = null;
+    sandbox.varLifecycle = null;
+    sandbox.wrongGuesses = null;
+    sandbox.revealedHints = new Set();
+    sandbox.activeStepIndex = 0;
     sandbox.guessedPlayers = [];
     sandbox.stepRecords = stepRecords;
     sandbox.activeGameData = { club: 'Lyon', total_steps: 4, steps: [] };
@@ -635,7 +659,7 @@ function createHarness(memStorage, { puzzleNum = 96, isBackInTime = false, stepR
     };
 
     vm.runInContext(
-        `${showPassportModalSrc}\n${endGameSrc}\n${checkAlreadyPlayedSrc}`,
+        `${showPassportModalSrc}\n${endGameSrc}\n${persistenceSrc}\nwindow.persistence = persistence;`,
         sandbox
     );
 
@@ -686,7 +710,7 @@ if (!savedLoss || savedLoss.lives !== 0 || savedLoss.outcome !== 'loss') {
 }
 
 const lossReload = createHarness(lossMem, { puzzleNum: 96 });
-lossReload.sandbox.checkAlreadyPlayed();
+lossReload.sandbox.persistence.checkPlayed();
 if (lossReload.getEndGameCalls() !== 0) {
     throw new Error(`Reloading 0-lives loss must not re-run endGame, got ${lossReload.getEndGameCalls()} calls`);
 }
@@ -697,7 +721,7 @@ if (String(lossReload.elements['lives-counter'].textContent) !== '0') {
     throw new Error(`Expected #lives-counter='0', got '${lossReload.elements['lives-counter'].textContent}'`);
 }
 if (lossReload.elements['result-modal'].classList.contains('hidden')) {
-    throw new Error('Expected #result-modal to be open after checkAlreadyPlayed()');
+    throw new Error('Expected #result-modal to be open after persistence.checkPlayed()');
 }
 if (lossReload.modalCalls.length !== 1 || lossReload.modalCalls[0].isRestore !== true || lossReload.modalCalls[0].lives !== 0) {
     throw new Error(`Expected modal.show with isRestore=true and lives=0, got ${JSON.stringify(lossReload.modalCalls)}`);
@@ -726,7 +750,7 @@ if (!savedWin || savedWin.lives !== 3 || savedWin.won !== true) {
 }
 
 const winReload = createHarness(winMem, { puzzleNum: 96 });
-winReload.sandbox.checkAlreadyPlayed();
+winReload.sandbox.persistence.checkPlayed();
 if (winReload.sandbox.livesCtrl.get() !== 3) {
     throw new Error(`Expected restored win lives=3, got ${winReload.sandbox.livesCtrl.get()}`);
 }
@@ -758,7 +782,7 @@ function testLegacyRecord(historyEntry, expectedLives, label) {
     mem.setItem(rawKey, JSON.stringify(parsed));
 
     const reload = createHarness(mem, { puzzleNum: 96 });
-    reload.sandbox.checkAlreadyPlayed();
+    reload.sandbox.persistence.checkPlayed();
     if (reload.getEndGameCalls() !== 0) {
         throw new Error(`${label}: expected 0 endGame calls on reload, got ${reload.getEndGameCalls()}`);
     }
