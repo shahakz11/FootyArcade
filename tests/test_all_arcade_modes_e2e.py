@@ -1110,6 +1110,12 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                         initial_progress, timeout=5000
                     )
 
+                    secondary_drawer = page.locator("#fa-modal-secondary-drawer")
+                    if secondary_drawer.count() > 0 and not secondary_drawer.evaluate(
+                        "el => el.open"
+                    ):
+                        page.locator("#fa-modal-secondary-summary").click()
+
                     d1_pill = page.locator('#back-in-time-container a[data-days-ago="1"]')
                     expect(d1_pill).to_be_visible(timeout=5000)
                     expect(d1_pill).to_have_attribute("data-bit-status", "unplayed", timeout=5000)
@@ -1141,7 +1147,12 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     expect(page.locator("#fa-modal-daily-progress")).to_contain_text(
                         updated_progress, timeout=5000
                     )
+                    if secondary_drawer.count() > 0 and not secondary_drawer.evaluate(
+                        "el => el.open"
+                    ):
+                        page.locator("#fa-modal-secondary-summary").click()
                     refreshed_d1_pill = page.locator('#back-in-time-container a[data-days-ago="1"]')
+                    expect(refreshed_d1_pill).to_be_visible(timeout=5000)
                     expect(refreshed_d1_pill).to_have_attribute(
                         "data-bit-status", "won", timeout=5000
                     )

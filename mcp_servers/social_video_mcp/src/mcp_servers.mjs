@@ -5,6 +5,8 @@ import {
   getInstagramMediaById,
   getInstagramMediaComments,
   inspectCompetitorInstagram,
+  INSTAGRAM_HANDLE_INPUT_RE,
+  INSTAGRAM_NUMERIC_ID_RE,
   listMyInstagramReels,
   listTrackedInstagramCompetitors,
 } from './instagram_client.mjs';
@@ -292,7 +294,13 @@ export function createInstagramMcpServer() {
     'get_instagram_media_comments',
     "Fetch recent viewer comments and replies on one of Playmaker's own Instagram Reels.",
     {
-      media_id: z.string().min(1).describe('Instagram media ID from list_my_instagram_reels.'),
+      media_id: z
+        .string()
+        .regex(
+          INSTAGRAM_NUMERIC_ID_RE,
+          'media_id must be a numeric Instagram media ID (1-32 digits).'
+        )
+        .describe('Instagram media ID from list_my_instagram_reels.'),
       limit: z.number().int().min(1).max(50).default(25).describe('Max comments to return.'),
     },
     async ({ media_id, limit }) => {
@@ -311,7 +319,10 @@ export function createInstagramMcpServer() {
     {
       username: z
         .string()
-        .min(1)
+        .regex(
+          INSTAGRAM_HANDLE_INPUT_RE,
+          'username must be a valid Instagram handle (1-30 characters: letters, digits, ".", "_", optional leading "@").'
+        )
         .describe('Public competitor Instagram Business/Creator handle (with or without @).'),
       limit: z.number().int().min(1).max(25).default(12).describe('Max Reels to return.'),
       reels_only: z
@@ -338,7 +349,14 @@ export function createInstagramMcpServer() {
     'Batch-inspect multiple competitor Instagram Business/Creator accounts and return their top-performing Reels ranked by engagement per 1k followers.',
     {
       usernames: z
-        .array(z.string())
+        .array(
+          z
+            .string()
+            .regex(
+              INSTAGRAM_HANDLE_INPUT_RE,
+              'Each username must be a valid Instagram handle (1-30 characters: letters, digits, ".", "_", optional leading "@").'
+            )
+        )
         .optional()
         .describe(
           'Optional list of Instagram handles to inspect. Falls back to INSTAGRAM_COMPETITOR_HANDLES env var.'
@@ -375,6 +393,10 @@ export function createInstagramMcpServer() {
     {
       own_media_id: z
         .string()
+        .regex(
+          INSTAGRAM_NUMERIC_ID_RE,
+          'own_media_id must be a numeric Instagram media ID (1-32 digits).'
+        )
         .optional()
         .describe('Optional Instagram media ID of your own Reel to auto-fetch a fresh media_url.'),
       media_url: z

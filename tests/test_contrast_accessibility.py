@@ -4080,6 +4080,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                             sweepBtn.textContent = 'SHARE DAILY SCORECARD';
                             zone.appendChild(sweepBtn);
                         }
+                        const drawer = document.getElementById('fa-modal-secondary-drawer');
+                        if (drawer) drawer.open = true;
                         const bit = document.getElementById('back-in-time-container');
                         if (bit) {
                             bit.classList.remove('hidden');
@@ -4516,6 +4518,12 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 ).first
                 confirm_btn.wait_for(state="visible", timeout=5000)
                 confirm_btn.click()
+                secondary_summary = page.locator("#fa-modal-secondary-summary")
+                secondary_summary.wait_for(state="visible", timeout=10000)
+                if not page.evaluate(
+                    "() => Boolean(document.getElementById('fa-modal-secondary-drawer')?.open)"
+                ):
+                    secondary_summary.click()
                 page.locator("#fa-challenge-name-input").wait_for(state="visible", timeout=10000)
                 page.wait_for_timeout(120)
                 assert_modal_input(
