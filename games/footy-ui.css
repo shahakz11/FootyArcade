@@ -1944,7 +1944,7 @@ footer div:has(> .fa-social-link) {
 :root:not([data-theme=dark]) .bg-white\/5 {
   background: rgba(15, 23, 42, 0.04);
 }
-:root:not([data-theme=dark]) .bg-white\/10 {
+:root:not([data-theme=dark]) :is(.bg-white\/10, .hover\:bg-white\/10:hover) {
   background: rgba(15, 23, 42, 0.08);
 }
 :root:not([data-theme=dark]) :is(.border-white\/5, .border-white\/10) {
@@ -1953,7 +1953,10 @@ footer div:has(> .fa-social-link) {
 :root:not([data-theme=dark]) :is(.bg-black\/25, .bg-black\/30, .bg-black\/40) {
   background: rgba(15, 23, 42, 0.05);
 }
-:root:not([data-theme=dark]) .text-white:not(.bg-accent):not([class*=bg-emerald]):not([class*=bg-green]):not([class*=bg-red]) {
+:root:not([data-theme=dark]) .hover\:bg-black\/80:hover {
+  background: rgba(15, 23, 42, 0.12);
+}
+:root:not([data-theme=dark]) :is(.text-white, .hover\:text-white:hover):not(.bg-accent, .bg-error, [class*=bg-emerald], [class*=bg-green], [class*=bg-red]) {
   color: var(--fa-text-primary);
 }
 :root:not([data-theme=dark]) .bg-accent.text-black {
