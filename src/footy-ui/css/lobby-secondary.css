@@ -555,6 +555,20 @@ html[data-theme='dark'][data-contrast='high'] .fa-filter-chip-2p.is-active {
 }
 
 /* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
+div.fa-standings-stats {
+  width: 100%;
+  min-width: 0;
+}
+
+div.fa-standings-stats > div {
+  min-width: 0;
+}
+
+div.fa-standings-stats > div > span:last-child {
+  display: block;
+  overflow-wrap: break-word;
+}
+
 @media (max-width: 400px) {
   div.fa-standings-stats {
     display: grid;
