@@ -1817,6 +1817,21 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     f"{route}: #fa-modal-secondary-drawer must start collapsed by default",
                 )
 
+                # Wait for .fa-modal-card entrance animation (fa-modal-card-in: scale/translateY)
+                # to finish so sequential bounding_box() calls are not skewed across animation frames.
+                page.wait_for_function(
+                    """() => {
+                        const card = document.querySelector('#result-modal .fa-modal-card');
+                        if (!card) return false;
+                        const anims = typeof card.getAnimations === 'function' ? card.getAnimations() : [];
+                        return (
+                            anims.every((a) => a.playState !== 'running') &&
+                            getComputedStyle(card).transform === 'none'
+                        );
+                    }""",
+                    timeout=5000,
+                )
+
                 emoji_box = emoji_preview.bounding_box()
                 action_box = action_zone.bounding_box()
                 rarity_box = rarity_row.bounding_box()
