@@ -583,7 +583,7 @@
     'modal-GT556OKK.js',
     'onboarding-TKMKMX3A.js',
     'pwa-D6JNVMFW.js',
-    'settings-JTQO3U6M.js',
+    'settings-2VL2OI52.js',
     'share-R52UETW3.js',
     'shell-i18n-IV6B7W3G.js',
     'stats-KNUFYII6.js',
