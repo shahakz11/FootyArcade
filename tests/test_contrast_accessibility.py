@@ -5204,6 +5204,197 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 consent_ctx.close()
 
+    def test_modal_share_btn_cta_token_and_contrast_static(self):
+        """WCAG 2.2 SC 1.4.3: verify default light #modal-share-btn uses #047857 / var(--fa-cta-start, #047857) in source & compiled modal chunk and meets >=4.5:1 across all four themes (resting & hover)."""
+        css_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "modal-daily-progress.css")
+        with open(css_path, encoding="utf-8") as f:
+            modal_css = f.read()
+
+        default_block = re.search(
+            r"(?m)^\.fa-modal-share-actions\s*>\s*#modal-share-btn\s*\{([^}]+)\}",
+            modal_css,
+        )
+        self.assertIsNotNone(
+            default_block,
+            "Missing default .fa-modal-share-actions > #modal-share-btn rule in modal-daily-progress.css",
+        )
+        block_body = default_block.group(1)
+        self.assertRegex(
+            block_body,
+            r"background:\s*(?:var\(--fa-cta-start,\s*#047857\)|#047857)\s*!important",
+            "Default light #modal-share-btn must use var(--fa-cta-start, #047857) or #047857",
+        )
+        self.assertNotIn(
+            "#059669",
+            block_body,
+            "Default light #modal-share-btn must not regress to low-contrast #059669",
+        )
+
+        modal_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "modal-*.js"))
+        )
+        self.assertTrue(
+            modal_chunk_paths,
+            "Expected compiled lazy modal chunk under games/chunks/modal-*.js",
+        )
+        with open(modal_chunk_paths[0], encoding="utf-8") as f:
+            modal_chunk_js = f.read()
+        self.assertRegex(
+            modal_chunk_js,
+            r"\.fa-modal-share-actions>#modal-share-btn\{[^}]*background:(?:var\(--fa-cta-start,#047857\)|#047857)!important",
+            "Compiled games/chunks/modal-*.js must ship the compliant #modal-share-btn CTA token",
+        )
+
+        # Verify resting and hover (filter: brightness(1.06)) contrast across all four themes
+        theme_palettes = [
+            ("light", "#ffffff", "#047857"),
+            ("dark", "#022c22", "#10b981"),
+            ("light+high", "#ffffff", "#047857"),
+            ("dark+high", "#020617", "#34d399"),
+        ]
+        for label, fg_hex, bg_hex in theme_palettes:
+            fg_rgb = hex_to_rgb(fg_hex)
+            bg_rgb = hex_to_rgb(bg_hex)
+            rest_ratio = contrast_ratio(fg_rgb, bg_rgb)
+            self.assertGreaterEqual(
+                rest_ratio,
+                4.5,
+                f"[{label}] #modal-share-btn resting contrast {rest_ratio:.2f}:1 < 4.5:1",
+            )
+            hover_bg = tuple(min(255, round(c * 1.06)) for c in bg_rgb)
+            hover_fg = tuple(min(255, round(c * 1.06)) for c in fg_rgb)
+            hover_ratio = contrast_ratio(hover_fg, hover_bg)
+            self.assertGreaterEqual(
+                hover_ratio,
+                4.5,
+                f"[{label}] #modal-share-btn hover brightness(1.06) contrast {hover_ratio:.2f}:1 < 4.5:1",
+            )
+
+    def test_modal_share_btn_contrast_all_themes_playwright(self):
+        """WCAG 2.2 SC 1.4.3: Playwright + axe-core check that #modal-share-btn meets >=4.5:1 at rest and on hover across Light, Dark, Light HC, and Dark HC."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+        with open(axe_path, encoding="utf-8") as f:
+            axe_src = f.read()
+
+        expected_bgs = {
+            ("light", "normal"): (4, 120, 87),
+            ("dark", "normal"): (16, 185, 129),
+            ("light", "high"): (4, 120, 87),
+            ("dark", "high"): (52, 211, 153),
+        }
+
+        for (theme, contrast), expected_bg in expected_bgs.items():
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('footy_consent', 'accepted');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/top_transfers.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.setAttribute('data-theme', '{theme}');
+                        if ('{contrast}' === 'high') {{
+                            document.documentElement.setAttribute('data-contrast', 'high');
+                        }} else {{
+                            document.documentElement.removeAttribute('data-contrast');
+                        }}
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const main = document.querySelector('main');
+                        if (main) main.inert = false;
+                    }}"""
+                )
+                page.click("#give-up-btn")
+                confirm_btn = page.locator(
+                    "#fa-confirm-ok, #fa-confirm-yes, #confirm-modal-ok"
+                ).first
+                confirm_btn.wait_for(state="visible", timeout=5000)
+                confirm_btn.click()
+                page.locator("#modal-share-btn").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+
+                rest_styles = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('modal-share-btn');
+                        const cs = getComputedStyle(el);
+                        return { color: cs.color, bg: cs.backgroundColor, filter: cs.filter };
+                    }"""
+                )
+                fg_rgb = _parse_css_rgba(rest_styles["color"])[:3]
+                bg_rgb = _parse_css_rgba(rest_styles["bg"])[:3]
+                self.assertEqual(
+                    bg_rgb,
+                    expected_bg,
+                    f"[{theme}+{contrast}] unexpected #modal-share-btn background {bg_rgb}, expected {expected_bg}",
+                )
+                rest_ratio = contrast_ratio(fg_rgb, bg_rgb)
+                self.assertGreaterEqual(
+                    rest_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] #modal-share-btn resting contrast {rest_ratio:.2f}:1 < 4.5:1",
+                )
+
+                # Verify hover state contrast including CSS filter: brightness(...)
+                page.hover("#modal-share-btn")
+                page.wait_for_timeout(120)
+                hover_styles = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('modal-share-btn');
+                        const cs = getComputedStyle(el);
+                        return { color: cs.color, bg: cs.backgroundColor, filter: cs.filter };
+                    }"""
+                )
+                h_fg = _parse_css_rgba(hover_styles["color"])[:3]
+                h_bg = _parse_css_rgba(hover_styles["bg"])[:3]
+                m_bright = re.search(r"brightness\(([\d.]+)\)", hover_styles["filter"] or "")
+                if m_bright:
+                    factor = float(m_bright.group(1))
+                    h_fg = tuple(min(255, round(c * factor)) for c in h_fg)
+                    h_bg = tuple(min(255, round(c * factor)) for c in h_bg)
+                hover_ratio = contrast_ratio(h_fg, h_bg)
+                self.assertGreaterEqual(
+                    hover_ratio,
+                    4.5,
+                    f"[{theme}+{contrast}] #modal-share-btn hover contrast {hover_ratio:.2f}:1 < 4.5:1 "
+                    f"(filter={hover_styles['filter']!r})",
+                )
+
+                # Verify axe-core color-contrast passes on #modal-share-btn
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('#modal-share-btn', {
+                            runOnly: { type: 'rule', values: ['color-contrast'] }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations,
+                    [],
+                    f"[{theme}+{contrast}] axe color-contrast violations on #modal-share-btn: {violations}",
+                )
+                guard.assert_no_errors(
+                    f"/games/top_transfers.html #modal-share-btn ({theme}+{contrast})"
+                )
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
