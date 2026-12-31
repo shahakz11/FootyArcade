@@ -5827,6 +5827,18 @@
     );
   }
 
+  const MAX_INFLIGHT_KEEPALIVE_BYTES = 60000;
+  let inflightKeepaliveBytes = 0;
+
+  function estimateUtf8Bytes(str) {
+    if (typeof TextEncoder === 'function') {
+      try {
+        return new TextEncoder().encode(str).length;
+      } catch (_) {}
+    }
+    return String(str || '').length * 2;
+  }
+
   function dispatchBatchPayload(chunkEvents, useBeacon) {
     const serializedPayload = serializeBatchEnvelope(chunkEvents);
     const replayItems = [],
@@ -5846,22 +5858,36 @@
     } else if (typeof fetch !== 'function') {
       p = Promise.resolve(false);
     } else {
+      const payloadBytes = estimateUtf8Bytes(serializedPayload);
+      const canUseKeepalive =
+        payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES &&
+        inflightKeepaliveBytes + payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES;
+      if (canUseKeepalive) inflightKeepaliveBytes += payloadBytes;
       const ac = safeTry(() => new AbortController()),
         t = ac && setTimeout(() => safeTry(() => ac.abort()), 10000);
       t?.unref?.();
+      const releaseKeepalive = () => {
+        if (canUseKeepalive) {
+          inflightKeepaliveBytes = Math.max(0, inflightKeepaliveBytes - payloadBytes);
+        }
+      };
       try {
         p = fetch(FEEDBACK_WEBHOOK_URL, {
           method: 'POST',
           mode: 'cors',
-          keepalive: true,
+          ...(canUseKeepalive && { keepalive: true }),
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: serializedPayload,
           ...(ac && { signal: ac.signal }),
         })
           .then(validateBatchResponse)
           .then(onResult, onErr)
-          .finally(() => t && clearTimeout(t));
+          .finally(() => {
+            releaseKeepalive();
+            if (t) clearTimeout(t);
+          });
       } catch (err) {
+        releaseKeepalive();
         if (t) clearTimeout(t);
         p = Promise.resolve(onErr(err));
       }
@@ -17511,15 +17537,24 @@
     return clean;
   }
 
+  function getSafeLocalStorage() {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function exportBackupPayload() {
     const keys = {};
-    if (typeof localStorage !== 'undefined') {
+    const ls = getSafeLocalStorage();
+    if (ls) {
       const candidates = new Set([...ALLOWED_STATIC_KEYS]);
       for (const id of ALLOWED_GAME_IDS) candidates.add(`footy_v2_${id}`);
       try {
-        if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
+        if (typeof ls.length === 'number' && typeof ls.key === 'function') {
+          for (let i = 0; i < ls.length; i++) {
+            const k = ls.key(i);
             if (isAllowedBackupKey(k)) candidates.add(k);
           }
         }
@@ -17528,7 +17563,7 @@
       for (const key of Array.from(candidates).sort()) {
         if (!isAllowedBackupKey(key)) continue;
         try {
-          const raw = localStorage.getItem(key);
+          const raw = ls.getItem(key);
           if (!raw) continue;
           if (key === _BACKUP_LEADERBOARD_NICKNAME_KEY) {
             const cleanNick = sanitizeBackupNickname(raw, { truncate: true });
@@ -17936,7 +17971,8 @@
     const mode = opts.mode === 'replace' ? 'replace' : 'merge';
     const validation = parseAndValidateBackup(rawInput);
     if (!validation.ok) return validation;
-    if (typeof localStorage === 'undefined') {
+    const ls = getSafeLocalStorage();
+    if (!ls) {
       return { ok: false, code: 'storage_unavailable', error: 'Browser storage is unavailable.' };
     }
 

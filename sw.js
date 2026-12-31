@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v216';
+const CACHE_NAME = 'playmaker-v217';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -20,22 +20,22 @@ const PRECACHE_ASSETS = [
   './pt/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=216',
-  './games/footy-ui.min.css?v=216',
-  './games/fonts/material-symbols-outlined.woff2?v=216',
-  './games/footy-i18n-shell.en.min.js?v=216',
-  './games/footy-i18n-shell.es.min.js?v=216',
-  './games/footy-i18n-shell.pt.min.js?v=216',
-  './games/footy-shell.min.js?v=216',
-  './games/footy-ui.min.js?v=216',
-  './games/chunks/chunk-A2KVTVIK.js',
-  './games/chunks/chunk-JGG3M6AW.js',
+  './games/tailwind.min.css?v=217',
+  './games/footy-ui.min.css?v=217',
+  './games/fonts/material-symbols-outlined.woff2?v=217',
+  './games/footy-i18n-shell.en.min.js?v=217',
+  './games/footy-i18n-shell.es.min.js?v=217',
+  './games/footy-i18n-shell.pt.min.js?v=217',
+  './games/footy-shell.min.js?v=217',
+  './games/footy-ui.min.js?v=217',
+  './games/chunks/chunk-5YK6LY2S.js',
+  './games/chunks/chunk-LSLQ3JEI.js',
+  './games/chunks/chunk-NOQQFW46.js',
   './games/chunks/chunk-W6CXWXHT.js',
-  './games/chunks/chunk-ZUE6FEVU.js',
-  './games/chunks/delegated-analytics-737WGSGZ.js',
-  './games/chunks/header-overflow-K3CTKW4Y.js',
-  './games/footy-lobby.min.js?v=216',
-  './games/footy-sfx.min.js?v=216',
+  './games/chunks/delegated-analytics-A44YGR5X.js',
+  './games/chunks/header-overflow-GAL5C5VA.js',
+  './games/footy-lobby.min.js?v=217',
+  './games/footy-sfx.min.js?v=217',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set([
   './offline.html',
@@ -56,6 +56,10 @@ function trackCacheWrite(event, promise) {
     event.waitUntil(promise.catch(() => {}));
   }
   return promise;
+}
+
+function isCacheableResponse(response) {
+  return Boolean(response && response.status === 200 && !response.redirected);
 }
 
 self.addEventListener('install', (event) => {
@@ -766,7 +770,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (isCacheableResponse(response)) {
             const responseClone = response.clone();
             trackCacheWrite(
               event,
@@ -820,7 +824,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (isCacheableResponse(networkResponse)) {
             const responseClone = networkResponse.clone();
             trackCacheWrite(
               event,
@@ -861,7 +865,7 @@ self.addEventListener('fetch', (event) => {
         return cache.match(canonicalSwrKey).then((cachedResponse) => {
           const networkFetch = fetch(request)
             .then((networkResponse) => {
-              if (networkResponse && networkResponse.status === 200) {
+              if (isCacheableResponse(networkResponse)) {
                 trackCacheWrite(event, cache.put(canonicalSwrKey, networkResponse.clone()));
               }
               return networkResponse;
@@ -909,7 +913,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (isCacheableResponse(response)) {
             const responseClone = response.clone();
             trackCacheWrite(
               event,
@@ -973,7 +977,7 @@ self.addEventListener('fetch', (event) => {
             // Fetch in background to revalidate non-immutable, unversioned static assets and unversioned league packs
             const bgRevalidate = fetch(request)
               .then((networkResponse) => {
-                if (networkResponse && networkResponse.status === 200) {
+                if (isCacheableResponse(networkResponse)) {
                   return caches
                     .open(CACHE_NAME)
                     .then((cache) => cache.put(request, networkResponse));
@@ -989,7 +993,7 @@ self.addEventListener('fetch', (event) => {
 
         return fetch(request)
           .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
+            if (isCacheableResponse(networkResponse)) {
               const responseClone = networkResponse.clone();
               const canonicalClone =
                 canonicalSeedKey && request.url !== canonicalSeedKey

@@ -557,6 +557,18 @@ async function validateBatchResponse(res) {
   );
 }
 
+const MAX_INFLIGHT_KEEPALIVE_BYTES = 60000;
+let inflightKeepaliveBytes = 0;
+
+function estimateUtf8Bytes(str) {
+  if (typeof TextEncoder === 'function') {
+    try {
+      return new TextEncoder().encode(str).length;
+    } catch (_) {}
+  }
+  return String(str || '').length * 2;
+}
+
 function dispatchBatchPayload(chunkEvents, useBeacon) {
   const serializedPayload = serializeBatchEnvelope(chunkEvents);
   const replayItems = [],
@@ -576,22 +588,36 @@ function dispatchBatchPayload(chunkEvents, useBeacon) {
   } else if (typeof fetch !== 'function') {
     p = Promise.resolve(false);
   } else {
+    const payloadBytes = estimateUtf8Bytes(serializedPayload);
+    const canUseKeepalive =
+      payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES &&
+      inflightKeepaliveBytes + payloadBytes <= MAX_INFLIGHT_KEEPALIVE_BYTES;
+    if (canUseKeepalive) inflightKeepaliveBytes += payloadBytes;
     const ac = safeTry(() => new AbortController()),
       t = ac && setTimeout(() => safeTry(() => ac.abort()), 10000);
     t?.unref?.();
+    const releaseKeepalive = () => {
+      if (canUseKeepalive) {
+        inflightKeepaliveBytes = Math.max(0, inflightKeepaliveBytes - payloadBytes);
+      }
+    };
     try {
       p = fetch(FEEDBACK_WEBHOOK_URL, {
         method: 'POST',
         mode: 'cors',
-        keepalive: true,
+        ...(canUseKeepalive && { keepalive: true }),
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: serializedPayload,
         ...(ac && { signal: ac.signal }),
       })
         .then(validateBatchResponse)
         .then(onResult, onErr)
-        .finally(() => t && clearTimeout(t));
+        .finally(() => {
+          releaseKeepalive();
+          if (t) clearTimeout(t);
+        });
     } catch (err) {
+      releaseKeepalive();
       if (t) clearTimeout(t);
       p = Promise.resolve(onErr(err));
     }
