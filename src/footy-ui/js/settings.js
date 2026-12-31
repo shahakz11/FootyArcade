@@ -80,6 +80,10 @@ const _SETTINGS_ICON_COPY = 'M8 8h12v12H8zM4 16V4h12';
 const _SETTINGS_ICON_DOWNLOAD = 'M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
 const _SETTINGS_ICON_UPLOAD = 'M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
 const _SETTINGS_ICON_CHECK = 'M20 6 9 17l-5-5';
+const _SETTINGS_ICON_CLOUD_SAVE =
+  'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9ZM12 12v6m-2.5-2.5L12 18l2.5-2.5';
+const _SETTINGS_ICON_CLOUD_CHECK =
+  'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Zm-8-5 2 2 4-4';
 let _cleanupSettingsListeners = null;
 
 function _ensureSettingsModal() {
@@ -272,6 +276,68 @@ export function openSettingsModal(triggerEl, opts = {}) {
     installed
       ? `<span id="fa-settings-install-status" class="fa-settings-installed-badge" role="status">${faIconSvg(_SETTINGS_ICON_CHECK, 14, 'shrink-0')}<span>${esc(installedBadgeLabel)}</span></span>`
       : `<button type="button" id="fa-settings-install-btn" class="fa-reminder-btn fa-reminder-btn--primary fa-settings-install-btn" aria-labelledby="fa-setting-install-label" aria-describedby="fa-setting-install-desc">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(installAppBtnLabel)}</span></button>`;
+
+  const lobbyApi =
+    typeof window !== 'undefined' &&
+    window.FootyLobby &&
+    typeof window.FootyLobby.triggerOfflinePackSave === 'function'
+      ? window.FootyLobby
+      : null;
+  const offlinePackTitle = pick(
+    'Offline Daily Pack',
+    'Pack Diario Offline',
+    'Pacote Diário Offline'
+  );
+  const resolveOfflinePackMeta = (rawState) => {
+    const status =
+      rawState?.status === 'ready' || rawState?.status === 'saving' ? rawState.status : 'save';
+    const ready = status === 'ready';
+    const saving = status === 'saving';
+    const fallbackBtnLabel = ready
+      ? pick('Offline Ready', 'Listo Offline', 'Pronto Offline')
+      : saving
+        ? pick('Saving...', 'Guardando...', 'Salvando...')
+        : pick('Save Offline', 'Guardar Offline', 'Salvar Offline');
+    const btnLabel =
+      typeof rawState?.label === 'string' && rawState.label.trim()
+        ? rawState.label.trim()
+        : fallbackBtnLabel;
+    const desc = ready
+      ? pick(
+          "Today's puzzles are saved for offline play.",
+          'Los retos de hoy están guardados para jugar sin conexión.',
+          'Os desafios de hoje estão salvos para jogar offline.'
+        )
+      : saving
+        ? pick(
+            "Caching today's daily puzzles for offline play...",
+            'Guardando los retos de hoy para jugar sin conexión...',
+            'Salvando os desafios de hoje para jogar offline...'
+          )
+        : pick(
+            "Save today's puzzles to play without a connection.",
+            'Guarda los retos de hoy para jugar sin conexión.',
+            'Salve os desafios de hoje para jogar sem conexão.'
+          );
+    return { status, ready, saving, btnLabel, desc };
+  };
+  const renderOfflineBtnInner = (meta) =>
+    `${faIconSvg(meta.ready ? _SETTINGS_ICON_CLOUD_CHECK : _SETTINGS_ICON_CLOUD_SAVE, 15, 'shrink-0')}<span>${esc(meta.btnLabel)}</span>`;
+  const initialOfflineMeta = lobbyApi
+    ? resolveOfflinePackMeta(
+        typeof lobbyApi.getOfflinePackState === 'function'
+          ? lobbyApi.getOfflinePackState(lang)
+          : null
+      )
+    : null;
+  const offlinePackRowHtml = initialOfflineMeta
+    ? `<div id="fa-settings-offline-row" class="fa-settings-row fa-settings-offline-row" data-offline-state="${initialOfflineMeta.status}"><div class="fa-settings-copy">` +
+      `<span id="fa-setting-offline-label" class="fa-settings-row-label">${esc(offlinePackTitle)}</span>` +
+      `<span id="fa-setting-offline-desc" class="fa-settings-row-desc">${esc(initialOfflineMeta.desc)}</span>` +
+      `</div><div id="fa-settings-offline-control" class="fa-settings-offline-control">` +
+      `<button type="button" id="fa-settings-offline-btn" class="fa-reminder-btn ${initialOfflineMeta.ready ? 'is-ready' : 'fa-reminder-btn--primary'} fa-settings-offline-btn" data-offline-state="${initialOfflineMeta.status}" aria-live="polite" aria-busy="${initialOfflineMeta.saving ? 'true' : 'false'}" aria-labelledby="fa-setting-offline-label" aria-describedby="fa-setting-offline-desc"${initialOfflineMeta.saving ? ' disabled=""' : ''}>${renderOfflineBtnInner(initialOfflineMeta)}</button>` +
+      `</div></div>`
+    : '';
 
   const formatActiveReminderBadge = (time) =>
     pick(`Active · ${time}`, `Activo · ${time}`, `Ativo · ${time}`);
@@ -499,6 +565,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     `<span id="fa-setting-install-label" class="fa-settings-row-label">${esc(installAppLabel)}</span>` +
     `<span id="fa-setting-install-desc" class="fa-settings-row-desc">${esc(installAppDesc)}</span>` +
     `</div><div id="fa-settings-install-control" class="fa-settings-install-control">${renderInstallControl(isInstalled)}</div></div>` +
+    offlinePackRowHtml +
     `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
     `<div class="fa-settings-section-head">` +
     `<h3 class="fa-settings-section-title">${esc(_sKey('rem_sub', 'DAILY REMINDERS'))}</h3>` +
@@ -579,15 +646,80 @@ export function openSettingsModal(triggerEl, opts = {}) {
       });
   });
 
+  const offlineRowEl = modal.querySelector('#fa-settings-offline-row');
+  const offlineDescEl = modal.querySelector('#fa-setting-offline-desc');
+  const offlineBtnEl = modal.querySelector('#fa-settings-offline-btn');
+  const syncOfflineRowDom = (rawState, announce) => {
+    if (!offlineRowEl && !offlineBtnEl) return;
+    const meta = resolveOfflinePackMeta(rawState);
+    offlineRowEl?.setAttribute?.('data-offline-state', meta.status);
+    if (offlineDescEl) {
+      offlineDescEl.textContent = meta.desc;
+    }
+    if (offlineBtnEl) {
+      offlineBtnEl.className = `fa-reminder-btn ${meta.ready ? 'is-ready' : 'fa-reminder-btn--primary'} fa-settings-offline-btn`;
+      offlineBtnEl.setAttribute('data-offline-state', meta.status);
+      offlineBtnEl.setAttribute('aria-busy', meta.saving ? 'true' : 'false');
+      offlineBtnEl.disabled = meta.saving;
+      if (meta.saving) {
+        offlineBtnEl.setAttribute('disabled', '');
+      } else {
+        offlineBtnEl.removeAttribute('disabled');
+      }
+      offlineBtnEl.innerHTML = renderOfflineBtnInner(meta);
+    }
+    if (announce && meta.ready) {
+      FootyAnnouncer.announce(meta.desc, 'polite');
+    }
+  };
+
+  offlineBtnEl?.addEventListener('click', () => {
+    if (!lobbyApi) return;
+    const current =
+      typeof lobbyApi.getOfflinePackState === 'function'
+        ? lobbyApi.getOfflinePackState(lang)
+        : null;
+    if (current?.status === 'saving' || current?.status === 'ready') {
+      syncOfflineRowDom(current, false);
+      return;
+    }
+    const triggered = lobbyApi.triggerOfflinePackSave({ lang, surface: 'settings_modal' });
+    if (typeof lobbyApi.getOfflinePackState === 'function') {
+      syncOfflineRowDom(lobbyApi.getOfflinePackState(lang), false);
+    }
+    if (!triggered) {
+      const msg =
+        typeof lobbyApi.getOfflinePackErrorToast === 'function'
+          ? lobbyApi.getOfflinePackErrorToast(lang)
+          : pick(
+              "Couldn't save offline. Please try again.",
+              'No se pudo guardar sin conexión. Inténtalo de nuevo.',
+              'Não foi possível salvar offline. Tente novamente.'
+            );
+      window.FootyUI?.toast?.(msg, 'error');
+      FootyAnnouncer.announce(msg, 'polite');
+    }
+  });
+
   if (typeof _cleanupSettingsListeners === 'function') {
     _cleanupSettingsListeners();
     _cleanupSettingsListeners = null;
   }
   const onAppInstalledLive = () => syncInstallRowToInstalled(true);
+  const onOfflinePackStateLive = (ev) => {
+    const nextState =
+      ev?.detail ||
+      (typeof lobbyApi?.getOfflinePackState === 'function'
+        ? lobbyApi.getOfflinePackState(lang)
+        : null);
+    syncOfflineRowDom(nextState, true);
+  };
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('appinstalled', onAppInstalledLive);
+    window.addEventListener('fa-offline-pack-state', onOfflinePackStateLive);
     _cleanupSettingsListeners = () => {
       window.removeEventListener?.('appinstalled', onAppInstalledLive);
+      window.removeEventListener?.('fa-offline-pack-state', onOfflinePackStateLive);
     };
   }
 
