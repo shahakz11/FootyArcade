@@ -128,6 +128,7 @@ const KNOWN_PARKED_DOMAINS = [
   'marcadorint.com',
   'cartolafcdicas.com',
 ];
+const RETIRED_CURATED_DOMAINS = ['breakingthelines.com', 'thesetpieces.com'];
 const KNOWN_HARD_BOUNCED_EMAILS = [
   'show@stak.london',
   'arseblog@arseblog.com',
@@ -288,6 +289,31 @@ const COMPANY_TAGLINE_BUZZWORD_REGEX =
   /\b(?:news|scores|results|fixtures|transfers|live|breaking|official|opinion|betting|odds|watch|stream|streaming|noticias|resultados|directo|fichajes|en\s+vivo|apuestas)\b/gi;
 
 /**
+ * Returns true if domain matches a known parked domain or retired dead curated domain.
+ */
+function isKnownParkedOrRetiredDomain_(domain) {
+  const normalized = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./i, '')
+    .replace(/\.+$/, '');
+  if (!normalized) return false;
+  for (let i = 0; i < KNOWN_PARKED_DOMAINS.length; i++) {
+    const parked = KNOWN_PARKED_DOMAINS[i];
+    if (normalized === parked || normalized.endsWith('.' + parked)) {
+      return true;
+    }
+  }
+  for (let i = 0; i < RETIRED_CURATED_DOMAINS.length; i++) {
+    const retired = RETIRED_CURATED_DOMAINS[i];
+    if (normalized === retired || normalized.endsWith('.' + retired)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Returns true if domain matches a blocked direct football trivia competitor or governing union.
  */
 function isBlockedProspectDomain(domain) {
@@ -356,6 +382,30 @@ function hasStaleOutreachHubCopy_(subject, body) {
     STALE_OUTREACH_HUB_COPY_REGEX.test(String(subject || '')) ||
     STALE_OUTREACH_HUB_COPY_REGEX.test(String(body || ''))
   );
+}
+
+const PLAYMAKER_URL_IN_TEXT_REGEX = /https?:\/\/(?:www\.)?playmaker\.best[^\s"'<>)]*/gi;
+const LEGACY_UTM_MEDIUM_PARAM_REGEX = /([?&])utm_medium=outreach_email(?=[&#.,;)]|$)/gi;
+
+function hasLegacyOutreachUtmMedium_(body) {
+  const text = String(body || '');
+  const urls = text.match(PLAYMAKER_URL_IN_TEXT_REGEX);
+  if (!urls) return false;
+  for (let i = 0; i < urls.length; i++) {
+    LEGACY_UTM_MEDIUM_PARAM_REGEX.lastIndex = 0;
+    if (LEGACY_UTM_MEDIUM_PARAM_REGEX.test(urls[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function rewriteLegacyOutreachUtmMedium_(body) {
+  const text = String(body || '');
+  return text.replace(PLAYMAKER_URL_IN_TEXT_REGEX, (url) => {
+    LEGACY_UTM_MEDIUM_PARAM_REGEX.lastIndex = 0;
+    return url.replace(LEGACY_UTM_MEDIUM_PARAM_REGEX, '$1utm_medium=' + OUTREACH_UTM_MEDIUM);
+  });
 }
 
 /**
@@ -4790,7 +4840,7 @@ function prospectAndAddDomain(rawDomain, langOrIsSpanish, startTimeMs) {
   const lang = resolveOutreachLanguage_(langOrIsSpanish);
   const domain = validateAndNormalizeDomain(rawDomain);
 
-  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+  if (isKnownParkedOrRetiredDomain_(domain)) {
     return { success: false, parked: true, domain: domain };
   }
   if (isBlockedProspectDomain(domain)) {
@@ -9669,7 +9719,7 @@ function isBlockedPrimaryEmail(email) {
   const localPart = clean.slice(0, atIdx);
   const domain = clean.slice(atIdx + 1);
   if (BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1) return true;
-  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) return true;
+  if (isKnownParkedOrRetiredDomain_(domain)) return true;
   return !isValidProspectEmail(clean);
 }
 
@@ -9842,7 +9892,7 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         continue;
       }
 
-      if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+      if (item.parked === true || isKnownParkedOrRetiredDomain_(domain)) {
         summary.rejectedInvalid++;
         summary.details.push({ domain: domain, status: 'rejected_parked' });
         continue;
@@ -13830,6 +13880,22 @@ function isCleanupOffTopicDomain_(domain) {
   return false;
 }
 
+function findBlockedCleanupDomainMatch_(domain, brandDomain) {
+  const candidates = [];
+  if (domain) candidates.push(domain);
+  if (brandDomain && brandDomain !== domain) candidates.push(brandDomain);
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    if (isCleanupOffTopicDomain_(candidate)) {
+      return { domain: candidate, reason: 'off_topic_domain' };
+    }
+    if (isBlockedProspectDomain(candidate) || isKnownParkedOrRetiredDomain_(candidate)) {
+      return { domain: candidate, reason: 'blocked_competitor_or_institution' };
+    }
+  }
+  return null;
+}
+
 function fallbackUrlHasDedicatedContactOrSocial_(fallbackUrl, fallbackChannel) {
   const rawUrl = String(fallbackUrl || '').trim();
   const rawChannel = String(fallbackChannel || '').trim();
@@ -13965,22 +14031,15 @@ function cleanupDirtyProspectRows(options) {
 
         const domain = extractDomainForAttributionSlug_(email, fallbackUrl);
         const brandDomain = extractNonFreemailBrandDomain_(email, fallbackUrl);
-        if (
-          domain &&
-          (isBlockedProspectDomain(domain) ||
-            KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1 ||
-            isCleanupOffTopicDomain_(domain))
-        ) {
-          const reason = isCleanupOffTopicDomain_(domain)
-            ? 'off_topic_domain'
-            : 'blocked_competitor_or_institution';
+        const blockedMatch = findBlockedCleanupDomainMatch_(domain, brandDomain);
+        if (blockedMatch) {
           report.removed.push({
             tab: tabName,
             rowIndex: rowIndex,
             status: status,
-            domain: domain,
+            domain: blockedMatch.domain,
             company: company.replace(/\s+/g, ' ').trim(),
-            reason: reason,
+            reason: blockedMatch.reason,
           });
           rowsToDelete.push(rowIndex);
           continue;
@@ -14115,7 +14174,13 @@ function cleanupDirtyProspectRows(options) {
           continue;
         }
 
-        if (status === 'READY' && hasStaleOutreachHubCopy_(subject, body)) {
+        const hasStaleHubCopy = hasStaleOutreachHubCopy_(subject, body);
+        const hasLegacyUtm = hasLegacyOutreachUtmMedium_(body);
+
+        if (
+          (status === 'READY' && hasStaleHubCopy) ||
+          (status === 'PENDING_REVIEW' && hasStaleHubCopy && hasLegacyUtm)
+        ) {
           const cleanCompany = company.trim();
           const category = resolveCategoryFromKey(
             '',
@@ -14129,9 +14194,12 @@ function cleanupDirtyProspectRows(options) {
             categoryKey: category.key,
             language: tabLang,
           });
-          const updatedNotes = notes
-            ? notes + ' | Refreshed stale hub copy (hygiene cleanup)'
+          const noteSuffix = hasLegacyUtm
+            ? 'Refreshed stale hub copy & standardized utm_medium to ' +
+              OUTREACH_UTM_MEDIUM +
+              ' (hygiene cleanup)'
             : 'Refreshed stale hub copy (hygiene cleanup)';
+          const updatedNotes = notes ? notes + ' | ' + noteSuffix : noteSuffix;
 
           report.repaired.push({
             tab: tabName,
@@ -14152,6 +14220,34 @@ function cleanupDirtyProspectRows(options) {
             );
           }
           continue;
+        }
+
+        if ((status === 'READY' || status === 'PENDING_REVIEW') && hasLegacyUtm) {
+          const updatedBody = rewriteLegacyOutreachUtmMedium_(body);
+          if (updatedBody !== body) {
+            const noteSuffix =
+              'Standardized utm_medium to ' + OUTREACH_UTM_MEDIUM + ' (hygiene cleanup)';
+            const updatedNotes = notes ? notes + ' | ' + noteSuffix : noteSuffix;
+
+            report.repaired.push({
+              tab: tabName,
+              rowIndex: rowIndex,
+              status: status,
+              domain: brandDomain || domain,
+              oldCompany: company,
+              newCompany: company.trim(),
+              newSubject: subject,
+              reason: 'legacy_utm_medium',
+            });
+
+            if (!dryRun) {
+              pendingCellUpdates.push(
+                { rowIndex: rowIndex, col: colBody, value: sanitizeCellValue(updatedBody) },
+                { rowIndex: rowIndex, col: colNotes, value: sanitizeCellValue(updatedNotes) }
+              );
+            }
+            continue;
+          }
         }
 
         report.unchanged++;
