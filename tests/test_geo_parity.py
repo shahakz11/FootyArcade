@@ -21,6 +21,7 @@ Validates:
 import csv
 import glob
 import html as html_lib
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -3544,6 +3545,144 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             game_page_count,
             288,
             f"Expected 288 EN/ES/PT canonical and archive game pages, checked {game_page_count}",
+        )
+
+    def test_homepage_scroll_regions_and_static_ci_guardrail(self):
+        """EN/ES/PT homepages, fetch_daily.py, and render_homepage_overview_table enforce accessible .fa-scroll-region wrappers."""
+
+        class _HomepageScrollParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.heading_ids = []
+                self.overflow_wrappers = []
+                self.lb_preview_wraps = []
+
+            def handle_starttag(self, tag, attrs):
+                attr_map = dict(attrs)
+                if tag in ("h1", "h2", "h3") and attr_map.get("id"):
+                    self.heading_ids.append(attr_map["id"])
+                if tag == "div":
+                    classes = attr_map.get("class", "").split()
+                    if "overflow-x-auto" in classes:
+                        self.overflow_wrappers.append((classes, attr_map))
+                    if attr_map.get("id") == "fa-lb-preview-table-wrap":
+                        self.lb_preview_wraps.append((classes, attr_map))
+
+        # 1. Shared helper contract in scripts/build_geo_surfaces.py
+        default_wrap = build_geo_surfaces.render_scrollable_table_wrapper(
+            "        <table></table>", "quick-facts-heading"
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="quick-facts-heading">',
+            default_wrap,
+        )
+        extra_wrap = build_geo_surfaces.render_scrollable_table_wrapper(
+            "        <table></table>",
+            "game-modes-overview-heading",
+            extra_classes="glass-card rounded-2xl",
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region glass-card rounded-2xl" tabindex="0" role="region" aria-labelledby="game-modes-overview-heading">',
+            extra_wrap,
+        )
+
+        # 2. Shared CSS focus-visible & forced-colors styles
+        css = open(os.path.join(ROOT_DIR, "games", "footy-ui.css"), encoding="utf-8").read()
+        self.assertIn(".fa-scroll-region:focus-visible", css)
+        self.assertRegex(
+            css,
+            r"@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{[^}]*\.fa-scroll-region:focus-visible",
+        )
+
+        # 3. render_homepage_overview_table generator output for EN, ES, PT
+        games = build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
+        for lang in ("en", "es", "pt"):
+            rendered = build_geo_surfaces.render_homepage_overview_table(games, lang=lang)
+            parser = _HomepageScrollParser()
+            parser.feed(rendered)
+            self.assertEqual(
+                len(parser.overflow_wrappers),
+                1,
+                f"render_homepage_overview_table(lang={lang}) expected 1 overflow-x-auto wrapper",
+            )
+            classes, attrs = parser.overflow_wrappers[0]
+            self.assertIn("fa-scroll-region", classes)
+            self.assertEqual(attrs.get("tabindex"), "0")
+            self.assertEqual(attrs.get("role"), "region")
+            self.assertEqual(attrs.get("aria-labelledby"), "game-modes-overview-heading")
+            self.assertIn("game-modes-overview-heading", parser.heading_ids)
+
+        # 4. EN, ES, and PT homepages contain zero bare overflow-x-auto or unlabeled leaderboard wrappers
+        for rel_path in (
+            "index.html",
+            os.path.join("es", "index.html"),
+            os.path.join("pt", "index.html"),
+        ):
+            html = open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8").read()
+            parser = _HomepageScrollParser()
+            parser.feed(html)
+
+            self.assertGreaterEqual(
+                len(parser.overflow_wrappers),
+                1,
+                f"{rel_path} expected at least 1 overflow-x-auto table wrapper",
+            )
+            for classes, attrs in parser.overflow_wrappers:
+                self.assertIn(
+                    "fa-scroll-region",
+                    classes,
+                    f"{rel_path} overflow-x-auto wrapper missing fa-scroll-region class",
+                )
+                self.assertEqual(
+                    attrs.get("tabindex"),
+                    "0",
+                    f"{rel_path} overflow-x-auto wrapper missing tabindex='0'",
+                )
+                self.assertEqual(
+                    attrs.get("role"),
+                    "region",
+                    f"{rel_path} overflow-x-auto wrapper missing role='region'",
+                )
+                labelled_by = attrs.get("aria-labelledby")
+                self.assertTrue(
+                    labelled_by,
+                    f"{rel_path} overflow-x-auto wrapper missing aria-labelledby",
+                )
+                self.assertIn(
+                    labelled_by,
+                    parser.heading_ids,
+                    f"{rel_path} aria-labelledby='{labelled_by}' does not match any heading id ({parser.heading_ids})",
+                )
+
+            self.assertEqual(
+                len(parser.lb_preview_wraps),
+                1,
+                f"{rel_path} expected 1 #fa-lb-preview-table-wrap container",
+            )
+            lb_classes, lb_attrs = parser.lb_preview_wraps[0]
+            self.assertIn("fa-lb-table-wrap", lb_classes)
+            self.assertIn("fa-scroll-region", lb_classes)
+            self.assertEqual(lb_attrs.get("tabindex"), "0")
+            self.assertEqual(lb_attrs.get("role"), "region")
+            self.assertEqual(lb_attrs.get("aria-labelledby"), "fa-lb-title")
+            self.assertIn("fa-lb-title", parser.heading_ids)
+
+        # 5. fetch_daily.py PT homepage generator template parity
+        fetch_src = open(os.path.join(ROOT_DIR, "fetch_daily.py"), encoding="utf-8").read()
+        lb_match = re.search(r'<div\b[^>]*id="fa-lb-preview-table-wrap"[^>]*>', fetch_src)
+        self.assertIsNotNone(lb_match, "fetch_daily.py missing #fa-lb-preview-table-wrap template")
+        lb_tag = lb_match.group(0)
+        self.assertIn("fa-scroll-region", lb_tag)
+        self.assertIn('tabindex="0"', lb_tag)
+        self.assertIn('role="region"', lb_tag)
+        self.assertIn('aria-labelledby="fa-lb-title"', lb_tag)
+        bare_overflow_table_re = re.compile(
+            r"<div\b(?![^>]*fa-scroll-region)[^>]*\boverflow-x-auto\b[^>]*>\s*<table\b",
+            flags=re.IGNORECASE,
+        )
+        self.assertIsNone(
+            bare_overflow_table_re.search(fetch_src),
+            "fetch_daily.py contains bare overflow-x-auto table wrapper without fa-scroll-region",
         )
 
 
