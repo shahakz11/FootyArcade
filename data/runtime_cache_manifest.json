@@ -60,8 +60,8 @@
     "games/footy-engine-kit.min.js": "f4a8774ab4f16f9c",
     "games/footy-top10-engine.min.js": "7c24979d5ab3293b",
     "games/footy-scorecard-image.min.js": "13748f3aaf2ae1e7",
-    "games/footy-pass-and-play.min.js": "0e6c1565151294b4",
+    "games/footy-pass-and-play.min.js": "afcfccbd9b758b04",
     "games/footy-sfx.min.js": "6f1529d3e05bde89"
   },
-  "runtimeFingerprint": "689f08d52c3050a0"
+  "runtimeFingerprint": "bd259b188751ad90"
 }

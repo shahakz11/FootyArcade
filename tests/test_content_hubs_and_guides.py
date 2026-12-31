@@ -1009,6 +1009,116 @@ class TestContentHubsAndGuides(unittest.TestCase):
             total_wrappers, 28, f"Expected 28 league hub table wrappers, verified {total_wrappers}"
         )
 
+    def test_conmebol_hub_tables_have_accessible_scroll_region_wrappers(self):
+        from scripts import build_content_hubs
+
+        default_wrap = build_content_hubs.render_scrollable_table_wrapper(
+            "<table></table>", "conmebol-top-transfers-heading"
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="conmebol-top-transfers-heading">',
+            default_wrap,
+        )
+        whitespace_wrap = build_content_hubs.render_scrollable_table_wrapper(
+            "<table></table>", "conmebol-top-transfers-heading", extra_classes="   "
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="conmebol-top-transfers-heading">',
+            whitespace_wrap,
+        )
+        styled_wrap = build_content_hubs.render_scrollable_table_wrapper(
+            "<table></table>",
+            "conmebol-featured-players-heading",
+            extra_classes=" glass-card rounded-2xl border border-white/10 ",
+        )
+        self.assertIn(
+            '<div class="overflow-x-auto fa-scroll-region glass-card rounded-2xl border border-white/10" tabindex="0" role="region" aria-labelledby="conmebol-featured-players-heading">',
+            styled_wrap,
+        )
+
+        class _ConmebolTableParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.heading_ids = []
+                self.overflow_wrappers = []
+
+            def handle_starttag(self, tag, attrs):
+                attr_map = dict(attrs)
+                if tag == "h2" and attr_map.get("id"):
+                    self.heading_ids.append(attr_map["id"])
+                if tag == "div":
+                    classes = attr_map.get("class", "").split()
+                    if "overflow-x-auto" in classes:
+                        self.overflow_wrappers.append((classes, attr_map))
+
+        conmebol_hub_paths = (
+            "leagues/brasileirao/index.html",
+            "es/ligas/brasileirao/index.html",
+            "pt/ligas/brasileirao/index.html",
+            "leagues/copa-libertadores/index.html",
+            "es/ligas/copa-libertadores/index.html",
+            "pt/ligas/copa-libertadores/index.html",
+        )
+        expected_card_classes = ("glass-card", "rounded-2xl", "border", "border-white/10")
+        total_wrappers = 0
+
+        for rel_path in conmebol_hub_paths:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            parser = _ConmebolTableParser()
+            parser.feed(html)
+
+            self.assertEqual(
+                len(parser.overflow_wrappers),
+                2,
+                f"Expected 2 table scroll wrappers in {rel_path}, found {len(parser.overflow_wrappers)}",
+            )
+            self.assertEqual(
+                len(parser.heading_ids),
+                len(set(parser.heading_ids)),
+                f"Duplicate <h2> id attributes in {rel_path}: {parser.heading_ids}",
+            )
+
+            seen_labels = set()
+            for classes, attrs in parser.overflow_wrappers:
+                self.assertIn(
+                    "fa-scroll-region",
+                    classes,
+                    f"{rel_path} wrapper missing fa-scroll-region class",
+                )
+                for card_cls in expected_card_classes:
+                    self.assertIn(
+                        card_cls,
+                        classes,
+                        f"{rel_path} wrapper missing card styling class {card_cls!r}",
+                    )
+                self.assertEqual(
+                    attrs.get("tabindex"), "0", f"{rel_path} wrapper missing tabindex='0'"
+                )
+                self.assertEqual(
+                    attrs.get("role"), "region", f"{rel_path} wrapper missing role='region'"
+                )
+                labelled_by = attrs.get("aria-labelledby")
+                self.assertTrue(labelled_by, f"{rel_path} wrapper missing aria-labelledby")
+                self.assertIn(
+                    labelled_by,
+                    parser.heading_ids,
+                    f"{rel_path} aria-labelledby='{labelled_by}' does not match any <h2> id ({parser.heading_ids})",
+                )
+                seen_labels.add(labelled_by)
+                total_wrappers += 1
+
+            self.assertEqual(
+                seen_labels,
+                {"conmebol-top-transfers-heading", "conmebol-featured-players-heading"},
+                f"{rel_path} unexpected aria-labelledby targets: {seen_labels}",
+            )
+
+        self.assertEqual(
+            total_wrappers,
+            12,
+            f"Expected 12 CONMEBOL hub table wrappers, verified {total_wrappers}",
+        )
+
     def test_league_mode_tables_have_accessible_scroll_region_wrappers(self):
         from scripts import build_league_mode_pages
 
@@ -2544,6 +2654,16 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS:
             all_hub_routes.append(f"/{en_rel}")
             all_hub_routes.append(f"/{es_rel}")
+        all_hub_routes.extend(
+            [
+                "/leagues/brasileirao/index.html",
+                "/es/ligas/brasileirao/index.html",
+                "/pt/ligas/brasileirao/index.html",
+                "/leagues/copa-libertadores/index.html",
+                "/es/ligas/copa-libertadores/index.html",
+                "/pt/ligas/copa-libertadores/index.html",
+            ]
+        )
 
         try:
             with sync_playwright() as p:
@@ -2666,10 +2786,11 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                                 guard.clear()
 
                             if width == 320:
+                                expected_320 = len(all_hub_routes) * 2
                                 self.assertEqual(
                                     overflow_scrolled,
-                                    28,
-                                    f"Expected all 28 table wrappers to overflow and scroll at 320x640, got {overflow_scrolled}",
+                                    expected_320,
+                                    f"Expected all {expected_320} table wrappers to overflow and scroll at 320x640, got {overflow_scrolled}",
                                 )
                             else:
                                 self.assertGreaterEqual(
