@@ -1919,6 +1919,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     )
                     page, guard = self._open_guarded_page(ctx)
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.locator("#how-to-play-btn").click()
                     page.wait_for_selector(".htp-v.htp-c-a", state="visible", timeout=10000)
 
                     badge_state = page.evaluate(
