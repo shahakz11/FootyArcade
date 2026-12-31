@@ -1487,8 +1487,8 @@
             { resetTime: shortResetLabel },
             l
           );
-      titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> <span class="fa-streak-risk-cta-full">${titleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
-      descHtml = `<span class="fa-streak-risk-cta-full">${descHtml}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
+      titleHtml = `<span aria-hidden="true">${isRepair ? '🛠️' : '❄️'}</span> <span class="fa-streak-risk-cta-full">${titleText}</span><span class="fa-streak-risk-cta-short">${shortTitleText}</span>`;
+      descHtml = `<span class="fa-streak-risk-cta-full">${descHtml}</span><span class="fa-streak-risk-cta-short">${shortDescText}</span>`;
       actionsHtml = `<a id="fa-streak-comeback-cta" href="${ctaHref}" class="fa-streak-risk-cta fa-streak-risk-cta--${variant}" data-comeback-action="${comebackTarget?.kind || ''}" aria-label="${ctaText}"><span class="fa-streak-risk-cta-full">${ctaText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortCtaText}</span></a>${remindBtnHtml}`;
     } else {
       banner.className = isDay1Nudge
@@ -1510,7 +1510,7 @@
           null,
           l
         );
-        titleHtml = `<span aria-hidden="true">✨</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
+        titleHtml = `<span aria-hidden="true">✨</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short">${shortTitleText}</span>`;
       } else {
         const fullTitleText = tr(
           'streak_risk_title',
@@ -1524,7 +1524,7 @@
           { count: arcadeStreak },
           l
         );
-        titleHtml = `<span aria-hidden="true">🔥</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortTitleText}</span>`;
+        titleHtml = `<span aria-hidden="true">🔥</span> <span class="fa-streak-risk-cta-full">${fullTitleText}</span><span class="fa-streak-risk-cta-short">${shortTitleText}</span>`;
       }
       const descText = isDay1Nudge
         ? tr(
@@ -1561,7 +1561,7 @@
             { resetTime: shortResetLabel },
             l
           );
-      descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short" aria-hidden="true">${shortDescText}</span>`;
+      descHtml = `<span class="fa-streak-risk-cta-full">${descText}${freezeText}</span><span class="fa-streak-risk-cta-short">${shortDescText}</span>`;
       riskNextGame = explicitNextGame || snapshot?.nextGame || null;
       const escAttr = (val) =>
         String(val ?? '').replace(

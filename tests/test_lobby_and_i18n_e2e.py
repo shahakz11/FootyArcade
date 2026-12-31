@@ -1829,6 +1829,271 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     finally:
                         page.context.close()
 
+    def test_mobile_streak_banner_accessibility_tree_en_es_pt(self):
+        """CDP Accessibility.getFullAXTree exposes short copy at 320x667 and full copy without duplication at 480x667 across EN/ES/PT and all three banner states."""
+        state_seeds = {
+            "at_risk": """
+            localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+                version: 1,
+                current: 3,
+                best: 5,
+                lastPlayedDate: '2026-12-22',
+                freezes: 1,
+                maxFreezes: 2,
+                lastEarnedAtStreak: 3,
+                frozenDates: [],
+                repairedDates: []
+            }));
+            localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                played: 3,
+                won: 3,
+                streak: 3,
+                bestStreak: 3,
+                lastPlayedDate: '2026-12-22',
+                lastPuzzleNum: 100,
+                history: {
+                    '98': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' },
+                    '99': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' },
+                    '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' }
+                }
+            }));
+            """,
+            "comeback": """
+            localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+                version: 1,
+                current: 3,
+                best: 5,
+                lastPlayedDate: '2026-12-21',
+                freezes: 0,
+                maxFreezes: 2,
+                lastEarnedAtStreak: 0,
+                frozenDates: [],
+                repairedDates: []
+            }));
+            localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                played: 3,
+                won: 3,
+                streak: 3,
+                bestStreak: 3,
+                lastPlayedDate: '2026-12-21',
+                lastPuzzleNum: 100,
+                history: {
+                    '98': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-19' },
+                    '99': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' },
+                    '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-21' }
+                }
+            }));
+            """,
+            "day1_nudge": """
+            localStorage.setItem('footy_v2_arcade_streak', JSON.stringify({
+                version: 1,
+                current: 1,
+                best: 1,
+                lastPlayedDate: '2026-12-22',
+                freezes: 0,
+                maxFreezes: 2,
+                lastEarnedAtStreak: 0,
+                frozenDates: [],
+                repairedDates: []
+            }));
+            localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                played: 1,
+                won: 1,
+                streak: 1,
+                bestStreak: 1,
+                lastPlayedDate: '2026-12-22',
+                lastPuzzleNum: 100,
+                history: {
+                    '100': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' }
+                }
+            }));
+            """,
+        }
+
+        expected_copy = {
+            "en": {
+                "route": "/index.html",
+                "at_risk": (
+                    "3-day streak at risk",
+                    "1 game today ·",
+                    "Your 3-day Played Streak is at risk!",
+                    "Complete 1 game today before",
+                ),
+                "comeback": (
+                    "3-day streak repairable",
+                    "1 yesterday puzzle ·",
+                    "Your 3-day Played Streak can be repaired!",
+                    "Complete 1 yesterday archive puzzle before",
+                ),
+                "day1_nudge": (
+                    "Make it a 2-day streak!",
+                    "1 game today ·",
+                    "Make it a 2-day streak today!",
+                    "You started a 1-day streak yesterday.",
+                ),
+            },
+            "es": {
+                "route": "/es/index.html",
+                "at_risk": (
+                    "Racha de 3 días en riesgo",
+                    "1 juego hoy ·",
+                    "¡Tu Racha Jugada de 3 días está en riesgo!",
+                    "Completa 1 juego hoy antes de",
+                ),
+                "comeback": (
+                    "Racha de 3 días reparable",
+                    "1 puzzle de ayer ·",
+                    "¡Tu Racha Jugada de 3 días se puede reparar!",
+                    "Completa 1 puzzle del archivo de ayer antes de",
+                ),
+                "day1_nudge": (
+                    "¡Racha de 2 días hoy!",
+                    "1 juego hoy ·",
+                    "¡Consigue hoy una racha de 2 días!",
+                    "Ayer empezaste una racha de 1 día.",
+                ),
+            },
+            "pt": {
+                "route": "/pt/index.html",
+                "at_risk": (
+                    "Sequência de 3 dias em risco",
+                    "1 jogo hoje ·",
+                    "Sua sequência de 3 dias está em risco!",
+                    "Complete 1 jogo hoje antes de",
+                ),
+                "comeback": (
+                    "Sequência de 3 dias reparável",
+                    "1 puzzle de ontem ·",
+                    "Sua sequência de 3 dias pode ser recuperada!",
+                    "Complete 1 desafio de ontem no arquivo antes de",
+                ),
+                "day1_nudge": (
+                    "Chegue a 2 dias hoje!",
+                    "1 jogo hoje ·",
+                    "Chegue a 2 dias seguidos hoje!",
+                    "Você começou uma sequência de 1 dia ontem.",
+                ),
+            },
+        }
+
+        viewports = (
+            {"width": 320, "height": 667},
+            {"width": 480, "height": 667},
+        )
+
+        def _get_banner_ax_static_texts(cdp) -> tuple[str, list[str]]:
+            doc = cdp.send("DOM.getDocument", {"depth": -1})
+            query = cdp.send(
+                "DOM.querySelector",
+                {"nodeId": doc["root"]["nodeId"], "selector": "#fa-streak-risk-banner"},
+            )
+            desc = cdp.send("DOM.describeNode", {"nodeId": query["nodeId"]})
+            target_backend_id = desc["node"]["backendNodeId"]
+            tree = cdp.send("Accessibility.getFullAXTree")
+            nodes = tree.get("nodes", [])
+            by_id = {n["nodeId"]: n for n in nodes}
+            status_node = next(
+                (n for n in nodes if n.get("backendDOMNodeId") == target_backend_id),
+                None,
+            )
+            self.assertIsNotNone(status_node, "Expected #fa-streak-risk-banner in AXTree")
+            status_role = (status_node.get("role") or {}).get("value", "")
+            static_texts: list[str] = []
+
+            def _walk(node_id: str) -> None:
+                node = by_id.get(node_id)
+                if not node:
+                    return
+                if not node.get("ignored"):
+                    role = (node.get("role") or {}).get("value", "")
+                    name = (node.get("name") or {}).get("value", "")
+                    if role == "StaticText" and name.strip():
+                        static_texts.append(name.strip())
+                for child_id in node.get("childIds", []):
+                    _walk(child_id)
+
+            _walk(status_node["nodeId"])
+            return status_role, static_texts
+
+        for lang, lang_spec in expected_copy.items():
+            route = lang_spec["route"]
+            for state_name, seed in state_seeds.items():
+                short_title, short_desc_prefix, full_title, full_desc_prefix = lang_spec[state_name]
+                for viewport in viewports:
+                    vp_label = f"{viewport['width']}x{viewport['height']}"
+                    with self.subTest(lang=lang, state=state_name, viewport=vp_label):
+                        page, guard = self._new_guarded_page(viewport=viewport)
+                        try:
+                            page.clock.install(time="2026-12-23T12:00:00Z")
+                            page.add_init_script(seed)
+                            page.goto(f"{self.base_url}{route}", wait_until="load")
+                            self._wait_for_lobby_cards(page, 12)
+                            page.wait_for_function(
+                                """() => {
+                                    const link = document.querySelector('link[href*="footy-lobby-deferred"]');
+                                    return !link || (link.media === 'all' && Boolean(link.sheet));
+                                }""",
+                                timeout=5000,
+                            )
+
+                            banner = page.locator("#fa-streak-risk-banner")
+                            banner.wait_for(state="visible", timeout=5000)
+
+                            cdp = page.context.new_cdp_session(page)
+                            try:
+                                role, static_texts = _get_banner_ax_static_texts(cdp)
+                            finally:
+                                cdp.detach()
+
+                            self.assertEqual(
+                                role,
+                                "status",
+                                f"{route} {state_name} ({vp_label}): expected role='status' on #fa-streak-risk-banner",
+                            )
+                            if viewport["width"] < 480:
+                                self.assertIn(
+                                    short_title,
+                                    static_texts,
+                                    f"{route} {state_name} ({vp_label}): missing short title in AXTree: {static_texts!r}",
+                                )
+                                self.assertTrue(
+                                    any(t.startswith(short_desc_prefix) for t in static_texts),
+                                    f"{route} {state_name} ({vp_label}): missing short desc ({short_desc_prefix!r}) in AXTree: {static_texts!r}",
+                                )
+                                self.assertNotIn(
+                                    full_title,
+                                    static_texts,
+                                    f"{route} {state_name} ({vp_label}): hidden full title leaked into AXTree: {static_texts!r}",
+                                )
+                                self.assertFalse(
+                                    any(t.startswith(full_desc_prefix) for t in static_texts),
+                                    f"{route} {state_name} ({vp_label}): hidden full desc leaked into AXTree: {static_texts!r}",
+                                )
+                            else:
+                                self.assertIn(
+                                    full_title,
+                                    static_texts,
+                                    f"{route} {state_name} ({vp_label}): missing full title in AXTree: {static_texts!r}",
+                                )
+                                self.assertTrue(
+                                    any(t.startswith(full_desc_prefix) for t in static_texts),
+                                    f"{route} {state_name} ({vp_label}): missing full desc ({full_desc_prefix!r}) in AXTree: {static_texts!r}",
+                                )
+                                self.assertNotIn(
+                                    short_title,
+                                    static_texts,
+                                    f"{route} {state_name} ({vp_label}): hidden short title duplicated in AXTree: {static_texts!r}",
+                                )
+                                self.assertFalse(
+                                    any(t.startswith(short_desc_prefix) for t in static_texts),
+                                    f"{route} {state_name} ({vp_label}): hidden short desc duplicated in AXTree: {static_texts!r}",
+                                )
+                            guard.assert_no_errors(
+                                f"streak banner AXTree {route} {state_name} ({vp_label})"
+                            )
+                        finally:
+                            page.context.close()
+
     def test_mobile_lobby_chrome_streak_repair_and_compact_counts_en_and_es(self):
         """Mobile 320x568 and 390x667 EN/ES lobbies render compact streak-repair banner, short CTA copy, compact filter count, and zero overflow."""
         viewports = (
