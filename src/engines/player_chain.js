@@ -12,11 +12,6 @@ FootyUI.bootGamePermalink(
   {
     gameId: GAME_ID,
     embeddedData: typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME : null,
-    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
-    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
-    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
-    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
-    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
   ({
     gameData: initialGameData,
@@ -24,6 +19,7 @@ FootyUI.bootGamePermalink(
     puzzleId: _bootPuzzleId,
     isBackInTime,
     dayOffset,
+    maxBackDays = 7,
   }) => {
     let activeGameData = initialGameData;
     let puzzleNum = initialPuzzleNum;
@@ -473,7 +469,6 @@ FootyUI.bootGamePermalink(
           : puzzleNum;
     const initialPuzzleId = puzzleId;
     let activePuzzleId = puzzleId;
-    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
     // Session State
@@ -660,10 +655,7 @@ FootyUI.bootGamePermalink(
 
       setupEvents();
       initUI();
-      checkAlreadyPlayed();
-      if (!gameOver) {
-        restoreInProgressState();
-      }
+      persistence.hydrate();
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
@@ -816,8 +808,8 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch();
       const addLifeBtn = document.getElementById('add-life-btn');
       if (addLifeBtn) addLifeBtn.classList.remove('hidden');
-      checkAlreadyPlayed();
-      if (!gameOver) restoreInProgressState();
+      persistence.checkPlayed();
+      if (!gameOver) persistence.restore();
     }
 
     function getRevealedPlayerInfo() {
@@ -906,7 +898,7 @@ FootyUI.bootGamePermalink(
           val: natVal,
         });
         FootyUI.toast(msg, 'info');
-        saveCurrentProgress();
+        persistence.save();
       });
 
       document.getElementById('hint-pos-btn').addEventListener('click', () => {
@@ -944,7 +936,7 @@ FootyUI.bootGamePermalink(
           val: posVal,
         });
         FootyUI.toast(msg, 'info');
-        saveCurrentProgress();
+        persistence.save();
       });
 
       FootyEngineKit.bindGiveUpButton({
@@ -1012,14 +1004,6 @@ FootyUI.bootGamePermalink(
       FootyEngineKit.writeJsonStorage(guessKey, guessedPlayers, GAME_ID);
     }
 
-    function saveCurrentProgress() {
-      return persistence.save();
-    }
-
-    function restoreInProgressState() {
-      return persistence.restore();
-    }
-
     function initUI() {
       if (!activeGameData) return;
 
@@ -1049,10 +1033,6 @@ FootyUI.bootGamePermalink(
 
       renderChainUI();
       updateActiveStepPanel();
-    }
-
-    function checkAlreadyPlayed() {
-      return persistence.checkPlayed();
     }
 
     function revealMysteryPlayerCard({ isNew = false, won = false } = {}) {
@@ -1652,7 +1632,7 @@ FootyUI.bootGamePermalink(
         } else {
           renderChainUI();
           updateActiveStepPanel();
-          saveCurrentProgress();
+          persistence.save();
         }
       } else {
         // Invalid Guess -> Lose life
@@ -1700,7 +1680,7 @@ FootyUI.bootGamePermalink(
         const isDeadAfterMiss =
           typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
         if (!isDeadAfterMiss) {
-          saveCurrentProgress();
+          persistence.save();
         }
 
         const activeClubsStr = currStep.active_clubs.join(' & ');
@@ -1839,7 +1819,7 @@ FootyUI.bootGamePermalink(
         } else {
           renderChainUI();
           updateActiveStepPanel();
-          saveCurrentProgress();
+          persistence.save();
         }
         return true;
       };
@@ -1904,7 +1884,7 @@ FootyUI.bootGamePermalink(
       } else {
         renderChainUI();
         updateActiveStepPanel();
-        saveCurrentProgress();
+        persistence.save();
       }
     }
 

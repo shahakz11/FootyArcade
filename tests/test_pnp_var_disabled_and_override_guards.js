@@ -236,7 +236,7 @@ function createFakeEl(tag = 'div') {
     saveSessionProgress: () => {},
     renderChainUI: () => {},
     updateActiveStepPanel: () => {},
-    saveCurrentProgress: () => {},
+    persistence: { save: () => {} },
     endGame: () => {
       endGameCalls++;
     },
@@ -297,7 +297,7 @@ function createFakeEl(tag = 'div') {
     },
     updateStepState: () => {},
     checkWinLoss: () => {},
-    saveCurrentProgress: () => {},
+    persistence: { save: () => {} },
     endGame: () => {},
   };
   vm.runInNewContext(tdHandleSrc, tdCtx);
@@ -1543,10 +1543,8 @@ function createFakeEl(tag = 'div') {
       'utf8'
     );
     assert.ok(
-      /onPendingLossClear:\s*\(\)\s*=>\s*\{[\s\S]*?isPassAndPlayActive\(\)[\s\S]*?clearPendingLoss/.test(
-        passportSrc
-      ),
-      'passport_fc.js onPendingLossClear must guard with FootyEngineKit.isPassAndPlayActive()'
+      /onPendingLossClear:\s*\(\)\s*=>\s*persistence\.clearPendingLoss\(\)/.test(passportSrc),
+      'passport_fc.js onPendingLossClear must delegate to persistence.clearPendingLoss()'
     );
     assert.ok(
       /varLifecycle\.clearPendingLoss\(\{\s*preserveStorage:\s*true\s*\}\)/.test(
