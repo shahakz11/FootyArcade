@@ -2118,6 +2118,10 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                     outcome="win",
                     solve_time_sec=48,
                 )
+                secondary_summary = page.locator("#fa-modal-secondary-summary")
+                secondary_summary.wait_for(state="visible", timeout=5000)
+                if not page.locator("#fa-modal-secondary-drawer").evaluate("el => el.open"):
+                    secondary_summary.click()
                 create_btn = page.locator("#fa-open-challenge-create-btn")
                 create_btn.wait_for(state="visible", timeout=5000)
                 create_btn.click()
