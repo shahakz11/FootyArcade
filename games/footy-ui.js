@@ -728,13 +728,15 @@
         fullLabel = raw;
       }
 
+      const isNarrow = !!mql?.matches;
       const fullSource = fullLabel || raw;
       const isPast = /\b(?:PAST|ANTERIOR)\b/i.test(fullSource) || /—|↺/.test(fullSource);
-      const ariaLabel = `${_tKey('ho_puz', 'Puzzle')} #${num}${isPast ? ` — ${_tKey('ho_past', 'Past')}` : ''}`;
+      const ariaLabel = isNarrow
+        ? `${_tKey('ho_puz', 'Puzzle')} #${num}${isPast ? ` — ${_tKey('ho_past', 'Past')}` : ''}`
+        : fullSource;
       badge.setAttribute?.('aria-label', ariaLabel);
 
-      const isNarrow = !!mql?.matches;
-      const nextText = isNarrow ? (isPast ? `#${num} ↺` : `#${num}`) : fullLabel || raw;
+      const nextText = isNarrow ? (isPast ? `#${num} ↺` : `#${num}`) : fullSource;
 
       if (nextText && badge.textContent !== nextText) {
         applying = true;
@@ -38674,7 +38676,27 @@
             });
             container.appendChild(a);
           });
-          container.parentElement?.classList.remove('hidden');
+          const w = container.parentElement;
+          if (w) {
+            w.classList.remove('hidden');
+            $id('fa-browse-archive-btn')?.remove?.();
+            const ab = $el('button');
+            ab.type = 'button';
+            ab.id = 'fa-browse-archive-btn';
+            ab.className = 'fa-bit-link';
+            ab.textContent = _mPick(
+              lang,
+              'Browse 90-Day Archive',
+              'Explorar archivo 90 días',
+              'Explorar arquivo 90 dias'
+            );
+            ab.onclick = () =>
+              globalThis.FootyUI?.openArchiveBrowser?.(activeGameId, {
+                source: 'end_modal',
+                triggerEl: ab,
+              });
+            w.appendChild?.(ab);
+          }
         }
       }
 
