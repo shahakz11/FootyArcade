@@ -42,7 +42,7 @@
     "var-O5O5L5TB.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "76a457a387a9be17",
+    "games/footy-ui.min.js": "f21d9ec03d7b4ed4",
     "games/footy-shell.min.js": "9998a0df8c8895c4",
     "games/footy-ui.min.css": "00734986d3e909ea",
     "games/footy-lobby-critical.min.css": "21ea28bfd31202fe",
@@ -65,7 +65,7 @@
     "games/footy-engine-kit.min.js": "e234816e86000680",
     "games/footy-top10-engine.min.js": "8ed479db8170f60f",
     "games/footy-scorecard-image.min.js": "eb18544856ea6ec9",
-    "games/footy-pass-and-play.min.js": "4126a0dc6d1864ff",
+    "games/footy-pass-and-play.min.js": "d969ad3def7f060e",
     "games/footy-sfx.min.js": "6f1529d3e05bde89",
     "games/engines/anyone_but.min.js": "f0a99b149fe0fba6",
     "games/engines/club_connect.min.js": "4d2d3700a63a44f4",
@@ -80,5 +80,5 @@
     "games/engines/top_transfers.min.js": "4686d5e21c11f5aa",
     "games/engines/transfer_destination.min.js": "85c800608563a2b3"
   },
-  "runtimeFingerprint": "82a5e47fa8e77f67"
+  "runtimeFingerprint": "463199afe035a219"
 }
