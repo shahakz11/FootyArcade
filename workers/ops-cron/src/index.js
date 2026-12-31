@@ -1,0 +1,470 @@
+/**
+ * Playmaker Ops Cron & Synthetic Prober (Cloudflare Worker — $0 Free Tier)
+ *
+ * Replaces external cron-job.org triggers and mitigates GitHub Actions cron lag
+ * by dispatching scheduled workflows on exact 15-minute UTC slots while running
+ * live synthetic HTTP health probes against playmaker.best, Push Worker, and GAS.
+ *
+ * Secrets (set via `wrangler secret bulk` / GitHub Actions):
+ *  - GITHUB_DISPATCH_TOKEN: Fine-grained PAT with `actions: write` on shahakz11/FootyArcade
+ *  - OPS_CRON_ADMIN_TOKEN: Optional Bearer token protecting on-demand `POST /run`
+ */
+
+const GITHUB_API_BASE = 'https://api.github.com';
+const DISPATCH_TIMEOUT_MS = 12000;
+const PROBE_TIMEOUT_MS = 10000;
+const MAX_PROBE_BODY_CHARS = 4096;
+
+/**
+ * Canonical schedule table mirroring JOB_SPECS in scripts/setup_cronjob_org.py.
+ * Every slot aligns to a 15-minute UTC boundary (minute 0 or 30).
+ */
+export const CRON_DISPATCH_JOBS = Object.freeze([
+  Object.freeze({
+    id: 'midnight_firebase_deploy',
+    title: 'Midnight Firebase Deploy',
+    workflow: 'deploy.yml',
+    utcHours: Object.freeze([0]),
+    utcMinutes: Object.freeze([0]),
+    body: Object.freeze({
+      ref: 'main',
+      inputs: Object.freeze({ auto_detect_gas: 'true' }),
+    }),
+  }),
+  Object.freeze({
+    id: 'morning_career_flight_short',
+    title: 'Morning Career Flight Short & Reel',
+    workflow: 'daily_shorts_reels.yml',
+    utcHours: Object.freeze([7]),
+    utcMinutes: Object.freeze([0]),
+    body: Object.freeze({
+      ref: 'main',
+      inputs: Object.freeze({ mode: 'career_flight', trigger_source: 'cloudflare_ops_cron' }),
+    }),
+  }),
+  Object.freeze({
+    id: 'morning_this_and_that_short',
+    title: 'Morning This & That Short & Reel',
+    workflow: 'daily_shorts_reels.yml',
+    utcHours: Object.freeze([9]),
+    utcMinutes: Object.freeze([0]),
+    body: Object.freeze({
+      ref: 'main',
+      inputs: Object.freeze({ mode: 'this_and_that', trigger_source: 'cloudflare_ops_cron' }),
+    }),
+  }),
+  Object.freeze({
+    id: 'midday_linem_up_short',
+    title: "Midday Lin'em Up Head-to-Head Short & Reel",
+    workflow: 'daily_shorts_reels.yml',
+    utcHours: Object.freeze([11]),
+    utcMinutes: Object.freeze([0]),
+    body: Object.freeze({
+      ref: 'main',
+      inputs: Object.freeze({ mode: 'linem_up', trigger_source: 'cloudflare_ops_cron' }),
+    }),
+  }),
+  Object.freeze({
+    id: 'afternoon_played_with_short',
+    title: 'Afternoon Played With Short & Reel',
+    workflow: 'daily_shorts_reels.yml',
+    utcHours: Object.freeze([14]),
+    utcMinutes: Object.freeze([0]),
+    body: Object.freeze({
+      ref: 'main',
+      inputs: Object.freeze({ mode: 'played_with', trigger_source: 'cloudflare_ops_cron' }),
+    }),
+  }),
+  Object.freeze({
+    id: 'evening_ugc_short',
+    title: 'Evening UGC Short & Reel',
+    workflow: 'daily_shorts_reels.yml',
+    utcHours: Object.freeze([17]),
+    utcMinutes: Object.freeze([0]),
+    body: Object.freeze({
+      ref: 'main',
+      inputs: Object.freeze({ mode: 'short', trigger_source: 'cloudflare_ops_cron' }),
+    }),
+  }),
+  Object.freeze({
+    id: 'social_auto_reply_bot',
+    title: 'Social Media Auto-Reply Bot',
+    workflow: 'auto_reply_comments.yml',
+    utcHours: Object.freeze([1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23]),
+    utcMinutes: Object.freeze([30]),
+    body: Object.freeze({
+      ref: 'main',
+    }),
+  }),
+]);
+
+function isFlagEnabled(value, defaultValue = true) {
+  if (value === undefined || value === null || value === '') return defaultValue;
+  const norm = String(value).trim().toLowerCase();
+  return !['0', 'false', 'no', 'off'].includes(norm);
+}
+
+/**
+ * Resolves all jobs whose UTC hour & 15-minute slot bucket match `now`.
+ * Using 15-minute buckets avoids missed slots when Cloudflare delivers a cron
+ * trigger a few seconds or minutes past the exact boundary.
+ */
+export function resolveDueJobs(now = new Date(), jobs = CRON_DISPATCH_JOBS) {
+  const dt = now instanceof Date ? now : new Date(now);
+  const utcHour = dt.getUTCHours();
+  const slotMinute = Math.floor(dt.getUTCMinutes() / 15) * 15;
+  return jobs.filter(
+    (job) => job.utcHours.includes(utcHour) && job.utcMinutes.includes(slotMinute)
+  );
+}
+
+async function readBoundedText(response, maxChars = MAX_PROBE_BODY_CHARS) {
+  if (!response || !response.body || typeof response.body.getReader !== 'function') {
+    const fallback = response && typeof response.text === 'function' ? await response.text() : '';
+    return String(fallback || '').slice(0, maxChars);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let out = '';
+  try {
+    while (out.length < maxChars) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      out += decoder.decode(value, { stream: true });
+      if (out.length >= maxChars) {
+        out = out.slice(0, maxChars);
+        break;
+      }
+    }
+    out += decoder.decode();
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // ignore cancel errors on already-closed streams
+    }
+  }
+  return out.slice(0, maxChars);
+}
+
+export async function dispatchGitHubWorkflow(job, env, fetchImpl = fetch) {
+  const token = String(env?.GITHUB_DISPATCH_TOKEN || '').trim();
+  const owner = String(env?.GITHUB_OWNER || 'shahakz11').trim();
+  const repo = String(env?.GITHUB_REPO || 'FootyArcade').trim();
+
+  if (!token) {
+    return {
+      ok: false,
+      skipped: true,
+      status: 0,
+      id: job.id,
+      workflow: job.workflow,
+      error: 'missing_github_dispatch_token',
+    };
+  }
+
+  const url = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${encodeURIComponent(job.workflow)}/dispatches`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DISPATCH_TIMEOUT_MS);
+  const startMs = Date.now();
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'playmaker-ops-cron/1.0',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify(job.body || { ref: 'main' }),
+      signal: controller.signal,
+    });
+    const latencyMs = Date.now() - startMs;
+    if (res.status === 204 || (res.status >= 200 && res.status < 300)) {
+      if (res.body && typeof res.body.cancel === 'function') {
+        await res.body.cancel().catch(() => {});
+      }
+      return {
+        ok: true,
+        status: res.status,
+        latencyMs,
+        id: job.id,
+        workflow: job.workflow,
+      };
+    }
+    const errSnippet = (await readBoundedText(res, 500)).trim();
+    return {
+      ok: false,
+      status: res.status,
+      latencyMs,
+      id: job.id,
+      workflow: job.workflow,
+      error: errSnippet || `http_${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      latencyMs: Date.now() - startMs,
+      id: job.id,
+      workflow: job.workflow,
+      error: err && err.name === 'AbortError' ? 'timeout' : String(err?.message || err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runSingleProbe(spec, fetchImpl = fetch) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  const startMs = Date.now();
+  try {
+    const res = await fetchImpl(spec.url, {
+      method: 'GET',
+      headers: {
+        Accept: spec.expectJson ? 'application/json' : 'text/html,application/xhtml+xml,*/*',
+        'User-Agent': 'playmaker-ops-cron-probe/1.0',
+      },
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    const latencyMs = Date.now() - startMs;
+    const text = await readBoundedText(res, spec.maxChars || MAX_PROBE_BODY_CHARS);
+    if (res.status !== 200) {
+      return {
+        name: spec.name,
+        url: spec.url,
+        critical: Boolean(spec.critical),
+        ok: false,
+        status: res.status,
+        latencyMs,
+        error: `http_${res.status}`,
+      };
+    }
+    if (spec.expectJson) {
+      let parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return {
+          name: spec.name,
+          url: spec.url,
+          critical: Boolean(spec.critical),
+          ok: false,
+          status: res.status,
+          latencyMs,
+          error: 'invalid_json',
+        };
+      }
+      if (typeof spec.validateJson === 'function' && !spec.validateJson(parsed)) {
+        return {
+          name: spec.name,
+          url: spec.url,
+          critical: Boolean(spec.critical),
+          ok: false,
+          status: res.status,
+          latencyMs,
+          error: 'unexpected_json_contract',
+        };
+      }
+    } else if (!text.trim()) {
+      return {
+        name: spec.name,
+        url: spec.url,
+        critical: Boolean(spec.critical),
+        ok: false,
+        status: res.status,
+        latencyMs,
+        error: 'empty_body',
+      };
+    }
+    return {
+      name: spec.name,
+      url: spec.url,
+      critical: Boolean(spec.critical),
+      ok: true,
+      status: res.status,
+      latencyMs,
+    };
+  } catch (err) {
+    return {
+      name: spec.name,
+      url: spec.url,
+      critical: Boolean(spec.critical),
+      ok: false,
+      status: 0,
+      latencyMs: Date.now() - startMs,
+      error: err && err.name === 'AbortError' ? 'timeout' : String(err?.message || err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function runSyntheticProbes(env, fetchImpl = fetch) {
+  const siteUrl = String(env?.SITE_URL || 'https://playmaker.best')
+    .trim()
+    .replace(/\/+$/, '');
+  const pushHealthUrl = String(env?.PUSH_HEALTH_URL || '').trim();
+  const gasHealthUrl = String(env?.GAS_HEALTH_URL || '').trim();
+
+  const specs = [
+    {
+      name: 'site_home',
+      url: `${siteUrl}/`,
+      critical: true,
+      expectJson: false,
+      maxChars: 2048,
+    },
+    {
+      name: 'site_games_json',
+      url: `${siteUrl}/games.json`,
+      critical: true,
+      expectJson: true,
+      maxChars: 32768,
+      validateJson: (parsed) =>
+        Array.isArray(parsed)
+          ? parsed.length > 0
+          : Boolean(parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0),
+    },
+  ];
+
+  if (pushHealthUrl) {
+    specs.push({
+      name: 'push_health',
+      url: pushHealthUrl,
+      critical: false,
+      expectJson: true,
+      maxChars: 2048,
+      validateJson: (parsed) => Boolean(parsed && parsed.ok === true),
+    });
+  }
+
+  if (gasHealthUrl) {
+    specs.push({
+      name: 'gas_health',
+      url: gasHealthUrl,
+      critical: true,
+      expectJson: true,
+      maxChars: 4096,
+      validateJson: (parsed) =>
+        Boolean(
+          parsed && (parsed.ok === true || parsed.status === 'ok' || parsed.status === 'success')
+        ),
+    });
+  }
+
+  const results = await Promise.all(specs.map((spec) => runSingleProbe(spec, fetchImpl)));
+  const failing = results.filter((r) => !r.ok);
+  const criticalFailing = failing.filter((r) => r.critical);
+  return {
+    ok: failing.length === 0,
+    criticalOk: criticalFailing.length === 0,
+    checkedAt: new Date().toISOString(),
+    probes: results,
+  };
+}
+
+async function constantTimeBearerMatch(authHeader, expectedSecret) {
+  const secret = String(expectedSecret || '').trim();
+  if (!secret) return false;
+  const header = String(authHeader || '').trim();
+  if (!header.toLowerCase().startsWith('bearer ')) return false;
+  const provided = header.slice(7).trim();
+  if (!provided) return false;
+
+  const encoder = new TextEncoder();
+  const [aBuf, bBuf] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(provided)),
+    crypto.subtle.digest('SHA-256', encoder.encode(secret)),
+  ]);
+  const a = new Uint8Array(aBuf);
+  const b = new Uint8Array(bBuf);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+export async function runScheduledTick(scheduledDate, env, fetchImpl = fetch) {
+  const now = scheduledDate instanceof Date ? scheduledDate : new Date(scheduledDate || Date.now());
+  const dueJobs = isFlagEnabled(env?.DISPATCH_ENABLED, true) ? resolveDueJobs(now) : [];
+
+  const [dispatches, probeReport] = await Promise.all([
+    Promise.all(dueJobs.map((job) => dispatchGitHubWorkflow(job, env, fetchImpl))),
+    isFlagEnabled(env?.PROBES_ENABLED, true)
+      ? runSyntheticProbes(env, fetchImpl)
+      : Promise.resolve({ ok: true, criticalOk: true, checkedAt: now.toISOString(), probes: [] }),
+  ]);
+
+  const summary = {
+    event: 'ops_cron_tick',
+    scheduledAt: now.toISOString(),
+    dueCount: dueJobs.length,
+    dispatches,
+    probesOk: probeReport.ok,
+    criticalProbesOk: probeReport.criticalOk,
+    probes: probeReport.probes,
+  };
+
+  if (!probeReport.criticalOk || dispatches.some((d) => !d.ok && !d.skipped)) {
+    console.error(JSON.stringify(summary));
+  } else {
+    console.log(JSON.stringify(summary));
+  }
+  return summary;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return jsonResponse({
+        ok: true,
+        service: 'playmaker-ops-cron',
+        jobsCount: CRON_DISPATCH_JOBS.length,
+        dispatchConfigured: Boolean(String(env?.GITHUB_DISPATCH_TOKEN || '').trim()),
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/run') {
+      const authorized = await constantTimeBearerMatch(
+        request.headers.get('Authorization'),
+        env?.OPS_CRON_ADMIN_TOKEN
+      );
+      if (!authorized) {
+        return jsonResponse({ ok: false, error: 'unauthorized' }, 401);
+      }
+      const probeReport = await runSyntheticProbes(env);
+      return jsonResponse(probeReport, probeReport.criticalOk ? 200 : 503);
+    }
+
+    return jsonResponse({ ok: false, error: 'not_found' }, 404);
+  },
+
+  async scheduled(controller, env, ctx) {
+    const scheduledDate =
+      controller && controller.scheduledTime ? new Date(controller.scheduledTime) : new Date();
+    const work = runScheduledTick(scheduledDate, env);
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(work);
+    } else {
+      await work;
+    }
+  },
+};

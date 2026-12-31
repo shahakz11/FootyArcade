@@ -1439,6 +1439,238 @@ function runTests() {
     );
   }
 
+  // 10. Hardened prospect cleanup: freemail competitor brandDomain, retired dead domains, and legacy utm_medium=outreach_email refresh
+  {
+    const HEADERS = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const customEditorialBody =
+      'Hi Editorial Team,\n\nLoved your weekend tactics column. Try Playmaker here: https://playmaker.best/?utm_source=editorial_gazette&utm_medium=outreach_email&utm_campaign=partner_outreach_en\n\nReply "unsubscribe" to opt out.';
+    const sentLegacyBody =
+      'Hi Sent Team,\n\nPlay here: https://playmaker.best/?utm_source=sent_partner&utm_medium=outreach_email&utm_campaign=partner_outreach_en';
+
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      [
+        'SENT',
+        'Sent Legacy Partner',
+        'Media',
+        'editor@sentpartner.example',
+        'Web Contact',
+        'https://sentpartner.example/contact',
+        'Already Sent',
+        sentLegacyBody,
+        '2026-12-20T00:00:00Z',
+        'Sent ok',
+      ],
+      [
+        'SKIP',
+        'Skipped Retired Lead',
+        'Media',
+        'hello@breakingthelines.com',
+        'Web Contact',
+        'https://breakingthelines.com',
+        'Skipped Subject',
+        'Skipped Body',
+        '',
+        'Manual skip',
+      ],
+      [
+        'READY',
+        'Footy Grid',
+        'Trivia',
+        'footygrid@outlook.com',
+        'Web Contact',
+        'https://footygrid.com',
+        'Partner pitch',
+        'Check https://playmaker.best/?utm_source=footygrid&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+        '',
+        'Auto',
+      ],
+      [
+        'READY',
+        'Breaking The Lines',
+        'Media',
+        'hello@breakingthelines.com',
+        'Web Contact',
+        'https://breakingthelines.com',
+        'Partner pitch',
+        'Check https://playmaker.best/?utm_source=btl&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+        '',
+        'Curated',
+      ],
+      [
+        'READY',
+        'The Set Pieces',
+        'Media',
+        'hello@thesetpieces.com',
+        'Web Contact',
+        'https://thesetpieces.com/contact-us/',
+        'Partner pitch',
+        'Check https://playmaker.best/?utm_source=setpieces&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+        '',
+        'Curated',
+      ],
+      [
+        'READY',
+        'Editorial Gazette',
+        'Media',
+        'tips@editorialgazette.example',
+        'Web Contact',
+        'https://editorialgazette.example/contact',
+        'Custom Tactics Pitch',
+        customEditorialBody,
+        '',
+        'Manual note',
+      ],
+    ]);
+
+    const env = loadSandbox({
+      sheets: { 'Outreach - English': enSheet },
+    });
+
+    // Dry-run reports 3 removals and 1 repair with zero sheet mutations
+    const dryReport = env.sandbox.cleanupDirtyProspectRows({ dryRun: true });
+    assert.strictEqual(dryReport.dryRun, true);
+    assert.strictEqual(dryReport.protectedSkipped, 2);
+    assert.strictEqual(dryReport.removed.length, 3);
+    assert.strictEqual(dryReport.repaired.length, 1);
+    assert.strictEqual(dryReport.reclassified.length, 0);
+    assert.deepStrictEqual(
+      Array.from(dryReport.removed, (r) => r.domain),
+      ['footygrid.com', 'breakingthelines.com', 'thesetpieces.com']
+    );
+    assert.strictEqual(dryReport.repaired[0].reason, 'legacy_utm_medium');
+    assert.strictEqual(enSheet._rows.length, 7);
+    assert.strictEqual(enSheet._rows[6][7], customEditorialBody);
+
+    // Apply deletes the 3 blocked/dead rows, rewrites utm_medium in place, and leaves SENT/SKIP untouched
+    const applyReport = env.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(applyReport.dryRun, false);
+    assert.strictEqual(applyReport.protectedSkipped, 2);
+    assert.strictEqual(applyReport.removed.length, 3);
+    assert.strictEqual(applyReport.repaired.length, 1);
+    assert.strictEqual(enSheet._rows.length, 4); // header + SENT + SKIP + repaired READY
+
+    assert.strictEqual(enSheet._rows[1][0], 'SENT');
+    assert.strictEqual(enSheet._rows[1][7], sentLegacyBody);
+    assert.strictEqual(enSheet._rows[2][0], 'SKIP');
+    assert.strictEqual(enSheet._rows[2][3], 'hello@breakingthelines.com');
+
+    const repairedRow = enSheet._rows.find((r) => r[3] === 'tips@editorialgazette.example');
+    assert.ok(repairedRow, 'Editorial Gazette row must remain');
+    assert.strictEqual(repairedRow[6], 'Custom Tactics Pitch');
+    assert.ok(
+      repairedRow[7].includes('Loved your weekend tactics column.'),
+      'Custom editorial copy must be preserved when rewriting legacy UTM'
+    );
+    assert.ok(
+      repairedRow[7].includes('utm_medium=email'),
+      'Legacy utm_medium=outreach_email must be rewritten to utm_medium=email'
+    );
+    assert.ok(
+      !repairedRow[7].includes('utm_medium=outreach_email'),
+      'No legacy utm_medium=outreach_email may remain after apply'
+    );
+    assert.ok(
+      repairedRow[9].includes('Manual note') && repairedRow[9].includes('utm_medium'),
+      'Notes / Log must retain prior notes and append UTM audit note'
+    );
+
+    // Second apply pass is strictly idempotent
+    const secondReport = env.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(secondReport.removed.length, 0);
+    assert.strictEqual(secondReport.repaired.length, 0);
+    assert.strictEqual(secondReport.reclassified.length, 0);
+
+    // PENDING_REVIEW legacy UTM rewrite + combined stale-hub & legacy-UTM full rebuild
+    const mixedSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      [
+        'PENDING_REVIEW',
+        'Revista Táctica',
+        'Medio',
+        'hola@revistatactica.example',
+        'Web Contacto',
+        'https://revistatactica.example/contacto',
+        'Colaboración editorial',
+        'Hola equipo, prueba https://playmaker.best/es/?utm_source=revistatactica&utm_medium=outreach_email&utm_campaign=partner_outreach_es',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'Diario Combinado',
+        'Medio',
+        'redaccion@diariocombinado.example',
+        'Web Contacto',
+        'https://diariocombinado.example/contacto',
+        'Reto diario con 8 hubs de liga',
+        'Explora nuestros 8 hubs de liga en https://playmaker.best/es/?utm_source=diariocombinado&utm_medium=outreach_email&utm_campaign=partner_outreach_es',
+        '',
+        '',
+      ],
+    ]);
+    const mixedEnv = loadSandbox({
+      sheets: { 'Outreach - Spanish': mixedSheet },
+    });
+    const mixedApply = mixedEnv.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(mixedApply.repaired.length, 2);
+    assert.strictEqual(mixedApply.repaired[0].reason, 'legacy_utm_medium');
+    assert.strictEqual(mixedApply.repaired[1].reason, 'stale_hub_copy');
+    assert.ok(mixedSheet._rows[1][7].includes('utm_medium=email'));
+    assert.ok(!mixedSheet._rows[1][7].includes('utm_medium=outreach_email'));
+    assert.ok(!/8\s+hubs/i.test(mixedSheet._rows[2][6]));
+    assert.ok(!/8\s+hubs/i.test(mixedSheet._rows[2][7]));
+    assert.ok(mixedSheet._rows[2][7].includes('utm_medium=email'));
+    assert.ok(!mixedSheet._rows[2][7].includes('utm_medium=outreach_email'));
+
+    const mixedSecond = mixedEnv.sandbox.cleanupDirtyProspectRows({ dryRun: false });
+    assert.strictEqual(mixedSecond.removed.length, 0);
+    assert.strictEqual(mixedSecond.repaired.length, 0);
+    assert.strictEqual(mixedSecond.reclassified.length, 0);
+
+    // prospectAndAddDomain rejects retired dead curated domains without network calls
+    let fetchCount = 0;
+    const prospectEnv = loadSandbox({
+      sheets: { 'Outreach - English': createMockSheet('Outreach - English', [HEADERS]) },
+      fetchHandler: () => {
+        fetchCount++;
+        throw new Error('Network call should not happen for retired domains');
+      },
+    });
+    const btlRes = prospectEnv.sandbox.prospectAndAddDomain('breakingthelines.com', 'en');
+    assert.strictEqual(btlRes.success, false);
+    assert.strictEqual(btlRes.parked, true);
+    assert.strictEqual(btlRes.domain, 'breakingthelines.com');
+
+    const tspRes = prospectEnv.sandbox.prospectAndAddDomain('thesetpieces.com', 'en');
+    assert.strictEqual(tspRes.success, false);
+    assert.strictEqual(tspRes.parked, true);
+    assert.strictEqual(tspRes.domain, 'thesetpieces.com');
+    assert.strictEqual(fetchCount, 0, 'Zero network calls allowed for retired curated domains');
+
+    // isBlockedPrimaryEmail also blocks retired dead curated domains
+    assert.strictEqual(
+      prospectEnv.sandbox.isBlockedPrimaryEmail('hello@breakingthelines.com'),
+      true
+    );
+    assert.strictEqual(prospectEnv.sandbox.isBlockedPrimaryEmail('hello@thesetpieces.com'), true);
+
+    console.log(
+      '  ✓ Hardened cleanup removes freemail competitors & retired dead domains, rewrites legacy utm_medium=outreach_email, and blocks re-ingestion'
+    );
+  }
+
   console.log(
     '\n✅ All GAS outreach timeout, trigger, quota, and draft cleanup guard tests passed!'
   );

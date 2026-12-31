@@ -4151,6 +4151,16 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     assert.strictEqual(res.steps.fallbackQueueRefresh.written, false);
     assert.strictEqual(res.steps.fallbackQueueRefresh.bouncedCount, 1);
     assert.strictEqual(res.steps.fallbackQueueRefresh.needsFallbackCount, 2);
+    assert.ok(
+      res.circuitBreaker && typeof res.circuitBreaker === 'object',
+      'Dry-run reconcile_live_outreach_sheets must include read-only circuitBreaker snapshot'
+    );
+    assert.strictEqual(typeof res.circuitBreaker.tripped, 'boolean');
+    assert.strictEqual(typeof res.circuitBreaker.bounceRatePct, 'number');
+    assert.strictEqual(typeof res.circuitBreaker.bouncedCount, 'number');
+    assert.strictEqual(typeof res.circuitBreaker.totalDispatched, 'number');
+    assert.ok('windowFloorIso' in res.circuitBreaker);
+    assert.ok('cooldownUntil' in res.circuitBreaker);
 
     // Zero writes on existing sheets and neither PT nor Fallback Queue created
     assert.strictEqual(env.sheets['Outreach - Spanish']._writeLog.length, 0);
@@ -4273,6 +4283,14 @@ console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
     );
 
     assert.strictEqual(first.steps.spanishRepair.headerMigrated, true);
+    assert.ok(
+      first.circuitBreaker && typeof first.circuitBreaker === 'object',
+      'Live reconcile_live_outreach_sheets must include read-only circuitBreaker snapshot'
+    );
+    assert.strictEqual(typeof first.circuitBreaker.tripped, 'boolean');
+    assert.strictEqual(typeof first.circuitBreaker.bounceRatePct, 'number');
+    assert.ok('windowFloorIso' in first.circuitBreaker);
+    assert.ok('cooldownUntil' in first.circuitBreaker);
     assert.strictEqual(first.steps.spanishRepair.shiftedRows, 4);
     assert.strictEqual(first.steps.spanishRepair.reconciledDuplicates, 1);
     assert.ok(first.steps.dirtyProspectCleanup.repaired >= 1);
