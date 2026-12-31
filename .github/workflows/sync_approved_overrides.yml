@@ -13,12 +13,16 @@ on:
     paths:
       - 'daily_*_games.csv'
       - 'data/approved_override_ledger.json'
+      - 'data/approved_league_review_ledger.json'
       - 'data/player_career_stats_summary.json'
       - 'games/league-packs/**'
       - 'games/pools/**'
 
 permissions:
   contents: read
+
+env:
+  SYNC_TRACKED_PATHS: 'daily_*_games.csv data/approved_override_ledger.json data/approved_league_review_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'
 
 concurrency:
   group: sync-approved-overrides-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'scheduled' }}
@@ -69,7 +73,15 @@ jobs:
       - name: Check for tracked daily CSV, league pack, or override ledger changes
         id: changes
         run: |
-          CHANGED="$(git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/)"
+          PATHSPECS=()
+          while IFS= read -r token; do
+            [ -n "$token" ] && PATHSPECS+=("$token")
+          done < <(printf '%s\n' "$SYNC_TRACKED_PATHS" | tr ' \t' '\n')
+          if [ "${#PATHSPECS[@]}" -eq 0 ]; then
+            echo "::error::SYNC_TRACKED_PATHS must specify at least one pathspec." >&2
+            exit 1
+          fi
+          CHANGED="$(git status --porcelain -- "${PATHSPECS[@]}")"
           if [ -n "$CHANGED" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
             echo "Detected daily CSV, league pack, or override ledger updates:"
@@ -86,6 +98,12 @@ jobs:
         run: |
           if [ -z "$ADMIN_API_TOKEN" ]; then
             echo "::error::ADMIN_API_TOKEN secret is required to mark overrides and reviews applied." >&2
+            exit 1
+          fi
+          DIRTY_LEDGERS="$(git status --porcelain -- 'data/approved_*_ledger.json')"
+          if [ -n "$DIRTY_LEDGERS" ]; then
+            echo "::error::Refusing to stamp Applied Date while ledger files have uncommitted changes:" >&2
+            echo "$DIRTY_LEDGERS" >&2
             exit 1
           fi
           if [ -s /tmp/applied_overrides.json ]; then
@@ -117,7 +135,6 @@ jobs:
         run: |
           # Keep the PR focused solely on updated daily CSVs, league packs, shared pools, and override ledger files
           git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true
-          git add -- data/approved_league_review_ledger.json 2>/dev/null || true
 
           python3 - <<'PY'
           import json
@@ -182,7 +199,7 @@ jobs:
         uses: ./.github/actions/sync-automation-pr
         with:
           branch: chore/sync-approved-overrides
-          add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'
+          add-paths: ${{ env.SYNC_TRACKED_PATHS }}
           commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'
           pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'
           pr-body-file: /tmp/override_pr_body.md
