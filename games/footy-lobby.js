@@ -570,6 +570,7 @@
     'chunk-D5AEM6ST.js',
     'chunk-DQ3JI457.js',
     'chunk-FYQNKMTW.js',
+    'chunk-GH3QO5O3.js',
     'chunk-HWOR4PN5.js',
     'chunk-IRD4DWI6.js',
     'chunk-J344KZ37.js',
@@ -586,7 +587,7 @@
     'settings-HC3Z6EXU.js',
     'share-JNTN7CQN.js',
     'shell-i18n-ONUD3K6R.js',
-    'stats-FNNDLPEY.js',
+    'stats-XANDMKE3.js',
     'var-3LCBPALT.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1323,8 +1324,12 @@
     });
   }
 
+  let streakRiskBannerCssLoaded = false;
+  let streakRiskBannerRenderSeq = 0;
+
   function renderLobbyStreakRiskBanner(strip, opts) {
     if (!strip || typeof document === 'undefined') return;
+    const seq = ++streakRiskBannerRenderSeq;
     const existing = document.getElementById('fa-streak-risk-banner');
     const {
       arcadeStreak,
@@ -1363,6 +1368,21 @@
     ) {
       existing?.remove?.();
       return;
+    }
+    const ensureCss = ui()?.ensureStreakRiskBannerCss;
+    if (!streakRiskBannerCssLoaded && typeof ensureCss === 'function') {
+      const pendingCss = ensureCss();
+      if (pendingCss && typeof pendingCss.then === 'function') {
+        const finishRender = () => {
+          streakRiskBannerCssLoaded = true;
+          if (seq === streakRiskBannerRenderSeq) {
+            renderLobbyStreakRiskBanner(strip, opts);
+          }
+        };
+        pendingCss.then(finishRender, finishRender);
+        return;
+      }
+      streakRiskBannerCssLoaded = true;
     }
     const banner = existing || document.createElement('div');
     banner.id = 'fa-streak-risk-banner';
