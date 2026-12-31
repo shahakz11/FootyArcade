@@ -220,6 +220,10 @@
 .fa-lb-retry-btn:hover {
   border-color: var(--fa-correct-hex, #047857);
 }
+.fa-lb-retry-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 /* Highlighted Personal Rank Bar */
 .fa-lb-personal-bar {
