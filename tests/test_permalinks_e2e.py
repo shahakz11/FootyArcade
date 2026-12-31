@@ -1015,7 +1015,14 @@ class TestPermalinksE2E(unittest.TestCase):
         yesterday_date = _get_puzzle_utc_date("played_with", yesterday_num)
         two_days_ago = (date.fromisoformat(today_date) - timedelta(days=2)).isoformat()
 
-        game_data, _ = fetch_daily.GAME_LOADERS["played_with"](yesterday_num)
+        disk_puzzle_path = (
+            REPO_ROOT / "games" / "puzzles" / "played_with" / f"p{yesterday_num}.json"
+        )
+        if disk_puzzle_path.is_file():
+            disk_payload = json.loads(disk_puzzle_path.read_text(encoding="utf-8"))
+            game_data = disk_payload.get("data")
+        else:
+            game_data, _ = fetch_daily.GAME_LOADERS["played_with"](yesterday_num)
         self.assertIsNotNone(game_data, f"Expected puzzle data for played_with #{yesterday_num}")
         mystery_player = game_data["mystery_player"]
 
@@ -1121,6 +1128,7 @@ class TestPermalinksE2E(unittest.TestCase):
     def test_pruned_archive_permalink_recovers_without_404_and_oldest_retained_disables_prev(self):
         """Pruned permalinks (< today - 90) fail fast with localized 90-day recovery without 404 fetches, and oldest retained disables Prev."""
         today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        today_date = _get_puzzle_utc_date("top_transfers", today_num)
         min_archive_num = max(1, today_num - 90)
         self.assertGreater(
             min_archive_num,
@@ -1154,6 +1162,7 @@ class TestPermalinksE2E(unittest.TestCase):
         ):
             with self.subTest(phase="pruned_recovery", lang=lang, route=route):
                 page, guard = self._new_page(allowed_console_errors=["net::ERR_FAILED"])
+                page.clock.install(time=f"{today_date}T12:00:00Z")
                 puzzle_fetches: list[str] = []
                 responses_404: list[str] = []
 
@@ -1211,6 +1220,7 @@ class TestPermalinksE2E(unittest.TestCase):
         # 2. Oldest retained puzzle disables #nav-back-btn and clamps buildBackInTimeLinks
         oldest_route = f"/games/top_transfers_p{min_archive_num}.html"
         page, guard = self._new_page()
+        page.clock.install(time=f"{today_date}T12:00:00Z")
         page.add_init_script(
             """
             localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
