@@ -1754,7 +1754,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # and to 17.10 KB (+0.05 KB) for PR #1089 trilingual hreflang="pt-BR" + EN|ES|PT switcher on
         # the 96 pilot game pages and "Portuguese" in Organization availableLanguage,
         # and to 17.20 KB (+0.10 KB) for the eager gameplay-only streak-core chunk modulepreload link
-        # plus daily puzzle payload variance across UTC rollovers.
+        # and 7-day archive variance when three ~55 KB national-team player_chain puzzles (d0/d2/d7)
+        # overlap simultaneously above main's 17.098 KB baseline.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
