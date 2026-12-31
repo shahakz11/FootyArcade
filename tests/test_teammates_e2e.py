@@ -18,10 +18,7 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
         page.wait_for_selector("header")
         page.wait_for_selector("#main-player-name")
 
-        htp_modal = page.locator("#how-to-play-modal")
-        expect(htp_modal).to_be_visible(timeout=5000)
-        page.locator("#close-how-to-play-btn2").click()
-        expect(htp_modal).to_be_hidden(timeout=3000)
+        expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
         # 1. Verify Puzzle badge & Main Player header
         puzzle_badge = page.locator("#puzzle-badge").inner_text().strip()
@@ -164,10 +161,7 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
         partial_page.goto(self.url_for("games/teammates.html"), wait_until="domcontentloaded")
         partial_page.wait_for_selector("#main-player-name")
 
-        htp_modal = partial_page.locator("#how-to-play-modal")
-        expect(htp_modal).to_be_visible(timeout=5000)
-        partial_page.locator("#close-how-to-play-btn2").click()
-        expect(htp_modal).to_be_hidden(timeout=3000)
+        expect(partial_page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
         tm_answers = partial_page.evaluate("TEAMMATES_DATA.teammates.map(t => t.name)")
         guess_input = partial_page.locator("#guess-input")
@@ -322,10 +316,7 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
         d1_page.goto(self.url_for("games/teammates_d1.html"), wait_until="domcontentloaded")
         d1_page.wait_for_selector("#main-player-name")
 
-        htp_modal = d1_page.locator("#how-to-play-modal")
-        expect(htp_modal).to_be_visible(timeout=5000)
-        d1_page.locator("#close-how-to-play-btn2").click()
-        expect(htp_modal).to_be_hidden(timeout=3000)
+        expect(d1_page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
         d1_submit_btn = d1_page.locator("#submit-btn")
         d1_submit_label = d1_submit_btn.inner_text().strip()

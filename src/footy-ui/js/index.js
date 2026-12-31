@@ -319,7 +319,7 @@ bootstrapFootyRuntime(
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
     ],
-    [loadOnboarding, 'initHowToPlay'],
+    [loadOnboarding, 'initHowToPlay,openHowToPlay'],
     [
       loadStats,
       'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData',
@@ -351,7 +351,8 @@ bootstrapFootyRuntime(
       if (!el) return;
       const id = el.id;
       const action = el.getAttribute?.('data-action');
-      if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
+      if (id === 'how-to-play-btn')
+        return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el, 'header_btn'));
       if (id !== 'fa-feedback-btn') e.preventDefault?.();
       const isTrophy = action === 'open-trophy-shelf';
       const isLobbyBtn = id === 'lobby-stats-btn';

@@ -2765,7 +2765,8 @@
 
   const _st = () => runtimeState._st || {};
   const _GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
-  const _isObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const _isObj = (v) => !!(v && typeof v === 'object' && !Array.isArray(v));
+  const _milestone = (n) => (STREAK_MILESTONES.includes(n) ? n : null);
   const _trackStreakEvent = (name, saved, date_key, trigger_source) => {
     try {
       trackEvent(name, {
@@ -2844,10 +2845,8 @@
     const out = [];
     let storage;
     try {
-      storage = typeof localStorage !== 'undefined' ? localStorage : null;
-    } catch (_) {
-      return out;
-    }
+      storage = typeof localStorage < 'u' ? localStorage : null;
+    } catch (_) {}
     if (!storage || !rc) return out;
     const seen = new Set([
       _ARCADE_KEY,
@@ -2952,8 +2951,8 @@
     const yesterday = shiftUtcDateStr(today, -1);
     const twoDaysAgo = shiftUtcDateStr(today, -2);
     const playedToday = playedSet.has(today);
-    const playedYesterday = Boolean(yesterday && playedSet.has(yesterday));
-    const frozenYesterday = Boolean(yesterday && !playedYesterday && frozenSet.has(yesterday));
+    const playedYesterday = !!(yesterday && playedSet.has(yesterday));
+    const frozenYesterday = !!(yesterday && !playedYesterday && frozenSet.has(yesterday));
 
     let currentArcadeStreak =
       playedToday || playedYesterday
@@ -2975,18 +2974,16 @@
         const diff = utcDayDiff(state.lastPlayedDate, today);
         if (diff === 2) gapStreak = state.current;
       }
-      if (gapStreak > 0 && (!playedToday || (!frozenYesterday && state.freezes === 0))) {
+      if (gapStreak > 0 && (!playedToday || (!frozenYesterday && !state.freezes))) {
         missedDate = yesterday;
         recoverableStreak = gapStreak;
         isRecoverable = true;
-        if (!playedToday && frozenYesterday) {
-          currentArcadeStreak = gapStreak;
-          comebackStatus = 'frozen_grace';
-        } else if (!playedToday && state.freezes > 0) {
-          comebackStatus = 'freeze_ready';
-        } else {
-          comebackStatus = 'repair_available';
-        }
+        comebackStatus =
+          !playedToday && frozenYesterday
+            ? ((currentArcadeStreak = gapStreak), 'frozen_grace')
+            : !playedToday && state.freezes > 0
+              ? 'freeze_ready'
+              : 'repair_available';
       }
     }
 
@@ -3037,7 +3034,7 @@
   function recordArcadeDailyPlay(referenceDate) {
     const today = _refDate(referenceDate);
     const yesterday = shiftUtcDateStr(today, -1);
-    const hasStored = Boolean(_st().readCached?.(_ARCADE_KEY, normalizeArcadeStreakState));
+    const hasStored = !!_st().readCached?.(_ARCADE_KEY, normalizeArcadeStreakState);
     const state = getArcadeStreakState();
 
     if (!hasStored) {
@@ -3051,10 +3048,7 @@
 
     const diff = state.lastPlayedDate ? utcDayDiff(state.lastPlayedDate, today) : null;
     if (state.lastPlayedDate === today) {
-      return _emit(state, {
-        alreadyCounted: true,
-        milestone: STREAK_MILESTONES.includes(state.current) ? state.current : null,
-      });
+      return _emit(state, { alreadyCounted: true, milestone: _milestone(state.current) });
     }
     if (diff !== null && diff < 0) {
       const prevCurrent = state.current;
@@ -3071,20 +3065,14 @@
       const freezeEarned = state.current > prevCurrent && _awardFreeze(state, true);
       const changed =
         state.current > prevCurrent || state.best > prevBest || freezeEarned || freezeRefunded;
-      if (!changed) {
-        return _emit(state, {
-          alreadyCounted: true,
-          milestone: null,
-        });
-      }
+      if (!changed) return _emit(state, { alreadyCounted: true });
       const saved = saveArcadeStreakState(state);
       if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
       const milestone =
         saved.current > prevCurrent
-          ? STREAK_MILESTONES.includes(saved.current)
-            ? saved.current
-            : [...STREAK_MILESTONES].reverse().find((m) => m > prevBest && m <= saved.current) ||
-              null
+          ? _milestone(saved.current) ||
+            [...STREAK_MILESTONES].reverse().find((m) => m > prevBest && m <= saved.current) ||
+            null
           : null;
       return _emit(saved, {
         alreadyCounted: saved.current === prevCurrent && !freezeEarned && !freezeRefunded,
@@ -3129,11 +3117,7 @@
       _trackStreakEvent('streak_freeze_used', saved, yesterday, 'daily_play');
     }
     if (freezeEarned) _trackStreakEvent('streak_freeze_earned', saved, today, 'daily_play');
-    return _emit(saved, {
-      freezeUsed,
-      freezeEarned,
-      milestone: STREAK_MILESTONES.includes(saved.current) ? saved.current : null,
-    });
+    return _emit(saved, { freezeUsed, freezeEarned, milestone: _milestone(saved.current) });
   }
 
   function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
@@ -5666,7 +5650,7 @@
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,how_to_play_strip_shown,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -8242,7 +8226,12 @@
     pendingSettleTimer = setTimeout(() => {
       pendingSettleTimer = null;
       if (!pendingBannerDisplay) return;
-      if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      if (
+        isAppInstalled() ||
+        isPWADismissedRecently() ||
+        !_isAutoEligible() ||
+        $id('fa-pwa-banner-wrap')
+      ) {
         pendingBannerDisplay = false;
         return;
       }
