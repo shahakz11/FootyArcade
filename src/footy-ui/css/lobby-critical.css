@@ -679,11 +679,44 @@ html[lang^='pt'] .fa-offline-pill {
     text-overflow: ellipsis;
   }
 
-  #fa-daily-progress-strip .fa-daily-strip-utils,
+  #fa-daily-progress-strip .fa-daily-strip-utils {
+    width: auto;
+    order: 0;
+    flex: 0 0 auto;
+  }
+
   #fa-daily-progress-strip .fa-daily-strip-badges-chip,
-  #fa-daily-progress-strip .fa-daily-strip-reminder-chip,
-  #fa-daily-progress-strip .fa-offline-pill {
+  #fa-daily-progress-strip .fa-daily-strip-reminder-chip {
     display: none;
+  }
+
+  #fa-daily-progress-strip .fa-daily-strip-utils .fa-offline-pill {
+    position: relative;
+    flex: 0 0 auto;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+    border-radius: 9999px;
+  }
+
+  #fa-daily-progress-strip .fa-daily-strip-utils .fa-offline-pill > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  #fa-daily-progress-strip .fa-daily-strip-utils .fa-offline-pill > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .fa-daily-strip-cta {

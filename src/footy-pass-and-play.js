@@ -121,6 +121,14 @@ const STRINGS = {
     soloExit: 'Solo Exit',
     endMatch: 'End Match',
     viewResults: 'View Results',
+    confirmEndTitle: 'END MATCH?',
+    confirmEndMsg: 'End this round early and reveal all remaining answers?',
+    confirmEndOk: 'END MATCH',
+    confirmEndCancel: 'KEEP PLAYING',
+    confirmExitTitle: 'EXIT TO SOLO?',
+    confirmExitMsg: 'Leave Pass & Play? Your current match and series score will be cleared.',
+    confirmExitOk: 'EXIT TO SOLO',
+    confirmExitCancel: 'STAY IN MATCH',
     dailyPuzzle: 'Daily Puzzle',
     puzzleHash: 'Puzzle #',
     promptSuffix: 'ENTER A QUALIFYING FOOTBALLER:',
@@ -222,6 +230,15 @@ const STRINGS = {
     soloExit: 'Salir a Solo',
     endMatch: 'Terminar',
     viewResults: 'Ver Resultados',
+    confirmEndTitle: '¿TERMINAR DUELO?',
+    confirmEndMsg: '¿Terminar esta ronda antes y revelar todas las respuestas restantes?',
+    confirmEndOk: 'TERMINAR',
+    confirmEndCancel: 'SEGUIR JUGANDO',
+    confirmExitTitle: '¿SALIR A SOLO?',
+    confirmExitMsg:
+      '¿Salir de Pasar y Jugar? Se perderá el duelo actual y el marcador de la serie.',
+    confirmExitOk: 'SALIR A SOLO',
+    confirmExitCancel: 'SEGUIR EN DUELO',
     dailyPuzzle: 'Reto Diario',
     puzzleHash: 'Reto #',
     promptSuffix: 'ESCRIBE UN FUTBOLISTA VÁLIDO:',
@@ -321,6 +338,14 @@ const STRINGS = {
     soloExit: 'Sair para Solo',
     endMatch: 'Encerrar',
     viewResults: 'Ver Resultados',
+    confirmEndTitle: 'ENCERRAR DUELO?',
+    confirmEndMsg: 'Encerrar esta rodada mais cedo e revelar todas as respostas restantes?',
+    confirmEndOk: 'ENCERRAR',
+    confirmEndCancel: 'CONTINUAR JOGANDO',
+    confirmExitTitle: 'SAIR PARA SOLO?',
+    confirmExitMsg: 'Sair do Passar e Jogar? A partida atual e o placar da série serão apagados.',
+    confirmExitOk: 'SAIR PARA SOLO',
+    confirmExitCancel: 'FICAR NO DUELO',
     dailyPuzzle: 'Desafio Diário',
     puzzleHash: 'Desafio #',
     promptSuffix: 'DIGITE UM JOGADOR VÁLIDO:',
@@ -2320,6 +2345,44 @@ let dialogChangeHandler = null;
 let liveRoomState = null;
 let isReplayingRemoteMove = false;
 let pendingReplayResolve = null;
+let hudConfirmOpen = false;
+
+function hasRecordedSeriesRounds() {
+  const s = matchState?.series;
+  if (!s) return false;
+  return (Number(s.p1Wins) || 0) + (Number(s.p2Wins) || 0) + (Number(s.draws) || 0) > 0;
+}
+
+function confirmHudAction({ titleKey, msgKey, okKey, cancelKey, onConfirm }) {
+  if (hudConfirmOpen) return;
+  const confirmFn = global.FootyUI?.confirm;
+  if (typeof confirmFn !== 'function') {
+    onConfirm?.();
+    return;
+  }
+  hudConfirmOpen = true;
+  const clearOpen = () => {
+    hudConfirmOpen = false;
+    if (matchState && matchState.active && !matchState.ended) {
+      updateTimerBadge();
+    }
+  };
+  try {
+    confirmFn({
+      title: t(titleKey),
+      message: t(msgKey),
+      confirmText: t(okKey),
+      cancelText: t(cancelKey),
+      onConfirm: () => {
+        clearOpen();
+        onConfirm?.();
+      },
+      onCancel: clearOpen,
+    });
+  } catch (_) {
+    clearOpen();
+  }
+}
 
 function isLiveRoomActive() {
   return Boolean(liveRoomState && liveRoomState.code);
@@ -3825,12 +3888,39 @@ function renderHud() {
     bindLiveHudCopy();
     const exitBtn = q('#fa-pnp-exit-btn') || document.getElementById('fa-pnp-exit-btn');
     const endBtn = q('#fa-pnp-end-btn') || document.getElementById('fa-pnp-end-btn');
-    exitBtn?.addEventListener('click', () => exitToSolo());
+    exitBtn?.addEventListener('click', () => {
+      if (!matchState || (matchState.ended && !hasRecordedSeriesRounds())) {
+        exitToSolo();
+        return;
+      }
+      confirmHudAction({
+        titleKey: 'confirmExitTitle',
+        msgKey: 'confirmExitMsg',
+        okKey: 'confirmExitOk',
+        cancelKey: 'confirmExitCancel',
+        onConfirm: () => {
+          if (!matchState) return;
+          exitToSolo();
+        },
+      });
+    });
     endBtn?.addEventListener('click', () => {
       if (!matchState) return;
-      if (matchState.ended) reopenResultModal();
-      else if (isLiveRoomActive()) submitLiveTurnToServer({ kind: 'end_match' });
-      else onMatchEnd({ reason: 'manual_end' });
+      if (matchState.ended) {
+        reopenResultModal();
+        return;
+      }
+      confirmHudAction({
+        titleKey: 'confirmEndTitle',
+        msgKey: 'confirmEndMsg',
+        okKey: 'confirmEndOk',
+        cancelKey: 'confirmEndCancel',
+        onConfirm: () => {
+          if (!matchState || matchState.ended) return;
+          if (isLiveRoomActive()) submitLiveTurnToServer({ kind: 'end_match' });
+          else onMatchEnd({ reason: 'manual_end' });
+        },
+      });
     });
   }
   if (document.body?.dataset) {
@@ -5544,6 +5634,7 @@ async function rematch(btnEl, opts) {
 }
 
 function exitToSolo() {
+  hudConfirmOpen = false;
   clearTurnTimer(true);
   if (isLiveRoomActive()) {
     stopLivePolling();
