@@ -3079,7 +3079,7 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
         rows.extend(
             [
                 "                <tr>",
-                f'                    <td class="py-2.5 pr-2 sm:py-3 sm:pr-4 font-bold fa-accent-{hue}"><a href="{href}" class="hover:underline">{_escape_text(name)}</a></td>',
+                f'                    <td class="py-1 pr-2 sm:pr-4 font-bold fa-accent-{hue}"><a href="{href}" class="inline-flex items-center min-h-[44px] hover:underline">{_escape_text(name)}</a></td>',
                 f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4">{_escape_text(obj)}</td>',
                 f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">{_escape_text(lives_str)}</td>',
                 f'                    <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">{_escape_text(fmt)}</td>',
