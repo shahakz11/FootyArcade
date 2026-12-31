@@ -2401,9 +2401,11 @@ export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
 export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
   const { opts, lang, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
   const isLight = palette.theme === 'light';
+  const isAllTime = opts.period === 'all_time';
   const isWeekly = opts.period === 'weekly';
-  const maxGames =
-    Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
+  const maxGames = isAllTime
+    ? null
+    : Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
       ? Math.round(Number(opts.maxGames))
       : isWeekly
         ? 84
@@ -2471,46 +2473,75 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
     ctx,
     palette,
     isPrivateLeague
-      ? isWeekly
+      ? isAllTime
         ? _scPick(
             {
-              en: 'PRIVATE LEAGUE · WEEKLY',
-              es: 'LIGA PRIVADA · SEMANAL',
-              pt: 'LIGA PRIVADA · SEMANAL',
+              en: 'PRIVATE LEAGUE · ALL-TIME',
+              es: 'LIGA PRIVADA · HISTÓRICA',
+              pt: 'LIGA PRIVADA · GERAL',
             },
             lang
           )
-        : _scPick(
-            {
-              en: 'PRIVATE LEAGUE · DAILY',
-              es: 'LIGA PRIVADA · DIARIA',
-              pt: 'LIGA PRIVADA · DIÁRIA',
-            },
-            lang
-          )
-      : isWeekly
+        : isWeekly
+          ? _scPick(
+              {
+                en: 'PRIVATE LEAGUE · WEEKLY',
+                es: 'LIGA PRIVADA · SEMANAL',
+                pt: 'LIGA PRIVADA · SEMANAL',
+              },
+              lang
+            )
+          : _scPick(
+              {
+                en: 'PRIVATE LEAGUE · DAILY',
+                es: 'LIGA PRIVADA · DIARIA',
+                pt: 'LIGA PRIVADA · DIÁRIA',
+              },
+              lang
+            )
+      : isAllTime
         ? _scPick(
             {
-              en: 'WEEKLY LEADERBOARD',
-              es: 'CLASIFICACIÓN SEMANAL',
-              pt: 'CLASSIFICAÇÃO SEMANAL',
+              en: 'ALL-TIME LEADERBOARD',
+              es: 'CLASIFICACIÓN HISTÓRICA',
+              pt: 'CLASSIFICAÇÃO GERAL',
             },
             lang
           )
-        : _scPick(
-            {
-              en: 'DAILY LEADERBOARD',
-              es: 'CLASIFICACIÓN DIARIA',
-              pt: 'CLASSIFICAÇÃO DIÁRIA',
-            },
-            lang
-          )
+        : isWeekly
+          ? _scPick(
+              {
+                en: 'WEEKLY LEADERBOARD',
+                es: 'CLASIFICACIÓN SEMANAL',
+                pt: 'CLASSIFICAÇÃO SEMANAL',
+              },
+              lang
+            )
+          : _scPick(
+              {
+                en: 'DAILY LEADERBOARD',
+                es: 'CLASIFICACIÓN DIARIA',
+                pt: 'CLASSIFICAÇÃO DIÁRIA',
+              },
+              lang
+            )
   );
 
   let cursorY = 176;
   const dateLabel = String(opts.utcDate || '').trim();
   const subParts = [];
-  if (isWeekly) {
+  if (isAllTime) {
+    subParts.push(
+      _scPick(
+        {
+          en: 'CUMULATIVE CAREER STANDINGS',
+          es: 'ACUMULADO HISTÓRICO',
+          pt: 'ACUMULADO GERAL',
+        },
+        lang
+      )
+    );
+  } else if (isWeekly) {
     subParts.push(
       _scPick(
         { en: 'ROLLING 7-DAY STANDINGS', es: 'ACUMULADO 7 DÍAS', pt: 'ACUMULADO 7 DIAS' },
@@ -2542,15 +2573,20 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
   cursorY = drawScorecardHeader(ctx, palette, {
     gameName: isPrivateLeague
       ? leagueName.toUpperCase()
-      : isWeekly
+      : isAllTime
         ? _scPick(
-            { en: 'GLOBAL WEEKLY TOP', es: 'TOP SEMANAL GLOBAL', pt: 'TOP SEMANAL GLOBAL' },
+            { en: 'GLOBAL ALL-TIME TOP', es: 'TOP HISTÓRICO GLOBAL', pt: 'TOP GERAL GLOBAL' },
             lang
           )
-        : _scPick(
-            { en: 'GLOBAL DAILY TOP', es: 'TOP DIARIO GLOBAL', pt: 'TOP DIÁRIO GLOBAL' },
-            lang
-          ),
+        : isWeekly
+          ? _scPick(
+              { en: 'GLOBAL WEEKLY TOP', es: 'TOP SEMANAL GLOBAL', pt: 'TOP SEMANAL GLOBAL' },
+              lang
+            )
+          : _scPick(
+              { en: 'GLOBAL DAILY TOP', es: 'TOP DIARIO GLOBAL', pt: 'TOP DIÁRIO GLOBAL' },
+              lang
+            ),
     lang,
     y: cursorY,
     size: 54,
@@ -2577,7 +2613,7 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
           lbl: _scPick({ en: 'TOTAL POINTS', es: 'PUNTOS', pt: 'PONTOS' }, lang),
         },
         {
-          val: `${meRow.gamesCompleted}/${maxGames}`,
+          val: isAllTime ? fmtPts(meRow.gamesCompleted) : `${meRow.gamesCompleted}/${maxGames}`,
           lbl: _scPick({ en: 'GAMES PLAYED', es: 'JUEGOS', pt: 'JOGOS' }, lang),
         },
       ]
@@ -2589,12 +2625,18 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
             : _scPick({ en: 'PLAYERS', es: 'JUGADORES', pt: 'JOGADORES' }, lang),
         },
         {
-          val: isWeekly ? _scPick({ en: '7 DAYS', es: '7 DÍAS', pt: '7 DIAS' }, lang) : '24H',
+          val: isAllTime
+            ? _scPick({ en: 'ALL-TIME', es: 'HISTÓRICA', pt: 'GERAL' }, lang)
+            : isWeekly
+              ? _scPick({ en: '7 DAYS', es: '7 DÍAS', pt: '7 DIAS' }, lang)
+              : '24H',
           lbl: _scPick({ en: 'PERIOD', es: 'PERIODO', pt: 'PERÍODO' }, lang),
         },
         {
-          val: String(maxGames),
-          lbl: _scPick({ en: 'MAX GAMES', es: 'JUEGOS MÁX.', pt: 'JOGOS MÁX.' }, lang),
+          val: isAllTime ? '∞' : String(maxGames),
+          lbl: isAllTime
+            ? _scPick({ en: 'CAREER GAMES', es: 'JUEGOS', pt: 'JOGOS' }, lang)
+            : _scPick({ en: 'MAX GAMES', es: 'JUEGOS MÁX.', pt: 'JOGOS MÁX.' }, lang),
         },
       ];
   cursorY = drawMetricStrip(ctx, palette, cursorY, metrics);
@@ -2695,9 +2737,12 @@ export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
             rowCtx.textBaseline = 'middle';
             rowCtx.font = `700 20px ${FONT_MONO}`;
             rowCtx.fillStyle = palette.textSecondary;
-            rowCtx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, ry + 33);
+            const gamesText = isAllTime
+              ? `${fmtPts(row.gamesCompleted)} ${_scPick({ en: 'games', es: 'juegos', pt: 'jogos' }, lang)}`
+              : `${row.gamesCompleted}/${maxGames}`;
+            rowCtx.fillText(gamesText, gamesX, ry + 33);
 
-            return gamesX - 96;
+            return gamesX - (isAllTime ? 136 : 96);
           },
         }
       );
