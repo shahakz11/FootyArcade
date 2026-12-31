@@ -3645,10 +3645,16 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
             "/pt/clubes/",
             "/pt/selecoes/",
             "/pt/guias/",
+            "/pt/ligas/brasileirao/",
+            "/pt/ligas/copa-libertadores/",
             "/pt/ligas/copa-do-mundo/",
             "/pt/ligas/champions-league/",
             "/pt/ligas/premier-league/",
             "/pt/ligas/la-liga/",
+            "/pt/ligas/serie-a/",
+            "/pt/ligas/bundesliga/",
+            "/pt/ligas/ligue-1/",
+            "/pt/ligas/europa-league/",
         ):
             self.assertIn(
                 f'href="{req_href}"', pt_home, f"pt/index.html missing link to {req_href}"

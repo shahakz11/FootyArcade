@@ -12589,6 +12589,10 @@ async function runSupportFormTests() {
         ['/pt/ligas/champions-league/', 'champions-league', 'champions-league'],
         ['/pt/ligas/premier-league/', 'premier-league', 'premier-league'],
         ['/pt/ligas/la-liga/', 'la-liga', 'la-liga'],
+        ['/pt/ligas/serie-a/', 'serie-a', 'serie-a'],
+        ['/pt/ligas/bundesliga/', 'bundesliga', 'bundesliga'],
+        ['/pt/ligas/ligue-1/', 'ligue-1', 'ligue-1'],
+        ['/pt/ligas/europa-league/', 'europa-league', 'europa-league'],
       ];
       const ptLusophoneCases = [
         ['/pt/clubes/', 'clubs', undefined],

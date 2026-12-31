@@ -1276,6 +1276,108 @@ class TestPtBrPilotAndLatamHubs(unittest.TestCase):
             html_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
             self.assertIn(">Club</th>", html_text, f"{rel} should keep Club header")
 
+    def test_pt_br_lobby_directory_footer_and_subpages_complete_hub_links(self):
+        all_ten_hubs = (
+            "/pt/ligas/brasileirao/",
+            "/pt/ligas/copa-libertadores/",
+            "/pt/ligas/copa-do-mundo/",
+            "/pt/ligas/champions-league/",
+            "/pt/ligas/premier-league/",
+            "/pt/ligas/la-liga/",
+            "/pt/ligas/serie-a/",
+            "/pt/ligas/bundesliga/",
+            "/pt/ligas/ligue-1/",
+            "/pt/ligas/europa-league/",
+        )
+
+        # 1. pt/index.html #explora-ligas links /pt/ligas/ and all 10 PT-BR league hubs, and footer links /pt/ligas/
+        pt_home = (REPO_ROOT / "pt" / "index.html").read_text(encoding="utf-8")
+        explora_match = re.search(
+            r'<section\s+id="explora-ligas"[^>]*>(.*?)</section>', pt_home, flags=re.S
+        )
+        self.assertIsNotNone(explora_match, "pt/index.html missing #explora-ligas section")
+        explora_html = explora_match.group(1)
+        self.assertIn('href="/pt/ligas/"', explora_html)
+        for hub_href in all_ten_hubs:
+            self.assertIn(
+                f'href="{hub_href}"',
+                explora_html,
+                f"pt/index.html #explora-ligas missing hub link {hub_href}",
+            )
+
+        footer_match = re.search(r"<footer[^>]*>(.*?)</footer>", pt_home, flags=re.S)
+        self.assertIsNotNone(footer_match, "pt/index.html missing <footer>")
+        self.assertIn('href="/pt/ligas/"', footer_match.group(1))
+
+        # 2. render_footer("pt", ...) includes /pt/ligas/ before individual competition links
+        pt_footer = build_content_hubs.render_footer("pt", "../")
+        ligas_idx = pt_footer.find('<a href="/pt/ligas/">Todas as Ligas</a>')
+        brasileirao_idx = pt_footer.find('<a href="/pt/ligas/brasileirao/">Brasileirão Série A</a>')
+        self.assertGreater(ligas_idx, -1, "PT-BR render_footer missing Todas as Ligas (/pt/ligas/)")
+        self.assertGreater(brasileirao_idx, ligas_idx, "/pt/ligas/ must appear before Brasileirão")
+
+        # 3. pt/ligas/index.html links every flagship competition heading with min-h-[44px] and lists hub URLs in ItemList
+        pt_ligas = (REPO_ROOT / "pt" / "ligas" / "index.html").read_text(encoding="utf-8")
+        for league_slug in build_league_mode_pages.FLAGSHIP_LEAGUES:
+            hub_pt = build_league_mode_pages.LEAGUE_META[league_slug]["hub_pt"]
+            self.assertRegex(
+                pt_ligas,
+                rf'<h3[^>]*><a\s+href="{re.escape(hub_pt)}"[^>]*min-h-\[44px\][^>]*>',
+                f"pt/ligas/index.html missing linked min-h-[44px] heading for {hub_pt}",
+            )
+
+        ld_blocks = [
+            json.loads(raw)
+            for raw in re.findall(
+                r'<script type="application/ld\+json">(.*?)</script>', pt_ligas, flags=re.S
+            )
+        ]
+        nodes = [
+            node
+            for blk in ld_blocks
+            for node in (blk.get("@graph", [blk]) if isinstance(blk, dict) else [])
+            if isinstance(node, dict)
+        ]
+        item_list = next((n for n in nodes if n.get("@type") == "ItemList"), None)
+        self.assertIsNotNone(item_list, "pt/ligas/index.html missing ItemList JSON-LD")
+        item_urls = {el.get("url") for el in item_list.get("itemListElement", [])}
+        for hub_href in all_ten_hubs:
+            self.assertIn(
+                f"{SITE_URL}{hub_href}",
+                item_urls,
+                f"pt/ligas/index.html ItemList missing hub URL {SITE_URL}{hub_href}",
+            )
+
+        # 4. All PT-BR League Mode subpages link to their parent /pt/ligas/<league>/ hub in HTML and JSON-LD
+        mode_pages = sorted((REPO_ROOT / "pt" / "ligas").glob("*/*/index.html"))
+        self.assertGreaterEqual(len(mode_pages), 95)
+        for page in mode_pages:
+            league_dir = page.parent.parent.name
+            expected_hub = f"/pt/ligas/{league_dir}/"
+            html_text = page.read_text(encoding="utf-8")
+            self.assertIn(
+                f'href="{expected_hub}"',
+                html_text,
+                f"{page.relative_to(REPO_ROOT)} missing parent hub breadcrumb href {expected_hub}",
+            )
+            self.assertIn(
+                f"{SITE_URL}{expected_hub}",
+                html_text,
+                f"{page.relative_to(REPO_ROOT)} missing parent hub JSON-LD {SITE_URL}{expected_hub}",
+            )
+
+        # 5. Zero orphaned PT-BR league hubs across all pt/**/*.html pages
+        all_pt_html = sorted((REPO_ROOT / "pt").rglob("*.html"))
+        hub_paths = {REPO_ROOT / h.lstrip("/") / "index.html" for h in all_ten_hubs}
+        non_hub_texts = [p.read_text(encoding="utf-8") for p in all_pt_html if p not in hub_paths]
+        for hub_href in all_ten_hubs:
+            incoming = sum(1 for txt in non_hub_texts if f'href="{hub_href}"' in txt)
+            self.assertGreater(
+                incoming,
+                0,
+                f"Orphaned PT-BR league hub {hub_href} has 0 non-hub incoming links",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
