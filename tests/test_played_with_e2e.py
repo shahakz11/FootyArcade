@@ -21,10 +21,7 @@ class TestPlayedWithE2E(PlaywrightE2ETestCase):
         page.goto(self.url_for("games/played_with.html"), wait_until="domcontentloaded")
         page.wait_for_selector("header")
 
-        htp_modal = page.locator("#how-to-play-modal")
-        expect(htp_modal).to_be_visible(timeout=5000)
-        page.locator("#close-how-to-play-btn2").click()
-        expect(htp_modal).to_be_hidden(timeout=3000)
+        expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
 
         # 1. Verify Puzzle badge
         puzzle_badge = page.locator("#puzzle-badge").inner_text()

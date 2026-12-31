@@ -5669,7 +5669,7 @@
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,how_to_play_strip_shown,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -8245,7 +8245,12 @@
     pendingSettleTimer = setTimeout(() => {
       pendingSettleTimer = null;
       if (!pendingBannerDisplay) return;
-      if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      if (
+        isAppInstalled() ||
+        isPWADismissedRecently() ||
+        !_isAutoEligible() ||
+        $id('fa-pwa-banner-wrap')
+      ) {
         pendingBannerDisplay = false;
         return;
       }

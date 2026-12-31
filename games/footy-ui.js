@@ -9774,7 +9774,7 @@
   };
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,streak_repaired,challenge_link_opened,challenge_completed,challenge_link_invalid,share,give_up,how_to_play_auto_open,how_to_play_strip_shown,milestone_unlocked,milestone_badge_share,daily_scorecard_share,reminder_cta_click,pwa_installed_success,offline_pack_ready'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -12350,7 +12350,12 @@
     pendingSettleTimer = setTimeout(() => {
       pendingSettleTimer = null;
       if (!pendingBannerDisplay) return;
-      if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      if (
+        isAppInstalled() ||
+        isPWADismissedRecently() ||
+        !_isAutoEligible() ||
+        $id('fa-pwa-banner-wrap')
+      ) {
         pendingBannerDisplay = false;
         return;
       }
@@ -13244,15 +13249,37 @@
     return true;
   }
 
+  const STRIP_ID = 'fa-inline-rule-strip';
+  const STRIP_INFO_SVG =
+    '<svg class="htp-strip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const STRIP_CLOSE_SVG =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function buildInlineRuleCopy(cfg, lang) {
+    const list = cfg?.rules?.[lang] || cfg?.rules?.en || [];
+    return list
+      .map((r) =>
+        escapeStatsHtml(
+          String(r || '')
+            .replace(/\.(\*\*)\s+/g, '$1 · ')
+            .replace(/\.\s+/g, ' · ')
+            .replace(/\.(\*\*)?$/g, '$1')
+        ).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      )
+      .filter(Boolean)
+      .join(' · ');
+  }
+
   function _initHowToPlay(opts) {
     const shouldOpen = Boolean(opts?.open);
     const triggerElArg = opts?.triggerEl;
+    const sourceArg = opts?.source || 'header_btn';
     const htpBtn = $id('how-to-play-btn');
     const htpModal = $id('how-to-play-modal');
     if (!htpModal) return;
     if (htpModal.dataset?.htp) {
       if (shouldOpen) {
-        htpModal._faOpen?.(false, triggerElArg);
+        htpModal._faOpen?.(false, triggerElArg, sourceArg);
       } else {
         htpModal._faScheduleAutoOpen?.();
       }
@@ -13266,18 +13293,49 @@
     let openedAt = 0;
     let openedAuto = false;
     let interacted = false;
-    let scheduled = false;
+    let stripShown = false;
+
+    const markSeen = () => {
+      if (!gameId) return;
+      try {
+        localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
+      } catch (_) {}
+    };
+
+    const dismissInlineStrip = (method = 'dismiss_btn', { restoreFocus = false } = {}) => {
+      const strip = $id(STRIP_ID);
+      if (!strip) return false;
+      interacted = true;
+      markSeen();
+      if (runtimeState._dismissInlineRuleStrip === dismissFromGameStart) {
+        runtimeState._dismissInlineRuleStrip = null;
+      }
+      const removeStrip = () => {
+        strip.remove ? strip.remove() : strip.parentNode?.removeChild?.(strip);
+      };
+      if (restoreFocus && typeof preserveFocusOnRemoval === 'function') {
+        preserveFocusOnRemoval(strip, removeStrip, {
+          container: strip,
+          fallbackSelectors: ['#guess-input', '#btn-more', '#how-to-play-btn'],
+        });
+      } else {
+        removeStrip();
+      }
+      const dismissParams = { method };
+      if (gameId) dismissParams.gameId = gameId;
+      trackEvent('how_to_play_strip_dismiss', dismissParams);
+      return true;
+    };
+
+    const dismissFromGameStart = (method = 'game_start') =>
+      dismissInlineStrip(method, { restoreFocus: false });
 
     const closeModal = (method = 'close_button') => {
       interacted = true;
       const wasVisible = !htpModal.classList.contains('hidden');
       htpModal.classList.add('hidden');
       FootyDialog.close(htpModal);
-      if (gameId) {
-        try {
-          localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
-        } catch (_) {}
-      }
+      markSeen();
       if (wasVisible) {
         const durationMs = openedAt > 0 ? Math.max(0, Date.now() - openedAt) : 0;
         const closeParams = {
@@ -13291,8 +13349,13 @@
         trackEvent('how_to_play_close', closeParams);
       }
     };
-    const openModal = (isAuto, triggerEl) => {
+    const openModal = (isAuto, triggerEl, source = 'header_btn') => {
       interacted = true;
+      if ($id(STRIP_ID)) {
+        dismissInlineStrip(source === 'strip' ? 'full_rules' : 'header_btn', {
+          restoreFocus: false,
+        });
+      }
       openedAt = Date.now();
       openedAuto = Boolean(isAuto);
       htpModal.classList.remove('hidden');
@@ -13300,15 +13363,14 @@
         triggerEl: isAuto ? null : triggerEl || $id('how-to-play-btn'),
         onRequestClose: () => closeModal('escape'),
       });
-      trackEvent(
-        `how_to_play_${isAuto ? 'auto_' : ''}open`,
-        isAuto && gameId ? { gameId } : undefined
-      );
+      const openParams = { entry_source: source };
+      if (gameId) openParams.gameId = gameId;
+      trackEvent('how_to_play_open', openParams);
     };
 
     htpModal._faOpen = openModal;
     if (!runtimeState.delegatedTriggers) {
-      htpBtn?.addEventListener('click', () => openModal(false));
+      htpBtn?.addEventListener('click', () => openModal(false, htpBtn, 'header_btn'));
     }
     $id('close-how-to-play-btn')?.addEventListener('click', () => closeModal('close_button'));
     $id('close-how-to-play-btn2')?.addEventListener('click', () => closeModal('cta_button'));
@@ -13325,21 +13387,71 @@
     };
     const canAuto = () =>
       !interacted &&
+      !stripShown &&
       !isPendingLeagueLoad(gameId) &&
       !isPassAndPlayLaunch() &&
       !FootyDialog.isOpen() &&
       htpModal.classList.contains('hidden') &&
       shouldAutoOpenHowToPlay(gameId);
-    const scheduleAutoOpen = () => {
-      if (scheduled || !canAuto() || !window.requestAnimationFrame) return;
-      scheduled = true;
-      window.requestAnimationFrame(() => canAuto() && openModal(true));
+
+    const mountInlineStrip = () => {
+      if (!canAuto() || typeof document === 'undefined') return false;
+      if ($id(STRIP_ID)) return false;
+      const guessPanel = $id('fa-guess-panel');
+      const cfg = gameId && ONBOARDING_REGISTRY[gameId];
+      if (!guessPanel?.parentNode || !cfg) return false;
+
+      const lang = getLocale();
+      const copyHtml = buildInlineRuleCopy(cfg, lang);
+      if (!copyHtml) return false;
+
+      const fullRulesLbl = biPick('Full rules|Ver reglas|Ver regras', lang);
+      const dismissAria = biPick('Dismiss rules|Cerrar reglas|Fechar regras', lang);
+      const regionAria = biPick('Quick rules|Reglas rápidas|Regras rápidas', lang);
+
+      const strip = $el('div');
+      strip.id = STRIP_ID;
+      strip.className = 'htp-strip';
+      strip.setAttribute('role', 'region');
+      strip.setAttribute('aria-label', regionAria);
+      strip.innerHTML =
+        `<div class="htp-strip-main">${STRIP_INFO_SVG}<span class="htp-strip-text">${copyHtml}</span></div>` +
+        `<div class="htp-strip-actions">` +
+        `<button id="fa-inline-rules-open" type="button" class="htp-strip-link">${escapeStatsHtml(fullRulesLbl)}</button>` +
+        `<button id="fa-inline-rules-dismiss" type="button" class="htp-strip-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${STRIP_CLOSE_SVG}</button>` +
+        `</div>`;
+
+      guessPanel.parentNode.insertBefore(strip, guessPanel);
+      stripShown = true;
+      runtimeState._dismissInlineRuleStrip = dismissFromGameStart;
+
+      const openBtn = strip.querySelector?.('#fa-inline-rules-open') || $id('fa-inline-rules-open');
+      const closeBtn =
+        strip.querySelector?.('#fa-inline-rules-dismiss') || $id('fa-inline-rules-dismiss');
+      openBtn?.addEventListener('click', () =>
+        openModal(false, $id('how-to-play-btn') || openBtn, 'strip')
+      );
+      closeBtn?.addEventListener('click', () =>
+        dismissInlineStrip('dismiss_btn', { restoreFocus: true })
+      );
+
+      trackEvent('how_to_play_strip_shown', gameId ? { gameId } : undefined);
+      return true;
     };
-    htpModal._faScheduleAutoOpen = scheduleAutoOpen;
+
+    const scheduleInlineStrip = () => {
+      if (!canAuto()) return;
+      if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+        window.requestAnimationFrame(() => canAuto() && mountInlineStrip());
+      } else {
+        mountInlineStrip();
+      }
+    };
+    htpModal._faScheduleAutoOpen = scheduleInlineStrip;
     if (shouldOpen) {
-      openModal(false, triggerElArg);
+      openModal(false, triggerElArg, sourceArg);
     } else {
-      scheduleAutoOpen();
+      scheduleInlineStrip();
     }
   }
 
@@ -13348,8 +13460,8 @@
     _initHowToPlay();
   }
 
-  function openHowToPlay(triggerEl) {
-    _initHowToPlay({ open: true, triggerEl });
+  function openHowToPlay(triggerEl, source = 'header_btn') {
+    _initHowToPlay({ open: true, triggerEl, source });
   }
 
   // ── Module: src/footy-ui/js/daily-progress.js ──
@@ -38436,9 +38548,10 @@
 
   function detectGameStart(e) {
     if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
-    if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
     const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
     if (!sel || isInteractiveControlDisabled(e.target?.closest?.(sel))) return;
+    runtimeState._dismissInlineRuleStrip?.('game_start');
+    if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
     const c = FootyConsent.getConsent();
     if (c === 'denied' || (c === null && runtimeState._qgs)) return;
     trackEvent('game_start');
@@ -38695,6 +38808,7 @@
         triggerManualPWAInstall,
         getPWAInstallState,
         initHowToPlay,
+        openHowToPlay,
         ONBOARDING_REGISTRY,
         resolveOnboardingGameId,
         shouldAutoOpenHowToPlay,

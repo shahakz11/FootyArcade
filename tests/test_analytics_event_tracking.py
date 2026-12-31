@@ -2057,6 +2057,9 @@ function createEnv({ url, bodyAttrs = {}, loadLeagueMode = false, useShell = fal
     card.appendChild(cta);
     card.querySelector = (s) => (s === '#close-how-to-play-btn2' ? cta : s === '#how-to-play-title' ? title : null);
     htpModal.appendChild(card);
+    const guessPanel = makeEl('div', { id: 'fa-guess-panel' });
+    body.appendChild(guessPanel);
+    elementsById.set('fa-guess-panel', guessPanel);
     body.appendChild(htpModal);
     elementsById.set('how-to-play-modal', htpModal);
     elementsById.set('close-how-to-play-btn2', cta);
@@ -2277,11 +2280,15 @@ for (const [routePath, expectedLocale] of [
 
   assert.strictEqual(
     env.document.getElementById('how-to-play-modal').classList.contains('hidden'),
-    false,
-    `Auto-HTP modal must open on first visit for ${routePath}`
+    true,
+    `Blocking HTP modal must stay hidden on first visit for ${routePath}`
   );
-  const autoHtp = env.fetchCalls.find((c) => c.body.eventName === 'how_to_play_auto_open');
-  assert.ok(autoHtp, `how_to_play_auto_open must fire on ${routePath}`);
+  assert.ok(
+    env.document.getElementById('fa-inline-rule-strip'),
+    `Inline rule strip must mount on first visit for ${routePath}`
+  );
+  const autoHtp = env.fetchCalls.find((c) => c.body.eventName === 'how_to_play_strip_shown');
+  assert.ok(autoHtp, `how_to_play_strip_shown must fire on ${routePath}`);
   assert.strictEqual(autoHtp.body.gameId, 'top_scorers');
   assert.strictEqual(autoHtp.body.league_id, 'premier-league');
 }

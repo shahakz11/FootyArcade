@@ -2,15 +2,124 @@
 :root {
   --fa-htp-surface: #f1f5f9;
   --fa-htp-card-bg: #ffffff;
+  --fa-htp-strip-bg: #ecfdf5;
+  --fa-htp-strip-border: #a7f3d0;
+  --fa-htp-strip-link: #00684a;
+  --fa-htp-strip-link-hover: #00563d;
 }
 
 :root[data-theme='dark'] {
   --fa-htp-surface: #0f172a;
   --fa-htp-card-bg: #1e293b;
+  --fa-htp-strip-bg: rgba(16, 185, 129, 0.14);
+  --fa-htp-strip-border: rgba(16, 185, 129, 0.4);
+  --fa-htp-strip-link: #6ee7b7;
+  --fa-htp-strip-link-hover: #a7f3d0;
+}
+
+/* ── Compact Non-Blocking Inline Rule Strip ─────────────── */
+.htp-strip {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px 5px 12px;
+  margin: 0 0 8px;
+  border-radius: 20px;
+  background: var(--fa-htp-strip-bg);
+  border: 1px solid var(--fa-htp-strip-border);
+  color: var(--fa-text-secondary);
+  font-size: 12px;
+  line-height: 1.3;
+  min-height: 34px;
+}
+.htp-strip-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+.htp-strip-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--fa-htp-strip-link);
+}
+.htp-strip-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.htp-strip-text strong {
+  color: var(--fa-text-strong);
+  font-weight: 600;
+}
+.htp-strip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.htp-strip-link,
+.htp-strip-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 28px;
+  border-radius: 9999px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.htp-strip-link {
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fa-htp-strip-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.htp-strip-link:hover {
+  color: var(--fa-htp-strip-link-hover);
+}
+.htp-strip-dismiss {
+  min-width: 28px;
+  padding: 2px;
+  color: var(--fa-text-muted);
+}
+.htp-strip-dismiss:hover {
+  color: var(--fa-text-strong);
+  background: rgba(var(--fa-positive-rgb, 16, 185, 129), 0.12);
+}
+.htp-strip-link:focus-visible,
+.htp-strip-dismiss:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .htp-strip {
+    border-radius: 12px;
+    padding: 6px 8px 6px 10px;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .htp-strip-link {
+    font-size: 11.5px;
+  }
 }
 
 /* ── Centralized Visual How-To-Play Onboarding Modal ────── */
 .htp-ov {
+  z-index: var(--fa-z-modal, 100);
   padding: 14px 14px calc(var(--fa-consent-height, 0px) + 14px);
   overflow-y: auto;
 }
