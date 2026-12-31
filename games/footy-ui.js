@@ -36639,9 +36639,46 @@
       // Legacy duplicate streak milestone strip is consolidated into #fa-modal-milestone-banner
       $id('fa-modal-streak-milestone')?.remove?.();
 
-      if (cfg.extraInfoId && opts.extraText) {
+      if (cfg.extraInfoId && (opts.extraText || opts.extraPlayerName)) {
         const el = $id(cfg.extraInfoId);
-        if (el) el.textContent = opts.extraText;
+        if (el) {
+          const linkName = opts.extraPlayerName || opts.extraText;
+          el.textContent = opts.extraText ?? opts.extraPlayerName ?? '';
+          const _buildUrl = (pid) => {
+            if (typeof window !== 'undefined' && window.FootyUI?.buildPlayerProfileUrl) {
+              return window.FootyUI.buildPlayerProfileUrl(pid);
+            }
+            if (pid == null) return null;
+            const sid = String(pid).trim();
+            if (!/^[1-9]\d*$/.test(sid)) return null;
+            return `https://www.transfermarkt.${getLocale() === 'es' ? 'es' : 'com'}/profil/spieler/${sid}`;
+          };
+          const profileUrl = opts.extraPlayerId != null ? _buildUrl(opts.extraPlayerId) : null;
+          if (profileUrl) {
+            if (typeof window !== 'undefined' && window.FootyUI?.renderPlayerProfileLink) {
+              el.innerHTML = window.FootyUI.renderPlayerProfileLink(linkName, opts.extraPlayerId);
+            } else {
+              const safeName = escapeStatsHtml(`${linkName ?? ''}`);
+              const aria = escapeStatsHtml(
+                _tKey(
+                  'player_profile_link_aria',
+                  getLocale() === 'es'
+                    ? `Ver perfil de ${linkName ?? ''} en Transfermarkt`
+                    : `View ${linkName ?? ''} on Transfermarkt`,
+                  { name: `${linkName ?? ''}` }
+                )
+              );
+              const iconSvg = faIconSvg(
+                'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3',
+                12,
+                'fa-player-profile-link__icon',
+                '',
+                2.25
+              );
+              el.innerHTML = `<a href="${profileUrl}" target="_blank" rel="noopener noreferrer" class="fa-player-profile-link" aria-label="${aria}"><span class="fa-player-profile-link__name">${safeName}</span>${iconSvg}</a>`;
+            }
+          }
+        }
       }
 
       const isLiveBenchmarkEligible = Boolean(

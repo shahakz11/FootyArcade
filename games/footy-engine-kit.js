@@ -922,6 +922,58 @@
     return open;
   }
 
+  const _TM_ID_RE = /^[1-9]\d*$/;
+  const _TM_ICON_PATH =
+    'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3';
+
+  function _escapeHtml(str) {
+    return `${str ?? ''}`
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function _resolveLocaleCode(override) {
+    if (override != null) {
+      const c = String(override).trim().toLowerCase().slice(0, 2);
+      return c === 'es' || c === 'pt' ? c : 'en';
+    }
+    return getLocale();
+  }
+
+  function buildPlayerProfileUrl(playerId, opts) {
+    if (playerId == null) return null;
+    const id = String(playerId).trim();
+    if (!_TM_ID_RE.test(id)) return null;
+    const isEs = _resolveLocaleCode(opts?.locale) === 'es';
+    return `https://www.transfermarkt.${isEs ? 'es' : 'com'}/profil/spieler/${id}`;
+  }
+
+  function renderPlayerProfileLink(playerName, playerId, opts) {
+    const rawName = `${playerName ?? ''}`;
+    const safeName = _escapeHtml(rawName);
+    const url = buildPlayerProfileUrl(playerId, opts);
+    if (!url) return safeName;
+    const lang = _resolveLocaleCode(opts?.locale);
+    const fallbackAria =
+      lang === 'es'
+        ? `Ver perfil de ${rawName} en Transfermarkt`
+        : lang === 'pt'
+          ? `Ver perfil de ${rawName} no Transfermarkt`
+          : `View ${rawName} on Transfermarkt`;
+    const ariaRaw =
+      opts?.locale == null && window.FootyI18n?.tr
+        ? window.FootyI18n.tr('player_profile_link_aria', fallbackAria, { name: rawName })
+        : fallbackAria;
+    const aria = _escapeHtml(ariaRaw);
+    const extraCls = opts?.className ? ` ${_escapeHtml(opts.className)}` : '';
+    const sz = Number(opts?.iconSize) || 12;
+    const iconSvg = `<svg class="fa-icon fa-player-profile-link__icon" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${_TM_ICON_PATH}"/></svg>`;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="fa-player-profile-link${extraCls}" aria-label="${aria}"><span class="fa-player-profile-link__name">${safeName}</span>${iconSvg}</a>`;
+  }
+
   const pnp = (m, ...a) => window.FootyPassAndPlay?.[m]?.(...a);
 
   window.FootyEngineKit = {
@@ -961,5 +1013,16 @@
     MAX_GUESS_HISTORY_STEPS,
     normalizeGuessHistory,
     appendGuessHistory,
+    buildPlayerProfileUrl,
+    renderPlayerProfileLink,
   };
+
+  if (typeof window !== 'undefined' && window.FootyUI) {
+    if (!window.FootyUI.buildPlayerProfileUrl) {
+      window.FootyUI.buildPlayerProfileUrl = buildPlayerProfileUrl;
+    }
+    if (!window.FootyUI.renderPlayerProfileLink) {
+      window.FootyUI.renderPlayerProfileLink = renderPlayerProfileLink;
+    }
+  }
 })();

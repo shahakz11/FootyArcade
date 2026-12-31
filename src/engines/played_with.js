@@ -207,6 +207,8 @@ FootyUI.bootGamePermalink(
                 }
               ),
           extraText: pName,
+          extraPlayerId: activeGameData ? activeGameData.mystery_id : null,
+          extraPlayerName: pName,
           playerName: pName,
           targetName: pName,
           customEmojiGrid: generateEmojiGrid(isWon, res.score, res.maxScore || 5),
@@ -649,6 +651,13 @@ FootyUI.bootGamePermalink(
                        <span class="font-bold">${revealBtnText}</span>
                    </button>`;
 
+          const teammateNameHtml =
+            gameOver &&
+            typeof FootyUI !== 'undefined' &&
+            typeof FootyUI.renderPlayerProfileLink === 'function'
+              ? FootyUI.renderPlayerProfileLink(step.teammate_name, step.teammate_id)
+              : step.teammate_name;
+
           card.innerHTML = `
                 <div class="flex items-center justify-between gap-3">
                     <div class="space-y-1">
@@ -656,7 +665,7 @@ FootyUI.bootGamePermalink(
                             ${tierLabels[idx] || FootyI18n.t('pw_clue_fallback', { num: idx + 1 })}
                         </div>
                         <div class="font-title font-bold text-lg sm:text-xl text-white flex items-center gap-2">
-                            <span>${step.teammate_name}</span>
+                            <span>${teammateNameHtml}</span>
                         </div>
                     </div>
                     <div class="shrink-0 text-right">
@@ -1059,6 +1068,8 @@ FootyUI.bootGamePermalink(
               }
             ),
         extraText: pName,
+        extraPlayerId: activeGameData ? activeGameData.mystery_id : null,
+        extraPlayerName: pName,
         playerName: pName,
         targetName: pName,
         customEmojiGrid: generateEmojiGrid(won, score, total),
@@ -1074,9 +1085,18 @@ FootyUI.bootGamePermalink(
       const pPos = activeGameData ? activeGameData.mystery_position : '';
       const pVal = activeGameData ? activeGameData.mystery_peak_value : 0;
 
+      const pId = activeGameData ? activeGameData.mystery_id : null;
       const heroDisplay = document.getElementById('mystery-player-display');
       if (heroDisplay) {
         heroDisplay.textContent = pName;
+        if (
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.renderPlayerProfileLink === 'function' &&
+          typeof FootyUI.buildPlayerProfileUrl === 'function' &&
+          FootyUI.buildPlayerProfileUrl(pId)
+        ) {
+          heroDisplay.innerHTML = FootyUI.renderPlayerProfileLink(pName, pId);
+        }
         heroDisplay.classList.add('text-accent');
         if (isNew && won) {
           heroDisplay.classList.add('fa-reveal-hero');
@@ -1111,7 +1131,17 @@ FootyUI.bootGamePermalink(
       if (posVal) document.getElementById('player-pos-badge')?.classList.remove('hidden');
 
       const modalMystery = document.getElementById('modal-mystery-player');
-      if (modalMystery) modalMystery.textContent = pName;
+      if (modalMystery) {
+        modalMystery.textContent = pName;
+        if (
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.renderPlayerProfileLink === 'function' &&
+          typeof FootyUI.buildPlayerProfileUrl === 'function' &&
+          FootyUI.buildPlayerProfileUrl(pId)
+        ) {
+          modalMystery.innerHTML = FootyUI.renderPlayerProfileLink(pName, pId);
+        }
+      }
       const modalMeta = document.getElementById('modal-player-meta');
       if (modalMeta) {
         modalMeta.textContent = hasFullMeta ? `${natVal} · ${posVal} · ${peakStr}` : partialMeta;
