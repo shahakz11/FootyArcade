@@ -259,6 +259,7 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     bestArcadeStreak,
     freezes: state.freezes,
     maxFreezes: MAX_STREAK_FREEZES,
+    playedDates: sortedPlayed,
     frozenDates: [...frozenSet].sort(),
     repairedDates: [...state.repairedDates],
     lastPlayedDate: sortedPlayed[sortedPlayed.length - 1] || state.lastPlayedDate || null,
