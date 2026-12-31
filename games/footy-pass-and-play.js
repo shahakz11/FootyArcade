@@ -3978,11 +3978,18 @@
 
   function syncStickyOffsetDataset(strip) {
     if (typeof document === 'undefined' || !document.documentElement?.dataset) return;
-    if (stickyStripVisible && strip && isMobileStickyViewport()) {
-      const h = getStickyStripHeight(strip);
-      document.documentElement.dataset.pnpStickyOffset = String(h);
+    const ds = document.documentElement.dataset;
+    if (strip && isMobileStickyViewport()) {
+      const h = String(getStickyStripHeight(strip));
+      ds.pnpSticky = h;
+      if (stickyStripVisible) {
+        ds.pnpStickyOffset = h;
+      } else {
+        delete ds.pnpStickyOffset;
+      }
     } else {
-      delete document.documentElement.dataset.pnpStickyOffset;
+      delete ds.pnpStickyOffset;
+      delete ds.pnpSticky;
     }
   }
 
@@ -4030,6 +4037,7 @@
     removeModal('fa-pnp-sticky-strip');
     if (typeof document !== 'undefined' && document.documentElement?.dataset) {
       delete document.documentElement.dataset.pnpStickyOffset;
+      delete document.documentElement.dataset.pnpSticky;
     }
   }
 
@@ -4149,10 +4157,7 @@
         document.body.appendChild(strip);
       }
     }
-    const vw = typeof global.innerWidth === 'number' ? global.innerWidth : 390;
-    if (strip.dataset) {
-      strip.dataset.pnpStripHeight = String(vw <= 360 ? 34 : 36);
-    }
+    syncStickyOffsetDataset(strip);
     const isP2 = activeIdx === 1;
     strip.classList?.toggle?.('is-active-p1', !isP2);
     strip.classList?.toggle?.('is-active-p2', isP2);
